@@ -13,4 +13,5 @@ include(
     "libs:web",
     "services:identity-service",
     "services:tax-engine",
+    "services:filing-service",
 )

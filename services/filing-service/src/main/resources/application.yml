@@ -1,0 +1,25 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: filing-service
+  datasource:
+    url: ${FILING_DB_URL:jdbc:postgresql://localhost:5432/filing}
+    username: ${FILING_DB_USER:filing_svc}
+    password: ${FILING_DB_PASSWORD:dev-service}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+taxfiller:
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+  filing:
+    engine-url: ${TAX_ENGINE_URL:http://localhost:8083}
+    supported-years: [2026]

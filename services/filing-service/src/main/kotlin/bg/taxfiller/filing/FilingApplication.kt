@@ -1,0 +1,207 @@
+package bg.taxfiller.filing
+
+import bg.taxfiller.common.Currency
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.boot.autoconfigure.SpringBootApplication
+import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.boot.runApplication
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
+import org.springframework.stereotype.Repository
+import org.springframework.web.client.RestClient
+import java.time.Instant
+import java.util.UUID
+
+@ConfigurationProperties("taxfiller.filing")
+data class FilingProperties(
+    val engineUrl: String,
+    val supportedYears: List<Int>,
+)
+
+@SpringBootApplication
+@EnableConfigurationProperties(FilingProperties::class)
+class FilingApplication
+
+fun main(args: Array<String>) {
+    runApplication<FilingApplication>(*args)
+}
+
+data class TaxCase(
+    val id: UUID,
+    val taxpayerId: UUID,
+    val taxYear: Int,
+    val currency: Currency,
+    val status: String,
+    val rulePackVersion: String?,
+    val version: Int,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
+@Repository
+class CaseRepository(
+    private val jdbc: JdbcClient,
+    private val json: ObjectMapper,
+) {
+    /** Creates the case for this taxpayer and year, or returns the one that already exists. */
+    fun findOrCreate(
+        taxpayerId: UUID,
+        taxYear: Int,
+    ): TaxCase {
+        jdbc
+            .sql(
+                """
+                insert into tax_case (id, taxpayer_id, tax_year, currency) values (?, ?, ?, ?)
+                on conflict (taxpayer_id, tax_year) do nothing
+                """.trimIndent(),
+            ).params(UUID.randomUUID(), taxpayerId, taxYear, Currency.forTaxYear(taxYear).name)
+            .update()
+        return jdbc
+            .sql("select * from tax_case where taxpayer_id = ? and tax_year = ?")
+            .params(taxpayerId, taxYear)
+            .query(::map)
+            .single()
+    }
+
+    fun find(id: UUID): TaxCase? =
+        jdbc
+            .sql("select * from tax_case where id = ?")
+            .param(id)
+            .query(::map)
+            .optional()
+            .orElse(null)
+
+    fun listFor(taxpayerId: UUID): List<TaxCase> =
+        jdbc
+            .sql("select * from tax_case where taxpayer_id = ? order by tax_year desc")
+            .param(taxpayerId)
+            .query(::map)
+            .list()
+
+    fun answers(caseId: UUID): Map<String, Any?> =
+        jdbc
+            .sql("select question_key, value::text as value from answer where case_id = ?")
+            .param(caseId)
+            .query { rs, _ -> rs.getString("question_key") to json.readValue(rs.getString("value"), Any::class.java) }
+            .list()
+            .toMap()
+
+    /**
+     * Saves an answer and bumps the case version. With [expectedVersion] the write succeeds only if
+     * nobody else changed the case in between; returns the new version, or null on a conflict.
+     */
+    fun saveAnswer(
+        caseId: UUID,
+        key: String,
+        value: Any,
+        answeredBy: UUID,
+        expectedVersion: Int?,
+        rulePackVersion: String?,
+    ): Int? {
+        val bumped =
+            jdbc
+                .sql(
+                    """
+                    update tax_case set version = version + 1, updated_at = now(), rule_pack_version = coalesce(?, rule_pack_version)
+                     where id = ? and (?::integer is null or version = ?)
+                    returning version
+                    """.trimIndent(),
+                ).params(rulePackVersion, caseId, expectedVersion, expectedVersion)
+                .query(Int::class.java)
+                .optional()
+                .orElse(null) ?: return null
+        jdbc
+            .sql(
+                """
+                insert into answer (case_id, question_key, value, answered_by) values (?, ?, ?::jsonb, ?)
+                on conflict (case_id, question_key)
+                do update set value = excluded.value, answered_by = excluded.answered_by, answered_at = now()
+                """.trimIndent(),
+            ).params(caseId, key, json.writeValueAsString(value), answeredBy)
+            .update()
+        return bumped
+    }
+
+    fun deleteAnswers(
+        caseId: UUID,
+        keys: Collection<String>,
+    ) {
+        keys.forEach { jdbc.sql("delete from answer where case_id = ? and question_key = ?").params(caseId, it).update() }
+    }
+
+    private fun map(
+        rs: java.sql.ResultSet,
+        @Suppress("UNUSED_PARAMETER") row: Int,
+    ) = TaxCase(
+        id = rs.getObject("id", UUID::class.java),
+        taxpayerId = rs.getObject("taxpayer_id", UUID::class.java),
+        taxYear = rs.getInt("tax_year"),
+        currency = Currency.valueOf(rs.getString("currency")),
+        status = rs.getString("status"),
+        rulePackVersion = rs.getString("rule_pack_version"),
+        version = rs.getInt("version"),
+        createdAt = rs.getTimestamp("created_at").toInstant(),
+        updatedAt = rs.getTimestamp("updated_at").toInstant(),
+    )
+}
+
+/** What filing-service needs from tax-engine. An interface so tests can stand in for it. */
+interface EngineClient {
+    /** The next step for these answers, as the engine's JSON. */
+    fun next(
+        taxYear: Int,
+        answers: Map<String, Any?>,
+        bearerToken: String,
+    ): JsonNode
+
+    /** Null when the answer is valid, otherwise a stable error code. */
+    fun validate(
+        taxYear: Int,
+        key: String,
+        value: Any?,
+        bearerToken: String,
+    ): String?
+}
+
+@Component
+class HttpEngineClient(
+    props: FilingProperties,
+) : EngineClient {
+    private val http = RestClient.builder().baseUrl(props.engineUrl).build()
+
+    override fun next(
+        taxYear: Int,
+        answers: Map<String, Any?>,
+        bearerToken: String,
+    ): JsonNode =
+        http
+            .post()
+            .uri("/v1/{year}/interview/next", taxYear)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(mapOf("answers" to answers))
+            .retrieve()
+            .body(JsonNode::class.java)!!
+
+    override fun validate(
+        taxYear: Int,
+        key: String,
+        value: Any?,
+        bearerToken: String,
+    ): String? {
+        val res =
+            http
+                .post()
+                .uri("/v1/{year}/interview/validate", taxYear)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(mapOf("key" to key, "value" to value))
+                .retrieve()
+                .body(JsonNode::class.java)!!
+        return if (res["valid"].asBoolean()) null else res["code"]?.asText() ?: "invalid"
+    }
+}

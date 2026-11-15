@@ -1,0 +1,368 @@
+package bg.taxfiller.filing
+
+import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.TestTokens
+import bg.taxfiller.security.TokenVerifier
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Primary
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
+import java.sql.DriverManager
+import java.util.UUID
+
+/** Throwaway schema in the PostgreSQL started by `pnpm infra:up` (no Docker on the Windows side). */
+object FilingTestDatabase {
+    private const val BASE = "jdbc:postgresql://localhost:5432/filing"
+    private const val USER = "filing_svc"
+    private const val PASSWORD = "dev-service"
+    val schema: String = "test_" + System.nanoTime().toString(36)
+    val url: String by lazy {
+        DriverManager.getConnection(BASE, USER, PASSWORD).use { c -> c.createStatement().use { it.execute("create schema \"$schema\"") } }
+        Runtime.getRuntime().addShutdownHook(
+            Thread {
+                runCatching {
+                    DriverManager.getConnection(BASE, USER, PASSWORD).use { c ->
+                        c.createStatement().use { it.execute("drop schema if exists \"$schema\" cascade") }
+                    }
+                }
+            },
+        )
+        "$BASE?currentSchema=$schema"
+    }
+}
+
+/**
+ * Stands in for tax-engine with three questions: Q1 (a or b), Q2 only when Q1 is a, Q3 always.
+ * Same response shape as the real service, which has its own tests.
+ */
+class FakeEngine : EngineClient {
+    private val json = ObjectMapper()
+    val tokensSeen = mutableListOf<String>()
+
+    override fun next(
+        taxYear: Int,
+        answers: Map<String, Any?>,
+        bearerToken: String,
+    ): JsonNode {
+        tokensSeen += bearerToken
+        val applicable = listOfNotNull("Q1", "Q2".takeIf { answers["Q1"] == "a" }, "Q3")
+        val obsolete = answers.keys.filter { it !in applicable }
+        val next = applicable.firstOrNull { answers[it] == null }
+        return json.valueToTree(
+            mapOf(
+                "question" to next?.let { mapOf("key" to it, "type" to "SINGLE") },
+                "done" to (next == null),
+                "progress" to mapOf("answered" to applicable.count { answers[it] != null }, "total" to applicable.size),
+                "obsolete" to obsolete,
+                "packVersion" to "test",
+            ),
+        )
+    }
+
+    override fun validate(
+        taxYear: Int,
+        key: String,
+        value: Any?,
+        bearerToken: String,
+    ): String? =
+        when {
+            key !in setOf("Q1", "Q2", "Q3") -> "unknown_question"
+            key == "Q1" && value !in setOf("a", "b") -> "not_an_option"
+            value == null -> "required"
+            else -> null
+        }
+}
+
+@TestConfiguration
+class FilingTestBeans {
+    @Bean
+    fun testTokens() = TestTokens()
+
+    @Bean
+    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
+
+    @Bean
+    @Primary
+    fun fakeEngine(): FakeEngine = FakeEngine()
+}
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(FilingTestBeans::class)
+class FilingServiceTest {
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun database(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.url") { FilingTestDatabase.url }
+            registry.add("spring.flyway.default-schema") { FilingTestDatabase.schema }
+        }
+    }
+
+    @Autowired lateinit var mvc: MockMvc
+
+    @Autowired lateinit var tokens: TestTokens
+
+    @Autowired lateinit var json: ObjectMapper
+
+    @Autowired lateinit var jdbc: JdbcClient
+
+    @Autowired lateinit var engine: FakeEngine
+
+    private fun user() = UUID.randomUUID().toString()
+
+    private fun bearer(userId: String) = "Bearer ${tokens.user(userId)}"
+
+    private fun createCase(
+        auth: String,
+        year: Int = 2026,
+    ): JsonNode =
+        json.readTree(
+            mvc
+                .post("/cases") {
+                    header("Authorization", auth)
+                    contentType = MediaType.APPLICATION_JSON
+                    content = """{"taxYear":$year}"""
+                }.andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsString,
+        )
+
+    private fun answer(
+        auth: String,
+        caseId: String,
+        key: String,
+        value: String,
+        ifMatch: Int? = null,
+    ): ResultActionsDsl =
+        mvc.put("/cases/$caseId/answers/$key") {
+            header("Authorization", auth)
+            ifMatch?.let { header("If-Match", "\"$it\"") }
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"value":$value}"""
+        }
+
+    @Test
+    fun `every endpoint needs a token`() {
+        mvc.get("/cases").andExpect { status { isUnauthorized() } }
+        mvc
+            .post("/cases") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"taxYear":2026}"""
+            }.andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `creating a case is idempotent and the currency follows the tax year`() {
+        val auth = bearer(user())
+        val first = createCase(auth)
+        val second = createCase(auth)
+        second["id"].asText() shouldBe first["id"].asText()
+        first["currency"].asText() shouldBe "EUR"
+        first["taxYear"].asInt() shouldBe 2026
+        mvc.get("/cases") { header("Authorization", auth) }.andExpect {
+            jsonPath("$.length()") { value(1) }
+        }
+    }
+
+    @Test
+    fun `an unsupported tax year is refused`() {
+        mvc
+            .post("/cases") {
+                header("Authorization", bearer(user()))
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"taxYear":2019}"""
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("tax_year_not_supported") }
+            }
+    }
+
+    @Test
+    fun `the database refuses a currency that does not match the year`() {
+        val result =
+            runCatching {
+                jdbc
+                    .sql("insert into tax_case (id, taxpayer_id, tax_year, currency) values (?, ?, 2026, 'BGN')")
+                    .params(UUID.randomUUID(), UUID.randomUUID())
+                    .update()
+            }
+        result.isFailure shouldBe true
+    }
+
+    @Test
+    fun `answering walks the interview and stores the answers`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+            jsonPath("$.step.question.key") { value("Q1") }
+            jsonPath("$.step.progress.answered") { value(0) }
+        }
+        answer(auth, id, "Q1", "\"a\"").andExpect {
+            status { isOk() }
+            jsonPath("$.step.question.key") { value("Q2") }
+            jsonPath("$.case.version") { value(1) }
+        }
+        answer(auth, id, "Q2", "\"x\"").andExpect { jsonPath("$.step.question.key") { value("Q3") } }
+        answer(auth, id, "Q3", "\"y\"").andExpect {
+            jsonPath("$.step.done") { value(true) }
+            jsonPath("$.answers.Q1") { value("a") }
+            jsonPath("$.answers.Q3") { value("y") }
+        }
+    }
+
+    @Test
+    fun `changing an earlier answer removes the answers that no longer apply`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        answer(auth, id, "Q1", "\"a\"")
+        answer(auth, id, "Q2", "\"x\"")
+        answer(auth, id, "Q1", "\"b\"").andExpect {
+            jsonPath("$.step.question.key") { value("Q3") }
+            jsonPath("$.answers.Q2") { doesNotExist() }
+        }
+        jdbc
+            .sql("select count(*) from answer where case_id = ?")
+            .param(UUID.fromString(id))
+            .query(Int::class.java)
+            .single() shouldBe 1
+    }
+
+    @Test
+    fun `invalid answers are refused with the engine's code and nothing is stored`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        answer(auth, id, "Q1", "\"zzz\"").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("not_an_option") }
+        }
+        answer(auth, id, "NOPE", "\"a\"").andExpect { jsonPath("$.code") { value("unknown_question") } }
+        answer(auth, id, "bad key!", "\"a\"").andExpect { status { isBadRequest() } }
+        jdbc
+            .sql("select count(*) from answer where case_id = ?")
+            .param(UUID.fromString(id))
+            .query(Int::class.java)
+            .single() shouldBe 0
+    }
+
+    @Test
+    fun `another user cannot see, read or answer the case, and learns nothing about it`() {
+        val owner = bearer(user())
+        val stranger = bearer(user())
+        val id = createCase(owner)["id"].asText()
+        mvc.get("/cases/$id") { header("Authorization", stranger) }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("case_not_found") }
+        }
+        mvc.get("/cases/$id/interview") { header("Authorization", stranger) }.andExpect { status { isNotFound() } }
+        answer(stranger, id, "Q1", "\"a\"").andExpect { status { isNotFound() } }
+        // same answer as for a case that does not exist at all
+        mvc.get("/cases/${UUID.randomUUID()}") { header("Authorization", stranger) }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("case_not_found") }
+        }
+        mvc.get("/cases") { header("Authorization", stranger) }.andExpect { jsonPath("$.length()") { value(0) } }
+    }
+
+    @Test
+    fun `an accountant acts only inside the granted scopes and years, and is recorded as the actor`() {
+        val client = user()
+        val accountant = user()
+        val id = createCase(bearer(client))["id"].asText()
+
+        fun delegated(
+            scopes: Set<String>,
+            years: Set<Int> = setOf(2026),
+        ) = "Bearer ${tokens.delegated(client, accountant, scopes, years)}"
+
+        // read-only grant: may read, may not write
+        val readOnly = delegated(setOf(Scopes.CASE_READ))
+        mvc.get("/cases/$id") { header("Authorization", readOnly) }.andExpect { status { isOk() } }
+        answer(readOnly, id, "Q1", "\"a\"").andExpect { status { isNotFound() } }
+
+        // grant for another year: nothing
+        val wrongYear = delegated(setOf(Scopes.CASE_READ, Scopes.CASE_WRITE), setOf(2025))
+        mvc.get("/cases/$id") { header("Authorization", wrongYear) }.andExpect { status { isNotFound() } }
+        mvc.get("/cases") { header("Authorization", wrongYear) }.andExpect { jsonPath("$.length()") { value(0) } }
+
+        // no scopes at all: nothing
+        mvc.get("/cases/$id") { header("Authorization", delegated(emptySet())) }.andExpect { status { isNotFound() } }
+
+        // read and write: works, and the answer records the accountant, not the client
+        val full = delegated(setOf(Scopes.CASE_READ, Scopes.CASE_WRITE))
+        answer(full, id, "Q1", "\"b\"").andExpect { status { isOk() } }
+        jdbc
+            .sql("select answered_by from answer where case_id = ? and question_key = 'Q1'")
+            .param(UUID.fromString(id))
+            .query(UUID::class.java)
+            .single()
+            .toString() shouldBe accountant
+
+        // a delegate cannot create cases for the client
+        mvc
+            .post("/cases") {
+                header("Authorization", full)
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"taxYear":2026}"""
+            }.andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `a write based on a stale version is refused and nothing changes`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        answer(auth, id, "Q1", "\"a\"", ifMatch = 0).andExpect { status { isOk() } }
+        // a second editor still thinks the version is 0
+        answer(auth, id, "Q1", "\"b\"", ifMatch = 0).andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("case_changed") }
+        }
+        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+            jsonPath("$.answers.Q1") { value("a") }
+            jsonPath("$.case.version") { value(1) }
+        }
+        // with the current version it goes through
+        answer(auth, id, "Q1", "\"b\"", ifMatch = 1).andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `the caller's token is passed on to the engine`() {
+        val userId = user()
+        val auth = bearer(userId)
+        val id = createCase(auth)["id"].asText()
+        engine.tokensSeen.clear()
+        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect { status { isOk() } }
+        engine.tokensSeen.size shouldNotBe 0
+        engine.tokensSeen.all { "Bearer $it" == auth } shouldBe true
+    }
+
+    @Test
+    fun `revisiting a question returns its stored value`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        answer(auth, id, "Q1", "\"b\"")
+        // Q3 is next and has no stored value yet
+        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+            jsonPath("$.step.question.key") { value("Q3") }
+            jsonPath("$.currentValue") { value(null) }
+            jsonPath("$.answers.Q1") { value("b") }
+        }
+    }
+}

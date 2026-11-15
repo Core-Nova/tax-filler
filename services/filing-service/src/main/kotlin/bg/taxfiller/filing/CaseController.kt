@@ -1,0 +1,153 @@
+package bg.taxfiller.filing
+
+import bg.taxfiller.security.Principal
+import bg.taxfiller.security.Scopes
+import bg.taxfiller.web.ConflictException
+import bg.taxfiller.web.NotFoundException
+import bg.taxfiller.web.ProblemException
+import com.fasterxml.jackson.databind.JsonNode
+import jakarta.servlet.http.HttpServletRequest
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+data class CreateCaseRequest(
+    val taxYear: Int,
+)
+
+data class CaseResponse(
+    val id: UUID,
+    val taxYear: Int,
+    val currency: String,
+    val status: String,
+    val version: Int,
+)
+
+data class AnswerRequest(
+    val value: Any?,
+)
+
+data class InterviewResponse(
+    val case: CaseResponse,
+    /** The engine's step: question, progress, blocks, done. */
+    val step: JsonNode,
+    /** The stored answer to the question being asked, when the user is revisiting it. */
+    val currentValue: Any?,
+    val answers: Map<String, Any?>,
+)
+
+@RestController
+class CaseController(
+    private val cases: CaseRepository,
+    private val engine: EngineClient,
+    private val props: FilingProperties,
+) {
+    @PostMapping("/cases")
+    fun create(
+        @RequestBody body: CreateCaseRequest,
+        principal: Principal,
+    ): ResponseEntity<CaseResponse> {
+        // creating a case is the taxpayer's own act: never done by a delegate
+        if (principal.isDelegated) throw NotFoundException("case_not_found")
+        if (body.taxYear !in props.supportedYears) {
+            throw ProblemException(HttpStatus.BAD_REQUEST, "tax_year_not_supported", "This tax year is not supported")
+        }
+        val case = cases.findOrCreate(UUID.fromString(principal.subject), body.taxYear)
+        return ResponseEntity.ok(case.toResponse())
+    }
+
+    @GetMapping("/cases")
+    fun list(principal: Principal): List<CaseResponse> {
+        val all = cases.listFor(UUID.fromString(principal.subject))
+        // a delegate sees only the years the client granted
+        return all.filter { principal.mayAct(it.taxpayerId.toString(), Scopes.CASE_READ, it.taxYear) }.map { it.toResponse() }
+    }
+
+    @GetMapping("/cases/{id}")
+    fun get(
+        @PathVariable id: UUID,
+        principal: Principal,
+    ): CaseResponse = authorized(id, principal, Scopes.CASE_READ).toResponse()
+
+    @GetMapping("/cases/{id}/interview")
+    @Transactional
+    fun interview(
+        @PathVariable id: UUID,
+        principal: Principal,
+        request: HttpServletRequest,
+    ): InterviewResponse {
+        val case = authorized(id, principal, Scopes.CASE_READ)
+        return step(case, request.bearer())
+    }
+
+    @PutMapping("/cases/{id}/answers/{key}")
+    @Transactional
+    fun answer(
+        @PathVariable id: UUID,
+        @PathVariable key: String,
+        @RequestBody body: AnswerRequest,
+        @RequestHeader(name = "If-Match", required = false) ifMatch: String?,
+        principal: Principal,
+        request: HttpServletRequest,
+    ): InterviewResponse {
+        val case = authorized(id, principal, Scopes.CASE_WRITE)
+        if (!KEY.matches(key)) throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_question", "Unknown question")
+        val token = request.bearer()
+
+        val problem = engine.validate(case.taxYear, key, body.value, token)
+        if (problem != null) throw ProblemException(HttpStatus.BAD_REQUEST, problem, "The answer is not valid")
+
+        val expected = ifMatch?.trim('"')?.toIntOrNull()
+        cases.saveAnswer(case.id, key, body.value!!, UUID.fromString(principal.auditActor), expected, null)
+            ?: throw ConflictException("case_changed", "Someone else changed this return")
+
+        return step(cases.find(case.id)!!, token)
+    }
+
+    /** Asks the engine what comes next and drops stored answers that no longer apply. */
+    private fun step(
+        case: TaxCase,
+        token: String,
+    ): InterviewResponse {
+        var answers = cases.answers(case.id)
+        var step = engine.next(case.taxYear, answers, token)
+        val obsolete = step["obsolete"]?.map { it.asText() } ?: emptyList()
+        if (obsolete.isNotEmpty()) {
+            cases.deleteAnswers(case.id, obsolete)
+            answers = answers - obsolete.toSet()
+            step = engine.next(case.taxYear, answers, token)
+        }
+        val currentKey = step["question"]?.takeIf { !it.isNull }?.get("key")?.asText()
+        return InterviewResponse(case.toResponse(), step, currentKey?.let { answers[it] }, answers)
+    }
+
+    /**
+     * Loads the case and checks the caller may do [scope] on it. A case the caller has no
+     * relationship to is reported as missing, so its existence is not revealed.
+     */
+    private fun authorized(
+        id: UUID,
+        principal: Principal,
+        scope: String,
+    ): TaxCase {
+        val case = cases.find(id) ?: throw NotFoundException("case_not_found")
+        if (!principal.mayAct(case.taxpayerId.toString(), scope, case.taxYear)) throw NotFoundException("case_not_found")
+        return case
+    }
+
+    private fun HttpServletRequest.bearer(): String = getHeader("Authorization").substring(7).trim()
+
+    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version)
+
+    companion object {
+        private val KEY = Regex("^[A-Za-z0-9_]{1,40}$")
+    }
+}
