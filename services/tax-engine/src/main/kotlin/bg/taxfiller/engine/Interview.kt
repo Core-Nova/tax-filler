@@ -23,6 +23,7 @@ data class InterviewStep(
     /** Stored answers that no longer apply because an earlier answer changed. */
     val obsolete: List<String>,
     val packVersion: String,
+    val schemaVersion: Int = QUESTION_SCHEMA_VERSION,
 )
 
 sealed interface Validation {
@@ -128,6 +129,28 @@ class Interview(
 
             QuestionType.COUNTRY ->
                 if (value is String && COUNTRY.matches(value)) Validation.Ok else Validation.Invalid("not_a_country")
+
+            QuestionType.TEXT -> {
+                val s = (value as? String)?.trim() ?: return Validation.Invalid("not_text")
+                when {
+                    s.isEmpty() -> Validation.Invalid("required")
+                    s.length > (q.maxLength ?: 500) -> Validation.Invalid("too_long")
+                    // control characters have no place in an answer and can break logs and PDFs
+                    s.any { it.isISOControl() && it != '\n' } -> Validation.Invalid("invalid_characters")
+                    else -> Validation.Ok
+                }
+            }
+
+            QuestionType.DATE -> {
+                val s = value as? String ?: return Validation.Invalid("not_a_date")
+                val d =
+                    if (DATE.matches(s)) runCatching { java.time.LocalDate.parse(s) }.getOrNull() else null
+                when {
+                    d == null -> Validation.Invalid("not_a_date")
+                    d.year < 1900 || d.year > 2100 -> Validation.Invalid("out_of_range")
+                    else -> Validation.Ok
+                }
+            }
         }
     }
 
@@ -142,6 +165,7 @@ class Interview(
 
     companion object {
         private val COUNTRY = Regex("^[A-Z]{2}$")
+        private val DATE = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
         private val DECIMAL = Regex("^[0-9]{1,12}(\\.[0-9]{1,6})?$")
     }
 }

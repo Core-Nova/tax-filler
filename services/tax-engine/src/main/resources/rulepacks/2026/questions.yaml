@@ -360,6 +360,17 @@ questions:
       }
     options: *yesNo
 
+  - key: P4
+    block: sales
+    type: DATE
+    when: { includes: [P1, realestate] }
+    text: { bg: 'Кога придоби имота?', en: 'When did you acquire the property?' }
+    help:
+      {
+        bg: 'Датата от нотариалния акт. От нея зависи дали продажбата се облага.',
+        en: 'The date on the deed. It decides whether the sale is taxed.',
+      }
+
   - key: P5
     block: sales
     type: MULTI
@@ -377,6 +388,18 @@ questions:
         }
       - { value: bg_broker, label: { bg: 'Български брокер', en: 'A Bulgarian broker' } }
       - { value: crypto_exchange, label: { bg: 'Крипто борса', en: 'A crypto exchange' } }
+
+  - key: P7
+    block: sales
+    type: TEXT
+    when: { includes: [P1, other] }
+    maxLength: 300
+    text: { bg: 'Какво друго продаде?', en: 'What else did you sell?' }
+    placeholder:
+      {
+        bg: 'Например: картина, лодка, авторски права',
+        en: 'For example: a painting, a boat, copyright',
+      }
 
   - key: P6
     block: sales

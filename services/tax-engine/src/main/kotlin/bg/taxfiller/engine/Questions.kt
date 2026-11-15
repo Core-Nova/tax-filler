@@ -26,7 +26,20 @@ enum class QuestionType {
     NUMBER,
     PERCENT,
     COUNTRY,
+
+    /** Open answer in the user's own words. */
+    TEXT,
+
+    /** A calendar date, sent as YYYY-MM-DD. */
+    DATE,
 }
+
+/**
+ * Version of the question format the client receives. Raise it only for a change an older app
+ * cannot ignore; adding a question type is not such a change, because the app falls back to a
+ * plain text field for any type it does not know.
+ */
+const val QUESTION_SCHEMA_VERSION = 1
 
 /**
  * One question, as data. Adding or rewording a question changes the rule pack, never the
@@ -44,6 +57,10 @@ data class Question(
     val `when`: JsonNode? = null,
     val min: BigDecimal? = null,
     val max: BigDecimal? = null,
+    /** For TEXT: the longest answer accepted. */
+    val maxLength: Int? = null,
+    /** Hint shown inside an empty field, such as an example answer. */
+    val placeholder: Text? = null,
 )
 
 data class Block(

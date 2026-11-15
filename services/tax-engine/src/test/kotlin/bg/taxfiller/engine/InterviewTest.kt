@@ -182,6 +182,8 @@ class InterviewTest {
                 "P2" to "lt3",
                 "P3" to "yes",
                 "P3A" to "no",
+                "P4" to "2021-06-30",
+                "P7" to "a painting",
                 "P5" to listOf("foreign_broker"),
                 "P6" to "no",
                 "A1" to listOf("salary", "dividends"),
@@ -328,6 +330,30 @@ class InterviewTest {
         holds("""{"all":[{"eq":["A","x"]},{"eq":["B","y"]}]}""", mapOf("A" to "x", "B" to "y")) shouldBe true
         holds("""{"any":[{"eq":["A","x"]},{"eq":["B","y"]}]}""", mapOf("B" to "y")) shouldBe true
         Conditions.referencedKeys(json.readTree("""{"any":[{"eq":["A","x"]},{"not":{"includes":["B","y"]}}]}""")) shouldBe setOf("A", "B")
+    }
+
+    @Test
+    fun `open text and date answers are validated`() {
+        fun code(
+            key: String,
+            value: Any?,
+        ) = (interview.validate(key, value) as? Validation.Invalid)?.code
+
+        interview.validate("P7", "a painting") shouldBe Validation.Ok
+        code("P7", "   ") shouldBe "required"
+        code("P7", "x".repeat(301)) shouldBe "too_long"
+        code("P7", "bad\u0000value") shouldBe "invalid_characters"
+        code("P7", 42) shouldBe "not_text"
+
+        interview.validate("P4", "2021-06-30") shouldBe Validation.Ok
+        code("P4", "2021-02-30") shouldBe "not_a_date"
+        code("P4", "30.06.2021") shouldBe "not_a_date"
+        code("P4", "1850-01-01") shouldBe "out_of_range"
+    }
+
+    @Test
+    fun `every step carries the question schema version`() {
+        interview.next(emptyMap()).schemaVersion shouldBe QUESTION_SCHEMA_VERSION
     }
 
     @Test
