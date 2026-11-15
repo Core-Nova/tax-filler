@@ -13,6 +13,9 @@ test('allows development defaults and placeholders', () => {
     'POSTGRES_PASSWORD: ${POSTGRES_SUPERPASS:-dev-postgres}',
     "'redis-cli -a ${REDIS_PASSWORD:-dev-redis} --no-auth-warning ping'",
     'PASS="${SERVICE_DB_PASSWORD:-dev-service}"',
+    'val token = newToken()',
+    'val token = mailer.tokenFor(email)',
+    'const secret = process.env.SESSION_SECRET;',
   ].join('\n');
   assert.deepEqual(findSecrets(ok), []);
 });

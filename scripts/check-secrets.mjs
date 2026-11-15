@@ -19,7 +19,10 @@ const rules = [
     // key = value where the key name suggests a secret and the value is not a dev default,
     // a variable reference or a placeholder
     // ":-" covers shell defaults such as ${REDIS_PASSWORD:-dev-redis}
-    re: /(?:pass(?:word)?|secret|token|api[_-]?key|private[_-]?key)["']?\s*(?::-|[:=])\s*["']?(?!dev-|-|\$\{|<|change-?me|example|null|true|false|\s|["'])([^\s"',;}]{8,})/i,
+    re: /(?:pass(?:word)?|secret|token|api[_-]?key|private[_-]?key)["']?\s*(?::-|[:=])\s*(["']?)(?!dev-|-|\$\{|<|change-?me|example|null|true|false|\s|["'])([^\s"',;}]{8,})/i,
+    // In program code an unquoted right-hand side is an expression (a call, a variable),
+    // not a literal secret: `val token = newToken()`. Only quoted literals count there.
+    accept: (m, line) => m[1] !== '' || !/[()]|\b(?:val|var|const|let|return|fun|def)\b/.test(line),
   },
 ];
 
@@ -28,7 +31,8 @@ export function findSecrets(text) {
   const lines = text.split('\n');
   lines.forEach((line, i) => {
     for (const rule of rules) {
-      if (rule.re.test(line))
+      const m = rule.re.exec(line);
+      if (m && (!rule.accept || rule.accept(m, line)))
         hits.push({ line: i + 1, rule: rule.name, text: line.trim().slice(0, 80) });
     }
   });
