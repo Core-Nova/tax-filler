@@ -1,0 +1,54 @@
+server:
+  port: 8081
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        name: __Host-identity
+        http-only: true
+        secure: ${IDENTITY_COOKIE_SECURE:false} # true behind TLS; false only for plain-http local development
+        same-site: lax
+
+spring:
+  application:
+    name: identity-service
+  datasource:
+    url: ${IDENTITY_DB_URL:jdbc:postgresql://localhost:5432/identity}
+    username: ${IDENTITY_DB_USER:identity_svc}
+    password: ${IDENTITY_DB_PASSWORD:dev-service}
+  flyway:
+    enabled: true
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+taxfiller:
+  identity:
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+    public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+    mail-from: no-reply@taxfiller.localhost
+    access-token-minutes: 10
+    refresh-token-hours: 12
+    clients:
+      bff:
+        id: taxfiller-bff
+        secret: ${BFF_CLIENT_SECRET:dev-bff-client-secret}
+        redirect-uris:
+          - http://localhost:8080/api/v1/auth/callback
+          - http://localhost:3000/api/v1/auth/callback
+      mobile:
+        id: taxfiller-mobile
+        redirect-uris:
+          - taxfiller://auth/callback
+          - http://localhost:8082/auth/callback

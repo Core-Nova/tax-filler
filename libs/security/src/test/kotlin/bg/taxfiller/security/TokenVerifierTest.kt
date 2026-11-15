@@ -34,6 +34,20 @@ class TokenVerifierTest {
     }
 
     @Test
+    fun `scope is accepted as a list as well as a string`() {
+        val base =
+            com.nimbusds.jwt.SignedJWT
+                .parse(tokens.user("user-1"))
+                .jwtClaimsSet
+        val asList =
+            com.nimbusds.jwt.JWTClaimsSet
+                .Builder(base)
+                .claim("scope", listOf("openid", "case:read"))
+                .build()
+        verifier.verify(tokens.sign(asList)).scopes shouldBe setOf("openid", "case:read")
+    }
+
+    @Test
     fun `expired tokens are rejected`() {
         val expired = tokens.user("user-1", expiresAt = Instant.now().minusSeconds(120))
         shouldThrow<InvalidTokenException> { verifier.verify(expired) }

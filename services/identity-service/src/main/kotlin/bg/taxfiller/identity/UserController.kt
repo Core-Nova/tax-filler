@@ -1,0 +1,71 @@
+package bg.taxfiller.identity
+
+import bg.taxfiller.web.NotFoundException
+import bg.taxfiller.web.ProblemException
+import jakarta.validation.Valid
+import jakarta.validation.constraints.Email
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Size
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+data class RegisterRequest(
+    @field:NotBlank @field:Email @field:Size(max = 254) val email: String,
+    @field:NotBlank @field:Size(max = 128) val password: String,
+)
+
+data class VerifyRequest(
+    @field:NotBlank @field:Size(max = 200) val token: String,
+)
+
+data class MeResponse(
+    val id: UUID,
+    val email: String,
+    val emailVerified: Boolean,
+    val roles: List<String>,
+)
+
+@RestController
+class UserController(
+    private val service: UserService,
+    private val users: UserRepository,
+) {
+    /** Always answers 202 with the same body, whether or not the address was already registered. */
+    @PostMapping("/users")
+    fun register(
+        @Valid @RequestBody body: RegisterRequest,
+    ): ResponseEntity<Map<String, String>> {
+        try {
+            service.register(body.email, body.password)
+        } catch (_: WeakPasswordException) {
+            throw ProblemException(HttpStatus.BAD_REQUEST, "weak_password", "Choose a longer or less common password")
+        }
+        return ResponseEntity.accepted().body(mapOf("status" to "verification_sent"))
+    }
+
+    @PostMapping("/users/verify")
+    fun verify(
+        @Valid @RequestBody body: VerifyRequest,
+    ): ResponseEntity<Void> {
+        if (!service.verifyEmail(body.token)) {
+            throw ProblemException(HttpStatus.BAD_REQUEST, "invalid_or_expired_link", "This link is not valid any more")
+        }
+        return ResponseEntity.noContent().build()
+    }
+
+    @GetMapping("/users/me")
+    fun me(
+        @AuthenticationPrincipal jwt: Jwt,
+    ): MeResponse {
+        val id = UUID.fromString(jwt.subject)
+        val user = users.findById(id) ?: throw NotFoundException("user_not_found")
+        return MeResponse(user.id, user.email, user.emailVerified, users.roles(id).map { it.name }.sorted())
+    }
+}

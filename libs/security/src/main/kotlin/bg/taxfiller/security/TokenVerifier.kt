@@ -55,11 +55,13 @@ class TokenVerifier(
             stringList(claims, "roles")
                 .mapNotNull { name -> Role.entries.firstOrNull { it.name == name } }
                 .toSet()
+        // the standard form is one space-separated string; some issuers, ours included, send a list
         val scopes =
-            (claims.getStringClaim("scope") ?: "")
-                .split(' ')
-                .filter { it.isNotBlank() }
-                .toSet()
+            when (val raw = claims.getClaim("scope")) {
+                is String -> raw.split(' ')
+                is List<*> -> raw.filterIsInstance<String>()
+                else -> emptyList()
+            }.filter { it.isNotBlank() }.toSet()
         val years = (claims.getClaim("tax_years") as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }?.toSet() ?: emptySet()
         return Principal(
             subject = claims.subject,

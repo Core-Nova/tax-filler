@@ -11,4 +11,5 @@ include(
     "libs:common",
     "libs:security",
     "libs:web",
+    "services:identity-service",
 )
