@@ -1,0 +1,137 @@
+package bg.taxfiller.web
+
+import bg.taxfiller.security.InvalidTokenException
+import com.fasterxml.jackson.annotation.JsonInclude
+import jakarta.servlet.http.HttpServletRequest
+import org.slf4j.LoggerFactory
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.HttpRequestMethodNotSupportedException
+import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.servlet.resource.NoResourceFoundException
+
+/**
+ * Error body in the problem-details format (RFC 9457). [code] is stable and machine-readable;
+ * clients map it to localized text. Nothing internal is ever placed in [detail].
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class Problem(
+    val type: String,
+    val title: String,
+    val status: Int,
+    val code: String,
+    val detail: String? = null,
+    val requestId: String? = null,
+    val errors: List<FieldError>? = null,
+) {
+    data class FieldError(
+        val field: String,
+        val code: String,
+    )
+}
+
+/** Throw from anywhere in a service to return a problem response. */
+open class ProblemException(
+    val status: HttpStatus,
+    val code: String,
+    val title: String,
+    val detail: String? = null,
+) : RuntimeException("$code: $title")
+
+class NotFoundException(
+    code: String = "not_found",
+) : ProblemException(HttpStatus.NOT_FOUND, code, "Not found")
+
+class ForbiddenException(
+    code: String = "forbidden",
+) : ProblemException(HttpStatus.FORBIDDEN, code, "Not allowed")
+
+class ConflictException(
+    code: String,
+    title: String = "Conflict",
+) : ProblemException(HttpStatus.CONFLICT, code, title)
+
+class UnauthorizedException(
+    code: String = "unauthenticated",
+) : ProblemException(HttpStatus.UNAUTHORIZED, code, "Sign in required")
+
+@RestControllerAdvice
+class ProblemHandler {
+    private val log = LoggerFactory.getLogger(ProblemHandler::class.java)
+
+    @ExceptionHandler(ProblemException::class)
+    fun handle(
+        e: ProblemException,
+        request: HttpServletRequest,
+    ): ResponseEntity<Problem> = respond(e.status, e.code, e.title, e.detail, request)
+
+    @ExceptionHandler(InvalidTokenException::class)
+    fun handle(
+        @Suppress("UNUSED_PARAMETER") e: InvalidTokenException,
+        request: HttpServletRequest,
+    ): ResponseEntity<Problem> = respond(HttpStatus.UNAUTHORIZED, "invalid_token", "Sign in required", null, request)
+
+    @ExceptionHandler(MethodArgumentNotValidException::class)
+    fun handle(
+        e: MethodArgumentNotValidException,
+        request: HttpServletRequest,
+    ): ResponseEntity<Problem> {
+        val errors = e.bindingResult.fieldErrors.map { Problem.FieldError(it.field, it.code ?: "invalid") }
+        return respond(HttpStatus.BAD_REQUEST, "validation_failed", "Some fields are not valid", null, request, errors)
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun handle(
+        @Suppress("UNUSED_PARAMETER") e: HttpMessageNotReadableException,
+        request: HttpServletRequest,
+    ): ResponseEntity<Problem> = respond(HttpStatus.BAD_REQUEST, "malformed_request", "The request could not be read", null, request)
+
+    @ExceptionHandler(NoResourceFoundException::class)
+    fun handle(
+        @Suppress("UNUSED_PARAMETER") e: NoResourceFoundException,
+        request: HttpServletRequest,
+    ): ResponseEntity<Problem> = respond(HttpStatus.NOT_FOUND, "not_found", "Not found", null, request)
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
+    fun handle(
+        @Suppress("UNUSED_PARAMETER") e: HttpRequestMethodNotSupportedException,
+        request: HttpServletRequest,
+    ): ResponseEntity<Problem> = respond(HttpStatus.METHOD_NOT_ALLOWED, "method_not_allowed", "Method not allowed", null, request)
+
+    @ExceptionHandler(Exception::class)
+    fun handleUnexpected(
+        e: Exception,
+        request: HttpServletRequest,
+    ): ResponseEntity<Problem> {
+        // the cause is logged with the request id; the caller learns nothing about internals
+        log.error("unexpected error on {} {}", request.method, request.requestURI, e)
+        return respond(HttpStatus.INTERNAL_SERVER_ERROR, "internal_error", "Something went wrong", null, request)
+    }
+
+    private fun respond(
+        status: HttpStatus,
+        code: String,
+        title: String,
+        detail: String?,
+        request: HttpServletRequest,
+        errors: List<Problem.FieldError>? = null,
+    ): ResponseEntity<Problem> =
+        ResponseEntity
+            .status(status)
+            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+            .body(
+                Problem(
+                    type = "https://taxfiller.example/problems/$code",
+                    title = title,
+                    status = status.value(),
+                    code = code,
+                    detail = detail,
+                    requestId = request.getAttribute(RequestIdFilter.ATTRIBUTE) as? String,
+                    errors = errors,
+                ),
+            )
+}

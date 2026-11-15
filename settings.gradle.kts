@@ -10,4 +10,5 @@ include(
     "libs:validation",
     "libs:common",
     "libs:security",
+    "libs:web",
 )
