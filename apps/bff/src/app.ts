@@ -1,0 +1,298 @@
+import { timingSafeEqual } from 'node:crypto';
+import cookie from '@fastify/cookie';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { type Config, sessionCookieName } from './config.js';
+import { type OidcClient, newPkce } from './oidc.js';
+import { type Session, type SessionStore, randomId } from './session.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Present when the caller has a valid cookie session or bearer token. */
+    auth?: { userId: string; roles: string[]; via: 'cookie' | 'bearer'; session?: Session };
+  }
+}
+
+export interface Deps {
+  config: Config;
+  store: SessionStore;
+  oidc: OidcClient;
+  now?: () => number;
+}
+
+const LOGIN_COOKIE = 'tf_login';
+const LOGIN_TTL_SECONDS = 600;
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** Endpoints that work without a session, so there is nothing for a forged request to abuse. */
+const ANONYMOUS_POSTS = new Set(['/api/v1/auth/register', '/api/v1/auth/verify-email']);
+
+function problem(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  status: number,
+  code: string,
+  title: string,
+) {
+  return reply
+    .code(status)
+    .type('application/problem+json')
+    .send({
+      type: `https://taxfiller.example/problems/${code}`,
+      title,
+      status,
+      code,
+      requestId: req.id,
+    });
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+export async function buildApp(deps: Deps): Promise<FastifyInstance> {
+  const { config, store, oidc } = deps;
+  const now = deps.now ?? Date.now;
+  const cookieName = sessionCookieName(config);
+  const idleSeconds = config.SESSION_IDLE_MINUTES * 60;
+  const maxMs = config.SESSION_MAX_HOURS * 3600 * 1000;
+
+  const app = Fastify({
+    logger: {
+      level: config.LOG_LEVEL,
+      // never log credentials or cookies
+      redact: {
+        paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+        remove: true,
+      },
+    },
+    genReqId: (req) => {
+      const incoming = req.headers['x-request-id'];
+      return typeof incoming === 'string' && /^[A-Za-z0-9._-]{8,64}$/.test(incoming)
+        ? incoming
+        : randomId(16);
+    },
+    bodyLimit: 1024 * 1024,
+  });
+
+  await app.register(cookie);
+
+  const cookieOptions = {
+    httpOnly: true,
+    secure: config.COOKIE_SECURE,
+    sameSite: 'lax' as const,
+    path: '/',
+  };
+
+  // In development the web app is served from another port, so the browser needs explicit
+  // permission to call this API with the cookie. Only the configured app origin is allowed;
+  // behind the gateway both share one origin and this never triggers.
+  const appOrigin = new URL(config.APP_URL).origin;
+  app.addHook('onRequest', async (req, reply) => {
+    const origin = req.headers.origin;
+    if (origin !== appOrigin) return;
+    reply.header('access-control-allow-origin', appOrigin);
+    reply.header('access-control-allow-credentials', 'true');
+    reply.header('vary', 'Origin');
+    if (req.method === 'OPTIONS') {
+      reply.header('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE');
+      reply.header('access-control-allow-headers', 'content-type,x-csrf-token,x-request-id');
+      reply.header('access-control-max-age', '600');
+      return reply.code(204).send();
+    }
+  });
+
+  app.addHook('onSend', async (req, reply) => {
+    reply.header('x-request-id', req.id);
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'no-referrer');
+    reply.header('cache-control', 'no-store');
+  });
+
+  async function destroySession(reply: FastifyReply, id: string | undefined) {
+    if (id) await store.delete(id);
+    reply.clearCookie(cookieName, cookieOptions);
+  }
+
+  /** Renews the access token shortly before it expires. Returns false when the session is dead. */
+  async function ensureFreshToken(session: Session): Promise<boolean> {
+    if (session.accessExpiresAt - now() > 60_000) return true;
+    if (!session.refreshToken) return false;
+    try {
+      const tokens = await oidc.refresh(session.refreshToken);
+      session.accessToken = tokens.accessToken;
+      session.refreshToken = tokens.refreshToken ?? session.refreshToken;
+      session.accessExpiresAt = now() + tokens.expiresInSeconds * 1000;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Authenticate: a bearer token (mobile app) or the session cookie (browser).
+  app.addHook('preHandler', async (req, reply) => {
+    const header = req.headers.authorization;
+    if (header?.toLowerCase().startsWith('bearer ')) {
+      try {
+        const identity = await oidc.verifyAccessToken(header.slice(7).trim());
+        req.auth = { ...identity, via: 'bearer' };
+      } catch {
+        return problem(req, reply, 401, 'invalid_token', 'Sign in required');
+      }
+      return;
+    }
+
+    const id = req.cookies[cookieName];
+    if (!id) return;
+    const session = await store.get(id);
+    if (!session) {
+      reply.clearCookie(cookieName, cookieOptions);
+      return;
+    }
+    if (now() - session.createdAt > maxMs || !(await ensureFreshToken(session))) {
+      await destroySession(reply, id);
+      return;
+    }
+    session.lastSeenAt = now();
+    await store.set(session, idleSeconds);
+    req.auth = { userId: session.userId, roles: session.roles, via: 'cookie', session };
+
+    // Cross-site request forgery: a changing request made with the cookie must also carry the
+    // per-session token in a header, which another site cannot read or set.
+    const path = req.url.split('?')[0] ?? '';
+    if (!SAFE_METHODS.has(req.method) && !ANONYMOUS_POSTS.has(path)) {
+      const sent = req.headers['x-csrf-token'];
+      if (typeof sent !== 'string' || !safeEqual(sent, session.csrfToken)) {
+        return problem(req, reply, 403, 'csrf_token_invalid', 'Request could not be verified');
+      }
+    }
+  });
+
+  app.get('/api/v1/health', async () => ({ status: 'UP' }));
+
+  // ---- sign-in -----------------------------------------------------------------------------
+
+  app.get('/api/v1/auth/login', async (_req, reply) => {
+    const state = randomId(24);
+    const { verifier, challenge } = newPkce();
+    await store.putLogin(state, { verifier, createdAt: now() }, LOGIN_TTL_SECONDS);
+    // binds the attempt to this browser, so a link prepared elsewhere cannot complete here
+    reply.setCookie(LOGIN_COOKIE, state, {
+      ...cookieOptions,
+      path: '/api/v1/auth',
+      maxAge: LOGIN_TTL_SECONDS,
+    });
+    return reply.redirect(oidc.authorizeUrl(state, challenge));
+  });
+
+  const CallbackQuery = z.object({ code: z.string().min(1).max(2048), state: z.string().min(1) });
+
+  app.get('/api/v1/auth/callback', async (req, reply) => {
+    const parsed = CallbackQuery.safeParse(req.query);
+    const bound = req.cookies[LOGIN_COOKIE];
+    reply.clearCookie(LOGIN_COOKIE, { ...cookieOptions, path: '/api/v1/auth' });
+    if (!parsed.success || !bound || !safeEqual(bound, parsed.data.state)) {
+      return problem(req, reply, 400, 'login_state_invalid', 'Sign-in could not be completed');
+    }
+    const attempt = await store.takeLogin(parsed.data.state);
+    if (!attempt) {
+      return problem(req, reply, 400, 'login_state_invalid', 'Sign-in could not be completed');
+    }
+
+    let session: Session;
+    try {
+      const tokens = await oidc.exchangeCode(parsed.data.code, attempt.verifier);
+      const identity = await oidc.verifyAccessToken(tokens.accessToken);
+      session = {
+        id: randomId(), // always a new id at sign-in: an id planted beforehand is useless
+        userId: identity.userId,
+        roles: identity.roles,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        accessExpiresAt: now() + tokens.expiresInSeconds * 1000,
+        csrfToken: randomId(24),
+        createdAt: now(),
+        lastSeenAt: now(),
+      };
+    } catch (e) {
+      req.log.warn({ err: (e as Error).message }, 'code exchange failed');
+      return problem(req, reply, 400, 'login_failed', 'Sign-in could not be completed');
+    }
+
+    const previous = req.cookies[cookieName];
+    if (previous) await store.delete(previous);
+    await store.set(session, idleSeconds);
+    reply.setCookie(cookieName, session.id, cookieOptions);
+    return reply.redirect(config.APP_URL);
+  });
+
+  app.post('/api/v1/auth/logout', async (req, reply) => {
+    if (req.auth?.via === 'cookie') await destroySession(reply, req.auth.session?.id);
+    return reply.code(204).send();
+  });
+
+  // ---- account ------------------------------------------------------------------------------
+
+  const Register = z.object({
+    email: z.string().email().max(254),
+    password: z.string().min(1).max(128),
+  });
+
+  app.post('/api/v1/auth/register', async (req, reply) => {
+    const parsed = Register.safeParse(req.body);
+    if (!parsed.success) {
+      return problem(req, reply, 400, 'validation_failed', 'Some fields are not valid');
+    }
+    const res = await oidc.register(parsed.data.email, parsed.data.password);
+    if (res.status === 202) return reply.code(202).send({ status: 'verification_sent' });
+    const code = (res.body as { code?: string } | undefined)?.code;
+    if (res.status === 400 && code === 'weak_password') {
+      return problem(req, reply, 400, 'weak_password', 'Choose a longer or less common password');
+    }
+    if (res.status === 400) {
+      return problem(req, reply, 400, 'validation_failed', 'Some fields are not valid');
+    }
+    return problem(req, reply, 502, 'upstream_error', 'Please try again');
+  });
+
+  const VerifyEmail = z.object({ token: z.string().min(1).max(200) });
+
+  app.post('/api/v1/auth/verify-email', async (req, reply) => {
+    const parsed = VerifyEmail.safeParse(req.body);
+    if (!parsed.success) {
+      return problem(req, reply, 400, 'validation_failed', 'Some fields are not valid');
+    }
+    const res = await oidc.verifyEmail(parsed.data.token);
+    if (res.status === 204) return reply.code(204).send();
+    if (res.status === 400) {
+      return problem(req, reply, 400, 'invalid_or_expired_link', 'This link is not valid any more');
+    }
+    return problem(req, reply, 502, 'upstream_error', 'Please try again');
+  });
+
+  app.get('/api/v1/me', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const { userId, roles, via, session } = req.auth;
+    return {
+      id: userId,
+      roles,
+      via,
+      // the browser sends this back in the x-csrf-token header on changing requests
+      csrfToken: session?.csrfToken,
+      sessionExpiresAt: session ? new Date(session.createdAt + maxMs).toISOString() : undefined,
+    };
+  });
+
+  app.setNotFoundHandler((req, reply) => problem(req, reply, 404, 'not_found', 'Not found'));
+  app.setErrorHandler((err, req, reply) => {
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status >= 400 && status < 500) {
+      return problem(req, reply, status, 'malformed_request', 'The request could not be read');
+    }
+    req.log.error({ err: (err as Error).message }, 'unexpected error');
+    return problem(req, reply, 500, 'internal_error', 'Something went wrong');
+  });
+
+  return app;
+}

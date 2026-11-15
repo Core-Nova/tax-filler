@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+const bool = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((v) => v === 'true');
+
+const Schema = z.object({
+  PORT: z.coerce.number().int().default(8080),
+  HOST: z.string().default('0.0.0.0'),
+  /** Issuer of the tokens, as written in the token and seen by the browser. */
+  IDENTITY_ISSUER: z.string().url().default('http://localhost:8081'),
+  /** Where this process reaches identity-service; differs from the issuer inside containers. */
+  IDENTITY_INTERNAL_URL: z.string().url().default('http://localhost:8081'),
+  CLIENT_ID: z.string().default('taxfiller-bff'),
+  CLIENT_SECRET: z.string().default('dev-bff-client-secret'),
+  /** Public address of this BFF: used for the redirect back from sign-in. */
+  PUBLIC_URL: z.string().url().default('http://localhost:8080'),
+  /** Where the web app is served: users land here after signing in or out. */
+  APP_URL: z.string().url().default('http://localhost:8082'),
+  REDIS_URL: z.string().default('redis://:dev-redis@localhost:6379'),
+  AUDIENCE: z.string().default('taxfiller-api'),
+  /** true behind TLS. false only for plain-http local development. */
+  COOKIE_SECURE: bool,
+  SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
+  SESSION_MAX_HOURS: z.coerce.number().int().positive().default(12),
+  LOG_LEVEL: z.string().default('info'),
+});
+
+export type Config = z.infer<typeof Schema>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  return Schema.parse(env);
+}
+
+/**
+ * With TLS the cookie uses the `__Host-` prefix, which browsers accept only when it is Secure,
+ * has path `/` and no Domain: it cannot be set or overwritten by a sibling subdomain.
+ */
+export function sessionCookieName(config: Config): string {
+  return config.COOKIE_SECURE ? '__Host-tf_session' : 'tf_session';
+}

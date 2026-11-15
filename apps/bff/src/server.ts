@@ -1,0 +1,23 @@
+import { Redis } from 'ioredis';
+import { buildApp } from './app.js';
+import { loadConfig } from './config.js';
+import { HttpOidcClient } from './oidc.js';
+import { RedisSessionStore } from './session.js';
+
+const config = loadConfig();
+const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2, enableReadyCheck: true });
+const app = await buildApp({
+  config,
+  store: new RedisSessionStore(redis),
+  oidc: new HttpOidcClient(config),
+});
+
+const close = async () => {
+  await app.close();
+  redis.disconnect();
+  process.exit(0);
+};
+process.on('SIGINT', close);
+process.on('SIGTERM', close);
+
+await app.listen({ port: config.PORT, host: config.HOST });

@@ -1,0 +1,142 @@
+import { createHash } from 'node:crypto';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import type { Config } from './config.js';
+import { randomId } from './session.js';
+
+export interface TokenSet {
+  accessToken: string;
+  refreshToken: string | undefined;
+  expiresInSeconds: number;
+}
+
+export interface Identity {
+  userId: string;
+  roles: string[];
+}
+
+/** What the BFF needs from the identity provider. An interface so tests can substitute it. */
+export interface OidcClient {
+  authorizeUrl(state: string, challenge: string): string;
+  exchangeCode(code: string, verifier: string): Promise<TokenSet>;
+  refresh(refreshToken: string): Promise<TokenSet>;
+  verifyAccessToken(token: string): Promise<Identity>;
+  register(email: string, password: string): Promise<{ status: number; body: unknown }>;
+  verifyEmail(token: string): Promise<{ status: number; body: unknown }>;
+}
+
+export function newPkce(): { verifier: string; challenge: string } {
+  const verifier = randomId(48);
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  return { verifier, challenge };
+}
+
+export class OidcError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
+export class HttpOidcClient implements OidcClient {
+  private jwks;
+  private redirectUri: string;
+
+  constructor(private config: Config) {
+    this.jwks = createRemoteJWKSet(new URL('/oauth2/jwks', config.IDENTITY_INTERNAL_URL));
+    this.redirectUri = new URL('/api/v1/auth/callback', config.PUBLIC_URL).toString();
+  }
+
+  authorizeUrl(state: string, challenge: string): string {
+    const url = new URL('/oauth2/authorize', this.config.IDENTITY_ISSUER);
+    url.search = new URLSearchParams({
+      response_type: 'code',
+      client_id: this.config.CLIENT_ID,
+      redirect_uri: this.redirectUri,
+      scope: 'openid profile',
+      state,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+    }).toString();
+    return url.toString();
+  }
+
+  exchangeCode(code: string, verifier: string): Promise<TokenSet> {
+    return this.token({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: this.redirectUri,
+      code_verifier: verifier,
+    });
+  }
+
+  refresh(refreshToken: string): Promise<TokenSet> {
+    return this.token({ grant_type: 'refresh_token', refresh_token: refreshToken });
+  }
+
+  async verifyAccessToken(token: string): Promise<Identity> {
+    const { payload } = await jwtVerify(token, this.jwks, {
+      issuer: this.config.IDENTITY_ISSUER,
+      audience: this.config.AUDIENCE,
+      algorithms: ['RS256'],
+    });
+    if (typeof payload.sub !== 'string') throw new OidcError('token has no subject');
+    const roles = Array.isArray(payload['roles'])
+      ? payload['roles'].filter((r): r is string => typeof r === 'string')
+      : [];
+    return { userId: payload.sub, roles };
+  }
+
+  register(email: string, password: string) {
+    return this.json('/users', { email, password });
+  }
+
+  verifyEmail(token: string) {
+    return this.json('/users/verify', { token });
+  }
+
+  private async json(path: string, body: unknown) {
+    const res = await fetch(new URL(path, this.config.IDENTITY_INTERNAL_URL), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
+    });
+    const text = await res.text();
+    let parsed: unknown = undefined;
+    try {
+      parsed = text ? JSON.parse(text) : undefined;
+    } catch {
+      parsed = undefined;
+    }
+    return { status: res.status, body: parsed };
+  }
+
+  private async token(params: Record<string, string>): Promise<TokenSet> {
+    const basic = Buffer.from(`${this.config.CLIENT_ID}:${this.config.CLIENT_SECRET}`).toString(
+      'base64',
+    );
+    const res = await fetch(new URL('/oauth2/token', this.config.IDENTITY_INTERNAL_URL), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        authorization: `Basic ${basic}`,
+      },
+      body: new URLSearchParams(params).toString(),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new OidcError(`token endpoint answered ${res.status}`, res.status);
+    const data = (await res.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+    };
+    if (!data.access_token) throw new OidcError('token endpoint returned no access token');
+    return {
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token,
+      expiresInSeconds: data.expires_in ?? 300,
+    };
+  }
+}
