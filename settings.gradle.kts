@@ -1,0 +1,12 @@
+rootProject.name = "tax-filler"
+
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+    }
+}
+
+include(
+    "libs:validation",
+    "libs:common",
+)

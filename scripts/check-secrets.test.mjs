@@ -10,6 +10,9 @@ test('allows development defaults and placeholders', () => {
     'apiKey: "<your key>"',
     'const token = null;',
     'secret = "changeme"',
+    'POSTGRES_PASSWORD: ${POSTGRES_SUPERPASS:-dev-postgres}',
+    "'redis-cli -a ${REDIS_PASSWORD:-dev-redis} --no-auth-warning ping'",
+    'PASS="${SERVICE_DB_PASSWORD:-dev-service}"',
   ].join('\n');
   assert.deepEqual(findSecrets(ok), []);
 });

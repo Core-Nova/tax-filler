@@ -18,7 +18,8 @@ const rules = [
     name: 'password or secret assignment',
     // key = value where the key name suggests a secret and the value is not a dev default,
     // a variable reference or a placeholder
-    re: /(?:pass(?:word)?|secret|token|api[_-]?key|private[_-]?key)["']?\s*[:=]\s*["']?(?!dev-|\$\{|<|change-?me|example|null|true|false|\s|["'])([^\s"',;}]{8,})/i,
+    // ":-" covers shell defaults such as ${REDIS_PASSWORD:-dev-redis}
+    re: /(?:pass(?:word)?|secret|token|api[_-]?key|private[_-]?key)["']?\s*(?::-|[:=])\s*["']?(?!dev-|-|\$\{|<|change-?me|example|null|true|false|\s|["'])([^\s"',;}]{8,})/i,
   },
 ];
 
@@ -35,7 +36,10 @@ export function findSecrets(text) {
 }
 
 function stagedAdditions() {
-  const diff = execFileSync('git', ['diff', '--cached', '--unified=0', '--no-color'], {
+  // the checker's own test file contains fake secrets on purpose
+  const args = ['diff', '--cached', '--unified=0', '--no-color', '--', '.'];
+  args.push(':(exclude)scripts/check-secrets.test.mjs');
+  const diff = execFileSync('git', args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   });
