@@ -1,0 +1,86 @@
+package bg.taxfiller.security
+
+import com.nimbusds.jose.JOSEObjectType
+import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jose.JWSHeader
+import com.nimbusds.jose.crypto.RSASSASigner
+import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.RSAKey
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet
+import com.nimbusds.jose.proc.SecurityContext
+import com.nimbusds.jwt.JWTClaimsSet
+import com.nimbusds.jwt.SignedJWT
+import java.time.Instant
+import java.util.Date
+
+/**
+ * Issues signed tokens for tests with a throwaway key, and a [TokenVerifier] that trusts that key.
+ * Test code only; never on a production classpath.
+ */
+class TestTokens(
+    val issuer: String = "http://identity.test",
+    val audience: String = "taxfiller-api",
+) {
+    val key: RSAKey = RSAKeyGenerator(2048).keyID("test-key").generate()
+    private val signer = RSASSASigner(key)
+
+    val jwkSet: JWKSet = JWKSet(key.toPublicJWK())
+
+    fun verifier(): TokenVerifier = TokenVerifier(ImmutableJWKSet<SecurityContext>(jwkSet), issuer, audience)
+
+    fun user(
+        subject: String,
+        roles: Set<Role> = setOf(Role.TAX_USER),
+        expiresAt: Instant = Instant.now().plusSeconds(600),
+        issuer: String = this.issuer,
+        audience: String = this.audience,
+    ): String = sign(baseClaims(subject, roles, expiresAt, issuer, audience).build())
+
+    /** A token for an accountant acting in a client's case. */
+    fun delegated(
+        clientId: String,
+        accountantId: String,
+        scopes: Set<String>,
+        taxYears: Set<Int>,
+        expiresAt: Instant = Instant.now().plusSeconds(300),
+    ): String =
+        sign(
+            baseClaims(clientId, setOf(Role.TAX_USER), expiresAt, issuer, audience)
+                .claim("act", mapOf("sub" to accountantId))
+                .claim("scope", scopes.joinToString(" "))
+                .claim("tax_years", taxYears.toList())
+                .claim("delegation_id", "dlg-test")
+                .build(),
+        )
+
+    fun sign(
+        claims: JWTClaimsSet,
+        signingKey: RSAKey = key,
+    ): String {
+        val header =
+            JWSHeader
+                .Builder(JWSAlgorithm.RS256)
+                .keyID(signingKey.keyID)
+                .type(JOSEObjectType.JWT)
+                .build()
+        return SignedJWT(header, claims).apply { sign(if (signingKey === key) signer else RSASSASigner(signingKey)) }.serialize()
+    }
+
+    private fun baseClaims(
+        subject: String,
+        roles: Set<Role>,
+        expiresAt: Instant,
+        issuer: String,
+        audience: String,
+    ): JWTClaimsSet.Builder =
+        JWTClaimsSet
+            .Builder()
+            .subject(subject)
+            .issuer(issuer)
+            .audience(audience)
+            .issueTime(Date.from(Instant.now().minusSeconds(1)))
+            .expirationTime(Date.from(expiresAt))
+            .claim("roles", roles.map { it.name })
+            .claim("sid", "session-test")
+}

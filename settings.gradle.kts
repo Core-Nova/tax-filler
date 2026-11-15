@@ -9,4 +9,5 @@ dependencyResolutionManagement {
 include(
     "libs:validation",
     "libs:common",
+    "libs:security",
 )
