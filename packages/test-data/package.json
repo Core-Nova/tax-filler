@@ -1,0 +1,16 @@
+{
+  "name": "@taxfiller/test-data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Synthetic Bulgarian identifiers with valid checksums for tests. Never real people.",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}
