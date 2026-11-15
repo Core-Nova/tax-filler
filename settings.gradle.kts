@@ -12,4 +12,5 @@ include(
     "libs:security",
     "libs:web",
     "services:identity-service",
+    "services:tax-engine",
 )

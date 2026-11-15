@@ -1,0 +1,339 @@
+package bg.taxfiller.engine
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import org.junit.jupiter.api.Test
+
+class InterviewTest {
+    private val pack = RulePack.load(2026)
+    private val interview = Interview(pack)
+    private val json = ObjectMapper()
+
+    /** Answers the interview from start to finish with the given answers; returns the keys asked, in order. */
+    private fun walk(script: Map<String, Any>): List<String> {
+        val answers = LinkedHashMap<String, Any?>()
+        val asked = mutableListOf<String>()
+        while (true) {
+            val step = interview.next(answers)
+            val q = step.question ?: break
+            asked += q.key
+            answers[q.key] = script[q.key] ?: error("the script has no answer for ${q.key}: ${q.text.en}")
+            check(asked.size < 200) { "interview does not terminate" }
+        }
+        return asked
+    }
+
+    private val noReliefs =
+        mapOf(
+            "S4" to "no",
+            "L3" to "no",
+            "L4" to "no",
+            "L5" to "no",
+            "L6" to "no",
+            "L7" to "no",
+            "L8" to "no",
+            "L9" to "no",
+            "L10" to "no",
+        )
+
+    @Test
+    fun `the rule pack loads and is internally consistent`() {
+        pack.taxYear shouldBe 2026
+        pack.currency shouldBe "EUR"
+        pack.questions.first().key shouldBe "S1"
+        // every text exists in both languages
+        pack.questions.forEach { q ->
+            q.text.bg.isNotBlank() shouldBe true
+            q.text.en.isNotBlank() shouldBe true
+            q.options.forEach { it.label.bg.isNotBlank() shouldBe true }
+        }
+    }
+
+    @Test
+    fun `Bulgarian question text is Cyrillic, ends with a question mark and has no exclamation marks`() {
+        pack.questions.forEach { q ->
+            Regex("[А-Яа-я]").containsMatchIn(q.text.bg) shouldBe true
+            q.text.bg
+                .trim()
+                .endsWith("?") shouldBe true
+            q.text.bg.contains("!") shouldBe false
+            q.text.en
+                .trim()
+                .endsWith("?") shouldBe true
+        }
+    }
+
+    @Test
+    fun `the first question asks how the user earned money and allows several answers`() {
+        val step = interview.next(emptyMap())
+        step.question!!.key shouldBe "S1"
+        step.question!!.type shouldBe QuestionType.MULTI
+        step.done shouldBe false
+        step.progress.answered shouldBe 0
+    }
+
+    @Test
+    fun `an employee with two children is asked employment and child questions only`() {
+        val asked =
+            walk(
+                mapOf(
+                    "S1" to listOf("employed"),
+                    "S2" to "yes",
+                    "S3" to "2",
+                    "E1" to "1",
+                    "E2" to "unsure",
+                    "E3" to "no",
+                    "L1" to "no",
+                    "L2" to "no",
+                ) +
+                    noReliefs,
+            )
+        asked shouldContainExactly
+            listOf("S1", "S2", "S3", "E1", "E2", "E3", "S4", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
+    }
+
+    @Test
+    fun `a self-insured freelancer paid by individuals gets the amount and contribution questions`() {
+        val asked =
+            walk(
+                mapOf(
+                    "S1" to listOf("freelance"),
+                    "S2" to "yes",
+                    "S3" to "0",
+                    "F1" to "profession",
+                    "F2" to listOf("companies", "individuals"),
+                    "F3" to "yes",
+                    "F4" to "self",
+                    "F5" to "12000.00",
+                    "F6" to "620.20",
+                    "F7" to 12,
+                ) + noReliefs,
+            )
+        asked shouldContainExactly
+            listOf("S1", "S2", "S3", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "S4", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
+        // no child questions without children
+        asked shouldNotContain "L1"
+    }
+
+    @Test
+    fun `a freelancer paid only by companies is not asked for amounts`() {
+        val asked =
+            walk(
+                mapOf(
+                    "S1" to listOf("freelance"),
+                    "S2" to "yes",
+                    "S3" to "0",
+                    "F1" to "civil",
+                    "F2" to listOf("companies"),
+                    "F3" to "no",
+                    "F4" to "withheld",
+                ) +
+                    noReliefs,
+            )
+        asked shouldNotContain "F5"
+        asked shouldNotContain "F6"
+    }
+
+    @Test
+    fun `follow-ups appear only for the answer that needs them`() {
+        val base = mapOf("S1" to listOf("rent"), "S2" to "yes", "S3" to "0", "R1" to "1") + noReliefs
+        val company = walk(base + mapOf("R2" to "company", "R5" to "no"))
+        company shouldNotContain "R3"
+        company shouldNotContain "R5A"
+        val individual =
+            walk(base + mapOf("R2" to "individual", "R3" to "6000", "R4" to "some", "R4A" to "300", "R5" to "yes", "R5A" to 50))
+        individual shouldContain "R3"
+        individual shouldContain "R4A"
+        individual shouldContain "R5A"
+        val mortgage = walk(base + mapOf("R2" to "company", "R5" to "no", "L7" to "yes", "L7A" to "yes"))
+        mortgage shouldContain "L7A"
+    }
+
+    @Test
+    fun `every combination of income types terminates and asks each question at most once`() {
+        val types = listOf("employed", "freelance", "rent", "sale", "abroad")
+        val everything =
+            mapOf(
+                "S2" to "yes",
+                "S3" to "1",
+                "E1" to "2",
+                "E2" to "yes",
+                "E3" to "yes",
+                "F1" to "civil",
+                "F2" to listOf("companies", "individuals", "abroad"),
+                "F3" to "yes",
+                "F4" to "both",
+                "F5" to "100",
+                "F6" to "700",
+                "F7" to 6,
+                "R1" to "2",
+                "R2" to "both",
+                "R3" to "100",
+                "R4" to "all",
+                "R4A" to "10",
+                "R5" to "yes",
+                "R5A" to 25,
+                "P1" to listOf("realestate", "securities", "vehicle", "other"),
+                "P2" to "lt3",
+                "P3" to "yes",
+                "P3A" to "no",
+                "P5" to listOf("foreign_broker"),
+                "P6" to "no",
+                "A1" to listOf("salary", "dividends"),
+                "A2" to "DE",
+                "A3" to "yes",
+                "A4" to "yes",
+                "S4" to "unsure",
+                "L1" to "no",
+                "L2" to "yes",
+                "L3" to "no",
+                "L4" to "yes",
+                "L5" to "yes",
+                "L6" to "yes",
+                "L7" to "yes",
+                "L7A" to "unsure",
+                "L8" to "yes",
+                "L9" to "yes",
+                "L10" to "no",
+            )
+        for (mask in 1 until (1 shl types.size)) {
+            val picked = types.filterIndexed { i, _ -> mask and (1 shl i) != 0 }
+            val asked = walk(everything + mapOf("S1" to picked))
+            asked.toSet().size shouldBe asked.size
+        }
+        // all five at once asks every question in the pack
+        walk(everything + mapOf("S1" to types)).size shouldBe pack.questions.size
+    }
+
+    @Test
+    fun `changing an earlier answer retires the answers that depended on it`() {
+        val answers =
+            mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "0", "R1" to "1", "R2" to "individual", "R3" to "5000")
+        interview.next(answers).obsolete.shouldBeEmpty()
+
+        // the user goes back and says they were employed, not a landlord
+        val changed = answers + mapOf("S1" to listOf("employed"))
+        val step = interview.next(changed)
+        step.obsolete shouldContainExactly listOf("R1", "R2", "R3")
+        step.question!!.key shouldBe "E1"
+        // answers that still apply are kept
+        step.progress.answered shouldBe 3
+    }
+
+    @Test
+    fun `a retired answer does not keep its own follow-ups alive`() {
+        // R4A hangs on R4, which hangs on R2: once S1 no longer includes rent, all of them go
+        val answers =
+            mapOf<String, Any?>(
+                "S1" to listOf("employed"),
+                "S2" to "yes",
+                "S3" to "0",
+                "R2" to "individual",
+                "R4" to "all",
+                "R4A" to "100",
+            )
+        val step = interview.next(answers)
+        step.obsolete shouldContainExactly listOf("R2", "R4", "R4A")
+    }
+
+    @Test
+    fun `progress and block states follow the answers`() {
+        val start = interview.next(emptyMap())
+        start.blocks.first().state shouldBe "current"
+        val mid = interview.next(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "0", "E1" to "1"))
+        mid.blocks.map { it.key to it.state } shouldContainExactly
+            listOf("situation" to "done", "employment" to "current", "reliefs" to "todo")
+        mid.progress.answered shouldBe 4
+        (mid.progress.total > mid.progress.answered) shouldBe true
+    }
+
+    @Test
+    fun `the interview is done when nothing is left to ask`() {
+        val script =
+            mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "0", "E1" to "1", "E2" to "yes", "E3" to "no") + noReliefs
+        val answers = LinkedHashMap<String, Any?>()
+        walk(script).forEach { answers[it] = script[it] }
+        val step = interview.next(answers)
+        step.done shouldBe true
+        step.question shouldBe null
+        step.progress.answered shouldBe step.progress.total
+        step.blocks.all { it.state == "done" } shouldBe true
+    }
+
+    @Test
+    fun `answers are validated against the question`() {
+        fun code(
+            key: String,
+            value: Any?,
+        ) = (interview.validate(key, value) as? Validation.Invalid)?.code
+
+        interview.validate("S2", "yes") shouldBe Validation.Ok
+        code("S2", "maybe") shouldBe "not_an_option"
+        code("S2", null) shouldBe "required"
+        code("NOPE", "x") shouldBe "unknown_question"
+
+        interview.validate("S1", listOf("employed", "rent")) shouldBe Validation.Ok
+        code("S1", emptyList<String>()) shouldBe "required"
+        code("S1", listOf("employed", "employed")) shouldBe "duplicate_option"
+        code("S1", listOf("employed", "pirate")) shouldBe "not_an_option"
+        code("S1", "employed") shouldBe "not_a_list"
+        // "None of these" cannot be combined with anything else
+        code("S1", listOf("none", "employed")) shouldBe "exclusive_option"
+        interview.validate("S1", listOf("none")) shouldBe Validation.Ok
+
+        interview.validate("F5", "1234.56") shouldBe Validation.Ok
+        code("F5", "1234.567") shouldBe "too_many_decimals"
+        code("F5", "-5") shouldBe "not_a_number"
+        code("F5", "12,50") shouldBe "not_a_number"
+        code("F5", 12.5) shouldBe "not_a_number" // binary floating point is refused
+        code("F5", "99999999999") shouldBe "too_large"
+
+        interview.validate("F7", 12) shouldBe Validation.Ok
+        code("F7", 0) shouldBe "too_small"
+        code("F7", 13) shouldBe "too_large"
+        code("F7", "1.5") shouldBe "not_a_whole_number"
+
+        interview.validate("R5A", 50) shouldBe Validation.Ok
+        code("R5A", 100) shouldBe "too_large"
+
+        interview.validate("A2", "DE") shouldBe Validation.Ok
+        code("A2", "Germany") shouldBe "not_a_country"
+    }
+
+    @Test
+    fun `an invalid stored answer counts as unanswered`() {
+        val step = interview.next(mapOf("S1" to listOf("employed"), "S2" to "sometimes"))
+        step.question!!.key shouldBe "S2"
+    }
+
+    @Test
+    fun `conditions evaluate as documented`() {
+        fun holds(
+            cond: String,
+            answers: Map<String, Any?>,
+        ) = Conditions.holds(json.readTree(cond), answers)
+
+        holds("""{"eq":["A","x"]}""", mapOf("A" to "x")) shouldBe true
+        holds("""{"eq":["A","x"]}""", emptyMap()) shouldBe false
+        holds("""{"in":["A",["x","y"]]}""", mapOf("A" to "y")) shouldBe true
+        holds("""{"includes":["A","x"]}""", mapOf("A" to listOf("w", "x"))) shouldBe true
+        holds("""{"includes":["A","x"]}""", mapOf("A" to "x")) shouldBe false
+        holds("""{"answered":"A"}""", mapOf("A" to "anything")) shouldBe true
+        holds("""{"not":{"answered":"A"}}""", emptyMap()) shouldBe true
+        holds("""{"all":[{"eq":["A","x"]},{"eq":["B","y"]}]}""", mapOf("A" to "x", "B" to "y")) shouldBe true
+        holds("""{"any":[{"eq":["A","x"]},{"eq":["B","y"]}]}""", mapOf("B" to "y")) shouldBe true
+        Conditions.referencedKeys(json.readTree("""{"any":[{"eq":["A","x"]},{"not":{"includes":["B","y"]}}]}""")) shouldBe setOf("A", "B")
+    }
+
+    @Test
+    fun `the same answers always give the same step`() {
+        val answers = mapOf<String, Any?>("S1" to listOf("freelance", "rent"), "S2" to "yes")
+        interview.next(answers) shouldBe interview.next(answers)
+        interview.next(answers).packVersion shouldNotBe ""
+    }
+}

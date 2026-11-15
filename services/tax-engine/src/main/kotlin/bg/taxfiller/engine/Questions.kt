@@ -1,0 +1,154 @@
+package bg.taxfiller.engine
+
+import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.module.kotlin.registerKotlinModule
+import java.math.BigDecimal
+
+/** Text in both interface languages. Bulgarian is the primary one. */
+data class Text(
+    val bg: String,
+    val en: String,
+)
+
+data class Option(
+    val value: String,
+    val label: Text,
+    /** Picking this option clears the others on a multi-choice question ("None of these"). */
+    val exclusive: Boolean = false,
+)
+
+enum class QuestionType {
+    SINGLE,
+    MULTI,
+    MONEY,
+    NUMBER,
+    PERCENT,
+    COUNTRY,
+}
+
+/**
+ * One question, as data. Adding or rewording a question changes the rule pack, never the
+ * services or the app: the app draws whatever arrives.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class Question(
+    val key: String,
+    val block: String,
+    val type: QuestionType,
+    val text: Text,
+    val help: Text? = null,
+    val options: List<Option> = emptyList(),
+    /** Asked only when this holds; always asked when absent. */
+    val `when`: JsonNode? = null,
+    val min: BigDecimal? = null,
+    val max: BigDecimal? = null,
+)
+
+data class Block(
+    val key: String,
+    val title: Text,
+)
+
+// yesNo and yesNoUnsure are YAML anchors for shared option lists, not data
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties("yesNo", "yesNoUnsure")
+data class RulePack(
+    val taxYear: Int,
+    val version: String,
+    val currency: String,
+    val blocks: List<Block>,
+    val questions: List<Question>,
+) {
+    private val byKey = questions.associateBy { it.key }
+
+    fun question(key: String): Question? = byKey[key]
+
+    init {
+        require(byKey.size == questions.size) { "duplicate question keys in rule pack $taxYear" }
+        val blockKeys = blocks.map { it.key }.toSet()
+        questions.forEach { q ->
+            require(q.block in blockKeys) { "question ${q.key} names unknown block ${q.block}" }
+            if (q.type == QuestionType.SINGLE || q.type == QuestionType.MULTI) {
+                require(q.options.size >= 2) { "question ${q.key} needs at least two options" }
+                require(
+                    q.options
+                        .map { it.value }
+                        .toSet()
+                        .size == q.options.size,
+                ) { "duplicate options in ${q.key}" }
+            } else {
+                require(q.options.isEmpty()) { "question ${q.key} of type ${q.type} cannot have options" }
+            }
+            q.`when`?.let {
+                Conditions.referencedKeys(it).forEach { ref ->
+                    require(ref in byKey) { "${q.key} depends on unknown question $ref" }
+                }
+            }
+        }
+        // a question may only depend on questions that come before it
+        val seen = mutableSetOf<String>()
+        questions.forEach { q ->
+            q.`when`?.let {
+                Conditions.referencedKeys(it).forEach { ref ->
+                    require(ref in seen) { "${q.key} depends on later question $ref" }
+                }
+            }
+            seen += q.key
+        }
+    }
+
+    companion object {
+        private val mapper = ObjectMapper().registerKotlinModule()
+
+        fun load(taxYear: Int): RulePack {
+            val path = "/rulepacks/$taxYear/questions.yaml"
+            val stream = RulePack::class.java.getResourceAsStream(path) ?: throw IllegalArgumentException("no rule pack for $taxYear")
+            // SnakeYAML expands the shared option lists (anchors); Jackson then builds the typed model
+            val tree: Any =
+                stream.use {
+                    org.yaml.snakeyaml
+                        .Yaml()
+                        .load(it.reader(Charsets.UTF_8))
+                }
+            return mapper.convertValue(tree, RulePack::class.java)
+        }
+    }
+}
+
+/**
+ * Tiny condition language for "ask this when". A condition is one of:
+ * `{eq: [key, value]}`, `{in: [key, [values]]}`, `{includes: [key, value]}` (multi-choice answer
+ * contains the value), `{answered: key}`, `{not: cond}`, `{all: [conds]}`, `{any: [conds]}`.
+ * An unanswered question never satisfies eq, in or includes.
+ */
+object Conditions {
+    fun holds(
+        cond: JsonNode,
+        answers: Map<String, Any?>,
+    ): Boolean {
+        require(cond.isObject && cond.size() == 1) { "a condition has exactly one operator: $cond" }
+        val (op, arg) = cond.fields().next().let { it.key to it.value }
+        return when (op) {
+            "eq" -> answers[arg[0].asText()]?.toString() == arg[1].asText()
+            "in" -> answers[arg[0].asText()]?.toString()?.let { v -> arg[1].any { it.asText() == v } } ?: false
+            "includes" -> (answers[arg[0].asText()] as? Collection<*>)?.any { it?.toString() == arg[1].asText() } ?: false
+            "answered" -> answers[arg.asText()] != null
+            "not" -> !holds(arg, answers)
+            "all" -> arg.all { holds(it, answers) }
+            "any" -> arg.any { holds(it, answers) }
+            else -> throw IllegalArgumentException("unknown condition operator '$op'")
+        }
+    }
+
+    fun referencedKeys(cond: JsonNode): Set<String> {
+        val (op, arg) = cond.fields().next().let { it.key to it.value }
+        return when (op) {
+            "eq", "in", "includes" -> setOf(arg[0].asText())
+            "answered" -> setOf(arg.asText())
+            "not" -> referencedKeys(arg)
+            "all", "any" -> arg.flatMap { referencedKeys(it) }.toSet()
+            else -> throw IllegalArgumentException("unknown condition operator '$op'")
+        }
+    }
+}
