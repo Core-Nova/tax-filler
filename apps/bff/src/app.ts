@@ -5,11 +5,19 @@ import { z } from 'zod';
 import { type Config, sessionCookieName } from './config.js';
 import { type OidcClient, newPkce } from './oidc.js';
 import { type Session, type SessionStore, randomId } from './session.js';
+import type { FilingClient, UpstreamResponse } from './upstream.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
     /** Present when the caller has a valid cookie session or bearer token. */
-    auth?: { userId: string; roles: string[]; via: 'cookie' | 'bearer'; session?: Session };
+    auth?: {
+      userId: string;
+      roles: string[];
+      via: 'cookie' | 'bearer';
+      /** Access token to present to internal services. Never sent to the browser. */
+      token: string;
+      session?: Session;
+    };
   }
 }
 
@@ -17,6 +25,7 @@ export interface Deps {
   config: Config;
   store: SessionStore;
   oidc: OidcClient;
+  filing: FilingClient;
   now?: () => number;
 }
 
@@ -52,7 +61,7 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 export async function buildApp(deps: Deps): Promise<FastifyInstance> {
-  const { config, store, oidc } = deps;
+  const { config, store, oidc, filing } = deps;
   const now = deps.now ?? Date.now;
   const cookieName = sessionCookieName(config);
   const idleSeconds = config.SESSION_IDLE_MINUTES * 60;
@@ -97,7 +106,10 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     reply.header('vary', 'Origin');
     if (req.method === 'OPTIONS') {
       reply.header('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE');
-      reply.header('access-control-allow-headers', 'content-type,x-csrf-token,x-request-id');
+      reply.header(
+        'access-control-allow-headers',
+        'content-type,x-csrf-token,x-request-id,if-match',
+      );
       reply.header('access-control-max-age', '600');
       return reply.code(204).send();
     }
@@ -135,8 +147,9 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     const header = req.headers.authorization;
     if (header?.toLowerCase().startsWith('bearer ')) {
       try {
-        const identity = await oidc.verifyAccessToken(header.slice(7).trim());
-        req.auth = { ...identity, via: 'bearer' };
+        const token = header.slice(7).trim();
+        const identity = await oidc.verifyAccessToken(token);
+        req.auth = { ...identity, via: 'bearer', token };
       } catch {
         return problem(req, reply, 401, 'invalid_token', 'Sign in required');
       }
@@ -156,7 +169,13 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     }
     session.lastSeenAt = now();
     await store.set(session, idleSeconds);
-    req.auth = { userId: session.userId, roles: session.roles, via: 'cookie', session };
+    req.auth = {
+      userId: session.userId,
+      roles: session.roles,
+      via: 'cookie',
+      token: session.accessToken,
+      session,
+    };
 
     // Cross-site request forgery: a changing request made with the cookie must also carry the
     // per-session token in a header, which another site cannot read or set.
@@ -282,6 +301,78 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       csrfToken: session?.csrfToken,
       sessionExpiresAt: session ? new Date(session.createdAt + maxMs).toISOString() : undefined,
     };
+  });
+
+  // ---- tax cases and the questionnaire -------------------------------------------------------
+
+  /**
+   * Passes an internal service's answer on. Client errors keep their status and stable code;
+   * anything else becomes a generic upstream error, so internals never reach the browser.
+   */
+  function relay(req: FastifyRequest, reply: FastifyReply, res: UpstreamResponse) {
+    if (res.status >= 200 && res.status < 300) return reply.code(res.status).send(res.body);
+    if (res.status >= 400 && res.status < 500) {
+      const code = (res.body as { code?: string } | undefined)?.code ?? 'request_failed';
+      const status = res.status === 401 ? 502 : res.status;
+      return problem(
+        req,
+        reply,
+        status,
+        status === 502 ? 'upstream_error' : code,
+        'Request failed',
+      );
+    }
+    return problem(req, reply, 502, 'upstream_error', 'Please try again');
+  }
+
+  const CaseBody = z.object({ taxYear: z.number().int().min(2020).max(2100).default(2026) });
+  const CaseParams = z.object({ id: z.string().uuid() });
+  const AnswerParams = z.object({
+    id: z.string().uuid(),
+    key: z.string().regex(/^[A-Za-z0-9_]{1,40}$/),
+  });
+  const AnswerBody = z.object({ value: z.unknown() });
+
+  app.post('/api/v1/cases', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const body = CaseBody.safeParse(req.body ?? {});
+    if (!body.success)
+      return problem(req, reply, 400, 'validation_failed', 'Some fields are not valid');
+    return relay(req, reply, await filing.createCase(req.auth.token, body.data.taxYear));
+  });
+
+  app.get('/api/v1/cases', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return relay(req, reply, await filing.listCases(req.auth.token));
+  });
+
+  app.get('/api/v1/cases/:id/interview', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = CaseParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
+    return relay(req, reply, await filing.interview(req.auth.token, params.data.id));
+  });
+
+  app.put('/api/v1/cases/:id/answers/:key', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = AnswerParams.safeParse(req.params);
+    const body = AnswerBody.safeParse(req.body);
+    if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
+    if (!body.success)
+      return problem(req, reply, 400, 'validation_failed', 'Some fields are not valid');
+    const ifMatch =
+      typeof req.headers['if-match'] === 'string' ? req.headers['if-match'] : undefined;
+    return relay(
+      req,
+      reply,
+      await filing.answer(
+        req.auth.token,
+        params.data.id,
+        params.data.key,
+        body.data.value,
+        ifMatch,
+      ),
+    );
   });
 
   app.setNotFoundHandler((req, reply) => problem(req, reply, 404, 'not_found', 'Not found'));

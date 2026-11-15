@@ -1,86 +1,129 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: "2026.0.1"
+version: '2026.0.1'
 currency: EUR
 
 blocks:
-  - { key: situation, title: { bg: "Ситуация", en: "Situation" } }
-  - { key: employment, title: { bg: "Работа по трудов договор", en: "Employment" } }
-  - { key: freelance, title: { bg: "Свободна практика", en: "Freelance work" } }
-  - { key: rent, title: { bg: "Наем", en: "Rent" } }
-  - { key: sales, title: { bg: "Продажби", en: "Sales" } }
-  - { key: abroad, title: { bg: "Доходи от чужбина", en: "Income from abroad" } }
-  - { key: reliefs, title: { bg: "Облекчения", en: "Reliefs" } }
+  - { key: situation, title: { bg: 'Ситуация', en: 'Situation' } }
+  - { key: employment, title: { bg: 'Работа по трудов договор', en: 'Employment' } }
+  - { key: freelance, title: { bg: 'Свободна практика', en: 'Freelance work' } }
+  - { key: rent, title: { bg: 'Наем', en: 'Rent' } }
+  - { key: sales, title: { bg: 'Продажби', en: 'Sales' } }
+  - { key: abroad, title: { bg: 'Доходи от чужбина', en: 'Income from abroad' } }
+  - { key: reliefs, title: { bg: 'Облекчения', en: 'Reliefs' } }
 
 yesNo: &yesNo
-  - { value: "yes", label: { bg: "Да", en: "Yes" } }
-  - { value: "no", label: { bg: "Не", en: "No" } }
+  - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
+  - { value: 'no', label: { bg: 'Не', en: 'No' } }
 
 yesNoUnsure: &yesNoUnsure
-  - { value: "yes", label: { bg: "Да", en: "Yes" } }
-  - { value: "no", label: { bg: "Не", en: "No" } }
-  - { value: "unsure", label: { bg: "Не съм сигурен", en: "Not sure" } }
+  - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
+  - { value: 'no', label: { bg: 'Не', en: 'No' } }
+  - { value: 'unsure', label: { bg: 'Не съм сигурен', en: 'Not sure' } }
 
 questions:
   # ---- opening -----------------------------------------------------------------------------
   - key: S1
     block: situation
     type: MULTI
-    text: { bg: "Как изкарваше пари през 2026 г.?", en: "How did you earn money in 2026?" }
-    help: { bg: "Избери всичко, което се отнася за теб. От това зависи какво ще те питаме и кои документи ще ти трябват.", en: "Pick all that apply. It decides what we ask next and which documents you will need." }
+    text: { bg: 'Как изкарваше пари през 2026 г.?', en: 'How did you earn money in 2026?' }
+    help:
+      {
+        bg: 'Избери всичко, което се отнася за теб. От това зависи какво ще те питаме и кои документи ще ти трябват.',
+        en: 'Pick all that apply. It decides what we ask next and which documents you will need.',
+      }
     options:
-      - { value: employed, label: { bg: "На трудов договор", en: "Employed" } }
-      - { value: freelance, label: { bg: "Свободна практика или граждански договор", en: "Freelancer or civil contract" } }
-      - { value: rent, label: { bg: "Давах имот под наем", en: "Rented out property" } }
-      - { value: sale, label: { bg: "Продадох имот, акции или крипто", en: "Sold property, shares or crypto" } }
-      - { value: abroad, label: { bg: "Доходи от чужбина", en: "Income from abroad" } }
-      - { value: none, label: { bg: "Нито едно от тези", en: "None of these" }, exclusive: true }
+      - { value: employed, label: { bg: 'На трудов договор', en: 'Employed' } }
+      - {
+          value: freelance,
+          label:
+            { bg: 'Свободна практика или граждански договор', en: 'Freelancer or civil contract' },
+        }
+      - { value: rent, label: { bg: 'Давах имот под наем', en: 'Rented out property' } }
+      - {
+          value: sale,
+          label: { bg: 'Продадох имот, акции или крипто', en: 'Sold property, shares or crypto' },
+        }
+      - { value: abroad, label: { bg: 'Доходи от чужбина', en: 'Income from abroad' } }
+      - { value: none, label: { bg: 'Нито едно от тези', en: 'None of these' }, exclusive: true }
 
   - key: S2
     block: situation
     type: SINGLE
-    text: { bg: "Живя ли в България през по-голямата част от 2026 г.?", en: "Did you live in Bulgaria for most of 2026?" }
-    help: { bg: "Така разбираме дали си данъчен резидент на България. Засега помагаме само на резиденти.", en: "This tells us whether you are a Bulgarian tax resident. For now we only cover residents." }
+    text:
+      {
+        bg: 'Живя ли в България през по-голямата част от 2026 г.?',
+        en: 'Did you live in Bulgaria for most of 2026?',
+      }
+    help:
+      {
+        bg: 'Така разбираме дали си данъчен резидент на България. Засега помагаме само на резиденти.',
+        en: 'This tells us whether you are a Bulgarian tax resident. For now we only cover residents.',
+      }
     options: *yesNoUnsure
 
   - key: S3
     block: situation
     type: SINGLE
-    text: { bg: "Имаш ли деца под 18 години?", en: "Do you have children under 18?" }
-    help: { bg: "За деца има данъчно облекчение.", en: "There is a tax relief for children." }
+    text: { bg: 'Имаш ли деца под 18 години?', en: 'Do you have children under 18?' }
+    help: { bg: 'За деца има данъчно облекчение.', en: 'There is a tax relief for children.' }
     options:
-      - { value: "0", label: { bg: "Не", en: "No" } }
-      - { value: "1", label: { bg: "1", en: "1" } }
-      - { value: "2", label: { bg: "2", en: "2" } }
-      - { value: "3+", label: { bg: "3 или повече", en: "3 or more" } }
+      - { value: '0', label: { bg: 'Не', en: 'No' } }
+      - { value: '1', label: { bg: '1', en: '1' } }
+      - { value: '2', label: { bg: '2', en: '2' } }
+      - { value: '3+', label: { bg: '3 или повече', en: '3 or more' } }
 
   # ---- employed ----------------------------------------------------------------------------
   - key: E1
     block: employment
     type: SINGLE
     when: { includes: [S1, employed] }
-    text: { bg: "При колко работодатели работи през 2026 г.?", en: "How many employers did you have in 2026?" }
-    help: { bg: "От всеки работодател ще ти трябва служебна бележка.", en: "You will need a certificate from each employer." }
+    text:
+      {
+        bg: 'При колко работодатели работи през 2026 г.?',
+        en: 'How many employers did you have in 2026?',
+      }
+    help:
+      {
+        bg: 'От всеки работодател ще ти трябва служебна бележка.',
+        en: 'You will need a certificate from each employer.',
+      }
     options:
-      - { value: "1", label: { bg: "1", en: "1" } }
-      - { value: "2", label: { bg: "2", en: "2" } }
-      - { value: "3+", label: { bg: "3 или повече", en: "3 or more" } }
+      - { value: '1', label: { bg: '1', en: '1' } }
+      - { value: '2', label: { bg: '2', en: '2' } }
+      - { value: '3+', label: { bg: '3 или повече', en: '3 or more' } }
 
   - key: E2
     block: employment
     type: SINGLE
     when: { includes: [S1, employed] }
-    text: { bg: "Работодателят ти направи ли годишното изравняване на данъка?", en: "Did your employer do your yearly tax settlement?" }
-    help: { bg: "Ако не си сигурен, ще го прочетем от служебната бележка.", en: "If you are not sure, we will read it from the certificate." }
+    text:
+      {
+        bg: 'Работодателят ти направи ли годишното изравняване на данъка?',
+        en: 'Did your employer do your yearly tax settlement?',
+      }
+    help:
+      {
+        bg: 'Ако не си сигурен, ще го прочетем от служебната бележка.',
+        en: 'If you are not sure, we will read it from the certificate.',
+      }
     options: *yesNoUnsure
 
   - key: E3
     block: employment
     type: SINGLE
     when: { includes: [S1, employed] }
-    text: { bg: "Работодателят ти вече приложи ли данъчно облекчение за теб?", en: "Did your employer already apply a tax relief for you?" }
-    help: { bg: "Така не искаме едно облекчение два пъти.", en: "So that a relief is not claimed twice." }
+    text:
+      {
+        bg: 'Работодателят ти вече приложи ли данъчно облекчение за теб?',
+        en: 'Did your employer already apply a tax relief for you?',
+      }
+    help:
+      {
+        bg: 'Така не искаме едно облекчение два пъти.',
+        en: 'So that a relief is not claimed twice.',
+      }
     options: *yesNoUnsure
 
   # ---- freelance ---------------------------------------------------------------------------
@@ -88,182 +131,262 @@ questions:
     block: freelance
     type: SINGLE
     when: { includes: [S1, freelance] }
-    text: { bg: "Каква беше работата?", en: "What kind of work was it?" }
-    help: { bg: "От вида работа зависи какъв процент разходи признава законът.", en: "The kind of work decides which share of expenses the law recognises." }
+    text: { bg: 'Каква беше работата?', en: 'What kind of work was it?' }
+    help:
+      {
+        bg: 'От вида работа зависи какъв процент разходи признава законът.',
+        en: 'The kind of work decides which share of expenses the law recognises.',
+      }
     options:
-      - { value: civil, label: { bg: "Граждански договори", en: "Civil contracts" } }
-      - { value: profession, label: { bg: "Регистрирана свободна професия", en: "Registered freelance profession" } }
-      - { value: royalties, label: { bg: "Авторски или лицензионни възнаграждения", en: "Author or licence fees" } }
-      - { value: farming, label: { bg: "Земеделие", en: "Farming" } }
+      - { value: civil, label: { bg: 'Граждански договори', en: 'Civil contracts' } }
+      - {
+          value: profession,
+          label: { bg: 'Регистрирана свободна професия', en: 'Registered freelance profession' },
+        }
+      - {
+          value: royalties,
+          label: { bg: 'Авторски или лицензионни възнаграждения', en: 'Author or licence fees' },
+        }
+      - { value: farming, label: { bg: 'Земеделие', en: 'Farming' } }
 
   - key: F2
     block: freelance
     type: MULTI
     when: { includes: [S1, freelance] }
-    text: { bg: "Кой ти плащаше?", en: "Who paid you?" }
-    help: { bg: "Фирмите издават документи за платеното. Частните лица и клиентите от чужбина обикновено не.", en: "Companies issue documents for what they paid. Private people and clients abroad usually do not." }
+    text: { bg: 'Кой ти плащаше?', en: 'Who paid you?' }
+    help:
+      {
+        bg: 'Фирмите издават документи за платеното. Частните лица и клиентите от чужбина обикновено не.',
+        en: 'Companies issue documents for what they paid. Private people and clients abroad usually do not.',
+      }
     options:
-      - { value: companies, label: { bg: "Български фирми", en: "Bulgarian companies" } }
-      - { value: individuals, label: { bg: "Частни лица", en: "Private people" } }
-      - { value: abroad, label: { bg: "Клиенти от чужбина", en: "Clients abroad" } }
+      - { value: companies, label: { bg: 'Български фирми', en: 'Bulgarian companies' } }
+      - { value: individuals, label: { bg: 'Частни лица', en: 'Private people' } }
+      - { value: abroad, label: { bg: 'Клиенти от чужбина', en: 'Clients abroad' } }
 
   - key: F3
     block: freelance
     type: SINGLE
     when: { includes: [S1, freelance] }
-    text: { bg: "Сам ли плащаш осигуровките си?", en: "Do you pay your own social security?" }
-    help: { bg: "Ако се осигуряваш сам, ще изчислим и годишното изравняване на осигуровките.", en: "If you insure yourself, we also work out the yearly contribution balance." }
+    text: { bg: 'Сам ли плащаш осигуровките си?', en: 'Do you pay your own social security?' }
+    help:
+      {
+        bg: 'Ако се осигуряваш сам, ще изчислим и годишното изравняване на осигуровките.',
+        en: 'If you insure yourself, we also work out the yearly contribution balance.',
+      }
     options:
-      - { value: "yes", label: { bg: "Да", en: "Yes" } }
-      - { value: "no", label: { bg: "Не, осигурен съм по трудов договор", en: "No, I am insured through a job" } }
-      - { value: unsure, label: { bg: "Не съм сигурен", en: "Not sure" } }
+      - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
+      - {
+          value: 'no',
+          label: { bg: 'Не, осигурен съм по трудов договор', en: 'No, I am insured through a job' },
+        }
+      - { value: unsure, label: { bg: 'Не съм сигурен', en: 'Not sure' } }
 
   - key: F4
     block: freelance
     type: SINGLE
     when: { includes: [S1, freelance] }
-    text: { bg: "Плащан ли е авансов данък през годината?", en: "Was advance tax paid during the year?" }
-    help: { bg: "Платеният авансов данък се приспада от годишния.", en: "Advance tax already paid is deducted from the yearly tax." }
+    text:
+      {
+        bg: 'Плащан ли е авансов данък през годината?',
+        en: 'Was advance tax paid during the year?',
+      }
+    help:
+      {
+        bg: 'Платеният авансов данък се приспада от годишния.',
+        en: 'Advance tax already paid is deducted from the yearly tax.',
+      }
     options:
-      - { value: self, label: { bg: "Да, плащах го сам", en: "Yes, I paid it myself" } }
-      - { value: withheld, label: { bg: "Платците го удържаха", en: "The payers withheld it" } }
-      - { value: both, label: { bg: "И двете", en: "Both" } }
-      - { value: none, label: { bg: "Не", en: "No" } }
+      - { value: self, label: { bg: 'Да, плащах го сам', en: 'Yes, I paid it myself' } }
+      - { value: withheld, label: { bg: 'Платците го удържаха', en: 'The payers withheld it' } }
+      - { value: both, label: { bg: 'И двете', en: 'Both' } }
+      - { value: none, label: { bg: 'Не', en: 'No' } }
 
   - key: F5
     block: freelance
     type: MONEY
-    when: { any: [ { includes: [F2, individuals] }, { includes: [F2, abroad] } ] }
-    text: { bg: "Колко получи общо от частни лица и клиенти от чужбина?", en: "How much did you receive in total from private people and clients abroad?" }
-    help: { bg: "За тези плащания няма документ от платеца, затова ни трябва сумата от теб.", en: "There is no payer document for these payments, so we need the amount from you." }
+    when: { any: [{ includes: [F2, individuals] }, { includes: [F2, abroad] }] }
+    text:
+      {
+        bg: 'Колко получи общо от частни лица и клиенти от чужбина?',
+        en: 'How much did you receive in total from private people and clients abroad?',
+      }
+    help:
+      {
+        bg: 'За тези плащания няма документ от платеца, затова ни трябва сумата от теб.',
+        en: 'There is no payer document for these payments, so we need the amount from you.',
+      }
 
   - key: F6
     block: freelance
     type: MONEY
-    when: { eq: [F3, "yes"] }
-    text: { bg: "Върху какъв месечен доход плащаше осигуровки?", en: "On what monthly income did you pay contributions?" }
-    help: { bg: "Това е осигурителният доход, който си избрал.", en: "This is the insurable income you chose." }
+    when: { eq: [F3, 'yes'] }
+    text:
+      {
+        bg: 'Върху какъв месечен доход плащаше осигуровки?',
+        en: 'On what monthly income did you pay contributions?',
+      }
+    help:
+      {
+        bg: 'Това е осигурителният доход, който си избрал.',
+        en: 'This is the insurable income you chose.',
+      }
 
   - key: F7
     block: freelance
     type: NUMBER
-    when: { eq: [F3, "yes"] }
+    when: { eq: [F3, 'yes'] }
     min: 1
     max: 12
-    text: { bg: "За колко месеца?", en: "For how many months?" }
+    text: { bg: 'За колко месеца?', en: 'For how many months?' }
 
   # ---- rent --------------------------------------------------------------------------------
   - key: R1
     block: rent
     type: SINGLE
     when: { includes: [S1, rent] }
-    text: { bg: "Колко имота даваше под наем?", en: "How many properties did you rent out?" }
+    text: { bg: 'Колко имота даваше под наем?', en: 'How many properties did you rent out?' }
     options:
-      - { value: "1", label: { bg: "1", en: "1" } }
-      - { value: "2", label: { bg: "2", en: "2" } }
-      - { value: "3+", label: { bg: "3 или повече", en: "3 or more" } }
+      - { value: '1', label: { bg: '1', en: '1' } }
+      - { value: '2', label: { bg: '2', en: '2' } }
+      - { value: '3+', label: { bg: '3 или повече', en: '3 or more' } }
 
   - key: R2
     block: rent
     type: SINGLE
     when: { includes: [S1, rent] }
-    text: { bg: "Кой е наемателят?", en: "Who is the tenant?" }
-    help: { bg: "Фирмата наемател удържа данъка и издава документ.", en: "A company tenant withholds the tax and issues a document." }
+    text: { bg: 'Кой е наемателят?', en: 'Who is the tenant?' }
+    help:
+      {
+        bg: 'Фирмата наемател удържа данъка и издава документ.',
+        en: 'A company tenant withholds the tax and issues a document.',
+      }
     options:
-      - { value: individual, label: { bg: "Частно лице", en: "A private person" } }
-      - { value: company, label: { bg: "Фирма", en: "A company" } }
-      - { value: both, label: { bg: "И двете", en: "Both" } }
+      - { value: individual, label: { bg: 'Частно лице', en: 'A private person' } }
+      - { value: company, label: { bg: 'Фирма', en: 'A company' } }
+      - { value: both, label: { bg: 'И двете', en: 'Both' } }
 
   - key: R3
     block: rent
     type: MONEY
     when: { in: [R2, [individual, both]] }
-    text: { bg: "Колко наем получи от частни лица през 2026 г.?", en: "How much rent did you receive from private people in 2026?" }
+    text:
+      {
+        bg: 'Колко наем получи от частни лица през 2026 г.?',
+        en: 'How much rent did you receive from private people in 2026?',
+      }
 
   - key: R4
     block: rent
     type: SINGLE
     when: { in: [R2, [individual, both]] }
-    text: { bg: "Плащаше ли авансов данък върху наема?", en: "Did you pay advance tax on the rent?" }
+    text:
+      { bg: 'Плащаше ли авансов данък върху наема?', en: 'Did you pay advance tax on the rent?' }
     options:
-      - { value: all, label: { bg: "Да, всяко тримесечие", en: "Yes, every quarter" } }
-      - { value: some, label: { bg: "Само за някои тримесечия", en: "Only some quarters" } }
-      - { value: none, label: { bg: "Не", en: "No" } }
+      - { value: all, label: { bg: 'Да, всяко тримесечие', en: 'Yes, every quarter' } }
+      - { value: some, label: { bg: 'Само за някои тримесечия', en: 'Only some quarters' } }
+      - { value: none, label: { bg: 'Не', en: 'No' } }
 
   - key: R4A
     block: rent
     type: MONEY
     when: { in: [R4, [all, some]] }
-    text: { bg: "Колко авансов данък плати общо?", en: "How much advance tax did you pay in total?" }
+    text:
+      { bg: 'Колко авансов данък плати общо?', en: 'How much advance tax did you pay in total?' }
 
   - key: R5
     block: rent
     type: SINGLE
     when: { includes: [S1, rent] }
-    text: { bg: "Имотът съсобствен ли е?", en: "Do you own the property with someone else?" }
+    text: { bg: 'Имотът съсобствен ли е?', en: 'Do you own the property with someone else?' }
     options: *yesNo
 
   - key: R5A
     block: rent
     type: PERCENT
-    when: { eq: [R5, "yes"] }
+    when: { eq: [R5, 'yes'] }
     min: 1
     max: 99
-    text: { bg: "Какъв е твоят дял в проценти?", en: "What is your share, in percent?" }
+    text: { bg: 'Какъв е твоят дял в проценти?', en: 'What is your share, in percent?' }
 
   # ---- sales -------------------------------------------------------------------------------
   - key: P1
     block: sales
     type: MULTI
     when: { includes: [S1, sale] }
-    text: { bg: "Какво продаде?", en: "What did you sell?" }
+    text: { bg: 'Какво продаде?', en: 'What did you sell?' }
     options:
-      - { value: realestate, label: { bg: "Жилище или друг имот", en: "A home or other real estate" } }
-      - { value: securities, label: { bg: "Акции, фондове или крипто", en: "Shares, funds or crypto" } }
-      - { value: vehicle, label: { bg: "Автомобил", en: "A vehicle" } }
-      - { value: other, label: { bg: "Нещо друго", en: "Something else" } }
+      - {
+          value: realestate,
+          label: { bg: 'Жилище или друг имот', en: 'A home or other real estate' },
+        }
+      - {
+          value: securities,
+          label: { bg: 'Акции, фондове или крипто', en: 'Shares, funds or crypto' },
+        }
+      - { value: vehicle, label: { bg: 'Автомобил', en: 'A vehicle' } }
+      - { value: other, label: { bg: 'Нещо друго', en: 'Something else' } }
 
   - key: P2
     block: sales
     type: SINGLE
     when: { includes: [P1, realestate] }
-    text: { bg: "Колко време притежаваше имота?", en: "How long did you own the property?" }
-    help: { bg: "От срока зависи дали продажбата се облага.", en: "The length of ownership decides whether the sale is taxed." }
+    text: { bg: 'Колко време притежаваше имота?', en: 'How long did you own the property?' }
+    help:
+      {
+        bg: 'От срока зависи дали продажбата се облага.',
+        en: 'The length of ownership decides whether the sale is taxed.',
+      }
     options:
-      - { value: lt3, label: { bg: "Под 3 години", en: "Under 3 years" } }
-      - { value: 3to5, label: { bg: "От 3 до 5 години", en: "3 to 5 years" } }
-      - { value: gt5, label: { bg: "Над 5 години", en: "Over 5 years" } }
+      - { value: lt3, label: { bg: 'Под 3 години', en: 'Under 3 years' } }
+      - { value: 3to5, label: { bg: 'От 3 до 5 години', en: '3 to 5 years' } }
+      - { value: gt5, label: { bg: 'Над 5 години', en: 'Over 5 years' } }
 
   - key: P3
     block: sales
     type: SINGLE
     when: { includes: [P1, realestate] }
-    text: { bg: "Имотът жилище ли беше?", en: "Was the property a home?" }
+    text: { bg: 'Имотът жилище ли беше?', en: 'Was the property a home?' }
     options: *yesNo
 
   - key: P3A
     block: sales
     type: SINGLE
-    when: { eq: [P3, "yes"] }
-    text: { bg: "Това единственото жилище ли е, което продаде тази година?", en: "Is it the only home you sold this year?" }
+    when: { eq: [P3, 'yes'] }
+    text:
+      {
+        bg: 'Това единственото жилище ли е, което продаде тази година?',
+        en: 'Is it the only home you sold this year?',
+      }
     options: *yesNo
 
   - key: P5
     block: sales
     type: MULTI
     when: { includes: [P1, securities] }
-    text: { bg: "Къде търгуваше?", en: "Where did you trade?" }
-    help: { bg: "Ще поискаме годишния отчет от всяко място.", en: "We will ask for the yearly statement from each place." }
+    text: { bg: 'Къде търгуваше?', en: 'Where did you trade?' }
+    help:
+      {
+        bg: 'Ще поискаме годишния отчет от всяко място.',
+        en: 'We will ask for the yearly statement from each place.',
+      }
     options:
-      - { value: foreign_broker, label: { bg: "Чуждестранен брокер или приложение", en: "A foreign broker or app" } }
-      - { value: bg_broker, label: { bg: "Български брокер", en: "A Bulgarian broker" } }
-      - { value: crypto_exchange, label: { bg: "Крипто борса", en: "A crypto exchange" } }
+      - {
+          value: foreign_broker,
+          label: { bg: 'Чуждестранен брокер или приложение', en: 'A foreign broker or app' },
+        }
+      - { value: bg_broker, label: { bg: 'Български брокер', en: 'A Bulgarian broker' } }
+      - { value: crypto_exchange, label: { bg: 'Крипто борса', en: 'A crypto exchange' } }
 
   - key: P6
     block: sales
     type: SINGLE
     when: { includes: [P1, vehicle] }
-    text: { bg: "Притежаваше ли автомобила повече от година?", en: "Did you own the vehicle for more than a year?" }
+    text:
+      {
+        bg: 'Притежаваше ли автомобила повече от година?',
+        en: 'Did you own the vehicle for more than a year?',
+      }
     options: *yesNo
 
   # ---- abroad ------------------------------------------------------------------------------
@@ -271,115 +394,183 @@ questions:
     block: abroad
     type: MULTI
     when: { includes: [S1, abroad] }
-    text: { bg: "Какво получи от чужбина?", en: "What did you receive from abroad?" }
+    text: { bg: 'Какво получи от чужбина?', en: 'What did you receive from abroad?' }
     options:
-      - { value: salary, label: { bg: "Заплата", en: "Salary" } }
-      - { value: dividends, label: { bg: "Дивиденти", en: "Dividends" } }
-      - { value: interest, label: { bg: "Лихви", en: "Interest" } }
-      - { value: rent, label: { bg: "Наем", en: "Rent" } }
-      - { value: other, label: { bg: "Нещо друго", en: "Something else" } }
+      - { value: salary, label: { bg: 'Заплата', en: 'Salary' } }
+      - { value: dividends, label: { bg: 'Дивиденти', en: 'Dividends' } }
+      - { value: interest, label: { bg: 'Лихви', en: 'Interest' } }
+      - { value: rent, label: { bg: 'Наем', en: 'Rent' } }
+      - { value: other, label: { bg: 'Нещо друго', en: 'Something else' } }
 
   - key: A2
     block: abroad
     type: COUNTRY
     when: { includes: [S1, abroad] }
-    text: { bg: "От коя държава?", en: "From which country?" }
-    help: { bg: "От държавата зависи коя спогодба за двойно данъчно облагане важи.", en: "The country decides which double-tax treaty applies." }
+    text: { bg: 'От коя държава?', en: 'From which country?' }
+    help:
+      {
+        bg: 'От държавата зависи коя спогодба за двойно данъчно облагане важи.',
+        en: 'The country decides which double-tax treaty applies.',
+      }
 
   - key: A3
     block: abroad
     type: SINGLE
     when: { includes: [S1, abroad] }
-    text: { bg: "Платен ли е вече данък там?", en: "Was tax already paid there?" }
+    text: { bg: 'Платен ли е вече данък там?', en: 'Was tax already paid there?' }
     options: *yesNoUnsure
 
   - key: A4
     block: abroad
     type: SINGLE
     when: { includes: [S1, abroad] }
-    text: { bg: "Към 31 декември 2026 г. притежаваше ли акции или имот в чужбина?", en: "On 31 December 2026, did you hold shares or own property abroad?" }
-    help: { bg: "Те се декларират дори да няма доход от тях.", en: "They are reported even when they brought no income." }
+    text:
+      {
+        bg: 'Към 31 декември 2026 г. притежаваше ли акции или имот в чужбина?',
+        en: 'On 31 December 2026, did you hold shares or own property abroad?',
+      }
+    help:
+      {
+        bg: 'Те се декларират дори да няма доход от тях.',
+        en: 'They are reported even when they brought no income.',
+      }
     options: *yesNo
 
   # ---- reliefs, asked of everyone ----------------------------------------------------------
   - key: S4
     block: reliefs
     type: SINGLE
-    text: { bg: "Имаш ли неплатени задължения към държавата или общината, които се събират принудително?", en: "Do you have unpaid debts to the state or the municipality that are being collected?" }
-    help: { bg: "С такива задължения някои облекчения не могат да се ползват.", en: "With such debts some reliefs cannot be used." }
+    text:
+      {
+        bg: 'Имаш ли неплатени задължения към държавата или общината, които се събират принудително?',
+        en: 'Do you have unpaid debts to the state or the municipality that are being collected?',
+      }
+    help:
+      {
+        bg: 'С такива задължения някои облекчения не могат да се ползват.',
+        en: 'With such debts some reliefs cannot be used.',
+      }
     options: *yesNoUnsure
 
   - key: L1
     block: reliefs
     type: SINGLE
-    when: { in: [S3, ["1", "2", "3+"]] }
-    text: { bg: "Другият родител ползва ли вече облекчението за деца за 2026 г.?", en: "Has the other parent already claimed the child relief for 2026?" }
-    help: { bg: "Облекчението за едно дете се ползва само от единия родител.", en: "The relief for a child is used by one parent only." }
+    when: { in: [S3, ['1', '2', '3+']] }
+    text:
+      {
+        bg: 'Другият родител ползва ли вече облекчението за деца за 2026 г.?',
+        en: 'Has the other parent already claimed the child relief for 2026?',
+      }
+    help:
+      {
+        bg: 'Облекчението за едно дете се ползва само от единия родител.',
+        en: 'The relief for a child is used by one parent only.',
+      }
     options:
-      - { value: "no", label: { bg: "Не, аз ще го ползвам", en: "No, I will claim it" } }
-      - { value: "yes", label: { bg: "Да", en: "Yes" } }
-      - { value: unsure, label: { bg: "Не съм сигурен", en: "Not sure" } }
+      - { value: 'no', label: { bg: 'Не, аз ще го ползвам', en: 'No, I will claim it' } }
+      - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
+      - { value: unsure, label: { bg: 'Не съм сигурен', en: 'Not sure' } }
 
   - key: L2
     block: reliefs
     type: SINGLE
-    when: { in: [S3, ["1", "2", "3+"]] }
-    text: { bg: "Има ли дете с решение за 50% или повече увреждане?", en: "Does any child have a disability decision of 50% or more?" }
+    when: { in: [S3, ['1', '2', '3+']] }
+    text:
+      {
+        bg: 'Има ли дете с решение за 50% или повече увреждане?',
+        en: 'Does any child have a disability decision of 50% or more?',
+      }
     options: *yesNo
 
   - key: L3
     block: reliefs
     type: SINGLE
-    text: { bg: "Имаш ли ти решение за 50% или повече намалена работоспособност?", en: "Do you have a disability decision of 50% or more yourself?" }
+    text:
+      {
+        bg: 'Имаш ли ти решение за 50% или повече намалена работоспособност?',
+        en: 'Do you have a disability decision of 50% or more yourself?',
+      }
     options: *yesNo
 
   - key: L4
     block: reliefs
     type: SINGLE
-    text: { bg: "Внасяше ли сам в доброволен пенсионен фонд?", en: "Did you pay into a voluntary pension fund yourself?" }
+    text:
+      {
+        bg: 'Внасяше ли сам в доброволен пенсионен фонд?',
+        en: 'Did you pay into a voluntary pension fund yourself?',
+      }
     options: *yesNo
 
   - key: L5
     block: reliefs
     type: SINGLE
-    text: { bg: "Плащаше ли сам доброволна здравна застраховка или застраховка живот?", en: "Did you pay for voluntary health or life insurance yourself?" }
+    text:
+      {
+        bg: 'Плащаше ли сам доброволна здравна застраховка или застраховка живот?',
+        en: 'Did you pay for voluntary health or life insurance yourself?',
+      }
     options: *yesNo
 
   - key: L6
     block: reliefs
     type: SINGLE
-    text: { bg: "Правил ли си дарения?", en: "Did you make donations?" }
+    text: { bg: 'Правил ли си дарения?', en: 'Did you make donations?' }
     options: *yesNo
 
   - key: L7
     block: reliefs
     type: SINGLE
-    text: { bg: "Плащаш ли ипотека за единственото жилище на семейството?", en: "Are you paying a mortgage on your family's only home?" }
-    help: { bg: "Има облекчение за млади семейства.", en: "There is a relief for young families." }
+    text:
+      {
+        bg: 'Плащаш ли ипотека за единственото жилище на семейството?',
+        en: "Are you paying a mortgage on your family's only home?",
+      }
+    help: { bg: 'Има облекчение за млади семейства.', en: 'There is a relief for young families.' }
     options: *yesNoUnsure
 
   - key: L7A
     block: reliefs
     type: SINGLE
-    when: { eq: [L7, "yes"] }
-    text: { bg: "В брак ли си и беше ли някой от двама ви под 35 години при подписване на договора?", en: "Are you married, and was either of you under 35 when the loan was signed?" }
+    when: { eq: [L7, 'yes'] }
+    text:
+      {
+        bg: 'В брак ли си и беше ли някой от двама ви под 35 години при подписване на договора?',
+        en: 'Are you married, and was either of you under 35 when the loan was signed?',
+      }
     options: *yesNoUnsure
 
   - key: L8
     block: reliefs
     type: SINGLE
-    text: { bg: "Получаваше ли всичките си доходи по банков път и плащаше ли повечето неща с карта или превод?", en: "Did you receive all your income by bank transfer and pay for most things by card or transfer?" }
-    help: { bg: "Условието е 100% от доходите по банков път и поне 80% от плащанията безкасово.", en: "The condition is 100% of income by bank and at least 80% of payments cashless." }
+    text:
+      {
+        bg: 'Получаваше ли всичките си доходи по банков път и плащаше ли повечето неща с карта или превод?',
+        en: 'Did you receive all your income by bank transfer and pay for most things by card or transfer?',
+      }
+    help:
+      {
+        bg: 'Условието е 100% от доходите по банков път и поне 80% от плащанията безкасово.',
+        en: 'The condition is 100% of income by bank and at least 80% of payments cashless.',
+      }
     options: *yesNoUnsure
 
   - key: L9
     block: reliefs
     type: SINGLE
-    text: { bg: "Плащал ли си за ремонт на жилището си с издадени документи?", en: "Did you pay for repairs to your home with invoices?" }
+    text:
+      {
+        bg: 'Плащал ли си за ремонт на жилището си с издадени документи?',
+        en: 'Did you pay for repairs to your home with invoices?',
+      }
     options: *yesNo
 
   - key: L10
     block: reliefs
     type: SINGLE
-    text: { bg: "Плащал ли си за липсващ осигурителен стаж за пенсия?", en: "Did you pay to buy missing pension service years?" }
+    text:
+      {
+        bg: 'Плащал ли си за липсващ осигурителен стаж за пенсия?',
+        en: 'Did you pay to buy missing pension service years?',
+      }
     options: *yesNo

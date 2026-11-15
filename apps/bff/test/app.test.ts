@@ -5,6 +5,7 @@ import { buildApp } from '../src/app.js';
 import { type Config, loadConfig, sessionCookieName } from '../src/config.js';
 import type { Identity, OidcClient, TokenSet } from '../src/oidc.js';
 import { MemorySessionStore, RedisSessionStore, type Session } from '../src/session.js';
+import type { FilingClient, UpstreamResponse } from '../src/upstream.js';
 
 /** Stands in for identity-service. The real one is exercised by scripts/smoke-bff.mjs. */
 class FakeOidc implements OidcClient {
@@ -41,6 +42,28 @@ class FakeOidc implements OidcClient {
   }
 }
 
+/** Stands in for filing-service and records what the BFF sent it. */
+class FakeFiling implements FilingClient {
+  calls: { op: string; token: string; args: unknown[] }[] = [];
+  next: UpstreamResponse = { status: 200, body: { ok: true } };
+  private record(op: string, token: string, ...args: unknown[]) {
+    this.calls.push({ op, token, args });
+    return Promise.resolve(this.next);
+  }
+  createCase(token: string, taxYear: number) {
+    return this.record('createCase', token, taxYear);
+  }
+  listCases(token: string) {
+    return this.record('listCases', token);
+  }
+  interview(token: string, caseId: string) {
+    return this.record('interview', token, caseId);
+  }
+  answer(token: string, caseId: string, key: string, value: unknown, ifMatch: string | undefined) {
+    return this.record('answer', token, caseId, key, value, ifMatch);
+  }
+}
+
 function cookiesOf(res: { cookies: { name: string; value: string }[] }) {
   return Object.fromEntries(res.cookies.map((c) => [c.name, c.value]));
 }
@@ -54,6 +77,7 @@ describe('BFF session and sign-in', () => {
   let config: Config;
   let store: MemorySessionStore;
   let oidc: FakeOidc;
+  let filing: FakeFiling;
   let app: FastifyInstance;
   let clock: number;
 
@@ -62,7 +86,8 @@ describe('BFF session and sign-in', () => {
     clock = 1_800_000_000_000;
     store = new MemorySessionStore(() => clock);
     oidc = new FakeOidc();
-    app = await buildApp({ config, store, oidc, now: () => clock });
+    filing = new FakeFiling();
+    app = await buildApp({ config, store, oidc, filing, now: () => clock });
   }
 
   /** Runs login + callback and returns the browser's cookie jar. */
@@ -369,6 +394,143 @@ describe('BFF session and sign-in', () => {
     });
     expect(evil.headers['access-control-allow-origin']).toBeUndefined();
     expect(evil.headers['access-control-allow-credentials']).toBeUndefined();
+  });
+
+  describe('cases and the questionnaire', () => {
+    const CASE = '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90';
+
+    async function signedIn() {
+      const { jar } = await signIn();
+      const csrf = (
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/me',
+          headers: { cookie: cookieHeader(jar) },
+        })
+      ).json().csrfToken as string;
+      return { cookie: cookieHeader(jar), csrf };
+    }
+
+    it('needs a session', async () => {
+      for (const [method, url] of [
+        ['POST', '/api/v1/cases'],
+        ['GET', '/api/v1/cases'],
+        ['GET', `/api/v1/cases/${CASE}/interview`],
+        ['PUT', `/api/v1/cases/${CASE}/answers/S1`],
+      ] as const) {
+        const res = await app.inject({ method, url, payload: {} });
+        expect(res.statusCode, `${method} ${url}`).toBe(401);
+      }
+      expect(filing.calls).toHaveLength(0);
+    });
+
+    it("calls filing-service with the session's access token, which the browser never sees", async () => {
+      const { cookie, csrf } = await signedIn();
+      filing.next = { status: 200, body: { id: CASE, taxYear: 2026 } };
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/v1/cases',
+        payload: {},
+        headers: { cookie, 'x-csrf-token': csrf },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().id).toBe(CASE);
+      expect(filing.calls[0]).toMatchObject({
+        op: 'createCase',
+        token: 'access-for-c1',
+        args: [2026],
+      });
+      expect(res.body).not.toContain('access-for');
+    });
+
+    it('creating a case and answering need the CSRF token', async () => {
+      const { cookie } = await signedIn();
+      const create = await app.inject({
+        method: 'POST',
+        url: '/api/v1/cases',
+        payload: {},
+        headers: { cookie },
+      });
+      expect(create.statusCode).toBe(403);
+      const answer = await app.inject({
+        method: 'PUT',
+        url: `/api/v1/cases/${CASE}/answers/S1`,
+        payload: { value: ['employed'] },
+        headers: { cookie },
+      });
+      expect(answer.statusCode).toBe(403);
+      expect(filing.calls).toHaveLength(0);
+    });
+
+    it('passes the answer, the key and If-Match through', async () => {
+      const { cookie, csrf } = await signedIn();
+      await app.inject({
+        method: 'PUT',
+        url: `/api/v1/cases/${CASE}/answers/S1`,
+        payload: { value: ['employed', 'rent'] },
+        headers: { cookie, 'x-csrf-token': csrf, 'if-match': '"3"' },
+      });
+      expect(filing.calls[0]!.args).toEqual([CASE, 'S1', ['employed', 'rent'], '"3"']);
+    });
+
+    it('keeps client error codes and hides server errors', async () => {
+      const { cookie, csrf } = await signedIn();
+      const put = () =>
+        app.inject({
+          method: 'PUT',
+          url: `/api/v1/cases/${CASE}/answers/S2`,
+          payload: { value: 'maybe' },
+          headers: { cookie, 'x-csrf-token': csrf },
+        });
+      filing.next = { status: 400, body: { code: 'not_an_option', detail: 'internal detail' } };
+      const bad = await put();
+      expect(bad.statusCode).toBe(400);
+      expect(bad.json().code).toBe('not_an_option');
+      expect(bad.body).not.toContain('internal detail');
+
+      filing.next = { status: 409, body: { code: 'case_changed' } };
+      expect((await put()).json().code).toBe('case_changed');
+
+      filing.next = { status: 404, body: { code: 'case_not_found' } };
+      expect((await put()).statusCode).toBe(404);
+
+      filing.next = { status: 500, body: { trace: 'java.lang.NullPointerException at ...' } };
+      const boom = await put();
+      expect(boom.statusCode).toBe(502);
+      expect(boom.json().code).toBe('upstream_error');
+      expect(boom.body).not.toContain('NullPointer');
+
+      // an internal 401 means our token was refused: not the user's fault, and not a sign-out
+      filing.next = { status: 401, body: { code: 'invalid_token' } };
+      expect((await put()).statusCode).toBe(502);
+    });
+
+    it('rejects malformed case ids and question keys before calling anything', async () => {
+      const { cookie, csrf } = await signedIn();
+      const a = await app.inject({
+        method: 'GET',
+        url: '/api/v1/cases/not-a-uuid/interview',
+        headers: { cookie },
+      });
+      expect(a.statusCode).toBe(404);
+      const b = await app.inject({
+        method: 'PUT',
+        url: `/api/v1/cases/${CASE}/answers/bad%20key`,
+        payload: { value: 1 },
+        headers: { cookie, 'x-csrf-token': csrf },
+      });
+      expect(b.statusCode).toBe(404);
+      expect(filing.calls).toHaveLength(0);
+    });
+
+    it('works with a bearer token from the mobile app, passing that token on', async () => {
+      await app.inject({
+        method: 'GET',
+        url: `/api/v1/cases/${CASE}/interview`,
+        headers: { authorization: 'Bearer access-mobile' },
+      });
+      expect(filing.calls[0]).toMatchObject({ op: 'interview', token: 'access-mobile' });
+    });
   });
 
   it('unknown routes and malformed bodies return problem bodies', async () => {
