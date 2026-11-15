@@ -1,0 +1,43 @@
+# secrets and local config
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+secrets/
+
+# node
+node_modules/
+dist/
+.expo/
+web-build/
+.turbo/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# jvm
+.gradle/
+build/
+out/
+*.class
+.kotlin/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# ocr language data is downloaded, not versioned (see services/document-service/README)
+services/document-service/tessdata/*.traineddata
+
+# local data and tooling
+.data/
+*.log
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

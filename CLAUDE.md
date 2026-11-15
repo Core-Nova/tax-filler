@@ -1,0 +1,70 @@
+# tax-filler
+
+Guided tax-return platform for Bulgarian individuals (form 2001, чл. 50 ЗДДФЛ)
+with an accountant mode. Design phase: this repository currently holds the
+structure and the skills; no service code yet.
+
+Design document: https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
+
+## Work plan
+
+The task list is the "UI · To-do" tab of the design document: phases A to R in
+dependency order, first unticked item is next. Choices made without asking are
+in the "Assumptions" tab; follow the user's edits there. A scheduled routine
+("Tax filler: continue design and build") works through the list every 6 hours.
+Build items include their tests and end with a local commit; never push.
+
+## Environment (checked 2026-11-15)
+
+Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
+`Ubuntu-24.04` (default user `dev`, passwordless sudo, systemd on).
+
+- **Docker Desktop on Windows does not work on this machine. Do not use it.**
+  All containers run with Docker Engine inside the VM:
+  `wsl -d Ubuntu-24.04 -- docker compose -f /mnt/c/Users/fiher/coding/tax-filler/docker-compose.yml up -d`
+- Ports published by containers in the VM are reachable from Windows at `localhost`.
+- The repository is visible in the VM at `/mnt/c/Users/fiher/coding/tax-filler`.
+- Multi-line shell for the VM goes in a script file under `scripts/` and is run
+  with `wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/.../script.sh | bash"`;
+  inline quoting through PowerShell breaks. `scripts/vm-check.sh` verifies the VM.
+- Windows host: git 2.51, Node 22.20, npm, pnpm 12, JDK 21 (Temurin), Python 3.13,
+  uv, k6, Tesseract 5.4 (Bulgarian data in `services/document-service/tessdata`,
+  pass `--tessdata-dir`).
+- VM: Docker 29 with Compose, JDK 21, Python 3.12, git, Tesseract 5.3 with
+  `bul`, `eng`, `osd`.
+- Not installed: Android SDK and emulator, Maestro, GitHub CLI, Kong (will run
+  as a container). iOS builds are not possible on Windows.
+
+## Layout
+
+```
+apps/client/      React Native + Expo → iOS, Android, web (one codebase)
+apps/bff/         TypeScript backend-for-frontend
+services/         api-gateway, identity-service, filing-service, tax-engine,
+                  document-service, submission-service, notification-service,
+                  billing-service, audit-service
+skills/tax-law/   Bulgarian tax law, forms, documents, deadlines
+skills/design/    business impact, design considerations, testing
+```
+
+Each app and service folder has a `SKILL.md` with its contract and rules.
+
+## Which skill to read
+
+| Working on | Read first |
+| --- | --- |
+| Anything involving tax rules or form rows | `skills/tax-law/bg-tax-overview/SKILL.md`, then the topic skill it links |
+| A service or app | the `SKILL.md` in its folder |
+| A new feature or architectural change | `skills/design/design-considerations/SKILL.md` |
+| Prioritisation or trade-offs | `skills/design/business-impact/SKILL.md` |
+| Any test | `skills/design/testing/SKILL.md` |
+
+## Non-negotiables
+
+- Money is decimal. Currency follows the tax year (BGN ≤ 2025, EUR ≥ 2026).
+- Tax-year-dependent logic lives in tax-engine rule packs, never in service code.
+- Authorize on token `sub`, audit on `act`; every service checks for itself.
+- No personal or tax data in logs, analytics, notifications or test fixtures.
+- document-service uses no LLM and no cloud OCR.
+- Tax-law skills are engineering reference, not legal advice; items marked
+  `[verify]` must be checked against primary sources before a rule ships.

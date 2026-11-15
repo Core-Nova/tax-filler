@@ -1,0 +1,175 @@
+---
+name: app-client
+description: Rules and structure for the single-codebase client (React Native + Expo → iOS, Android, web) covering the tax-user flow and the accountant console. Use when building screens, navigation, capture, or anything role-dependent in the UI.
+---
+
+# apps/client
+
+**Stack:** React Native, Expo (managed workflow, EAS Build/Update), TypeScript,
+Expo Router, React Native for Web, TanStack Query, react-hook-form + zod,
+i18next (bg, en), expo-secure-store, expo-local-authentication,
+react-native-vision-camera with a document-edge detector.
+
+One codebase, three targets. No separate Android and iOS apps; no separate web
+app. Platform differences live in `*.native.tsx` / `*.web.tsx` files, kept few.
+
+## Structure
+
+```
+app/                      # Expo Router routes
+  (public)/               # estimate, sign-in, sign-up
+  (taxpayer)/             # home, interview, documents, review, pay, file
+  (accountant)/           # clients, work queue, client case (reuses taxpayer screens)
+src/
+  api/                    # generated BFF client + query hooks
+  interview/              # question renderer: one component per question type
+  capture/                # camera, edge detection, crop, upload queue
+  components/             # design system
+  i18n/
+```
+
+## Principles
+
+1. **No tax logic in the client.** No rates, caps, form rows or conditions. The
+   client renders what the BFF sends and posts what the user enters.
+2. **Server-driven interview.** A question arrives as
+   `{key, type, label, help, options?, validation, value?}`. Adding a question
+   must not need an app release. New question *types* do, so keep the set small:
+   yes/no, single choice, multi choice, money, percent, date, text, identifier,
+   search-and-pick (country), field group (up to four fields), repeater.
+3. **One question per screen** on phones; grouped forms on wide web layouts for
+   accountants, from the same question definitions.
+4. **Always show provenance.** Any pre-filled value shows where it came from
+   (document thumbnail or "you answered"), and can be opened.
+5. **Acting-for banner.** When an accountant is inside a client's case the
+   client's name is permanently visible, in a distinct colour, on every screen.
+6. **Money display.** Currency follows the case's tax year (лв for 2025, € from
+   2026). Never mix in one screen; format with the Bulgarian locale.
+
+## Security on device
+
+- Refresh token only in the platform keystore; access token in memory.
+- App switcher snapshot is blurred; screenshots blocked on review screens (Android).
+- Biometric re-auth after 5 minutes in background and before approve / file.
+- No personal data in analytics events, crash reports or deep-link parameters.
+- Certificate pinning for the API host on native builds.
+
+## Capture
+
+- Detect page edges live, auto-capture when steady, crop and correct perspective
+  on device; upload a clean, ≤ 3 MB JPEG. The server pipeline still handles bad
+  images, but good capture is the cheapest accuracy gain available.
+- Background upload with resume; the confirm screen appears on `document.extracted`.
+
+## Accessibility and copy
+
+- WCAG 2.2 AA on web; platform accessibility labels on native. Many filers are
+  older adults: large tap targets, no time limits, plain Bulgarian.
+- Every tax term gets a one-sentence explanation in place. No article numbers in
+  primary copy; they live behind "why?".
+
+## Design language
+
+Source of truth: design document tabs "UI 3 · Design language" (tokens,
+components), "UI 4 · Mobile", "UI 5 · Desktop", "UI 6 · Copy". This section is a
+summary for code; when it and the document disagree, the document wins and this
+file is corrected in the same change.
+
+**Colour tokens** (light / dark). Never hard-code a hex in a component.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `text` | `#14213D` | `#ECF1EE` | questions, values, body |
+| `textSecondary` | `#5B6472` | `#9AA7A1` | help, labels, captions |
+| `brand` | `#0F766E` | `#2DD4BF` | primary button, selected border, links, progress |
+| `brandPressed` | `#115E59` | `#5EEAD4` | pressed, hover |
+| `brandTint` | `#E6F4F1` | `#12332E` | selected answer background |
+| `onBrand` | `#FFFFFF` | `#0E1512` | label on the primary button |
+| `background` | `#FAFAF7` | `#0E1512` | page |
+| `surface` | `#FFFFFF` | `#17201C` | cards, answer buttons, sheets |
+| `border` | `#E3E5E0` | `#2A3631` | dividers, decorative only |
+| `outline` | `#868E96` | `#7A8A82` | input and unselected answer outlines (≥ 3:1) |
+| `goodNews` | `#F4B740` | `#F4B740` | refund / relief highlight, never text, once per screen |
+| `goodNewsTint` | `#FEF3D6` | `#3A2E12` | estimate banner background |
+| `success` | `#15803D` | `#4ADE80` | done, valid |
+| `warning` | `#B45309` | `#FB923C` | check this value, deferred |
+| `error` | `#B91C1C` | `#F87171` | invalid input, failed upload |
+
+Rules: brand colour means "tappable or selected" and nothing else; amounts are
+`text`, never green or red ("to pay" / "to get back" in words); state is never
+colour alone (icon + words); dark theme follows the system, shows elevation by a
+lighter surface, and never tints document images, the camera view or the PDF.
+
+**Type** — Inter (Cyrillic), tabular figures for amounts. Size / line height,
+weight: question 26/32 700 · title 22/28 700 · amount-large 32/36 700 ·
+answer 18/24 600 · body 17/24 400 · label 15/20 500 · caption 13/18 400.
+Nothing below 13. Follow system text size to 200%; stack, never truncate.
+
+**Space and shape** — spacing scale 4, 8, 12, 16, 24, 32, 48; phone side padding
+20; gap between answer buttons 12; touch target ≥ 48 (answer buttons 60, primary
+button 56, shutter 72); radius 16 cards and answer buttons, 12 inputs, full for
+the primary button; border 1.5 (`outline` on controls, `border` on cards), 2 in
+`brand` when selected; no shadows except one on bottom sheets (light theme);
+motion 200 ms ease-out slide, cross-fade under reduced motion.
+
+**Components** (14, in `src/components/`): ProgressHeader, AnswerButton,
+MultiAnswerButton, AmountField, TextField/DateField, IdentifierField,
+PrimaryButton, HelpLink + HelpSheet, EstimateBanner, DocumentTile (needed,
+uploading, reading, check values, done, could not read, typed by hand),
+CaptureSheet (camera, photo, file, "I don't have it"), ValueRow, FixItCard,
+SummaryCard. One primary button per screen, pinned to the bottom.
+
+**Copy** — Bulgarian first, informal "ти", no gendered forms, no exclamation
+marks, no article numbers in primary text. Keys in "UI 6 · Copy" are the i18n
+keys (`common.continue`, `tile.reading`, …); question text comes from the server
+keyed by question id. No hard-coded strings.
+
+## Screen map
+
+Phone screens (design ids from "UI 4 · Mobile") and their routes:
+
+| Id | Screen | Template | Route under `app/(taxpayer)/` |
+| --- | --- | --- | --- |
+| M0 | Welcome | static | `welcome` |
+| — | Home (stages, resume) | list | `index` |
+| M1 | Multi-choice question | question | `interview/[key]` |
+| M2 | Single-choice question | question | `interview/[key]` |
+| M3 | Amount, text, percent, search-and-pick, field group | question | `interview/[key]` |
+| M4 | Repeater | question | `interview/[key]` with `?item=n` |
+| M5 | Section done | static | `interview/section-done` |
+| M6 | Reliefs found | static | `interview/reliefs-found` |
+| M7 | Documents | tile list | `documents/index` |
+| M8 | Capture sheet | bottom sheet | modal over `documents` |
+| M9 | Camera | full screen | `documents/[id]/camera` (native only) |
+| M10 | Reading | static | `documents/[id]/reading` |
+| M11 | Check values | value list | `documents/[id]/check` |
+| M12 | Your details | form | `details` |
+| M13 | To finish | card list | `finish` |
+| M14 | Review | summary | `review` |
+| M15 | Return prepared | static | `prepared` |
+
+M1 to M4 are one route: the question renderer picks the component from the
+question `type`. Filing is out of scope, so there are no `pay` or `file` routes
+yet, whatever the Structure block above lists.
+
+Layout by width: under 600 phone; 600 to 1023 phone layout centred at 560 with
+the stage list behind a menu button; 1024 and up three columns (stage list 240,
+question column up to 640, side panel 280) where a whole block of questions is
+one page. Desktop has no camera: file upload, drag and drop, and a QR hand-off
+to the phone.
+
+Accessibility contract for every screen: the question is first in reading
+order; answers announce position and selected state; links and icon buttons have
+48 targets; auto-advance waits 1 s when a screen reader is on; on web the flow
+works by keyboard alone (Tab order question → drop zone → primary button → stage
+list → side panel; arrows within a question; number keys only inside the
+focused question).
+
+## Tests
+
+- Unit: question renderer and validation (Jest + React Native Testing Library).
+- Web end-to-end: Playwright against the web build — the main E2E suite.
+- Native end-to-end: Maestro flows on iOS simulator and Android emulator for the
+  paths web cannot cover (camera, biometrics, push, deep links).
+- Visual regression on the design system (Playwright screenshots, web build).
+- See `skills/design/testing`.

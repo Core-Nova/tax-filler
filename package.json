@@ -1,0 +1,33 @@
+{
+  "name": "tax-filler",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "infra:up": "node scripts/infra.mjs up",
+    "infra:down": "node scripts/infra.mjs down",
+    "infra:reset": "node scripts/infra.mjs reset",
+    "infra:status": "node scripts/infra.mjs status",
+    "infra:test": "node scripts/infra.mjs test",
+    "lint": "pnpm lint:ts && pnpm lint:format",
+    "lint:ts": "eslint .",
+    "lint:format": "prettier --check \"**/*.{ts,tsx,js,mjs,json,yml,yaml}\"",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,yml,yaml}\"",
+    "test:ts": "pnpm -r --if-present test",
+    "test:kotlin": "node scripts/run.mjs gradle test",
+    "test:python": "node scripts/run.mjs python-test",
+    "test": "pnpm test:ts && pnpm test:kotlin && pnpm test:python",
+    "check:secrets": "node scripts/check-secrets.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.12.0",
+    "eslint": "^9.12.0",
+    "globals": "^15.11.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.9.0"
+  }
+}

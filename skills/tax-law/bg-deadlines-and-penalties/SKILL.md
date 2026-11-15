@@ -1,0 +1,54 @@
+---
+name: bg-deadlines-and-penalties
+description: Bulgarian personal tax calendar, the 5% early-filing discount, interest and fines. Use for reminders, the notification schedule, campaign planning and "what happens if I'm late" copy.
+---
+
+# Deadlines, discount and penalties
+
+Dates falling on a non-working day move to the next working day; compute them
+with the official Bulgarian holiday calendar, not a fixed table.
+
+## Annual calendar (tax year Y, filed in Y+1)
+
+| Date | Event |
+| --- | --- |
+| 10 January | Filing of the Art. 50 return opens |
+| 31 January | Employers finish the annual reconciliation and issue certificates under чл. 45, ал. 1 on request |
+| Early–mid March | NRA publishes the pre-filled return (10 March in 2026) |
+| 31 March | Last day for the 5% discount: file electronically **and** pay |
+| 30 April | Deadline to file and pay; Declaration 6 for the self-insured; deadline to file the Art. 55 declaration for Q1 of the new year |
+| 1 March – 30 June | Filing window for sole traders and farmers taxed as ЕТ |
+| 31 July, 31 October | Art. 55 declarations and advance tax for Q2, Q3 |
+| No Q4 advance | Q4 income is settled in the annual return |
+
+## The 5% discount (чл. 53, ал. 6 `[verify paragraph]`)
+
+- 5% of the tax **due for additional payment**, capped at 500 лв / €255.65.
+- Conditions: electronic filing by 31 March, payment by 31 March, no enforceable
+  public debts at the time of filing.
+- Product rule: from 1 March the app shows the discount in money and the days left.
+  This is the strongest honest urgency lever we have.
+
+## Late filing and payment
+
+| Breach | Consequence | Law |
+| --- | --- | --- |
+| Return not filed on time | Fine up to 500 лв; up to 1 000 лв on repeat `[verify EUR]` | ЗДДФЛ чл. 80 |
+| Income not declared or under-declared | Fine up to 1 000 лв; up to 2 000 лв on repeat `[verify]` | ЗДДФЛ чл. 81 `[verify]` |
+| Tax paid late | Statutory interest: base rate + 10 points, per day | Закон за лихвите върху данъци |
+| Voluntary correction before an audit starts | No fine in most cases | ЗАНН / ДОПК |
+
+## Refunds
+
+- Overpaid tax is refunded to the IBAN in the return within 30 days by law; in
+  practice the NRA reported paying over 90% within a week in the 2026 campaign.
+- Refunds are first offset against any other public debts.
+
+## Rules for product and notifications
+
+- Reminders are computed per user from their filing status and the calendar; never
+  send "deadline tomorrow" to someone who already filed.
+- Peak traffic clusters around 28–31 March and 25–30 April. Capacity tests target
+  those days.
+- Copy must state consequences plainly and never invent a penalty amount: read it
+  from the tax-year rule pack.

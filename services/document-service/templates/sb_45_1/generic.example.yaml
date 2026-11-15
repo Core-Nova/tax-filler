@@ -1,0 +1,82 @@
+# Example template: employer certificate under чл. 45, ал. 1 ЗДДФЛ.
+# Illustrative only — anchors and regions must be tuned on real layouts.
+doc_type: sb_45_1
+layout: generic
+version: 1
+locale: bg-BG            # decimal comma, DD.MM.YYYY
+languages: [bul]
+
+classify:
+  threshold: 0.75
+  margin: 0.15
+  form_number: null       # not an NRA-numbered form
+  title_phrases:          # fuzzy-matched, max edit distance 2
+    - "СЛУЖЕБНА БЕЛЕЖКА"
+    - "чл. 45, ал. 1"
+    - "Закона за данъците върху доходите на физическите лица"
+  negative_phrases:       # presence lowers the score (other certificate type)
+    - "чл. 45, ал. 4"
+  anchors:                # labels expected roughly in these page zones
+    - { text: "ЕИК", zone: top }
+    - { text: "ЕГН", zone: top }
+    - { text: "Облагаем доход", zone: middle }
+
+fields:
+  employer_name:
+    anchor: "Наименование на работодателя"
+    region: right_of      # right_of | below | same_line | table_cell
+    type: text
+    required: true
+  employer_eik:
+    anchor: "ЕИК"
+    region: right_of
+    pattern: '\b\d{9}(\d{4})?\b'
+    type: eik             # triggers checksum validation
+    required: true
+  employee_egn:
+    anchor: "ЕГН"
+    region: right_of
+    pattern: '\b\d{10}\b'
+    type: egn
+    required: true
+  tax_year:
+    anchor: "за периода"
+    region: same_line
+    pattern: '\b20\d{2}\b'
+    type: year
+    required: true
+  taxable_income:
+    anchor: "Облагаем доход"
+    region: right_of
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,." }
+    required: true
+  contributions_withheld:
+    anchor: "Удържани задължителни осигурителни вноски"
+    region: right_of
+    type: money
+  annual_tax_base:
+    anchor: "Годишна данъчна основа"
+    region: right_of
+    type: money
+  tax_withheld:
+    anchor: "Удържан данък"
+    region: right_of
+    type: money
+    required: true
+  reconciliation_done:
+    anchor: "годишно изравняване"
+    region: same_line
+    type: checkbox
+
+checks:                   # arithmetic rules; tolerance in currency units
+  - name: base_equals_income_minus_contributions
+    expr: "annual_tax_base == taxable_income - contributions_withheld"
+    tolerance: 0.01
+    on_fail: flag         # flag | reject
+  - name: tax_not_above_ten_percent
+    expr: "tax_withheld <= annual_tax_base * 0.10 + 0.01"
+    on_fail: flag
+
+maps_to:                  # informational; the real mapping lives in the tax-year form model
+  appendix: 1

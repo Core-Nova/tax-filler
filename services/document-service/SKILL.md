@@ -1,0 +1,115 @@
+---
+name: svc-document-service
+description: Contract, pipeline and template format for the document scanning service — rule-based OCR, form identification and field extraction with no LLM or cloud ML. Use when adding a document template, tuning extraction, or changing the upload flow.
+---
+
+# document-service
+
+**Stack:** Python 3.12, FastAPI (API) + worker processes (pipeline), OpenCV,
+Tesseract 5 (`bul` + `eng` traineddata), pdfplumber / pypdfium2 for text layers,
+zxing-cpp for barcodes, PostgreSQL (metadata + extraction JSONB), S3-compatible
+object storage (originals), NATS JetStream (jobs and events), ClamAV.
+
+**Hard constraint:** no LLM, no cloud OCR, no model trained on user documents.
+Everything is deterministic: the same file and template version give the same
+output. Note: Tesseract's default LSTM recogniser is a small local neural
+network. If that is ruled out, switch to the legacy engine (`--oem 0`, needs the
+legacy `tessdata` files) and expect lower accuracy on photos.
+
+## Responsibilities
+
+- Issue pre-signed upload URLs; register documents against an owner and a case.
+- Validate, virus-scan and store originals (encrypted, per-tenant key prefix).
+- Run the pipeline; store results; publish `document.extracted`.
+- Serve page images and field bounding boxes for the confirm screen.
+- Delete originals and results on request or at retention expiry.
+
+It does **not** decide what a field means for the tax result; that is the
+filing-service / tax-engine mapping.
+
+## Pipeline
+
+```
+upload → validate → [has text layer?] ─yes→ words+boxes ─┐
+                          └no→ preprocess → OCR → words+boxes ─┤
+                                             barcode decode ───┤
+                                                               ▼
+                         classify (template scoring) → extract → validate → publish
+```
+
+1. **Validate:** magic bytes (PDF, JPEG, PNG, HEIC), ≤ 20 MB, ≤ 30 pages, ClamAV.
+2. **Text layer:** if a PDF page yields ≥ N words with sane Cyrillic ratio, use
+   it. Confidence 1.0 for characters.
+3. **Preprocess (image path):** page contour detection and 4-point perspective
+   warp; deskew (Hough / projection profile); orientation via Tesseract OSD;
+   illumination normalisation; adaptive (Sauvola) binarisation; upscale to
+   ~300 DPI equivalent.
+4. **OCR:** Tesseract `-l bul+eng`, page segmentation mode chosen by template
+   hint after classification (first pass PSM 3; field re-reads PSM 7 with a
+   character whitelist, e.g. digits and comma for amounts).
+5. **Classify:** for each template compute
+   `score = w1·form_number_match + w2·title_phrases + w3·anchor_layout + w4·barcode`.
+   Fuzzy match with a small edit distance to survive OCR noise. Accept if
+   best ≥ threshold and margin over second ≥ delta; else `unknown`.
+6. **Extract:** per template field — locate the anchor label, take the value from
+   the declared relative region, apply regex and type parsing. Tables: detect
+   ruling lines or column x-positions from the header row.
+7. **Validate:** type checks, `bg-identifiers-and-validation` checksums with
+   single-substitution repair, template-declared arithmetic rules, cross-page
+   consistency. Field confidence = OCR confidence × validation factor.
+8. **Publish:** `document.extracted` with `doc_type`, `template_version`,
+   `fields[{key, value, raw, confidence, page, bbox, checks[]}]`.
+
+## Template format (data, not code)
+
+Templates live in `templates/<doc_type>/<layout>.yaml` with sample pages and
+expected output in `golden/<doc_type>/<layout>/`. See
+`templates/sb_45_1/generic.example.yaml`.
+
+Adding a layout:
+1. Collect ≥ 5 samples (synthetic or consented, anonymised).
+2. Write the YAML; run `make golden doc_type=... layout=...`.
+3. The pull request must not lower accuracy on any existing golden set.
+
+## API
+
+- `POST /documents` → `{documentId, uploadUrl}` (pre-signed PUT, 10 min)
+- `POST /documents/{id}/complete` → enqueue pipeline
+- `GET /documents/{id}` → status, `doc_type`, fields
+- `GET /documents/{id}/pages/{n}.png` → rendered page for the confirm screen
+- `DELETE /documents/{id}`
+- `POST /imports/broker-csv` → structured import, no OCR
+
+## Events
+
+Publishes `document.uploaded`, `document.extracted`, `document.failed`,
+`document.deleted`. Consumes `user.deleted`, `case.closed` (retention clock).
+
+## Quality targets (measured on the golden set, per doc type)
+
+| Metric | Target at launch |
+| --- | --- |
+| Form identification accuracy, supported types | ≥ 98% |
+| False identification (wrong type accepted) | ≤ 0.5% — prefer `unknown` |
+| Field accuracy, text-layer PDFs | ≥ 99.5% |
+| Field accuracy, phone photos | ≥ 92%; amounts and identifiers ≥ 97% after validation |
+| Fields accepted with a wrong value and high confidence | ≤ 0.2% — the metric that matters most |
+| p95 processing time, single page | ≤ 5 s photo, ≤ 1 s text layer |
+
+## Rules
+
+- Extraction proposes; a human confirms. Never mark a field confirmed here.
+- Never log field values or OCR text. Log keys, confidences and timings.
+- Workers are stateless and horizontally scaled on queue depth; a job is
+  idempotent on `(documentId, template_set_version)`.
+- Originals are served only through this service with an authorization check,
+  never by a public bucket URL.
+
+## Tests
+
+- Golden-set regression in CI on every change to code, templates or the
+  Tesseract version (pin it).
+- Degradation suite: the same samples rotated, skewed, shadowed, low-resolution,
+  folded — generated synthetically from clean pages.
+- Fuzzing of the upload validator with malformed PDFs and polyglot files.
+- Determinism test: same input twice → byte-identical output.

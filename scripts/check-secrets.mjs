@@ -1,0 +1,60 @@
+// Fails when staged changes contain something that looks like a real secret.
+// Development defaults are allowed only if they start with "dev-".
+// Usage: node scripts/check-secrets.mjs            (checks `git diff --cached`)
+//        node scripts/check-secrets.mjs --stdin    (checks text piped in; used by the test)
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const rules = [
+  { name: 'private key block', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
+  { name: 'AWS access key id', re: /\bAKIA[0-9A-Z]{16}\b/ },
+  { name: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/ },
+  { name: 'Stripe live key', re: /\b[sr]k_live_[A-Za-z0-9]{16,}\b/ },
+  {
+    name: 'JSON web token',
+    re: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
+  },
+  {
+    name: 'password or secret assignment',
+    // key = value where the key name suggests a secret and the value is not a dev default,
+    // a variable reference or a placeholder
+    re: /(?:pass(?:word)?|secret|token|api[_-]?key|private[_-]?key)["']?\s*[:=]\s*["']?(?!dev-|\$\{|<|change-?me|example|null|true|false|\s|["'])([^\s"',;}]{8,})/i,
+  },
+];
+
+export function findSecrets(text) {
+  const hits = [];
+  const lines = text.split('\n');
+  lines.forEach((line, i) => {
+    for (const rule of rules) {
+      if (rule.re.test(line))
+        hits.push({ line: i + 1, rule: rule.name, text: line.trim().slice(0, 80) });
+    }
+  });
+  return hits;
+}
+
+function stagedAdditions() {
+  const diff = execFileSync('git', ['diff', '--cached', '--unified=0', '--no-color'], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return diff
+    .split('\n')
+    .filter((l) => l.startsWith('+') && !l.startsWith('+++'))
+    .map((l) => l.slice(1))
+    .join('\n');
+}
+
+const isMain = process.argv[1]?.endsWith('check-secrets.mjs');
+if (isMain) {
+  const text = process.argv.includes('--stdin') ? readFileSync(0, 'utf8') : stagedAdditions();
+  const hits = findSecrets(text);
+  if (hits.length > 0) {
+    console.error('Possible secrets in the change:');
+    for (const h of hits) console.error(`  [${h.rule}] ${h.text}`);
+    console.error('\nUse a dev- prefixed development value, or keep it in .env.local.');
+    process.exit(1);
+  }
+  console.log('no secrets found');
+}

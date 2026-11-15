@@ -1,0 +1,12 @@
+node_modules
+dist
+build
+.expo
+web-build
+coverage
+.gradle
+.venv
+pnpm-lock.yaml
+packages/api-types/src/generated
+contracts
+services/document-service/templates
