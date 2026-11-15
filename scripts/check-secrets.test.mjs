@@ -16,6 +16,7 @@ test('allows development defaults and placeholders', () => {
     'val token = newToken()',
     'val token = mailer.tokenFor(email)',
     'const secret = process.env.SESSION_SECRET;',
+    "headers: { 'x-csrf-token': body.csrfToken },",
   ].join('\n');
   assert.deepEqual(findSecrets(ok), []);
 });

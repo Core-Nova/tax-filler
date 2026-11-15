@@ -41,3 +41,7 @@ services/document-service/tessdata/*.traineddata
 .vscode/
 .DS_Store
 Thumbs.db
+
+expo-env.d.ts
+.metro-health-check*
+

@@ -26,6 +26,15 @@ async function browse(url, init = {}) {
     const i = pair.indexOf('=');
     const name = pair.slice(0, i).trim();
     const value = pair.slice(i + 1).trim();
+    // behave like a browser: a __Host- cookie without Secure, or a Secure cookie over plain
+    // http on a non-local host, is dropped
+    if (name.startsWith('__Host-') && !/;\s*secure/i.test(sc)) {
+      console.log(
+        `FAIL  cookie ${name} uses the __Host- prefix without Secure; a browser drops it`,
+      );
+      process.exitCode = 1;
+      continue;
+    }
     if (value === '' || /max-age=0/i.test(sc)) jar.delete(name);
     else jar.set(name, value);
   }

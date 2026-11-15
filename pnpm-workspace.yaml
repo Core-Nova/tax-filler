@@ -1,3 +1,10 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+
+# Expo and React Native expect a flat node_modules.
+nodeLinker: hoisted
+
+# Packages allowed to run install scripts. Everything else is blocked.
+allowBuilds:
+  esbuild: true

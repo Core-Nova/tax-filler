@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Danak",
+    "slug": "taxfiller-client",
+    "scheme": "taxfiller",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "bg.taxfiller.client"
+    },
+    "android": {
+      "package": "bg.taxfiller.client",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4F1",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

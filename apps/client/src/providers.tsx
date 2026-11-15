@@ -1,0 +1,108 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Platform, useColorScheme } from 'react-native';
+import { Api, type Me } from './api/client';
+import { type Language, type MessageKey, errorText, translate } from './i18n/messages';
+import { type Colors, palette } from './theme/tokens';
+
+// ---- theme -------------------------------------------------------------------------------
+
+const ThemeContext = createContext<Colors>(palette.light);
+export const useColors = () => useContext(ThemeContext);
+
+// ---- language ----------------------------------------------------------------------------
+
+interface I18n {
+  lang: Language;
+  t: (key: MessageKey) => string;
+  errorText: (code: string | undefined) => string;
+  toggle: () => void;
+}
+const I18nContext = createContext<I18n | null>(null);
+export function useI18n(): I18n {
+  const v = useContext(I18nContext);
+  if (!v) throw new Error('I18n provider missing');
+  return v;
+}
+
+// ---- session -----------------------------------------------------------------------------
+
+type AuthState =
+  | { status: 'loading' }
+  | { status: 'signedOut' }
+  | { status: 'signedIn'; me: Me }
+  | { status: 'error' };
+
+interface Auth {
+  state: AuthState;
+  api: Api;
+  signIn: () => void;
+  signOut: () => Promise<void>;
+  reload: () => Promise<void>;
+}
+const AuthContext = createContext<Auth | null>(null);
+export function useAuth(): Auth {
+  const v = useContext(AuthContext);
+  if (!v) throw new Error('Auth provider missing');
+  return v;
+}
+
+const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? 'http://localhost:8080';
+
+export function Providers({ children }: { children: ReactNode }) {
+  const scheme = useColorScheme();
+  const colors = scheme === 'dark' ? palette.dark : palette.light;
+
+  const [lang, setLang] = useState<Language>('bg');
+  const i18n = useMemo<I18n>(
+    () => ({
+      lang,
+      t: (key) => translate(lang, key),
+      errorText: (code) => errorText(lang, code),
+      toggle: () => setLang((l) => (l === 'bg' ? 'en' : 'bg')),
+    }),
+    [lang],
+  );
+
+  const api = useMemo(() => new Api({ baseUrl: BFF_URL }), []);
+  const [state, setState] = useState<AuthState>({ status: 'loading' });
+
+  const reload = useCallback(async () => {
+    try {
+      const me = await api.me();
+      setState(me ? { status: 'signedIn', me } : { status: 'signedOut' });
+    } catch {
+      setState({ status: 'error' });
+    }
+  }, [api]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const auth = useMemo<Auth>(
+    () => ({
+      state,
+      api,
+      reload,
+      signIn: () => {
+        // The browser goes to the BFF, which redirects to the sign-in page and back.
+        // Native sign-in (PKCE with tokens in the keystore) is a later item.
+        if (Platform.OS === 'web') window.location.assign(api.loginUrl);
+      },
+      signOut: async () => {
+        await api.signOut();
+        setState({ status: 'signedOut' });
+      },
+    }),
+    [state, api, reload],
+  );
+
+  return (
+    <ThemeContext.Provider value={colors}>
+      <I18nContext.Provider value={i18n}>
+        <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>
+      </I18nContext.Provider>
+    </ThemeContext.Provider>
+  );
+}

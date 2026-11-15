@@ -22,7 +22,13 @@ const rules = [
     re: /(?:pass(?:word)?|secret|token|api[_-]?key|private[_-]?key)["']?\s*(?::-|[:=])\s*(["']?)(?!dev-|-|\$\{|<|change-?me|example|null|true|false|\s|["'])([^\s"',;}]{8,})/i,
     // In program code an unquoted right-hand side is an expression (a call, a variable),
     // not a literal secret: `val token = newToken()`. Only quoted literals count there.
-    accept: (m, line) => m[1] !== '' || !/[()]|\b(?:val|var|const|let|return|fun|def)\b/.test(line),
+    accept: (m, line) =>
+      m[1] !== '' ||
+      !(
+        /[()]|\b(?:val|var|const|let|return|fun|def)\b/.test(line) ||
+        // a property read such as `body.csrfToken`
+        /^[A-Za-z_$][\w$]*\.[A-Za-z_$]/.test(m[2])
+      ),
   },
 ];
 
