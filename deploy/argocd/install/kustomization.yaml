@@ -1,0 +1,152 @@
+# Argo CD, non-HA, pinned. Dex (single sign-on) and the notifications controller are dropped to save
+# memory and disk; sign-in is the built-in admin user. TLS ends at ingress-nginx, so the server runs
+# with --insecure (server.insecure in argocd-cmd-params-cm).
+#   kubectl apply --server-side --force-conflicts -k deploy/argocd/install     (scripts/vm-k8s-argocd.sh)
+# Server-side apply is needed: the ApplicationSet CRD is too large for client-side apply.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.1/manifests/install.yaml
+  - certificate.yaml
+  - ingress.yaml
+patches:
+  - target: { kind: ConfigMap, name: argocd-cmd-params-cm }
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cmd-params-cm
+      data:
+        server.insecure: 'true'
+  - target: { kind: ConfigMap, name: argocd-cm }
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cm
+      data:
+        url: https://argocd.taxfiller.localhost
+        # sync status every 3 minutes instead of the default; fewer wake-ups on a small machine
+        timeout.reconciliation: 180s
+  - target: { kind: Deployment }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: x
+      spec:
+        template:
+          spec:
+            priorityClassName: taxfiller-platform
+  - target: { kind: StatefulSet }
+    patch: |-
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: x
+      spec:
+        template:
+          spec:
+            priorityClassName: taxfiller-platform
+  # --- dex ---
+  - target: { kind: ServiceAccount, name: argocd-dex-server }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: argocd-dex-server
+  - target: { kind: Role, name: argocd-dex-server }
+    patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: argocd-dex-server
+  - target: { kind: RoleBinding, name: argocd-dex-server }
+    patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: argocd-dex-server
+  - target: { kind: Service, name: argocd-dex-server }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: argocd-dex-server
+  - target: { kind: Deployment, name: argocd-dex-server }
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-dex-server
+  - target: { kind: NetworkPolicy, name: argocd-dex-server-network-policy }
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: argocd-dex-server-network-policy
+  # --- notifications ---
+  - target: { kind: ServiceAccount, name: argocd-notifications-controller }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: argocd-notifications-controller
+  - target: { kind: Role, name: argocd-notifications-controller }
+    patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: argocd-notifications-controller
+  - target: { kind: RoleBinding, name: argocd-notifications-controller }
+    patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: argocd-notifications-controller
+  - target: { kind: ConfigMap, name: argocd-notifications-cm }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-notifications-cm
+  - target: { kind: Secret, name: argocd-notifications-secret }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: argocd-notifications-secret
+  - target: { kind: Service, name: argocd-notifications-controller-metrics }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: argocd-notifications-controller-metrics
+  - target: { kind: Deployment, name: argocd-notifications-controller }
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-notifications-controller
+  - target: { kind: NetworkPolicy, name: argocd-notifications-controller-network-policy }
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: argocd-notifications-controller-network-policy

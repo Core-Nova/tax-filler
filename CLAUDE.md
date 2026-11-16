@@ -37,8 +37,20 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
 - Web app in development: `pnpm --filter @taxfiller/client web` (port 8082). Do NOT set
   `CI=1` for it: Expo then turns off file watching and keeps serving the old bundle.
   After adding new route files, restart it with `--clear`.
+- Deployment: k3s in the VM, GitOps with a local Gitea and Argo CD (no GitHub, never push
+  there). URLs (TLS from the local CA, `curl --ssl-no-revoke --cacert deploy/k8s/local-ca.crt`):
+  `https://git.taxfiller.localhost`, `https://argocd.taxfiller.localhost`,
+  `https://headlamp.taxfiller.localhost`; app environments `taxfiller.localhost` (overlays/local-vm,
+  by hand), `prod.taxfiller.localhost` (Argo CD, 2 replicas), `staging.` (parked) and `dev.`
+  (manual sync). Commands: `pnpm git:sync` (main to Gitea), `pnpm k8s:park|unpark <env>`,
+  `pnpm k8s:mem`, `pnpm k8s:gen` + `pnpm k8s:render` (overlays are generated: edit
+  `scripts/k8s-gen-overlays.mjs`, not the files). Credentials are in git-ignored `*.env` files
+  under `deploy/` (see `deploy/README.md`). `k9s` and `kubeconform` are in the VM.
+  **Drive C: holds the VM disk and is nearly full: check `(Get-PSDrive C).Free/1GB` before pulling
+  images and stop under 3 GB free.** Docker build cache in the VM is large and prunable.
 - Not installed: Android SDK and emulator, Maestro, GitHub CLI, Kong (will run
-  as a container). iOS builds are not possible on Windows.
+  as a container), Prometheus/Loki/CloudNativePG/Kyverno/Tempo (waiting for disk, values in
+  `deploy/platform/monitoring`). iOS builds are not possible on Windows.
 
 ## Layout
 
@@ -56,14 +68,14 @@ Each app and service folder has a `SKILL.md` with its contract and rules.
 
 ## Which skill to read
 
-| Working on | Read first |
-| --- | --- |
+| Working on                                | Read first                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------ |
 | Anything involving tax rules or form rows | `skills/tax-law/bg-tax-overview/SKILL.md`, then the topic skill it links |
-| A service or app | the `SKILL.md` in its folder |
-| A new feature or architectural change | `skills/design/design-considerations/SKILL.md` |
-| Prioritisation or trade-offs | `skills/design/business-impact/SKILL.md` |
-| Any test | `skills/design/testing/SKILL.md` |
-| Any code | `docs/engineering/code-guidelines.md` (binding) |
+| A service or app                          | the `SKILL.md` in its folder                                             |
+| A new feature or architectural change     | `skills/design/design-considerations/SKILL.md`                           |
+| Prioritisation or trade-offs              | `skills/design/business-impact/SKILL.md`                                 |
+| Any test                                  | `skills/design/testing/SKILL.md`                                         |
+| Any code                                  | `docs/engineering/code-guidelines.md` (binding)                          |
 
 All documentation is indexed in `docs/README.md`; link every new README or SKILL.md there.
 

@@ -1,0 +1,59 @@
+# Generated from base/apps/kong/kong.yml for prod. Do not edit.
+_format_version: '3.0'
+_transform: true
+
+# Kong DB-less. Traffic arrives from ingress-nginx, which terminates TLS and sets X-Forwarded-*;
+# KONG_TRUSTED_IPS makes Kong keep them (and the real client IP for rate limiting).
+# The Redis password comes from the environment (REDIS_PASSWORD) through the env vault.
+
+services:
+  - name: bff
+    url: http://bff.taxfiller-prod.svc:8080
+    routes:
+      - name: bff-api
+        paths: ['/api']
+        strip_path: false
+        preserve_host: true
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 300
+              limit_by: ip
+              policy: redis
+              fault_tolerant: true
+              redis:
+                host: redis.taxfiller-prod-data.svc
+                port: 6379
+                password: '{vault://env/redis-password}'
+                timeout: 2000
+
+  - name: identity
+    url: http://identity-service.taxfiller-prod.svc:8081
+    routes:
+      - name: identity-login
+        paths: ['/login']
+        strip_path: false
+        preserve_host: true
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 5
+              limit_by: ip
+              policy: redis
+              fault_tolerant: true
+              redis:
+                host: redis.taxfiller-prod-data.svc
+                port: 6379
+                password: '{vault://env/redis-password}'
+                timeout: 2000
+      - name: identity-oidc
+        paths: ['/oauth2', '/logout', '/.well-known', '/userinfo', '/connect']
+        strip_path: false
+        preserve_host: true
+
+plugins:
+  - name: correlation-id
+    config:
+      header_name: X-Request-Id
+      generator: uuid
+      echo_downstream: true

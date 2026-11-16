@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: quota
+  annotations: { argocd.argoproj.io/sync-wave: '-1' }
+spec:
+  hard:
+    pods: '20'
+    requests.cpu: '2'
+    requests.memory: 2Gi
+    limits.memory: 5Gi

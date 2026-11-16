@@ -14,3 +14,6 @@ services/document-service/templates
 playwright-report
 test-results
 eslint-suppressions.json
+deploy/k8s/overlays/dev
+deploy/k8s/overlays/staging
+deploy/k8s/overlays/prod

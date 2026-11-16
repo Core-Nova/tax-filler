@@ -1,0 +1,11 @@
+# The data stores as one unit, for the environment overlays (dev, staging, prod). The root
+# ../kustomization.yaml (used by overlays/local-vm) lists these files itself.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - postgres.yaml
+  - redis.yaml
+  - nats.yaml
+  - seaweedfs.yaml
+  - mailpit.yaml
+  - networkpolicy.yaml

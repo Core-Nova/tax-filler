@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitea
+  labels: { app: gitea }
+spec:
+  replicas: 1
+  strategy: { type: Recreate } # SQLite on a ReadWriteOnce volume: never two pods at once
+  selector:
+    matchLabels: { app: gitea }
+  template:
+    metadata:
+      labels: { app: gitea }
+    spec:
+      priorityClassName: taxfiller-platform
+      enableServiceLinks: false # a Service named gitea-http would inject GITEA_HTTP_* variables
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: gitea
+          image: gitea/gitea:28.4.0-rootless
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 3000 }
+          env:
+            - { name: GITEA__database__DB_TYPE, value: sqlite3 }
+            - { name: GITEA__database__PATH, value: /var/lib/gitea/data/gitea.db }
+            - { name: GITEA__server__DOMAIN, value: git.taxfiller.localhost }
+            - { name: GITEA__server__ROOT_URL, value: 'https://git.taxfiller.localhost/' }
+            - { name: GITEA__server__DISABLE_SSH, value: 'true' }
+            - { name: GITEA__server__LFS_START_SERVER, value: 'false' }
+            - { name: GITEA__security__INSTALL_LOCK, value: 'true' }
+            - { name: GITEA__service__DISABLE_REGISTRATION, value: 'true' }
+            - { name: GITEA__service__REQUIRE_SIGNIN_VIEW, value: 'true' }
+            - { name: GITEA__actions__ENABLED, value: 'false' }
+            - { name: GITEA__session__PROVIDER, value: file }
+            - { name: GITEA__cache__ADAPTER, value: memory }
+            - { name: GITEA__queue__TYPE, value: level }
+            - { name: GITEA__log__LEVEL, value: Warn }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /api/healthz, port: http }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /api/healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/healthz, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/gitea, subPath: data }
+            - { name: data, mountPath: /etc/gitea, subPath: conf }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: gitea-data }
+        - name: tmp
+          emptyDir: { sizeLimit: 128Mi }
