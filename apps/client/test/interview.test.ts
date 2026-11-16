@@ -77,6 +77,9 @@ describe('toAnswerValue MONEY', () => {
     expect(toAnswerValue(m, '1234')).toEqual({ ok: '1234.00' });
     expect(toAnswerValue(m, '0,5')).toEqual({ ok: '0.50' });
     expect(toAnswerValue(m, '007')).toEqual({ ok: '7.00' });
+    expect(toAnswerValue(m, '12,345.50')).toEqual({ ok: '12345.50' });
+    expect(toAnswerValue(m, '12.345,50')).toEqual({ ok: '12345.50' });
+    expect(toAnswerValue(m, '987,654.3')).toEqual({ ok: '987654.30' });
     expect(toAnswerValue(m, '1 000')).toEqual({ ok: '1000.00' });
   });
   it('rejects letters, empty input and too many decimals', () => {
@@ -162,18 +165,54 @@ describe('toAnswerValue TEXT, COUNTRY, choices and fallback', () => {
 
 describe('fromStoredValue', () => {
   it('gives the initial input per type', () => {
-    expect(fromStoredValue(q('MONEY'), '12.50')).toBe('12.50');
-    expect(fromStoredValue(q('NUMBER'), 4)).toBe('4');
-    expect(fromStoredValue(q('SINGLE'), 'yes')).toBe('yes');
-    expect(fromStoredValue(q('MULTI'), ['a'])).toEqual(['a']);
-    expect(fromStoredValue(q('MULTI'), null)).toEqual([]);
-    expect(fromStoredValue(q('DATE'), '2026-03-05')).toEqual({
+    expect(fromStoredValue(q('NUMBER'), 4, 'en')).toBe('4');
+    expect(fromStoredValue(q('SINGLE'), 'yes', 'en')).toBe('yes');
+    expect(fromStoredValue(q('MULTI'), ['a'], 'en')).toEqual(['a']);
+    expect(fromStoredValue(q('MULTI'), null, 'en')).toEqual([]);
+    expect(fromStoredValue(q('DATE'), '2026-03-05', 'bg')).toEqual({
       day: '05',
       month: '03',
       year: '2026',
     });
-    expect(fromStoredValue(q('DATE'), null)).toEqual({ day: '', month: '', year: '' });
-    expect(fromStoredValue(q('TEXT'), null)).toBe('');
+    expect(fromStoredValue(q('DATE'), null, 'bg')).toEqual({ day: '', month: '', year: '' });
+    expect(fromStoredValue(q('TEXT'), null, 'bg')).toBe('');
+    expect(fromStoredValue(q('MONEY'), null, 'bg')).toBe('');
+  });
+});
+
+describe('fromStoredValue formats amounts for the user language', () => {
+  it('MONEY groups thousands: space in bg, comma in en', () => {
+    const m = q('MONEY');
+    expect(fromStoredValue(m, '12345.50', 'bg')).toBe('12 345,50');
+    expect(fromStoredValue(m, '12345.50', 'en')).toBe('12,345.50');
+    expect(fromStoredValue(m, '1234567.05', 'bg')).toBe('1 234 567,05');
+    expect(fromStoredValue(m, '0.50', 'bg')).toBe('0,50');
+    expect(fromStoredValue(m, '-2500.00', 'en')).toBe('-2,500.00');
+  });
+  it('whole numbers are grouped without decimals', () => {
+    expect(fromStoredValue(q('MONEY'), '1200', 'bg')).toBe('1 200');
+    expect(fromStoredValue(q('MONEY'), '1200', 'en')).toBe('1,200');
+    expect(fromStoredValue(q('MONEY'), '999', 'en')).toBe('999');
+  });
+  it('PERCENT with decimals uses a decimal comma in bg', () => {
+    const p = q('PERCENT');
+    expect(fromStoredValue(p, '12.5', 'bg')).toBe('12,5');
+    expect(fromStoredValue(p, '12.5', 'en')).toBe('12.5');
+    expect(fromStoredValue(p, 15, 'bg')).toBe('15');
+  });
+  it('round-trips through toAnswerValue in both languages', () => {
+    const m = q('MONEY', { max: 10000000 });
+    const amounts = ['12345.50', '0.05', '7.10', '1234567.89', '999999.99', '-2500.00'];
+    for (const lang of ['bg', 'en'] as const) {
+      for (const x of amounts) {
+        expect(toAnswerValue(m, fromStoredValue(m, x, lang))).toEqual({ ok: x });
+      }
+    }
+    const p = q('PERCENT', { min: 0, max: 100 });
+    for (const lang of ['bg', 'en'] as const) {
+      expect(toAnswerValue(p, fromStoredValue(p, '12.5', lang))).toEqual({ ok: '12.5' });
+      expect(toAnswerValue(p, fromStoredValue(p, 15, lang))).toEqual({ ok: 15 });
+    }
   });
 });
 

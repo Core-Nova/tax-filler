@@ -43,7 +43,7 @@ export function QuestionRenderer({
   const { lang, t, errorText } = useI18n();
   const colors = useColors();
   const kind = rendererFor(question.type);
-  const [raw, setRaw] = useState<RawInput>(() => fromStoredValue(question, stored));
+  const [raw, setRaw] = useState<RawInput>(() => fromStoredValue(question, stored, lang));
   const [localError, setLocalError] = useState<string | undefined>(undefined);
   const [helpOpen, setHelpOpen] = useState(false);
 

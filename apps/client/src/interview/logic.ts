@@ -40,9 +40,20 @@ export type RawInput = string | string[] | DateParts;
 
 const DEFAULT_MAX_LENGTH = 500;
 
-/** Strips spaces (including no-break and thin spaces) and turns a decimal comma into a dot. */
+/**
+ * Strips spaces (including no-break and thin spaces) and turns the decimal mark into a dot.
+ * When both a comma and a dot are present, the one written last is the decimal mark and the
+ * other one groups thousands ("12,345.50" and "12.345,50" both mean 12345.50).
+ */
 function normaliseDecimal(raw: string): { text: string } | { error: string } {
-  const text = raw.replace(new RegExp('[\\s\\u00a0\\u202f]', 'g'), '').replace(',', '.');
+  let text = raw.replace(new RegExp('[\\s\\u00a0\\u202f]', 'g'), '');
+  const lastComma = text.lastIndexOf(',');
+  const lastDot = text.lastIndexOf('.');
+  if (lastComma !== -1 && lastDot !== -1) {
+    text = lastComma > lastDot ? text.replace(/\./g, '').replace(',', '.') : text.replace(/,/g, '');
+  } else {
+    text = text.replace(',', '.');
+  }
   if (text === '') return { error: 'required' };
   if (!/^-?\d+(\.\d*)?$/.test(text)) return { error: 'not_a_number' };
   return { text };
@@ -155,10 +166,24 @@ export function toAnswerValue(question: Question, raw: RawInput): Converted {
   }
 }
 
+/**
+ * Writes a plain decimal string in the user's format: thousands grouped with a normal space
+ * (bg) or a comma (en), decimal mark a comma (bg) or a dot (en). Decimals are kept as stored.
+ */
+function formatDecimal(text: string, lang: 'bg' | 'en'): string {
+  const m = /^(-?)(\d+)(?:\.(\d*))?$/.exec(text.trim());
+  if (!m) return text;
+  const [, sign, intPart, frac] = m;
+  const grouped = intPart!.replace(/\B(?=(\d{3})+(?!\d))/g, lang === 'bg' ? ' ' : ',');
+  const decimalMark = lang === 'bg' ? ',' : '.';
+  return `${sign}${grouped}${frac === undefined ? '' : `${decimalMark}${frac}`}`;
+}
+
 /** Initial input when the user revisits a question that already has a stored answer. */
 export function fromStoredValue(
   question: Question,
   value: AnswerValue | null | undefined,
+  lang: 'bg' | 'en',
 ): RawInput {
   const kind = rendererFor(question.type);
   if (kind === 'multi') return Array.isArray(value) ? value.map(String) : [];
@@ -167,6 +192,7 @@ export function fromStoredValue(
     return m ? { day: m[3]!, month: m[2]!, year: m[1]! } : { day: '', month: '', year: '' };
   }
   if (value === null || value === undefined || Array.isArray(value)) return '';
+  if (kind === 'money' || kind === 'percent') return formatDecimal(String(value), lang);
   return String(value);
 }
 
