@@ -1,0 +1,32 @@
+# Synthetic case, no real person. S4 = yes: children relief is not applied (warning); reduced working capacity still is.
+# Expected values worked out by hand from the 2026 parameters (rate 10%, rounding half up at the row).
+name: Public debts block the children relief but not the disability relief
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: "yes"
+    S3: "yes"
+    S4: "yes"
+    L3: "yes"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    E1: "1"
+    L1: "no"
+    L2: "no"
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "18000.00", tax_withheld: "1800.00" } }
+  details: {}
+expected:
+  /reliefs/0/key: "working_capacity"
+  /reliefs/0/allowed: "4049.43"
+  /taxableBase: "13950.57"
+  /tax/due: "1395.06"
+  /tax/result: "-404.94"
+  /tax/discount/eligible: "false"
+issueCodes: [relief_blocked_public_debts]

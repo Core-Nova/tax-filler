@@ -1,0 +1,255 @@
+package bg.taxfiller.engine.rules.y2026
+
+import bg.taxfiller.engine.rules.Money
+import java.math.BigDecimal
+
+/** What a person may claim for one relief: what they paid or are entitled to, and the most the law lets the base fall by. */
+data class ReliefClaim(
+    val claimed: BigDecimal,
+    val cap: BigDecimal,
+    val refs: List<String>,
+)
+
+/** One relief of the 2026 questionnaire. Rules are listed in [ReliefRules2026]; the order they run in is a parameter. */
+interface ReliefRule {
+    val key: String
+
+    /** Parameter whose article is shown for this relief. */
+    val articleKey: String
+
+    /** True when the answers ask for this relief. May record a warning when an answer is "not sure". */
+    fun applies(run: Run2026): Boolean
+
+    /** The claim at the running [base], or null (with a warning or a missing detail recorded) when it cannot be made. */
+    fun claim(
+        run: Run2026,
+        base: BigDecimal,
+    ): ReliefClaim?
+}
+
+private fun missingDetail(
+    run: Run2026,
+    detailKey: String,
+    answerRef: String,
+) {
+    run.needDetail(detailKey, listOf(answerRef))
+    run.warning("relief_detail_missing", answerRef)
+}
+
+/** Fixed amount for a person with a disability decision of 50% or more (questionnaire L3). */
+class WorkingCapacityRelief : ReliefRule {
+    override val key = "working_capacity"
+    override val articleKey = "relief.working_capacity.amount"
+
+    override fun applies(run: Run2026) = run.eq("L3", "yes")
+
+    override fun claim(
+        run: Run2026,
+        base: BigDecimal,
+    ): ReliefClaim {
+        val amount = run.params.number(articleKey)
+        return ReliefClaim(amount, amount, listOf("answer:L3"))
+    }
+}
+
+/** An amount the person paid, taken from the case's details, with a cap computed from the running base. */
+class PaidAmountRelief(
+    override val key: String,
+    override val articleKey: String,
+    private val answerKey: String,
+    private val detailKey: String,
+    private val capOf: (Run2026, BigDecimal) -> BigDecimal,
+) : ReliefRule {
+    override fun applies(run: Run2026) = run.eq(answerKey, "yes")
+
+    override fun claim(
+        run: Run2026,
+        base: BigDecimal,
+    ): ReliefClaim? {
+        val paid = run.detail(detailKey)
+        if (paid == null) {
+            missingDetail(run, detailKey, "answer:$answerKey")
+            return null
+        }
+        return ReliefClaim(paid, capOf(run, base), listOf("answer:$answerKey", "detail:$detailKey"))
+    }
+}
+
+/** Donations by recipient class, each class capped at its share of the base and all of them at a total share. */
+class DonationsRelief : ReliefRule {
+    override val key = "donations"
+    override val articleKey = "relief.donations.cap_percent.total"
+
+    override fun applies(run: Run2026) = run.eq("L6", "yes")
+
+    override fun claim(
+        run: Run2026,
+        base: BigDecimal,
+    ): ReliefClaim? {
+        val paid = CLASSES.mapNotNull { c -> run.detail("$DETAIL.$c")?.let { c to it } }
+        if (paid.isEmpty()) {
+            missingDetail(run, DETAIL, "answer:L6")
+            return null
+        }
+        val perClass =
+            paid.sumOf { (c, amount) ->
+                Money.min(amount, Money.percentOf(base, run.params.number("relief.donations.cap_percent.$c")))
+            }
+        val total = Money.percentOf(base, run.params.number("relief.donations.cap_percent.total"))
+        return ReliefClaim(
+            claimed = paid.sumOf { it.second },
+            cap = Money.min(perClass, total),
+            refs = listOf("answer:L6") + paid.map { "detail:$DETAIL.${it.first}" },
+        )
+    }
+
+    companion object {
+        private const val DETAIL = "relief.donations"
+        private val CLASSES = listOf("low", "mid", "high")
+    }
+}
+
+/** Interest on the first part of a mortgage of a young family's only home (questionnaire L7, L7A). */
+class MortgageInterestRelief : ReliefRule {
+    override val key = "mortgage_interest"
+    override val articleKey = "relief.mortgage.principal_cap"
+
+    override fun applies(run: Run2026): Boolean {
+        if (run.eq("L7", "unsure")) run.warning("relief_answer_unsure", "answer:L7")
+        if (run.eq("L7", "yes") && run.eq("L7A", "unsure")) run.warning("relief_answer_unsure", "answer:L7A")
+        return run.eq("L7", "yes") && run.eq("L7A", "yes")
+    }
+
+    override fun claim(
+        run: Run2026,
+        base: BigDecimal,
+    ): ReliefClaim? {
+        val interest = run.detail(INTEREST)
+        val principal = run.detail(PRINCIPAL)
+        if (interest == null || principal == null || principal.signum() == 0) {
+            if (interest == null) missingDetail(run, INTEREST, "answer:L7")
+            if (principal == null || principal.signum() == 0) missingDetail(run, PRINCIPAL, "answer:L7")
+            return null
+        }
+        val limit = run.params.number(articleKey)
+        // interest counts only for the part of the principal up to the limit
+        val share = if (principal <= limit) interest else Money.ratio(interest, limit, principal)
+        return ReliefClaim(interest, share, listOf("answer:L7", "answer:L7A", "detail:$INTEREST", "detail:$PRINCIPAL"))
+    }
+
+    companion object {
+        private const val INTEREST = "relief.mortgage.interest"
+        private const val PRINCIPAL = "relief.mortgage.principal"
+    }
+}
+
+/** Whether the person may claim the children reliefs: only one parent does (questionnaire S3, L1). */
+internal object ChildGate {
+    fun open(run: Run2026): Boolean {
+        if (!run.eq("S3", "yes")) return false
+        return when (run.answer("L1")?.toString()) {
+            "no" -> true
+            null -> {
+                run.error("answer_missing", "answer:L1")
+                false
+            }
+            "unsure" -> {
+                run.warning("relief_answer_unsure", "answer:L1")
+                false
+            }
+            else -> false
+        }
+    }
+
+    /** A whole number of children of at least one, from the details; null (with a record) when absent or not valid. */
+    fun count(
+        run: Run2026,
+        detailKey: String,
+    ): BigDecimal? {
+        val n = run.detail(detailKey)
+        val whole = n != null && n.signum() > 0 && n.stripTrailingZeros().scale() <= 0
+        if (whole) return n
+        if (n == null) missingDetail(run, detailKey, "answer:S3") else run.error("invalid_amount", "detail:$detailKey")
+        return null
+    }
+}
+
+/** Fixed amount by number of children: one, two, three or more. */
+class ChildrenRelief : ReliefRule {
+    override val key = "children"
+    override val articleKey = "relief.children.one"
+
+    override fun applies(run: Run2026) = ChildGate.open(run)
+
+    override fun claim(
+        run: Run2026,
+        base: BigDecimal,
+    ): ReliefClaim? {
+        val count = ChildGate.count(run, DETAIL) ?: return null
+        val tierMax = run.params.number("relief.children.tier_max")
+        val amount =
+            when {
+                count >= tierMax -> run.params.number("relief.children.three_plus")
+                count > BigDecimal.ONE -> run.params.number("relief.children.two")
+                else -> run.params.number("relief.children.one")
+            }
+        return ReliefClaim(amount, amount, listOf("answer:S3", "answer:L1", "detail:$DETAIL"))
+    }
+
+    companion object {
+        private const val DETAIL = "children.count"
+    }
+}
+
+/** Fixed amount per child with a disability decision; the amount for the year is not known yet, so nothing is applied. */
+class ChildrenDisabledRelief : ReliefRule {
+    override val key = "children_disabled"
+    override val articleKey = "relief.children_disabled.amount"
+
+    override fun applies(run: Run2026) = run.eq("L2", "yes") && ChildGate.open(run)
+
+    override fun claim(
+        run: Run2026,
+        base: BigDecimal,
+    ): ReliefClaim? {
+        val amount = run.params.numberOrNull(articleKey)
+        if (amount == null) {
+            run.warning("relief_parameter_unknown", "answer:L2")
+            return null
+        }
+        val count = ChildGate.count(run, DETAIL) ?: return null
+        val total = amount.multiply(count)
+        return ReliefClaim(total, total, listOf("answer:L2", "answer:L1", "detail:$DETAIL"))
+    }
+
+    companion object {
+        private const val DETAIL = "children.disabled_count"
+    }
+}
+
+/** The relief rules of 2026, wired once; the order they run in comes from the parameters. */
+object ReliefRules2026 {
+    fun all(): List<ReliefRule> =
+        listOf(
+            WorkingCapacityRelief(),
+            PaidAmountRelief("voluntary_pension", "relief.voluntary_pension.cap_percent", "L4", "relief.voluntary_pension") { run, base ->
+                Money.percentOf(base, run.params.number("relief.voluntary_pension.cap_percent"))
+            },
+            PaidAmountRelief(
+                "voluntary_insurance",
+                "relief.voluntary_insurance.cap_percent",
+                "L5",
+                "relief.voluntary_insurance",
+            ) { run, base ->
+                Money.percentOf(base, run.params.number("relief.voluntary_insurance.cap_percent"))
+            },
+            PaidAmountRelief("pension_service", "relief.pension_service", "L10", "relief.pension_service") { _, base -> base },
+            DonationsRelief(),
+            MortgageInterestRelief(),
+            ChildrenRelief(),
+            ChildrenDisabledRelief(),
+            PaidAmountRelief("home_repair", "relief.home_repair.cap", "L9", "relief.home_repair") { run, _ ->
+                run.params.number("relief.home_repair.cap")
+            },
+        )
+}

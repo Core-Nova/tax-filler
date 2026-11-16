@@ -1,0 +1,129 @@
+package bg.taxfiller.engine.rules.y2026
+
+import bg.taxfiller.engine.model.CaseInput
+import bg.taxfiller.engine.model.CaseItem
+import bg.taxfiller.engine.model.Issue
+import bg.taxfiller.engine.model.Missing
+import bg.taxfiller.engine.model.MissingKind
+import bg.taxfiller.engine.model.Severity
+import bg.taxfiller.engine.model.Step
+import bg.taxfiller.engine.rules.ParameterReader
+import java.math.BigDecimal
+
+/**
+ * The state of one computation: the input, the parameters read so far, and what the steps found
+ * (issues, missing details, explanation steps). Made per request, never shared.
+ */
+class Run2026(
+    val taxYear: Int,
+    val input: CaseInput,
+    val params: ParameterReader,
+) {
+    val issues = mutableListOf<Issue>()
+    val missing = mutableListOf<Missing>()
+    val steps = mutableListOf<Step>()
+
+    /** Provenance of the steps that depend on all incomes: the income ids, or the income answer when there are none. */
+    var incomeRefs: List<String> = listOf("answer:S1")
+
+    fun answer(key: String): Any? = input.answers[key]
+
+    fun eq(
+        key: String,
+        value: String,
+    ): Boolean = answer(key)?.toString() == value
+
+    fun includes(
+        key: String,
+        value: String,
+    ): Boolean = (answer(key) as? Collection<*>)?.any { it?.toString() == value } ?: false
+
+    fun itemsOf(docType: String): List<CaseItem> = input.items.filter { it.docType == docType }
+
+    fun issue(
+        severity: Severity,
+        code: String,
+        refs: List<String>,
+    ) {
+        if (issues.none { it.code == code && it.refs == refs }) {
+            issues += Issue(severity, code, refs, Messages2026.issue(code))
+        }
+    }
+
+    fun error(
+        code: String,
+        vararg refs: String,
+    ) = issue(Severity.ERROR, code, refs.toList())
+
+    fun warning(
+        code: String,
+        vararg refs: String,
+    ) = issue(Severity.WARNING, code, refs.toList())
+
+    fun needDetail(
+        key: String,
+        refs: List<String>,
+    ) {
+        if (missing.none { it.key == key }) {
+            missing += Missing(MissingKind.DETAIL, key, Messages2026.detail(key), refs)
+        }
+    }
+
+    /** A non-negative amount from a money answer; null when absent. The interview has already refused bad amounts. */
+    fun amountAnswer(key: String): BigDecimal? = parseAmount(answer(key), "answer:$key")
+
+    /** A non-negative amount from the case's details; null when absent (the caller says what is missing). */
+    fun detail(key: String): BigDecimal? = parseAmount(input.details[key], "detail:$key")
+
+    fun parseAmount(
+        raw: Any?,
+        ref: String,
+    ): BigDecimal? {
+        val text =
+            when (raw) {
+                null -> return null
+                is String -> raw.trim()
+                is Int, is Long -> raw.toString()
+                else -> ""
+            }
+        if (text.isEmpty()) return null
+        val value = if (AMOUNT.matches(text)) text.toBigDecimal() else null
+        if (value == null) error("invalid_amount", ref)
+        return value
+    }
+
+    companion object {
+        private val AMOUNT = Regex("^[0-9]{1,12}(\\.[0-9]{1,6})?$")
+    }
+}
+
+/** Typed access to the fields of one confirmed document item. */
+class ItemFields(
+    private val run: Run2026,
+    val item: CaseItem,
+) {
+    val ref: String = "item:${item.id}"
+
+    fun amount(key: String): BigDecimal? = run.parseAmount(item.fields[key], ref)
+
+    fun text(key: String): String? = item.fields[key]?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun flag(key: String): Boolean = item.fields[key]?.trim()?.lowercase() in TRUE_VALUES
+
+    /** True when every key has an amount; otherwise records an error and a missing detail per gap. */
+    fun requireAmounts(vararg keys: String): Boolean {
+        val gaps = keys.filter { amount(it) == null }
+        gaps.forEach {
+            run.error("item_field_missing", ref)
+            val key = "${item.docType}.$it"
+            if (run.missing.none { m -> m.key == key && m.refs == listOf(ref) }) {
+                run.missing += Missing(MissingKind.DETAIL, key, Messages2026.field(item.docType, it), listOf(ref))
+            }
+        }
+        return gaps.isEmpty()
+    }
+
+    companion object {
+        private val TRUE_VALUES = setOf("true", "yes", "1", "on")
+    }
+}

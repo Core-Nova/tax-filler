@@ -54,17 +54,7 @@ class Interview(
         answers: Map<String, Any?>,
         at: String? = null,
     ): InterviewStep {
-        // Walk in order, treating an answer as present only if its question still applies given
-        // the answers before it. That way one changed answer retires everything that hung on it.
-        val effective = LinkedHashMap<String, Any?>()
-        val applicable = mutableListOf<Question>()
-        for (q in pack.questions) {
-            val applies = q.`when`?.let { Conditions.holds(it, effective) } ?: true
-            if (!applies) continue
-            applicable += q
-            val value = answers[q.key]
-            if (value != null && validate(q, value) == Validation.Ok) effective[q.key] = value
-        }
+        val (effective, applicable) = walk(answers)
         val obsolete =
             answers.keys.filter {
                 it !in effective &&
@@ -104,6 +94,32 @@ class Interview(
             outcome = if (next == null) outcomeFor(effective) else null,
             blockStart = next != null && applicable.first { it.block == next.block }.key == next.key,
         )
+    }
+
+    /**
+     * Walk in order, treating an answer as present only if its question still applies given the
+     * answers before it. That way one changed answer retires everything that hung on it.
+     */
+    private fun walk(answers: Map<String, Any?>): Pair<Map<String, Any?>, List<Question>> {
+        val effective = LinkedHashMap<String, Any?>()
+        val applicable = mutableListOf<Question>()
+        for (q in pack.questions) {
+            val applies = q.`when`?.let { Conditions.holds(it, effective) } ?: true
+            if (!applies) continue
+            applicable += q
+            val value = answers[q.key]
+            if (value != null && validate(q, value) == Validation.Ok) effective[q.key] = value
+        }
+        return effective to applicable
+    }
+
+    /** The answers that count: valid, and for a question that still applies. Used by the computation. */
+    fun effective(answers: Map<String, Any?>): Map<String, Any?> = walk(answers).first
+
+    /** Questions that apply but have no valid answer, in questionnaire order. Used by the completeness check. */
+    fun unanswered(answers: Map<String, Any?>): List<Question> {
+        val (effective, applicable) = walk(answers)
+        return applicable.filter { it.key !in effective }
     }
 
     /** A return-needed outcome wins over the others; ties go to file order. */

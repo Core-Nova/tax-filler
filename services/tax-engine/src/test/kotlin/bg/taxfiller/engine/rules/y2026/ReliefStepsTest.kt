@@ -1,0 +1,210 @@
+package bg.taxfiller.engine.rules.y2026
+
+import bg.taxfiller.engine.model.Computation
+import bg.taxfiller.engine.rules.y2026.Cases.codes
+import bg.taxfiller.engine.rules.y2026.Cases.compute
+import bg.taxfiller.engine.rules.y2026.Cases.employee
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+
+private fun Computation.allowed(key: String) = reliefs.single { it.key == key }.allowed.toPlainString()
+
+private val CHILDREN = mapOf("S3" to "yes", "L1" to "no", "L2" to "no")
+
+class ReliefStepsTest {
+    @Test
+    fun `reduced working capacity is a fixed amount from the parameters`() {
+        val c = compute(employee("20000.00", "2000.00", mapOf("L3" to "yes")))
+        c.allowed("working_capacity") shouldBe "4049.43"
+        c.taxableBase.toPlainString() shouldBe "15950.57"
+        c.verify shouldContain "relief.working_capacity.amount"
+    }
+
+    @Test
+    fun `children relief follows the number of children`() {
+        val expected = mapOf("1" to "3067.75", "2" to "6135.50", "3" to "9203.25", "4" to "9203.25")
+        expected.forEach { (count, amount) ->
+            val c = compute(employee("20000.00", "2000.00", CHILDREN, mapOf("children.count" to count)))
+            c.allowed("children") shouldBe amount
+        }
+    }
+
+    @Test
+    fun `no children relief when the other parent claimed it`() {
+        val c = compute(employee("20000.00", "2000.00", mapOf("S3" to "yes", "L1" to "yes", "L2" to "no"), mapOf("children.count" to "1")))
+        c.reliefs.shouldBeEmpty()
+        c.issues.shouldBeEmpty()
+    }
+
+    @Test
+    fun `an unsure answer about the other parent leaves the relief out and says so`() {
+        val c =
+            compute(employee("20000.00", "2000.00", mapOf("S3" to "yes", "L1" to "unsure", "L2" to "no"), mapOf("children.count" to "1")))
+        c.reliefs.shouldBeEmpty()
+        c.issues.single { it.code == "relief_answer_unsure" }.refs shouldBe listOf("answer:L1")
+    }
+
+    @Test
+    fun `the number of children is asked for when it is not known`() {
+        val calc = Cases.calculate(employee("20000.00", "2000.00", CHILDREN))
+        calc.computation.reliefs.shouldBeEmpty()
+        calc.computation.codes() shouldContain "relief_detail_missing"
+        calc.missingDetails.single().key shouldBe "children.count"
+    }
+
+    @Test
+    fun `a child with a disability has no amount for the year yet, so nothing is applied`() {
+        val answers = mapOf("S3" to "yes", "L1" to "no", "L2" to "yes")
+        val c = compute(employee("20000.00", "2000.00", answers, mapOf("children.count" to "1", "children.disabled_count" to "1")))
+        c.codes() shouldContain "relief_parameter_unknown"
+        c.reliefs.map { it.key } shouldBe listOf("children")
+        c.verify shouldContain "relief.children_disabled.amount"
+    }
+
+    @Test
+    fun `public debts block the children relief but not the others`() {
+        val answers = CHILDREN + mapOf("S4" to "yes", "L3" to "yes")
+        val c = compute(employee("20000.00", "2000.00", answers, mapOf("children.count" to "1")))
+        c.reliefs.map { it.key } shouldBe listOf("working_capacity")
+        c.issues.single { it.code == "relief_blocked_public_debts" }.refs shouldBe listOf("answer:S4")
+    }
+
+    @Test
+    fun `not being sure about public debts blocks until it is clear`() {
+        val c = compute(employee("20000.00", "2000.00", CHILDREN + mapOf("S4" to "unsure"), mapOf("children.count" to "1")))
+        c.reliefs.shouldBeEmpty()
+        c.codes() shouldContain "public_debts_unsure"
+    }
+
+    @Test
+    fun `voluntary pension is capped at a share of the base`() {
+        val over = compute(employee("10000.00", "1000.00", mapOf("L4" to "yes"), mapOf("relief.voluntary_pension" to "3000.00")))
+        over.allowed("voluntary_pension") shouldBe "1000.00"
+        over.reliefs
+            .single()
+            .claimed
+            .toPlainString() shouldBe "3000.00"
+        val under = compute(employee("10000.00", "1000.00", mapOf("L4" to "yes"), mapOf("relief.voluntary_pension" to "500.00")))
+        under.allowed("voluntary_pension") shouldBe "500.00"
+    }
+
+    @Test
+    fun `voluntary insurance is capped at a share of the base`() {
+        val c = compute(employee("10000.00", "1000.00", mapOf("L5" to "yes"), mapOf("relief.voluntary_insurance" to "2500.00")))
+        c.allowed("voluntary_insurance") shouldBe "1000.00"
+    }
+
+    @Test
+    fun `bought-back pension service has no cap but the base`() {
+        val c = compute(employee("10000.00", "1000.00", mapOf("L10" to "yes"), mapOf("relief.pension_service" to "4000.00")))
+        c.allowed("pension_service") shouldBe "4000.00"
+    }
+
+    @Test
+    fun `donations are capped per class and in total`() {
+        val details =
+            mapOf("relief.donations.low" to "1000.00", "relief.donations.mid" to "2000.00", "relief.donations.high" to "6000.00")
+        val c = compute(employee("10000.00", "1000.00", mapOf("L6" to "yes"), details))
+        // classes: 500 + 1500 + 5000 = 7000, more than the 65% overall cap of 6500
+        c.allowed("donations") shouldBe "6500.00"
+        c.reliefs
+            .single()
+            .claimed
+            .toPlainString() shouldBe "9000.00"
+    }
+
+    @Test
+    fun `mortgage interest counts in full for a principal within the limit`() {
+        val details = mapOf("relief.mortgage.interest" to "1500.00", "relief.mortgage.principal" to "40000.00")
+        val c = compute(employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"), details))
+        c.allowed("mortgage_interest") shouldBe "1500.00"
+    }
+
+    @Test
+    fun `mortgage interest is cut in proportion above the principal limit`() {
+        val details = mapOf("relief.mortgage.interest" to "2000.00", "relief.mortgage.principal" to "102258.38")
+        val c = compute(employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"), details))
+        c.allowed("mortgage_interest") shouldBe "1000.00"
+        c.verify shouldContain "relief.mortgage.principal_cap"
+    }
+
+    @Test
+    fun `mortgage relief needs the family condition and warns when unsure`() {
+        val details = mapOf("relief.mortgage.interest" to "1500.00", "relief.mortgage.principal" to "40000.00")
+        val no = compute(employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "no"), details))
+        no.reliefs.shouldBeEmpty()
+        val unsure = compute(employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "unsure"), details))
+        unsure.reliefs.shouldBeEmpty()
+        unsure.issues.single { it.code == "relief_answer_unsure" }.refs shouldBe listOf("answer:L7A")
+    }
+
+    @Test
+    fun `home repair labour is capped`() {
+        val c = compute(employee("20000.00", "2000.00", mapOf("L9" to "yes"), mapOf("relief.home_repair" to "3000.00")))
+        c.allowed("home_repair") shouldBe "1022.58"
+    }
+
+    @Test
+    fun `a relief with no amount is not applied and asks for it`() {
+        val calc = Cases.calculate(employee("20000.00", "2000.00", mapOf("L4" to "yes")))
+        calc.computation.reliefs.shouldBeEmpty()
+        calc.computation.codes() shouldContain "relief_detail_missing"
+        calc.missingDetails.single().key shouldBe "relief.voluntary_pension"
+    }
+
+    @Test
+    fun `the running base never goes below zero and what is unused is lost`() {
+        val details = mapOf("relief.pension_service" to "20000.00")
+        val answers = CHILDREN + mapOf("L10" to "yes")
+        val c = compute(employee("10000.00", "800.00", answers, details + mapOf("children.count" to "1")))
+        c.allowed("pension_service") shouldBe "10000.00"
+        c.allowed("children") shouldBe "0.00"
+        c.taxableBase.toPlainString() shouldBe "0.00"
+        c.tax.due.toPlainString() shouldBe "0.00"
+    }
+
+    @Test
+    fun `the order of the reliefs comes from the parameters`() {
+        val answers = mapOf("L4" to "yes", "L10" to "yes")
+        val details = mapOf("relief.voluntary_pension" to "3000.00", "relief.pension_service" to "20000.00")
+        val input = employee("10000.00", "1000.00", answers, details)
+        compute(input).allowed("voluntary_pension") shouldBe "1000.00"
+        val reversed =
+            Cases.parameters.copy(
+                parameters =
+                    Cases.parameters.parameters.map {
+                        if (it.key == "relief.order") it.copy(list = it.list!!.reversed()) else it
+                    },
+            )
+        val other = Calculator2026(reversed, Cases.pack)
+        val c = other.calculate(input).computation
+        // pension service now runs first and takes the whole base
+        c.allowed("pension_service") shouldBe "10000.00"
+        c.allowed("voluntary_pension") shouldBe "0.00"
+    }
+
+    @Test
+    fun `relief the employer applied is kept once and not added again`() {
+        val item =
+            Cases.employer("e1", "18000.00", "1500.00", "reconciliation_done" to "true", "annual_tax_base" to "15000.00")
+        val a = Cases.answers(listOf("employed"), "E1" to "1", "S3" to "yes", "L1" to "no", "L2" to "no")
+        val c = compute(Cases.input(a, listOf(item), mapOf("children.count" to "1")))
+        c.allowed("employer_applied") shouldBe "3000.00"
+        val children = c.reliefs.single { it.key == "children" }
+        children.allowed.toPlainString() shouldBe "3067.75"
+        children.alreadyApplied.toPlainString() shouldBe "3000.00"
+        // 3 000 by the employer plus the 67.75 that is left of the children relief
+        c.taxableBase.toPlainString() shouldBe "14932.25"
+    }
+
+    @Test
+    fun `a relief above the employer relief only takes the difference`() {
+        val item =
+            Cases.employer("e1", "18000.00", "1500.00", "reconciliation_done" to "true", "annual_tax_base" to "15000.00")
+        val c = compute(Cases.input(Cases.answers(listOf("employed"), "E1" to "1", "L3" to "yes"), listOf(item)))
+        // working capacity 4049.43 is above the 3000 applied: base falls by 4049.43 in total
+        c.taxableBase.toPlainString() shouldBe "13950.57"
+    }
+}
