@@ -75,6 +75,19 @@ class EngineApiTest {
     }
 
     @Test
+    fun `next with at shows that earlier question and its previous`() {
+        mvc
+            .post("/v1/2026/interview/next") {
+                header("Authorization", bearer())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"answers":{"S1":["employed"],"S2":"yes","S3":"0"},"at":"S2"}"""
+            }.andExpect {
+                jsonPath("$.question.key") { value("S2") }
+                jsonPath("$.previous") { value("S1") }
+            }
+    }
+
+    @Test
     fun `validate reports a stable code`() {
         mvc
             .post("/v1/2026/interview/validate") {

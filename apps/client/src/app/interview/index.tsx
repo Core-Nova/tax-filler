@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../api/client';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../components/ui';
 import { QuestionRenderer } from '../../interview/QuestionRenderer';
-import { isSupportedSchema, localText, progressPercent } from '../../interview/logic';
+import { backTarget, isSupportedSchema, localText, progressPercent } from '../../interview/logic';
 import type { AnswerValue, Block, InterviewResponse, Question } from '../../interview/types';
 import { useAuth, useColors, useI18n } from '../../providers';
 import { breakpoints, radius, size, space } from '../../theme/tokens';
@@ -28,11 +28,6 @@ export default function InterviewScreen() {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [data, setData] = useState<InterviewResponse | null>(null);
-  // Keys answered going forward in this session, so Back can re-show them in order.
-  const [history, setHistory] = useState<string[]>([]);
-  const seen = useRef<Record<string, Question>>({});
-  // Set while the user is looking at an earlier question; the server still decides what is next.
-  const [viewing, setViewing] = useState<Question | null>(null);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | undefined>(undefined);
   const caseId = useRef<string | undefined>(undefined);
@@ -42,9 +37,7 @@ export default function InterviewScreen() {
     try {
       if (!caseId.current) caseId.current = (await api.createCase(TAX_YEAR)).id;
       const res = await api.interview(caseId.current);
-      if (res.step.question) seen.current[res.step.question.key] = res.step.question;
       setData(res);
-      setViewing(null);
       setLoad({ status: 'ready' });
     } catch (e) {
       setLoad({ status: 'error', code: errorCodeOf(e) });
@@ -56,7 +49,7 @@ export default function InterviewScreen() {
     else if (state.status === 'signedOut') router.replace('/');
   }, [state.status, open, router]);
 
-  const shown: Question | null = viewing ?? data?.step.question ?? null;
+  const shown: Question | null = data?.step.question ?? null;
 
   async function submit(value: AnswerValue) {
     if (!data || !shown || busy) return;
@@ -64,18 +57,13 @@ export default function InterviewScreen() {
     setServerError(undefined);
     try {
       const res = await api.putAnswer(data.case.id, shown.key, value, data.case.version);
-      if (res.step.question) seen.current[res.step.question.key] = res.step.question;
-      setHistory((h) => (h[h.length - 1] === shown.key ? h : [...h, shown.key]));
-      setViewing(null);
       setData(res);
     } catch (e) {
       const code = errorCodeOf(e);
       if (e instanceof ApiError && e.status === 409) {
         try {
           const res = await api.interview(data.case.id);
-          if (res.step.question) seen.current[res.step.question.key] = res.step.question;
           setData(res);
-          setViewing(null);
         } catch (e2) {
           setLoad({ status: 'error', code: errorCodeOf(e2) });
         }
@@ -91,13 +79,25 @@ export default function InterviewScreen() {
     }
   }
 
-  function goBack() {
-    const key = history[history.length - 1];
-    const q = key ? seen.current[key] : undefined;
-    if (!key || !q) return;
-    setHistory((h) => h.slice(0, -1));
-    setViewing(q);
+  /** Back is server-driven: ask for the previous question, so it also works after a reload. */
+  async function goBack() {
+    const at = data ? backTarget(data.step) : undefined;
+    if (!data || !at || busy) return;
+    setBusy(true);
     setServerError(undefined);
+    try {
+      setData(await api.interview(data.case.id, at));
+    } catch (e) {
+      const code = errorCodeOf(e);
+      if (code === 'case_not_found') {
+        caseId.current = undefined;
+        setLoad({ status: 'error', code });
+      } else {
+        setServerError(code);
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   // ---- states other than a question ------------------------------------------------------
@@ -147,7 +147,7 @@ export default function InterviewScreen() {
     );
   }
 
-  if (data.step.done || !shown) {
+  if (!shown) {
     return (
       <Screen
         footer={
@@ -188,11 +188,11 @@ export default function InterviewScreen() {
       key={shown.key}
       question={shown}
       currency={data.case.currency}
-      stored={viewing ? (data.answers[viewing.key] ?? null) : data.currentValue}
+      stored={data.currentValue}
       serverError={serverError}
       busy={busy}
-      canGoBack={history.length > 0}
-      onGoBack={goBack}
+      canGoBack={backTarget(data.step) !== undefined}
+      onGoBack={() => void goBack()}
       onSubmit={(v) => void submit(v)}
     />
   );

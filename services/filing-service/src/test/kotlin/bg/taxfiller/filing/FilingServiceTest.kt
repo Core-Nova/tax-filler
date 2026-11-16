@@ -55,20 +55,26 @@ object FilingTestDatabase {
 class FakeEngine : EngineClient {
     private val json = ObjectMapper()
     val tokensSeen = mutableListOf<String>()
+    val atSeen = mutableListOf<String?>()
 
     override fun next(
         taxYear: Int,
         answers: Map<String, Any?>,
         bearerToken: String,
+        at: String?,
     ): JsonNode {
         tokensSeen += bearerToken
+        atSeen += at
         val applicable = listOfNotNull("Q1", "Q2".takeIf { answers["Q1"] == "a" }, "Q3")
         val obsolete = answers.keys.filter { it !in applicable }
-        val next = applicable.firstOrNull { answers[it] == null }
+        val first = applicable.firstOrNull { answers[it] == null }
+        val next = at?.takeIf { it in applicable } ?: first
+        val previous = applicable.takeWhile { it != next }.lastOrNull { answers[it] != null }
         return json.valueToTree(
             mapOf(
                 "question" to next?.let { mapOf("key" to it, "type" to "SINGLE") },
-                "done" to (next == null),
+                "done" to (first == null),
+                "previous" to previous,
                 "progress" to mapOf("answered" to applicable.count { answers[it] != null }, "total" to applicable.size),
                 "obsolete" to obsolete,
                 "packVersion" to "test",
@@ -364,5 +370,32 @@ class FilingServiceTest {
             jsonPath("$.currentValue") { value(null) }
             jsonPath("$.answers.Q1") { value("b") }
         }
+    }
+
+    @Test
+    fun `at shows an earlier answered question with its stored value and previous`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        answer(auth, id, "Q1", "\"b\"")
+        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+            jsonPath("$.step.question.key") { value("Q3") }
+            jsonPath("$.step.previous") { value("Q1") }
+        }
+        mvc.get("/cases/$id/interview?at=Q1") { header("Authorization", auth) }.andExpect {
+            jsonPath("$.step.question.key") { value("Q1") }
+            jsonPath("$.step.previous") { value(null) }
+            jsonPath("$.currentValue") { value("b") }
+        }
+    }
+
+    @Test
+    fun `an invalid at is ignored and never reaches the engine`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        engine.atSeen.clear()
+        mvc
+            .get("/cases/$id/interview?at=${java.net.URLEncoder.encode("../x y", "UTF-8")}") { header("Authorization", auth) }
+            .andExpect { jsonPath("$.step.question.key") { value("Q1") } }
+        engine.atSeen.all { it == null } shouldBe true
     }
 }

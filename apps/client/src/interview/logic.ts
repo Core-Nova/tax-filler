@@ -22,6 +22,11 @@ export function rendererFor(type: string): RendererKind {
   return Object.prototype.hasOwnProperty.call(RENDERERS, type) ? RENDERERS[type]! : 'text';
 }
 
+/** The key Back goes to, or undefined when there is nowhere to go (the server decides). */
+export function backTarget(step: Pick<Step, 'previous'>): string | undefined {
+  return typeof step.previous === 'string' && step.previous !== '' ? step.previous : undefined;
+}
+
 export type Converted = { ok: AnswerValue } | { error: string };
 
 export interface DateParts {

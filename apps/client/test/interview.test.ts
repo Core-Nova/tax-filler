@@ -273,3 +273,27 @@ describe('Api interview calls', () => {
     expect((err as ApiError).code).toBe('case_changed');
   });
 });
+
+describe('Back is server-driven', () => {
+  it('backTarget returns the previous key or nothing', async () => {
+    const { backTarget } = await import('../src/interview/logic');
+    expect(backTarget({ previous: 'S2' })).toBe('S2');
+    expect(backTarget({ previous: null })).toBeUndefined();
+    expect(backTarget({})).toBeUndefined();
+  });
+
+  it('interview() sends at as an encoded query only when given', async () => {
+    const urls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(url);
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as unknown as typeof fetch;
+    const api = new Api({ baseUrl: 'http://bff.test', fetchImpl });
+    await api.interview('c1');
+    await api.interview('c1', 'S2');
+    expect(urls).toEqual([
+      'http://bff.test/api/v1/cases/c1/interview',
+      'http://bff.test/api/v1/cases/c1/interview?at=S2',
+    ]);
+  });
+});

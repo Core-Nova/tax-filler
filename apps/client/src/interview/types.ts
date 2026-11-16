@@ -39,6 +39,8 @@ export interface Step {
   schemaVersion: number;
   question: Question | null;
   done: boolean;
+  /** Key of the question to go Back to, or null/absent on the first one. */
+  previous?: string | null;
   progress: { answered: number; total: number };
   blocks: Block[];
   obsolete?: string[];

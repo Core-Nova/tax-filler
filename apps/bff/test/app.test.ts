@@ -56,8 +56,8 @@ class FakeFiling implements FilingClient {
   listCases(token: string) {
     return this.record('listCases', token);
   }
-  interview(token: string, caseId: string) {
-    return this.record('interview', token, caseId);
+  interview(token: string, caseId: string, at?: string) {
+    return this.record('interview', token, caseId, at);
   }
   answer(token: string, caseId: string, key: string, value: unknown, ifMatch: string | undefined) {
     return this.record('answer', token, caseId, key, value, ifMatch);
@@ -530,6 +530,22 @@ describe('BFF session and sign-in', () => {
         headers: { authorization: 'Bearer access-mobile' },
       });
       expect(filing.calls[0]).toMatchObject({ op: 'interview', token: 'access-mobile' });
+    });
+
+    it('forwards a valid at and drops an invalid one', async () => {
+      const headers = { authorization: 'Bearer access-mobile' };
+      await app.inject({ method: 'GET', url: `/api/v1/cases/${CASE}/interview?at=S2`, headers });
+      await app.inject({
+        method: 'GET',
+        url: `/api/v1/cases/${CASE}/interview?at=${encodeURIComponent('../x y')}`,
+        headers,
+      });
+      await app.inject({ method: 'GET', url: `/api/v1/cases/${CASE}/interview`, headers });
+      expect(filing.calls.map((c) => c.args)).toEqual([
+        [CASE, 'S2'],
+        [CASE, undefined],
+        [CASE, undefined],
+      ]);
     });
   });
 

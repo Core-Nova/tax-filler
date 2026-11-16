@@ -77,8 +77,10 @@ export class Api {
     return this.request('GET', '/api/v1/cases');
   }
 
-  interview(caseId: string): Promise<InterviewResponse> {
-    return this.request('GET', `/api/v1/cases/${encodeURIComponent(caseId)}/interview`);
+  /** The current step; with `at`, that earlier question instead (the server still decides what follows). */
+  interview(caseId: string, at?: string): Promise<InterviewResponse> {
+    const query = at ? `?at=${encodeURIComponent(at)}` : '';
+    return this.request('GET', `/api/v1/cases/${encodeURIComponent(caseId)}/interview${query}`);
   }
 
   /** Stores an answer; `version` is the case version the client last saw (If-Match). */

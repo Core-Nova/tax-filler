@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
@@ -83,9 +84,11 @@ class CaseController(
         @PathVariable id: UUID,
         principal: Principal,
         request: HttpServletRequest,
+        @RequestParam(name = "at", required = false) at: String?,
     ): InterviewResponse {
         val case = authorized(id, principal, Scopes.CASE_READ)
-        return step(case, request.bearer())
+        // an invalid `at` is ignored, as the engine ignores an unknown one
+        return step(case, request.bearer(), at?.takeIf { KEY.matches(it) })
     }
 
     @PutMapping("/cases/{id}/answers/{key}")
@@ -116,14 +119,15 @@ class CaseController(
     private fun step(
         case: TaxCase,
         token: String,
+        at: String? = null,
     ): InterviewResponse {
         var answers = cases.answers(case.id)
-        var step = engine.next(case.taxYear, answers, token)
+        var step = engine.next(case.taxYear, answers, token, at)
         val obsolete = step["obsolete"]?.map { it.asText() } ?: emptyList()
         if (obsolete.isNotEmpty()) {
             cases.deleteAnswers(case.id, obsolete)
             answers = answers - obsolete.toSet()
-            step = engine.next(case.taxYear, answers, token)
+            step = engine.next(case.taxYear, answers, token, at)
         }
         val currentKey = step["question"]?.takeIf { !it.isNull }?.get("key")?.asText()
         return InterviewResponse(case.toResponse(), step, currentKey?.let { answers[it] }, answers)

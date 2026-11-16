@@ -18,6 +18,8 @@ data class InterviewStep(
     /** The next question to ask, or null when the interview is complete. */
     val question: Question?,
     val done: Boolean,
+    /** Key of the last applicable, answered question before [question] (or the last one when done). */
+    val previous: String?,
     val progress: Progress,
     val blocks: List<BlockState>,
     /** Stored answers that no longer apply because an earlier answer changed. */
@@ -41,7 +43,10 @@ sealed interface Validation {
 class Interview(
     private val pack: RulePack,
 ) {
-    fun next(answers: Map<String, Any?>): InterviewStep {
+    fun next(
+        answers: Map<String, Any?>,
+        at: String? = null,
+    ): InterviewStep {
         // Walk in order, treating an answer as present only if its question still applies given
         // the answers before it. That way one changed answer retires everything that hung on it.
         val effective = LinkedHashMap<String, Any?>()
@@ -59,7 +64,11 @@ class Interview(
                     answers[it] != null &&
                     pack.question(it)?.let { q -> q !in applicable } != false
             }
-        val next = applicable.firstOrNull { it.key !in effective }
+        val firstUnanswered = applicable.firstOrNull { it.key !in effective }
+        // `at` revisits an applicable question; an unknown or non-applicable key is ignored
+        val next = at?.let { k -> applicable.firstOrNull { it.key == k } } ?: firstUnanswered
+        val before = if (next == null) applicable else applicable.takeWhile { it.key != next.key }
+        val previous = before.lastOrNull { it.key in effective }?.key
 
         val blocks =
             pack.blocks
@@ -69,7 +78,7 @@ class Interview(
                     val state =
                         when {
                             inBlock.all { it.key in effective } -> "done"
-                            next?.block == b.key -> "current"
+                            firstUnanswered?.block == b.key -> "current"
                             else -> "todo"
                         }
                     BlockState(b.key, b.title, state)
@@ -77,7 +86,8 @@ class Interview(
 
         return InterviewStep(
             question = next,
-            done = next == null,
+            done = firstUnanswered == null,
+            previous = previous,
             progress = Progress(answered = effective.size, total = applicable.size),
             blocks = blocks,
             obsolete = obsolete,

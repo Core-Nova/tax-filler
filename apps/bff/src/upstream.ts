@@ -8,7 +8,7 @@ export interface UpstreamResponse {
 export interface FilingClient {
   createCase(token: string, taxYear: number): Promise<UpstreamResponse>;
   listCases(token: string): Promise<UpstreamResponse>;
-  interview(token: string, caseId: string): Promise<UpstreamResponse>;
+  interview(token: string, caseId: string, at?: string): Promise<UpstreamResponse>;
   answer(
     token: string,
     caseId: string,
@@ -30,8 +30,9 @@ export class HttpFilingClient implements FilingClient {
   listCases(token: string) {
     return this.call(token, 'GET', '/cases');
   }
-  interview(token: string, caseId: string) {
-    return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}/interview`);
+  interview(token: string, caseId: string, at?: string) {
+    const query = at ? `?at=${encodeURIComponent(at)}` : '';
+    return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}/interview${query}`);
   }
   answer(token: string, caseId: string, key: string, value: unknown, ifMatch: string | undefined) {
     return this.call(

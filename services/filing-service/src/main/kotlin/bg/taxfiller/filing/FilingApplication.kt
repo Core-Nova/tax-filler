@@ -156,6 +156,7 @@ interface EngineClient {
         taxYear: Int,
         answers: Map<String, Any?>,
         bearerToken: String,
+        at: String? = null,
     ): JsonNode
 
     /** Null when the answer is valid, otherwise a stable error code. */
@@ -177,13 +178,14 @@ class HttpEngineClient(
         taxYear: Int,
         answers: Map<String, Any?>,
         bearerToken: String,
+        at: String?,
     ): JsonNode =
         http
             .post()
             .uri("/v1/{year}/interview/next", taxYear)
             .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
             .contentType(MediaType.APPLICATION_JSON)
-            .body(mapOf("answers" to answers))
+            .body(if (at == null) mapOf("answers" to answers) else mapOf("answers" to answers, "at" to at))
             .retrieve()
             .body(JsonNode::class.java)!!
 

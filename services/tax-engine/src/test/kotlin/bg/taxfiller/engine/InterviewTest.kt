@@ -362,4 +362,78 @@ class InterviewTest {
         interview.next(answers) shouldBe interview.next(answers)
         interview.next(answers).packVersion shouldNotBe ""
     }
+
+    private val rentOnly = mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "0")
+
+    @Test
+    fun `previous is null on the first question`() {
+        val step = interview.next(emptyMap())
+        step.question?.key shouldBe "S1"
+        step.previous shouldBe null
+    }
+
+    @Test
+    fun `previous skips follow-ups that do not apply`() {
+        val step = interview.next(rentOnly)
+        // employment and freelance questions do not apply to a rent-only situation
+        step.question?.key shouldNotBe null
+        step.question?.key?.startsWith("E") shouldBe false
+        step.previous shouldBe "S3"
+    }
+
+    @Test
+    fun `at returns an answered earlier question and previous is relative to it`() {
+        val step = interview.next(rentOnly, at = "S2")
+        step.question?.key shouldBe "S2"
+        step.previous shouldBe "S1"
+        step.done shouldBe false
+        step.progress shouldBe interview.next(rentOnly).progress
+    }
+
+    @Test
+    fun `at with a non-applicable or unknown key is ignored`() {
+        val plain = interview.next(rentOnly)
+        interview.next(rentOnly, at = "E1") shouldBe plain
+        interview.next(rentOnly, at = "nope") shouldBe plain
+    }
+
+    @Test
+    fun `walking back with at equal to previous reaches the first question and stops`() {
+        var step = interview.next(rentOnly)
+        val seen = mutableListOf<String>()
+        while (step.previous != null) {
+            step = interview.next(rentOnly, at = step.previous)
+            seen += step.question!!.key
+            check(seen.size < 50)
+        }
+        seen shouldContainExactly listOf("S3", "S2", "S1")
+        step.question?.key shouldBe "S1"
+    }
+
+    @Test
+    fun `when done previous is the last applicable answered question`() {
+        val answers = LinkedHashMap<String, Any?>()
+        var last: String? = null
+        while (true) {
+            val step = interview.next(answers)
+            val q = step.question
+            if (q == null) {
+                step.done shouldBe true
+                step.previous shouldBe last
+                break
+            }
+            last = q.key
+            answers[q.key] = noReliefsAnswer(q)
+        }
+    }
+
+    private fun noReliefsAnswer(q: Question): Any =
+        when (q.type) {
+            QuestionType.SINGLE -> q.options.first().value
+            QuestionType.MULTI -> listOf(q.options.first { !it.exclusive }.value)
+            QuestionType.MONEY, QuestionType.NUMBER, QuestionType.PERCENT -> "0"
+            QuestionType.COUNTRY -> "DE"
+            QuestionType.TEXT -> "x"
+            QuestionType.DATE -> "2021-06-30"
+        }
 }

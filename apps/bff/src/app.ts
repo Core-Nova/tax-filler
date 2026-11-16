@@ -331,6 +331,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     id: z.string().uuid(),
     key: z.string().regex(/^[A-Za-z0-9_]{1,40}$/),
   });
+  const AtQuery = z.object({ at: z.string().regex(/^[A-Za-z0-9_]{1,40}$/) });
   const AnswerBody = z.object({ value: z.unknown() });
 
   app.post('/api/v1/cases', async (req, reply) => {
@@ -350,7 +351,13 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     const params = CaseParams.safeParse(req.params);
     if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
-    return relay(req, reply, await filing.interview(req.auth.token, params.data.id));
+    // an `at` that is not a plausible question key is dropped, not an error
+    const at = AtQuery.safeParse(req.query);
+    return relay(
+      req,
+      reply,
+      await filing.interview(req.auth.token, params.data.id, at.success ? at.data.at : undefined),
+    );
   });
 
   app.put('/api/v1/cases/:id/answers/:key', async (req, reply) => {

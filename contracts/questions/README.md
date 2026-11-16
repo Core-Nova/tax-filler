@@ -14,6 +14,7 @@ working because of the fallback rule below.
     "schemaVersion": 1,
     "question": { /* Question, or null when done */ },
     "done": false,
+    "previous": "S2",             // key of the question Back goes to; null on the first question
     "progress": { "answered": 6, "total": 17 },
     "blocks": [ { "key": "situation", "title": { "bg": "…", "en": "…" }, "state": "done|current|todo" } ],
     "obsolete": [],
@@ -23,6 +24,20 @@ working because of the fallback rule below.
   "answers": { "S1": ["employed"], "S2": "yes" }
 }
 ```
+
+### Going back: `previous` and `?at=`
+
+Back is server-driven, so it works after a reload. `step.previous` is the key of the last question
+before the current one, in rule-pack order, that is applicable **and** answered (when the interview
+is done, the last applicable answered question); `null` on the first question. The client hides Back
+when it is null.
+
+`GET /api/v1/cases/{id}/interview?at=<key>` returns the step with `question` set to that question
+and `currentValue` its stored answer; `previous` is computed relative to it. A key that is not an
+applicable question, or not a valid key, is ignored and the normal step is returned. `progress`,
+`blocks`, `obsolete` and `done` are unaffected by `at` (`done` means nothing is unanswered, so it can
+be true while an earlier question is shown). After the user answers, the server's normal next step
+continues; the client keeps no history of its own.
 
 ## Question
 
