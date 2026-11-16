@@ -66,6 +66,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Questions contract](../contracts/questions/README.md)
 - [Documents contract](../contracts/documents/README.md)
 - [Notify contract (email command)](../contracts/events/notify.md)
+- [Usage events contract (counters for the admin panel)](../contracts/events/usage.md)
 
 ## Deployment
 

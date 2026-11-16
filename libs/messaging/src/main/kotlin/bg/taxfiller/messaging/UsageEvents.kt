@@ -1,0 +1,68 @@
+package bg.taxfiller.messaging
+
+import java.time.Duration
+import java.time.Instant
+import java.util.UUID
+
+/** Account events published by identity-service (contracts/events/usage.md). */
+object IdentityEvents {
+    const val STREAM = "IDENTITY"
+    const val REGISTERED = "user.registered"
+    const val VERIFIED = "user.verified"
+    val RETENTION: Duration = Duration.ofDays(7)
+
+    val streamSpec = StreamSpec(STREAM, listOf("user.>"), RETENTION)
+}
+
+/** Case events published by filing-service (contracts/events/usage.md). */
+object CaseEvents {
+    const val STREAM = "CASE"
+    const val CREATED = "case.created"
+    const val ANSWERED = "case.answered"
+    const val DOCUMENTS_STARTED = "case.documents_started"
+    const val PROPOSAL_CONFIRMED = "case.proposal_confirmed"
+    const val REVIEW_OPENED = "case.review_opened"
+    const val PREPARED = "case.prepared"
+    val RETENTION: Duration = Duration.ofDays(7)
+
+    val streamSpec = StreamSpec(STREAM, listOf("case.>"), RETENTION)
+}
+
+/** Delivery results published by notification-service on the existing NOTIFY stream. */
+object NotifyEvents {
+    const val SENT = "notify.email.sent"
+    const val FAILED = "notify.email.failed"
+}
+
+/** Payload of `user.registered` and `user.verified`. */
+data class UserEvent(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val userId: UUID,
+)
+
+/** Payload of `case.created`, `case.answered`, `case.documents_started`, `case.review_opened`, `case.prepared`. */
+data class CaseEvent(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val caseId: UUID,
+    val taxYear: Int,
+)
+
+/** Payload of `case.proposal_confirmed`: how many fields were confirmed and how many the user changed. No values. */
+data class ProposalConfirmed(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val caseId: UUID,
+    val taxYear: Int,
+    val docType: String,
+    val fieldsTotal: Int,
+    val fieldsCorrected: Int,
+)
+
+/** Payload of `notify.email.sent` and `notify.email.failed`: the template only, never the recipient. */
+data class EmailDelivery(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val template: String,
+)

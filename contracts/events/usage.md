@@ -1,0 +1,68 @@
+# Usage events contract (X09)
+
+admin-service keeps **daily counters** for the admin panel's Overview, Usage and Reports screens. It
+gets them only from domain events that services publish anyway; it never reads another service's
+database and it stores **counts only**: no user ids, case ids, emails, amounts or field values.
+
+## Events
+
+Every payload carries `eventId` (UUID, also the `Nats-Msg-Id` header for de-duplication) and
+`occurredAt` (ISO-8601 instant). Publishers publish after their transaction commits. A lost event
+costs one count; nobody retries it from a database.
+
+| Stream (subjects, retention) | Subject | Publisher | Payload beyond `eventId`, `occurredAt` | When |
+| --- | --- | --- | --- | --- |
+| `IDENTITY` (`user.>`, 7 days) | `user.registered` | identity-service | `userId` | an account is created |
+| `IDENTITY` | `user.verified` | identity-service | `userId` | the email link is used the first time |
+| `CASE` (`case.>`, 7 days) | `case.created` | filing-service | `caseId`, `taxYear` | a case is created |
+| `CASE` | `case.answered` | filing-service | `caseId`, `taxYear` | the **first** answer of a case is saved (once per case) |
+| `CASE` | `case.documents_started` | filing-service | `caseId`, `taxYear` | the **first** document proposal of a case is confirmed or typed by hand (once per case) |
+| `CASE` | `case.proposal_confirmed` | filing-service | `caseId`, `taxYear`, `docType`, `fieldsTotal`, `fieldsCorrected` | a proposal is confirmed; `fieldsCorrected` = fields whose confirmed value differs from the proposed one |
+| `CASE` | `case.review_opened` | filing-service | `caseId`, `taxYear` | reserved: published once review exists (phase M) |
+| `CASE` | `case.prepared` | filing-service | `caseId`, `taxYear` | reserved: published once the return can be prepared |
+| `DOCUMENT` (existing) | `document.extracted` | document-service | as in `contracts/documents/README.md` | admin-service reads only `docType` and the field confidences |
+| `DOCUMENT` (existing) | `document.failed` | document-service | as in `contracts/documents/README.md` | |
+| `NOTIFY` (existing) | `notify.email.sent` | notification-service | `template` | the SMTP provider accepted the message |
+| `NOTIFY` | `notify.email.failed` | notification-service | `template` | the last delivery attempt failed (bounce or error) |
+
+Ids in payloads are there for other consumers (document-service already uses `user.deleted`).
+admin-service must drop them on receipt.
+
+Constants and payload classes for Kotlin live in `libs/messaging` (`IdentityEvents`, `CaseEvents`,
+`NotifyEvents` in `UsageEvents.kt`).
+
+## Counters
+
+`daily_counter(day date, metric text, tax_year int null, count bigint)`, primary key
+(`day`, `metric`, `coalesce(tax_year, 0)`); `day` is the calendar day of `occurredAt` in
+Europe/Sofia. Idempotency: `processed_event(event_id uuid primary key, seen_at)`, rows older than
+8 days are deleted.
+
+| Metric | From | Tax year |
+| --- | --- | --- |
+| `signups` | `user.registered` | none |
+| `verified` | `user.verified` | none |
+| `cases_started` | `case.created` | yes |
+| `first_answers` | `case.answered` | yes |
+| `documents_started` | `case.documents_started` | yes |
+| `review_opened` | `case.review_opened` | yes |
+| `prepared` | `case.prepared` | yes |
+| `scans_read` | `document.extracted` with every field confidence ≥ 0.90 | none |
+| `scans_needs_review` | `document.extracted` with any field below 0.90 | none |
+| `scans_failed` | `document.failed` | none |
+| `proposals_confirmed` | `case.proposal_confirmed` | yes |
+| `fields_confirmed` | `case.proposal_confirmed`.`fieldsTotal` (added) | yes |
+| `fields_corrected` | `case.proposal_confirmed`.`fieldsCorrected` (added) | yes |
+| `emails_sent` | `notify.email.sent` | none |
+| `emails_failed` | `notify.email.failed` | none |
+
+## API (admin-service; the BFF exposes it under `/api/admin/usage`)
+
+Roles from the access token: ANALYST and ADMIN. SUPPORT is refused.
+
+- `GET /usage/summary` → `{ "periods": { "today": {metric: n}, "7d": {...}, "30d": {...} } }`
+- `GET /usage/daily?from=YYYY-MM-DD&to=YYYY-MM-DD[&taxYear=2026]` (at most 366 days) →
+  `{ "days": [{ "day": "2026-11-16", "metrics": {metric: n} }] }`, every day in the range present.
+- `GET /usage/funnel?from&to[&taxYear]` → the six funnel steps in order
+  (`signups`, `verified`, `first_answers`, `documents_started`, `review_opened`, `prepared`) with
+  their totals.
