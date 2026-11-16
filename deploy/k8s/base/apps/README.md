@@ -3,6 +3,7 @@
 One folder per component, all in namespace `taxfiller`, each applicable alone (`kubectl apply -k`):
 
 - `identity-service/`, `tax-engine/`, `filing-service/`, `bff/`, `client/`: Deployment, Service, ConfigMap
+- `notification-service/`: Deployment, Service, ConfigMap; not yet listed in `base/kustomization.yaml` (add it, with `policies/` unchanged, once the image is built and the first publisher is deployed)
 - `kong/`: DB-less Kong, declarative config in `kong.yml` (ConfigMap generated with a hash suffix)
 - `ingress/`: Ingress for `taxfiller.localhost` (TLS secret `taxfiller-tls`, class `nginx`)
 - `policies/`: NetworkPolicies (default deny ingress plus the allowed hops)

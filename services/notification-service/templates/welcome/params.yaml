@@ -1,0 +1,7 @@
+params:
+  first_name:
+    kind: first_name
+    sample: Мария
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/

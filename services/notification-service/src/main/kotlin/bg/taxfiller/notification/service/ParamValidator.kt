@@ -1,0 +1,61 @@
+package bg.taxfiller.notification.service
+
+import bg.taxfiller.notification.model.EmailTemplate
+import bg.taxfiller.notification.model.ParamKind
+import bg.taxfiller.notification.model.ParamSpec
+import bg.taxfiller.notification.model.RefusalCode
+import bg.taxfiller.notification.model.RefusedException
+import java.net.URI
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+
+/**
+ * Checks request parameters against the template's allowed list and kind, and returns the values
+ * to print. Anything outside links, first names and dates is refused, which keeps amounts,
+ * identifiers and tax data out of email by construction.
+ */
+class ParamValidator(
+    private val allowedLinkHosts: Set<String>,
+) {
+    fun validate(
+        template: EmailTemplate,
+        params: Map<String, String>,
+    ): Map<String, String> {
+        if (params.keys.any { it !in template.params }) throw RefusedException(RefusalCode.PARAM_NOT_ALLOWED)
+        if (template.params.keys.any { it !in params }) throw RefusedException(RefusalCode.PARAM_MISSING)
+        return template.params.mapValues { (name, spec) -> normalise(spec, params.getValue(name)) }
+    }
+
+    private fun normalise(
+        spec: ParamSpec,
+        value: String,
+    ): String =
+        when (spec.kind) {
+            ParamKind.LINK -> value.takeIf(::isAllowedLink)
+            ParamKind.FIRST_NAME -> value.trim().takeIf { FIRST_NAME.matches(it) }
+            ParamKind.DATE -> formatDate(value)
+        } ?: throw RefusedException(RefusalCode.PARAM_INVALID)
+
+    private fun isAllowedLink(value: String): Boolean {
+        if (value.length > MAX_LINK || !SAFE_LINK.matches(value)) return false
+        val uri = runCatching { URI(value) }.getOrNull() ?: return false
+        if (uri.scheme !in setOf("http", "https") || uri.userInfo != null) return false
+        val host = uri.host?.lowercase() ?: return false
+        return allowedLinkHosts.isEmpty() || host in allowedLinkHosts
+    }
+
+    private fun formatDate(value: String): String? =
+        try {
+            LocalDate.parse(value).format(DISPLAY_DATE)
+        } catch (_: DateTimeParseException) {
+            null
+        }
+
+    private companion object {
+        const val MAX_LINK = 2048
+        val SAFE_LINK = Regex("^[A-Za-z0-9\\-._~:/?#\\[\\]@!$&()*+,;=%]+$")
+        val FIRST_NAME = Regex("^\\p{L}[\\p{L} '.\\-]{0,59}$")
+        val DISPLAY_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+    }
+}

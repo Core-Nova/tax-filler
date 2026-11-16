@@ -13,6 +13,7 @@ include(
     "libs:web",
     "libs:messaging",
     "services:identity-service",
+    "services:notification-service",
     "services:tax-engine",
     "services:filing-service",
 )

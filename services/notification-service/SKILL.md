@@ -18,11 +18,39 @@ or release cadence demands.
 - Channel preferences and unsubscribe; quiet hours (Europe/Sofia).
 - Delivery log with provider message ids; retries with backoff; dead-letter queue.
 
+## The email command (the only way to send email)
+
+Services never send email themselves and never hold SMTP settings. They publish
+`notify.email.requested` on the JetStream stream `NOTIFY` (24 h retention) through
+`libs/messaging` (`JetStreamCommandPublisher`, `EmailRequested`), with the `messageId` as the
+`Nats-Msg-Id` header. Schema: `contracts/events/notify.md`.
+
+```
+{ messageId, template, locale: "bg"|"en", recipient: { userId, email }, params: {...}, reason }
+```
+
+- **Templates are data.** `templates/<name>/` has `bg.html`, `bg.txt`, `en.html`, `en.txt`,
+  `subject.yaml`, `params.yaml`; `templates/_layout/` is the shared frame. A new email is a new
+  folder, not code. See the service README for the rules (placeholders, button, no images).
+- **Unknown template: refused.** Params are checked against `params.yaml`: a param not listed is
+  refused, a listed one is checked by kind (`link` on an allowed host, `first_name`, `date`).
+  There is no kind for amounts or identifiers, on purpose.
+- **Idempotent by `messageId`** through `message_log`. Refused messages are logged and acknowledged;
+  provider failures retry (in process, then via the queue, then `dead`).
+- **`message_log` has no address and no body**: template, locale, user id, status, provider id.
+- Sender is behind `EmailSender` (SMTP, log-only, retrying decorator). Time comes from a `Clock`.
+- Preview: `GET /dev/templates` and `/dev/templates/{name}/{locale}` exist only in profiles
+  `dev` and `local`.
+
+Templates in place: `verify_email` (used by identity-service), `welcome`, `password_reset`,
+`password_changed` (the last three are templates only until their flows exist).
+
 ## Triggers
 
 | Event | Message | Channel |
 | --- | --- | --- |
-| `user.registered` | Verify address | email / SMS |
+| `notify.email.requested` (`verify_email`, from identity-service) | Verify address | email |
+| `user.registered` | Verify address (SMS variant, later) | SMS |
 | `document.extracted` | "We read your document, please confirm" | push |
 | `case.status_changed → awaiting_client_approval` | "Your accountant finished your return" | push + email |
 | `delegation.granted` / `revoked` | Confirmation to both sides | email |
@@ -44,8 +72,12 @@ or release cadence demands.
 
 ## Tests
 
+- Build test: every template renders in both languages with its sample params, every placeholder
+  is in `params.yaml`, every param is used, no suspicious keys or words (`TemplateContentTest`).
 - Template snapshot tests in both languages; link checker on deep links.
 - Schedule tests with a fake clock across a full season, including the
   weekend-shifted deadline case.
 - Idempotency test under redelivery.
-- A lint rule that fails the build if a template references a tax-data field.
+- A lint rule that fails the build if a template references a tax-data field (`TemplateLinter`).
+- End to end with real NATS and Mailpit: command in, email out, log row written
+  (`EmailCommandEndToEndTest`).

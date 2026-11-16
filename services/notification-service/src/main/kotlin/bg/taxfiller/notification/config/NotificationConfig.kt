@@ -1,0 +1,109 @@
+package bg.taxfiller.notification.config
+
+import bg.taxfiller.notification.client.EmailSender
+import bg.taxfiller.notification.client.LogOnlyEmailSender
+import bg.taxfiller.notification.client.RetryingEmailSender
+import bg.taxfiller.notification.client.Sleeper
+import bg.taxfiller.notification.client.SmtpEmailSender
+import bg.taxfiller.notification.event.EmailConsumerLifecycle
+import bg.taxfiller.notification.event.EmailRequestedListener
+import bg.taxfiller.notification.mapper.EmailRequestMapper
+import bg.taxfiller.notification.mapper.TemplateSummaryMapper
+import bg.taxfiller.notification.mapper.TemplateYamlMapper
+import bg.taxfiller.notification.repository.ClasspathTemplateRepository
+import bg.taxfiller.notification.repository.JdbcMessageLogRepository
+import bg.taxfiller.notification.repository.MessageLogRepository
+import bg.taxfiller.notification.repository.TemplateRepository
+import bg.taxfiller.notification.service.EmailComposer
+import bg.taxfiller.notification.service.EmailDispatchService
+import bg.taxfiller.notification.service.ParamValidator
+import bg.taxfiller.notification.service.TemplatePreviewService
+import bg.taxfiller.notification.service.TemplateRenderer
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.core.io.support.ResourcePatternResolver
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.mail.javamail.JavaMailSender
+import java.time.Clock
+import java.time.Duration
+
+/** Wires interfaces to their implementations; the only place that knows which sender is in use. */
+@Configuration
+@EnableConfigurationProperties(NotificationProperties::class)
+class NotificationConfig {
+    @Bean
+    fun clock(): Clock = Clock.systemUTC()
+
+    @Bean
+    fun templateRepository(resolver: ResourcePatternResolver): TemplateRepository =
+        ClasspathTemplateRepository(resolver, TemplateYamlMapper())
+
+    @Bean
+    fun paramValidator(props: NotificationProperties): ParamValidator =
+        ParamValidator(props.allowedLinkHosts.map { it.lowercase() }.toSet())
+
+    @Bean
+    fun templateRenderer(templates: TemplateRepository): TemplateRenderer = TemplateRenderer(templates.layout())
+
+    @Bean
+    fun sleeper(): Sleeper = Sleeper { Thread.sleep(it) }
+
+    @Bean
+    fun emailSender(
+        props: NotificationProperties,
+        mailSender: JavaMailSender,
+        sleeper: Sleeper,
+    ): EmailSender =
+        when (props.sender) {
+            "log" -> LogOnlyEmailSender()
+            else ->
+                RetryingEmailSender(
+                    SmtpEmailSender(mailSender, props.mailFrom),
+                    props.retry.attempts,
+                    Duration.ofMillis(props.retry.firstDelayMillis),
+                    sleeper,
+                )
+        }
+
+    @Bean
+    fun messageLogRepository(jdbc: JdbcClient): MessageLogRepository = JdbcMessageLogRepository(jdbc)
+
+    @Bean
+    fun emailComposer(
+        templates: TemplateRepository,
+        validator: ParamValidator,
+        renderer: TemplateRenderer,
+    ): EmailComposer = EmailComposer(templates, validator, renderer)
+
+    @Bean
+    fun emailDispatchService(
+        composer: EmailComposer,
+        sender: EmailSender,
+        messageLog: MessageLogRepository,
+        clock: Clock,
+    ): EmailDispatchService = EmailDispatchService(composer, sender, messageLog, clock)
+
+    @Bean
+    fun templatePreviewService(
+        templates: TemplateRepository,
+        validator: ParamValidator,
+        renderer: TemplateRenderer,
+    ): TemplatePreviewService = TemplatePreviewService(templates, validator, renderer)
+
+    @Bean
+    fun templateSummaryMapper(): TemplateSummaryMapper = TemplateSummaryMapper()
+
+    @Bean
+    fun emailRequestedListener(
+        json: ObjectMapper,
+        service: EmailDispatchService,
+    ): EmailRequestedListener = EmailRequestedListener(json, EmailRequestMapper(), service)
+
+    @Bean
+    fun emailConsumerLifecycle(
+        props: NotificationProperties,
+        listener: EmailRequestedListener,
+    ): EmailConsumerLifecycle = EmailConsumerLifecycle(props.nats, listener)
+}

@@ -98,6 +98,7 @@ object Bus {
         connection: Connection,
         name: String,
         subjects: List<String>,
+        maxAge: Duration = Duration.ofDays(7),
     ) {
         val jsm = connection.jetStreamManagement()
         try {
@@ -111,7 +112,7 @@ object Bus {
                     .subjects(subjects)
                     .storageType(StorageType.File)
                     .duplicateWindow(Duration.ofSeconds(120))
-                    .maxAge(Duration.ofDays(7))
+                    .maxAge(maxAge)
                     .build(),
             )
         }

@@ -1,0 +1,63 @@
+# notification-service
+
+The only service that sends email. Other services publish the command `notify.email.requested`
+on the JetStream stream `NOTIFY` (retention 24 h); this service validates it, renders a template
+and sends it over SMTP. Contract and rules for agents: [SKILL.md](SKILL.md). Command schema:
+[contracts/events/notify.md](../../contracts/events/notify.md).
+
+Port 8086, database `notification` (role `notification_svc`, created by `infra/postgres/init`).
+
+## What is in it
+
+```
+src/main/kotlin/bg/taxfiller/notification/
+  controller/  DevTemplateController (profiles dev, local only)
+  service/     EmailDispatchService, EmailComposer, ParamValidator, TemplateRenderer, TemplateLinter
+  repository/  TemplateRepository (classpath), MessageLogRepository (PostgreSQL)
+  client/      EmailSender: SmtpEmailSender, LogOnlyEmailSender, RetryingEmailSender
+  event/       EmailRequestedListener, EmailConsumerLifecycle (durable consumer on NOTIFY)
+  entity/ dto/ model/ mapper/ config/
+templates/     one folder per template, plus _layout/ (see below)
+```
+
+## Templates
+
+`templates/<name>/` holds `bg.html`, `bg.txt`, `en.html`, `en.txt`, `subject.yaml` (`bg:` and `en:`
+subjects) and `params.yaml` (the allowed parameters, each with a `kind` of `link`, `first_name` or
+`date` and a `sample` used for previews and tests). `templates/_layout/` is the shared frame:
+600 px single column, one Indigo `#4338CA` button, no images, footer per language.
+
+- Placeholders are `{{name}}`. Every placeholder must be in `params.yaml`, and every param must
+  appear in every body (html and txt, both languages). In HTML a button is
+  `<a class="btn" href="{{link}}">Label</a>`; the layout inlines the button style.
+- Values in HTML are escaped. Links must be http(s) on a host from `allowed-link-hosts`.
+- No amounts, identifiers or tax data: only links, first names and dates exist as parameter kinds,
+  and the build test fails on keys or words such as amount, egn, iban, income.
+- A new template is a new folder; no code changes.
+
+Preview while editing (start with `--spring.profiles.active=dev`):
+`http://localhost:8086/dev/templates` lists them, `/dev/templates/verify_email/bg` renders HTML,
+add `?format=txt` for plain text.
+
+## Run and test
+
+```
+pnpm infra:up                                         # PostgreSQL, NATS, Mailpit
+.\gradlew.bat :services:notification-service:bootRun --args="--spring.profiles.active=dev"
+.\gradlew.bat :services:notification-service:test     # needs the infra above
+```
+
+Mail lands in Mailpit at http://localhost:8025. Settings (environment): `NOTIFICATION_DB_URL`,
+`NOTIFICATION_DB_USER`, `NOTIFICATION_DB_PASSWORD`, `NATS_URL`, `MAIL_HOST`, `MAIL_PORT`,
+`MAIL_FROM`, `NOTIFICATION_LINK_HOSTS` (comma separated), `NOTIFICATION_SENDER` (`smtp` or `log`).
+
+## Behaviour worth knowing
+
+- Idempotent by `messageId`: the `message_log` row is the guard; a redelivery of a sent, refused or
+  dead message does nothing.
+- A refused request (unknown template, bad locale, parameter not allowed, bad link) is logged as
+  `refused` and acknowledged: retrying cannot help.
+- A provider failure is retried in process (3 attempts, doubling waits), then the message returns
+  to the queue (5 deliveries with backoff), then it is marked `dead`.
+- `message_log` stores template, locale, user id, status, provider id, attempt count and times.
+  No email address and no body, ever. Logs carry message ids and codes only.
