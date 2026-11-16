@@ -531,6 +531,84 @@ class DocumentsTest : DocumentsTestBase() {
     }
 
     @Test
+    fun `the case documents list tells scanned from typed and carries status and year warnings`() {
+        val owner = user()
+        val case = newCase(owner)
+        val auth = bearer(owner)
+        val list = { mvc.get("/cases/${case.id}/documents") { header("Authorization", auth) } }
+        list().andExpect {
+            status { isOk() }
+            jsonPath("$.documents.length()") { value(0) }
+        }
+        val waiting = UUID.randomUUID()
+        val confirmed = UUID.randomUUID()
+        val typedOnly = UUID.randomUUID()
+        val typedAfterScan = UUID.randomUUID()
+        val failed = UUID.randomUUID()
+        val oldYearFields =
+            listOf(mapOf("key" to "tax_year", "type" to "number", "value" to 2022, "confidence" to 0.99, "page" to 1))
+        intake.handle("document.extracted", extractedEvent(case, waiting, fields = oldYearFields))
+        intake.handle("document.extracted", extractedEvent(case, confirmed))
+        intake.handle("document.extracted", extractedEvent(case, typedAfterScan, docType = "other", fields = emptyList()))
+        intake.handle(
+            "document.failed",
+            json.writeValueAsBytes(
+                mapOf(
+                    "documentId" to failed,
+                    "ownerId" to owner,
+                    "caseId" to case.id,
+                    "taxYear" to 2026,
+                    "actorId" to owner,
+                    "status" to "unknown",
+                    "reason" to "unknown_document",
+                ),
+            ),
+        )
+        confirm(auth, case.id, confirmed, """{"employer_eik":"${synthetic.eik()}","taxable_income":"1"}""").andExpect { status { isOk() } }
+        manual(auth, case.id, typedOnly, "other", """{"description":"Rent receipt"}""").andExpect { status { isOk() } }
+        manual(auth, case.id, typedAfterScan, "other", """{"description":"Typed"}""").andExpect { status { isOk() } }
+        val text = list().andReturn().response.contentAsString
+        val body = json.readTree(text)["documents"]
+        body.size() shouldBe 5
+        val by = body.associateBy { it["documentId"].asText() }
+        by[waiting.toString()]!!.let {
+            it["source"].asText() shouldBe "SCANNED"
+            it["status"].asText() shouldBe "proposed"
+            it["docType"].asText() shouldBe "sb_45_1"
+            it["warnings"][0]["code"].asText() shouldBe "year_mismatch"
+            it["warnings"][0]["documentYear"].asInt() shouldBe 2022
+        }
+        by[confirmed.toString()]!!.let {
+            it["source"].asText() shouldBe "SCANNED"
+            it["status"].asText() shouldBe "confirmed"
+            it["warnings"].size() shouldBe 0
+        }
+        by[typedOnly.toString()]!!.let {
+            it["source"].asText() shouldBe "TYPED"
+            it["status"].asText() shouldBe "confirmed"
+            it["docType"].asText() shouldBe "other"
+        }
+        by[typedAfterScan.toString()]!!["source"].asText() shouldBe "TYPED"
+        by[failed.toString()]!!["status"].asText() shouldBe "failed"
+        // no field values anywhere in the answer
+        text.contains("Rent receipt") shouldBe false
+    }
+
+    @Test
+    fun `the case documents list is private to the owner and to delegates with documents read`() {
+        val owner = user()
+        val case = newCase(owner)
+        val accountant = user()
+
+        fun get(auth: String) = mvc.get("/cases/${case.id}/documents") { header("Authorization", auth) }
+        get(bearer(user())).andExpect { status { isNotFound() } }
+        get(delegated(owner, accountant, Scopes.CASE_READ)).andExpect { status { isNotFound() } }
+        get(delegated(owner, accountant, Scopes.DOCUMENTS_READ)).andExpect { status { isOk() } }
+        mvc.get("/cases/${UUID.randomUUID()}/documents") { header("Authorization", bearer(owner)) }.andExpect { status { isNotFound() } }
+        mvc.get("/cases/${case.id}/documents").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
     fun `the idempotency store accepts an id once and forgets it on request`() {
         val store = JdbcIdempotencyStore(dataSource)
         val id = "test:" + UUID.randomUUID()

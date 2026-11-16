@@ -28,7 +28,7 @@ export interface Deps {
   filing: FilingClient;
   documents: DocumentClient;
   now?: () => number;
-  /** Per-document proposal lookup limit when listing documents (default 2000 ms). */
+  /** Limit for the filing-service lookup when listing documents (default 2000 ms). */
   proposalTimeoutMs?: number;
 }
 
@@ -427,41 +427,69 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     return relay(req, reply, await up(filing.getCase(req.auth.token, params.data.id)));
   });
 
-  /** Only these have a proposal to ask about; the others are still waiting or failed. */
-  const HAS_PROPOSAL = new Set(['done', 'needs_review']);
+  interface CaseDocEntry {
+    documentId: string;
+    docType?: string | null;
+    source: string;
+    status: string;
+    warnings?: unknown[];
+    at?: string;
+  }
+
+  /** One call to filing-service, with a limit; any problem returns nothing (the user sees no error). */
+  async function caseDocuments(token: string, caseId: string): Promise<CaseDocEntry[]> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<UpstreamResponse>((resolve) => {
+      timer = setTimeout(() => resolve({ status: 504, body: undefined }), proposalTimeoutMs);
+    });
+    const r = await Promise.race([up(filing.caseDocuments(token, caseId)), limit]);
+    clearTimeout(timer);
+    const list = (r.body as { documents?: unknown } | undefined)?.documents;
+    if (!isOk(r) || !Array.isArray(list)) return [];
+    return list.filter(
+      (e): e is CaseDocEntry =>
+        typeof (e as CaseDocEntry)?.documentId === 'string' &&
+        typeof (e as CaseDocEntry).source === 'string' &&
+        typeof (e as CaseDocEntry).status === 'string',
+    );
+  }
 
   /**
-   * Adds the proposal status from filing-service to each extracted document, all looked up in
-   * parallel with a limit each. 404 = no proposal yet; any other problem leaves the document as
-   * document-service reported it (the user sees no error).
-   * TODO: typed-by-hand entries (filing items with source "typed") cannot be listed here until
-   * filing-service has an endpoint that lists items by document.
+   * Adds what filing-service knows to the documents from document-service, from one call: scanned
+   * documents get their proposal status (`confirmed: true` once the user confirmed), typed-by-hand
+   * ones get `typed: true`. A typed document that document-service never saw (the user typed it
+   * without uploading) is added as its own entry. If filing-service does not answer, the list is
+   * left as document-service reported it.
    */
-  async function withProposalStatus(
-    token: string,
-    caseId: string,
-    docs: unknown[],
-  ): Promise<unknown[]> {
-    return Promise.all(
-      docs.map(async (d) => {
-        const doc = d as { documentId?: unknown; status?: unknown };
-        if (typeof doc?.documentId !== 'string' || !HAS_PROPOSAL.has(String(doc.status))) return d;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const limit = new Promise<UpstreamResponse>((resolve) => {
-          timer = setTimeout(() => resolve({ status: 504, body: undefined }), proposalTimeoutMs);
-        });
-        const r = await Promise.race([up(filing.proposal(token, caseId, doc.documentId)), limit]);
-        clearTimeout(timer);
-        if (!isOk(r)) return d;
-        const status = (r.body as { status?: unknown } | undefined)?.status;
-        if (typeof status !== 'string') return d;
-        return {
-          ...(d as object),
-          proposalStatus: status,
-          ...(status === 'confirmed' ? { confirmed: true } : {}),
-        };
-      }),
-    );
+  function withFilingState(stored: unknown[], entries: CaseDocEntry[]): unknown[] {
+    if (entries.length === 0) return stored;
+    const byId = new Map(entries.map((e) => [e.documentId, e]));
+    const seen = new Set<string>();
+    const merged = stored.map((d) => {
+      const id = (d as { documentId?: unknown })?.documentId;
+      const e = typeof id === 'string' ? byId.get(id) : undefined;
+      if (!e) return d;
+      seen.add(e.documentId);
+      return {
+        ...(d as object),
+        source: e.source,
+        proposalStatus: e.status,
+        ...(e.source === 'TYPED' ? { typed: true } : {}),
+        ...(e.source === 'SCANNED' && e.status === 'confirmed' ? { confirmed: true } : {}),
+        ...(e.warnings && e.warnings.length > 0 ? { warnings: e.warnings } : {}),
+      };
+    });
+    const typedOnly = entries
+      .filter((e) => e.source === 'TYPED' && !seen.has(e.documentId))
+      .map((e) => ({
+        documentId: e.documentId,
+        status: 'done',
+        docType: e.docType ?? null,
+        source: 'TYPED',
+        typed: true,
+        ...(e.at ? { createdAt: e.at, updatedAt: e.at } : {}),
+      }));
+    return [...merged, ...typedOnly];
   }
 
   app.get('/api/v1/cases/:id/documents', async (req, reply) => {
@@ -469,9 +497,10 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     const params = CaseParams.safeParse(req.params);
     if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
     const { token } = req.auth;
-    const [needed, stored] = await Promise.all([
+    const [needed, stored, entries] = await Promise.all([
       up(filing.requiredDocuments(token, params.data.id)),
       up(documents.list(token, params.data.id)),
+      caseDocuments(token, params.data.id),
     ]);
     // access problems are never softened: a stranger must not see an empty-but-fine page
     for (const r of [needed, stored]) {
@@ -484,7 +513,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     };
     const result: Record<string, unknown> = {
       required: listOf(needed),
-      documents: await withProposalStatus(token, params.data.id, listOf(stored)),
+      documents: withFilingState(listOf(stored), entries),
     };
     // either half may be missing while the other service is down: show what we have
     if (!isOk(needed) || !isOk(stored)) result.partial = true;

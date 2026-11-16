@@ -56,7 +56,9 @@ describe('tile state from document status', () => {
   it('shows done only after the values were confirmed, and typed by hand when flagged', () => {
     expect(tileStateOf(doc({ status: 'done', confirmed: true }))).toBe('done');
     expect(tileStateOf(doc({ status: 'failed', typed: true }))).toBe('manual');
-    expect(tileStateOf(doc({ status: 'failed' }), { typedIds: new Set(['d1']) })).toBe('manual');
+    // the tile never depends on anything but the server's answer
+    expect(tileStateOf(doc({ status: 'failed' }))).toBe('failed');
+    expect(tileStateOf(doc({ status: 'done' }))).toBe('check');
   });
 
   it('writes the percentage only while uploading', () => {
@@ -152,16 +154,40 @@ describe('building the tile list', () => {
     expect(tiles).toHaveLength(2);
   });
 
-  it('shows an upload on its way, and typed entries, before the server knows them', () => {
+  it('builds typed and done tiles from the server list alone, as after a reload', () => {
+    const tiles = buildTiles(required, [
+      doc({
+        documentId: 't1',
+        docType: 'smetka',
+        status: 'done',
+        typed: true,
+        source: 'TYPED',
+        createdAt: '2026-03-01',
+      }),
+      doc({
+        documentId: 't2',
+        docType: 'other',
+        status: 'done',
+        typed: true,
+        source: 'TYPED',
+        createdAt: '2026-03-02',
+      }),
+      doc({ documentId: 's1', docType: 'sb_45_1', status: 'done', confirmed: true }),
+    ]);
+    expect(tiles.find((t) => t.docType === 'smetka')?.state).toBe('manual');
+    expect(tiles.find((t) => t.key === 't2')).toMatchObject({ section: 'extra', state: 'manual' });
+    expect(tiles.find((t) => t.doc?.documentId === 's1')?.state).toBe('done');
+  });
+
+  it('shows an upload on its way before the server knows it', () => {
     const tiles = buildTiles(required, [], {
       uploading: { parent_declaration: 40, other: 10 },
-      typedCounts: { smetka: 1 },
     });
     expect(tiles.find((t) => t.docType === 'parent_declaration')).toMatchObject({
       state: 'uploading',
       percent: 40,
     });
-    expect(tiles.find((t) => t.docType === 'smetka')?.state).toBe('manual');
+    expect(tiles.find((t) => t.docType === 'smetka')?.state).not.toBe('manual');
     expect(tiles.find((t) => t.section === 'extra')).toMatchObject({
       docType: 'other',
       state: 'uploading',

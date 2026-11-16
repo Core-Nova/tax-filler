@@ -46,6 +46,9 @@ class FakeFiling extends Fake implements FilingClient {
   requiredDocuments(token: string, id: string) {
     return this.pick('requiredDocuments', token, id);
   }
+  caseDocuments(token: string, id: string) {
+    return this.pick('caseDocuments', token, id);
+  }
   proposal(token: string, id: string, doc: string) {
     return this.pick('proposal', token, id, doc);
   }
@@ -447,7 +450,7 @@ describe('documents routes', () => {
   });
 });
 
-describe('documents list merged with proposal status (L21)', () => {
+describe('documents list merged with filing-service state (L21, L22)', () => {
   const D2 = '9c2e3d4f-5a61-4b7c-9d8e-0f1a2b3c4d5e';
   const D3 = 'a03f4e5a-6b72-4c8d-8e9f-1a2b3c4d5e6f';
   let app: FastifyInstance;
@@ -488,7 +491,7 @@ describe('documents list merged with proposal status (L21)', () => {
   }
   const list = () => app.inject({ method: 'GET', url: `${base}/documents`, headers: { cookie } });
 
-  it('marks confirmed documents, keeps pending ones, treats 404 as none yet', async () => {
+  it('merges status, source and warnings from one filing-service call', async () => {
     await setup();
     docs.by.list = {
       status: 200,
@@ -496,87 +499,129 @@ describe('documents list merged with proposal status (L21)', () => {
         documents: [
           { documentId: DOC, status: 'done' },
           { documentId: D2, status: 'done' },
-          { documentId: D3, status: 'needs_review' },
+          { documentId: D3, status: 'failed' },
           { documentId: 'queued-one', status: 'queued' },
         ],
       },
     };
-    const answers: Record<string, UpstreamResponse> = {
-      [DOC]: { status: 200, body: { status: 'confirmed', fields: [] } },
-      [D2]: { status: 200, body: { status: 'pending' } },
-      [D3]: { status: 404, body: undefined },
+    const warning = { code: 'year_mismatch', documentYear: 2022, caseYear: 2026 };
+    filing.by.caseDocuments = {
+      status: 200,
+      body: {
+        documents: [
+          {
+            documentId: DOC,
+            docType: 'sb_45_1',
+            source: 'SCANNED',
+            status: 'confirmed',
+            warnings: [],
+          },
+          {
+            documentId: D2,
+            docType: 'sb_45_1',
+            source: 'SCANNED',
+            status: 'proposed',
+            warnings: [warning],
+          },
+          { documentId: D3, docType: 'other', source: 'TYPED', status: 'confirmed', warnings: [] },
+        ],
+      },
     };
-    filing.proposal = (token, id, doc) => {
-      filing.calls.push({ op: 'proposal', token, args: [id, doc] });
-      return Promise.resolve(answers[doc] ?? { status: 500, body: undefined });
-    };
-    const res = await list();
-    const out = res.json().documents;
+    const out = (await list()).json().documents;
     expect(out[0]).toEqual({
       documentId: DOC,
       status: 'done',
+      source: 'SCANNED',
       proposalStatus: 'confirmed',
       confirmed: true,
     });
-    expect(out[1]).toEqual({ documentId: D2, status: 'done', proposalStatus: 'pending' });
-    expect(out[2]).toEqual({ documentId: D3, status: 'needs_review' });
-    expect(out[3]).toEqual({ documentId: 'queued-one', status: 'queued' });
-    const asked = filing.calls.filter((c) => c.op === 'proposal');
-    expect(asked.map((c) => c.args[1]).sort()).toEqual([DOC, D2, D3].sort());
-    expect(asked[0]?.token).toBe('access-session');
-  });
-
-  it('looks up in parallel', async () => {
-    await setup();
-    docs.by.list = {
-      status: 200,
-      body: {
-        documents: [
-          { documentId: DOC, status: 'done' },
-          { documentId: D2, status: 'done' },
-        ],
-      },
-    };
-    let inFlight = 0;
-    let peak = 0;
-    filing.proposal = async () => {
-      inFlight += 1;
-      peak = Math.max(peak, inFlight);
-      await new Promise((r) => setTimeout(r, 20));
-      inFlight -= 1;
-      return { status: 200, body: { status: 'confirmed' } };
-    };
-    const res = await list();
-    expect(peak).toBe(2);
-    expect(res.json().documents.every((d: { confirmed?: boolean }) => d.confirmed)).toBe(true);
-  });
-
-  it('falls back to the own status when a lookup fails, times out or throws', async () => {
-    await setup(30);
-    docs.by.list = {
-      status: 200,
-      body: {
-        documents: [
-          { documentId: DOC, status: 'done' },
-          { documentId: D2, status: 'done' },
-          { documentId: D3, status: 'done' },
-        ],
-      },
-    };
-    filing.proposal = (_t, _i, doc) => {
-      if (doc === DOC) return new Promise(() => undefined);
-      if (doc === D2) return Promise.reject(new Error('down'));
-      return Promise.resolve({ status: 503, body: undefined });
-    };
-    const res = await list();
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({
-      required: [],
-      documents: [
-        { documentId: DOC, status: 'done' },
-        { documentId: D2, status: 'done' },
-        { documentId: D3, status: 'done' },
-      ],
+    expect(out[1]).toEqual({
+      documentId: D2,
+      status: 'done',
+      source: 'SCANNED',
+      proposalStatus: 'proposed',
+      warnings: [warning],
     });
+    expect(out[2]).toEqual({
+      documentId: D3,
+      status: 'failed',
+      source: 'TYPED',
+      proposalStatus: 'confirmed',
+      typed: true,
+    });
+    expect(out[3]).toEqual({ documentId: 'queued-one', status: 'queued' });
+    const asked = filing.calls.filter((c) => c.op === 'caseDocuments');
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ token: 'access-session', args: [CASE] });
+    expect(filing.calls.some((c) => c.op === 'proposal')).toBe(false);
+  });
+
+  it('adds typed-by-hand documents that document-service never saw', async () => {
+    await setup();
+    docs.by.list = { status: 200, body: { documents: [{ documentId: DOC, status: 'done' }] } };
+    filing.by.caseDocuments = {
+      status: 200,
+      body: {
+        documents: [
+          {
+            documentId: DOC,
+            docType: 'sb_45_1',
+            source: 'SCANNED',
+            status: 'proposed',
+            warnings: [],
+          },
+          {
+            documentId: D2,
+            docType: 'nra_income_statement',
+            source: 'TYPED',
+            status: 'confirmed',
+            warnings: [],
+            at: '2026-11-16T10:00:00Z',
+          },
+        ],
+      },
+    };
+    const out = (await list()).json().documents;
+    expect(out).toHaveLength(2);
+    expect(out[1]).toEqual({
+      documentId: D2,
+      status: 'done',
+      docType: 'nra_income_statement',
+      source: 'TYPED',
+      typed: true,
+      createdAt: '2026-11-16T10:00:00Z',
+      updatedAt: '2026-11-16T10:00:00Z',
+    });
+  });
+
+  it('does not invent entries for scanned documents document-service no longer lists', async () => {
+    await setup();
+    docs.by.list = { status: 200, body: { documents: [] } };
+    filing.by.caseDocuments = {
+      status: 200,
+      body: {
+        documents: [{ documentId: D2, source: 'SCANNED', status: 'confirmed', warnings: [] }],
+      },
+    };
+    expect((await list()).json().documents).toEqual([]);
+  });
+
+  it('shows document-service as it is when filing-service fails, times out, throws or sends junk', async () => {
+    const stored = { documents: [{ documentId: DOC, status: 'done' }] };
+    const cases: [string, (f: FakeFiling) => void][] = [
+      ['503', (f) => (f.by.caseDocuments = { status: 503, body: undefined })],
+      ['throws', (f) => (f.by.caseDocuments = 'throw')],
+      ['junk', (f) => (f.by.caseDocuments = { status: 200, body: { documents: 'x' } })],
+      ['timeout', (f) => (f.caseDocuments = () => new Promise(() => undefined))],
+    ];
+    for (const [, arrange] of cases) {
+      await setup(30);
+      docs.by.list = { status: 200, body: stored };
+      arrange(filing);
+      const res = await list();
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ required: [], documents: stored.documents });
+      await app.close();
+    }
   });
 });

@@ -18,6 +18,8 @@ export interface FilingClient {
   ): Promise<UpstreamResponse>;
   getCase(token: string, caseId: string): Promise<UpstreamResponse>;
   requiredDocuments(token: string, caseId: string): Promise<UpstreamResponse>;
+  /** The case's documents by source (scanned or typed by hand) with status and warnings. */
+  caseDocuments(token: string, caseId: string): Promise<UpstreamResponse>;
   proposal(token: string, caseId: string, documentId: string): Promise<UpstreamResponse>;
   confirm(
     token: string,
@@ -172,6 +174,9 @@ export class HttpFilingClient implements FilingClient {
   }
   requiredDocuments(token: string, caseId: string) {
     return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}/documents/required`);
+  }
+  caseDocuments(token: string, caseId: string) {
+    return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}/documents`);
   }
   proposal(token: string, caseId: string, documentId: string) {
     return this.call(

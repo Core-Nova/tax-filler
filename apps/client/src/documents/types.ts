@@ -34,9 +34,13 @@ export interface DocItem {
   failureReason?: string | null;
   createdAt?: string;
   updatedAt?: string;
-  /** Optional flags the backend may add; the screen also remembers what it did itself. */
+  /** Set by the BFF from filing-service: the values were confirmed / typed by hand. */
   confirmed?: boolean;
   typed?: boolean;
+  /** `SCANNED` or `TYPED`, when filing-service knows the document. */
+  source?: 'SCANNED' | 'TYPED' | (string & {});
+  proposalStatus?: 'proposed' | 'confirmed' | 'failed' | (string & {});
+  warnings?: ProposalWarning[];
 }
 
 export interface DocumentsResponse {

@@ -54,6 +54,8 @@ filed → correcting → filed
 - `PUT /cases/{id}/answers/{key}`
 - `GET/POST/PUT/DELETE /cases/{id}/items`
 - `POST /cases/{id}/proposals/{documentId}/confirm` — accept/correct extracted fields
+- `GET /cases/{id}/documents` — documents with a proposal or stored values, by source
+  (`SCANNED` / `TYPED`), status and warnings; never field values (contracts/documents/README.md)
 - `POST /cases/{id}/compute` → snapshot; `GET /cases/{id}/computations/latest`
 - `POST /cases/{id}/submit-for-approval`, `POST /cases/{id}/approve`
 

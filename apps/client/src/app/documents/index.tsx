@@ -108,9 +108,8 @@ export default function DocumentsScreen() {
     }
   }
 
-  function onTyped(docType: string) {
-    if (target?.failedId) sessionMemory.typedIds.add(target.failedId);
-    else sessionMemory.typedCounts[docType] = (sessionMemory.typedCounts[docType] ?? 0) + 1;
+  function onTyped() {
+    // the server now knows the document is typed by hand: the next list shows it
     setTarget(null);
     void refresh(true);
   }
@@ -176,8 +175,6 @@ export default function DocumentsScreen() {
   }
 
   const tiles = buildTiles(data.required, data.documents, {
-    typedIds: sessionMemory.typedIds,
-    typedCounts: sessionMemory.typedCounts,
     uploading: uploads,
     now: Date.now(),
     firstSeen: sessionMemory.firstSeen,

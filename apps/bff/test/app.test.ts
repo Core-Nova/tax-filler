@@ -68,6 +68,9 @@ class FakeFiling implements FilingClient {
   requiredDocuments(token: string, caseId: string) {
     return this.record('requiredDocuments', token, caseId);
   }
+  caseDocuments(token: string, caseId: string) {
+    return this.record('caseDocuments', token, caseId);
+  }
   proposal(token: string, caseId: string, documentId: string) {
     return this.record('proposal', token, caseId, documentId);
   }

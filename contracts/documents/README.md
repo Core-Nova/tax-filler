@@ -69,12 +69,33 @@ document: the fields with confidence, page and box. It never turns them into cas
 | Endpoint (filing-service; BFF exposes the same under `/api/v1`) | Purpose |
 | --- | --- |
 | `GET /cases/{id}/documents/required` | calls tax-engine with the case's answers; returns section 1 |
+| `GET /cases/{id}/documents` | the case's documents by source: `{ documents: [{ documentId, docType, source, status, warnings, at }] }` (below) |
 | `GET /cases/{id}/proposals/{documentId}` | proposed fields: `{ docType, fields: [{ key, label{bg,en}, type, value, confidence, page, bbox }] }` |
 | `POST /cases/{id}/proposals/{documentId}/confirm` with `If-Match` and `{ "fields": { key: value } }` | stores confirmed **items** (source = document id, confirmed_by = actor); bumps the case version |
 | `POST /cases/{id}/documents/{documentId}/manual` with `{ docType, fields }` | "I don't have it / could not read": typed values become items with source = typed |
 
 Field labels for display come from the scanner template's field keys mapped in the rule pack
 (`documents.yaml`, `fields:` per docType with `{bg, en}` labels and the answer type).
+
+`GET /cases/{id}/documents` needs `documents:read` and never contains field values. One entry per
+document that has a proposal or stored values:
+
+| Field | Meaning |
+| --- | --- |
+| `source` | `SCANNED` (read from an upload) or `TYPED` (values entered by hand, items with source `typed`) |
+| `status` | `proposed` (waiting for the user), `confirmed`, `failed` (could not be read) |
+| `warnings` | the proposal's warnings (section above); empty for `TYPED` |
+| `at` | when the entry last changed (items stored, or proposal received) |
+
+A document that was scanned and then typed by hand is `TYPED` / `confirmed`. A typed document
+with no upload at all is listed too, because document-service never saw it.
+
+The BFF's `GET /api/v1/cases/{id}/documents` makes one call to this endpoint (2 s limit; if it
+fails the list is shown as document-service reported it) and merges it: each stored document gets
+`source`, `proposalStatus`, `confirmed: true` (scanned and confirmed), `typed: true` (typed by hand)
+and `warnings` when there are any; typed documents document-service does not list are added as
+`{ documentId, status: "done", docType, source: "TYPED", typed: true, createdAt, updatedAt }`.
+The app builds tile state from this alone, with no memory of its own for done or typed tiles.
 
 The proposal also carries `warnings` (always present, possibly empty). Today one kind exists:
 `{ "code": "year_mismatch", "documentYear": 2022, "caseYear": 2026 }` when the document's

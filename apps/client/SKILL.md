@@ -115,7 +115,8 @@ motion 200 ms ease-out slide, cross-fade under reduced motion.
 **Components** (14, in `src/components/`): ProgressHeader, AnswerButton,
 MultiAnswerButton, AmountField, TextField/DateField, IdentifierField,
 PrimaryButton, HelpLink + HelpSheet, EstimateBanner, DocumentTile (needed,
-uploading, reading, check values, done, could not read, typed by hand),
+uploading, reading, check values, done, could not read, typed by hand; the state
+comes only from the BFF's documents list, the app keeps no memory of it),
 CaptureSheet (camera, photo, file, "I don't have it"), ValueRow, FixItCard,
 SummaryCard. One primary button per screen, pinned to the bottom.
 

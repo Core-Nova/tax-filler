@@ -36,6 +36,7 @@ GET  /api/v1/home                        → cases, next step, alerts
 GET  /api/v1/cases/{id}/interview        → next question(s) + progress
 PUT  /api/v1/cases/{id}/answers/{key}
 POST /api/v1/cases/{id}/documents        → {documentId, uploadUrl}
+GET  /api/v1/cases/{id}/documents         → required + documents, merged with filing-service state (done, typed by hand)
 GET  /api/v1/cases/{id}/documents/{docId}/review  → fields + page image URLs
 POST /api/v1/cases/{id}/documents/{docId}/confirm
 GET  /api/v1/cases/{id}/review           → computed return, rows with provenance

@@ -22,10 +22,6 @@ export const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as 
 export const SLOW_AFTER_MS = 3 * 60 * 1000;
 
 export interface TileContext {
-  /** Documents whose values the user typed by hand (they could not be read) in this session. */
-  typedIds?: ReadonlySet<string>;
-  /** How many documents per type the user typed by hand in this session. */
-  typedCounts?: Readonly<Record<string, number>>;
   /** Upload progress (0 to 100) for a type whose file is on its way, before the server knows it. */
   uploading?: Readonly<Record<string, number>>;
   /** Now, in epoch ms; without it nothing counts as slow. */
@@ -64,7 +60,7 @@ export function isSlow(doc: DocItem, ctx: TileContext): boolean {
 
 /** The tile state for a stored document. */
 export function tileStateOf(doc: DocItem, ctx: TileContext = {}): TileState {
-  if (doc.typed || ctx.typedIds?.has(doc.documentId)) return 'manual';
+  if (doc.typed) return 'manual';
   switch (doc.status) {
     case 'awaiting_upload':
     case 'uploaded':
@@ -135,7 +131,6 @@ export function buildTiles(
 
   const tiles: Tile[] = [];
   const uploading = { ...(ctx.uploading ?? {}) };
-  const typed = { ...(ctx.typedCounts ?? {}) };
 
   for (const r of required) {
     if (r.docType === 'other') continue;
@@ -153,9 +148,6 @@ export function buildTiles(
       };
       if (doc) {
         tiles.push({ ...base, doc, state: tileStateOf(doc, ctx) });
-      } else if ((typed[r.docType] ?? 0) > 0) {
-        typed[r.docType] = (typed[r.docType] ?? 0) - 1;
-        tiles.push({ ...base, state: 'manual' });
       } else if (uploading[r.docType] !== undefined) {
         tiles.push({ ...base, state: 'uploading', percent: uploading[r.docType]! });
         delete uploading[r.docType];
@@ -168,7 +160,7 @@ export function buildTiles(
   // required before optional, keeping the engine's order inside each group
   tiles.sort((a, b) => Number(b.required) - Number(a.required));
 
-  // uploads and typed entries of types without a placeholder (the "Add something else" ones)
+  // uploads of types without a placeholder (the "Add something else" ones)
   for (const [docType, percent] of Object.entries(uploading)) {
     tiles.push({
       key: `${docType}:upload`,
@@ -190,18 +182,6 @@ export function buildTiles(
       doc: d,
       state: tileStateOf(d, ctx),
     });
-  }
-  for (const [docType, n] of Object.entries(typed)) {
-    for (let i = 0; i < n; i += 1) {
-      tiles.push({
-        key: `${docType}:typed:${i}`,
-        docType,
-        title: null,
-        required: false,
-        section: 'extra',
-        state: 'manual',
-      });
-    }
   }
   return tiles;
 }

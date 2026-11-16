@@ -98,6 +98,24 @@ class ProposalRepository(
             }.optional()
             .orElse(null)
 
+    fun forCase(caseId: UUID): List<Proposal> =
+        jdbc
+            .sql(
+                "select document_id, case_id, doc_type, fields::text as fields, reason, received_at, status, warnings::text as warnings from proposal where case_id = ? order by received_at, document_id",
+            ).param(caseId)
+            .query { rs, _ ->
+                Proposal(
+                    documentId = rs.getObject("document_id", UUID::class.java),
+                    caseId = rs.getObject("case_id", UUID::class.java),
+                    docType = rs.getString("doc_type"),
+                    fields = json.readTree(rs.getString("fields")),
+                    reason = rs.getString("reason"),
+                    receivedAt = rs.getTimestamp("received_at").toInstant(),
+                    status = rs.getString("status"),
+                    warnings = json.readTree(rs.getString("warnings")),
+                )
+            }.list()
+
     fun setStatus(
         documentId: UUID,
         status: String,
@@ -112,6 +130,13 @@ data class Item(
     val key: String,
     val value: Any?,
     val source: String,
+)
+
+data class StoredDocument(
+    val documentId: UUID,
+    val docType: String,
+    val source: String,
+    val at: Instant,
 )
 
 @Repository
@@ -140,6 +165,24 @@ class ItemRepository(
                 .update()
         }
     }
+
+    /** One row per document that has stored values: its type, source and when the values were stored. */
+    fun documentsForCase(caseId: UUID): List<StoredDocument> =
+        jdbc
+            .sql(
+                """
+                select document_id, min(doc_type) as doc_type, min(source) as source, max(confirmed_at) as at
+                  from item where case_id = ? group by document_id order by max(confirmed_at), document_id
+                """.trimIndent(),
+            ).param(caseId)
+            .query { rs, _ ->
+                StoredDocument(
+                    rs.getObject("document_id", UUID::class.java),
+                    rs.getString("doc_type"),
+                    rs.getString("source"),
+                    rs.getTimestamp("at").toInstant(),
+                )
+            }.list()
 
     fun forCase(caseId: UUID): List<Item> =
         jdbc

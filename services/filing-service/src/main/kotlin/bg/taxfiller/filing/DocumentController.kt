@@ -66,6 +66,24 @@ data class ItemsResponse(
     val items: List<StoredValue>,
 )
 
+/** One document's contribution to the case: where its values came from and how far it is. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaseDocument(
+    val documentId: UUID,
+    val docType: String?,
+    /** `SCANNED` (read from an upload) or `TYPED` (entered by hand). */
+    val source: String,
+    /** `proposed` (waiting for the user), `confirmed`, or `failed` (could not be read). */
+    val status: String,
+    val warnings: JsonNode,
+    /** When this entry last changed. */
+    val at: Instant,
+)
+
+data class CaseDocumentsResponse(
+    val documents: List<CaseDocument>,
+)
+
 @RestController
 class DocumentController(
     private val cases: CaseRepository,
@@ -82,6 +100,39 @@ class DocumentController(
     ): JsonNode {
         val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
         return engine.requiredDocuments(case.taxYear, cases.answers(case.id), request.bearer())
+    }
+
+    /**
+     * The documents that have a proposal or stored values in this case, by source. Typed-by-hand documents
+     * appear here even though document-service may never have seen them. Never contains field values.
+     */
+    @GetMapping("/cases/{id}/documents")
+    fun documents(
+        @PathVariable id: UUID,
+        principal: Principal,
+    ): CaseDocumentsResponse {
+        val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
+        val stored = items.documentsForCase(case.id)
+        val byDocument = proposals.forCase(case.id).associateBy { it.documentId }
+        val none = json.createArrayNode()
+        val fromItems =
+            stored.map {
+                val typed = it.source == SOURCE_TYPED
+                val warnings = if (typed) none else byDocument[it.documentId]?.warnings ?: none
+                CaseDocument(it.documentId, it.docType, if (typed) "TYPED" else "SCANNED", "confirmed", warnings, it.at)
+            }
+        val storedIds = stored.map { it.documentId }.toSet()
+        val fromProposals =
+            byDocument.values.filter { it.documentId !in storedIds }.map {
+                when (it.status) {
+                    // a proposal set aside means the user typed the values instead (nothing was left to store)
+                    "discarded" -> CaseDocument(it.documentId, it.docType, "TYPED", "confirmed", none, it.receivedAt)
+                    "pending" -> CaseDocument(it.documentId, it.docType, "SCANNED", "proposed", it.warnings, it.receivedAt)
+                    "confirmed" -> CaseDocument(it.documentId, it.docType, "SCANNED", "confirmed", it.warnings, it.receivedAt)
+                    else -> CaseDocument(it.documentId, it.docType, "SCANNED", "failed", none, it.receivedAt)
+                }
+            }
+        return CaseDocumentsResponse((fromItems + fromProposals).sortedWith(compareBy({ it.at }, { it.documentId })))
     }
 
     @GetMapping("/cases/{id}/proposals/{documentId}")
