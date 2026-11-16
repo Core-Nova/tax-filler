@@ -1,3 +1,5 @@
 overlays/local-vm/secrets.env
 local-ca.crt
 overlays/local-vm/app-secrets.env
+overlays/*/secrets.env
+overlays/*/app-secrets.env

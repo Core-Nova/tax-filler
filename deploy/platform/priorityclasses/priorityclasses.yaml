@@ -1,0 +1,30 @@
+# Cluster-scoped, applied by scripts/vm-k8s-platform.sh (Argo CD's project forbids cluster-scoped
+# resources). Under memory pressure the kubelet evicts the lowest priority first: dev, then
+# staging, then platform tools, and prod last.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: { name: taxfiller-prod }
+value: 1000
+globalDefault: false
+description: Production workloads of tax-filler.
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: { name: taxfiller-platform }
+value: 900
+globalDefault: false
+description: Platform tools (Gitea, Argo CD, Headlamp, monitoring).
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: { name: taxfiller-staging }
+value: 500
+globalDefault: false
+description: Staging workloads of tax-filler.
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: { name: taxfiller-dev }
+value: 100
+globalDefault: false
+description: Development workloads of tax-filler.

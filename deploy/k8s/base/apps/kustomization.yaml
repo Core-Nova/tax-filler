@@ -1,0 +1,13 @@
+# All application components as one unit. The environment overlays (dev, staging, prod) build on this
+# and on ../data; the root ../kustomization.yaml (used by overlays/local-vm) lists the folders itself.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - identity-service
+  - tax-engine
+  - filing-service
+  - bff
+  - client
+  - kong
+  - ingress
+  - policies

@@ -10,3 +10,6 @@ pnpm-lock.yaml
 packages/api-types/src/generated
 contracts
 services/document-service/templates
+deploy/k8s/overlays/dev
+deploy/k8s/overlays/staging
+deploy/k8s/overlays/prod
