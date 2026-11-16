@@ -12,6 +12,8 @@ include(
     "libs:security",
     "libs:web",
     "libs:messaging",
+    "libs:testing",
+    "tools:detekt-rules",
     "services:identity-service",
     "services:tax-engine",
     "services:filing-service",

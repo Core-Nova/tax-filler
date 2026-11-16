@@ -1,0 +1,18 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>LongParameterList:CaseController.kt$CaseController$( @PathVariable id: UUID, @PathVariable key: String, @RequestBody body: AnswerRequest, @RequestHeader(name = "If-Match", required = false) ifMatch: String?, principal: Principal, request: HttpServletRequest, )</ID>
+    <ID>LongParameterList:DocumentController.kt$DocumentController$( @PathVariable id: UUID, @PathVariable documentId: UUID, @RequestBody body: ConfirmRequest, @RequestHeader(name = "If-Match", required = false) ifMatch: String?, principal: Principal, request: HttpServletRequest, )</ID>
+    <ID>LongParameterList:DocumentController.kt$DocumentController$( @PathVariable id: UUID, @PathVariable documentId: UUID, @RequestBody body: ManualRequest, @RequestHeader(name = "If-Match", required = false) ifMatch: String?, principal: Principal, request: HttpServletRequest, )</ID>
+    <ID>LongParameterList:DocumentController.kt$DocumentController$( case: TaxCase, documentId: UUID, docType: String, source: String, values: Map&lt;String, Any&gt;, ifMatch: String?, principal: Principal, )</ID>
+    <ID>LongParameterList:FilingApplication.kt$CaseRepository$( caseId: UUID, key: String, value: Any, answeredBy: UUID, expectedVersion: Int?, rulePackVersion: String?, )</ID>
+    <ID>LongParameterList:Proposals.kt$ItemRepository$( caseId: UUID, documentId: UUID, docType: String, source: String, values: Map&lt;String, Any&gt;, confirmedBy: UUID, )</ID>
+    <ID>LongParameterList:Proposals.kt$ProposalRepository$( documentId: UUID, caseId: UUID, docType: String, fields: JsonNode, templateSetVersion: String?, warnings: JsonNode = json.createArrayNode(), )</ID>
+    <ID>NoLocalFunction:DocumentsTest.kt$DocumentEventConsumerTest$fun publish( subject: String, body: ByteArray, )</ID>
+    <ID>NoLocalFunction:DocumentsTest.kt$DocumentsTest$fun code(fields: String): JsonNode</ID>
+    <ID>NoLocalFunction:DocumentsTest.kt$DocumentsTest$fun get(auth: String)</ID>
+    <ID>NoLocalFunction:FilingServiceTest.kt$FakeEngine$fun f( key: String, type: String, required: Boolean = false, )</ID>
+    <ID>NoLocalFunction:FilingServiceTest.kt$FilingServiceTest$fun delegated( scopes: Set&lt;String&gt;, years: Set&lt;Int&gt; = setOf(2026), )</ID>
+  </CurrentIssues>
+</SmellBaseline>

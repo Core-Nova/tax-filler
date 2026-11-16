@@ -1,0 +1,7 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>LongParameterList:Problem.kt$ProblemHandler$( status: HttpStatus, code: String, title: String, detail: String?, request: HttpServletRequest, errors: List&lt;Problem.FieldError&gt;? = null, )</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -5,6 +5,7 @@ import taxfiller.registerModuleBoundaryCheck
 plugins {
     kotlin("jvm")
     id("org.jlleitschuh.gradle.ktlint")
+    id("io.gitlab.arturbosch.detekt")
 }
 
 // Libraries may depend on other libraries, never on services.
@@ -35,10 +36,25 @@ dependencies {
     "testImplementation"(libs.findLibrary("kotest-property").get())
     "testImplementation"(libs.findLibrary("coroutines-core").get())
     "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+    // Project rules for the code guidelines (NoLocalFunction); see tools/detekt-rules.
+    "detektPlugins"(project(":tools:detekt-rules"))
 }
+
+// Code guidelines: function length, nesting, parameter count, no local functions.
+// Existing violations are frozen in <module>/detekt-baseline.xml; the baseline may only shrink.
+detekt {
+    buildUponDefaultConfig = false // only the guideline rules in config/detekt/detekt.yml are active
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    baseline = file("detekt-baseline.xml")
+    parallel = true
+}
+
+tasks.named("check") { dependsOn("detekt") }
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // `-PfreezeArchitecture` lets the ArchUnit freeze store be (re)created; see libs/testing.
+    systemProperty("archunit.freeze.create", providers.gradleProperty("freezeArchitecture").isPresent.toString())
     testLogging {
         events("failed", "skipped")
         showStandardStreams = false

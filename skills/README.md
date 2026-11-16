@@ -1,0 +1,24 @@
+# Skills
+
+Reference for agents and engineers. Tax-law skills are engineering reference, not legal advice; items
+marked `[verify]` must be checked against primary sources before a rule ships.
+
+## Design
+
+- [business-impact](design/business-impact/SKILL.md): prioritisation and trade-offs
+- [design-considerations](design/design-considerations/SKILL.md): new features and architectural changes
+- [testing](design/testing/SKILL.md): how every test is written
+
+## Tax law (Bulgaria)
+
+- [bg-tax-overview](tax-law/bg-tax-overview/SKILL.md): start here, links the topic skills
+- [bg-form-2001-and-appendices](tax-law/bg-form-2001-and-appendices/SKILL.md)
+- [bg-income-types-and-rates](tax-law/bg-income-types-and-rates/SKILL.md)
+- [bg-reliefs-and-deductions](tax-law/bg-reliefs-and-deductions/SKILL.md)
+- [bg-source-documents](tax-law/bg-source-documents/SKILL.md)
+- [bg-identifiers-and-validation](tax-law/bg-identifiers-and-validation/SKILL.md)
+- [bg-deadlines-and-penalties](tax-law/bg-deadlines-and-penalties/SKILL.md)
+- [bg-nra-filing-channels](tax-law/bg-nra-filing-channels/SKILL.md)
+- [bg-social-security-self-insured](tax-law/bg-social-security-self-insured/SKILL.md)
+
+Index of every document: [docs/README.md](../docs/README.md).
