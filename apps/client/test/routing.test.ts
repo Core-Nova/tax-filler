@@ -132,14 +132,16 @@ describe('stage and guide helpers', () => {
   });
 });
 
-describe('hand-off between addresses', () => {
-  const res = (question: Question | null): InterviewResponse => ({
+function res(question: Question | null): InterviewResponse {
+  return {
     case: { id: 'c', taxYear: 2026, currency: 'EUR', status: 'in_progress', version: 1 },
     step: stepAt(question),
     currentValue: null,
     answers: {},
-  });
+  };
+}
 
+describe('hand-off between addresses', () => {
   afterEach(() => forgetCase());
 
   it('is given to the matching address once and then gone', () => {

@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { type Href, useRouter } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
@@ -70,7 +71,7 @@ function failureOf(load: Load, data: InterviewResponse | null): string | undefin
 export function InterviewScreen({ routeKey }: { routeKey: string | undefined }) {
   const router = useRouter();
   const { load, data, busy, serverError, reload, submit, goBack } = useInterviewStep(routeKey);
-  const home = () => router.replace('/');
+  const home = useCallback(() => router.replace('/'), [router]);
 
   if (load.status === 'loading') return <Loading />;
   const failure = failureOf(load, data);

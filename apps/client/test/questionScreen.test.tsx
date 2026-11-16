@@ -66,7 +66,6 @@ afterEach(() => setFlagOverride('questionnaire.guide', undefined));
 describe('question screen anatomy', () => {
   it('shows the parts in the designed order', () => {
     const out = screen(step());
-    const at = (needle: string) => out.indexOf(needle);
     const order = [
       'data-testid="reassurance-strip"',
       'role="progressbar"',
@@ -76,7 +75,7 @@ describe('question screen anatomy', () => {
       'data-testid="question-text"',
       'data-testid="help-link"',
       'data-testid="option-yes"',
-    ].map(at);
+    ].map((needle) => out.indexOf(needle));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
