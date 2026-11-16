@@ -1,0 +1,45 @@
+# document-service
+
+Rule-based document scanning (Python 3.12, FastAPI API plus a NATS worker): OCR, form identification and
+field extraction with no LLM and no cloud OCR. Package `docscan` in `src/docscan`, templates in
+`templates/`. Port 8085. Contract and rules: [SKILL.md](SKILL.md); API:
+[contracts/openapi/document.yaml](../../contracts/openapi/document.yaml); flow:
+[documents contract](../../contracts/documents/README.md).
+
+## Run, test (from `services/document-service`)
+
+```bash
+uv sync                                  # create .venv from uv.lock
+uv run python -m docscan.api             # HTTP API on :8085
+uv run python -m docscan.worker          # scanning worker (NATS)
+uv run pytest -q                         # tests (also: pnpm test:python from the repository root)
+uv run ruff check .                      # lint, includes PLR0913 and PLR1702
+uv run python ../../scripts/check-code-shape.py   # function length and nested defs vs baseline
+uv run --with import-linter lint-imports # layer contracts, see below
+uv run python -m docscan.golden          # accuracy report over a generated golden set
+```
+
+From the repository root: `pnpm lint:python` runs ruff and the code-shape check. Tesseract with Bulgarian
+data is needed for OCR tests; the host copy is in `services/document-service/tessdata` (pass
+`--tessdata-dir`), see CLAUDE.md.
+
+## Configuration
+
+Environment variables read in `src/docscan/api/config.py` (defaults are for local development):
+`PORT` (8085), `DOCUMENT_DB_URL`, `DOCUMENT_DB_SCHEMA`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
+`S3_BUCKET` (`documents`), `S3_REGION`, `S3_PREFIX`, `NATS_URL`, `DOCUMENT_STREAM`,
+`DOCUMENT_SUBJECT_PREFIX`, `IDENTITY_STREAM`, `USER_DELETED_SUBJECT`, `CONSUMER_PREFIX`,
+`IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `IDENTITY_AUDIENCE`, `LOG_LEVEL`. Limits (20 MB, 30 pages,
+retries, sweep intervals) are fields of `Settings`.
+
+## Quality gates
+
+- ruff `PLR0913` (max 5 arguments) and `PLR1702` (max 3 nested blocks, a preview rule enabled
+  explicitly) in `pyproject.toml`; files with existing violations are listed under
+  `per-file-ignores` and the list may only shrink.
+- `code-shape-baseline.txt`: existing functions over 120 lines and nested `def`s; the check fails only on
+  new ones. Refresh after fixing some: `python ../../scripts/check-code-shape.py --update-baseline`.
+- import-linter (`[tool.importlinter]` in `pyproject.toml`): layers `api > services > repositories` and
+  `pipeline` must not import `api`. `services/` and `repositories/` do not exist yet, so those layers are
+  optional; the contracts start to bite after W11 creates the packages (then add them to the forbidden
+  list too).

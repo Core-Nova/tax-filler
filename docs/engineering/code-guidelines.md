@@ -112,7 +112,7 @@ behind a flag. Flags are read through the shared flag client (`libs/flags`, `pac
 | Nesting ≤ 3 | detekt `NestedBlockDepth` 4 (reports 4 and deeper) | ESLint `max-depth` 3 | ruff `PLR1702` max 3 |
 | No nested functions | detekt custom rule `NoLocalFunction` | ESLint `no-restricted-syntax` for nested declarations | `scripts/check-code-shape.py` |
 | ≤ 5 parameters | detekt `LongParameterList` | ESLint `max-params` 5 | ruff `PLR0913` |
-| Layers | ArchUnit test per service (`libs/testing` `layeredArchitecture()`) | dependency-cruiser rules for the BFF | import-linter contracts |
+| Layers | ArchUnit test per service (`libs/testing` `assertLayeredArchitecture()`) | dependency-cruiser rules for the BFF | import-linter contracts |
 | Docs linked | `pnpm docs:check` | | |
 
 Existing code that breaks a rule is listed in a baseline file per module; the baseline may only

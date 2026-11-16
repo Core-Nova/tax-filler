@@ -1,0 +1,35 @@
+# Scripts
+
+Helper scripts, run from the repository root. Scripts named `vm-*.sh` run inside the Ubuntu WSL 2 VM:
+`wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/<name>.sh | bash"`.
+
+| Script | What it does |
+| --- | --- |
+| `check-code-shape.py` | Python code-shape check (functions over 120 lines, nested defs) against `services/document-service/code-shape-baseline.txt`; `pnpm lint:python` runs it |
+| `check-docs.mjs` | `pnpm docs:check`: every README and SKILL is linked from `docs/README.md`, no broken relative links |
+| `check-docs.test.mjs` | Node tests for `check-docs.mjs` |
+| `check-secrets.mjs` | `pnpm check:secrets`: refuses staged changes that look like real secrets |
+| `check-secrets.test.mjs` | Node tests for `check-secrets.mjs` |
+| `docker-build-all.sh` | Builds the five container images in the VM, optionally pushes to `localhost:5000` |
+| `docker-smoke.sh` | Runs the five images on alternate ports in the VM and checks their health |
+| `infra.mjs` | `pnpm infra:up/down/reset/status/test`: local infrastructure through Docker Engine in the VM |
+| `k8s-check.mjs` | `pnpm k8s:check`: runs `vm-k8s-check.sh`, then checks port 443 from Windows |
+| `k8s-down.mjs` | `pnpm k8s:down`: stops the apps in the cluster (`--data`, `--uninstall` for more) |
+| `k8s-up.mjs` | `pnpm k8s:up`: installs k3s, builds, deploys and checks everything end to end |
+| `run.mjs` | Launcher for non-Node toolchains: `gradle`, `python-test`, `python-lint`, `python-shape` |
+| `smoke-bff.mjs` | Live sign-in through the BFF against the real identity-service |
+| `smoke-cluster.mjs` | `pnpm k8s:smoke`: live sign-in over HTTPS against the k3s cluster |
+| `smoke-documents.mjs` | Live check of the documents chain: upload, scan, proposal, confirm |
+| `smoke-identity.mjs` | Live check of a running identity-service: register, read the mail, verify |
+| `vm-check.sh` | Checks the tools inside the VM |
+| `vm-gradle-wrapper.sh` | Generates the Gradle wrapper with a Gradle container |
+| `vm-k8s-apps-check.sh` | Verifies the applications in the cluster |
+| `vm-k8s-apps.sh` | Applies the local-vm overlay and waits for the app rollouts (`--restart` after a rebuild) |
+| `vm-k8s-check.sh` | Checks the k3s cluster inside the VM |
+| `vm-k8s-data.sh` | Applies the data stores and waits for the bucket Job |
+| `vm-k8s-diag.sh` | Prints the state, events and logs of pods that are not Ready |
+| `vm-k8s-install.sh` | Installs the single-node k3s foundation in the VM |
+| `vm-k8s-render-apps.sh` | Lists risky object kinds per app kustomization (what `k8s:down` deletes) |
+| `vm-k8s-uninstall.sh` | Removes k3s and the local registry container |
+
+Index of every document: [docs/README.md](../docs/README.md).

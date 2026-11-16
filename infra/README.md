@@ -1,0 +1,13 @@
+# Local infrastructure
+
+Configuration for the Docker Compose stack in `docker-compose.yml` (PostgreSQL, Redis, NATS, SeaweedFS,
+Mailpit), which runs in Docker Engine inside the Ubuntu WSL 2 VM. Never Docker Desktop.
+
+| Path | What it holds |
+| --- | --- |
+| `docker/client-nginx.conf` | nginx config of the `taxfiller/client` image |
+| `postgres/init/01-service-databases.sh` | Creates one database and one login role per service on first start |
+| `seaweedfs/s3.json` | S3 identities for the local object store |
+
+Start with `pnpm infra:up`, check with `pnpm infra:test`; addresses and development logins are in the
+[repository README](../README.md). Index of every document: [docs/README.md](../docs/README.md).
