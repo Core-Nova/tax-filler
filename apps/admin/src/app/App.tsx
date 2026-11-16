@@ -6,11 +6,13 @@ import { SessionProvider, useMe } from '../features/session/hooks/useSession';
 import { SECTIONS, type Section, canUse } from '../features/session/model/access';
 import { ComingSoonPage } from '../pages/ComingSoonPage';
 import { NoAccessPage } from '../pages/NoAccessPage';
+import { FlagsPage } from '../pages/FlagsPage';
 import { OverviewPage } from '../pages/OverviewPage';
 
 /** Built sections by id; a section without an entry here shows its "coming in phase" page. */
 const PAGES: Record<string, () => ReactElement> = {
   overview: () => <OverviewPage />,
+  flags: () => <FlagsPage />,
 };
 
 function SectionPage({ section }: { section: Section }) {

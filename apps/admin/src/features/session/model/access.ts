@@ -25,7 +25,6 @@ export const SECTIONS: readonly Section[] = [
     path: '/flags',
     label: 'Feature flags',
     roles: ['ADMIN'],
-    comingIn: 'X14',
     summary: 'Switch features on or off, set a rollout percentage, allow lists and roles.',
   },
   {
