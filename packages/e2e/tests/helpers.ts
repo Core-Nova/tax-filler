@@ -1,0 +1,78 @@
+import { expect } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { BFF } from './fixtures';
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The question heading (there is one level-1 heading per question screen). */
+export const heading = (page: Page): Locator => page.getByRole('heading', { level: 1 });
+
+/** The answer option whose accessible name is "<label>, <n> от <total>". */
+export function option(page: Page, label: string, role: 'button' | 'checkbox'): Locator {
+  return page.getByRole(role, { name: new RegExp(`^${escapeRegExp(label)}, \\d+ от \\d+$`) });
+}
+
+/** Opens the questionnaire from Home. */
+export async function startInterview(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^(Започни|Продължи)$/ }).click();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+}
+
+/** Taps a single-choice answer and waits until the question changed. */
+export async function pick(page: Page, label: string): Promise<void> {
+  const before = await heading(page).innerText();
+  await option(page, label, 'button').click();
+  await expect(heading(page)).not.toHaveText(before);
+}
+
+/** Ticks a multi-choice answer (does not continue). */
+export async function tick(page: Page, label: string): Promise<void> {
+  await option(page, label, 'checkbox').click();
+}
+
+export async function proceed(page: Page): Promise<void> {
+  const before = await heading(page).innerText();
+  await page.getByRole('button', { name: 'Продължи' }).click();
+  await expect(heading(page)).not.toHaveText(before);
+}
+
+/** Types into the single input of a MONEY/NUMBER question and continues. */
+export async function typeAnswer(page: Page, text: string): Promise<void> {
+  await page.getByRole('textbox').first().fill(text);
+  await proceed(page);
+}
+
+/** Reads a BFF endpoint from inside the page, so the session cookie is used like in the app. */
+export async function bff<T>(page: Page, path: string): Promise<T> {
+  return page.evaluate(
+    async ({ base, path }) => {
+      const res = await fetch(`${base}${path}`, { credentials: 'include' });
+      if (!res.ok) throw new Error(`${path} -> ${res.status}`);
+      return res.json();
+    },
+    { base: BFF, path },
+  ) as Promise<T>;
+}
+
+export interface Interview {
+  case: { id: string };
+  step: {
+    done: boolean;
+    previous: string | null;
+    question: { key: string } | null;
+    progress: { answered: number; total: number };
+  };
+  currentValue: unknown;
+  answers: Record<string, unknown>;
+}
+
+/** The interview of the user's only case. */
+export async function interview(page: Page): Promise<Interview> {
+  const cases = await bff<
+    { id: string }[] | { items?: { id: string }[]; cases?: { id: string }[] }
+  >(page, '/api/v1/cases');
+  const list = Array.isArray(cases) ? cases : (cases.items ?? cases.cases ?? []);
+  expect(list.length).toBeGreaterThan(0);
+  return bff<Interview>(page, `/api/v1/cases/${list[0]!.id}/interview`);
+}

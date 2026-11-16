@@ -1,0 +1,33 @@
+import { expect, test } from '@playwright/test';
+import { PASSWORD, randomEmail, signIn, tokenFromMail } from './fixtures';
+
+test('sign up, confirm by mail, sign in, sign out', async ({ page, context }) => {
+  const email = randomEmail();
+
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Създай профил' }).click();
+  await page.getByRole('textbox', { name: 'Имейл' }).fill(email);
+  await page.getByRole('textbox', { name: 'Парола' }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Създай профил' }).click();
+  await expect(page.getByRole('heading', { name: 'Провери имейла си' })).toBeVisible();
+
+  const token = await tokenFromMail(email);
+  await page.goto(`/verify-email?token=${token}`);
+  await expect(page.getByRole('heading', { name: 'Имейлът е потвърден' })).toBeVisible();
+
+  // the app's sign-in button hands over to the identity form; signIn drives the same path
+  await signIn(page, email);
+
+  await expect(page.getByText('Данъчно задължено лице')).toBeVisible();
+
+  const cookies = await context.cookies();
+  const session = cookies.find((c) => c.name.includes('tf_session'));
+  expect(session).toBeDefined();
+  expect(session!.httpOnly).toBe(true);
+  const visible = await page.evaluate(() => document.cookie);
+  expect(visible).not.toContain(session!.value);
+  expect(visible).not.toContain('tf_session');
+
+  await page.getByRole('link', { name: 'Изход' }).click();
+  await expect(page.getByRole('button', { name: 'Вход' })).toBeVisible();
+});

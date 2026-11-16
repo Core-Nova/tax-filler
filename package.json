@@ -20,6 +20,7 @@
     "test:kotlin": "node scripts/run.mjs gradle test",
     "test:python": "node scripts/run.mjs python-test",
     "test": "pnpm test:ts && pnpm test:kotlin && pnpm test:python",
+    "e2e": "pnpm --filter @taxfiller/e2e test",
     "check:secrets": "node scripts/check-secrets.mjs"
   },
   "devDependencies": {

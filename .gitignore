@@ -45,3 +45,7 @@ Thumbs.db
 expo-env.d.ts
 .metro-health-check*
 
+
+# e2e
+packages/e2e/playwright-report/
+packages/e2e/test-results/

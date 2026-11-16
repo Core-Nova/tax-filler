@@ -1,0 +1,53 @@
+import { expect, test } from './fixtures';
+import { heading, interview, option, pick, proceed, startInterview, tick } from './helpers';
+
+test('back after a reload, then change an early answer', async ({ page }) => {
+  await startInterview(page);
+  await tick(page, 'На трудов договор');
+  await proceed(page);
+  await pick(page, 'Да'); // S2
+  await pick(page, 'Не'); // S3 (0 children)
+  await pick(page, '1'); // E1
+  const employedTotal = await page.getByRole('progressbar').getAttribute('aria-label');
+  expect(employedTotal).toMatch(/^Отговорени въпроси: 4 от \d+$/);
+
+  // Back is server-driven, so it survives a reload: the interview resumes at E2
+  await page.reload();
+  await expect(heading(page)).toContainText('изравняване на данъка');
+  await page.getByRole('link', { name: 'Назад' }).click();
+  await expect(heading(page)).toHaveText('При колко работодатели работи през 2026 г.?');
+  await expect(option(page, '1', 'button')).toHaveAttribute('aria-selected', 'true');
+  await expect(option(page, '2', 'button')).toHaveAttribute('aria-selected', 'false');
+
+  // all the way back to S1, which has no Back link
+  const back = page.getByRole('link', { name: 'Назад' });
+  for (let i = 0; i < 3; i += 1) {
+    await back.click();
+  }
+  await expect(heading(page)).toHaveText('Как изкарваше пари през 2026 г.?');
+  await expect(back).toHaveCount(0);
+  await expect(option(page, 'На трудов договор', 'checkbox')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+
+  // change S1 to rent only
+  await tick(page, 'На трудов договор');
+  await tick(page, 'Давах имот под наем');
+  await expect(option(page, 'На трудов договор', 'checkbox')).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  await proceed(page);
+
+  // the next unanswered question is the first of the rent block
+  await expect(heading(page)).toHaveText('Колко имота даваше под наем?');
+  const rentProgress = await page.getByRole('progressbar').getAttribute('aria-label');
+  expect(rentProgress).not.toBe(employedTotal);
+
+  const iv = await interview(page);
+  expect(iv.answers.S1).toEqual(['rent']);
+  expect(iv.answers).not.toHaveProperty('E1');
+  expect(iv.answers).toMatchObject({ S2: 'yes', S3: '0' });
+  expect(iv.step.question?.key).toBe('R1');
+});

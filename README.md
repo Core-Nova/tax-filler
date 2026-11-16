@@ -89,3 +89,55 @@ wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-fille
 
 The client's API address is a build argument: `EXPO_PUBLIC_BFF_URL` (default empty = same origin).
 `scripts/docker-smoke.sh` runs all five images on ports 18080-18090 and checks their health.
+
+## Kubernetes (k3s in the VM)
+
+A single-node k3s cluster runs inside the Ubuntu WSL 2 VM next to the Docker Compose
+infrastructure (which keeps its own ports; cluster data stores are ClusterIP only).
+
+| Part | Choice |
+| --- | --- |
+| k3s | `v1.34.13+k3s1`, Traefik disabled, systemd service, kubeconfig at `~/.kube/config` of user `dev` |
+| Registry | Docker container `taxfiller-registry` (`registry:2`) on `localhost:5000`; k3s pulls through `/etc/rancher/k3s/registries.yaml` |
+| Ingress | ingress-nginx `controller-v1.14.5`, Service type LoadBalancer (k3s ServiceLB on VM ports 80 and 443) |
+| Certificates | cert-manager `v1.20.5`; chain self-signed issuer, CA `taxfiller-local-ca`, issuer `taxfiller-ca`, certificate `taxfiller.localhost` (secret `taxfiller-tls`) |
+| Data (namespace `taxfiller-data`) | PostgreSQL 16, Redis 7, NATS 2.10 (JetStream), SeaweedFS 4.53 (S3, buckets `documents` and `returns`), Mailpit, all StatefulSets with local-path volumes and a default-deny NetworkPolicy that admits only namespace `taxfiller` |
+
+```bash
+wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-install.sh | bash"
+wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-data.sh | bash"
+node scripts/k8s-check.mjs
+```
+
+`vm-k8s-install.sh` and `vm-k8s-data.sh` are idempotent. `k8s-check.mjs` runs
+`vm-k8s-check.sh` in the VM and then checks that Windows `localhost:443` is forwarded.
+`vm-k8s-uninstall.sh` removes k3s and the registry container (Docker Compose is untouched).
+
+Manifests: `deploy/k8s/base` (namespaces, issuers, data stores; per-service app manifests are
+added later under `base/apps`, see its README) and `deploy/k8s/overlays/local-vm` (the overlay
+that is applied). Development secrets come from `deploy/k8s/overlays/local-vm/secrets.env`
+(git-ignored, created from `secrets.env.example` on first run) through a Kustomize `secretGenerator`.
+
+Notes:
+
+- Ports 80 and 443 are held by a small systemd service (`taxfiller-port-holder`) because ServiceLB
+  only adds iptables rules and WSL forwards a port to Windows only when something listens on it.
+- The CA certificate is exported to `deploy/k8s/local-ca.crt` (public part, git-ignored). Trusting
+  it is a manual step: import it into the Windows "Trusted Root Certification Authorities" store
+  if you want browsers to accept `https://taxfiller.localhost`. Nothing is installed automatically.
+- Push images with `docker push localhost:5000/<name>:<tag>` inside the VM and reference them as
+  `localhost:5000/<name>:<tag>` in manifests.
+
+## End-to-end tests
+
+Playwright journeys (sign-up and sign-in, employee, freelancer, back-and-change, validation) run
+in a real Chromium against the **already running** local stack: web app on :8082, BFF :8080,
+identity-service :8081, Mailpit :8025, plus tax-engine and filing-service. Each test registers a
+fresh user, so tests are independent and need no clean-up.
+
+```
+pnpm --filter @taxfiller/e2e exec playwright install chromium   # once
+pnpm e2e                                                        # mobile and desktop projects
+```
+
+The HTML report lands in `packages/e2e/playwright-report/` (git-ignored).
