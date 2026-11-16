@@ -72,7 +72,9 @@ async function browse(url, init = {}) {
     const name = pair.slice(0, i).trim();
     const value = pair.slice(i + 1).trim();
     if (name.startsWith('__Host-') && !/;\s*secure/i.test(sc)) {
-      console.log(`FAIL  cookie ${name} uses the __Host- prefix without Secure; a browser drops it`);
+      console.log(
+        `FAIL  cookie ${name} uses the __Host- prefix without Secure; a browser drops it`,
+      );
       process.exitCode = 1;
       continue;
     }
@@ -180,18 +182,23 @@ try {
   // 5. create a case and answer S1 through the API
   const noCsrfCase = await browse(`${base}/api/v1/cases`, json({ taxYear: 2026 }));
   step('creating a case without the CSRF token is refused', noCsrfCase.status === 403);
-  const created = await browse(
-    `${base}/api/v1/cases`,
-    json({ taxYear: 2026 }, 'POST', csrfHeader),
-  );
+  const created = await browse(`${base}/api/v1/cases`, json({ taxYear: 2026 }, 'POST', csrfHeader));
   const kase = await created.json();
-  step('case created (BFF -> filing-service)', [200, 201].includes(created.status), `status=${created.status}`);
+  step(
+    'case created (BFF -> filing-service)',
+    [200, 201].includes(created.status),
+    `status=${created.status}`,
+  );
   const caseId = kase.id ?? kase.caseId;
   step('case has an id', typeof caseId === 'string', caseId);
 
   const first = await browse(`${base}/api/v1/cases/${caseId}/interview`);
   const interview = await first.text();
-  step('interview starts (filing-service -> tax-engine)', first.status === 200, interview.slice(0, 70));
+  step(
+    'interview starts (filing-service -> tax-engine)',
+    first.status === 200,
+    interview.slice(0, 70),
+  );
   const answered = await browse(
     `${base}/api/v1/cases/${caseId}/answers/S1`,
     json({ value: ['employed'] }, 'PUT', csrfHeader),
