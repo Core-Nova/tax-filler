@@ -16,6 +16,7 @@ include(
     "tools:detekt-rules",
     "services:identity-service",
     "services:notification-service",
+    "services:admin-service",
     "services:tax-engine",
     "services:filing-service",
 )

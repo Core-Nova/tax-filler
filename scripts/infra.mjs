@@ -54,9 +54,9 @@ function test() {
         '-U',
         'postgres',
         '-tAc',
-        "select count(*) from pg_database where datname in ('identity','filing','document','submission','audit','notification')",
+        "select count(*) from pg_database where datname in ('identity','filing','document','submission','audit','notification','admin')",
       ],
-      (o) => o.trim() === '6',
+      (o) => o.trim() === '7',
     ],
     [
       'postgres: service role cannot open another database',

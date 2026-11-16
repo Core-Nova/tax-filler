@@ -5,7 +5,7 @@ set -eu
 
 PASS="${SERVICE_DB_PASSWORD:-dev-service}"
 
-for svc in identity filing document submission audit notification; do
+for svc in identity filing document submission audit notification admin; do
   psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<SQL
 CREATE ROLE ${svc}_svc LOGIN PASSWORD '${PASS}';
 CREATE DATABASE ${svc} OWNER ${svc}_svc;

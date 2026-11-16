@@ -45,6 +45,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [submission-service](../services/submission-service/README.md) · [SKILL](../services/submission-service/SKILL.md)
 - [billing-service](../services/billing-service/README.md) · [SKILL](../services/billing-service/SKILL.md)
 - [audit-service](../services/audit-service/README.md) · [SKILL](../services/audit-service/SKILL.md)
+- [admin-service](../services/admin-service/README.md) · [SKILL](../services/admin-service/SKILL.md)
 
 ## Libraries and packages
 

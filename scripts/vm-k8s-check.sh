@@ -19,7 +19,7 @@ NOT_READY="$(kubectl get pods -A --no-headers | grep -vE 'Completed' | awk '{spl
 echo "== postgres databases"
 DBS="$(kubectl -n taxfiller-data exec postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -tAc "select datname from pg_database order by 1"' 2>&1)"
 MISSING=""
-for d in identity filing document submission audit notification; do echo "$DBS" | grep -qx "$d" || MISSING="$MISSING $d"; done
+for d in identity filing document submission audit notification admin; do echo "$DBS" | grep -qx "$d" || MISSING="$MISSING $d"; done
 [ -z "$MISSING" ] && ok "six service databases present" || bad "missing databases:$MISSING"
 
 echo "== network policy"

@@ -14,6 +14,7 @@ only (enforced by `verifyModuleBoundaries`). Each builds, tests and ships alone.
 | [submission-service](submission-service/README.md) | Kotlin, Spring Boot | Not built yet | [SKILL](submission-service/SKILL.md) |
 | [billing-service](billing-service/README.md) | Kotlin, Spring Boot | Not built yet | [SKILL](billing-service/SKILL.md) |
 | [audit-service](audit-service/README.md) | Kotlin, Spring Boot | Not built yet | [SKILL](audit-service/SKILL.md) |
+| [admin-service](admin-service/README.md) | Kotlin, Spring Boot | Built, port 8087 | [SKILL](admin-service/SKILL.md) |
 
 Kotlin services: `.\gradlew.bat :services:<name>:build` (compile, ktlint, detekt, tests).
 Layering and function-shape rules: [code guidelines](../docs/engineering/code-guidelines.md).

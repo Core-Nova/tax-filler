@@ -2,7 +2,7 @@
 
 `registry.yaml` is the one list of feature flags: key, description, owner, type, code default,
 whether the browser and apps may see it (`client`) and the date it must be removed by (`removeBy`).
-Values are changed at run time in admin-service (`services/admin-service`), never by
+Values are changed at run time in [admin-service](../services/admin-service/README.md), never by
 editing the registry; the registry only says which flags exist and what they default to.
 
 How flags reach code: admin-service holds overrides and targeting per environment and serves a
