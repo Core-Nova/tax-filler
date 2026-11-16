@@ -67,3 +67,25 @@ infra/             Configuration for local infrastructure
 scripts/           Helper scripts
 skills/            Tax-law and design skills
 ```
+
+## Container images
+
+Each deployable builds into its own image; the build context is always the repository root,
+so shared code (`libs/`, `buildSrc/`) is copied into the build stage of each service.
+
+| Image | Dockerfile | Port |
+| --- | --- | --- |
+| `taxfiller/identity-service:dev` | `services/identity-service/Dockerfile` | 8081 |
+| `taxfiller/tax-engine:dev` | `services/tax-engine/Dockerfile` | 8083 |
+| `taxfiller/filing-service:dev` | `services/filing-service/Dockerfile` | 8084 |
+| `taxfiller/bff:dev` | `apps/bff/Dockerfile` | 8080 |
+| `taxfiller/client:dev` | `apps/client/Dockerfile` (nginx config: `infra/docker/client-nginx.conf`) | 8080 |
+
+Build inside the VM (all, or the named ones; `--push` also pushes to `localhost:5000` if a registry answers):
+
+```bash
+wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/docker-build-all.sh | bash -s -- [--push] [name ...]"
+```
+
+The client's API address is a build argument: `EXPO_PUBLIC_BFF_URL` (default empty = same origin).
+`scripts/docker-smoke.sh` runs all five images on ports 18080-18090 and checks their health.
