@@ -1,0 +1,19 @@
+{
+  "doc_type": "smetka_izplateni_sumi",
+  "fields": {
+    "contributions_withheld": "96.49",
+    "expense_percent": "0.00",
+    "gross_amount": "700.19",
+    "net_amount": "543.33",
+    "payer_eik": "896146254",
+    "payer_name": "Тестов Консулт ООД",
+    "payment_date": "2025-05-22",
+    "payout_iban": "BG18TEST40951071224403",
+    "recipient_egn": "6510017442",
+    "recipient_name": "Стефан Тестов Условен",
+    "self_insured": false,
+    "tax_withheld": "60.37",
+    "taxable_income": "700.19"
+  },
+  "layout": "standard"
+}

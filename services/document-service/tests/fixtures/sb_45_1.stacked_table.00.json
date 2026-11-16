@@ -1,0 +1,16 @@
+{
+  "doc_type": "sb_45_1",
+  "fields": {
+    "annual_tax_base": "46688.18",
+    "contributions_withheld": "7461.88",
+    "employee_egn": "8207205350",
+    "employee_name": "Мария Образцова Измислна",
+    "employer_eik": "518059048",
+    "employer_name": "Условна Индустрия ЕООД",
+    "reconciliation_done": true,
+    "tax_withheld": "4668.82",
+    "tax_year": "2022",
+    "taxable_income": "54150.06"
+  },
+  "layout": "stacked_table"
+}

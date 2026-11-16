@@ -1,0 +1,138 @@
+import json
+import random
+
+import cv2
+import numpy as np
+import pytest
+
+from docscan import identifiers as ids
+from docscan import samples
+from docscan.samples import (
+    LAYOUTS,
+    VARIANTS,
+    fmt_money,
+    generate_set,
+    make_document,
+    make_egn,
+    make_eik,
+    make_iban,
+    make_variant,
+    render_image,
+)
+
+
+def test_synthetic_identifiers_are_valid_for_many_seeds():
+    rng = random.Random(0)
+    for _ in range(300):
+        assert ids.is_valid_egn(make_egn(rng))
+        assert ids.is_valid_eik(make_eik(rng))
+        assert ids.is_bulgarian_iban(make_iban(rng))
+
+
+def test_egn_sex_digit_and_century():
+    from datetime import date
+
+    rng = random.Random(1)
+    male = make_egn(rng, date(1985, 6, 15), female=False)
+    female = make_egn(rng, date(2003, 6, 15), female=True)
+    assert int(male[8]) % 2 == 0 and int(female[8]) % 2 == 1
+    assert ids.egn_birth_date(female) == date(2003, 6, 15)
+
+
+def test_iban_uses_the_reserved_test_bank_code():
+    assert make_iban(random.Random(2))[4:8] == "TEST"
+
+
+def test_fmt_money_bulgarian_style():
+    from decimal import Decimal
+
+    assert fmt_money(Decimal("12345.6")) == "12 345,60"
+    assert fmt_money(Decimal("0")) == "0,00"
+
+
+@pytest.mark.parametrize(("doc_type", "layout"), LAYOUTS)
+def test_documents_are_seeded_and_expected_values_are_consistent(doc_type, layout):
+    a = make_document(doc_type, layout, 5, 0)
+    b = make_document(doc_type, layout, 5, 0)
+    c = make_document(doc_type, layout, 5, 1)
+    assert a.pdf == b.pdf and a.expected == b.expected  # byte-identical
+    assert a.expected != c.expected
+    assert a.pdf.startswith(b"%PDF-")
+    e = a.expected
+    for key, value in e.items():
+        if key.endswith("_egn"):
+            assert ids.is_valid_egn(value)
+        if key.endswith("_eik"):
+            assert ids.is_valid_eik(value)
+        if key == "payout_iban":
+            assert ids.is_bulgarian_iban(value)
+
+
+def test_arithmetic_in_expected_values_holds():
+    from decimal import Decimal as D
+
+    e = make_document("sb_45_1", "label_value", 9, 0).expected
+    assert D(e["annual_tax_base"]) == D(e["taxable_income"]) - D(e["contributions_withheld"])
+    e = make_document("sb_45_4", "standard", 9, 0).expected
+    assert D(e["gross_total"]) == sum(D(e[f"amount_q{i}"]) for i in range(1, 5))
+    e = make_document("smetka_izplateni_sumi", "standard", 9, 0).expected
+    assert D(e["net_amount"]) == D(e["gross_amount"]) - D(e["contributions_withheld"]) - D(
+        e["tax_withheld"]
+    )
+
+
+def test_names_are_obviously_fake():
+    e = make_document("sb_45_1", "label_value", 3, 0).expected
+    assert any(m in e["employee_name"] for m in ("Тестов", "Примеров", "Образцов", "Пробен"))
+
+
+def test_variants_decode_and_differ_from_the_clean_render():
+    base = render_image(make_document("sb_45_4", "standard", 1, 0).pdf)
+    _, ext = make_variant(base, "clean", "k")
+    assert ext == "png"
+    decoded = {}
+    for v in VARIANTS:
+        data, _ = make_variant(base, v, "k")
+        img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED)
+        assert img is not None
+        decoded[v] = img
+    assert decoded["clean"].shape == base.shape
+    assert decoded["perspective"].shape[:2] != base.shape
+    assert decoded["rot_m5_photo"].shape[:2] != base.shape
+    assert not np.array_equal(decoded["blur"], base)
+    # deterministic
+    assert make_variant(base, "noisy_jpeg", "k") == make_variant(base, "noisy_jpeg", "k")
+    assert make_variant(base, "noisy_jpeg", "k") != make_variant(base, "noisy_jpeg", "other")
+    with pytest.raises(ValueError, match="unknown variant"):
+        make_variant(base, "nope", "k")
+
+
+def test_generate_set_writes_manifest_pdfs_images_and_expected_json(tmp_path):
+    manifest = generate_set(tmp_path, count=1, seed=2, variants=("clean", "blur"), unknown_count=1)
+    on_disk = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert on_disk == manifest
+    kinds = {(m["doc_type"], m["kind"], m["variant"]) for m in manifest}
+    assert ("sb_45_1", "pdf", "clean") in kinds and (
+        "smetka_izplateni_sumi",
+        "image",
+        "blur",
+    ) in kinds
+    assert any(m["doc_type"] == "unknown" for m in manifest)
+    for m in manifest:
+        assert (tmp_path / m["file"]).stat().st_size > 1000
+        meta = json.loads((tmp_path / m["expected"]).read_text(encoding="utf-8"))
+        assert meta["doc_type"] == m["doc_type"]
+        if m["doc_type"] != "unknown":
+            assert meta["fields"]
+
+
+def test_cli(tmp_path, capsys):
+    assert samples.main(["--out", str(tmp_path), "--count", "1", "--no-images"]) == 0
+    assert "manifest.json" in capsys.readouterr().out
+    assert len(list(tmp_path.glob("*.pdf"))) == len(LAYOUTS) + 4
+    assert not list(tmp_path.glob("*.png"))
+
+
+def test_font_lookup_can_be_overridden(monkeypatch):
+    monkeypatch.setenv("DOCSCAN_FONT", "/x/font.ttf")
+    assert samples.find_fonts() == ("/x/font.ttf", "/x/font.ttf")

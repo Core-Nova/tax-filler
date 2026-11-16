@@ -1,0 +1,16 @@
+{
+  "doc_type": "sb_45_1",
+  "fields": {
+    "annual_tax_base": "64877.64",
+    "contributions_withheld": "10368.98",
+    "employee_egn": "6703229872",
+    "employee_name": "Елена Пробена Условна",
+    "employer_eik": "748444819",
+    "employer_name": "Тестов Консулт ЕООД",
+    "reconciliation_done": false,
+    "tax_withheld": "6487.76",
+    "tax_year": "2025",
+    "taxable_income": "75246.62"
+  },
+  "layout": "label_value"
+}

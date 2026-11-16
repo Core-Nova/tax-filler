@@ -1,0 +1,91 @@
+"""Template arithmetic checks over extracted fields."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from .expr import ExprError
+from .extract import FieldResult
+from .templates import Template
+
+F_CHECK_FAILED = 0.6
+
+
+@dataclass(frozen=True)
+class CheckOutcome:
+    name: str
+    status: str  # passed | failed | skipped
+    fields: tuple[str, ...]
+    on_fail: str
+    corroborating: bool  # an equality check: a pass independently confirms the fields
+    left: str | None = None
+    right: str | None = None
+    message: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "status": self.status,
+            "fields": list(self.fields),
+            "on_fail": self.on_fail,
+            "left": self.left,
+            "right": self.right,
+            "message": self.message,
+        }
+
+
+def run_checks(template: Template, fields: dict[str, FieldResult]) -> list[CheckOutcome]:
+    """Evaluate every check; flag involved fields (confidence x0.6, a failed entry in checks[])."""
+    outcomes: list[CheckOutcome] = []
+    for chk in template.checks:
+        names = chk.expr.names
+        corroborating = chk.expr.op == "=="
+        values: dict[str, Decimal] = {}
+        for n in names:
+            f = fields.get(n)
+            try:
+                if f is None or not isinstance(f.value, str):
+                    raise InvalidOperation
+                values[n] = Decimal(f.value)
+            except InvalidOperation:
+                break
+        if len(values) != len(names):
+            outcomes.append(
+                CheckOutcome(
+                    chk.name, "skipped", names, chk.on_fail, corroborating,
+                    message="a field used by this check has no value",
+                )
+            )  # fmt: skip
+            continue
+        try:
+            left, right = chk.expr.sides(values)
+            ok = chk.expr.evaluate(values, chk.tolerance)
+        except ExprError as exc:
+            outcomes.append(
+                CheckOutcome(
+                    chk.name, "skipped", names, chk.on_fail, corroborating, message=str(exc)
+                )
+            )
+            continue
+        status = "passed" if ok else "failed"
+        outcomes.append(
+            CheckOutcome(
+                chk.name, status, names, chk.on_fail, corroborating, f"{left:f}", f"{right:f}",
+            )
+        )  # fmt: skip
+        for n in names:
+            f = fields[n]
+            f.checks.append({"name": chk.name, "status": status})
+            if not ok:
+                f.confidence = round(f.confidence * F_CHECK_FAILED, 4)
+    return outcomes
+
+
+def corroborated_fields(outcomes: list[CheckOutcome]) -> set[str]:
+    out: set[str] = set()
+    for o in outcomes:
+        if o.status == "passed" and o.corroborating:
+            out.update(o.fields)
+    return out

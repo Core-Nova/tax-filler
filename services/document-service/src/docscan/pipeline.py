@@ -1,0 +1,213 @@
+"""scan(file_bytes, filename) -> ScanResult: text layer or image path, then classify, extract,
+check. Deterministic: the same bytes and template set always give the same result."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from functools import lru_cache
+from typing import Any
+
+import cv2
+import numpy as np
+import pypdfium2 as pdfium
+
+from . import imaging, ocr, textlayer
+from .checks import CheckOutcome, corroborated_fields, run_checks
+from .classify import UNKNOWN, Classification, classify
+from .extract import ExtractResult, FieldResult, cap_unverified, extract
+from .templates import OcrHints, Template, load_templates
+from .words import PageWords, Word
+
+MAX_BYTES = 20 * 1024 * 1024
+MAX_PAGES = 30
+RENDER_DPI = 200
+LAYOUT_TRY_WINDOW = 0.25  # also try layouts of the same type scoring within this of the best
+
+
+class ScanError(ValueError):
+    """Unsupported or unsafe input (not a document the pipeline can read)."""
+
+
+@dataclass
+class ScanResult:
+    doc_type: str
+    layout: str | None
+    template_version: int | None
+    status: str  # ok | needs_review | rejected | unknown
+    source: str  # text_layer | ocr
+    page_count: int
+    classification: Classification
+    fields: dict[str, FieldResult] = field(default_factory=dict)
+    missing_required: list[str] = field(default_factory=list)
+    checks: list[CheckOutcome] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        cls = self.classification
+        return {
+            "doc_type": self.doc_type,
+            "layout": self.layout,
+            "template_version": self.template_version,
+            "status": self.status,
+            "source": self.source,
+            "page_count": self.page_count,
+            "classification": {
+                "score": cls.score,
+                "margin": cls.margin,
+                "top": [
+                    {"doc_type": s.doc_type, "layout": s.layout, "score": s.score}
+                    for s in cls.scores[:4]
+                ],
+            },
+            "fields": [f.to_dict() for f in self.fields.values()],
+            "missing_required": self.missing_required,
+            "checks": [c.to_dict() for c in self.checks],
+        }
+
+    def to_json(self) -> str:
+        return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, indent=2)
+
+
+@lru_cache(maxsize=1)
+def default_templates() -> tuple[Template, ...]:
+    return tuple(load_templates())
+
+
+def sniff(data: bytes) -> str:
+    if data[:5] == b"%PDF-":
+        return "pdf"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image"
+    raise ScanError("unsupported file type (expected PDF, JPEG or PNG)")
+
+
+def render_pdf_pages(pdf_bytes: bytes, dpi: int = RENDER_DPI) -> list[np.ndarray]:
+    pdf = pdfium.PdfDocument(pdf_bytes)
+    try:
+        out = []
+        for i in range(min(len(pdf), MAX_PAGES)):
+            pil = pdf[i].render(scale=dpi / 72).to_pil().convert("L")
+            out.append(np.asarray(pil))
+        return out
+    finally:
+        pdf.close()
+
+
+def _ocr_images(images: list[np.ndarray]) -> tuple[list[PageWords], list[np.ndarray]]:
+    pages: list[PageWords] = []
+    prepared: list[np.ndarray] = []
+    for i, img in enumerate(images):
+        prep = imaging.preprocess(img)
+        pages.append(ocr.ocr_page(prep, i))
+        prepared.append(prep)
+    return pages, prepared
+
+
+def _fix_orientation(
+    pages: list[PageWords], prepared: list[np.ndarray]
+) -> tuple[list[PageWords], list[np.ndarray], bool]:
+    """Tesseract OSD per page; turn pages that are sideways or upside down and re-read them.
+    Run only when the first pass could not identify the document (it costs an OSD call per page)."""
+    changed = False
+    for i, prep in enumerate(prepared):
+        turn = ocr.detect_rotation(prep)
+        if turn:
+            rotated = np.ascontiguousarray(np.rot90(prep, k=-(turn // 90)))
+            prepared[i], pages[i] = rotated, ocr.ocr_page(rotated, i)
+            changed = True
+    return pages, prepared, changed
+
+
+def _quality(res: ExtractResult, outcomes: list[CheckOutcome]) -> int:
+    return len(res.missing_required) * 2 + sum(1 for o in outcomes if o.status == "failed")
+
+
+def scan(
+    file_bytes: bytes,
+    filename: str = "",
+    templates: list[Template] | tuple[Template, ...] | None = None,
+) -> ScanResult:
+    if len(file_bytes) > MAX_BYTES:
+        raise ScanError("file larger than 20 MB")
+    kind = sniff(file_bytes)
+    tpls = list(templates if templates is not None else default_templates())
+
+    prepared: list[np.ndarray] = []
+    if kind == "pdf":
+        try:
+            if textlayer.page_count(file_bytes) > MAX_PAGES:
+                raise ScanError(f"more than {MAX_PAGES} pages")
+            pages = textlayer.extract_pages(file_bytes, MAX_PAGES)
+            if textlayer.has_usable_text_layer(pages):
+                source = "text_layer"
+            else:
+                pages, prepared = _ocr_images(render_pdf_pages(file_bytes))
+                source = "ocr"
+        except ScanError:
+            raise
+        except ocr.OcrError:
+            raise
+        except Exception as exc:  # corrupt or malicious PDFs surface many parser exceptions
+            raise ScanError(f"could not read PDF ({type(exc).__name__})") from exc
+    else:
+        arr = cv2.imdecode(np.frombuffer(file_bytes, np.uint8), cv2.IMREAD_COLOR)
+        if arr is None:
+            raise ScanError("could not decode image")
+        pages, prepared = _ocr_images([arr])
+        source = "ocr"
+
+    cls = classify(tpls, pages)
+    if cls.doc_type == UNKNOWN and source == "ocr":
+        pages, prepared, changed = _fix_orientation(pages, prepared)
+        if changed:
+            cls = classify(tpls, pages)
+    if cls.doc_type == UNKNOWN:
+        return ScanResult(UNKNOWN, None, None, "unknown", source, len(pages), cls)
+
+    by_key = {(t.doc_type, t.layout): t for t in tpls}
+    reread = _make_reread(prepared) if source == "ocr" else None
+    best = None
+    for cand in cls.candidates(cls.doc_type):
+        if best is not None and cand.score < cls.score - LAYOUT_TRY_WINDOW:
+            break
+        tpl = by_key[(cand.doc_type, cand.layout)]
+        res = extract(tpl, pages, reread=reread)
+        outcomes = run_checks(tpl, res.fields)
+        q = _quality(res, outcomes)
+        if best is None or q < best[0]:
+            best = (q, tpl, res, outcomes)
+        if q == 0:
+            break
+    assert best is not None
+    _, tpl, res, outcomes = best
+    cap_unverified(res.fields, corroborated_fields(outcomes), ocr_path=source == "ocr")
+
+    if any(o.status == "failed" and o.on_fail == "reject" for o in outcomes):
+        status = "rejected"
+    elif res.missing_required or any(o.status == "failed" for o in outcomes):
+        status = "needs_review"
+    else:
+        status = "ok"
+    return ScanResult(
+        doc_type=tpl.doc_type,
+        layout=tpl.layout,
+        template_version=tpl.version,
+        status=status,
+        source=source,
+        page_count=len(pages),
+        classification=cls,
+        fields=res.fields,
+        missing_required=res.missing_required,
+        checks=outcomes,
+    )
+
+
+def _make_reread(prepared: list[np.ndarray]):
+    def reread(page: int, bbox: tuple[float, float, float, float], hints: OcrHints) -> list[Word]:
+        if page >= len(prepared):
+            return []
+        return ocr.ocr_region(prepared[page], bbox, hints, page)
+
+    return reread

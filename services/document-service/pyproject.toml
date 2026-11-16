@@ -3,7 +3,15 @@ name = "docscan"
 version = "0.1.0"
 description = "Rule-based document scanning: OCR, form identification and field extraction. No LLM, no cloud OCR."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "numpy>=2.5.5",
+    "opencv-python-headless>=5.0.0.93",
+    "pdfplumber>=0.11.10",
+    "pillow>=13.0.0",
+    "pypdfium2>=5.15.2",
+    "pyyaml>=6.0.3",
+    "reportlab>=5.1.0",
+]
 
 [dependency-groups]
 dev = [
@@ -29,4 +37,10 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "PL", "RUF"]
-ignore = ["PLR2004", "RUF001", "RUF002", "RUF003"]
+ignore = [
+    "PLR2004", "RUF001", "RUF002", "RUF003",
+    "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917",  # parsers and drawing code branch a lot
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLC0415"]
