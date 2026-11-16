@@ -72,6 +72,20 @@ data class Block(
     val guide: Text? = null,
 )
 
+/** An end-of-interview screen, as data: shown when its `when` holds and no question is left. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class Outcome(
+    val key: String,
+    /** Evaluated against the effective answers; same condition language as questions. */
+    val `when`: JsonNode,
+    /** True: a return is needed and the text says why; false: no return is needed. */
+    val needsReturn: Boolean,
+    val title: Text,
+    val text: Text,
+    /** The rule is marked [verify]: the app adds "this is not legal advice". */
+    val verify: Boolean? = null,
+)
+
 // yesNo and yesNoUnsure are YAML anchors for shared option lists, not data
 @com.fasterxml.jackson.annotation.JsonIgnoreProperties("yesNo", "yesNoUnsure")
 data class RulePack(
@@ -80,6 +94,7 @@ data class RulePack(
     val currency: String,
     val blocks: List<Block>,
     val questions: List<Question>,
+    val outcomes: List<Outcome> = emptyList(),
 ) {
     private val byKey = questions.associateBy { it.key }
 
@@ -105,6 +120,12 @@ data class RulePack(
                 Conditions.referencedKeys(it).forEach { ref ->
                     require(ref in byKey) { "${q.key} depends on unknown question $ref" }
                 }
+            }
+        }
+        require(outcomes.map { it.key }.toSet().size == outcomes.size) { "duplicate outcome keys in rule pack $taxYear" }
+        outcomes.forEach { o ->
+            Conditions.referencedKeys(o.`when`).forEach { ref ->
+                require(ref in byKey) { "outcome ${o.key} depends on unknown question $ref" }
             }
         }
         // a question may only depend on questions that come before it

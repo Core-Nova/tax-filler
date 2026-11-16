@@ -57,7 +57,26 @@ class EngineApiTest {
                 jsonPath("$.question.text.en") { exists() }
                 jsonPath("$.question.options[5].exclusive") { value(true) }
                 jsonPath("$.done") { value(false) }
-                jsonPath("$.packVersion") { value("2026.0.3") }
+                jsonPath("$.packVersion") { value("2026.0.4") }
+            }
+    }
+
+    @Test
+    fun `next carries the outcome at the end of the none path`() {
+        mvc
+            .post("/v1/2026/interview/next") {
+                header("Authorization", bearer())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"answers":{"S1":["none"],"S2":"yes","S5":["pension"],"S6":"yes","S7":["none"]}}"""
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.done") { value(true) }
+                jsonPath("$.question") { value(null) }
+                jsonPath("$.outcome.key") { value("abroad_pension") }
+                jsonPath("$.outcome.needsReturn") { value(true) }
+                jsonPath("$.outcome.verify") { value(true) }
+                jsonPath("$.outcome.title.bg") { exists() }
+                jsonPath("$.outcome.text.en") { exists() }
             }
     }
 

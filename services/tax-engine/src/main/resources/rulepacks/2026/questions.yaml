@@ -1,7 +1,7 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: '2026.0.3'
+version: '2026.0.4'
 currency: EUR
 
 blocks:
@@ -555,6 +555,8 @@ questions:
   # ---- reliefs, asked of everyone ----------------------------------------------------------
   - key: S4
     block: reliefs
+    # reliefs are not offered on the none path: no taxable income, no tax to reduce
+    when: { not: { includes: [S1, none] } }
     type: SINGLE
     text:
       {
@@ -571,6 +573,7 @@ questions:
   # [verify] age limit 18 / 20 in secondary school
   - key: S3
     block: reliefs
+    when: { not: { includes: [S1, none] } }
     type: SINGLE
     text:
       {
@@ -616,6 +619,7 @@ questions:
 
   - key: L3
     block: reliefs
+    when: { not: { includes: [S1, none] } }
     type: SINGLE
     text:
       {
@@ -626,6 +630,7 @@ questions:
 
   - key: L4
     block: reliefs
+    when: { not: { includes: [S1, none] } }
     type: SINGLE
     text:
       {
@@ -636,6 +641,7 @@ questions:
 
   - key: L5
     block: reliefs
+    when: { not: { includes: [S1, none] } }
     type: SINGLE
     text:
       {
@@ -646,12 +652,14 @@ questions:
 
   - key: L6
     block: reliefs
+    when: { not: { includes: [S1, none] } }
     type: SINGLE
     text: { bg: 'Правил ли си дарения?', en: 'Did you make donations?' }
     options: *yesNo
 
   - key: L7
     block: reliefs
+    when: { not: { includes: [S1, none] } }
     type: SINGLE
     text:
       {
@@ -674,6 +682,7 @@ questions:
 
   - key: L8
     block: reliefs
+    when: { not: { includes: [S1, none] } }
     type: SINGLE
     text:
       {
@@ -689,6 +698,7 @@ questions:
 
   - key: L9
     block: reliefs
+    when: { not: { includes: [S1, none] } }
     type: SINGLE
     text:
       {
@@ -699,6 +709,7 @@ questions:
 
   - key: L10
     block: reliefs
+    when: { not: { includes: [S1, none] } }
     type: SINGLE
     text:
       {
@@ -706,3 +717,72 @@ questions:
         en: 'Did you pay to buy missing pension service years?',
       }
     options: *yesNo
+
+# Outcome screens (QX09): shown when no applicable question is left. A return-needed outcome wins,
+# then file order. No-return outcomes hold only if nothing else says a return may be needed.
+outcomes:
+  - key: loans_not_covered
+    when: { includes: [S7, large_loan] }
+    needsReturn: true
+    title: { bg: 'Заемите още не се поддържат', en: 'Loans are not covered yet' }
+    text:
+      {
+        bg: 'Декларирането на заеми още не се поддържа тук. Можеш да предадеш случая на счетоводител.',
+        en: 'Declaring loans is not supported here yet. You can pass the case to an accountant.',
+      }
+  - key: abroad_pension
+    when: { all: [{ includes: [S1, none] }, { includes: [S5, pension] }, { eq: [S6, 'yes'] }] }
+    needsReturn: true
+    verify: true
+    title: { bg: 'Пенсия от чужбина', en: 'Pension from abroad' }
+    text:
+      {
+        bg: 'Пенсия от чужбина се облага според спогодбата със съответната държава. Най-сигурно е да предадеш случая на счетоводител.',
+        en: 'A pension from abroad is taxed under the treaty with that country. The safest way is to pass the case to an accountant.',
+      }
+  - key: no_return_pension
+    when: { all: [{ includes: [S1, none] }, { includes: [S5, pension] }, { not: { eq: [S6, 'yes'] } }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
+    needsReturn: false
+    title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
+    text:
+      {
+        bg: 'Пенсията не се облага с данък. Ако получаваш само пенсия, не е нужно да подаваш декларация.',
+        en: 'A pension is not taxed. If you receive only a pension, you do not need to file a return.',
+      }
+  - key: no_return_student
+    when: { all: [{ includes: [S1, none] }, { includes: [S5, student] }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
+    needsReturn: false
+    title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
+    text:
+      {
+        bg: 'Стипендиите не се облагат с данък. Ако имаш и доход по договор, върни се и го отбележи.',
+        en: 'Scholarships are not taxed. If you also had income from a contract, go back and mark it.',
+      }
+  - key: no_return_maternity
+    when: { all: [{ includes: [S1, none] }, { includes: [S5, parental_leave] }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
+    needsReturn: false
+    title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
+    text:
+      {
+        bg: 'Обезщетенията за майчинство и за отглеждане на дете не се облагат с данък.',
+        en: 'Maternity and child-care benefits are not taxed.',
+      }
+  - key: no_return_unemployed
+    when: { all: [{ includes: [S1, none] }, { includes: [S5, unemployed] }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
+    needsReturn: false
+    verify: true
+    title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
+    text:
+      {
+        bg: 'Обезщетението за безработица не се облага с данък. Ако никой не те осигурява, здравните осигуровки са за твоя сметка. Това не е част от декларацията.',
+        en: 'Unemployment benefit is not taxed. If nobody insures you, health insurance is at your own expense. That is not part of the return.',
+      }
+  - key: no_return_dividends
+    when: { all: [{ includes: [S1, none] }, { includes: [S5, dividends_interest] }, { not: { eq: [S6, 'yes'] } }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
+    needsReturn: false
+    title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
+    text:
+      {
+        bg: 'Данъкът вече е удържан от фирмата или банката.',
+        en: 'The tax was already withheld by the company or the bank.',
+      }

@@ -159,6 +159,7 @@ Phone screens (design ids from "UI 4 · Mobile") and their routes:
 | M3 | Amount, text, percent, search-and-pick, field group | question | `interview/[key]` |
 | M4 | Repeater | question | `interview/[key]` with `?item=n` |
 | M5 | Section done | static | `interview/done` |
+| M5b | Outcome ("you do not need to file", "not covered yet") | static | `interview/done`, shown when `step.outcome` is set; title and text come from the server, Back goes to `previous`, Home; a "not legal advice" line when `verify` |
 | M6 | Reliefs found | static | `interview/reliefs-found` |
 | M7 | Documents | tile list | `documents/index` |
 | M8 | Capture sheet | bottom sheet | modal over `documents` |

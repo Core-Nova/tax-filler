@@ -78,6 +78,18 @@ class FakeEngine : EngineClient {
                 "progress" to mapOf("answered" to applicable.count { answers[it] != null }, "total" to applicable.size),
                 "obsolete" to obsolete,
                 "packVersion" to "test",
+                "outcome" to
+                    if (first == null) {
+                        mapOf(
+                            "key" to "o1",
+                            "needsReturn" to false,
+                            "title" to mapOf("bg" to "т", "en" to "t"),
+                            "text" to mapOf("bg" to "т", "en" to "t"),
+                            "verify" to true,
+                        )
+                    } else {
+                        null
+                    },
             ),
         )
     }
@@ -317,6 +329,10 @@ class FilingServiceTest {
         answer(auth, id, "Q2", "\"x\"").andExpect { jsonPath("$.step.question.key") { value("Q3") } }
         answer(auth, id, "Q3", "\"y\"").andExpect {
             jsonPath("$.step.done") { value(true) }
+            // the engine's outcome reaches the client unchanged
+            jsonPath("$.step.outcome.key") { value("o1") }
+            jsonPath("$.step.outcome.needsReturn") { value(false) }
+            jsonPath("$.step.outcome.verify") { value(true) }
             jsonPath("$.answers.Q1") { value("a") }
             jsonPath("$.answers.Q3") { value("y") }
         }

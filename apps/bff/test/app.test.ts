@@ -595,6 +595,27 @@ describe('BFF session and sign-in', () => {
       });
       expect(res.json().step).toEqual(step);
     });
+
+    it('passes the outcome of the step through unchanged', async () => {
+      const step = {
+        question: null,
+        done: true,
+        outcome: {
+          key: 'no_return_student',
+          needsReturn: false,
+          title: { bg: 'Т', en: 'T' },
+          text: { bg: 'Т', en: 'T' },
+          verify: true,
+        },
+      };
+      filing.next = { status: 200, body: { step } };
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/cases/${CASE}/interview`,
+        headers: { authorization: 'Bearer access-mobile' },
+      });
+      expect(res.json().step).toEqual(step);
+    });
   });
 
   it('unknown routes and malformed bodies return problem bodies', async () => {

@@ -31,6 +31,8 @@ data class InterviewStep(
     val schemaVersion: Int = QUESTION_SCHEMA_VERSION,
     /** True when [question] is the first applicable question of its block: the app shows the block's guide line. */
     val blockStart: Boolean = false,
+    /** The end-of-interview screen when no question is shown (the interview is complete) and a rule pack outcome holds; null otherwise. */
+    val outcome: Outcome? = null,
 )
 
 sealed interface Validation {
@@ -98,8 +100,15 @@ class Interview(
             blocks = blocks,
             obsolete = obsolete,
             packVersion = pack.version,
+            outcome = if (next == null) outcomeFor(effective) else null,
             blockStart = next != null && applicable.first { it.block == next.block }.key == next.key,
         )
+    }
+
+    /** A return-needed outcome wins over the others; ties go to file order. */
+    private fun outcomeFor(effective: Map<String, Any?>): Outcome? {
+        val holding = pack.outcomes.filter { Conditions.holds(it.`when`, effective) }
+        return holding.firstOrNull { it.needsReturn } ?: holding.firstOrNull()
     }
 
     private fun isReachable(

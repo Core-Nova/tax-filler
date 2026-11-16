@@ -56,6 +56,8 @@ export const messages = {
     'interview.doneBody': 'Отговори на всички въпроси. Можеш да се върнеш, когато поискаш.',
     'interview.updateTitle': 'Обнови приложението',
     'interview.updateBody': 'Въпросите са в по-нова версия, която това приложение още не познава.',
+    'interview.outcomeNotAdvice':
+      'Това не е правна консултация. Провери с НАП или със счетоводител.',
     'interview.selected': 'избрано',
     'interview.optionCount': 'от',
     'interview.secure': '🔒 Данните ви са криптирани',
@@ -202,6 +204,8 @@ export const messages = {
     'interview.doneBody': 'You answered all the questions. You can come back whenever you like.',
     'interview.updateTitle': 'Please update the app',
     'interview.updateBody': 'The questions are in a newer version that this app does not know yet.',
+    'interview.outcomeNotAdvice':
+      'This is not legal advice. Check with the tax authority (NRA) or an accountant.',
     'interview.selected': 'selected',
     'interview.optionCount': 'of',
     'interview.secure': '🔒 Your data is encrypted',

@@ -39,6 +39,17 @@ export interface Block {
   guide?: LocalText;
 }
 
+/** The end-of-interview screen the server chose (contract section "Outcome (QX09)"). */
+export interface Outcome {
+  key: string;
+  /** False: no return is needed; true: a return is needed and the text says why. */
+  needsReturn: boolean;
+  title: LocalText;
+  text: LocalText;
+  /** The rule is marked [verify]: the app adds the "not legal advice" line. */
+  verify?: boolean;
+}
+
 export interface Step {
   schemaVersion: number;
   question: Question | null;
@@ -51,6 +62,8 @@ export interface Step {
   blocks: Block[];
   obsolete?: string[];
   packVersion?: string;
+  /** Set only when no question is left and a rule pack outcome holds. */
+  outcome?: Outcome | null;
 }
 
 export interface CaseInfo {

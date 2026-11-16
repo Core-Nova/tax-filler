@@ -1,6 +1,7 @@
 package bg.taxfiller.engine
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
@@ -487,7 +488,7 @@ class InterviewTest {
             .options
             .first { it.value == "none" }
             .exclusive shouldBe true
-        pack.version shouldBe "2026.0.3"
+        pack.version shouldBe "2026.0.4"
     }
 
     @Test
@@ -501,8 +502,8 @@ class InterviewTest {
                 mapOf("S1" to listOf("none"), "S2" to "yes", "S3" to "no", "S5" to listOf("student"), "S7" to listOf("none")) +
                     noReliefs,
             )
-        none shouldContainExactly
-            listOf("S1", "S2", "S5", "S7", "S4", "S3", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
+        // reliefs are not offered on the none path
+        none shouldContainExactly listOf("S1", "S2", "S5", "S7")
     }
 
     @Test
@@ -513,6 +514,111 @@ class InterviewTest {
         walk(base + mapOf("S5" to listOf("dividends_interest"))) shouldContain "S6"
         walk(base + mapOf("S5" to listOf("pension", "student"))) shouldContain "S6"
         walk(base + mapOf("S5" to listOf("student", "unemployed", "parental_leave", "other"))) shouldNotContain "S6"
+    }
+
+    private fun nonePath(
+        s5: List<String>,
+        s6: String? = null,
+        s7: List<String> = listOf("none"),
+    ): InterviewStep {
+        val answers = mutableMapOf<String, Any?>("S1" to listOf("none"), "S2" to "yes", "S5" to s5, "S7" to s7)
+        s6?.let { answers["S6"] = it }
+        return interview.next(answers)
+    }
+
+    @Test
+    fun `no outcome while a question is left unanswered`() {
+        interview.next(mapOf("S1" to listOf("none"), "S2" to "yes", "S5" to listOf("student"))).outcome shouldBe null
+        interview.next(emptyMap()).outcome shouldBe null
+        // pension needs S6 first
+        nonePath(listOf("pension")).outcome shouldBe null
+    }
+
+    @Test
+    fun `an outcome is returned when the none path is complete`() {
+        val step = nonePath(listOf("student"))
+        step.done shouldBe true
+        step.question shouldBe null
+        step.outcome!!.key shouldBe "no_return_student"
+        step.outcome!!.needsReturn shouldBe false
+        step.outcome!!.verify shouldBe null
+        step.previous shouldBe "S7"
+    }
+
+    @Test
+    fun `the none path ends with an outcome for each situation`() {
+        nonePath(listOf("pension"), "no").outcome!!.key shouldBe "no_return_pension"
+        nonePath(listOf("pension"), "unsure").outcome!!.key shouldBe "no_return_pension"
+        nonePath(listOf("parental_leave")).outcome!!.key shouldBe "no_return_maternity"
+        nonePath(listOf("unemployed")).outcome!!.verify shouldBe true
+        nonePath(listOf("dividends_interest"), "no").outcome!!.key shouldBe "no_return_dividends"
+    }
+
+    @Test
+    fun `an outcome that needs a return wins over one that does not`() {
+        val abroad = nonePath(listOf("pension"), "yes").outcome!!
+        abroad.key shouldBe "abroad_pension"
+        abroad.needsReturn shouldBe true
+        abroad.verify shouldBe true
+        // pension from abroad and a student: the return-needed outcome wins although it comes later in file order
+        nonePath(listOf("student", "pension"), "yes").outcome!!.key shouldBe "abroad_pension"
+        nonePath(listOf("student"), s7 = listOf("large_loan")).outcome!!.key shouldBe "loans_not_covered"
+    }
+
+    @Test
+    fun `among outcomes that do not need a return the first in file order wins`() {
+        nonePath(listOf("unemployed", "student")).outcome!!.key shouldBe "no_return_student"
+        nonePath(listOf("dividends_interest", "pension"), "no").outcome!!.key shouldBe "no_return_pension"
+    }
+
+    @Test
+    fun `no outcome when none holds`() {
+        nonePath(listOf("other")).outcome shouldBe null
+        nonePath(listOf("other")).done shouldBe true
+        nonePath(listOf("student"), s7 = listOf("holdings_abroad")).outcome shouldBe null
+        nonePath(listOf("student", "other")).outcome shouldBe null
+    }
+
+    @Test
+    fun `revisiting an answered question shows the question, not the outcome`() {
+        val answers = mapOf("S1" to listOf("none"), "S2" to "yes", "S5" to listOf("student"), "S7" to listOf("none"))
+        val step = interview.next(answers, at = "S7")
+        step.question!!.key shouldBe "S7"
+        step.outcome shouldBe null
+    }
+
+    @Test
+    fun `employed users get no outcome`() {
+        val answers = mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs
+        interview.next(answers).outcome shouldBe null
+    }
+
+    @Test
+    fun `every outcome has both languages and a Bulgarian Cyrillic text`() {
+        pack.outcomes.isNotEmpty() shouldBe true
+        pack.outcomes.forEach { o ->
+            o.title.en.isNotBlank() shouldBe true
+            o.text.en.isNotBlank() shouldBe true
+            Regex("[А-Яа-я]").containsMatchIn(o.text.bg) shouldBe true
+            Regex("[А-Яа-я]").containsMatchIn(o.title.bg) shouldBe true
+        }
+    }
+
+    @Test
+    fun `an outcome that names an unknown question fails at load`() {
+        val bad = pack.outcomes.first().copy(`when` = json.readTree("""{"eq":["ZZ","x"]}"""))
+        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad)) }
+    }
+
+    @Test
+    fun `an outcome with an unknown operator fails at load`() {
+        val bad = pack.outcomes.first().copy(`when` = json.readTree("""{"bogus":["S1","x"]}"""))
+        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad)) }
+    }
+
+    @Test
+    fun `duplicate outcome keys fail at load`() {
+        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = pack.outcomes + pack.outcomes.first()) }
     }
 
     private fun noReliefsAnswer(q: Question): Any =

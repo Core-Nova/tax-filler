@@ -95,7 +95,7 @@ it sees `done: true` and shows its normal end of the interview.
 Rule pack shape: `outcomes: [{ key, when, needsReturn, title, text, verify? }]`, `when` in the same
 condition language as questions. tax-engine evaluates outcomes only when no applicable question is
 left unanswered; among the outcomes whose `when` holds, one with `needsReturn: true` wins, then the
-first in file order. `outcome` is `null` when none holds. The client shows the outcome screen (UI 4
+first in file order. `outcome` is `null` when none holds, and always `null` while a question is shown (also when `?at=` revisits one). The client shows the outcome screen (UI 4
 "Stop screens") with Back to `previous`, and Home; it never decides an outcome itself.
 
 ## Rules for the client

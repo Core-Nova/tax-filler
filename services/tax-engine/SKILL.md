@@ -12,7 +12,7 @@ tests). No database. Rule packs are versioned artifacts bundled in the image.
 
 Given a case's answers and items, for a tax year:
 
-- `interview/next` — which questions are still needed, in what order. Questions and blocks may carry an optional bilingual `guide` line; the step has `blockStart`; `at` is honoured only for answered or current questions.
+- `interview/next` — which questions are still needed, in what order. Questions and blocks may carry an optional bilingual `guide` line; the step has `blockStart`; `at` is honoured only for answered or current questions. The rule pack may list `outcomes` (QX09): end screens such as "you do not need to file". Evaluated only when no question is shown; a `needsReturn: true` outcome wins, then file order; `step.outcome` is null when none holds. Unknown keys in an outcome's `when` fail at load.
 - `appendices` — which appendices the return must contain.
 - `compute` — every form row, tax due or refundable, reliefs allowed vs claimed.
 - `validate` — errors (cannot file) and warnings (probably wrong).
