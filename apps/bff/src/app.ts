@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { type Config, sessionCookieName } from './config.js';
 import { type OidcClient, newPkce } from './oidc.js';
 import { type Session, type SessionStore, randomId } from './session.js';
+import { registerFlagRoutes } from './routes/flags.js';
+import type { ClientFlagService } from './services/flags.js';
 import type { DocumentClient, FilingClient, UpstreamResponse } from './upstream.js';
 
 declare module 'fastify' {
@@ -27,6 +29,8 @@ export interface Deps {
   oidc: OidcClient;
   filing: FilingClient;
   documents: DocumentClient;
+  /** Evaluates the client feature flags; when absent `/api/v1/flags` does not exist. */
+  flags?: ClientFlagService;
   now?: () => number;
   /** Limit for the filing-service lookup when listing documents (default 2000 ms). */
   proposalTimeoutMs?: number;
@@ -194,6 +198,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   });
 
   app.get('/api/v1/health', async () => ({ status: 'UP' }));
+  if (deps.flags) registerFlagRoutes(app, deps.flags);
 
   // ---- sign-in -----------------------------------------------------------------------------
 

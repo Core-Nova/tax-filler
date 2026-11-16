@@ -20,6 +20,14 @@ const Schema = z.object({
   APP_URL: z.string().url().default('http://localhost:8082'),
   FILING_URL: z.string().url().default('http://localhost:8084'),
   DOCUMENT_URL: z.string().url().default('http://localhost:8085'),
+  /** admin-service: the feature flag snapshot comes from here. */
+  ADMIN_URL: z.string().url().default('http://localhost:8087'),
+  /** Service token with the scope flags:read. Without it the BFF serves the registry defaults only. */
+  FLAGS_SERVICE_TOKEN: z.string().min(1).optional(),
+  FLAGS_ENVIRONMENT: z.string().default('dev'),
+  FLAGS_REFRESH_SECONDS: z.coerce.number().int().positive().default(30),
+  /** Path of flags/registry.yaml when it is not at its place in the repository. */
+  FLAGS_REGISTRY_PATH: z.string().optional(),
   REDIS_URL: z.string().default('redis://:dev-redis@localhost:6379'),
   AUDIENCE: z.string().default('taxfiller-api'),
   /** true behind TLS. false only for plain-http local development. */

@@ -32,6 +32,7 @@ for each downstream service, Redis for web sessions. Shares a workspace with
 Resource-ish, but shaped per screen. Version in the path (`/api/v1`).
 
 ```
+GET  /api/v1/flags                       → client feature flags evaluated for the caller (anonymous allowed)
 GET  /api/v1/home                        → cases, next step, alerts
 GET  /api/v1/cases/{id}/interview        → next question(s) + progress
 PUT  /api/v1/cases/{id}/answers/{key}

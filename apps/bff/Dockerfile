@@ -8,6 +8,7 @@ WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/bff/package.json apps/bff/package.json
 COPY apps/client/package.json apps/client/package.json
+COPY packages/flags/package.json packages/flags/package.json
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @taxfiller/bff...
 
@@ -21,6 +22,10 @@ COPY --chown=10001:10001 package.json ./
 COPY --chown=10001:10001 tsconfig.base.json ./
 COPY --chown=10001:10001 apps/bff/package.json apps/bff/tsconfig.json ./apps/bff/
 COPY --chown=10001:10001 apps/bff/src ./apps/bff/src
+# feature flags: the shared package (workspace link in node_modules) and the registry it reads by relative path
+COPY --chown=10001:10001 packages/flags/package.json packages/flags/tsconfig.json ./packages/flags/
+COPY --chown=10001:10001 packages/flags/src ./packages/flags/src
+COPY --chown=10001:10001 flags/registry.yaml ./flags/registry.yaml
 USER 10001:10001
 WORKDIR /app/apps/bff
 EXPOSE 8080

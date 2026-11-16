@@ -1,0 +1,23 @@
+{
+  "name": "@taxfiller/flags",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Feature flags for TypeScript services: the shared evaluator, registry reader, snapshot store and an OpenFeature server provider.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@openfeature/server-sdk": "^1.17.0",
+    "yaml": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}

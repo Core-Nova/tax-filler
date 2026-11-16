@@ -2,9 +2,10 @@
 
 Shared TypeScript code in the pnpm workspace (`packages/*`).
 
-| Package | Purpose |
-| --- | --- |
-| [e2e](e2e/README.md) | Playwright end-to-end tests against the local stack or the k3s cluster |
-| [test-data](test-data/README.md) | Synthetic Bulgarian identifiers with valid checksums for tests |
+| Package                          | Purpose                                                                                             |
+| -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [e2e](e2e/README.md)             | Playwright end-to-end tests against the local stack or the k3s cluster                              |
+| [flags](flags/README.md)         | Feature flags through OpenFeature: shared evaluator, registry, snapshot store, provider for the BFF |
+| [test-data](test-data/README.md) | Synthetic Bulgarian identifiers with valid checksums for tests                                      |
 
 Test all packages: `pnpm test:ts`. Index of every document: [docs/README.md](../docs/README.md).
