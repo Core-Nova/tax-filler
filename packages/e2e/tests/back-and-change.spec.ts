@@ -19,10 +19,11 @@ test('back after a reload, then change an early answer', async ({ page }) => {
   await expect(option(page, '2', 'button')).toHaveAttribute('aria-selected', 'false');
 
   // all the way back to S1, which has no Back link
+  // each question has its own address now, so wait for each screen before tapping again
   const back = page.getByRole('link', { name: 'Назад' });
-  for (let i = 0; i < 2; i += 1) {
-    await back.click();
-  }
+  await back.click();
+  await expect(heading(page)).toContainText('Живя ли в България');
+  await back.click();
   await expect(heading(page)).toHaveText('Как изкарваше пари през 2026 г.?');
   await expect(back).toHaveCount(0);
   await expect(option(page, 'На трудов договор', 'checkbox')).toHaveAttribute(
