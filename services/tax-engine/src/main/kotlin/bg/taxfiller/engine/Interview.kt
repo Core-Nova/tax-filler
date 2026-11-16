@@ -29,6 +29,8 @@ data class InterviewStep(
     val obsolete: List<String>,
     val packVersion: String,
     val schemaVersion: Int = QUESTION_SCHEMA_VERSION,
+    /** True when [question] is the first applicable question of its block: the app shows the block's guide line. */
+    val blockStart: Boolean = false,
 )
 
 sealed interface Validation {
@@ -96,6 +98,7 @@ class Interview(
             blocks = blocks,
             obsolete = obsolete,
             packVersion = pack.version,
+            blockStart = next != null && applicable.first { it.block == next.block }.key == next.key,
         )
     }
 

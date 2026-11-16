@@ -433,6 +433,14 @@ class InterviewTest {
     }
 
     @Test
+    fun `blockStart is true only on the first question of a block`() {
+        interview.next(emptyMap()).blockStart shouldBe true
+        interview.next(mapOf("S1" to listOf("rent"))).question?.key shouldBe "S2"
+        interview.next(mapOf("S1" to listOf("rent"))).blockStart shouldBe false
+        interview.next(rentOnly, at = "S1").blockStart shouldBe true
+    }
+
+    @Test
     fun `walking back with at equal to previous reaches the first question and stops`() {
         var step = interview.next(rentOnly)
         val seen = mutableListOf<String>()

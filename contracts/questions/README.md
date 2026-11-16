@@ -15,6 +15,7 @@ working because of the fallback rule below.
     "question": { /* Question, or null when done */ },
     "done": false,
     "previous": "S2",             // key of the question Back goes to; null on the first question
+    "blockStart": false,          // true on the first question of a block: show the block's guide line
     "progress": { "answered": 6, "total": 17 },
     "blocks": [ { "key": "situation", "title": { "bg": "…", "en": "…" }, "state": "done|current|todo", "guide": { "bg": "…", "en": "…" } /* guide optional */ } ],
     "obsolete": [],
