@@ -1,4 +1,5 @@
 import type { AdminFlagsClient } from '../clients/adminFlags.js';
+import type { AdminUsageClient, UsageRange } from '../clients/adminUsage.js';
 import type { IdentityAdminClient } from '../clients/identityAdmin.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { type AdminArea, mayUse } from './adminAccess.js';
@@ -16,6 +17,7 @@ export class AdminProxyService {
   constructor(
     private flags: AdminFlagsClient,
     private identity: IdentityAdminClient,
+    private usage: AdminUsageClient,
   ) {}
 
   listFlags(who: AdminPrincipal, environment: string | undefined) {
@@ -42,6 +44,16 @@ export class AdminProxyService {
   }
   setRoles(who: AdminPrincipal, userId: string, roles: string[]) {
     return this.guard(who, 'users.roles', () => this.identity.setRoles(who.token, userId, roles));
+  }
+
+  usageSummary(who: AdminPrincipal) {
+    return this.guard(who, 'usage', () => this.usage.summary(who.token));
+  }
+  usageDaily(who: AdminPrincipal, range: UsageRange) {
+    return this.guard(who, 'usage', () => this.usage.daily(who.token, range));
+  }
+  usageFunnel(who: AdminPrincipal, range: UsageRange) {
+    return this.guard(who, 'usage', () => this.usage.funnel(who.token, range));
   }
 
   private guard(who: AdminPrincipal, area: AdminArea, call: () => Promise<UpstreamResponse>) {

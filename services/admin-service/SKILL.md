@@ -15,6 +15,8 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
 - Keep a history of every change (who = token `act` else `sub`, when, old, new), written in the same
   transaction as the value.
 - Serve a snapshot to services; announce changes on `flags.changed` (stream `FLAGS`) after commit.
+- Keep daily usage counters from domain events (contract: `contracts/events/usage.md`) and serve them to
+  the admin panel (`/usage/summary|daily|funnel`).
 
 ## Rules
 
@@ -27,7 +29,25 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
 - Adding a flag is an entry in `flags/registry.yaml`, no code and no migration here.
 - Time comes from an injected `Clock`.
 
+## Usage counters
+
+- Durable pull consumers named `admin-service-usage-*` on `user.registered`, `user.verified` (IDENTITY),
+  `case.>` (FILING), `document.extracted`, `document.failed` (DOCUMENT), `notify.email.sent|failed` (NOTIFY);
+  missing streams are created at start. Constants come from `libs/messaging`, never literals.
+- `UsageEventMapper` turns a payload into counts and drops every id; `daily_counter` holds counts only.
+  The day is the calendar day of `occurredAt` in Europe/Sofia. `UsageRecorder` stores the event id in
+  `processed_event` and the increments in one transaction: the same event id counts once. Ids older than
+  8 days are deleted hourly.
+- document-service events carry no `eventId` or `occurredAt`: the id is derived from `Nats-Msg-Id`, the time is
+  the moment of receipt. `scans_read` needs every confidence at least 0.90, else `scans_needs_review`.
+- `/usage/**`: role ANALYST or ADMIN in person (SUPPORT and delegates 403), checked in `UsageRequestGate`
+  with the range (from, to required, at most 366 days, 400 problem codes `missing_from`, `missing_to`,
+  `invalid_date`, `invalid_range`, `range_too_long`, `invalid_tax_year`).
+- Never log or store a payload, user id, case id, email or field value in the usage path.
+
 ## Tests
 
 `FlagApiTest` (MockMvc against the dev PostgreSQL, test tokens from `libs/security` testFixtures),
 unit tests for the gate, the rule validator and the publisher, and the ArchUnit layer test.
+`UsageTest` covers the mapper, counting per metric (tax year, Sofia day boundary), idempotency, stored columns,
+cleanup, the usage API roles, shapes and date validation. The NATS consumers themselves are not tested against a broker.

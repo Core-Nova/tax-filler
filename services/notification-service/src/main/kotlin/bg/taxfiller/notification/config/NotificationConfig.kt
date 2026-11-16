@@ -1,7 +1,12 @@
 package bg.taxfiller.notification.config
 
+import bg.taxfiller.messaging.JetStreamCommandPublisher
+import bg.taxfiller.messaging.NotifyContract
+import bg.taxfiller.notification.client.DeliveryEventPublisher
 import bg.taxfiller.notification.client.EmailSender
 import bg.taxfiller.notification.client.LogOnlyEmailSender
+import bg.taxfiller.notification.client.NatsDeliveryEventPublisher
+import bg.taxfiller.notification.client.NoDeliveryEvents
 import bg.taxfiller.notification.client.RetryingEmailSender
 import bg.taxfiller.notification.client.Sleeper
 import bg.taxfiller.notification.client.SmtpEmailSender
@@ -83,7 +88,22 @@ class NotificationConfig {
         sender: EmailSender,
         messageLog: MessageLogRepository,
         clock: Clock,
-    ): EmailDispatchService = EmailDispatchService(composer, sender, messageLog, clock)
+        events: DeliveryEventPublisher,
+    ): EmailDispatchService = EmailDispatchService(composer, sender, messageLog, clock, events)
+
+    /** Connects on first use, so the service starts (and tests run) without NATS. */
+    @Bean(destroyMethod = "close")
+    fun deliveryEventsConnection(props: NotificationProperties): JetStreamCommandPublisher =
+        JetStreamCommandPublisher(props.nats.url, "notification-service-events", NotifyContract.streamSpec)
+
+    /** Delivery results for the usage counters. */
+    @Bean
+    fun deliveryEventPublisher(
+        props: NotificationProperties,
+        connection: JetStreamCommandPublisher,
+        json: ObjectMapper,
+        clock: Clock,
+    ): DeliveryEventPublisher = if (props.nats.enabled) NatsDeliveryEventPublisher(connection, json, clock) else NoDeliveryEvents()
 
     @Bean
     fun templatePreviewService(

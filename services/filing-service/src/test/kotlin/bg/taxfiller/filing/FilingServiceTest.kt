@@ -142,8 +142,50 @@ class FakeEngine : EngineClient {
     }
 }
 
+/** Captures the usage events instead of publishing them. */
+class CapturingCaseUsage : CaseUsageEvents {
+    data class Seen(
+        val subject: String,
+        val caseId: UUID,
+        val taxYear: Int,
+        val docType: String? = null,
+        val counts: FieldCounts? = null,
+    )
+
+    val seen = java.util.concurrent.CopyOnWriteArrayList<Seen>()
+
+    fun of(
+        subject: String,
+        caseId: UUID,
+    ) = seen.filter { it.subject == subject && it.caseId == caseId }
+
+    override fun created(case: TaxCase) {
+        seen += Seen("case.created", case.id, case.taxYear)
+    }
+
+    override fun answered(case: TaxCase) {
+        seen += Seen("case.answered", case.id, case.taxYear)
+    }
+
+    override fun documentsStarted(case: TaxCase) {
+        seen += Seen("case.documents_started", case.id, case.taxYear)
+    }
+
+    override fun proposalConfirmed(
+        case: TaxCase,
+        docType: String,
+        counts: FieldCounts,
+    ) {
+        seen += Seen("case.proposal_confirmed", case.id, case.taxYear, docType, counts)
+    }
+}
+
 @TestConfiguration
 class FilingTestBeans {
+    @Bean
+    @Primary
+    fun capturingUsage(): CapturingCaseUsage = CapturingCaseUsage()
+
     @Bean
     fun testTokens() = TestTokens()
 

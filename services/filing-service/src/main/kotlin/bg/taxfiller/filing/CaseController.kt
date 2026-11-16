@@ -50,6 +50,7 @@ class CaseController(
     private val cases: CaseRepository,
     private val engine: EngineClient,
     private val props: FilingProperties,
+    private val usage: CaseUsageEvents,
 ) {
     @PostMapping("/cases")
     fun create(
@@ -61,7 +62,8 @@ class CaseController(
         if (body.taxYear !in props.supportedYears) {
             throw ProblemException(HttpStatus.BAD_REQUEST, "tax_year_not_supported", "This tax year is not supported")
         }
-        val case = cases.findOrCreate(UUID.fromString(principal.subject), body.taxYear)
+        val (case, created) = cases.findOrCreateTracked(UUID.fromString(principal.subject), body.taxYear)
+        if (created) usage.created(case)
         return ResponseEntity.ok(case.toResponse())
     }
 
@@ -111,6 +113,7 @@ class CaseController(
         val expected = ifMatch?.trim('"')?.toIntOrNull()
         cases.saveAnswer(case.id, key, body.value!!, UUID.fromString(principal.auditActor), expected, null)
             ?: throw ConflictException("case_changed", "Someone else changed this return")
+        if (cases.claimFirst(case.id, UsageMarker.FIRST_ANSWER)) usage.answered(case)
 
         return step(cases.find(case.id)!!, token)
     }

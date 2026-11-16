@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import type { AdminFlagsClient } from '../src/clients/adminFlags.js';
+import type { AdminUsageClient, UsageRange } from '../src/clients/adminUsage.js';
 import type { IdentityAdminClient } from '../src/clients/identityAdmin.js';
 import { loadConfig } from '../src/config.js';
 import type { Identity, OidcClient, TokenSet } from '../src/oidc.js';
@@ -47,7 +48,7 @@ interface Call {
 }
 
 /** Records what the BFF sent upstream and answers `next` (or throws when `down`). */
-class FakeUpstream implements AdminFlagsClient, IdentityAdminClient {
+class FakeUpstream implements AdminFlagsClient, IdentityAdminClient, AdminUsageClient {
   calls: Call[] = [];
   next: UpstreamResponse = { status: 200, body: { ok: true } };
   down = false;
@@ -75,6 +76,15 @@ class FakeUpstream implements AdminFlagsClient, IdentityAdminClient {
   }
   setRoles(token: string, userId: string, roles: string[]) {
     return this.record('users.roles', token, userId, roles);
+  }
+  summary(token: string) {
+    return this.record('usage.summary', token);
+  }
+  daily(token: string, range: UsageRange) {
+    return this.record('usage.daily', token, range);
+  }
+  funnel(token: string, range: UsageRange) {
+    return this.record('usage.funnel', token, range);
   }
   sessions(token: string, userId: string) {
     return this.record('users.sessions', token, userId);
@@ -107,7 +117,7 @@ async function make(env: Record<string, string> = {}) {
     documents: {} as DocumentClient,
     admin: {
       sessions: new AdminSessionService(oidc, store, { idleSeconds: 900, maxMs: 28_800_000 }),
-      proxy: new AdminProxyService(upstream, upstream),
+      proxy: new AdminProxyService(upstream, upstream, upstream),
     },
   });
 }
@@ -441,6 +451,74 @@ describe('admin flags proxy', () => {
     const down = await call(who, 'GET', '/api/admin/flags');
     expect(down.statusCode).toBe(502);
     expect(down.json()).toMatchObject({ code: 'upstream_unavailable' });
+  });
+});
+
+describe('admin usage proxy', () => {
+  const RANGE = '?from=2026-11-01&to=2026-11-16&taxYear=2026';
+
+  it('forwards the summary for ANALYST and ADMIN with their own token', async () => {
+    upstream.next = { status: 200, body: { periods: { today: {}, '7d': {}, '30d': {} } } };
+    const analyst = await call(await signIn('ANALYST'), 'GET', '/api/admin/usage/summary');
+    const admin = await call(await signIn('ADMIN'), 'GET', '/api/admin/usage/summary');
+    expect(analyst.statusCode).toBe(200);
+    expect(admin.json()).toEqual({ periods: { today: {}, '7d': {}, '30d': {} } });
+    expect(upstream.calls.map((c) => [c.op, c.token])).toEqual([
+      ['usage.summary', 'access-ANALYST'],
+      ['usage.summary', 'access-ADMIN'],
+    ]);
+  });
+
+  it('forwards daily and funnel with the validated range', async () => {
+    const who = await signIn('ANALYST');
+    await call(who, 'GET', `/api/admin/usage/daily${RANGE}`);
+    await call(who, 'GET', '/api/admin/usage/funnel?from=2026-01-01&to=2026-01-31');
+    expect(upstream.calls[0]).toEqual({
+      op: 'usage.daily',
+      token: 'access-ANALYST',
+      args: [{ from: '2026-11-01', to: '2026-11-16', taxYear: 2026 }],
+    });
+    expect(upstream.calls[1]?.args).toEqual([{ from: '2026-01-01', to: '2026-01-31' }]);
+  });
+
+  it('refuses SUPPORT without calling upstream', async () => {
+    const who = await signIn('SUPPORT');
+    for (const path of ['summary', 'daily' + RANGE, 'funnel' + RANGE]) {
+      expect((await call(who, 'GET', `/api/admin/usage/${path}`)).statusCode).toBe(403);
+    }
+    expect(upstream.calls).toHaveLength(0);
+  });
+
+  it('rejects bad ranges before they leave the BFF', async () => {
+    const who = await signIn('ADMIN');
+    const bad = [
+      '',
+      '?from=2026-11-01',
+      '?from=2026-11-16&to=2026-11-01',
+      '?from=2026-02-30&to=2026-03-01',
+      '?from=2025-01-01&to=2026-01-02',
+      '?from=2026-11-01&to=2026-11-16&taxYear=abc',
+      '?from=2026-11-01&to=2026-11-16&other=1',
+    ];
+    for (const query of bad) {
+      expect((await call(who, 'GET', `/api/admin/usage/daily${query}`)).statusCode).toBe(400);
+    }
+    expect(upstream.calls).toHaveLength(0);
+  });
+
+  it('accepts exactly 366 days', async () => {
+    const res = await call(
+      await signIn('ADMIN'),
+      'GET',
+      '/api/admin/usage/funnel?from=2026-01-01&to=2027-01-01',
+    );
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('answers 502 when admin-service is down', async () => {
+    upstream.down = true;
+    const res = await call(await signIn('ADMIN'), 'GET', '/api/admin/usage/summary');
+    expect(res.statusCode).toBe(502);
   });
 });
 

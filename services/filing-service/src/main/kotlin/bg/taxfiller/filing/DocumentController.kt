@@ -91,6 +91,7 @@ class DocumentController(
     private val items: ItemRepository,
     private val engine: EngineClient,
     private val json: ObjectMapper,
+    private val usage: CaseUsageEvents,
 ) {
     @GetMapping("/cases/{id}/documents/required")
     fun required(
@@ -169,6 +170,8 @@ class DocumentController(
         val values = validated(case, docType, body.fields, request.bearer())
         store(case, documentId, docType, documentId.toString(), values, ifMatch, principal)
         proposals.setStatus(documentId, "confirmed")
+        announceDocuments(case)
+        usage.proposalConfirmed(case, docType, FieldCorrections.count(p.fields, values))
         return response(case.id, documentId, docType, documentId.toString(), values)
     }
 
@@ -192,7 +195,13 @@ class DocumentController(
         store(case, documentId, docType, SOURCE_TYPED, values, ifMatch, principal)
         // the user typed it instead: a waiting proposal for this document is set aside
         if (existing?.status == "pending") proposals.setStatus(documentId, "discarded")
+        announceDocuments(case)
         return response(case.id, documentId, docType, SOURCE_TYPED, values)
+    }
+
+    /** `case.documents_started` goes out once per case, at the first confirmed or typed document. */
+    private fun announceDocuments(case: TaxCase) {
+        if (cases.claimFirst(case.id, UsageMarker.DOCUMENTS_STARTED)) usage.documentsStarted(case)
     }
 
     private fun store(

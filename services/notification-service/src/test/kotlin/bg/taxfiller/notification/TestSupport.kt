@@ -1,5 +1,6 @@
 package bg.taxfiller.notification
 
+import bg.taxfiller.notification.client.DeliveryEventPublisher
 import bg.taxfiller.notification.client.EmailSender
 import bg.taxfiller.notification.mapper.TemplateYamlMapper
 import bg.taxfiller.notification.model.OutgoingEmail
@@ -63,8 +64,25 @@ class CapturingEmailSender : EmailSender {
     fun to(address: String): List<OutgoingEmail> = sent.filter { it.to == address }
 }
 
+/** Records the delivery events as (subject, template). */
+class CapturingDeliveryEvents : DeliveryEventPublisher {
+    val events = CopyOnWriteArrayList<Pair<String, String>>()
+
+    override fun sent(template: String) {
+        events.add("notify.email.sent" to template)
+    }
+
+    override fun failed(template: String) {
+        events.add("notify.email.failed" to template)
+    }
+}
+
 @TestConfiguration
 class TestBeans {
+    @Bean
+    @Primary
+    fun capturingDeliveryEvents(): CapturingDeliveryEvents = CapturingDeliveryEvents()
+
     @Bean
     @Primary
     fun capturingEmailSender(): CapturingEmailSender = CapturingEmailSender()

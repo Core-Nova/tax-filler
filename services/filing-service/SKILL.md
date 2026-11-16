@@ -86,3 +86,11 @@ Publishes: `case.created`, `case.status_changed`, `case.approved`,
 - Concurrency test: two writers, one wins, the other gets `412`.
 - Contract tests (Pact) with bff as consumer and tax-engine as provider.
 - Encryption test: no ЕГН or IBAN appears in a raw database dump or in logs.
+
+## Usage events
+
+Publishes on stream `FILING` after commit (`CaseUsageEvents`): `case.created`, `case.answered` (first
+answer of a case), `case.documents_started` (first confirmed or typed document), `case.proposal_confirmed`
+(`fieldsTotal` = fields with a value proposed or confirmed, `fieldsCorrected` = those whose confirmed value
+differs). Once-per-case events use the markers `first_answer_event_at` / `documents_started_event_at`
+(migration V4), claimed atomically. Counts only, no values. Contract: `contracts/events/usage.md`.

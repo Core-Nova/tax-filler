@@ -85,9 +85,12 @@ class UserRepository(
             .update()
     }
 
-    fun markVerified(id: UUID) {
-        jdbc.sql("update app_user set email_verified = true, updated_at = now() where id = ?").param(id).update()
-    }
+    /** True when this call verified the address, false when it already was. */
+    fun markVerified(id: UUID): Boolean =
+        jdbc
+            .sql("update app_user set email_verified = true, updated_at = now() where id = ? and not email_verified")
+            .param(id)
+            .update() == 1
 
     fun recordFailedLogin(
         id: UUID,
@@ -178,6 +181,7 @@ class UserService(
     private val users: UserRepository,
     private val encoder: PasswordEncoder,
     private val notifier: VerificationNotifier,
+    private val usage: UsageEventPublisher,
     private val props: IdentityProperties,
     private val clock: Clock,
 ) {
@@ -209,13 +213,14 @@ class UserService(
             return // lost a race with the same address: same silent outcome
         }
         sendVerification(id, email, REASON_REGISTERED)
+        usage.userRegistered(id)
         log.info("account created {}", id)
     }
 
     @Transactional
     fun verifyEmail(token: String): Boolean {
         val userId = users.consumeToken(sha256(token), PURPOSE_VERIFY) ?: return false
-        users.markVerified(userId)
+        if (users.markVerified(userId)) usage.userVerified(userId)
         return true
     }
 

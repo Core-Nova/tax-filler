@@ -134,3 +134,10 @@ deliver (see `scripts/smoke-identity.mjs`).
   wherever `authz/check` is used; measured end to end.
 - OIDC conformance suite against the provider.
 - See `skills/design/testing` for the cross-tenant access suite.
+
+## Usage events
+
+Publishes `user.registered` (account created) and `user.verified` (first successful use of the email
+link) on stream `IDENTITY`, payload `userId` only, after the transaction commits
+(`UsageEventPublisher`). Contract: `contracts/events/usage.md`. A failed publish is logged without
+personal data and never fails the request.

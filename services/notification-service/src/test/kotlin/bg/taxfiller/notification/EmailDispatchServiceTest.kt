@@ -38,6 +38,8 @@ class EmailDispatchServiceTest {
 
     @Autowired lateinit var jdbc: JdbcClient
 
+    @Autowired lateinit var delivery: CapturingDeliveryEvents
+
     private fun request(
         id: String = "msg-" + UUID.randomUUID(),
         template: String = "verify_email",
@@ -159,5 +161,36 @@ class EmailDispatchServiceTest {
         service.handle(changed)
         sender.to(welcome.email).single().text shouldContain "Здравей, Мария"
         sender.to(changed.email).single().text shouldContain "16.11.2026"
+    }
+
+    @Test
+    fun `an accepted message publishes notify email sent with the template only`() {
+        val before = delivery.events.size
+        val req = request()
+        service.handle(req)
+        service.handle(req)
+        delivery.events.drop(before) shouldBe listOf("notify.email.sent" to "verify_email")
+    }
+
+    @Test
+    fun `a failed attempt that will be retried publishes nothing, giving up publishes failed once`() {
+        val before = delivery.events.size
+        val req = request(template = "welcome", params = mapOf("first_name" to "Мария", "link" to "https://app.taxfiller.localhost/"))
+        sender.failuresLeft.set(2)
+        shouldThrow<EmailDeliveryException> { service.handle(req) }
+        delivery.events.size shouldBe before
+        shouldThrow<EmailDeliveryException> { service.handle(req) }
+        delivery.events.size shouldBe before
+
+        service.giveUp(req.messageId)
+        service.giveUp(req.messageId)
+        delivery.events.drop(before) shouldBe listOf("notify.email.failed" to "welcome")
+    }
+
+    @Test
+    fun `a refused message publishes no delivery event`() {
+        val before = delivery.events.size
+        service.handle(request(template = "no_such_template"))
+        delivery.events.size shouldBe before
     }
 }

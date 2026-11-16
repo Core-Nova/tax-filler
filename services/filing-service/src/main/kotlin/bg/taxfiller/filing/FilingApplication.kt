@@ -47,6 +47,14 @@ data class TaxCase(
     val updatedAt: Instant,
 )
 
+/** The once-per-case usage events and the column that remembers each was handed out. */
+enum class UsageMarker(
+    val column: String,
+) {
+    FIRST_ANSWER("first_answer_event_at"),
+    DOCUMENTS_STARTED("documents_started_event_at"),
+}
+
 @Repository
 class CaseRepository(
     private val jdbc: JdbcClient,
@@ -56,21 +64,40 @@ class CaseRepository(
     fun findOrCreate(
         taxpayerId: UUID,
         taxYear: Int,
-    ): TaxCase {
-        jdbc
-            .sql(
-                """
-                insert into tax_case (id, taxpayer_id, tax_year, currency) values (?, ?, ?, ?)
-                on conflict (taxpayer_id, tax_year) do nothing
-                """.trimIndent(),
-            ).params(UUID.randomUUID(), taxpayerId, taxYear, Currency.forTaxYear(taxYear).name)
-            .update()
-        return jdbc
-            .sql("select * from tax_case where taxpayer_id = ? and tax_year = ?")
-            .params(taxpayerId, taxYear)
-            .query(::map)
-            .single()
+    ): TaxCase = findOrCreateTracked(taxpayerId, taxYear).first
+
+    /** Like [findOrCreate]; the flag is true only for the call that created the case. */
+    fun findOrCreateTracked(
+        taxpayerId: UUID,
+        taxYear: Int,
+    ): Pair<TaxCase, Boolean> {
+        val inserted =
+            jdbc
+                .sql(
+                    """
+                    insert into tax_case (id, taxpayer_id, tax_year, currency) values (?, ?, ?, ?)
+                    on conflict (taxpayer_id, tax_year) do nothing
+                    """.trimIndent(),
+                ).params(UUID.randomUUID(), taxpayerId, taxYear, Currency.forTaxYear(taxYear).name)
+                .update() == 1
+        val case =
+            jdbc
+                .sql("select * from tax_case where taxpayer_id = ? and tax_year = ?")
+                .params(taxpayerId, taxYear)
+                .query(::map)
+                .single()
+        return case to inserted
     }
+
+    /** True for exactly one caller per case and marker: the one that may publish the "first ..." usage event. */
+    fun claimFirst(
+        caseId: UUID,
+        marker: UsageMarker,
+    ): Boolean =
+        jdbc
+            .sql("update tax_case set ${marker.column} = now() where id = ? and ${marker.column} is null")
+            .param(caseId)
+            .update() == 1
 
     fun find(id: UUID): TaxCase? =
         jdbc

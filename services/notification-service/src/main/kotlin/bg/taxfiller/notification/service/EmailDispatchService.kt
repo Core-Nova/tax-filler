@@ -1,5 +1,6 @@
 package bg.taxfiller.notification.service
 
+import bg.taxfiller.notification.client.DeliveryEventPublisher
 import bg.taxfiller.notification.client.EmailSender
 import bg.taxfiller.notification.entity.MessageLogEntity
 import bg.taxfiller.notification.model.EmailDeliveryException
@@ -22,6 +23,7 @@ class EmailDispatchService(
     private val sender: EmailSender,
     private val messageLog: MessageLogRepository,
     private val clock: Clock,
+    private val events: DeliveryEventPublisher,
 ) {
     private val log = LoggerFactory.getLogger(EmailDispatchService::class.java)
 
@@ -47,18 +49,22 @@ class EmailDispatchService(
                 )
                 return
             }
-        deliver(request.messageId, email)
+        deliver(request.messageId, email, request.template)
     }
 
     /** Called when the queue gives up on a message after its last delivery. */
     fun giveUp(messageId: String) {
+        val before = messageLog.find(messageId)
         messageLog.finish(messageId, MessageStatus.DEAD, Outcome(failure = "gave_up"), clock.instant())
         log.error("message given up id={}", messageId)
+        // a message that already ended (sent, refused) is not reported as failed
+        if (before != null && !MessageStatus.fromCode(before.status).isFinal) events.failed(before.template)
     }
 
     private fun deliver(
         messageId: String,
         email: OutgoingEmail,
+        template: String,
     ) {
         val providerId =
             try {
@@ -70,6 +76,7 @@ class EmailDispatchService(
             }
         messageLog.finish(messageId, MessageStatus.SENT, Outcome(providerId = providerId), clock.instant())
         log.info("message sent id={}", messageId)
+        events.sent(template)
     }
 
     private fun newEntry(

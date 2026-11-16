@@ -5,6 +5,7 @@ import type { AdminSessionService } from '../services/adminSession.js';
 import { adminAuthHook, registerAdminLogin, registerAdminSessionRoutes } from './adminAuth.js';
 import { registerAdminFlagRoutes } from './adminFlags.js';
 import { registerAdminGate } from './adminGate.js';
+import { registerAdminUsageRoutes } from './adminUsage.js';
 import { registerAdminUserRoutes } from './adminUsers.js';
 
 /** What the admin routes need: the sign-in/session service and the proxy to the upstream admin APIs. */
@@ -26,5 +27,6 @@ export async function registerAdminRoutes(
     registerAdminSessionRoutes(scope, config, admin.sessions);
     registerAdminFlagRoutes(scope, admin.proxy);
     registerAdminUserRoutes(scope, admin.proxy);
+    registerAdminUsageRoutes(scope, admin.proxy);
   });
 }

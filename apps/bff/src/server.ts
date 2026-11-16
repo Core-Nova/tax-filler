@@ -2,6 +2,7 @@ import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
+import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
 import { HttpOidcClient, adminOidcSettings } from './oidc.js';
 import { AdminProxyService } from './services/adminProxy.js';
@@ -32,6 +33,7 @@ const app = await buildApp({
     proxy: new AdminProxyService(
       new HttpAdminFlagsClient(config.ADMIN_URL),
       new HttpIdentityAdminClient(config.IDENTITY_ADMIN_URL ?? config.IDENTITY_INTERNAL_URL),
+      new HttpAdminUsageClient(config.ADMIN_URL),
     ),
   },
 });

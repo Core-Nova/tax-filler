@@ -81,3 +81,9 @@ Templates in place: `verify_email` (used by identity-service), `welcome`, `passw
 - A lint rule that fails the build if a template references a tax-data field (`TemplateLinter`).
 - End to end with real NATS and Mailpit: command in, email out, log row written
   (`EmailCommandEndToEndTest`).
+
+## Usage events
+
+Publishes `notify.email.sent` (provider accepted) and `notify.email.failed` (queue gave up after the last
+delivery) on stream `NOTIFY`, payload `template` only, never the address (`DeliveryEventPublisher`).
+Refused messages publish nothing. Contract: `contracts/events/usage.md`.

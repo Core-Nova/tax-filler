@@ -25,6 +25,10 @@ costs one count; nobody retries it from a database.
 | `NOTIFY` (existing) | `notify.email.sent` | notification-service | `template` | the SMTP provider accepted the message |
 | `NOTIFY` | `notify.email.failed` | notification-service | `template` | the last delivery attempt failed (bounce or error) |
 
+`document.extracted` and `document.failed` predate this contract and carry no `eventId` or
+`occurredAt`: admin-service derives the event id from the `Nats-Msg-Id` header and counts on the
+Sofia day the message is received.
+
 Ids in payloads are there for other consumers (document-service already uses `user.deleted`).
 admin-service must drop them on receipt.
 
@@ -63,6 +67,10 @@ Roles from the access token: ANALYST and ADMIN. SUPPORT is refused.
 - `GET /usage/summary` → `{ "periods": { "today": {metric: n}, "7d": {...}, "30d": {...} } }`
 - `GET /usage/daily?from=YYYY-MM-DD&to=YYYY-MM-DD[&taxYear=2026]` (at most 366 days) →
   `{ "days": [{ "day": "2026-11-16", "metrics": {metric: n} }] }`, every day in the range present.
-- `GET /usage/funnel?from&to[&taxYear]` → the six funnel steps in order
-  (`signups`, `verified`, `first_answers`, `documents_started`, `review_opened`, `prepared`) with
-  their totals.
+- `GET /usage/funnel?from&to[&taxYear]` → `{ "steps": [{ "step": "signups", "count": n }, …] }`, the
+  six funnel steps in order (`signups`, `verified`, `first_answers`, `documents_started`,
+  `review_opened`, `prepared`).
+
+With `taxYear`, metrics that have a year are limited to it; metrics without one (signups, scans,
+emails) stay in. Delegated tokens (with `act`) are refused. Errors are problem details with codes
+`missing_from`, `missing_to`, `invalid_date`, `invalid_range`, `range_too_long`, `invalid_tax_year`.
