@@ -72,6 +72,7 @@ class RulePacks {
 data class NextRequest(
     val answers: Map<String, Any?> = emptyMap(),
     val at: String? = null,
+    val view: String? = null,
 )
 
 data class ValidateRequest(
@@ -97,7 +98,7 @@ class InterviewController(
         @PathVariable year: Int,
         @RequestBody body: NextRequest,
         @Suppress("UNUSED_PARAMETER") principal: Principal,
-    ): InterviewStep = packs.interview(year).next(body.answers, body.at)
+    ): InterviewStep = packs.interview(year).next(body.answers, body.at, body.view)
 
     @PostMapping("/v1/{year}/interview/validate")
     fun validate(

@@ -25,6 +25,14 @@ flags:
     client: true
     removeBy: '2027-03-31'
 
+  questionnaire.desktop_block_page:
+    description: On wide screens (desktop) the questionnaire shows a whole block of questions per page; off, one question per screen as on a phone
+    owner: client
+    type: boolean
+    default: true
+    client: true
+    removeBy: '2027-06-30'
+
   documents.qr_handoff:
     description: Continue a document upload on the phone by scanning a QR code
     owner: documents

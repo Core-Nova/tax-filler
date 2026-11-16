@@ -87,8 +87,11 @@ export class Api {
   }
 
   /** The current step; with `at`, that earlier question instead (the server still decides what follows). */
-  interview(caseId: string, at?: string): Promise<InterviewResponse> {
-    const query = at ? `?at=${encodeURIComponent(at)}` : '';
+  interview(caseId: string, at?: string, view?: 'block'): Promise<InterviewResponse> {
+    const params = new URLSearchParams();
+    if (at) params.set('at', at);
+    if (view) params.set('view', view);
+    const query = params.size > 0 ? `?${params.toString()}` : '';
     return this.request('GET', `/api/v1/cases/${encodeURIComponent(caseId)}/interview${query}`);
   }
 
@@ -98,10 +101,12 @@ export class Api {
     key: string,
     value: AnswerValue,
     version: number,
+    view?: 'block',
   ): Promise<InterviewResponse> {
+    const query = view ? `?view=${view}` : '';
     return this.request(
       'PUT',
-      `/api/v1/cases/${encodeURIComponent(caseId)}/answers/${encodeURIComponent(key)}`,
+      `/api/v1/cases/${encodeURIComponent(caseId)}/answers/${encodeURIComponent(key)}${query}`,
       { value },
       { ifMatch: `"${version}"` },
     );

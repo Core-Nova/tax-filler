@@ -28,6 +28,8 @@ interface BaseProps {
   question: Question;
   hasError: boolean;
   onSubmit: () => void;
+  /** Called when the input loses focus (desktop block page saves on blur). */
+  onBlur?: () => void;
 }
 
 function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
@@ -50,6 +52,7 @@ function SuffixInput({
   onChange,
   hasError,
   onSubmit,
+  onBlur,
   placeholder,
   keyboardType,
   testID,
@@ -60,6 +63,7 @@ function SuffixInput({
   onChange: (v: string) => void;
   hasError: boolean;
   onSubmit: () => void;
+  onBlur?: (() => void) | undefined;
   placeholder?: string;
   keyboardType: TextInputProps['keyboardType'];
   testID: string;
@@ -79,6 +83,7 @@ function SuffixInput({
           placeholder={placeholder}
           placeholderTextColor={colors.textSecondary}
           onSubmitEditing={onSubmit}
+          onBlur={onBlur}
           returnKeyType="done"
           style={[style, { flex: 1 }]}
         />
@@ -99,6 +104,7 @@ export function AmountField({
   onChange,
   hasError,
   onSubmit,
+  onBlur,
 }: BaseProps & { currency: string; value: string; onChange: (v: string) => void }) {
   const { t, lang } = useI18n();
   return (
@@ -110,6 +116,7 @@ export function AmountField({
       onChange={onChange}
       hasError={hasError}
       onSubmit={onSubmit}
+      onBlur={onBlur}
       placeholder={question.placeholder ? localText(question.placeholder, lang) : undefined}
       keyboardType="decimal-pad"
     />
@@ -122,6 +129,7 @@ export function NumberField({
   onChange,
   hasError,
   onSubmit,
+  onBlur,
 }: BaseProps & { value: string; onChange: (v: string) => void }) {
   const { t, lang } = useI18n();
   return (
@@ -132,6 +140,7 @@ export function NumberField({
       onChange={onChange}
       hasError={hasError}
       onSubmit={onSubmit}
+      onBlur={onBlur}
       placeholder={question.placeholder ? localText(question.placeholder, lang) : undefined}
       keyboardType="number-pad"
     />
@@ -144,6 +153,7 @@ export function PercentField({
   onChange,
   hasError,
   onSubmit,
+  onBlur,
 }: BaseProps & { value: string; onChange: (v: string) => void }) {
   const { t, lang } = useI18n();
   return (
@@ -155,6 +165,7 @@ export function PercentField({
       onChange={onChange}
       hasError={hasError}
       onSubmit={onSubmit}
+      onBlur={onBlur}
       placeholder={question.placeholder ? localText(question.placeholder, lang) : undefined}
       keyboardType="decimal-pad"
     />
@@ -167,6 +178,7 @@ export function DateField({
   onChange,
   hasError,
   onSubmit,
+  onBlur,
 }: Omit<BaseProps, 'question'> & { value: DateParts; onChange: (v: DateParts) => void }) {
   const { t } = useI18n();
   const colors = useColors();
@@ -187,6 +199,7 @@ export function DateField({
         inputMode="numeric"
         maxLength={maxLength}
         onSubmitEditing={onSubmit}
+        onBlur={onBlur}
         style={[style, { textAlign: 'center', paddingHorizontal: space.sm }]}
       />
     </View>
@@ -205,6 +218,7 @@ export function TextField({
   value,
   onChange,
   hasError,
+  onBlur,
 }: BaseProps & { value: string; onChange: (v: string) => void }) {
   const { t, lang } = useI18n();
   const colors = useColors();
@@ -216,6 +230,7 @@ export function TextField({
         accessibilityLabel={t('field.text')}
         value={value}
         onChangeText={onChange}
+        onBlur={onBlur}
         multiline
         maxLength={question.maxLength ?? 500}
         placeholder={question.placeholder ? localText(question.placeholder, lang) : undefined}

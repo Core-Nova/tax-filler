@@ -94,6 +94,7 @@ describe('registry', () => {
       'cookies.consent_banner',
       'documents.qr_handoff',
       'email.reminders',
+      'questionnaire.desktop_block_page',
       'questionnaire.guide',
       'questionnaire.question_urls',
     ]);
@@ -227,6 +228,7 @@ describe('snapshot store and provider', () => {
       'accountant.network',
       'cookies.consent_banner',
       'documents.qr_handoff',
+      'questionnaire.desktop_block_page',
       'questionnaire.guide',
       'questionnaire.question_urls',
     ]);

@@ -34,7 +34,7 @@ src/
    client renders what the BFF sends and posts what the user enters.
 2. **Server-driven interview.** A question arrives as
    `{key, type, label, help, options?, validation, value?}`. Adding a question
-   must not need an app release. New question *types* do, so keep the set small:
+   must not need an app release. New question _types_ do, so keep the set small:
    yes/no, single choice, multi choice, money, percent, date, text, identifier,
    search-and-pick (country), field group (up to four fields), repeater.
 3. **One question per screen** on phones; grouped forms on wide web layouts for
@@ -78,22 +78,22 @@ file is corrected in the same change.
 **Colour tokens** (light / dark), Indigo palette, revision 2026-11-16. Never hard-code a hex in a
 component; `src/theme/tokens.ts` holds the named palette and the semantic tokens below.
 
-| Token | Light | Dark | Use |
-| --- | --- | --- | --- |
-| `text` | Ink `#1B1F3B` | Frost `#ECEDF7` | questions, values, body |
-| `textSecondary` | Slate `#585D70` | Haze `#A3A6BD` | help, labels, captions |
-| `brand` | Indigo `#4338CA` | Periwinkle `#A5B4FC` | primary button, selected border, links, progress |
-| `brandPressed` | Deep indigo `#3730A3` | Pale periwinkle `#C7D2FE` | pressed, hover |
-| `brandTint` | Lilac wash `#EEF0FD` | Deep indigo wash `#272B52` | selected answer, reassurance strip |
-| `onBrand` | White | Night `#12131F` | label on the primary button |
-| `background` | Paper `#FAF9F6` | Night `#12131F` | page |
-| `surface` | White | Dusk `#1C1E2E` | cards, answer tiles, sheets |
-| `border` | Mist `#E3E5EC` | `#2E3150` (our assumption) | dividers, progress track |
-| `outline` | Heather `#8C90B0` | Dim heather `#7C80A0` | unselected tile and input outlines (>= 3:1) |
-| `goodNews` / `goodNewsTint` | Sun `#F4B740` / Sun wash `#FEF3D6` | Sun / Dusk gold `#3A2E12` | refund / relief highlight |
-| `success` | Leaf `#15803D` | `#4ADE80` | done, valid |
-| `warning` | Amber `#B45309` | `#FB923C` | check this value, deferred |
-| `error` | Brick `#B91C1C` | `#F87171` | invalid input, failed upload |
+| Token                       | Light                              | Dark                       | Use                                              |
+| --------------------------- | ---------------------------------- | -------------------------- | ------------------------------------------------ |
+| `text`                      | Ink `#1B1F3B`                      | Frost `#ECEDF7`            | questions, values, body                          |
+| `textSecondary`             | Slate `#585D70`                    | Haze `#A3A6BD`             | help, labels, captions                           |
+| `brand`                     | Indigo `#4338CA`                   | Periwinkle `#A5B4FC`       | primary button, selected border, links, progress |
+| `brandPressed`              | Deep indigo `#3730A3`              | Pale periwinkle `#C7D2FE`  | pressed, hover                                   |
+| `brandTint`                 | Lilac wash `#EEF0FD`               | Deep indigo wash `#272B52` | selected answer, reassurance strip               |
+| `onBrand`                   | White                              | Night `#12131F`            | label on the primary button                      |
+| `background`                | Paper `#FAF9F6`                    | Night `#12131F`            | page                                             |
+| `surface`                   | White                              | Dusk `#1C1E2E`             | cards, answer tiles, sheets                      |
+| `border`                    | Mist `#E3E5EC`                     | `#2E3150` (our assumption) | dividers, progress track                         |
+| `outline`                   | Heather `#8C90B0`                  | Dim heather `#7C80A0`      | unselected tile and input outlines (>= 3:1)      |
+| `goodNews` / `goodNewsTint` | Sun `#F4B740` / Sun wash `#FEF3D6` | Sun / Dusk gold `#3A2E12`  | refund / relief highlight                        |
+| `success`                   | Leaf `#15803D`                     | `#4ADE80`                  | done, valid                                      |
+| `warning`                   | Amber `#B45309`                    | `#FB923C`                  | check this value, deferred                       |
+| `error`                     | Brick `#B91C1C`                    | `#F87171`                  | invalid input, failed upload                     |
 
 `test/contrast.test.ts` recomputes the contrast of the design's required pairs from these tokens.
 
@@ -150,26 +150,26 @@ multi choice keeps Continue.
 
 Phone screens (design ids from "UI 4 · Mobile") and their routes:
 
-| Id | Screen | Template | Route under `app/(taxpayer)/` |
-| --- | --- | --- | --- |
-| M0 | Welcome | static | `welcome` |
-| — | Home (stages, resume) | list | `index` |
-| M1 | Multi-choice question | question | `interview/[key]` (`/interview/<questionKey>`; `/interview` redirects to the current one) |
-| M2 | Single-choice question | question | `interview/[key]` |
-| M3 | Amount, text, percent, search-and-pick, field group | question | `interview/[key]` |
-| M4 | Repeater | question | `interview/[key]` with `?item=n` |
-| M5 | Section done | static | `interview/done` |
-| M5b | Outcome ("you do not need to file", "not covered yet") | static | `interview/done`, shown when `step.outcome` is set; title and text come from the server, Back goes to `previous`, Home; a "not legal advice" line when `verify` |
-| M6 | Reliefs found | static | `interview/reliefs-found` |
-| M7 | Documents | tile list | `documents/index` |
-| M8 | Capture sheet | bottom sheet | modal over `documents` |
-| M9 | Camera | full screen | `documents/[id]/camera` (native only) |
-| M10 | Reading | static | `documents/[id]/reading` |
-| M11 | Check values | value list | `documents/[id]/check` |
-| M12 | Your details | form | `details` |
-| M13 | To finish | card list | `finish` |
-| M14 | Review | summary | `review` |
-| M15 | Return prepared | static | `prepared` |
+| Id  | Screen                                                 | Template     | Route under `app/(taxpayer)/`                                                                                                                                   |
+| --- | ------------------------------------------------------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0  | Welcome                                                | static       | `welcome`                                                                                                                                                       |
+| —   | Home (stages, resume)                                  | list         | `index`                                                                                                                                                         |
+| M1  | Multi-choice question                                  | question     | `interview/[key]` (`/interview/<questionKey>`; `/interview` redirects to the current one)                                                                       |
+| M2  | Single-choice question                                 | question     | `interview/[key]`                                                                                                                                               |
+| M3  | Amount, text, percent, search-and-pick, field group    | question     | `interview/[key]`                                                                                                                                               |
+| M4  | Repeater                                               | question     | `interview/[key]` with `?item=n`                                                                                                                                |
+| M5  | Section done                                           | static       | `interview/done`                                                                                                                                                |
+| M5b | Outcome ("you do not need to file", "not covered yet") | static       | `interview/done`, shown when `step.outcome` is set; title and text come from the server, Back goes to `previous`, Home; a "not legal advice" line when `verify` |
+| M6  | Reliefs found                                          | static       | `interview/reliefs-found`                                                                                                                                       |
+| M7  | Documents                                              | tile list    | `documents/index`                                                                                                                                               |
+| M8  | Capture sheet                                          | bottom sheet | modal over `documents`                                                                                                                                          |
+| M9  | Camera                                                 | full screen  | `documents/[id]/camera` (native only)                                                                                                                           |
+| M10 | Reading                                                | static       | `documents/[id]/reading`                                                                                                                                        |
+| M11 | Check values                                           | value list   | `documents/[id]/check`                                                                                                                                          |
+| M12 | Your details                                           | form         | `details`                                                                                                                                                       |
+| M13 | To finish                                              | card list    | `finish`                                                                                                                                                        |
+| M14 | Review                                                 | summary      | `review`                                                                                                                                                        |
+| M15 | Return prepared                                        | static       | `prepared`                                                                                                                                                      |
 
 M1 to M4 are one route: the question renderer picks the component from the
 question `type`. Filing is out of scope, so there are no `pay` or `file` routes

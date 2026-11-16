@@ -227,3 +227,27 @@ export function currencyLabel(currency: string): string {
   if (currency === 'BGN') return 'лв';
   return currency;
 }
+
+/** True when nothing has been entered yet (an empty field, no option picked, no date part). */
+export function isEmptyInput(raw: RawInput): boolean {
+  if (typeof raw === 'string') return raw.trim() === '';
+  if (Array.isArray(raw)) return raw.length === 0;
+  return raw.day.trim() === '' && raw.month.trim() === '' && raw.year.trim() === '';
+}
+
+/**
+ * Whether input is worth sending when a field loses focus: something is entered, and a date has
+ * all three parts (a half-typed date is not an error yet, the user is still on the group).
+ */
+export function isReadyToSave(raw: RawInput): boolean {
+  if (isEmptyInput(raw)) return false;
+  if (typeof raw === 'object' && !Array.isArray(raw)) {
+    return raw.day.trim() !== '' && raw.month.trim() !== '' && raw.year.trim() !== '';
+  }
+  return true;
+}
+
+/** A stable text form of raw input, to tell "changed since the last save" from "just focused and left". */
+export function serializeInput(raw: RawInput): string {
+  return JSON.stringify(typeof raw === 'string' ? raw.trim() : raw);
+}

@@ -350,6 +350,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     key: z.string().regex(/^[A-Za-z0-9_]{1,40}$/),
   });
   const AtQuery = z.object({ at: z.string().regex(/^[A-Za-z0-9_]{1,40}$/) });
+  // `view=block` asks for the desktop block page; any other value is dropped, not an error
+  const ViewQuery = z.object({ view: z.literal('block') });
   const AnswerBody = z.object({ value: z.unknown() });
 
   app.post('/api/v1/cases', async (req, reply) => {
@@ -374,7 +376,12 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     return relay(
       req,
       reply,
-      await filing.interview(req.auth.token, params.data.id, at.success ? at.data.at : undefined),
+      await filing.interview(
+        req.auth.token,
+        params.data.id,
+        at.success ? at.data.at : undefined,
+        ViewQuery.safeParse(req.query).success ? 'block' : undefined,
+      ),
     );
   });
 
@@ -395,7 +402,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
         params.data.id,
         params.data.key,
         body.data.value,
-        ifMatch,
+        ViewQuery.safeParse(req.query).success ? { ifMatch, view: 'block' } : { ifMatch },
       ),
     );
   });

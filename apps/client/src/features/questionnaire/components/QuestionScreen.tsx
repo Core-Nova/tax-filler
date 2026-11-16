@@ -27,7 +27,7 @@ export interface QuestionScreenProps {
 }
 
 /** Help from the strip: reassurance and the way out to Home. */
-function TopHelp({ onHome, onClose }: { onHome: () => void; onClose: () => void }) {
+export function TopHelp({ onHome, onClose }: { onHome: () => void; onClose: () => void }) {
   const { t } = useI18n();
   return (
     <Card>

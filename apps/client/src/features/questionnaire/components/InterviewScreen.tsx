@@ -1,64 +1,16 @@
 import { useCallback } from 'react';
 import { type Href, useRouter } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
-import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
+import { useWindowDimensions } from 'react-native';
 import { isSupportedSchema } from '../../../interview/logic';
 import type { InterviewResponse } from '../../../interview/types';
-import { useColors, useI18n } from '../../../providers';
+import { useFlag } from '../../flags/useFlag';
+import { usesBlockPage } from '../model/blockPage';
 import { type Load, useInterviewStep } from '../hooks/useInterviewStep';
+import { BlockInterviewScreen } from './BlockInterviewScreen';
+import { Loading, LoadFailed, UpdateApp } from './InterviewStates';
 import { OutcomeScreen } from './OutcomeScreen';
 import { QuestionScreen } from './QuestionScreen';
 import { SectionDoneScreen } from './SectionDoneScreen';
-
-function Loading() {
-  const colors = useColors();
-  const { t } = useI18n();
-  return (
-    <Screen>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.brand} accessibilityLabel={t('common.loading')} />
-      </View>
-    </Screen>
-  );
-}
-
-function LoadFailed({
-  code,
-  onRetry,
-  onHome,
-}: {
-  code: string;
-  onRetry: () => void;
-  onHome: () => void;
-}) {
-  const { t, errorText } = useI18n();
-  return (
-    <Screen
-      footer={
-        <>
-          <PrimaryButton testID="retry" label={t('common.tryAgain')} onPress={onRetry} />
-          <LinkButton label={t('interview.home')} onPress={onHome} />
-        </>
-      }
-    >
-      <Text variant="title" accessibilityRole="header" testID="load-error">
-        {errorText(code === 'network' ? 'network' : code)}
-      </Text>
-    </Screen>
-  );
-}
-
-function UpdateApp({ onHome }: { onHome: () => void }) {
-  const { t } = useI18n();
-  return (
-    <Screen footer={<LinkButton label={t('interview.home')} onPress={onHome} />}>
-      <Text variant="question" accessibilityRole="header" testID="update-app">
-        {t('interview.updateTitle')}
-      </Text>
-      <Text>{t('interview.updateBody')}</Text>
-    </Screen>
-  );
-}
 
 function failureOf(load: Load, data: InterviewResponse | null): string | undefined {
   if (load.status === 'error') return load.code;
@@ -66,10 +18,24 @@ function failureOf(load: Load, data: InterviewResponse | null): string | undefin
 }
 
 /**
- * The screen behind /interview/<key>: loads the step the server gives for that address and
- * shows a question, an outcome screen, the "all answered" screen, or a load, error or update state.
+ * The screen behind /interview/<key>. Desktop widths (with the flag on) show a whole block per
+ * page; every other width, and the flag off, shows one question per screen.
  */
 export function InterviewScreen({ routeKey }: { routeKey: string | undefined }) {
+  const { width } = useWindowDimensions();
+  const blockPage = useFlag('questionnaire.desktop_block_page');
+  return usesBlockPage(width, blockPage) ? (
+    <BlockInterviewScreen routeKey={routeKey} />
+  ) : (
+    <QuestionPerScreen routeKey={routeKey} />
+  );
+}
+
+/**
+ * One question per screen: loads the step the server gives for that address and
+ * shows a question, an outcome screen, the "all answered" screen, or a load, error or update state.
+ */
+function QuestionPerScreen({ routeKey }: { routeKey: string | undefined }) {
   const router = useRouter();
   const { load, data, busy, serverError, reload, submit, goBack } = useInterviewStep(routeKey);
   const home = useCallback(() => router.replace('/'), [router]);

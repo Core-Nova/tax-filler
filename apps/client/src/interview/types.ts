@@ -50,6 +50,14 @@ export interface Outcome {
   verify?: boolean;
 }
 
+/** Desktop block page (contract "Block pages (desktop)"): all applicable questions of one block. */
+export interface BlockPage {
+  block: string;
+  questions: Question[];
+  /** Stored answers of those questions, by key. */
+  values: Record<string, AnswerValue>;
+}
+
 export interface Step {
   schemaVersion: number;
   question: Question | null;
@@ -64,6 +72,8 @@ export interface Step {
   packVersion?: string;
   /** Set only when no question is left and a rule pack outcome holds. */
   outcome?: Outcome | null;
+  /** Only with `view=block` while a question is shown. */
+  page?: BlockPage;
 }
 
 export interface CaseInfo {

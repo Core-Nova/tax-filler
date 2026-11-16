@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { PrimaryButton, Text } from '../components/ui';
 import { useColors, useI18n } from '../providers';
@@ -12,7 +12,14 @@ import {
   PercentField,
   TextField,
 } from './fields';
-import { fromStoredValue, rendererFor, toAnswerValue, toggleMulti } from './logic';
+import {
+  fromStoredValue,
+  isReadyToSave,
+  rendererFor,
+  serializeInput,
+  toAnswerValue,
+  toggleMulti,
+} from './logic';
 import type { DateParts, RawInput } from './logic';
 import type { AnswerValue, Question } from './types';
 
@@ -28,6 +35,7 @@ export function QuestionRenderer({
   serverError,
   busy,
   header,
+  inline = false,
   onSubmit,
 }: {
   question: Question;
@@ -37,6 +45,11 @@ export function QuestionRenderer({
   serverError?: string | undefined;
   busy: boolean;
   header: ReactNode;
+  /**
+   * Desktop block page: no scroll area and no Continue button of its own. Text-like fields save
+   * when they lose focus, a country when it is picked, a multi-choice with its own confirm button.
+   */
+  inline?: boolean;
   onSubmit: (value: AnswerValue) => void;
 }) {
   const { lang, t, errorText } = useI18n();
@@ -44,6 +57,8 @@ export function QuestionRenderer({
   const kind = rendererFor(question.type);
   const [raw, setRaw] = useState<RawInput>(() => fromStoredValue(question, stored, lang));
   const [localError, setLocalError] = useState<string | undefined>(undefined);
+  // what was last sent (or stored), so leaving a field untouched does not send it again
+  const sent = useRef(serializeInput(raw));
 
   const errorCode = localError ?? serverError;
 
@@ -55,17 +70,29 @@ export function QuestionRenderer({
         return;
       }
       setLocalError(undefined);
+      sent.current = serializeInput(input);
       onSubmit(result.ok);
     },
     [question, onSubmit],
   );
+
+  const saveOnBlur = inline
+    ? () => {
+        if (isReadyToSave(raw) && serializeInput(raw) !== sent.current) submit(raw);
+      }
+    : undefined;
 
   const change = useCallback((next: RawInput) => {
     setRaw(next);
     setLocalError(undefined);
   }, []);
 
-  const common = { question, hasError: Boolean(errorCode), onSubmit: () => submit(raw) };
+  const common = {
+    question,
+    hasError: Boolean(errorCode),
+    onSubmit: () => submit(raw),
+    ...(saveOnBlur ? { onBlur: saveOnBlur } : {}),
+  };
   const text = typeof raw === 'string' ? raw : '';
 
   let field: React.ReactNode;
@@ -117,7 +144,17 @@ export function QuestionRenderer({
       );
       break;
     case 'country':
-      field = <CountryField {...common} value={text} onChange={(v) => change(v)} />;
+      field = (
+        <CountryField
+          {...common}
+          value={text}
+          onChange={(v) => {
+            change(v);
+            // on the block page picking a country is the confirmation
+            if (inline) submit(v);
+          }}
+        />
+      );
       break;
     default:
       field = <TextField {...common} value={text} onChange={(v) => change(v)} />;
@@ -125,6 +162,30 @@ export function QuestionRenderer({
 
   const needsContinue = kind !== 'single';
   const multiEmpty = kind === 'multi' && (!Array.isArray(raw) || raw.length === 0);
+  const errorLine = errorCode ? (
+    <Text variant="label" color={colors.error} accessibilityRole="alert" testID="field-error">
+      {`⚠ ${errorText(errorCode)}`}
+    </Text>
+  ) : null;
+
+  if (inline) {
+    return (
+      <View style={{ gap: space.lg }}>
+        {header}
+        {field}
+        {errorLine}
+        {kind === 'multi' ? (
+          <PrimaryButton
+            testID="confirm"
+            label={t('interview.confirm')}
+            loading={busy}
+            disabled={multiEmpty}
+            onPress={() => submit(raw)}
+          />
+        ) : null}
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1 }}>
@@ -135,11 +196,7 @@ export function QuestionRenderer({
       >
         {header}
         {field}
-        {errorCode ? (
-          <Text variant="label" color={colors.error} accessibilityRole="alert" testID="field-error">
-            {`⚠ ${errorText(errorCode)}`}
-          </Text>
-        ) : null}
+        {errorLine}
       </ScrollView>
       <View style={{ gap: space.sm, paddingTop: space.md }}>
         {needsContinue ? (

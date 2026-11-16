@@ -38,6 +38,7 @@ class RegistryTest {
         registry.definitions.map { it.key }.shouldContainExactlyInAnyOrder(
             "questionnaire.guide",
             "questionnaire.question_urls",
+            "questionnaire.desktop_block_page",
             "documents.qr_handoff",
             "email.reminders",
             "cookies.consent_banner",

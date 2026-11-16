@@ -112,6 +112,52 @@ left unanswered; among the outcomes whose `when` holds, one with `needsReturn: t
 first in file order. `outcome` is `null` when none holds, and always `null` while a question is shown (also when `?at=` revisits one). The client shows the outcome screen (UI 4
 "Stop screens") with Back to `previous`, and Home; it never decides an outcome itself.
 
+## Block pages (desktop) (QX05)
+
+Phones ask one question per screen. On a desktop width (1024 and up) the app shows a whole block of
+questions on one page, from the same question data. The app asks for it with the query parameter
+`view=block` on `GET /api/v1/cases/{id}/interview` (with or without `at`) and on
+`PUT /api/v1/cases/{id}/answers/{key}`. The same parameter travels BFF → filing-service
+(`?view=block`) → tax-engine (`view` in the `interview/next` body). Any other value is ignored.
+Without it nothing changes: the response has no `page` and phones are unaffected. The field is
+additive, so `schemaVersion` stays 1.
+
+```jsonc
+"step": {
+  "question": { /* Question: the current one, or the one named by at= */ },
+  "page": {
+    "block": "rent",
+    "questions": [ /* Question objects exactly as above */ ],
+    "values": { "R1": "6000.00", "R2": "individual" }   // stored answers of those questions, by key
+  },
+  …
+}
+```
+
+- `page.questions` is every question of the **current block** (the block of `question`, so of `at`
+  when it is honoured) that is applicable with the current answers, in rule-pack order, answered or
+  not. A question that hangs on an unanswered one is not on the page yet: it appears in the response to
+  the answer that enables it, and an answer that no longer applies disappears with its question.
+  Questions of other blocks never appear.
+- `page.values` holds the stored value of each answered question of the page; unanswered ones have
+  no entry. tax-engine computes `questions`; filing-service adds `values` from stored answers.
+- `page` is absent when `question` is null (interview done, or an outcome).
+- Answers are posted exactly as on the phone (same body, `If-Match`, `409 case_changed`, problem
+  codes). The answer response carries the page again, so the app re-renders from it.
+- When the answer completes the block, the server's next `question` is already in the **next**
+  block, so the response's `page` is the next block's. The app keeps showing the finished block until
+  the user presses Next: it asks `?at=<answered key>&view=block` for that block, and Next asks
+  without `at` (the server's current question, in the next block).
+- Back: `GET ?at=<first question of the page>&view=block`; its `previous` is the last answered
+  question of the previous block, and the app opens that block's page with `at=previous`.
+
+Client rules on top of "Rules for the client": render each question with the phone's renderer
+(heading in the large question type, level 2 under the block title); post a single choice on tap and
+any other type when the field loses focus or on the group's own confirm (multi-choice); always send the
+newest case version, one request at a time; errors appear under the field that caused them; one
+primary button "Напред" enabled when every question of the page has a value; behind the flag
+`questionnaire.desktop_block_page` (off: one question per screen on desktop too).
+
 ## Rules for the client
 
 1. **Render from data only.** No question keys, wording, options or conditions in client code.

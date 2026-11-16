@@ -89,6 +89,7 @@ describe('GET /api/v1/flags without admin-service', () => {
       flags: {
         'questionnaire.guide': true,
         'questionnaire.question_urls': true,
+        'questionnaire.desktop_block_page': true,
         'documents.qr_handoff': false,
         'cookies.consent_banner': false,
         'accountant.network': false,

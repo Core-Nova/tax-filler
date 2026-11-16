@@ -4,17 +4,24 @@ export interface UpstreamResponse {
   body: unknown;
 }
 
+/** What goes with an answer besides its value: the If-Match header and the optional page view. */
+export interface AnswerOptions {
+  ifMatch: string | undefined;
+  /** `block`: the response carries the desktop block page. */
+  view?: 'block';
+}
+
 /** Calls to filing-service on behalf of the signed-in user. An interface so tests can fake it. */
 export interface FilingClient {
   createCase(token: string, taxYear: number): Promise<UpstreamResponse>;
   listCases(token: string): Promise<UpstreamResponse>;
-  interview(token: string, caseId: string, at?: string): Promise<UpstreamResponse>;
+  interview(token: string, caseId: string, at?: string, view?: 'block'): Promise<UpstreamResponse>;
   answer(
     token: string,
     caseId: string,
     key: string,
     value: unknown,
-    ifMatch: string | undefined,
+    options: AnswerOptions,
   ): Promise<UpstreamResponse>;
   getCase(token: string, caseId: string): Promise<UpstreamResponse>;
   requiredDocuments(token: string, caseId: string): Promise<UpstreamResponse>;
@@ -155,15 +162,20 @@ export class HttpFilingClient implements FilingClient {
   listCases(token: string) {
     return this.call(token, 'GET', '/cases');
   }
-  interview(token: string, caseId: string, at?: string) {
-    const query = at ? `?at=${encodeURIComponent(at)}` : '';
+  interview(token: string, caseId: string, at?: string, view?: 'block') {
+    const params = new URLSearchParams();
+    if (at) params.set('at', at);
+    if (view) params.set('view', view);
+    const query = params.size > 0 ? `?${params.toString()}` : '';
     return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}/interview${query}`);
   }
-  answer(token: string, caseId: string, key: string, value: unknown, ifMatch: string | undefined) {
+  answer(token: string, caseId: string, key: string, value: unknown, options: AnswerOptions) {
+    const { ifMatch, view } = options;
+    const query = view ? `?view=${view}` : '';
     return this.call(
       token,
       'PUT',
-      `/cases/${encodeURIComponent(caseId)}/answers/${encodeURIComponent(key)}`,
+      `/cases/${encodeURIComponent(caseId)}/answers/${encodeURIComponent(key)}${query}`,
       { value },
       ifMatch ? { 'if-match': ifMatch } : {},
     );

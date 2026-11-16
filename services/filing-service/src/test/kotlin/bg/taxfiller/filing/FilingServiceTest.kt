@@ -56,6 +56,7 @@ class FakeEngine : EngineClient {
     private val json = ObjectMapper()
     val tokensSeen = mutableListOf<String>()
     val atSeen = mutableListOf<String?>()
+    val viewSeen = mutableListOf<String?>()
 
     /** The pack version this stand-in reports; a test moves it to simulate a new pack going live. */
     @Volatile var packVersion = "test"
@@ -65,17 +66,30 @@ class FakeEngine : EngineClient {
         answers: Map<String, Any?>,
         bearerToken: String,
         at: String?,
+        view: String?,
     ): JsonNode {
         tokensSeen += bearerToken
         atSeen += at
+        viewSeen += view
         val applicable = listOfNotNull("Q1", "Q2".takeIf { answers["Q1"] == "a" }, "Q3")
         val obsolete = answers.keys.filter { it !in applicable }
         val first = applicable.firstOrNull { answers[it] == null }
         val next = at?.takeIf { it in applicable } ?: first
         val previous = applicable.takeWhile { it != next }.lastOrNull { answers[it] != null }
+        val blockOf = { k: String -> if (k == "Q3") "two" else "one" }
+        val page =
+            if (view == "block" && next != null) {
+                mapOf(
+                    "block" to blockOf(next),
+                    "questions" to applicable.filter { blockOf(it) == blockOf(next) }.map { mapOf("key" to it, "type" to "SINGLE") },
+                )
+            } else {
+                null
+            }
         return json.valueToTree(
             mapOf(
                 "question" to next?.let { mapOf("key" to it, "type" to "SINGLE") },
+                "page" to page,
                 "done" to (first == null),
                 "previous" to previous,
                 "progress" to mapOf("answered" to applicable.count { answers[it] != null }, "total" to applicable.size),
@@ -549,5 +563,34 @@ class FilingServiceTest {
             .get("/cases/$id/interview?at=${java.net.URLEncoder.encode("../x y", "UTF-8")}") { header("Authorization", auth) }
             .andExpect { jsonPath("$.step.question.key") { value("Q1") } }
         engine.atSeen.all { it == null } shouldBe true
+    }
+
+    @Test
+    fun `view=block passes to the engine and the page carries the stored values of its questions`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        engine.viewSeen.clear()
+        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect { jsonPath("$.step.page") { doesNotExist() } }
+        engine.viewSeen.all { it == null } shouldBe true
+        mvc.get("/cases/$id/interview?view=block") { header("Authorization", auth) }.andExpect {
+            jsonPath("$.step.page.block") { value("one") }
+            jsonPath("$.step.page.questions.length()") { value(1) }
+            jsonPath("$.step.page.values") { isEmpty() }
+        }
+        // answering with view=block returns the page with the follow-up and the stored value
+        mvc
+            .put("/cases/$id/answers/Q1?view=block") {
+                header("Authorization", auth)
+                contentType = MediaType.APPLICATION_JSON
+                content = "{\"value\":\"a\"}"
+            }.andExpect {
+                jsonPath("$.step.page.questions.length()") { value(2) }
+                jsonPath("$.step.page.values.Q1") { value("a") }
+                jsonPath("$.step.page.values.Q2") { doesNotExist() }
+            }
+        // an unknown view is not passed on
+        engine.viewSeen.clear()
+        mvc.get("/cases/$id/interview?view=evil") { header("Authorization", auth) }.andExpect { jsonPath("$.step.page") { doesNotExist() } }
+        engine.viewSeen.all { it == null } shouldBe true
     }
 }

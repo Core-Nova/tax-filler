@@ -32,3 +32,12 @@ export async function fetchStep(
 ): Promise<InterviewResponse> {
   return api.interview(await caseIdFor(api, userId), atFor(routeKey));
 }
+
+/** Like [fetchStep], asking for the desktop block page (`view=block`). */
+export async function fetchBlockStep(
+  api: Api,
+  userId: string,
+  routeKey: string | undefined,
+): Promise<InterviewResponse> {
+  return api.interview(await caseIdFor(api, userId), atFor(routeKey), 'block');
+}

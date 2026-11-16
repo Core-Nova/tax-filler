@@ -17,6 +17,12 @@ data class BlockState(
     val guide: Text? = null,
 )
 
+/** Every applicable question of one block, for desktop clients that show a block per page (view=block). */
+data class BlockPage(
+    val block: String,
+    val questions: List<Question>,
+)
+
 data class InterviewStep(
     /** The next question to ask, or null when the interview is complete. */
     val question: Question?,
@@ -33,6 +39,9 @@ data class InterviewStep(
     val blockStart: Boolean = false,
     /** The end-of-interview screen when no question is shown (the interview is complete) and a rule pack outcome holds; null otherwise. */
     val outcome: Outcome? = null,
+    /** Only with `view=block` while a question is shown: all applicable questions of that question's block, in pack order. */
+    @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    val page: BlockPage? = null,
 )
 
 sealed interface Validation {
@@ -53,6 +62,7 @@ class Interview(
     fun next(
         answers: Map<String, Any?>,
         at: String? = null,
+        view: String? = null,
     ): InterviewStep {
         // Walk in order, treating an answer as present only if its question still applies given
         // the answers before it. That way one changed answer retires everything that hung on it.
@@ -102,6 +112,7 @@ class Interview(
             obsolete = obsolete,
             packVersion = pack.version,
             outcome = if (next == null) outcomeFor(effective) else null,
+            page = if (next != null && view == VIEW_BLOCK) BlockPage(next.block, applicable.filter { it.block == next.block }) else null,
             blockStart = next != null && applicable.first { it.block == next.block }.key == next.key,
         )
     }
@@ -197,6 +208,8 @@ class Interview(
         }
 
     companion object {
+        /** The only `view` value: one page per block. Anything else is ignored. */
+        const val VIEW_BLOCK = "block"
         private val COUNTRY = Regex("^[A-Z]{2}$")
         private val DATE = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
         private val DECIMAL = Regex("^[0-9]{1,12}(\\.[0-9]{1,6})?$")

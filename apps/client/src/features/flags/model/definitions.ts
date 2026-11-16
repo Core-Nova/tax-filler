@@ -24,6 +24,13 @@ export const FLAG_DEFINITIONS = {
     description: 'Every question has its own address, so Back and deep links work',
     removeBy: '2027-03-31',
   },
+  'questionnaire.desktop_block_page': {
+    default: true,
+    owner: 'client',
+    description:
+      'On wide screens (desktop) the questionnaire shows a whole block of questions per page; off, one question per screen as on a phone',
+    removeBy: '2027-06-30',
+  },
   'documents.qr_handoff': {
     default: false,
     owner: 'documents',

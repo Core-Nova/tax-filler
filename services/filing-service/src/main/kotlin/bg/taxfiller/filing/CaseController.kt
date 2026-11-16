@@ -6,6 +6,8 @@ import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -87,10 +89,11 @@ class CaseController(
         principal: Principal,
         request: HttpServletRequest,
         @RequestParam(name = "at", required = false) at: String?,
+        @RequestParam(name = "view", required = false) view: String?,
     ): InterviewResponse {
         val case = authorized(id, principal, Scopes.CASE_READ)
         // an invalid `at` is ignored, as the engine ignores an unknown one
-        return step(case, request.bearer(), at?.takeIf { KEY.matches(it) })
+        return step(case, request.bearer(), at?.takeIf { KEY.matches(it) }, view.takeIf { it == VIEW_BLOCK })
     }
 
     @PutMapping("/cases/{id}/answers/{key}")
@@ -115,7 +118,7 @@ class CaseController(
             ?: throw ConflictException("case_changed", "Someone else changed this return")
         if (cases.claimFirst(case.id, UsageMarker.FIRST_ANSWER)) usage.answered(case)
 
-        return step(cases.find(case.id)!!, token)
+        return step(cases.find(case.id)!!, token, view = request.getParameter("view").takeIf { it == VIEW_BLOCK })
     }
 
     /**
@@ -128,23 +131,38 @@ class CaseController(
         initial: TaxCase,
         token: String,
         at: String? = null,
+        view: String? = null,
     ): InterviewResponse {
         var case = initial
         var answers = cases.answers(case.id)
-        var step = engine.next(case.taxYear, answers, token, at)
+        var step = engine.next(case.taxYear, answers, token, at, view)
         val obsolete = step["obsolete"]?.map { it.asText() } ?: emptyList()
         if (obsolete.isNotEmpty()) {
             cases.deleteAnswers(case.id, obsolete)
             answers = answers - obsolete.toSet()
-            step = engine.next(case.taxYear, answers, token, at)
+            step = engine.next(case.taxYear, answers, token, at, view)
         }
         val packVersion = step["packVersion"]?.takeIf { !it.isNull }?.asText()
         if (packVersion != null && packVersion != case.rulePackVersion) {
             cases.setRulePackVersion(case.id, packVersion)
             case = case.copy(rulePackVersion = packVersion)
         }
+        withPageValues(step, answers)
         val currentKey = step["question"]?.takeIf { !it.isNull }?.get("key")?.asText()
         return InterviewResponse(case.toResponse(), step, currentKey?.let { answers[it] }, answers)
+    }
+
+    /** With `view=block` the engine sends the page's questions; the stored answer of each goes next to them as `values`. */
+    private fun withPageValues(
+        step: JsonNode,
+        answers: Map<String, Any?>,
+    ) {
+        val page = step["page"] as? ObjectNode ?: return
+        val values = page.putObject("values")
+        page["questions"]?.forEach { q ->
+            val key = q["key"].asText()
+            answers[key]?.let { values.set<JsonNode>(key, mapper.valueToTree(it)) }
+        }
     }
 
     /**
@@ -166,6 +184,8 @@ class CaseController(
     private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version)
 
     companion object {
+        private const val VIEW_BLOCK = "block"
+        private val mapper = ObjectMapper()
         private val KEY = Regex("^[A-Za-z0-9_]{1,40}$")
     }
 }

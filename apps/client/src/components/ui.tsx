@@ -28,6 +28,7 @@ export function Text({
   /** Heading level on web (1 by default for a header); a greeting is level 2. */
   'aria-level'?: number;
   testID?: string;
+  nativeID?: string;
 }) {
   const colors = useColors();
   return (
@@ -69,12 +70,18 @@ export function PrimaryButton({
   disabled,
   loading,
   testID,
+  hint,
+  describedBy,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
   testID?: string;
+  /** Spoken after the name, for example why the button is disabled. */
+  hint?: string | undefined;
+  /** `nativeID` of a visible or visually hidden text that explains the button (web: aria-describedby). */
+  describedBy?: string | undefined;
 }) {
   const colors = useColors();
   const inactive = disabled || loading;
@@ -83,6 +90,8 @@ export function PrimaryButton({
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading) }}
+      accessibilityHint={hint}
+      aria-describedby={describedBy}
       disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => ({

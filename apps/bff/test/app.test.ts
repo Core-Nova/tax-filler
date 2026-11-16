@@ -5,7 +5,12 @@ import { buildApp } from '../src/app.js';
 import { type Config, loadConfig, sessionCookieName } from '../src/config.js';
 import type { Identity, OidcClient, TokenSet } from '../src/oidc.js';
 import { MemorySessionStore, RedisSessionStore, type Session } from '../src/session.js';
-import type { DocumentClient, FilingClient, UpstreamResponse } from '../src/upstream.js';
+import type {
+  AnswerOptions,
+  DocumentClient,
+  FilingClient,
+  UpstreamResponse,
+} from '../src/upstream.js';
 
 /** Stands in for identity-service. The real one is exercised by scripts/smoke-bff.mjs. */
 class FakeOidc implements OidcClient {
@@ -56,11 +61,11 @@ class FakeFiling implements FilingClient {
   listCases(token: string) {
     return this.record('listCases', token);
   }
-  interview(token: string, caseId: string, at?: string) {
-    return this.record('interview', token, caseId, at);
+  interview(token: string, caseId: string, at?: string, view?: 'block') {
+    return this.record('interview', token, caseId, at, ...(view ? [view] : []));
   }
-  answer(token: string, caseId: string, key: string, value: unknown, ifMatch: string | undefined) {
-    return this.record('answer', token, caseId, key, value, ifMatch);
+  answer(token: string, caseId: string, key: string, value: unknown, options: AnswerOptions) {
+    return this.record('answer', token, caseId, key, value, options);
   }
   getCase(token: string, caseId: string) {
     return this.record('getCase', token, caseId);
@@ -504,7 +509,7 @@ describe('BFF session and sign-in', () => {
         payload: { value: ['employed', 'rent'] },
         headers: { cookie, 'x-csrf-token': csrf, 'if-match': '"3"' },
       });
-      expect(filing.calls[0]!.args).toEqual([CASE, 'S1', ['employed', 'rent'], '"3"']);
+      expect(filing.calls[0]!.args).toEqual([CASE, 'S1', ['employed', 'rent'], { ifMatch: '"3"' }]);
     });
 
     it('keeps client error codes and hides server errors', async () => {
@@ -580,6 +585,52 @@ describe('BFF session and sign-in', () => {
         [CASE, undefined],
         [CASE, undefined],
       ]);
+    });
+
+    it('forwards view=block on the interview and on an answer, and drops other values', async () => {
+      const headers = { authorization: 'Bearer access-mobile' };
+      await app.inject({
+        method: 'GET',
+        url: `/api/v1/cases/${CASE}/interview?view=block&at=S2`,
+        headers,
+      });
+      await app.inject({
+        method: 'GET',
+        url: `/api/v1/cases/${CASE}/interview?view=evil`,
+        headers,
+      });
+      await app.inject({
+        method: 'PUT',
+        url: `/api/v1/cases/${CASE}/answers/S2?view=block`,
+        headers,
+        payload: { value: 'yes' },
+      });
+      await app.inject({
+        method: 'PUT',
+        url: `/api/v1/cases/${CASE}/answers/S2`,
+        headers,
+        payload: { value: 'yes' },
+      });
+      expect(filing.calls.map((c) => c.args)).toEqual([
+        [CASE, 'S2', 'block'],
+        [CASE, undefined],
+        [CASE, 'S2', 'yes', { ifMatch: undefined, view: 'block' }],
+        [CASE, 'S2', 'yes', { ifMatch: undefined }],
+      ]);
+    });
+
+    it('passes the block page of the step through unchanged', async () => {
+      const step = {
+        question: { key: 'R2' },
+        page: { block: 'rent', questions: [{ key: 'R1' }, { key: 'R2' }], values: { R1: '1' } },
+      };
+      filing.next = { status: 200, body: { step } };
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/cases/${CASE}/interview?view=block`,
+        headers: { authorization: 'Bearer access-mobile' },
+      });
+      expect(res.json().step).toEqual(step);
     });
 
     it('passes the guide lines of the question and the blocks through unchanged', async () => {

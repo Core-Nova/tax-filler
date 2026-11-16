@@ -37,8 +37,14 @@ class FakeFiling extends Fake implements FilingClient {
   interview(token: string, id: string, at?: string) {
     return this.pick('interview', token, id, at);
   }
-  answer(token: string, id: string, key: string, value: unknown, m: string | undefined) {
-    return this.pick('answer', token, id, key, value, m);
+  answer(
+    token: string,
+    id: string,
+    key: string,
+    value: unknown,
+    o: { ifMatch: string | undefined },
+  ) {
+    return this.pick('answer', token, id, key, value, o.ifMatch);
   }
   getCase(token: string, id: string) {
     return this.pick('getCase', token, id);

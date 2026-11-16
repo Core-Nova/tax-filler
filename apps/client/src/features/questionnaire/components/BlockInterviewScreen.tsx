@@ -1,0 +1,66 @@
+import { useCallback } from 'react';
+import { type Href, useRouter } from 'expo-router';
+import { backTarget, isSupportedSchema } from '../../../interview/logic';
+import { useBlockPage } from '../hooks/useBlockPage';
+import { interviewPath } from '../model/routing';
+import { BlockPageScreen } from './BlockPageScreen';
+import { LoadFailed, Loading, UpdateApp } from './InterviewStates';
+import { OutcomeScreen } from './OutcomeScreen';
+import { SectionDoneScreen } from './SectionDoneScreen';
+
+/** Back from an end screen: to the block page of the question before it. */
+function goBackTo(router: ReturnType<typeof useRouter>, at: string | undefined): void {
+  if (at) router.push(interviewPath(at) as Href);
+}
+
+/**
+ * Desktop /interview/<key> with a whole block per page. The end of the interview (an outcome,
+ * or "all answered") looks the same as on a phone; a question the server shows without a page
+ * (an old server) falls back to an error, never to client-side rules.
+ */
+export function BlockInterviewScreen({ routeKey }: { routeKey: string | undefined }) {
+  const router = useRouter();
+  const block = useBlockPage(routeKey);
+  const { load, data } = block;
+  const home = useCallback(() => router.replace('/'), [router]);
+
+  if (load.status === 'loading') return <Loading />;
+  if (load.status === 'error' || !data) {
+    const code = load.status === 'error' ? load.code : 'generic';
+    return <LoadFailed code={code} onRetry={() => void block.reload()} onHome={home} />;
+  }
+  const { step } = data;
+  if (!isSupportedSchema(step)) return <UpdateApp onHome={home} />;
+  if (!step.question && step.outcome) {
+    return (
+      <OutcomeScreen
+        step={step}
+        outcome={step.outcome}
+        onGoBack={() => goBackTo(router, backTarget(step))}
+        onHome={home}
+      />
+    );
+  }
+  if (!step.question) {
+    return (
+      <SectionDoneScreen step={step} onContinue={() => router.replace('/documents' as Href)} />
+    );
+  }
+  if (!step.page)
+    return <LoadFailed code="generic" onRetry={() => void block.reload()} onHome={home} />;
+  return (
+    <BlockPageScreen
+      step={step}
+      page={step.page}
+      currency={data.case.currency}
+      busyKeys={block.busyKeys}
+      errors={block.errors}
+      pageError={block.pageError}
+      navigating={block.navigating}
+      onAnswer={block.answer}
+      onNext={() => void block.next()}
+      onBack={() => void block.back()}
+      onHome={home}
+    />
+  );
+}

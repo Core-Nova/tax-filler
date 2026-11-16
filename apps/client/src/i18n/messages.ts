@@ -59,6 +59,9 @@ export const messages = {
     'interview.outcomeNotAdvice':
       'Това не е правна консултация. Провери с НАП или със счетоводител.',
     'interview.selected': 'избрано',
+    'interview.next': 'Напред',
+    'interview.nextWhy': 'Бутонът е неактивен: отговори на всички въпроси на страницата.',
+    'interview.confirm': 'Потвърди отговора',
     'interview.optionCount': 'от',
     'interview.secure': '🔒 Данните ви са криптирани',
     'interview.helpTop': 'Помощ',
@@ -207,6 +210,9 @@ export const messages = {
     'interview.outcomeNotAdvice':
       'This is not legal advice. Check with the tax authority (NRA) or an accountant.',
     'interview.selected': 'selected',
+    'interview.next': 'Next',
+    'interview.nextWhy': 'The button is disabled: answer every question on this page.',
+    'interview.confirm': 'Confirm answer',
     'interview.optionCount': 'of',
     'interview.secure': '🔒 Your data is encrypted',
     'interview.helpTop': 'Help',
