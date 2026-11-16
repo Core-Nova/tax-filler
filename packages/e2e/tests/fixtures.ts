@@ -1,8 +1,15 @@
 import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-export const BFF = 'http://localhost:8080';
-const MAILPIT = 'http://localhost:8025';
+import {
+  API_URL as BFF,
+  APP_ORIGIN_RE,
+  IS_CLUSTER,
+  LOGIN_START_URL,
+  MAILPIT_URL as MAILPIT,
+} from './env';
+
+export { BFF };
 export const PASSWORD = 'correct horse battery';
 
 export function randomEmail(): string {
@@ -27,13 +34,54 @@ export async function tokenFromMail(email: string): Promise<string> {
   throw new Error(`no verification mail for ${email}`);
 }
 
-/** Signs in through the real identity form so the browser context holds the session cookie. */
+const LOGIN_BUDGET = 5; // Kong: 5 requests per minute per IP on /login (form GET + POST each count)
+const WINDOW_MS = 61_000;
+const loginHits: number[] = [];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Cluster only: waits until two more /login requests fit in the rate-limit budget. */
+async function waitForLoginBudget(): Promise<void> {
+  if (!IS_CLUSTER) return;
+  for (;;) {
+    const now = Date.now();
+    while (loginHits.length > 0 && now - loginHits[0]! > WINDOW_MS) loginHits.shift();
+    if (loginHits.length + 2 <= LOGIN_BUDGET) return;
+    await sleep(loginHits[0]! + WINDOW_MS - now + 50);
+  }
+}
+
+/**
+ * Signs in through the real identity form so the browser context holds the session cookie.
+ * In the cluster it paces itself under the login rate limit and retries on 429.
+ */
 export async function signIn(page: Page, email: string): Promise<void> {
-  await page.goto(`${BFF}/api/v1/auth/login`);
-  await page.locator('input[name="username"]').fill(email);
-  await page.locator('input[name="password"]').fill(PASSWORD);
-  await page.locator('form button[type="submit"], form input[type="submit"]').first().click();
-  await page.waitForURL(/localhost:8082/);
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await waitForLoginBudget();
+    loginHits.push(Date.now());
+    const form = await page.goto(LOGIN_START_URL);
+    if (form?.status() === 429) {
+      await sleep(Number(form.headers()['retry-after'] ?? 60) * 1000);
+      continue;
+    }
+    await page.locator('input[name="username"]').fill(email);
+    await page.locator('input[name="password"]').fill(PASSWORD);
+    loginHits.push(Date.now());
+    const [submit] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.request().method() === 'POST' &&
+          /\/login(\?|$)/.test(new URL(r.url()).pathname + new URL(r.url()).search),
+      ),
+      page.locator('form button[type="submit"], form input[type="submit"]').first().click(),
+    ]);
+    if (submit.status() === 429) {
+      await sleep(Number(submit.headers()['retry-after'] ?? 60) * 1000);
+      continue;
+    }
+    await page.waitForURL(APP_ORIGIN_RE);
+    return;
+  }
+  throw new Error('sign-in kept hitting the login rate limit');
 }
 
 export const test = base.extend<{ user: { email: string; password: string } }>({

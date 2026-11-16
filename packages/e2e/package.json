@@ -3,9 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Playwright end-to-end tests against the running local stack.",
+  "description": "Playwright end-to-end tests against the local stack (default) or the k3s cluster (E2E_TARGET=cluster).",
   "scripts": {
     "test": "playwright test",
+    "test:cluster": "node scripts/run-cluster.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

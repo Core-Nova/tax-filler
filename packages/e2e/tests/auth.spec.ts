@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { IS_CLUSTER, SESSION_COOKIE } from './env';
 import { PASSWORD, randomEmail, signIn, tokenFromMail } from './fixtures';
 
 test('sign up, confirm by mail, sign in, sign out', async ({ page, context }) => {
@@ -21,9 +22,10 @@ test('sign up, confirm by mail, sign in, sign out', async ({ page, context }) =>
   await expect(page.getByText('Данъчно задължено лице')).toBeVisible();
 
   const cookies = await context.cookies();
-  const session = cookies.find((c) => c.name.includes('tf_session'));
+  const session = cookies.find((c) => c.name === SESSION_COOKIE);
   expect(session).toBeDefined();
   expect(session!.httpOnly).toBe(true);
+  expect(session!.secure).toBe(IS_CLUSTER);
   const visible = await page.evaluate(() => document.cookie);
   expect(visible).not.toContain(session!.value);
   expect(visible).not.toContain('tf_session');

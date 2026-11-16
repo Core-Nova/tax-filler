@@ -1,17 +1,26 @@
 import { defineConfig } from '@playwright/test';
+import { APP_URL, IS_CLUSTER } from './tests/env';
 
 export default defineConfig({
   testDir: './tests',
-  fullyParallel: true,
-  workers: 2,
+  globalSetup: './global-setup.ts',
+  fullyParallel: !IS_CLUSTER,
+  // The cluster rate limits /login to 5 per minute per IP (deploy/k8s kong.yml), so a single
+  // worker signs in at a controlled pace; the sign-in fixture waits when the budget is used up.
+  workers: IS_CLUSTER ? 1 : 2,
   retries: 0,
-  timeout: 60_000,
+  timeout: IS_CLUSTER ? 240_000 : 60_000,
   expect: { timeout: 10_000 },
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:8082',
+    baseURL: APP_URL,
     trace: 'on-first-retry',
     locale: 'bg-BG',
+    // Chromium ignores NODE_EXTRA_CA_CERTS, so it cannot be told to trust the cluster's local CA
+    // (deploy/k8s/local-ca.crt). The certificate is only ever that local development CA, so the
+    // browser skips verification in cluster mode and tests/tls.spec.ts proves the chain really
+    // verifies against that CA. Local mode is plain http and never ignores anything.
+    ignoreHTTPSErrors: IS_CLUSTER,
   },
   projects: [
     { name: 'mobile', use: { viewport: { width: 375, height: 812 } } },
