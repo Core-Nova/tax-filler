@@ -13,6 +13,8 @@ dependency order, first unticked item is next. Choices made without asking are
 in the "Assumptions" tab; follow the user's edits there. A scheduled routine
 ("Tax filler: continue design and build") works through the list every 6 hours.
 Build items include their tests and end with a local commit; never push.
+Tick each item in the same run as its commit, and at the end of every run update
+the "Progress & blockers" tab (counts per phase, milestones, running now, blockers).
 
 ## Environment (checked 2026-11-15)
 
@@ -61,6 +63,17 @@ Each app and service folder has a `SKILL.md` with its contract and rules.
 | A new feature or architectural change | `skills/design/design-considerations/SKILL.md` |
 | Prioritisation or trade-offs | `skills/design/business-impact/SKILL.md` |
 | Any test | `skills/design/testing/SKILL.md` |
+| Any code | `docs/engineering/code-guidelines.md` (binding) |
+
+All documentation is indexed in `docs/README.md`; link every new README or SKILL.md there.
+
+## Code rules (from the owner, binding; details in docs/engineering/code-guidelines.md)
+
+- Layers: controller → service → repository, with entity, dto, model, mapper, client, config.
+- Functions at most 120 lines, at most 3 levels of nesting, no function inside a function.
+- SOLID; dependencies on interfaces, wired in config.
+- Unfinished or switchable behaviour goes behind a feature flag read through the flag client.
+- Every main folder has a README linked from `docs/README.md`.
 
 ## Non-negotiables
 

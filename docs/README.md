@@ -1,0 +1,78 @@
+# tax-filler documentation index
+
+The one place every document is linked from. `pnpm docs:check` fails when a `README.md` or
+`SKILL.md` in the repository is missing from this page, or when a link here is broken.
+
+Design document (architecture, UI, to-do list, progress):
+https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
+
+## Start here
+
+- [Repository README](../README.md): first start, containers, Kubernetes, end-to-end tests
+- [CLAUDE.md](../CLAUDE.md): working rules for agents and the scheduled routine
+- [Code guidelines](engineering/code-guidelines.md): layers, function shape, SOLID, feature flags, docs
+
+## Main folders
+
+| Folder | Index |
+| --- | --- |
+| Apps | [apps/README.md](../apps/README.md) |
+| Services | [services/README.md](../services/README.md) |
+| Kotlin libraries | [libs/README.md](../libs/README.md) |
+| TypeScript packages | [packages/README.md](../packages/README.md) |
+| Contracts | [contracts/README.md](../contracts/README.md) |
+| Deployment | [deploy/README.md](../deploy/README.md) |
+| Local infrastructure | [infra/README.md](../infra/README.md) |
+| Scripts | [scripts/README.md](../scripts/README.md) |
+| Skills | [skills/README.md](../skills/README.md) |
+
+## Apps
+
+- [apps/bff](../apps/bff/README.md) · [SKILL](../apps/bff/SKILL.md)
+- [apps/client](../apps/client/README.md) · [SKILL](../apps/client/SKILL.md)
+
+## Services
+
+- [api-gateway](../services/api-gateway/README.md) · [SKILL](../services/api-gateway/SKILL.md)
+- [identity-service](../services/identity-service/README.md) · [SKILL](../services/identity-service/SKILL.md)
+- [tax-engine](../services/tax-engine/README.md) · [SKILL](../services/tax-engine/SKILL.md)
+- [filing-service](../services/filing-service/README.md) · [SKILL](../services/filing-service/SKILL.md)
+- [document-service](../services/document-service/README.md) · [SKILL](../services/document-service/SKILL.md)
+- [notification-service](../services/notification-service/README.md) · [SKILL](../services/notification-service/SKILL.md)
+- [submission-service](../services/submission-service/README.md) · [SKILL](../services/submission-service/SKILL.md)
+- [billing-service](../services/billing-service/README.md) · [SKILL](../services/billing-service/SKILL.md)
+- [audit-service](../services/audit-service/README.md) · [SKILL](../services/audit-service/SKILL.md)
+
+## Libraries and packages
+
+- [libs/common](../libs/common/README.md) · [libs/messaging](../libs/messaging/README.md) ·
+  [libs/security](../libs/security/README.md) · [libs/validation](../libs/validation/README.md) ·
+  [libs/web](../libs/web/README.md)
+- [packages/e2e](../packages/e2e/README.md) · [packages/test-data](../packages/test-data/README.md)
+
+## Contracts
+
+- [Contracts overview](../contracts/README.md)
+- [Questions contract](../contracts/questions/README.md)
+- [Documents contract](../contracts/documents/README.md)
+
+## Deployment
+
+- [Kubernetes apps](../deploy/k8s/base/apps/README.md)
+
+## Skills
+
+Design: [business impact](../skills/design/business-impact/SKILL.md) ·
+[design considerations](../skills/design/design-considerations/SKILL.md) ·
+[testing](../skills/design/testing/SKILL.md)
+
+Tax law (engineering reference, not legal advice):
+[overview](../skills/tax-law/bg-tax-overview/SKILL.md) ·
+[form 2001](../skills/tax-law/bg-form-2001-and-appendices/SKILL.md) ·
+[income types and rates](../skills/tax-law/bg-income-types-and-rates/SKILL.md) ·
+[reliefs](../skills/tax-law/bg-reliefs-and-deductions/SKILL.md) ·
+[source documents](../skills/tax-law/bg-source-documents/SKILL.md) ·
+[identifiers](../skills/tax-law/bg-identifiers-and-validation/SKILL.md) ·
+[deadlines and penalties](../skills/tax-law/bg-deadlines-and-penalties/SKILL.md) ·
+[NRA filing channels](../skills/tax-law/bg-nra-filing-channels/SKILL.md) ·
+[social security](../skills/tax-law/bg-social-security-self-insured/SKILL.md)
