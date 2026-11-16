@@ -1,0 +1,21 @@
+# Code guidelines (docs/engineering/code-guidelines.md section 2), enforced on every Kotlin module.
+# detekt reports a value >= threshold, so some thresholds are one above the allowed maximum.
+build:
+  maxIssues: 0
+
+complexity:
+  LongMethod:
+    active: true
+    threshold: 120
+  NestedBlockDepth:
+    active: true
+    threshold: 4 # reports depth 4 and deeper: at most 3 levels allowed
+  LongParameterList:
+    active: true
+    functionThreshold: 6 # reports 6 or more: at most 5 parameters
+    constructorThreshold: 8
+    ignoreDefaultParameters: false
+
+taxfiller:
+  NoLocalFunction:
+    active: true

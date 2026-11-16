@@ -1,0 +1,7 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>NestedBlockDepth:PrincipalTest.kt$PrincipalTest$@Test fun `full decision table`()</ID>
+  </CurrentIssues>
+</SmellBaseline>

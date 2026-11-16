@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>NoLocalFunction:InterviewTest.kt$InterviewTest$fun code( key: String, value: Any?, )</ID>
+    <ID>NoLocalFunction:InterviewTest.kt$InterviewTest$fun holds( cond: String, answers: Map&lt;String, Any?&gt;, )</ID>
+  </CurrentIssues>
+</SmellBaseline>
