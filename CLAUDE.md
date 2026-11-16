@@ -77,6 +77,7 @@ Each app and service folder has a `SKILL.md` with its contract and rules.
 | Prioritisation or trade-offs              | `skills/design/business-impact/SKILL.md`                                 |
 | Any test                                  | `skills/design/testing/SKILL.md`                                         |
 | Any code                                  | `docs/engineering/code-guidelines.md` (binding)                          |
+| API or event shapes | the file under `contracts/` (index in contracts/README.md) |
 
 All documentation is indexed in `docs/README.md`; link every new README or SKILL.md there.
 

@@ -8,6 +8,11 @@ description: Contract and rules for admin-service, the feature flag store and ad
 **Stack:** Kotlin, Spring Boot, PostgreSQL (own database `admin`), Flyway, NATS JetStream.
 Layers as in the code guidelines; evaluation code comes from `libs/flags` and is never copied.
 
+## Contracts
+
+- [events/usage.md](../../contracts/events/usage.md): the usage events it counts
+- No OpenAPI file of its own yet. Its `/api/admin/flags*` and `/api/admin/usage*` endpoints are described as the BFF exposes them in [openapi/bff.yaml](../../contracts/openapi/bff.yaml).
+
 ## Responsibilities
 
 - Hold flag overrides and targeting per flag and environment; the registry

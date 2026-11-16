@@ -16,6 +16,12 @@ output. Note: Tesseract's default LSTM recogniser is a small local neural
 network. If that is ruled out, switch to the legacy engine (`--oem 0`, needs the
 legacy `tessdata` files) and expect lower accuracy on photos.
 
+## Contracts
+
+- [openapi/document.yaml](../../contracts/openapi/document.yaml): upload, scan and page images
+- [documents/README.md](../../contracts/documents/README.md): the upload and scan flow end to end
+- [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml): the events it publishes and consumes
+
 ## Responsibilities
 
 - Issue pre-signed upload URLs; register documents against an owner and a case.

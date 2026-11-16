@@ -11,6 +11,17 @@ Read `skills/tax-law/bg-nra-filing-channels` first: there is no known public
 NRA API for third-party submission, so this service prepares and records;
 a human files.
 
+**Status: design only.** The first slice is prepare-and-render, as in
+[openapi/submission.yaml](../../contracts/openapi/submission.yaml) (`/preparations`): a complete
+case at a reviewed version becomes an immutable snapshot and a PDF, laid out from
+[computation/README.md](../../contracts/computation/README.md). Filing with the NRA stays out of
+scope. The gates, pack and filing routes below are the later full shape.
+
+## Contracts
+
+- [openapi/submission.yaml](../../contracts/openapi/submission.yaml): **design only**, the service is not built
+- [computation/README.md](../../contracts/computation/README.md): the computation it prepares from
+
 ## Responsibilities
 
 - Render an approved computation into the official form layout (PDF, per
@@ -41,6 +52,8 @@ NRA authorisation for this client exists (stored with date), and the delegation
 includes `filing:prepare`.
 
 ## API
+
+The first slice is the `/preparations` API in the contract. The routes below come later.
 
 - `POST /filings` `{caseId, computationId, channel}` → pack id
 - `GET /filings/{id}/pack` → portal-ordered values (JSON for the guide UI)

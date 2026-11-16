@@ -7,6 +7,11 @@ description: Contract and rules for the user service — accounts, authenticatio
 
 **Stack:** Kotlin, Spring Boot, Spring Authorization Server (OIDC), PostgreSQL.
 
+## Contracts
+
+- [openapi/identity.yaml](../../contracts/openapi/identity.yaml): the HTTP API (registration, sign-in steps, `/users/me`, admin API; standard OIDC endpoints listed)
+- [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml): the events it publishes
+
 ## Responsibilities
 
 - Registration, email/phone verification, login, logout, account recovery.

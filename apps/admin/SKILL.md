@@ -9,6 +9,10 @@ description: Contract and rules for the admin panel web app (apps/admin) - secti
 development. Deployed as its own image `admin-web` (`apps/admin/Dockerfile`, nginx-unprivileged on 8080,
 static files, `nginx.conf` + `security-headers.conf`) and Deployment `deploy/k8s/base/apps/admin-web`.
 
+## Contracts
+
+- [openapi/bff.yaml](../../contracts/openapi/bff.yaml): the `/api/admin/*` routes the app calls
+
 ## Deployment
 
 - Host `admin.<env host>` (`admin.taxfiller.localhost` for local-vm) has its own Ingress `taxfiller-admin`:

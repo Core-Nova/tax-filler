@@ -10,6 +10,11 @@ behind interfaces: transactional email (EU region), Expo Push API for mobile,
 SMS aggregator for one-time codes. Starts life as a module; split when volume
 or release cadence demands.
 
+## Contracts
+
+- [events/notify.md](../../contracts/events/notify.md): the `notify.email.requested` command
+- [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml): the events it consumes
+
 ## Responsibilities
 
 - Turn domain events into messages using versioned templates (bg, en).

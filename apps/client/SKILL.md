@@ -13,6 +13,11 @@ react-native-vision-camera with a document-edge detector.
 One codebase, three targets. No separate Android and iOS apps; no separate web
 app. Platform differences live in `*.native.tsx` / `*.web.tsx` files, kept few.
 
+## Contracts
+
+- [openapi/bff.yaml](../../contracts/openapi/bff.yaml): the API the client calls
+- [questions/README.md](../../contracts/questions/README.md): the question format and block pages
+
 ## Structure
 
 ```
@@ -37,8 +42,10 @@ src/
    must not need an app release. New question _types_ do, so keep the set small:
    yes/no, single choice, multi choice, money, percent, date, text, identifier,
    search-and-pick (country), field group (up to four fields), repeater.
-3. **One question per screen** on phones; grouped forms on wide web layouts for
-   accountants, from the same question definitions.
+3. **One question per screen** on phones. From 1024 px a whole block of questions is one
+   page, from the same question definitions: the client asks the BFF with `view=block`, behind
+   the flag `questionnaire.desktop_block_page` (off gives one question per screen on desktop as
+   well). Grouped forms for accountants use the same definitions.
 4. **Always show provenance.** Any pre-filled value shows where it came from
    (document thumbnail or "you answered"), and can be opened.
 5. **Acting-for banner.** When an accountant is inside a client's case the

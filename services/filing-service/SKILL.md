@@ -7,6 +7,14 @@ description: Contract and rules for the tax-case service — cases per taxpayer 
 
 **Stack:** Kotlin, Spring Boot, PostgreSQL (relational core + JSONB answers).
 
+## Contracts
+
+- [openapi/filing.yaml](../../contracts/openapi/filing.yaml): cases, answers, documents and proposals
+- [questions/README.md](../../contracts/questions/README.md): the interview step shape it stores answers for
+- [documents/README.md](../../contracts/documents/README.md): needed documents, scanning and confirmation
+- [computation/README.md](../../contracts/computation/README.md): the computation it snapshots
+- [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml): the events it consumes and publishes
+
 ## Responsibilities
 
 - Own the **tax case**: one taxpayer, one tax year, one form family.
@@ -46,6 +54,8 @@ filed → correcting → filed
 - `approved` binds to one `computation_id`. Any later change to answers or items
   drops the case back to `in_progress` and voids the approval.
 - Only the taxpayer (`sub` with no `act` claim) may approve.
+- Today the database allows only `in_progress`, `ready_for_review`, `prepared` and `abandoned`
+  (`V1__cases.sql`). No transition rules are enforced yet (item I12); the machine above is the target.
 
 ## API
 
@@ -84,7 +94,7 @@ Publishes: `case.created`, `case.status_changed`, `case.approved`,
 
 - State-machine tests: every illegal transition is rejected; approval is voided
   by any change.
-- Concurrency test: two writers, one wins, the other gets `412`.
+- Concurrency test: two writers, one wins, the other gets 409 `case_changed`.
 - Contract tests (Pact) with bff as consumer and tax-engine as provider.
 - Encryption test: no ЕГН or IBAN appears in a raw database dump or in logs.
 
