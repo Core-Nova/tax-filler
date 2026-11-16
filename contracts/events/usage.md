@@ -14,12 +14,12 @@ costs one count; nobody retries it from a database.
 | --- | --- | --- | --- | --- |
 | `IDENTITY` (`user.>`, 7 days) | `user.registered` | identity-service | `userId` | an account is created |
 | `IDENTITY` | `user.verified` | identity-service | `userId` | the email link is used the first time |
-| `CASE` (`case.>`, 7 days) | `case.created` | filing-service | `caseId`, `taxYear` | a case is created |
-| `CASE` | `case.answered` | filing-service | `caseId`, `taxYear` | the **first** answer of a case is saved (once per case) |
-| `CASE` | `case.documents_started` | filing-service | `caseId`, `taxYear` | the **first** document proposal of a case is confirmed or typed by hand (once per case) |
-| `CASE` | `case.proposal_confirmed` | filing-service | `caseId`, `taxYear`, `docType`, `fieldsTotal`, `fieldsCorrected` | a proposal is confirmed; `fieldsCorrected` = fields whose confirmed value differs from the proposed one |
-| `CASE` | `case.review_opened` | filing-service | `caseId`, `taxYear` | reserved: published once review exists (phase M) |
-| `CASE` | `case.prepared` | filing-service | `caseId`, `taxYear` | reserved: published once the return can be prepared |
+| `FILING` (`case.>`, 7 days) | `case.created` | filing-service | `caseId`, `taxYear` | a case is created |
+| `FILING` | `case.answered` | filing-service | `caseId`, `taxYear` | the **first** answer of a case is saved (once per case) |
+| `FILING` | `case.documents_started` | filing-service | `caseId`, `taxYear` | the **first** document proposal of a case is confirmed or typed by hand (once per case) |
+| `FILING` | `case.proposal_confirmed` | filing-service | `caseId`, `taxYear`, `docType`, `fieldsTotal`, `fieldsCorrected` | a proposal is confirmed; `fieldsCorrected` = fields whose confirmed value differs from the proposed one |
+| `FILING` | `case.review_opened` | filing-service | `caseId`, `taxYear` | reserved: published once review exists (phase M) |
+| `FILING` | `case.prepared` | filing-service | `caseId`, `taxYear` | reserved: published once the return can be prepared |
 | `DOCUMENT` (existing) | `document.extracted` | document-service | as in `contracts/documents/README.md` | admin-service reads only `docType` and the field confidences |
 | `DOCUMENT` (existing) | `document.failed` | document-service | as in `contracts/documents/README.md` | |
 | `NOTIFY` (existing) | `notify.email.sent` | notification-service | `template` | the SMTP provider accepted the message |

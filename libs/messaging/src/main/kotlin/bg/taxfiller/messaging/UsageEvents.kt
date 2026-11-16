@@ -16,7 +16,7 @@ object IdentityEvents {
 
 /** Case events published by filing-service (contracts/events/usage.md). */
 object CaseEvents {
-    const val STREAM = "CASE"
+    const val STREAM = "FILING"
     const val CREATED = "case.created"
     const val ANSWERED = "case.answered"
     const val DOCUMENTS_STARTED = "case.documents_started"
