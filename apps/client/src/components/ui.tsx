@@ -25,6 +25,8 @@ export function Text({
   style?: TextStyle;
   children: ReactNode;
   accessibilityRole?: 'header' | 'text' | 'alert';
+  /** Heading level on web (1 by default for a header); a greeting is level 2. */
+  'aria-level'?: number;
   testID?: string;
 }) {
   const colors = useColors();
@@ -109,20 +111,28 @@ export function LinkButton({
   label,
   onPress,
   testID,
+  accessibilityLabel,
+  color,
+  align = 'center',
 }: {
   label: string;
   onPress: () => void;
   testID?: string;
+  /** When the visible text carries decoration (a chevron) the spoken name stays plain. */
+  accessibilityLabel?: string;
+  color?: string;
+  align?: 'center' | 'flex-start' | 'flex-end';
 }) {
   const colors = useColors();
   return (
     <Pressable
       testID={testID}
       accessibilityRole="link"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      style={{ minHeight: size.touchTarget, justifyContent: 'center', alignItems: 'center' }}
+      style={{ minHeight: size.touchTarget, justifyContent: 'center', alignItems: align }}
     >
-      <Text variant="label" color={colors.brand}>
+      <Text variant="label" color={color ?? colors.brand}>
         {label}
       </Text>
     </Pressable>

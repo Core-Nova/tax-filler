@@ -84,9 +84,9 @@ describe('answer tile markup', () => {
   });
 
   it('keeps the accessible name given by the caller and falls back to the label', () => {
-    expect(html(<AnswerTile label="Да" accessibilityLabel="Да, 1 от 2" onPress={noop} />)).toContain(
-      'aria-label="Да, 1 от 2"',
-    );
+    expect(
+      html(<AnswerTile label="Да" accessibilityLabel="Да, 1 от 2" onPress={noop} />),
+    ).toContain('aria-label="Да, 1 от 2"');
     expect(html(<AnswerTile label="Да" onPress={noop} />)).toContain('aria-label="Да"');
   });
 

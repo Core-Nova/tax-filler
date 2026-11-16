@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Card, LinkButton, PrimaryButton, Text } from '../components/ui';
+import { PrimaryButton, Text } from '../components/ui';
 import { useColors, useI18n } from '../providers';
 import { space } from '../theme/tokens';
 import { MultiChoice, SingleChoice } from './choices';
@@ -12,12 +12,13 @@ import {
   PercentField,
   TextField,
 } from './fields';
-import { fromStoredValue, localText, rendererFor, toAnswerValue, toggleMulti } from './logic';
+import { fromStoredValue, rendererFor, toAnswerValue, toggleMulti } from './logic';
 import type { DateParts, RawInput } from './logic';
 import type { AnswerValue, Question } from './types';
 
 /**
- * Renders one question from data only. Mount it with `key={question.key}` so its input resets
+ * Renders the answer part of one question from data only; the heading (guide, question text,
+ * "why do we ask") is passed in as `header` and shown above the answers. Mount it with `key={question.key}` so its input resets
  * when the question changes. Unknown question types are shown as a text field (contract rule 2).
  */
 export function QuestionRenderer({
@@ -26,8 +27,7 @@ export function QuestionRenderer({
   stored,
   serverError,
   busy,
-  canGoBack,
-  onGoBack,
+  header,
   onSubmit,
 }: {
   question: Question;
@@ -36,8 +36,7 @@ export function QuestionRenderer({
   /** Error code from the server for the last submit, if any. */
   serverError?: string | undefined;
   busy: boolean;
-  canGoBack: boolean;
-  onGoBack: () => void;
+  header: ReactNode;
   onSubmit: (value: AnswerValue) => void;
 }) {
   const { lang, t, errorText } = useI18n();
@@ -45,24 +44,26 @@ export function QuestionRenderer({
   const kind = rendererFor(question.type);
   const [raw, setRaw] = useState<RawInput>(() => fromStoredValue(question, stored, lang));
   const [localError, setLocalError] = useState<string | undefined>(undefined);
-  const [helpOpen, setHelpOpen] = useState(false);
 
   const errorCode = localError ?? serverError;
 
-  function submit(input: RawInput) {
-    const result = toAnswerValue(question, input);
-    if ('error' in result) {
-      setLocalError(result.error);
-      return;
-    }
-    setLocalError(undefined);
-    onSubmit(result.ok);
-  }
+  const submit = useCallback(
+    (input: RawInput) => {
+      const result = toAnswerValue(question, input);
+      if ('error' in result) {
+        setLocalError(result.error);
+        return;
+      }
+      setLocalError(undefined);
+      onSubmit(result.ok);
+    },
+    [question, onSubmit],
+  );
 
-  function change(next: RawInput) {
+  const change = useCallback((next: RawInput) => {
     setRaw(next);
     setLocalError(undefined);
-  }
+  }, []);
 
   const common = { question, hasError: Boolean(errorCode), onSubmit: () => submit(raw) };
   const text = typeof raw === 'string' ? raw : '';
@@ -124,7 +125,6 @@ export function QuestionRenderer({
 
   const needsContinue = kind !== 'single';
   const multiEmpty = kind === 'multi' && (!Array.isArray(raw) || raw.length === 0);
-  const help = localText(question.help, lang);
 
   return (
     <View style={{ flex: 1 }}>
@@ -133,23 +133,7 @@ export function QuestionRenderer({
         contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}
         keyboardShouldPersistTaps="handled"
       >
-        <Text variant="question" accessibilityRole="header" testID="question-text">
-          {localText(question.text, lang)}
-        </Text>
-        {help ? (
-          <View style={{ gap: space.sm }}>
-            <LinkButton
-              testID="help-link"
-              label={helpOpen ? t('interview.helpHide') : t('interview.help')}
-              onPress={() => setHelpOpen((o) => !o)}
-            />
-            {helpOpen ? (
-              <Card>
-                <Text testID="help-text">{help}</Text>
-              </Card>
-            ) : null}
-          </View>
-        ) : null}
+        {header}
         {field}
         {errorCode ? (
           <Text variant="label" color={colors.error} accessibilityRole="alert" testID="field-error">
@@ -166,9 +150,6 @@ export function QuestionRenderer({
             disabled={multiEmpty}
             onPress={() => submit(raw)}
           />
-        ) : null}
-        {canGoBack ? (
-          <LinkButton testID="back" label={t('common.back')} onPress={onGoBack} />
         ) : null}
       </View>
     </View>

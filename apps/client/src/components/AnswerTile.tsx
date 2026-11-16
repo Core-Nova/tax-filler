@@ -35,7 +35,9 @@ export function AnswerTile({
       accessibilityRole={multi ? 'checkbox' : 'button'}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={
-        multi ? { checked: on, disabled: Boolean(disabled) } : { selected: on, disabled: Boolean(disabled) }
+        multi
+          ? { checked: on, disabled: Boolean(disabled) }
+          : { selected: on, disabled: Boolean(disabled) }
       }
       // react-native-web reads the aria-* props; accessibilityState alone left the state unannounced
       {...(multi ? { 'aria-checked': on } : { 'aria-selected': on })}
@@ -43,7 +45,12 @@ export function AnswerTile({
       style={(s) =>
         ({
           ...tileAppearance(
-            { selected: on, pressed: s.pressed, hovered: Boolean((s as { hovered?: boolean }).hovered), disabled },
+            {
+              selected: on,
+              pressed: s.pressed,
+              hovered: Boolean((s as { hovered?: boolean }).hovered),
+              disabled,
+            },
             colors,
           ),
           justifyContent: 'center',
@@ -57,7 +64,13 @@ export function AnswerTile({
       </View>
       <View
         pointerEvents="none"
-        style={{ position: 'absolute', right: space.lg, top: 0, bottom: 0, justifyContent: 'center' }}
+        style={{
+          position: 'absolute',
+          right: space.lg,
+          top: 0,
+          bottom: 0,
+          justifyContent: 'center',
+        }}
       >
         {on ? (
           <Text variant="answer" color={colors.brand} testID="tile-tick">
