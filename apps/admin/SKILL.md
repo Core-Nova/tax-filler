@@ -43,3 +43,11 @@ when unverified), lock or unlock, sign out everywhere. Role editing (ACCOUNTANT,
 shown fixed and always sent) appears for ADMIN only. Lock, sign out everywhere and role changes go through
 `ConfirmDialog` with old to new. Problem codes become plain words in `model/user.ts` (`problemText`). Accountant
 verification and deletion requests are later phases and show nothing here.
+
+## Overview, Usage and Reports (X15, X17)
+
+`src/features/usage`: model (`usage.ts`: metric list, range validation mirroring the BFF `UsageRangeQuery`, funnel
+rows, sums, CSV), api (`/api/admin/usage/{summary,daily,funnel}`), hooks (`useRemote`), components. ADMIN and
+ANALYST only; Overview calls the summary only for those roles. Charts are hand-rolled SVG or CSS bars, each with a
+text alternative. The CSV is built in the browser from the daily rows of one month and holds numbers only. Do not
+add a chart library or any per-person data here.

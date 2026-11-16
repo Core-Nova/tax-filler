@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useMe } from '../features/session/hooks/useSession';
-import { sectionsFor } from '../features/session/model/access';
+import { canSeeUsage, sectionsFor } from '../features/session/model/access';
+import { OverviewStats } from '../features/usage/components/OverviewStats';
 
 export function OverviewPage() {
   const me = useMe();
@@ -9,6 +10,7 @@ export function OverviewPage() {
     <>
       <h1>Overview</h1>
       <p className="muted">What your role can do. Nothing here shows tax data.</p>
+      {canSeeUsage(me.roles) ? <OverviewStats /> : null}
       {sections.map((section) => (
         <div className="card" key={section.id}>
           <h2>

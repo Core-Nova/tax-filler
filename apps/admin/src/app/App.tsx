@@ -8,6 +8,8 @@ import { ComingSoonPage } from '../pages/ComingSoonPage';
 import { NoAccessPage } from '../pages/NoAccessPage';
 import { FlagsPage } from '../pages/FlagsPage';
 import { OverviewPage } from '../pages/OverviewPage';
+import { ReportsPage } from '../pages/ReportsPage';
+import { UsagePage } from '../pages/UsagePage';
 import { UsersPage } from '../pages/UsersPage';
 
 /** Built sections by id; a section without an entry here shows its "coming in phase" page. */
@@ -15,6 +17,8 @@ const PAGES: Record<string, () => ReactElement> = {
   overview: () => <OverviewPage />,
   flags: () => <FlagsPage />,
   users: () => <UsersPage />,
+  usage: () => <UsagePage />,
+  reports: () => <ReportsPage />,
 };
 
 function SectionPage({ section }: { section: Section }) {

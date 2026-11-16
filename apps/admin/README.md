@@ -11,7 +11,7 @@ Contract and rules for agents: [SKILL.md](SKILL.md). It never shows tax data.
 | --------- | -------------------------------------------------------------------------------------------------- |
 | `ADMIN`   | everything                                                                                         |
 | `SUPPORT` | Users only: find by exact email, status, resend verification, lock and unlock, sign out everywhere |
-| `ANALYST` | Usage and Reports only, no users                                                                   |
+| `ANALYST` | Overview, Usage and Reports only, no users                                                         |
 
 The left navigation lists only the sections the role may use (Overview, Feature flags, Users, Usage, Reports,
 Email, System, Audit). A section a later phase builds shows a short "Coming in phase" page. The BFF and the
@@ -42,7 +42,7 @@ pnpm --filter @taxfiller/admin build        # dist/
 ```
 src/app/         App (session, gate, routes)          src/pages/       one thin component per route
 src/components/  AppShell and shared UI               src/api/http.ts  fetch with CSRF header, problem+json errors
-src/features/<feature>/{components,hooks,api,model}   session, flags, users (X16)
+src/features/<feature>/{components,hooks,api,model}   session, flags, users (X16), usage (X15, X17)
 src/styles/      global.css with the Indigo tokens (light, dark through prefers-color-scheme)
 ```
 
@@ -50,3 +50,15 @@ Image: `apps/admin/Dockerfile` (nginx-unprivileged, port 8080, build context is 
 `scripts/docker-build-all.sh --push admin-web`); manifests in `deploy/k8s/base/apps/admin-web` and the Ingress
 `taxfiller-admin` (host `admin.taxfiller.localhost`; address allow list in prod, see
 [deploy/README.md](../../deploy/README.md)).
+
+## Overview, Usage and Reports (X15, X17)
+
+`src/features/usage`, ADMIN and ANALYST only (SUPPORT neither sees the tiles nor can open the sections; the BFF
+refuses it too). Overview: stat tiles for today, 7 and 30 days (sign-ups, verified, returns started, first
+answers, documents scanned, emails sent and failed). Usage: date range (default last 30 days, at most 366, same
+rules as the BFF) and optional tax year; funnel bars relative to the first step with count and share of the
+previous step; hand-rolled SVG lines for sign-ups and returns started with a hidden table as text alternative;
+scanner results with shares; fields corrected as a share of fields confirmed. Reports: pick a month, totals per
+metric (sum of the daily rows), "Download CSV" built in the browser (`taxfiller-usage-YYYY-MM.csv`, `day` plus
+one numeric column per metric). All three have loading, empty ("No activity in this period") and error states.
+Numbers use the `en-GB` locale. The error rate is not shown: no such metric exists yet.

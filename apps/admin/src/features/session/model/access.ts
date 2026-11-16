@@ -39,16 +39,14 @@ export const SECTIONS: readonly Section[] = [
     path: '/usage',
     label: 'Usage',
     roles: ['ADMIN', 'ANALYST'],
-    comingIn: 'X15',
-    summary: 'Usage numbers without personal data.',
+    summary: 'Funnel, sign-ups per day, scanner results. No personal data.',
   },
   {
     id: 'reports',
     path: '/reports',
     label: 'Reports',
     roles: ['ADMIN', 'ANALYST'],
-    comingIn: 'X17',
-    summary: 'Aggregated reports.',
+    summary: 'Monthly totals and a CSV download.',
   },
   {
     id: 'email',
@@ -86,4 +84,9 @@ export function sectionsFor(roles: readonly string[]): Section[] {
 
 export function isAdminUser(roles: readonly string[]): boolean {
   return roles.some((role) => role === 'ADMIN' || role === 'SUPPORT' || role === 'ANALYST');
+}
+
+/** Overview shows usage tiles only to roles the usage API accepts (ANALYST and ADMIN). */
+export function canSeeUsage(roles: readonly string[]): boolean {
+  return SECTIONS.some((section) => section.id === 'usage' && canUse(roles, section));
 }

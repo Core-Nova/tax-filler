@@ -55,8 +55,8 @@ describe('navigation by role', () => {
 
   it('shows a short coming-in-phase page for an unbuilt section', async () => {
     mockFetch(signedInAs('ADMIN'));
-    renderApp('/usage');
-    expect(await screen.findByText('Coming in phase X15.')).toBeTruthy();
+    renderApp('/email');
+    expect(await screen.findByText('Coming in phase X17.')).toBeTruthy();
   });
 });
 
