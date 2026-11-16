@@ -18,6 +18,7 @@ const SKIP_DIRS = new Set([
   '.git',
   '.claude',
   'dist',
+  '.pytest_cache',
 ]);
 const DOC_NAMES = new Set(['README.md', 'SKILL.md']);
 const INDEX = join('docs', 'README.md');

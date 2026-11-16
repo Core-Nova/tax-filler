@@ -10,3 +10,6 @@ pnpm-lock.yaml
 packages/api-types/src/generated
 contracts
 services/document-service/templates
+.claude
+playwright-report
+test-results
