@@ -1,0 +1,106 @@
+{
+  "apps/bff/src/app.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 10
+    }
+  },
+  "apps/bff/src/upstream.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "apps/bff/test/app.test.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "apps/bff/test/documents.test.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/client/src/app/documents/[id]/check.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/client/src/app/documents/index.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/client/src/app/interview/index.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/client/src/app/sign-up.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/client/src/documents/CaptureSheet.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/client/src/documents/io.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/client/src/documents/logic.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/client/src/interview/QuestionRenderer.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/client/src/interview/fields.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/client/test/documents.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/client/test/logic.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "scripts/smoke-cluster.mjs": {
+    "max-depth": {
+      "count": 1
+    }
+  }
+}

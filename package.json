@@ -18,6 +18,7 @@
     "k8s:smoke": "node scripts/smoke-cluster.mjs",
     "lint": "pnpm lint:ts && pnpm lint:format",
     "lint:ts": "eslint .",
+    "lint:suppress-update": "eslint . --prune-suppressions",
     "lint:format": "prettier --check \"**/*.{ts,tsx,js,mjs,json,yml,yaml}\"",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,yml,yaml}\"",
     "test:ts": "pnpm -r --if-present test",

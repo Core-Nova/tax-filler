@@ -29,6 +29,29 @@ export default tseslint.config(
     },
   },
   {
+    // Code guidelines section 2 (docs/engineering/code-guidelines.md): function shape.
+    // Existing violations are frozen in eslint-suppressions.json (ESLint bulk suppressions);
+    // the file may only shrink. Update it with: pnpm lint:suppress-update
+    rules: {
+      'max-lines-per-function': ['error', { max: 120, skipBlankLines: false, skipComments: false }],
+      'max-depth': ['error', 3],
+      'max-params': ['error', 5],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: ':function FunctionDeclaration',
+          message: 'No function declared inside another function: move it to module level.',
+        },
+        {
+          selector:
+            ':function VariableDeclarator[init.type=/^(ArrowFunctionExpression|FunctionExpression)$/]',
+          message:
+            'No named function assigned inside another function: move it to module level (inline arrows as call arguments, e.g. useCallback(() => ..., []), are fine).',
+        },
+      ],
+    },
+  },
+  {
     files: ['scripts/**/*.mjs'],
     rules: { 'no-console': 'off' },
   },
