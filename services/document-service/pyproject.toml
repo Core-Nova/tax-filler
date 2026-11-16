@@ -79,3 +79,27 @@ max-nested-blocks = 3
 "tests/service/test_flow.py" = ["PLR0913"]
 "tests/*" = ["PLC0415"]
 "tests/service/*" = ["PLC0415", "E501", "B017"]
+
+# Layers (docs/engineering/code-guidelines.md section 1): api > services > repositories, with
+# `pipeline` as a domain module that none of them may be imported by. Optional layers (in
+# parentheses) do not exist yet; the contracts start to bite after W11 creates the packages.
+# Run: uv run --with import-linter lint-imports
+[tool.importlinter]
+root_package = "docscan"
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "api > services > repositories"
+type = "layers"
+layers = [
+    "docscan.api",
+    "(docscan.services)",
+    "(docscan.repositories)",
+]
+
+[[tool.importlinter.contracts]]
+name = "pipeline is independent of the layers"
+type = "forbidden"
+source_modules = ["docscan.pipeline"]
+# After W11 add "docscan.services" and "docscan.repositories": forbidden modules must exist.
+forbidden_modules = ["docscan.api"]
