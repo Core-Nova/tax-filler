@@ -408,6 +408,31 @@ class InterviewTest {
     }
 
     @Test
+    fun `at with a question that is not reachable yet is ignored`() {
+        val plain = interview.next(emptyMap())
+        plain.question?.key shouldBe "S1"
+        interview.next(emptyMap(), at = "S2") shouldBe plain
+    }
+
+    @Test
+    fun `guide lines are optional and bilingual, the first question and every block have one`() {
+        val s1 = pack.question("S1")!!.guide!!
+        s1.bg.isNotBlank() shouldBe true
+        s1.en.isNotBlank() shouldBe true
+        pack.question("S2")!!.guide shouldBe null
+        pack.blocks.forEach { (it.guide != null) shouldBe true }
+    }
+
+    @Test
+    fun `the guide reaches the client in the question and in the block states`() {
+        val first = json.valueToTree<com.fasterxml.jackson.databind.JsonNode>(interview.next(emptyMap()))
+        first["question"]["guide"]["bg"].asText().isNotBlank() shouldBe true
+        first["blocks"][0]["guide"]["en"].asText().isNotBlank() shouldBe true
+        val second = json.valueToTree<com.fasterxml.jackson.databind.JsonNode>(interview.next(rentOnly, at = "S2"))
+        second["question"].has("guide") shouldBe false
+    }
+
+    @Test
     fun `walking back with at equal to previous reaches the first question and stops`() {
         var step = interview.next(rentOnly)
         val seen = mutableListOf<String>()

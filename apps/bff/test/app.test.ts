@@ -581,6 +581,20 @@ describe('BFF session and sign-in', () => {
         [CASE, undefined],
       ]);
     });
+
+    it('passes the guide lines of the question and the blocks through unchanged', async () => {
+      const step = {
+        question: { key: 'S1', guide: { bg: 'Здравей', en: 'Hello' } },
+        blocks: [{ key: 'situation', state: 'current', guide: { bg: 'Първо', en: 'First' } }],
+      };
+      filing.next = { status: 200, body: { step } };
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/cases/${CASE}/interview`,
+        headers: { authorization: 'Bearer access-mobile' },
+      });
+      expect(res.json().step).toEqual(step);
+    });
   });
 
   it('unknown routes and malformed bodies return problem bodies', async () => {

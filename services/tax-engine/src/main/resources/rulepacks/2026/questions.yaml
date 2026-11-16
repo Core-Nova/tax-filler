@@ -5,13 +5,13 @@ version: '2026.0.2'
 currency: EUR
 
 blocks:
-  - { key: situation, title: { bg: 'Ситуация', en: 'Situation' } }
-  - { key: employment, title: { bg: 'Работа по трудов договор', en: 'Employment' } }
-  - { key: freelance, title: { bg: 'Свободна практика', en: 'Freelance work' } }
-  - { key: rent, title: { bg: 'Наем', en: 'Rent' } }
-  - { key: sales, title: { bg: 'Продажби', en: 'Sales' } }
-  - { key: abroad, title: { bg: 'Доходи от чужбина', en: 'Income from abroad' } }
-  - { key: reliefs, title: { bg: 'Облекчения', en: 'Reliefs' } }
+  - { key: situation, title: { bg: 'Ситуация', en: 'Situation' }, guide: { bg: 'Първо няколко въпроса за годината ти, за да подготвя само това, което ти трябва.', en: 'First a few questions about your year, so I prepare only what you need.' } }
+  - { key: employment, title: { bg: 'Работа по трудов договор', en: 'Employment' }, guide: { bg: 'Сега за работата ти по трудов договор. Документите от работодателя ще ни спестят писане.', en: 'Now your employment. The papers from your employer will save you typing.' } }
+  - { key: freelance, title: { bg: 'Свободна практика', en: 'Freelance work' }, guide: { bg: 'Да минем през свободната практика: доходи, разходи и осигуровки.', en: 'Let us go through freelance work: income, costs and contributions.' } }
+  - { key: rent, title: { bg: 'Наем', en: 'Rent' }, guide: { bg: 'Следват доходите от наем. Нужни са ми само няколко данни.', en: 'Next comes rental income. I only need a few details.' } }
+  - { key: sales, title: { bg: 'Продажби', en: 'Sales' }, guide: { bg: 'Сега продажбите на имоти, акции или крипто през годината.', en: 'Now the sales of property, shares or crypto during the year.' } }
+  - { key: abroad, title: { bg: 'Доходи от чужбина', en: 'Income from abroad' }, guide: { bg: 'Доходите от чужбина имат свои правила. Ще вървим стъпка по стъпка.', en: 'Income from abroad has its own rules. We will go step by step.' } }
+  - { key: reliefs, title: { bg: 'Облекчения', en: 'Reliefs' }, guide: { bg: 'Последно: облекченията, които могат да намалят данъка ти.', en: 'Last: the reliefs that can lower your tax.' } }
 
 yesNo: &yesNo
   - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
@@ -28,6 +28,11 @@ questions:
     block: situation
     type: MULTI
     text: { bg: 'Как изкарваше пари през 2026 г.?', en: 'How did you earn money in 2026?' }
+    guide:
+      {
+        bg: 'Ще те водя стъпка по стъпка. Започваме с най-важното.',
+        en: 'I will guide you step by step. We start with the most important thing.',
+      }
     help:
       {
         bg: 'Избери всичко, което се отнася за теб. От това зависи какво ще те питаме и кои документи ще ти трябват.',
