@@ -2,6 +2,9 @@ openapi: 3.1.0
 info:
   title: document-service
   version: 0.1.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
   description: |
     Document scanning service. Upload goes straight to object storage through a short-lived
     pre-signed URL; the service then validates the object and scans it with a rule-based
@@ -12,6 +15,12 @@ info:
     `documents:read` / `documents:write` and the tax year in `tax_years`. Anyone who may not see a
     document gets 404 `document_not_found`, never 403.
     Page numbers are zero-based and match the `page` of each field.
+
+    Checked against the code (`services/document-service/src/docscan/api`) in B17. Idempotency: no
+    `Idempotency-Key` header is read; `complete` is idempotent by document state. Optimistic
+    concurrency (`If-Match`) is not used: documents have no client-editable fields.
+    Errors are problem details (`application/problem+json`, RFC 9457) with a stable `code`.
+    Events are described in `contracts/asyncapi/events.yaml`.
 servers:
   - url: http://localhost:8085
 security:
@@ -21,6 +30,8 @@ paths:
     post:
       operationId: createDocument
       summary: Register a document and get a pre-signed upload URL
+      x-scopes: [documents:write]
+      x-subject-rule: The upload is owned by the token `sub`. A delegate needs `documents:write` and the tax year in `tax_years`, else 403 `insufficient_scope`.
       requestBody:
         required: true
         content:
@@ -32,11 +43,16 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UploadTicket' }
-        '400': { $ref: '#/components/responses/Problem' }
+        '400':
+          description: "`validation_failed` (field list in `errors`), `unsupported_content_type` or `file_too_large`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
     get:
       operationId: listDocuments
+      x-scopes: [documents:read]
       summary: Documents of the caller (a delegate sees only the granted tax years)
       parameters:
         - name: caseId
@@ -60,6 +76,7 @@ paths:
   /documents/{documentId}/complete:
     post:
       operationId: completeUpload
+      x-scopes: [documents:write]
       summary: Check the uploaded object and queue the scan (idempotent)
       parameters: [{ $ref: '#/components/parameters/DocumentId' }]
       responses:
@@ -82,8 +99,9 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '422':
           description: |
-            The object is not acceptable and was deleted. Codes: `size_mismatch`,
-            `unsupported_file_type`, `unreadable_file`, `too_many_pages`.
+            The object is not acceptable and was deleted (the document becomes `rejected`). Codes:
+            `size_mismatch`, `unsupported_file_type`, `unreadable_file`, `too_many_pages`. Calling
+            `complete` again on a rejected document repeats the stored reason (or `rejected`).
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -95,6 +113,7 @@ paths:
   /documents/{documentId}:
     get:
       operationId: getDocument
+      x-scopes: [documents:read]
       summary: Status, document type and extracted fields (when done)
       parameters: [{ $ref: '#/components/parameters/DocumentId' }]
       responses:
@@ -107,6 +126,7 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
     delete:
       operationId: deleteDocument
+      x-scopes: [documents:write]
       summary: Delete the original, page images and extraction
       parameters: [{ $ref: '#/components/parameters/DocumentId' }]
       responses:
@@ -116,6 +136,7 @@ paths:
   /documents/{documentId}/pages/{page}.png:
     get:
       operationId: getPageImage
+      x-scopes: [documents:read]
       summary: Page image for the confirm screen (the straightened page the fields refer to)
       parameters:
         - { $ref: '#/components/parameters/DocumentId' }
@@ -131,20 +152,41 @@ paths:
             image/png:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`document_not_found` or `page_not_found` (page out of range, not a number, or document not readable)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /health/live:
     get:
       operationId: live
+      summary: Liveness
       security: []
       responses:
-        '200': { description: Process is up }
+        '200':
+          description: Process is up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: up }
   /health/ready:
     get:
       operationId: ready
+      summary: Readiness
       security: []
       responses:
-        '200': { description: Database, storage and NATS are reachable }
-        '503': { description: Something is down; body lists the checks }
+        '200':
+          description: Database, storage and NATS are reachable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ready' }
+        '503':
+          description: Something is down; body lists the checks
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ready' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -173,7 +215,9 @@ components:
           description: >
             Stable. Includes unauthenticated, invalid_token, insufficient_scope,
             document_not_found, page_not_found, validation_failed, unsupported_content_type,
-            file_too_large, upload_missing, internal_error.
+            file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file,
+            too_many_pages, queue_unavailable, not_found, method_not_allowed, http_error,
+            internal_error.
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -181,6 +225,15 @@ components:
           items:
             type: object
             properties: { field: { type: string }, code: { type: string } }
+    Ready:
+      type: object
+      required: [status, checks]
+      properties:
+        status: { type: string, enum: [up, down] }
+        checks:
+          type: object
+          description: database, storage, nats, each up or down
+          additionalProperties: { type: string, enum: [up, down] }
     Status:
       type: string
       enum:
@@ -192,8 +245,16 @@ components:
         caseId: { type: string, minLength: 1, maxLength: 64 }
         taxYear: { type: integer, minimum: 2000, maximum: 2100 }
         typeHint: { type: string, maxLength: 64, pattern: '^[a-z0-9_]+$' }
-        contentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
-        size: { type: integer, minimum: 1, maximum: 20971520, description: Bytes (max 20 MB) }
+        contentType:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: |
+            One of `application/pdf`, `image/jpeg`, `image/png`. The schema accepts any string (1-100
+            characters) and the service answers 400 `unsupported_content_type` for anything else.
+        size:
+          type: integer
+          description: Bytes. Must be between 1 and 20971520 (20 MB), else 400 `file_too_large`.
         filename: { type: string, maxLength: 255 }
     UploadTicket:
       type: object

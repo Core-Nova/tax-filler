@@ -1,0 +1,739 @@
+openapi: 3.1.0
+info:
+  title: identity-service
+  version: 0.1.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    Accounts, sign-in and tokens. Written from the controllers in
+    `services/identity-service/src/main/kotlin/bg/taxfiller/identity`.
+
+    **What is described fully**: the custom JSON endpoints (registration, e-mail verification,
+    `/users/me`, second-factor self-service, the admin API for accounts) and the server-rendered
+    second step of the browser sign-in. **What is only listed**: the standard OpenID Connect
+    endpoints that Spring Authorization Server provides (see the `oidc` tag), because their shapes
+    are fixed by the standards.
+
+    Tokens: RS256 access tokens, audience `taxfiller-api`, 10 minutes. Claims added by
+    `AccessTokenClaims`: `aud`, `azp` (client), `roles` (people: from the account; machines: empty),
+    `amr` (`["pwd"]` or `["pwd","otp","mfa"]`), `sid`, and for client-credentials tokens `scope`
+    (the client's registered scopes, e.g. `flags:read`). Delegation tokens carry `act.sub`.
+
+    Authorization rule everywhere: authorize on the token `sub`, audit on `act.sub` when present.
+    Admin operations here take the audit actor from `act.sub`, else `sub`, and read the staff roles
+    from the `roles` claim. Credentials (second factor) are managed by the account owner in
+    person only: a token with `act` gets 403 `owner_in_person_required`.
+
+    Errors are problem details (`application/problem+json`, RFC 9457) with a stable `code`, from
+    `libs/web` `ProblemHandler`. Exception: a request to a bearer-protected endpoint with a missing
+    or invalid token is rejected by Spring Security's resource-server filter (401, `WWW-Authenticate`
+    header, no problem body) because identity does not use the `BearerAuthFilter` the other services use.
+servers:
+  - url: http://localhost:8081
+    description: Local development
+tags:
+  - name: accounts
+    description: Registration, verification and the signed-in account
+  - name: mfa
+    description: Second-factor self-service (JSON, bearer token)
+  - name: login
+    description: Server-rendered second step of the browser sign-in (HTML, session cookie, CSRF form field)
+  - name: admin
+    description: Admin API for accounts; used through the BFF admin proxy
+  - name: oidc
+    description: Standard OpenID Connect endpoints (listed, not fully described)
+security:
+  - bearer: []
+paths:
+  /users:
+    post:
+      tags: [accounts]
+      operationId: registerUser
+      summary: Register an account
+      description: |
+        Always answers 202 with the same body, whether or not the address was already registered,
+        so the endpoint cannot be used to find out who has an account. A verification e-mail is
+        requested through notification-service (`notify.email.requested`). Publishes `user.registered`.
+        Public: no token, exempt from CSRF.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '202':
+          description: Verification link sent (or already registered; the answer is the same)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: verification_sent }
+        '400':
+          description: "`validation_failed` (field list in `errors`) or `weak_password`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /users/verify:
+    post:
+      tags: [accounts]
+      operationId: verifyEmail
+      summary: Confirm an e-mail address with the token from the link
+      description: Public. Publishes `user.verified` the first time a link is used.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '204': { description: Address verified }
+        '400':
+          description: "`invalid_or_expired_link` or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /users/me:
+    get:
+      tags: [accounts]
+      operationId: getMe
+      summary: The account the token belongs to
+      x-subject-rule: Reads the account of the token `sub`.
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: "`user_not_found`: the token names no account"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /users/me/mfa:
+    get:
+      tags: [mfa]
+      operationId: getMfaStatus
+      summary: Whether a second factor is active and how many recovery codes are left
+      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MfaStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /users/me/mfa/enrol:
+    post:
+      tags: [mfa]
+      operationId: beginMfaEnrolment
+      summary: Start enrolling an authenticator app
+      description: Returns the same pending secret until it is confirmed. The client draws the QR code from `otpauthUri`.
+      x-subject-rule: Owner in person.
+      responses:
+        '200':
+          description: Pending secret
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MfaEnrolment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`mfa_already_enabled`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /users/me/mfa/activate:
+    post:
+      tags: [mfa]
+      operationId: activateMfa
+      summary: Confirm the first code and receive the recovery codes
+      description: The ten recovery codes are shown only in this response.
+      x-subject-rule: Owner in person.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MfaCodeRequest' }
+      responses:
+        '200':
+          description: Second factor active
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryCodes' }
+        '400':
+          description: "`invalid_code` or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '429':
+          description: "`too_many_attempts`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /users/me/mfa/recovery-codes:
+    post:
+      tags: [mfa]
+      operationId: regenerateRecoveryCodes
+      summary: Replace the recovery codes (needs a current code)
+      x-subject-rule: Owner in person.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MfaCodeRequest' }
+      responses:
+        '200':
+          description: New codes; the old ones stop working
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryCodes' }
+        '400':
+          description: "`invalid_code` or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '429':
+          description: "`too_many_attempts`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/users:
+    get:
+      tags: [admin]
+      operationId: findUser
+      summary: Find an account by exact e-mail address
+      description: |
+        Exact match only (no listing, no prefix search). The e-mail is a query parameter here because
+        this is service-to-service; the BFF keeps it out of the browser URL history on its side.
+        Audited (`user.search`) whether allowed or not.
+      x-roles: [SUPPORT, ADMIN]
+      parameters:
+        - name: email
+          in: query
+          required: true
+          schema: { type: string, maxLength: 254 }
+      responses:
+        '200':
+          description: Zero or one account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminUser' }
+        '400':
+          description: "`email_required`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/users/{id}/lock:
+    post:
+      tags: [admin]
+      operationId: lockUser
+      summary: Lock an account and end its sessions
+      x-roles: [SUPPORT, ADMIN]
+      description: SUPPORT may not act on an ADMIN account (`admin_account_protected`). Cannot lock yourself.
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '204': { description: Locked; every refresh token revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`cannot_lock_self`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/users/{id}/unlock:
+    post:
+      tags: [admin]
+      operationId: unlockUser
+      summary: Unlock an account
+      x-roles: [SUPPORT, ADMIN]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '204': { description: Unlocked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/users/{id}/resend-verification:
+    post:
+      tags: [admin]
+      operationId: resendVerification
+      summary: Send a new verification link
+      x-roles: [SUPPORT, ADMIN]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '204': { description: Requested }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`already_verified`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/users/{id}/sign-out-everywhere:
+    post:
+      tags: [admin]
+      operationId: signOutEverywhere
+      summary: Revoke every refresh token of the account
+      x-roles: [SUPPORT, ADMIN]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '204': { description: Sessions ended }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/users/{id}/roles:
+    put:
+      tags: [admin]
+      operationId: setRoles
+      summary: Replace the roles of an account
+      description: |
+        `TAX_USER` is always added. Removing a role ends the account's sessions. An ADMIN cannot
+        remove their own `ADMIN` role.
+      x-roles: [ADMIN]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roles]
+              properties:
+                roles:
+                  type: array
+                  maxItems: 10
+                  items: { $ref: '#/components/schemas/Role' }
+      responses:
+        '200':
+          description: The account with its new roles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '400':
+          description: "`unknown_role` or `validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`cannot_remove_own_admin`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/users/{id}/sessions:
+    get:
+      tags: [admin]
+      operationId: listUserSessions
+      summary: Signed-in clients of an account (refresh-token sessions)
+      x-roles: [SUPPORT, ADMIN]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '200':
+          description: Sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /login:
+    get:
+      tags: [login]
+      operationId: loginPage
+      summary: Sign-in form (Spring Security default form login, HTML)
+      security: []
+      responses:
+        '200':
+          description: HTML form
+          content:
+            text/html:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [login]
+      operationId: submitLogin
+      summary: Submit e-mail and password
+      description: |
+        Form post (`username`, `password`, CSRF field). After a correct password accounts that need a
+        second factor are held at `/login/otp` or `/login/otp/enrol`; others continue to the
+        authorize request. Five wrong passwords lock the account for 15 minutes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string }
+                _csrf: { type: string }
+      responses:
+        '302': { description: Redirect (next step or the authorize request) }
+        '401': { $ref: '#/components/responses/Problem' }
+  /login/otp:
+    get:
+      tags: [login]
+      operationId: otpPage
+      summary: Enter a second-factor code (HTML)
+      security: []
+      description: Needs the pending sign-in session cookie; otherwise 302 to `/login`.
+      responses:
+        '200':
+          description: HTML form
+          content:
+            text/html:
+              schema: { type: string }
+        '302': { description: Redirect to `/login` or `/login/otp/enrol` }
+    post:
+      tags: [login]
+      operationId: submitOtp
+      summary: Check a code (6-digit TOTP or a recovery code)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 32 }
+                _csrf: { type: string }
+      responses:
+        '200': { description: Second factor accepted; sign-in finished }
+        '302': { description: Redirect to `/login` when no pending step }
+        '401':
+          description: Wrong code (HTML form again)
+          content:
+            text/html:
+              schema: { type: string }
+        '429':
+          description: Too many wrong codes (HTML)
+          content:
+            text/html:
+              schema: { type: string }
+  /login/otp/enrol:
+    get:
+      tags: [login]
+      operationId: otpEnrolPage
+      summary: Enrol an authenticator during sign-in (HTML; staff accounts must)
+      security: []
+      responses:
+        '200':
+          description: HTML with the key and setup link
+          content:
+            text/html:
+              schema: { type: string }
+        '302': { description: Redirect when this step is not pending }
+    post:
+      tags: [login]
+      operationId: submitOtpEnrol
+      summary: Confirm the first code; shows the recovery codes once
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 8 }
+                _csrf: { type: string }
+      responses:
+        '200':
+          description: HTML with recovery codes
+          content:
+            text/html:
+              schema: { type: string }
+        '302': { description: Redirect when this step is not pending }
+        '401':
+          description: Wrong code (HTML form again)
+          content:
+            text/html:
+              schema: { type: string }
+        '429':
+          description: Too many wrong codes (HTML)
+          content:
+            text/html:
+              schema: { type: string }
+  /login/otp/done:
+    post:
+      tags: [login]
+      operationId: otpDone
+      summary: Finish the sign-in after the recovery codes were saved
+      security: []
+      responses:
+        '200': { description: Sign-in finished }
+        '302': { description: Redirect when this step is not pending }
+  /.well-known/openid-configuration:
+    get:
+      tags: [oidc]
+      operationId: oidcDiscovery
+      summary: OpenID Connect discovery document (standard)
+      security: []
+      responses:
+        '200': { description: Discovery metadata }
+        '404': { $ref: '#/components/responses/Problem' }
+  /oauth2/authorize:
+    get:
+      tags: [oidc]
+      operationId: oauthAuthorize
+      summary: Authorization endpoint (standard; code flow with PKCE)
+      description: |
+        Clients: `taxfiller-bff` (web app, via BFF), `taxfiller-mobile` (redirect `taxfiller://auth/callback`),
+        `taxfiller-admin` (admin panel; refused with `access_denied` unless the account has a staff role
+        and used a second factor). Redirect URIs are registered per client.
+      security: []
+      responses:
+        '302': { description: Redirect to `/login` or back to the client with `code` }
+        '400': { $ref: '#/components/responses/Problem' }
+  /oauth2/token:
+    post:
+      tags: [oidc]
+      operationId: oauthToken
+      summary: Token endpoint (standard; authorization_code, refresh_token, client_credentials)
+      description: |
+        `client_credentials` is used by `taxfiller-bff-service` for scope `flags:read`.
+        Client authentication: `client_secret_basic` or `client_secret_post`; the mobile client is public (PKCE).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type]
+              properties:
+                grant_type: { type: string, enum: [authorization_code, refresh_token, client_credentials] }
+                code: { type: string }
+                code_verifier: { type: string }
+                redirect_uri: { type: string }
+                refresh_token: { type: string }
+                scope: { type: string }
+      responses:
+        '200':
+          description: access_token, refresh_token (not for client_credentials), id_token (openid scope), expires_in, token_type
+          content:
+            application/json:
+              schema: { type: object }
+        '400':
+          description: Standard OAuth error body (`error`, `error_description`)
+          content:
+            application/json:
+              schema: { type: object }
+        '401':
+          description: invalid_client
+          content:
+            application/json:
+              schema: { type: object }
+  /oauth2/jwks:
+    get:
+      tags: [oidc]
+      operationId: oauthJwks
+      summary: Public signing keys (standard). Other services verify tokens against this.
+      security: []
+      responses:
+        '200':
+          description: JWK set (RS256; generated at start, so it changes on restart until D08)
+          content:
+            application/json:
+              schema: { type: object }
+        '404': { $ref: '#/components/responses/Problem' }
+  /oauth2/revoke:
+    post:
+      tags: [oidc]
+      operationId: oauthRevoke
+      summary: Token revocation (standard)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object }
+      responses:
+        '200': { description: Revoked }
+        '401': { $ref: '#/components/responses/Problem' }
+  /oauth2/introspect:
+    post:
+      tags: [oidc]
+      operationId: oauthIntrospect
+      summary: Token introspection (standard; client authentication required)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Introspection result
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Problem' }
+  /userinfo:
+    get:
+      tags: [oidc]
+      operationId: oidcUserinfo
+      summary: UserInfo endpoint (standard)
+      responses:
+        '200':
+          description: Claims for the token
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /actuator/health/liveness:
+    get:
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token issued by this service (RS256, audience `taxfiller-api`).
+  parameters:
+    UserId:
+      name: id
+      in: path
+      required: true
+      description: Account id (UUID). A value that is not a UUID names no account (404 `user_not_found`).
+      schema: { type: string }
+  responses:
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Missing or invalid token (Spring Security resource server; may have no problem body)
+      headers:
+        WWW-Authenticate: { schema: { type: string } }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: |
+            Stable. Seen here: validation_failed, malformed_request, weak_password,
+            invalid_or_expired_link, user_not_found, email_required, unknown_role,
+            owner_in_person_required, forbidden, support_or_admin_required, admin_required,
+            admin_account_protected, cannot_lock_self, cannot_remove_own_admin, already_verified,
+            mfa_already_enabled, invalid_code, too_many_attempts, not_found, method_not_allowed,
+            internal_error.
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties: { field: { type: string }, code: { type: string } }
+    Role:
+      type: string
+      enum: [TAX_USER, ACCOUNTANT, SUPPORT, ADMIN, ANALYST]
+      description: SUPPORT, ADMIN and ANALYST are staff roles and need a second factor.
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    Me:
+      type: object
+      required: [id, email, emailVerified, roles]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        emailVerified: { type: boolean }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/Role' }
+    AdminUser:
+      type: object
+      required: [id, email, status, roles, createdAt, lastSignInAt, mfaEnabled]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        status: { type: string, enum: [active, unverified, locked, deletion_requested] }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/Role' }
+        createdAt: { type: string, format: date-time }
+        lastSignInAt: { type: [string, 'null'], format: date-time }
+        mfaEnabled: { type: boolean }
+    Session:
+      type: object
+      required: [id, createdAt, lastSeenAt]
+      properties:
+        id: { type: string }
+        createdAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+    MfaStatus:
+      type: object
+      required: [enabled, recoveryCodesLeft]
+      properties:
+        enabled: { type: boolean }
+        recoveryCodesLeft: { type: integer }
+    MfaEnrolment:
+      type: object
+      required: [secret, otpauthUri]
+      properties:
+        secret: { type: string }
+        otpauthUri: { type: string }
+    MfaCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 32 }
+    RecoveryCodes:
+      type: object
+      required: [recoveryCodes]
+      properties:
+        recoveryCodes:
+          type: array
+          items: { type: string }

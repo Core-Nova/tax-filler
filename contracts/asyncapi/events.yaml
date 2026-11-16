@@ -1,0 +1,406 @@
+asyncapi: 3.0.0
+info:
+  title: tax-filler events
+  version: 0.1.0
+  license:
+    name: Proprietary
+  description: |
+    Every event and command that services exchange over NATS JetStream. Services talk only over HTTP
+    (`contracts/openapi/*.yaml`) and events; they never read each other's databases.
+
+    Sources: `contracts/events/notify.md`, `contracts/events/usage.md`, the document events in
+    `contracts/documents/README.md`, `libs/messaging` (`NotifyContract`, `IdentityEvents`, `CaseEvents`,
+    `NotifyEvents`, `FlagsContract`, payload classes) and the publishers and consumers in
+    `services/*`. Where those sources and the code differ, the code wins (see the differences listed in
+    the B20 report and in `contracts/README.md`).
+
+    **Streams** (created by whoever starts first, with the same settings):
+
+    | Stream | Subjects | Retention | Owner |
+    | --- | --- | --- | --- |
+    | `DOCUMENT` | `document.>` | 7 days | document-service |
+    | `IDENTITY` | `user.>` | 7 days | identity-service |
+    | `FILING` | `case.>` | 7 days | filing-service |
+    | `NOTIFY` | `notify.>` | 24 hours | notification-service |
+    | `FLAGS` | `flags.>` | 24 hours | admin-service |
+
+    **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
+    stream de-duplicates within its window (120 s). Consumers are durable pull consumers with explicit
+    acknowledgement. Kotlin consumers (`libs/messaging` `ConsumerSettings`): five deliveries, backoff
+    1 s, 5 s, 30 s, 2 min. document-service's Python consumers (`api/bus.py`) have their own settings
+    (scan job: ack wait 300 s, `max_deliveries + 2` deliveries). Consumers must be idempotent. Publishers of usage events publish after their
+    database transaction commits; a lost event costs one count and nobody retries it.
+
+    **No personal or tax data in events** unless a consumer needs it to act: counters carry counts only;
+    document events carry field values for filing-service (proposals) and no page text or OCR output;
+    `notify.email.requested` carries the address to deliver to (never stored or logged by notification-service).
+    admin-service drops every id on receipt.
+defaultContentType: application/json
+servers:
+  local:
+    host: localhost:4222
+    protocol: nats
+    description: NATS with JetStream (docker-compose.yml, `infra/`)
+channels:
+  documentScan:
+    address: document.scan
+    description: Internal job. document-service's API queues it when an upload is complete; its worker scans.
+    messages:
+      scanJob: { $ref: '#/components/messages/DocumentScanJob' }
+  documentUploaded:
+    address: document.uploaded
+    messages:
+      uploaded: { $ref: '#/components/messages/DocumentUploaded' }
+  documentExtracted:
+    address: document.extracted
+    messages:
+      extracted: { $ref: '#/components/messages/DocumentExtracted' }
+  documentFailed:
+    address: document.failed
+    messages:
+      failed: { $ref: '#/components/messages/DocumentFailed' }
+  documentDeleted:
+    address: document.deleted
+    messages:
+      deleted: { $ref: '#/components/messages/DocumentDeleted' }
+  userRegistered:
+    address: user.registered
+    messages:
+      registered: { $ref: '#/components/messages/UserEvent' }
+  userVerified:
+    address: user.verified
+    messages:
+      verified: { $ref: '#/components/messages/UserEvent' }
+  userDeleted:
+    address: user.deleted
+    description: |
+      Retention command: delete everything of that user. **No service publishes it yet**; document-service
+      already consumes it (payload `{userId}`; it also accepts `user_id`, `subject` or `sub`).
+    messages:
+      deleted: { $ref: '#/components/messages/UserDeleted' }
+  caseCreated:
+    address: case.created
+    messages:
+      created: { $ref: '#/components/messages/CaseEvent' }
+  caseAnswered:
+    address: case.answered
+    messages:
+      answered: { $ref: '#/components/messages/CaseEvent' }
+  caseDocumentsStarted:
+    address: case.documents_started
+    messages:
+      started: { $ref: '#/components/messages/CaseEvent' }
+  caseProposalConfirmed:
+    address: case.proposal_confirmed
+    messages:
+      confirmed: { $ref: '#/components/messages/ProposalConfirmed' }
+  caseReviewOpened:
+    address: case.review_opened
+    description: Reserved. Declared in `libs/messaging` but not published by any service yet (phase M).
+    messages:
+      opened: { $ref: '#/components/messages/CaseEvent' }
+  casePrepared:
+    address: case.prepared
+    description: Reserved. Declared in `libs/messaging` but not published yet; planned for submission-service's prepare step (see `contracts/openapi/submission.yaml`).
+    messages:
+      prepared: { $ref: '#/components/messages/CaseEvent' }
+  notifyEmailRequested:
+    address: notify.email.requested
+    description: The only way a service asks for an e-mail to be sent. Details in `contracts/events/notify.md`.
+    messages:
+      requested: { $ref: '#/components/messages/EmailRequested' }
+  notifyEmailSent:
+    address: notify.email.sent
+    messages:
+      sent: { $ref: '#/components/messages/EmailDelivery' }
+  notifyEmailFailed:
+    address: notify.email.failed
+    messages:
+      failed: { $ref: '#/components/messages/EmailDelivery' }
+  flagsChanged:
+    address: flags.changed
+    description: |
+      admin-service publishes it after a flag change so readers refresh their snapshot at once. Subscribers
+      (the `libs/flags` readers) use a plain subscription, not a durable consumer; they also poll the snapshot.
+    messages:
+      changed: { $ref: '#/components/messages/FlagsChanged' }
+operations:
+  documentService_publishScan:
+    action: send
+    channel: { $ref: '#/channels/documentScan' }
+    title: document-service API queues a scan (Nats-Msg-Id `scan:<documentId>`, `scan:<documentId>:<attempt>` when re-queued)
+  documentService_receiveScan:
+    action: receive
+    channel: { $ref: '#/channels/documentScan' }
+    title: document-service worker (durable `document-scan`)
+  documentService_publishUploaded:
+    action: send
+    channel: { $ref: '#/channels/documentUploaded' }
+    title: document-service, when `complete` queues the scan (Nats-Msg-Id `uploaded:<documentId>`)
+  documentService_publishExtracted:
+    action: send
+    channel: { $ref: '#/channels/documentExtracted' }
+    title: document-service worker, scan finished `done` or `needs_review` (Nats-Msg-Id `extracted:<documentId>:<templateSetVersion>`)
+  documentService_publishFailed:
+    action: send
+    channel: { $ref: '#/channels/documentFailed' }
+    title: document-service worker, scan ended `failed`, `unknown` or `rejected` (Nats-Msg-Id `failed:<documentId>:<templateSetVersion>`)
+  documentService_publishDeleted:
+    action: send
+    channel: { $ref: '#/channels/documentDeleted' }
+    title: document-service, document deleted (Nats-Msg-Id `deleted:<documentId>`)
+  documentService_receiveUserDeleted:
+    action: receive
+    channel: { $ref: '#/channels/userDeleted' }
+    title: document-service worker deletes all documents of the user (durable `document-user-deleted`)
+  filingService_receiveExtracted:
+    action: receive
+    channel: { $ref: '#/channels/documentExtracted' }
+    title: filing-service stores a proposal (durable `filing-document-extracted`)
+  filingService_receiveFailed:
+    action: receive
+    channel: { $ref: '#/channels/documentFailed' }
+    title: filing-service records a failed proposal (durable `filing-document-failed`)
+  adminService_receiveExtracted:
+    action: receive
+    channel: { $ref: '#/channels/documentExtracted' }
+    title: admin-service counts scans read or needing review (reads only `docType` and field confidences; durable `admin-service-usage-document-extracted`)
+  adminService_receiveFailed:
+    action: receive
+    channel: { $ref: '#/channels/documentFailed' }
+    title: admin-service counts failed scans (durable `admin-service-usage-document-failed`)
+  identityService_publishRegistered:
+    action: send
+    channel: { $ref: '#/channels/userRegistered' }
+    title: identity-service, account created
+  identityService_publishVerified:
+    action: send
+    channel: { $ref: '#/channels/userVerified' }
+    title: identity-service, e-mail link used the first time
+  adminService_receiveRegistered:
+    action: receive
+    channel: { $ref: '#/channels/userRegistered' }
+    title: admin-service counts signups (durable `admin-service-usage-user-registered`)
+  adminService_receiveVerified:
+    action: receive
+    channel: { $ref: '#/channels/userVerified' }
+    title: admin-service counts verified accounts (durable `admin-service-usage-user-verified`)
+  filingService_publishCreated:
+    action: send
+    channel: { $ref: '#/channels/caseCreated' }
+    title: filing-service, a case is created
+  filingService_publishAnswered:
+    action: send
+    channel: { $ref: '#/channels/caseAnswered' }
+    title: filing-service, the first answer of a case (once per case)
+  filingService_publishDocumentsStarted:
+    action: send
+    channel: { $ref: '#/channels/caseDocumentsStarted' }
+    title: filing-service, the first proposal of a case confirmed or typed (once per case)
+  filingService_publishProposalConfirmed:
+    action: send
+    channel: { $ref: '#/channels/caseProposalConfirmed' }
+    title: filing-service, a proposal is confirmed
+  adminService_receiveCaseEvents:
+    action: receive
+    channel: { $ref: '#/channels/caseCreated' }
+    title: admin-service counts case events (one durable `admin-service-usage-case` on `case.>`, so it also receives answered, documents_started, proposal_confirmed, review_opened and prepared)
+  identityService_publishEmailRequested:
+    action: send
+    channel: { $ref: '#/channels/notifyEmailRequested' }
+    title: identity-service asks for a verification e-mail (template `verify_email`)
+  notificationService_receiveEmailRequested:
+    action: receive
+    channel: { $ref: '#/channels/notifyEmailRequested' }
+    title: notification-service sends the e-mail (durable `notification-service`)
+  notificationService_publishEmailSent:
+    action: send
+    channel: { $ref: '#/channels/notifyEmailSent' }
+    title: notification-service, the provider accepted the message
+  notificationService_publishEmailFailed:
+    action: send
+    channel: { $ref: '#/channels/notifyEmailFailed' }
+    title: notification-service, the last delivery attempt failed
+  adminService_receiveEmailSent:
+    action: receive
+    channel: { $ref: '#/channels/notifyEmailSent' }
+    title: admin-service counts e-mails sent (durable `admin-service-usage-notify-sent`)
+  adminService_receiveEmailFailed:
+    action: receive
+    channel: { $ref: '#/channels/notifyEmailFailed' }
+    title: admin-service counts e-mails failed (durable `admin-service-usage-notify-failed`)
+  adminService_publishFlagsChanged:
+    action: send
+    channel: { $ref: '#/channels/flagsChanged' }
+    title: admin-service after a flag change (Nats-Msg-Id `flags-<environment>-<revision>`)
+  flagReaders_receiveFlagsChanged:
+    action: receive
+    channel: { $ref: '#/channels/flagsChanged' }
+    title: services and the BFF that use libs/flags and `@taxfiller/flags` refresh their snapshot
+components:
+  messages:
+    DocumentScanJob:
+      name: document.scan
+      title: Scan job
+      payload: { $ref: '#/components/schemas/DocumentScanJob' }
+    DocumentUploaded:
+      name: document.uploaded
+      payload: { $ref: '#/components/schemas/DocumentBase' }
+    DocumentExtracted:
+      name: document.extracted
+      summary: "Fields proposed for a document. A proposal only: nothing is confirmed until a person does it."
+      payload: { $ref: '#/components/schemas/DocumentExtracted' }
+    DocumentFailed:
+      name: document.failed
+      payload: { $ref: '#/components/schemas/DocumentFailed' }
+    DocumentDeleted:
+      name: document.deleted
+      payload: { $ref: '#/components/schemas/DocumentBase' }
+    UserEvent:
+      name: user.registered / user.verified
+      payload: { $ref: '#/components/schemas/UserEvent' }
+    UserDeleted:
+      name: user.deleted
+      payload: { $ref: '#/components/schemas/UserDeleted' }
+    CaseEvent:
+      name: case.created / case.answered / case.documents_started / case.review_opened / case.prepared
+      payload: { $ref: '#/components/schemas/CaseEvent' }
+    ProposalConfirmed:
+      name: case.proposal_confirmed
+      payload: { $ref: '#/components/schemas/ProposalConfirmed' }
+    EmailRequested:
+      name: notify.email.requested
+      payload: { $ref: '#/components/schemas/EmailRequested' }
+    EmailDelivery:
+      name: notify.email.sent / notify.email.failed
+      payload: { $ref: '#/components/schemas/EmailDelivery' }
+    FlagsChanged:
+      name: flags.changed
+      payload: { $ref: '#/components/schemas/FlagsChanged' }
+  schemas:
+    DocumentScanJob:
+      type: object
+      required: [documentId]
+      properties:
+        documentId: { type: string, format: uuid }
+    DocumentBase:
+      type: object
+      description: Common to every document event. `actorId` is the audit actor (token `act.sub`, else `sub`).
+      required: [documentId, ownerId, caseId, taxYear, actorId]
+      properties:
+        documentId: { type: string, format: uuid }
+        ownerId: { type: string, description: Token `sub` of the owner }
+        caseId: { type: string }
+        taxYear: { type: integer }
+        actorId: { type: string }
+    DocumentExtracted:
+      allOf:
+        - $ref: '#/components/schemas/DocumentBase'
+        - type: object
+          required: [status, docType, layout, pageCount, missingRequired, fields]
+          properties:
+            status: { type: string, enum: [done, needs_review] }
+            docType: { type: string }
+            layout: { type: string }
+            templateVersion: { type: integer }
+            templateSetVersion: { type: string }
+            pageCount: { type: integer }
+            missingRequired:
+              type: array
+              items: { type: string }
+            fields:
+              type: array
+              description: Key, type, value, confidence, page, bbox, checks. No raw text and no page text.
+              items:
+                type: object
+                required: [key, confidence]
+                properties:
+                  key: { type: string }
+                  type: { type: string }
+                  value: { type: [string, boolean, 'null'] }
+                  confidence: { type: number, minimum: 0, maximum: 1 }
+                  page: { type: [integer, 'null'] }
+                  bbox:
+                    type: [array, 'null']
+                    items: { type: number }
+                    minItems: 4
+                    maxItems: 4
+                  checks:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+    DocumentFailed:
+      allOf:
+        - $ref: '#/components/schemas/DocumentBase'
+        - type: object
+          required: [status, reason]
+          properties:
+            status: { type: string, enum: [failed, unknown, rejected] }
+            reason:
+              type: string
+              description: Includes unknown_document, rejected_by_checks, unreadable, object_missing, processing_error
+    UserEvent:
+      type: object
+      required: [eventId, occurredAt, userId]
+      properties:
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        userId: { type: string, format: uuid }
+    UserDeleted:
+      type: object
+      required: [userId]
+      properties:
+        userId: { type: string }
+    CaseEvent:
+      type: object
+      required: [eventId, occurredAt, caseId, taxYear]
+      properties:
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        caseId: { type: string, format: uuid }
+        taxYear: { type: integer }
+    ProposalConfirmed:
+      allOf:
+        - $ref: '#/components/schemas/CaseEvent'
+        - type: object
+          required: [docType, fieldsTotal, fieldsCorrected]
+          properties:
+            docType: { type: string }
+            fieldsTotal: { type: integer }
+            fieldsCorrected:
+              type: integer
+              description: Fields whose confirmed value differs from the proposed one. Counts only, no values.
+    EmailRequested:
+      type: object
+      required: [messageId, template, locale, recipient, params, reason]
+      properties:
+        messageId:
+          type: string
+          pattern: '^[A-Za-z0-9._:-]{8,100}$'
+          description: Unique per e-mail; also the `Nats-Msg-Id` header
+        template: { type: string, description: 'A folder under notification-service templates/: verify_email, welcome, password_reset, password_changed' }
+        locale: { type: string, enum: [bg, en] }
+        recipient:
+          type: object
+          required: [userId, email]
+          properties:
+            userId: { type: string, format: uuid }
+            email: { type: string, description: Used to deliver; never stored, never logged }
+        params:
+          type: object
+          description: Only the template's allowed params (kinds link, first_name, date), all required. Never amounts, identifiers or tax data.
+          additionalProperties: { type: string }
+        reason: { type: string, description: Short code for the log, no personal data }
+    EmailDelivery:
+      type: object
+      required: [eventId, occurredAt, template]
+      properties:
+        eventId: { type: string, format: uuid }
+        occurredAt: { type: string, format: date-time }
+        template: { type: string, description: Template name only; never the recipient }
+    FlagsChanged:
+      type: object
+      required: [flagKey, environment, revision]
+      properties:
+        flagKey: { type: string }
+        environment: { type: string }
+        revision: { type: integer, format: int64 }

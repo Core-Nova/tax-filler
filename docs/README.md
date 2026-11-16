@@ -63,7 +63,13 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 ## Contracts
 
 - [Contracts overview](../contracts/README.md)
+- OpenAPI: [BFF](../contracts/openapi/bff.yaml) · [identity-service](../contracts/openapi/identity.yaml) ·
+  [tax-engine](../contracts/openapi/tax-engine.yaml) · [filing-service](../contracts/openapi/filing.yaml) ·
+  [document-service](../contracts/openapi/document.yaml) · [submission-service (design)](../contracts/openapi/submission.yaml)
+- [Events (AsyncAPI)](../contracts/asyncapi/events.yaml)
+- [Contract lint settings](../contracts/redocly.yaml)
 - [Questions contract](../contracts/questions/README.md)
+- [Computation contract](../contracts/computation/README.md)
 - [Documents contract](../contracts/documents/README.md)
 - [Notify contract (email command)](../contracts/events/notify.md)
 - [Usage events contract (counters for the admin panel)](../contracts/events/usage.md)

@@ -1,0 +1,12 @@
+# Lint settings for contracts/openapi/*.yaml (run: pnpm contracts:lint).
+# The recommended rule set stays on; the three entries below are the only relaxations, each with its reason.
+extends:
+  - recommended
+rules:
+  # Every service in this repository is described at its local development address on purpose; the
+  # deployed addresses come from deploy/ and differ per environment.
+  no-server-example.com: off
+  # The OIDC sign-in routes are redirects (302) by design: there is no 2XX to describe.
+  operation-2xx-response: off
+  # Health probes answer 200 or 503 and nothing else; a 4XX would be invented.
+  operation-4xx-response: off

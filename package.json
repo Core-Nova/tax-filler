@@ -35,6 +35,7 @@
     "e2e": "pnpm --filter @taxfiller/e2e test",
     "check:secrets": "node scripts/check-secrets.mjs",
     "flags:check": "node --test scripts/check-flags.test.mjs && node scripts/check-flags.mjs",
+    "contracts:lint": "pnpm --package=@redocly/cli@1 dlx redocly lint --config contracts/redocly.yaml \"contracts/openapi/*.yaml\" && pnpm --package=@asyncapi/cli@2 dlx asyncapi validate contracts/asyncapi/events.yaml",
     "docs:check": "node --test scripts/check-docs.test.mjs && node scripts/check-docs.mjs"
   },
   "devDependencies": {

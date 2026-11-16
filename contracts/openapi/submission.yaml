@@ -1,0 +1,246 @@
+openapi: 3.1.0
+info:
+  title: submission-service
+  version: 0.1.0-draft
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    **Design contract. The service is not built yet** (`services/submission-service` holds a README and
+    a SKILL only). This file is the planned shape of the first slice, phase M: **prepare** a return
+    from a complete case and **render** it as a PDF. Filing channels, the NRA portal pack, receipts
+    and outcomes (`SKILL.md` lists `POST /filings`, `/pack`, `/receipt`, `/outcome`) come later and are
+    not described here. When the service is built, the code is written to match this file and the
+    differences are listed in the build commit.
+
+    Source: `services/submission-service/SKILL.md` and phase M of the design document's task list.
+    Nothing here was read from code.
+
+    **What "prepare" means.** The caller names a case and the case `version` it reviewed. The service
+    checks the preconditions, stores an **immutable snapshot** of what filing-service and tax-engine
+    reported for that version, and renders form 2001 as a PDF from the snapshot. The service never
+    calculates or alters a value: it lays out what tax-engine computed. The PDF has a visible footer
+    "prepared, not filed" (in Bulgarian and English): it is not an NRA receipt and nothing is sent to
+    the NRA. A person files.
+
+    **Preconditions** (each blocks on its own; a failure is a problem with the code shown):
+    1. the case is complete: interview done and required documents confirmed or typed (409 `case_not_complete`);
+    2. tax-engine reports no errors for the computation (422 `computation_has_errors`, with the error list in `errors`);
+    3. the case `version` is still the one the caller reviewed (409 `case_changed`);
+    4. the caller may prepare: the taxpayer in person, or a delegate with scope `filing:prepare` and the
+       case's tax year in `tax_years` (otherwise 404 `case_not_found`).
+    Payment (billing-service) and approval are **not** preconditions of this slice; the SKILL's gates 1 to 3
+    belong to the later filing step.
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`). Data is authorized on the
+    token `sub` (the taxpayer); audit uses `act.sub`, else `sub`. A preparation or a case the caller may
+    not touch is 404, never 403. Downloads are checked on every request; the PDF contains personal and tax data,
+    so it is never cached (`Cache-Control: private, no-store`).
+
+    **Idempotency.** `POST /preparations` honours `Idempotency-Key` (same key and body returns the same
+    preparation), and a second request for the same case and `caseVersion` returns the existing
+    preparation (200) instead of creating another.
+
+    Currency follows the tax year (BGN up to 2025, EUR from 2026). Money in the snapshot is a decimal string.
+    Events: publishes `case.prepared` when the preparation is stored (see `contracts/asyncapi/events.yaml`,
+    reserved there until the service exists).
+    Errors are problem details (`application/problem+json`, RFC 9457) with a stable `code`.
+servers:
+  - url: http://localhost:8089
+    description: Planned local port (not allocated yet)
+tags:
+  - name: preparations
+    description: Prepare a return and download its PDF
+security:
+  - bearer: []
+paths:
+  /preparations:
+    post:
+      tags: [preparations]
+      operationId: prepareReturn
+      summary: Prepare a return from a complete case
+      description: Stores the immutable snapshot and renders the PDF. Preconditions are in the API description.
+      x-scopes: [filing:prepare]
+      x-subject-rule: The taxpayer in person, or a delegate with `filing:prepare` for the case's tax year.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrepareRequest' }
+      responses:
+        '201':
+          description: Prepared; the snapshot is stored and the PDF can be downloaded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Preparation' }
+        '200':
+          description: A preparation for this case and version already existed; returned unchanged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Preparation' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`case_not_complete` or `case_changed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: "`computation_has_errors`: tax-engine reported errors; they are listed in `errors`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502':
+          description: "`upstream_unavailable`: filing-service or tax-engine did not answer; nothing was stored"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    get:
+      tags: [preparations]
+      operationId: listPreparations
+      summary: Preparations of a case, newest first
+      x-scopes: [filing:prepare]
+      parameters:
+        - name: caseId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Preparations (without the snapshot)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [preparations]
+                properties:
+                  preparations:
+                    type: array
+                    items: { $ref: '#/components/schemas/Preparation' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /preparations/{id}:
+    get:
+      tags: [preparations]
+      operationId: getPreparation
+      summary: One preparation
+      x-scopes: [filing:prepare]
+      parameters: [{ $ref: '#/components/parameters/PreparationId' }]
+      responses:
+        '200':
+          description: The preparation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Preparation' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /preparations/{id}/form.pdf:
+    get:
+      tags: [preparations]
+      operationId: downloadFormPdf
+      summary: The rendered form 2001 for this preparation
+      description: |
+        Always rendered from the stored snapshot, so the same preparation gives the same values. Every page
+        carries the footer "prepared, not filed" (bg and en).
+      x-scopes: [filing:prepare]
+      parameters: [{ $ref: '#/components/parameters/PreparationId' }]
+      responses:
+        '200':
+          description: PDF
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+            Content-Disposition:
+              schema: { type: string, examples: ['attachment; filename="form-2001-2026.pdf"'] }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`render_failed`: the snapshot could not be rendered; nothing is changed, try again or report it"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /actuator/health/liveness:
+    get:
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from identity-service. Delegated tokens carry `act.sub`, `scope` and `tax_years`.
+  parameters:
+    PreparationId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: |
+            Stable. Planned: unauthenticated, invalid_token, validation_failed, case_not_found,
+            preparation_not_found, case_not_complete, case_changed, computation_has_errors,
+            upstream_unavailable, render_failed, internal_error.
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties: { field: { type: string }, code: { type: string } }
+    PrepareRequest:
+      type: object
+      required: [caseId, caseVersion]
+      properties:
+        caseId: { type: string, format: uuid }
+        caseVersion:
+          type: integer
+          description: The case `version` the person reviewed. A different stored version is 409 `case_changed`.
+    Preparation:
+      type: object
+      required: [id, caseId, taxYear, currency, caseVersion, status, createdAt, createdBy]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        taxYear: { type: integer }
+        currency: { type: string, enum: [BGN, EUR] }
+        caseVersion: { type: integer }
+        rulePackVersion: { type: string, description: Rule pack that computed the snapshot }
+        status:
+          type: string
+          enum: [prepared]
+          description: The only state in this slice. Filing and outcomes extend it later.
+        createdAt: { type: string, format: date-time }
+        createdBy:
+          type: string
+          format: uuid
+          description: Audit actor (`act.sub`, else `sub`)

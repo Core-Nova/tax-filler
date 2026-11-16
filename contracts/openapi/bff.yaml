@@ -1,0 +1,1445 @@
+openapi: 3.1.0
+info:
+  title: tax-filler BFF
+  version: 0.1.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    The client-facing API of `apps/bff` (Fastify): what the web app, the mobile apps and the admin
+    panel call. Written from `apps/bff/src/app.ts` and `apps/bff/src/routes/*`. Anything the client needs
+    from a service goes through here; clients never call a service directly (except the browser `PUT` of
+    an upload to the pre-signed storage URL).
+
+    **Two APIs on one server, with separate sessions**
+    - `/api/v1/*` for taxpayers (and accountants): browser session cookie, or a bearer access token
+      (mobile app, issued by identity-service).
+    - `/api/admin/*` for the admin panel: its own cookie and session, answers only to the admin app's
+      origin (anything else gets a plain 404 `not_found`).
+
+    **Authentication.**
+    - *Cookie session.* After the OIDC code flow with PKCE the BFF keeps the tokens server-side and sets an
+      opaque session id in an `HttpOnly`, `SameSite=Lax`, `Path=/` cookie. Behind TLS the name is
+      `__Host-tf_session` (taxpayers) or `__Host-tf_admin` (admin); on plain-http local development the
+      `__Host-` prefix is dropped (`tf_session`, `tf_admin`). Idle timeout 30 minutes and maximum 12 hours
+      for taxpayers; 15 minutes and 8 hours for admin (configurable).
+    - *CSRF.* Every non-safe request (anything but GET, HEAD, OPTIONS) made with a **cookie** session must
+      send the per-session token in the `X-CSRF-Token` header (the value comes from `GET /api/v1/me` or
+      `GET /api/admin/me`, field `csrfToken`), else 403 `csrf_token_invalid`. Bearer requests are not
+      subject to it. `POST /api/v1/auth/register` and `/verify-email` need no session and no token.
+    - *Bearer.* `Authorization: Bearer <access token>`; verified against identity's keys. An invalid token is
+      401 `invalid_token`. No token and no session on a route that needs one is 401 `unauthenticated`.
+
+    **Authorization.** Taxpayer routes pass the user's access token to the services, which authorize on
+    its `sub` and audit on `act`. Authorization decisions are never made in the BFF for taxpayer data; the
+    admin routes also check the role here (defence in depth) and the services check again. Roles and areas:
+    flags: ADMIN; users: ADMIN, SUPPORT; roles: ADMIN; usage: ADMIN, ANALYST.
+
+    **Errors.** Problem details (`application/problem+json`, RFC 9457) with a stable `code` and a
+    `requestId`. Client errors (4xx) from a service keep their status and `code`; a 401 from a service
+    becomes 502 `upstream_error` (the user's session is fine, the BFF's token use is not); every other
+    failure becomes 502 `upstream_error` (taxpayer routes) or `upstream_unavailable` (admin routes), so
+    nothing internal reaches the browser. The `title` of a relayed error is generic: clients map `code` to text.
+
+    **Concurrency.** Changing case calls take `If-Match: "<case version>"` and pass it on; a stale version
+    is **409 `case_changed`** (the BFF.SKILL mentions 412; the code relays filing-service's 409).
+
+    **Idempotency.** `apps/bff/SKILL.md` says `Idempotency-Key` is honoured on creating POSTs. **The code does
+    not read it yet**; no operation here accepts it. The create calls are naturally idempotent where it
+    matters (`POST /cases`).
+
+    **Headers.** Every response has `X-Request-Id` (an incoming `X-Request-Id` of 8-64 characters from
+    `A-Za-z0-9._-` is reused), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
+    `Cache-Control: no-store` unless the route sets its own (page images).
+
+    **CORS.** Only the configured web app origin may call `/api/v1` with credentials; `/api/admin` allows
+    only the admin app origin. Behind the gateway both share one origin and this does not apply.
+
+    **Not built yet** (listed in `apps/bff/SKILL.md`, absent here): review and computed return, checkout,
+    approve, filing guide, receipts, accountant and network routes, anonymous estimate.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: system
+    description: Health and feature flags
+  - name: auth
+    description: Sign-in, sign-out, registration, the signed-in user
+  - name: cases
+    description: Cases and the interview
+  - name: documents
+    description: Documents page, uploads, proposals
+  - name: admin-session
+    description: Admin sign-in and session
+  - name: admin-flags
+    description: Feature flags (role ADMIN)
+  - name: admin-users
+    description: Accounts (SUPPORT, ADMIN; roles ADMIN only)
+  - name: admin-usage
+    description: Usage counters (ANALYST, ADMIN)
+security:
+  - sessionCookie: []
+  - bearer: []
+paths:
+  /api/v1/health:
+    get:
+      tags: [system]
+      operationId: health
+      summary: Liveness
+      security: []
+      responses:
+        '200':
+          description: Up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: UP }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/flags:
+    get:
+      tags: [system]
+      operationId: getFlags
+      summary: The client feature flags, evaluated for the caller
+      description: |
+        Only flags marked `client: true` in the registry, evaluated for the signed-in user, or the values
+        everyone gets when nobody is signed in. Flags carry no data and decide no access, so no session is
+        required. The route exists only when the BFF runs with the flag service. A valid session or bearer
+        token personalizes the answer; an invalid bearer token is 401.
+      security:
+        - {}
+        - sessionCookie: []
+        - bearer: []
+      responses:
+        '200':
+          description: Flag values and the snapshot revision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientFlags' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/auth/login:
+    get:
+      tags: [auth]
+      operationId: login
+      summary: Start sign-in (redirect to identity-service, code flow with PKCE)
+      description: Sets the short-lived `tf_login` cookie (10 minutes, path `/api/v1/auth`) that binds the attempt to this browser.
+      security: []
+      responses:
+        '302': { description: Redirect to the authorize endpoint }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/auth/callback:
+    get:
+      tags: [auth]
+      operationId: loginCallback
+      summary: Finish sign-in (target of the identity redirect)
+      description: |
+        Exchanges the code, creates a new session (a new id every time: an id planted earlier is useless),
+        sets the session cookie and redirects to the web app.
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 2048 }
+        - name: state
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '302':
+          description: Signed in; redirect to the web app. Sets the session cookie.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+        '400':
+          description: "`login_state_invalid` (missing, mismatched or used state) or `login_failed` (code exchange failed)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: End the cookie session
+      description: Answers 204 even when nobody is signed in. With a cookie session the CSRF header is required.
+      security:
+        - {}
+        - sessionCookie: []
+        - bearer: []
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      responses:
+        '204': { description: Signed out; the cookie is cleared }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Create an account
+      description: |
+        Passes identity-service's `POST /users`. The answer is the same whether or not the address existed.
+        Public: no session, no CSRF token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '202':
+          description: Verification link sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: verification_sent }
+        '400':
+          description: "`validation_failed` or `weak_password`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/auth/verify-email:
+    post:
+      tags: [auth]
+      operationId: verifyEmail
+      summary: Confirm an e-mail address with the token from the link
+      description: "Public: no session, no CSRF token."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '204': { description: Verified }
+        '400':
+          description: "`validation_failed` or `invalid_or_expired_link`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Who is signed in
+      description: |
+        `csrfToken` and `sessionExpiresAt` are present only for a cookie session (a bearer caller has no
+        session). The browser sends `csrfToken` back in `X-CSRF-Token` on changing requests.
+      responses:
+        '200':
+          description: The caller
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases:
+    post:
+      tags: [cases]
+      operationId: createCase
+      summary: Start (or get) the case for a tax year
+      description: filing-service `POST /cases`. One case per taxpayer and year; the answer is 200 either way. `taxYear` defaults to 2026.
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCaseRequest' }
+      responses:
+        '200':
+          description: The case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400':
+          description: "`validation_failed` (year outside 2020-2100) or `tax_year_not_supported`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [cases]
+      operationId: listCases
+      summary: The caller's cases
+      description: A bare array, as filing-service returns it.
+      responses:
+        '200':
+          description: Cases
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Case' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}:
+    get:
+      tags: [cases]
+      operationId: getCase
+      summary: One case
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: The case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/interview:
+    get:
+      tags: [cases]
+      operationId: getInterview
+      summary: The current interview step
+      description: |
+        filing-service `GET /cases/{id}/interview`. The step is rendered by the client from data only
+        (`contracts/questions/README.md`; the schema is `InterviewStep` in `tax-engine.yaml`).
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - name: at
+          in: query
+          required: false
+          description: Question key to revisit (Back). A value that is not a plausible key is dropped, not an error.
+          schema: { type: string }
+        - { $ref: '#/components/parameters/View' }
+      responses:
+        '200':
+          description: Case, step and stored answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/answers/{key}:
+    put:
+      tags: [cases]
+      operationId: putAnswer
+      summary: Save the answer to a question; returns the next step
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_]{1,40}$' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/View' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: { description: The answer; JSON type follows the question type (money as decimal string) }
+      responses:
+        '200':
+          description: Case with its new version, the next step and stored answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewResponse' }
+        '400':
+          description: |
+            `validation_failed` (body shape), or the refusal code from tax-engine through filing-service
+            (`unknown_question`, `required`, `not_an_option`, `too_large`, `not_a_date`, ...). The client keeps the
+            user on the question and maps the code to text.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/CaseChanged' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/documents:
+    get:
+      tags: [documents]
+      operationId: getDocumentsPage
+      summary: Everything the documents page needs, from three calls merged
+      description: |
+        Calls filing-service for the required documents and for the case's documents by source, and
+        document-service for the stored documents (the filing call has a 2 second limit; if it fails the list is
+        shown as document-service reported it). Each stored document gets `source`, `proposalStatus`,
+        `confirmed: true` (scanned and confirmed), `typed: true` (typed by hand) and `warnings` when there are
+        any; typed documents document-service never saw are added as
+        `{documentId, status: "done", docType, source: "TYPED", typed: true, createdAt, updatedAt}`.
+        The client builds tile state from this alone. When one half is missing the other is returned with
+        `partial: true`. A 403 or 404 from either is never softened.
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: Required documents and the documents of the case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentsPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [documents]
+      operationId: createDocument
+      summary: Register an upload and get the pre-signed URL
+      description: |
+        Looks up the case (for its tax year), then document-service `POST /documents`. The client then `PUT`s the
+        bytes to `uploadUrl` directly (not through the BFF) and calls `complete`. The BFF does not rewrite
+        `uploadUrl`.
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDocument' }
+      responses:
+        '201':
+          description: Upload ticket (valid 10 minutes)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadTicket' }
+        '400':
+          description: "`validation_failed`, or document-service's `unsupported_content_type` / `file_too_large`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/documents/required:
+    get:
+      tags: [documents]
+      operationId: getRequiredDocuments
+      summary: Documents the case's answers make necessary
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: tax-engine's `RequiredDocument` list (see tax-engine.yaml)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documents]
+                properties:
+                  documents:
+                    type: array
+                    items: { $ref: '#/components/schemas/RequiredDocument' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/documents/{documentId}:
+    get:
+      tags: [documents]
+      operationId: getDocument
+      summary: Status, document type and extracted fields (when done)
+      description: "document-service `GET /documents/{id}`; the case id in the path is validated for shape only, the service checks ownership."
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+      responses:
+        '200':
+          description: The document (see document.yaml `Document`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Document' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [documents]
+      operationId: deleteDocument
+      summary: Delete the original, page images and extraction
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/documents/{documentId}/complete:
+    post:
+      tags: [documents]
+      operationId: completeUpload
+      summary: Check the uploaded object and queue the scan (idempotent)
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '202':
+          description: Queued, or already past that
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documentId, status]
+                properties:
+                  documentId: { type: string, format: uuid }
+                  status: { $ref: '#/components/schemas/DocumentStatus' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`upload_missing`: nothing was uploaded yet"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: "The object was rejected and deleted: `size_mismatch`, `unsupported_file_type`, `unreadable_file`, `too_many_pages`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/documents/{documentId}/pages/{file}:
+    get:
+      tags: [documents]
+      operationId: getPageImage
+      summary: Page image for the confirm screen
+      description: |
+        `file` is `<zero-based page>.png`. The page holds personal data, so the BFF answers
+        `Cache-Control: private, max-age=300` (this browser only, briefly), not document-service's `no-store`.
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+        - name: file
+          in: path
+          required: true
+          schema: { type: string, pattern: '^\d{1,3}\.png$' }
+      responses:
+        '200':
+          description: PNG
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`page_not_found` (name not `<n>.png`) or the service's `document_not_found` / `page_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/proposals/{documentId}:
+    get:
+      tags: [documents]
+      operationId: getProposal
+      summary: The scanner's proposed fields, with labels
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+      responses:
+        '200':
+          description: filing-service `Proposal` (see filing.yaml)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposal' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/proposals/{documentId}/confirm:
+    post:
+      tags: [documents]
+      operationId: confirmProposal
+      summary: Store the values a person confirmed
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fields]
+              properties:
+                fields:
+                  type: object
+                  description: Field key (A-Z a-z 0-9 _ . -, up to 60) to the confirmed value
+                  additionalProperties: true
+      responses:
+        '200':
+          description: Stored items and the case with its new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Items' }
+        '400':
+          description: "`validation_failed`, or a field problem from filing-service (`invalid_money`, `invalid_iban`, `required`, ...; `detail` is the field key)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`proposal_already_confirmed`, `proposal_not_confirmable` or `case_changed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/documents/{documentId}/manual:
+    post:
+      tags: [documents]
+      operationId: enterDocumentManually
+      summary: Type the values of a document instead of scanning it
+      description: The BFF does not forward `If-Match` on this call (the code passes only the body); filing-service therefore skips the version check.
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [docType, fields]
+              properties:
+                docType: { type: string, pattern: '^[a-z0-9_]{1,40}$' }
+                fields:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: Stored items and the case with its new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Items' }
+        '400':
+          description: "`validation_failed` or a field problem from filing-service"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`proposal_already_confirmed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/auth/login:
+    get:
+      tags: [admin-session]
+      operationId: adminLogin
+      summary: Start admin sign-in (OIDC client `taxfiller-admin`)
+      description: |
+        Answers only to the admin app origin (else 404). Identity refuses the admin client to anyone who is
+        not staff or did not use a second factor. Sets `tf_admin_login` (10 minutes, path `/api/admin/auth`).
+      security: []
+      responses:
+        '302': { description: Redirect to the authorize endpoint }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/admin/auth/callback:
+    get:
+      tags: [admin-session]
+      operationId: adminLoginCallback
+      summary: Finish admin sign-in
+      description: |
+        On success sets the admin session cookie and redirects to the admin app. A refused sign-in redirects to
+        the admin app with `?signin_error=<reason>`.
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 2048 }
+        - name: state
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '302':
+          description: Redirect to the admin app (signed in, or with `signin_error`)
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+        '400':
+          description: "`login_state_invalid`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/admin/me:
+    get:
+      tags: [admin-session]
+      operationId: adminMe
+      summary: The signed-in admin
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: The admin session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMe' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/admin/auth/logout:
+    post:
+      tags: [admin-session]
+      operationId: adminLogout
+      summary: End the admin session
+      security:
+        - adminCookie: []
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      responses:
+        '204': { description: Signed out; the cookie is cleared }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/admin/flags:
+    get:
+      tags: [admin-flags]
+      operationId: adminListFlags
+      summary: Every flag with its targeting for one environment
+      description: admin-service `GET /admin/flags`.
+      x-roles: [ADMIN]
+      security:
+        - adminCookie: []
+      parameters: [{ $ref: '#/components/parameters/Environment' }]
+      responses:
+        '200':
+          description: Flags
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminFlagList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/flags/{key}:
+    put:
+      tags: [admin-flags]
+      operationId: adminUpdateFlag
+      summary: Replace the rule of one flag in one environment
+      description: The whole rule replaces the previous one. Unknown properties are rejected (400 `validation_failed`).
+      x-roles: [ADMIN]
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/FlagKey' }
+        - { $ref: '#/components/parameters/Environment' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FlagRule' }
+      responses:
+        '204': { description: Updated }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`flag_not_found` (or the admin gate's `not_found`)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/flags/{key}/history:
+    get:
+      tags: [admin-flags]
+      operationId: adminFlagHistory
+      summary: Who changed a flag, when, from what to what
+      x-roles: [ADMIN]
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/FlagKey' }
+        - { $ref: '#/components/parameters/Environment' }
+      responses:
+        '200':
+          description: Changes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FlagChange' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/flags/{key}/evaluate:
+    get:
+      tags: [admin-flags]
+      operationId: adminEvaluateFlag
+      summary: Dry run, the value a subject would get now
+      x-roles: [ADMIN]
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/FlagKey' }
+        - name: subject
+          in: query
+          required: false
+          schema: { type: string, maxLength: 100 }
+        - name: roles
+          in: query
+          required: false
+          description: Comma-separated role names
+          schema: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: The value
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, environment, value]
+                properties:
+                  key: { type: string }
+                  environment: { type: string }
+                  value: { $ref: '#/components/schemas/FlagValue' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/users:
+    get:
+      tags: [admin-users]
+      operationId: adminFindUser
+      summary: Find an account by exact e-mail address
+      description: identity `GET /admin/users?email=`. Exact match only. The address is a query parameter; the admin app keeps it out of its own URL.
+      x-roles: [SUPPORT, ADMIN]
+      security:
+        - adminCookie: []
+      parameters:
+        - name: email
+          in: query
+          required: true
+          schema: { type: string, format: email, maxLength: 254 }
+      responses:
+        '200':
+          description: Zero or one account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminUser' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/users/{id}/sessions:
+    get:
+      tags: [admin-users]
+      operationId: adminUserSessions
+      summary: Signed-in clients of an account
+      x-roles: [SUPPORT, ADMIN]
+      security:
+        - adminCookie: []
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '200':
+          description: Sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, createdAt, lastSeenAt]
+                      properties:
+                        id: { type: string }
+                        createdAt: { type: string, format: date-time }
+                        lastSeenAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/users/{id}/roles:
+    put:
+      tags: [admin-users]
+      operationId: adminSetRoles
+      summary: Replace the roles of an account
+      description: "Role names must match `^[A-Z][A-Z_]{1,39}$`; identity rejects unknown ones with `unknown_role`. `TAX_USER` is always kept."
+      x-roles: [ADMIN]
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/UserId' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roles]
+              properties:
+                roles:
+                  type: array
+                  maxItems: 10
+                  items: { type: string, pattern: '^[A-Z][A-Z_]{1,39}$' }
+      responses:
+        '200':
+          description: The account with its new roles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`cannot_remove_own_admin`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/users/{id}/{action}:
+    post:
+      tags: [admin-users]
+      operationId: adminUserAction
+      summary: Lock, unlock, resend verification, sign out everywhere
+      description: |
+        `action` is one of `lock`, `unlock`, `resend-verification`, `sign-out-everywhere`; anything else is 400
+        `validation_failed`. SUPPORT may not act on an ADMIN account.
+      x-roles: [SUPPORT, ADMIN]
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/UserId' }
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [lock, unlock, resend-verification, sign-out-everywhere] }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`cannot_lock_self` or `already_verified`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/usage/summary:
+    get:
+      tags: [admin-usage]
+      operationId: adminUsageSummary
+      summary: Totals per metric for today, 7 days and 30 days
+      x-roles: [ANALYST, ADMIN]
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: Totals
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageSummary' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/usage/daily:
+    get:
+      tags: [admin-usage]
+      operationId: adminUsageDaily
+      summary: Counters per day, every day of the range present
+      x-roles: [ANALYST, ADMIN]
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { $ref: '#/components/parameters/TaxYear' }
+      responses:
+        '200':
+          description: Days
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageDaily' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/usage/funnel:
+    get:
+      tags: [admin-usage]
+      operationId: adminUsageFunnel
+      summary: The six funnel steps in order
+      x-roles: [ANALYST, ADMIN]
+      security:
+        - adminCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { $ref: '#/components/parameters/TaxYear' }
+      responses:
+        '200':
+          description: Steps
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageFunnel' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-tf_session
+      description: |
+        Taxpayer session cookie (`tf_session` without TLS). Non-safe requests also need the `X-CSRF-Token` header.
+    adminCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-tf_admin
+      description: |
+        Admin session cookie (`tf_admin` without TLS). Separate from the taxpayer session. Non-safe requests also
+        need `X-CSRF-Token`. Requests must come from the admin app origin.
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from identity-service (mobile app). Not subject to CSRF. Not accepted on `/api/admin`.
+  parameters:
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: false
+      description: |
+        Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+        `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+      schema: { type: string }
+    View:
+      name: view
+      in: query
+      required: false
+      description: >-
+        `block` adds `step.page` (every applicable question of the current question's block, with the
+        stored answer of each in `page.values`) for clients that show a block per page. Any other value
+        is ignored.
+      schema: { type: string, const: block }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: 'The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`.'
+      schema: { type: string }
+    CaseId:
+      name: id
+      in: path
+      required: true
+      description: Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document).
+      schema: { type: string, format: uuid }
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Environment:
+      name: environment
+      in: query
+      required: false
+      schema: { type: string, enum: [dev, staging, prod] }
+    FlagKey:
+      name: key
+      in: path
+      required: true
+      description: Flag key, `area.name`
+      schema: { type: string, pattern: '^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$' }
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+    From:
+      name: from
+      in: query
+      required: true
+      description: First calendar day (inclusive), `YYYY-MM-DD`
+      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    To:
+      name: to
+      in: query
+      required: true
+      description: Last calendar day (inclusive); the range is at most 366 days
+      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    TaxYear:
+      name: taxYear
+      in: query
+      required: false
+      description: Limits metrics that have a tax year to it
+      schema: { type: integer, minimum: 2000, maximum: 2100 }
+  responses:
+    Problem:
+      description: Error (problem details with a stable `code` and `requestId`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    CaseChanged:
+      description: "`case_changed`: someone else changed this return; reload the step"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: |
+            Stable. BFF's own: unauthenticated, invalid_token, csrf_token_invalid, validation_failed,
+            malformed_request, login_state_invalid, login_failed, weak_password, invalid_or_expired_link,
+            case_not_found, document_not_found, page_not_found, not_found, forbidden, upstream_error,
+            upstream_unavailable (admin routes), request_failed (a service error without a code),
+            internal_error. Relayed from services unchanged: the codes of filing.yaml, document.yaml,
+            identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
+            admin_role_required, analyst_role_required, missing_from, missing_to, invalid_date,
+            invalid_range, range_too_long, invalid_tax_year, ...).
+        detail: { type: string }
+        requestId: { type: string }
+    ClientFlags:
+      type: object
+      required: [flags, revision]
+      properties:
+        flags:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/FlagValue' }
+        revision: { type: integer }
+    FlagValue:
+      oneOf:
+        - { type: boolean }
+        - { type: string }
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    Me:
+      type: object
+      required: [id, roles, via]
+      properties:
+        id: { type: string, format: uuid }
+        roles:
+          type: array
+          items: { type: string }
+        via: { type: string, enum: [cookie, bearer] }
+        csrfToken: { type: string, description: Cookie sessions only }
+        sessionExpiresAt: { type: string, format: date-time, description: Cookie sessions only (absolute maximum) }
+    AdminMe:
+      type: object
+      required: [user, roles, csrfToken, sessionExpiresAt]
+      properties:
+        user:
+          type: object
+          required: [id]
+          properties:
+            id: { type: string }
+        roles:
+          type: array
+          items: { type: string }
+        csrfToken: { type: string }
+        sessionExpiresAt: { type: string, format: date-time }
+    CreateCaseRequest:
+      type: object
+      properties:
+        taxYear: { type: integer, minimum: 2020, maximum: 2100, default: 2026 }
+    Case:
+      type: object
+      required: [id, taxYear, currency, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        taxYear: { type: integer }
+        currency: { type: string, enum: [BGN, EUR] }
+        status: { type: string, enum: [in_progress, ready_for_review, prepared, abandoned] }
+        version: { type: integer }
+    InterviewResponse:
+      type: object
+      required: [case, step, answers]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        step:
+          type: object
+          description: tax-engine `InterviewStep` unchanged; schema in tax-engine.yaml, rules in contracts/questions/README.md
+          additionalProperties: true
+        currentValue: { description: "Stored answer of the question being revisited, else null" }
+        answers:
+          type: object
+          additionalProperties: true
+    RequiredDocument:
+      type: object
+      required: [docType, required, because]
+      properties:
+        docType: { type: string }
+        required: { type: boolean }
+        count: { type: [integer, 'null'] }
+        title: { type: object, additionalProperties: { type: string } }
+        help: { type: object, additionalProperties: { type: string } }
+        because: { type: array, items: { type: string } }
+    DocumentStatus:
+      type: string
+      enum: [awaiting_upload, uploaded, queued, reading, done, needs_review, unknown, failed, rejected]
+    Document:
+      type: object
+      description: |
+        document-service `Document` (document.yaml), with the extra keys the page merge adds for this case.
+        Fields only when `status` is `done` or `needs_review`.
+      required: [documentId, status]
+      properties:
+        documentId: { type: string, format: uuid }
+        caseId: { type: string }
+        taxYear: { type: integer }
+        status: { $ref: '#/components/schemas/DocumentStatus' }
+        docType: { type: [string, 'null'] }
+        typeHint: { type: [string, 'null'] }
+        pageCount: { type: [integer, 'null'] }
+        failureReason: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        attempts: { type: integer }
+        layout: { type: [string, 'null'] }
+        fields:
+          type: array
+          items: { type: object, additionalProperties: true }
+        missingRequired: { type: array, items: { type: string } }
+        checks: { type: array, items: { type: object } }
+        source: { type: string, enum: [SCANNED, TYPED], description: Only in the page list }
+        proposalStatus: { type: string, enum: [proposed, confirmed, failed], description: Only in the page list }
+        confirmed: { type: boolean, description: Scanned and confirmed; only in the page list }
+        typed: { type: boolean, description: Typed by hand; only in the page list }
+        warnings:
+          type: array
+          description: The proposal's warnings (e.g. year_mismatch); only in the page list, only when there are any
+          items: { type: object, additionalProperties: true }
+    DocumentsPage:
+      type: object
+      required: [required, documents]
+      properties:
+        required:
+          type: array
+          items: { $ref: '#/components/schemas/RequiredDocument' }
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/Document' }
+        partial:
+          type: boolean
+          description: One of the two services did not answer; the other half is shown
+    CreateDocument:
+      type: object
+      required: [contentType, size, filename]
+      properties:
+        docTypeHint: { type: string, pattern: '^[a-z0-9_]{1,40}$', description: Sent to document-service as `typeHint` }
+        contentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
+        size: { type: integer, minimum: 1, maximum: 20971520 }
+        filename: { type: string, minLength: 1, maxLength: 255 }
+    UploadTicket:
+      type: object
+      required: [documentId, uploadUrl, method, headers, expiresInSeconds]
+      properties:
+        documentId: { type: string, format: uuid }
+        uploadUrl: { type: string, format: uri, description: Pre-signed PUT URL to the object store }
+        method: { type: string, const: PUT }
+        headers:
+          type: object
+          description: Headers the PUT must send exactly
+          additionalProperties: { type: string }
+        expiresInSeconds: { type: integer, const: 600 }
+    Proposal:
+      type: object
+      description: filing-service `Proposal` (filing.yaml), unchanged
+      required: [documentId, status, fields, warnings]
+      properties:
+        documentId: { type: string, format: uuid }
+        status: { type: string, enum: [pending, confirmed, discarded, failed] }
+        docType: { type: string }
+        reason: { type: string }
+        receivedAt: { type: string, format: date-time }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [key, label, type, required, confidence]
+            properties:
+              key: { type: string }
+              label: { type: object, additionalProperties: { type: string } }
+              type: { type: string }
+              required: { type: boolean }
+              value: {}
+              confidence: { type: number }
+              page: { type: integer }
+              bbox: { type: array, items: { type: number }, minItems: 4, maxItems: 4 }
+              checks: { type: array, items: { type: object } }
+        warnings:
+          type: array
+          items: { type: object, additionalProperties: true }
+    Items:
+      type: object
+      required: [case, documentId, docType, source, items]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        documentId: { type: string, format: uuid }
+        docType: { type: string }
+        source: { type: string, description: "The document id, or `typed`" }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key]
+            properties:
+              key: { type: string }
+              value: {}
+    FlagRule:
+      type: object
+      required: [everyone, percentage, allowList, roles, variant]
+      additionalProperties: false
+      properties:
+        everyone: { type: boolean }
+        percentage: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        allowList:
+          type: array
+          maxItems: 500
+          items: { type: string, minLength: 1, maxLength: 100 }
+        roles:
+          type: array
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 40 }
+        variant: { type: [string, 'null'], minLength: 1, maxLength: 100 }
+    FlagState:
+      type: object
+      required: [key, description, owner, type, default, client, removeBy, variants]
+      properties:
+        key: { type: string }
+        description: { type: string }
+        owner: { type: string }
+        type: { type: string }
+        default: { $ref: '#/components/schemas/FlagValue' }
+        client: { type: boolean }
+        removeBy: { type: string }
+        variants:
+          type: array
+          items: { type: string }
+        rule:
+          oneOf:
+            - { $ref: '#/components/schemas/FlagRule' }
+            - { type: 'null' }
+    AdminFlagList:
+      type: object
+      required: [environment, flags]
+      properties:
+        environment: { type: string }
+        flags:
+          type: array
+          items:
+            type: object
+            required: [flag, effective]
+            properties:
+              flag: { $ref: '#/components/schemas/FlagState' }
+              effective: { $ref: '#/components/schemas/FlagValue' }
+              updatedBy: { type: [string, 'null'] }
+              updatedAt: { type: [string, 'null'], format: date-time }
+    FlagChange:
+      type: object
+      required: [id, changedBy, changedAt]
+      properties:
+        id: { type: integer }
+        changedBy: { type: string }
+        changedAt: { type: string, format: date-time }
+        oldRule:
+          oneOf:
+            - { $ref: '#/components/schemas/FlagRule' }
+            - { type: 'null' }
+        newRule:
+          oneOf:
+            - { $ref: '#/components/schemas/FlagRule' }
+            - { type: 'null' }
+    AdminUser:
+      type: object
+      required: [id, email, status, roles, createdAt, lastSignInAt, mfaEnabled]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        status: { type: string, enum: [active, unverified, locked, deletion_requested] }
+        roles:
+          type: array
+          items: { type: string, enum: [TAX_USER, ACCOUNTANT, SUPPORT, ADMIN, ANALYST] }
+        createdAt: { type: string, format: date-time }
+        lastSignInAt: { type: [string, 'null'], format: date-time }
+        mfaEnabled: { type: boolean }
+    UsageSummary:
+      type: object
+      required: [periods]
+      properties:
+        periods:
+          type: object
+          description: 'Keys today, 7d, 30d; each maps metric name to count'
+          additionalProperties:
+            type: object
+            additionalProperties: { type: integer }
+    UsageDaily:
+      type: object
+      required: [days]
+      properties:
+        days:
+          type: array
+          items:
+            type: object
+            required: [day, metrics]
+            properties:
+              day: { type: string, format: date }
+              metrics:
+                type: object
+                additionalProperties: { type: integer }
+    UsageFunnel:
+      type: object
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          items:
+            type: object
+            required: [step, count]
+            properties:
+              step:
+                type: string
+                enum: [signups, verified, first_answers, documents_started, review_opened, prepared]
+              count: { type: integer }

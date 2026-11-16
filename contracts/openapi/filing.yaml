@@ -1,0 +1,544 @@
+openapi: 3.1.0
+info:
+  title: filing-service
+  version: 0.1.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    Tax cases: the case itself, its interview answers, the documents a case needs, and the
+    proposals scanned from uploads that a person confirms. Written from
+    `services/filing-service/src/main/kotlin/bg/taxfiller/filing` (`CaseController`,
+    `DocumentController`, `Proposals`, `FieldValues`).
+
+    **Authorization.** Bearer access token from identity-service (RS256, audience `taxfiller-api`).
+    Data is authorized on the token `sub` (the taxpayer who owns the case); a delegate (an accountant
+    working for a client, token has `act.sub`) needs the scope named on each operation and the case's
+    tax year in `tax_years`. A case the caller may not touch is reported as 404 `case_not_found`,
+    never 403, so its existence is not revealed. Audit uses `act.sub`, else `sub`.
+
+    **Optimistic concurrency.** The case carries an integer `version` in the body (there is no
+    `ETag` header in the responses). Changing calls accept `If-Match: "<version>"` (quotes optional);
+    when it does not match the stored version the answer is **409 `case_changed`** (not 412). A
+    call without `If-Match` skips the check.
+
+    **Idempotency.** No `Idempotency-Key` header is read by this service. `POST /cases` is
+    naturally idempotent (one case per taxpayer and year); confirming and typing are idempotent by
+    document id.
+
+    The interview step (`step`) is the tax-engine's step passed through unchanged: see
+    `tax-engine.yaml` (`InterviewStep`) and `contracts/questions/README.md`.
+
+    Currency follows the tax year: BGN up to 2025, EUR from 2026. Supported years are configured
+    (`supported-years`, today 2026).
+
+    Events: publishes `case.*` and consumes `document.extracted` / `document.failed`; see
+    `contracts/asyncapi/events.yaml`.
+
+    Errors are problem details (`application/problem+json`, RFC 9457) with a stable `code`.
+servers:
+  - url: http://localhost:8084
+    description: Local development
+tags:
+  - name: cases
+    description: Cases and the interview
+  - name: documents
+    description: Required documents, proposals and typed values
+security:
+  - bearer: []
+paths:
+  /cases:
+    post:
+      tags: [cases]
+      operationId: createCase
+      summary: Start (or get) the taxpayer's case for a tax year
+      description: |
+        Answers 200 with the existing case when one exists for this taxpayer and year, else creates it
+        (also 200, not 201). Publishes `case.created` once.
+      x-subject-rule: The taxpayer in person. A delegated token gets 404 `case_not_found`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCaseRequest' }
+      responses:
+        '200':
+          description: The case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400':
+          description: "`tax_year_not_supported`, `validation_failed` or `malformed_request`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [cases]
+      operationId: listCases
+      summary: The caller's cases
+      description: A delegate sees only the tax years the client granted. The answer is a bare array.
+      x-scopes: [case:read]
+      responses:
+        '200':
+          description: Cases
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Case' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /cases/{id}:
+    get:
+      tags: [cases]
+      operationId: getCase
+      summary: One case
+      x-scopes: [case:read]
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: The case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /cases/{id}/interview:
+    get:
+      tags: [cases]
+      operationId: getInterview
+      summary: The current interview step
+      description: |
+        Asks tax-engine what comes next. Stored answers that no longer apply (`step.obsolete`) are
+        deleted. When the engine's `packVersion` differs from the one stored on the case, the stored
+        version moves up; answers stay and the case `version` is not bumped.
+      x-scopes: [case:read]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - name: at
+          in: query
+          required: false
+          description: Question key to revisit (Back). A value that is not a plausible key is ignored.
+          schema: { type: string, pattern: '^[A-Za-z0-9_]{1,40}$' }
+        - { $ref: '#/components/parameters/View' }
+      responses:
+        '200':
+          description: Case, step and stored answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /cases/{id}/answers/{key}:
+    put:
+      tags: [cases]
+      operationId: putAnswer
+      summary: Save the answer to one question; returns the next step
+      description: |
+        The value is validated by tax-engine first; a refusal is 400 with the engine's code as `code`
+        (`not_an_option`, `too_large`, `not_a_date`, ...). Publishes `case.answered` once per case
+        (the first answer).
+      x-scopes: [case:write]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_]{1,40}$' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/View' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnswerRequest' }
+      responses:
+        '200':
+          description: Case (new version), the next step and stored answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewResponse' }
+        '400':
+          description: |
+            `unknown_question` (key malformed or unknown), an engine validation code, or `required`
+            when `value` is null.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/CaseChanged' }
+  /cases/{id}/documents/required:
+    get:
+      tags: [documents]
+      operationId: requiredDocuments
+      summary: Documents the case's answers make necessary
+      description: Calls tax-engine `POST /v1/{year}/documents/required` with the stored answers and returns its body unchanged.
+      x-scopes: [documents:read]
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: See tax-engine.yaml `RequiredDocument`
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documents]
+                properties:
+                  documents:
+                    type: array
+                    items: { $ref: '#/components/schemas/RequiredDocument' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /cases/{id}/documents:
+    get:
+      tags: [documents]
+      operationId: listCaseDocuments
+      summary: The case's documents by source and state (never field values)
+      description: |
+        One entry per document with a proposal or stored values. A document scanned and then typed by
+        hand is `TYPED` / `confirmed`; a typed document with no upload is listed too.
+      x-scopes: [documents:read]
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: Documents
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documents]
+                properties:
+                  documents:
+                    type: array
+                    items: { $ref: '#/components/schemas/CaseDocument' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /cases/{id}/proposals/{documentId}:
+    get:
+      tags: [documents]
+      operationId: getProposal
+      summary: The scanner's proposed fields for a document, with labels from the rule pack
+      description: |
+        Fields the scanner did not find are listed with no value and confidence 0 so they can be
+        typed. `warnings` is always present (possibly empty).
+      x-scopes: [documents:read]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+      responses:
+        '200':
+          description: The proposal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposal' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`case_not_found` or `proposal_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /cases/{id}/proposals/{documentId}/confirm:
+    post:
+      tags: [documents]
+      operationId: confirmProposal
+      summary: Store the values a person confirmed from a proposal
+      description: |
+        Keys and values are checked against the engine's field list for the document type; blank optional
+        values are skipped, required ones must be present. Stores items with source = document id and
+        `confirmed_by` = actor, bumps the case `version`, publishes `case.proposal_confirmed` (counts only)
+        and, the first time in the case, `case.documents_started`.
+      x-scopes: [documents:write, case:write]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmRequest' }
+      responses:
+        '200':
+          description: Stored items and the case with its new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Items' }
+        '400': { $ref: '#/components/responses/FieldProblem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`case_not_found` or `proposal_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`proposal_already_confirmed`, `proposal_not_confirmable` (no document type, or not pending) or `case_changed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /cases/{id}/documents/{documentId}/manual:
+    post:
+      tags: [documents]
+      operationId: enterDocumentManually
+      summary: Type the values of a document instead of scanning it
+      description: |
+        "I do not have it" or "it could not be read". Typed values become items with source `typed`; a
+        pending proposal for the same document is set aside (`discarded`). `documentId` is chosen by the
+        caller (a new UUID for a document never uploaded).
+      x-scopes: [documents:write, case:write]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManualRequest' }
+      responses:
+        '200':
+          description: Stored items and the case with its new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Items' }
+        '400':
+          description: "`doc_type_required` or a field problem (see `FieldProblem`)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`proposal_already_confirmed` or `case_changed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /actuator/health/liveness:
+    get:
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from identity-service. Delegated tokens carry `act.sub`, `scope` and `tax_years`.
+        Scopes used here: case:read, case:write, documents:read, documents:write.
+  parameters:
+    CaseId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    View:
+      name: view
+      in: query
+      required: false
+      description: >-
+        `block` adds `step.page` (every applicable question of the current question's block, with the
+        stored answer of each in `page.values`) for clients that show a block per page. Any other value
+        is ignored.
+      schema: { type: string, const: block }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: 'The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`.'
+      schema: { type: string }
+  responses:
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    CaseChanged:
+      description: "`case_changed`: someone else changed this return; reload the step"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    FieldProblem:
+      description: |
+        A value is not acceptable. `code` is one of invalid_money, invalid_year, invalid_date, invalid_egn,
+        invalid_eik, invalid_iban, invalid_checkbox, invalid_text, unknown_field_type, unknown_field,
+        required, or `unknown_document_type`. For field problems `detail` holds the field key; the value
+        is never echoed.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: |
+            Stable. Seen here: unauthenticated, invalid_token, case_not_found, tax_year_not_supported,
+            unknown_question, validation_failed, malformed_request, case_changed, proposal_not_found,
+            proposal_already_confirmed, proposal_not_confirmable, doc_type_required, unknown_document_type,
+            unknown_field, the field codes listed under `FieldProblem`, the engine's answer codes
+            (not_an_option, too_large, ...), internal_error. A tax-engine that cannot be reached is not
+            mapped to a dedicated code: it surfaces as 500 `internal_error`.
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties: { field: { type: string }, code: { type: string } }
+    CreateCaseRequest:
+      type: object
+      required: [taxYear]
+      properties:
+        taxYear: { type: integer }
+    Case:
+      type: object
+      required: [id, taxYear, currency, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        taxYear: { type: integer }
+        currency: { type: string, enum: [BGN, EUR], description: "BGN up to 2025, EUR from 2026" }
+        status: { type: string, enum: [in_progress, ready_for_review, prepared, abandoned] }
+        version: { type: integer, description: Bumped by every change of the case's data; send it in If-Match }
+    AnswerRequest:
+      type: object
+      required: [value]
+      properties:
+        value:
+          description: |
+            The answer; its JSON type follows the question type (string, array of strings, integer, decimal
+            string for money). Must not be null.
+    InterviewResponse:
+      type: object
+      required: [case, step, answers]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        step:
+          type: object
+          description: tax-engine `InterviewStep`, unchanged (see tax-engine.yaml)
+          additionalProperties: true
+        currentValue:
+          description: Stored answer to the question being asked, when the user revisits it; else null
+        answers:
+          type: object
+          description: All stored answers by question key
+          additionalProperties: true
+    RequiredDocument:
+      type: object
+      description: tax-engine `RequiredDocument`, unchanged
+      required: [docType, required, because]
+      properties:
+        docType: { type: string }
+        required: { type: boolean }
+        count: { type: [integer, 'null'] }
+        title: { type: object, additionalProperties: { type: string } }
+        help: { type: object, additionalProperties: { type: string } }
+        because: { type: array, items: { type: string } }
+    CaseDocument:
+      type: object
+      required: [documentId, source, status, warnings, at]
+      properties:
+        documentId: { type: string, format: uuid }
+        docType: { type: string }
+        source: { type: string, enum: [SCANNED, TYPED] }
+        status: { type: string, enum: [proposed, confirmed, failed] }
+        warnings: { $ref: '#/components/schemas/Warnings' }
+        at: { type: string, format: date-time, description: When the entry last changed }
+    Warnings:
+      type: array
+      description: |
+        Today one kind: `{"code":"year_mismatch","documentYear":2022,"caseYear":2026}` when the document's
+        tax year differs from the case's. Empty for `TYPED`.
+      items:
+        type: object
+        required: [code]
+        properties:
+          code: { type: string }
+        additionalProperties: true
+    ProposalField:
+      type: object
+      required: [key, label, type, required, confidence]
+      properties:
+        key: { type: string }
+        label:
+          type: object
+          required: [bg, en]
+          properties:
+            bg: { type: string }
+            en: { type: string }
+        type: { type: string, description: 'text, money, date, year, eik, egn, iban or checkbox' }
+        required: { type: boolean }
+        value: { description: The scanner's value; absent when not found }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        page: { type: integer, description: Zero-based }
+        bbox:
+          type: array
+          description: x0, y0, x1, y1 relative to the page image (0..1)
+          items: { type: number }
+          minItems: 4
+          maxItems: 4
+        checks:
+          type: array
+          items: { type: object, additionalProperties: true }
+    Proposal:
+      type: object
+      required: [documentId, status, receivedAt, fields, warnings]
+      properties:
+        documentId: { type: string, format: uuid }
+        status: { type: string, enum: [pending, confirmed, discarded, failed] }
+        docType: { type: string }
+        reason: { type: string, description: 'Why it failed, when it did (document-service `reason`)' }
+        receivedAt: { type: string, format: date-time }
+        fields:
+          type: array
+          items: { $ref: '#/components/schemas/ProposalField' }
+        warnings: { $ref: '#/components/schemas/Warnings' }
+    ConfirmRequest:
+      type: object
+      properties:
+        fields:
+          type: object
+          description: Field key to confirmed value (blank values of optional fields are skipped)
+          additionalProperties: true
+    ManualRequest:
+      type: object
+      required: [docType]
+      properties:
+        docType: { type: string, minLength: 1 }
+        fields:
+          type: object
+          additionalProperties: true
+    StoredValue:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string }
+        value: { description: "Normalized value (money as decimal string, date as YYYY-MM-DD)" }
+    Items:
+      type: object
+      required: [case, documentId, docType, source, items]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        documentId: { type: string, format: uuid }
+        docType: { type: string }
+        source:
+          type: string
+          description: The document id (confirmed proposal) or the literal `typed`
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StoredValue' }

@@ -1,11 +1,83 @@
 # Contracts
 
-Public shapes shared between the client, the BFF and the services. DTOs in code match these files.
+Public shapes shared between the client, the BFF and the services: the HTTP API of each service, the
+client-facing API of the BFF, and the events on NATS.
 
-| Contract | What it covers |
-| --- | --- |
-| [questions](questions/README.md) | The interview question format served by tax-engine rule packs |
-| [documents](documents/README.md) | The documents page end to end: needed documents, scanning, confirmation |
-| [openapi/document.yaml](openapi/document.yaml) | OpenAPI for document-service |
+| Contract | What it covers | Describes |
+| --- | --- | --- |
+| [questions](questions/README.md) | The interview question format served by tax-engine rule packs | prose |
+| [computation](computation/README.md) | How tax-engine computes the result, form rows and the missing list (H13–H24) | prose |
+| [documents](documents/README.md) | The documents page end to end: needed documents, scanning, confirmation | prose |
+| [events/notify.md](events/notify.md) | The `notify.email.requested` command | prose |
+| [events/usage.md](events/usage.md) | Usage events and counters for the admin panel | prose |
+| [openapi/bff.yaml](openapi/bff.yaml) | Client-facing API of `apps/bff`: `/api/v1`, `/api/v1/flags`, `/api/admin/*` | built (from the code) |
+| [openapi/identity.yaml](openapi/identity.yaml) | identity-service: registration, `/users/me`, second factor, admin accounts, sign-in steps; standard OIDC endpoints listed | built (from the code) |
+| [openapi/tax-engine.yaml](openapi/tax-engine.yaml) | tax-engine: interview, validation, required documents, rule pack | built (from the code) |
+| [openapi/filing.yaml](openapi/filing.yaml) | filing-service: cases, answers, documents, proposals | built (from the code) |
+| [openapi/document.yaml](openapi/document.yaml) | document-service: upload, scan, pages | built (checked against the code) |
+| [openapi/submission.yaml](openapi/submission.yaml) | submission-service: prepare a return and download the PDF | **design only**, the service is not built |
+| [asyncapi/events.yaml](asyncapi/events.yaml) | Every event and command on NATS, with publishers and consumers (AsyncAPI 3.0) | built (from the code) |
+
+admin-service has no OpenAPI file of its own yet: its flag and usage endpoints are described as the BFF
+exposes them (`/api/admin/flags*`, `/api/admin/usage*` in `bff.yaml`) and in `events/usage.md`.
+notification-service has only a development endpoint (`/dev/templates`) and no contract file.
 
 Index of every document: [docs/README.md](../docs/README.md).
+
+## How code relates to these files
+
+Be clear about what exists today:
+
+- **The YAML files are written by hand, from the code.** There is no generator, in either direction:
+  no DTO is generated from a contract and no contract is generated from code. DTOs (Kotlin data classes,
+  zod schemas in the BFF, pydantic models in document-service) are written by hand to match.
+- **Nothing compares the files to the code automatically.** The only automatic check is the lint
+  (`pnpm contracts:lint`, below), which checks that each file is valid OpenAPI 3.1 or AsyncAPI 3.0 and
+  follows the recommended style rules. A contract and its code can drift apart without any test failing.
+- **Some tests do check shapes**, but against hand-written expectations, not against these files:
+  `apps/client/test/rulepack-contract.test.ts` (rule pack against what the client renders),
+  `services/tax-engine/.../DocumentsTest.kt` (required documents "in the contract shape"), the usage event
+  tests in identity-service and filing-service, and the notification end-to-end test. They are the
+  contract tests; they pin the behaviour the files describe.
+- **When code and a contract differ, the code is right** and the contract has a bug: fix the file in the
+  same change. Where the files record a difference from a design document, they say so.
+- **Change rule.** A change to a route, a DTO, an error `code`, a header or an event payload updates its
+  contract file in the same commit, and `pnpm contracts:lint` passes. Changes are additive within a version
+  (old mobile app versions live for months).
+
+A possible later step, not started: document-service is FastAPI and can serve its own `/openapi.json`, and
+the Spring services could do the same; either could be diffed against these files in CI. Until someone
+builds that, treat the files as reviewed documentation.
+
+## Conventions the files follow
+
+- **Errors**: `application/problem+json` (RFC 9457) with `type`, `title`, `status`, a stable machine-readable
+  `code`, optional `detail`, `requestId` and `errors` (`field`, `code`). Clients map `code` to text. From
+  `libs/web` (`Problem.kt`), mirrored by document-service (`problems.py`) and the BFF (`routes/problem.ts`).
+  One exception: identity-service answers a missing or invalid bearer token with Spring Security's plain 401.
+- **Services**: bearer JWT from identity-service (RS256, audience `taxfiller-api`). Authorize on the token
+  `sub`, audit on `act.sub`. Roles and delegation scopes are marked per operation (`x-roles`, `x-scopes`,
+  `x-subject-rule`). Someone who may not see a record gets 404, not 403.
+- **BFF**: cookie session (`__Host-` prefix behind TLS) plus the `X-CSRF-Token` header on changing
+  requests; bearer tokens for the mobile app. The admin API has its own cookie and origin.
+- **Concurrency**: the case `version` in the body, sent back in `If-Match`; a stale value is 409
+  `case_changed` (not 412, and there is no `ETag` header).
+- **Idempotency**: no HTTP service reads `Idempotency-Key` today (the BFF SKILL says it should; the code does
+  not). Events carry a message id (`Nats-Msg-Id`) for de-duplication. `submission.yaml` plans the header.
+
+## Lint
+
+```
+pnpm contracts:lint
+```
+
+runs, without installing anything (`pnpm dlx`):
+
+- `redocly lint` (`@redocly/cli@1`) on `contracts/openapi/*.yaml` with [redocly.yaml](redocly.yaml): the
+  recommended rules, minus three relaxations that each have their reason written in that file;
+- `asyncapi validate` (`@asyncapi/cli@2`) on `asyncapi/events.yaml`. It prints one informational hint
+  (a newer AsyncAPI version exists); that is not an error.
+
+The first run downloads both tools into the pnpm store (free disk fell by roughly 2 GB when this was first run on the
+development machine; check free space on drive C first). pnpm may print a warning that
+its dependency check failed when dev servers hold `node_modules`; the lint does not use `node_modules`.

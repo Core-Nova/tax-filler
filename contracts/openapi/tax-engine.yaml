@@ -1,0 +1,405 @@
+openapi: 3.1.0
+info:
+  title: tax-engine
+  version: 0.1.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    Rule packs as a service: the interview (what to ask next, whether an answer is valid, which
+    outcome screen applies) and the documents a return needs. Written from
+    `services/tax-engine/src/main/kotlin/bg/taxfiller/engine` (`InterviewController`,
+    `DocumentsController`, `Interview`, `Questions`, `Documents`).
+
+    **Stateless.** Every call carries the answers it needs; nothing is stored. A valid access token
+    is required (RS256, audience `taxfiller-api`) but no call reads or writes anyone's data, so there
+    is no ownership check and no scope. Callers: filing-service (with the user's own token). The
+    BFF and the client never call this service directly.
+
+    The year in the path selects the rule pack (latest pack of that year). A year without a pack gives
+    404 `tax_year_not_supported`. Tax-year-dependent logic lives only in the packs.
+
+    The question format, with the rules the client follows, is described in prose in
+    `contracts/questions/README.md`; the schemas below are the machine-readable form of it.
+
+    Money in answers is a decimal **string** (`"1234.50"`); binary floating point is refused.
+    Errors are problem details (`application/problem+json`, RFC 9457) with a stable `code`.
+servers:
+  - url: http://localhost:8083
+    description: Local development
+tags:
+  - name: interview
+    description: Questions, validation and outcomes
+  - name: documents
+    description: Required documents and their fields
+security:
+  - bearer: []
+paths:
+  /v1/{year}/interview/next:
+    post:
+      tags: [interview]
+      operationId: nextStep
+      summary: What to ask next, given the answers so far
+      description: |
+        A pure function of the pack and the answers: same input, same step. `at` revisits an answered
+        (or the current) question; an unknown, non-applicable or not yet reachable key is ignored.
+        `outcome` is evaluated only when no applicable question is left unanswered.
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NextRequest' }
+      responses:
+        '200':
+          description: The step
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewStep' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/interview/validate:
+    post:
+      tags: [interview]
+      operationId: validateAnswer
+      summary: Check one answer against its question
+      description: |
+        An invalid answer is **not** an HTTP error: the answer is 200 with `valid: false` and a `code`.
+        Codes: unknown_question, required, not_an_option, not_a_list, duplicate_option, exclusive_option,
+        not_a_number, too_small, too_large, too_many_decimals, not_a_whole_number, not_a_country,
+        not_text, too_long, invalid_characters, not_a_date, out_of_range.
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ValidateRequest' }
+      responses:
+        '200':
+          description: Verdict
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidateResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/questions:
+    get:
+      tags: [interview]
+      operationId: getRulePack
+      summary: The whole questions rule pack of the year (blocks, questions, outcomes)
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The pack as loaded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RulePack' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/documents/required:
+    post:
+      tags: [documents]
+      operationId: requiredDocuments
+      summary: Which documents the answers make necessary
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequiredDocumentsRequest' }
+      responses:
+        '200':
+          description: Documents with counts and the question keys behind each
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documents]
+                properties:
+                  documents:
+                    type: array
+                    items: { $ref: '#/components/schemas/RequiredDocument' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/documents/fields/{docType}:
+    get:
+      tags: [documents]
+      operationId: documentFields
+      summary: The fields of one document type, with labels and answer types
+      parameters:
+        - { $ref: '#/components/parameters/Year' }
+        - name: docType
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Field list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentFields' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`tax_year_not_supported` or `document_type_unknown`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /actuator/health/liveness:
+    get:
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from identity-service. Any valid token is accepted; no scope or role is required.
+  parameters:
+    Year:
+      name: year
+      in: path
+      required: true
+      description: Tax year; selects the rule pack. Today 2026 has a pack.
+      schema: { type: integer, minimum: 2000, maximum: 2100 }
+  responses:
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: Stable. Seen here unauthenticated, invalid_token, tax_year_not_supported, document_type_unknown, malformed_request, internal_error.
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties: { field: { type: string }, code: { type: string } }
+    Text:
+      type: object
+      required: [bg, en]
+      properties:
+        bg: { type: string }
+        en: { type: string }
+    Option:
+      type: object
+      required: [value, label]
+      properties:
+        value: { type: string }
+        label: { $ref: '#/components/schemas/Text' }
+        exclusive:
+          type: boolean
+          description: Picking it clears the others on a multi-choice question ("None of these")
+    QuestionType:
+      type: string
+      description: |
+        A client that meets a value it does not know renders a TEXT field and sends the raw string.
+      enum: [SINGLE, MULTI, MONEY, NUMBER, PERCENT, COUNTRY, TEXT, DATE]
+    Condition:
+      type: object
+      description: |
+        Condition language for "ask this when": `{eq:[key,value]}`, `{in:[key,[values]]}`,
+        `{includes:[key,value]}`, `{answered:key}`, `{not:cond}`, `{all:[conds]}`, `{any:[conds]}`.
+        Present on questions and outcomes in the full pack (`GET /questions`); the step's `question` and
+        `outcome` are the pack's objects as they are, so they carry `when` too (clients ignore it).
+      additionalProperties: true
+    Question:
+      type: object
+      required: [key, block, type, text]
+      properties:
+        key: { type: string }
+        block: { type: string }
+        type: { $ref: '#/components/schemas/QuestionType' }
+        text: { $ref: '#/components/schemas/Text' }
+        help: { $ref: '#/components/schemas/Text' }
+        options:
+          type: array
+          description: Only SINGLE and MULTI have options (at least two)
+          items: { $ref: '#/components/schemas/Option' }
+        when: { $ref: '#/components/schemas/Condition' }
+        min: { type: number, description: "Bound for MONEY, NUMBER, PERCENT" }
+        max: { type: number }
+        maxLength: { type: integer, description: 'For TEXT, default 500' }
+        placeholder: { $ref: '#/components/schemas/Text' }
+        guide: { $ref: '#/components/schemas/Text' }
+    Block:
+      type: object
+      required: [key, title]
+      properties:
+        key: { type: string }
+        title: { $ref: '#/components/schemas/Text' }
+        guide: { $ref: '#/components/schemas/Text' }
+    Outcome:
+      type: object
+      required: [key, needsReturn, title, text]
+      properties:
+        key: { type: string }
+        when: { $ref: '#/components/schemas/Condition' }
+        needsReturn: { type: boolean }
+        title: { $ref: '#/components/schemas/Text' }
+        text: { $ref: '#/components/schemas/Text' }
+        verify:
+          type: boolean
+          description: The rule is marked [verify]; the app adds the not-legal-advice line.
+    RulePack:
+      type: object
+      required: [taxYear, version, currency, blocks, questions, outcomes]
+      properties:
+        taxYear: { type: integer }
+        version: { type: string, examples: ['2026.0.4'] }
+        currency: { type: string, enum: [BGN, EUR] }
+        blocks:
+          type: array
+          items: { $ref: '#/components/schemas/Block' }
+        questions:
+          type: array
+          items: { $ref: '#/components/schemas/Question' }
+        outcomes:
+          type: array
+          items: { $ref: '#/components/schemas/Outcome' }
+    NextRequest:
+      type: object
+      properties:
+        answers:
+          type: object
+          description: Stored answers by question key (strings, arrays of strings, integers, decimal strings)
+          additionalProperties: true
+        at:
+          type: [string, 'null']
+          description: Question key to revisit
+        view:
+          type: [string, 'null']
+          description: '`block` adds `page` to the step; any other value is ignored'
+    ValidateRequest:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string }
+        value: { description: The answer; its JSON type depends on the question type }
+    ValidateResponse:
+      type: object
+      required: [valid]
+      properties:
+        valid: { type: boolean }
+        code: { type: [string, 'null'], description: Present when `valid` is false }
+    Progress:
+      type: object
+      required: [answered, total]
+      properties:
+        answered: { type: integer }
+        total: { type: integer }
+    BlockState:
+      type: object
+      required: [key, title, state]
+      properties:
+        key: { type: string }
+        title: { $ref: '#/components/schemas/Text' }
+        state: { type: string, enum: [done, current, todo] }
+        guide: { $ref: '#/components/schemas/Text' }
+    InterviewStep:
+      type: object
+      required: [question, done, previous, progress, blocks, obsolete, packVersion, schemaVersion, blockStart]
+      properties:
+        question:
+          oneOf:
+            - { $ref: '#/components/schemas/Question' }
+            - { type: 'null' }
+          description: The next question, or null when the interview is complete
+        done: { type: boolean }
+        previous:
+          type: [string, 'null']
+          description: Key of the last applicable, answered question before `question` (Back target)
+        progress: { $ref: '#/components/schemas/Progress' }
+        blocks:
+          type: array
+          items: { $ref: '#/components/schemas/BlockState' }
+        obsolete:
+          type: array
+          description: Stored answers that no longer apply because an earlier answer changed (keys the pack no longer declares are not listed)
+          items: { type: string }
+        packVersion: { type: string }
+        schemaVersion:
+          type: integer
+          description: Question format version (1). A client that supports less shows "update the app".
+        blockStart: { type: boolean }
+        page:
+          description: Only with `view=block` while a question is shown; omitted otherwise
+          oneOf:
+            - { $ref: '#/components/schemas/BlockPage' }
+            - { type: 'null' }
+        outcome:
+          oneOf:
+            - { $ref: '#/components/schemas/Outcome' }
+            - { type: 'null' }
+          description: End-of-interview screen. Null while a question is shown. Serialized as null, not omitted.
+    BlockPage:
+      type: object
+      description: Every applicable question of one block, in pack order
+      required: [block, questions]
+      properties:
+        block: { type: string }
+        questions:
+          type: array
+          items: { $ref: '#/components/schemas/Question' }
+        values:
+          type: object
+          description: Added by filing-service, not by tax-engine. Stored answers of the page's questions by key; keys without an answer are absent.
+          additionalProperties: true
+    RequiredDocumentsRequest:
+      type: object
+      properties:
+        answers:
+          type: object
+          additionalProperties: true
+    RequiredDocument:
+      type: object
+      required: [docType, required, title, help, because]
+      properties:
+        docType: { type: string }
+        required: { type: boolean }
+        count:
+          type: [integer, 'null']
+          description: How many are needed; absent or null means any number
+        title: { $ref: '#/components/schemas/Text' }
+        help: { $ref: '#/components/schemas/Text' }
+        because:
+          type: array
+          description: Question keys behind the requirement
+          items: { type: string }
+    DocumentField:
+      type: object
+      required: [key, label, type, required]
+      properties:
+        key: { type: string }
+        label: { $ref: '#/components/schemas/Text' }
+        type: { type: string, enum: [text, money, date, year, eik, egn, iban, checkbox] }
+        required: { type: boolean }
+    DocumentFields:
+      type: object
+      required: [docType, scanned, fields]
+      properties:
+        docType: { type: string }
+        scanned:
+          type: boolean
+          description: True when document-service has a scanner template for this type
+        fields:
+          type: array
+          items: { $ref: '#/components/schemas/DocumentField' }
