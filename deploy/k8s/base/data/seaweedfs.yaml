@@ -1,0 +1,127 @@
+# SeaweedFS (MinIO images are no longer published). S3 on 8333, master on 9333 (used by the bucket Job).
+# The S3 identities file (same shape as infra/seaweedfs/s3.json) is rendered at start-up from the
+# data-credentials secret, so no key is committed in this file.
+apiVersion: v1
+kind: Service
+metadata:
+  name: seaweedfs
+  namespace: taxfiller-data
+spec:
+  selector: { app: seaweedfs }
+  ports:
+    - { name: s3, port: 8333, targetPort: 8333 }
+    - { name: master, port: 9333, targetPort: 9333 }
+    - { name: master-grpc, port: 19333, targetPort: 19333 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: seaweedfs
+  namespace: taxfiller-data
+spec:
+  serviceName: seaweedfs
+  replicas: 1
+  selector:
+    matchLabels: { app: seaweedfs }
+  template:
+    metadata:
+      labels: { app: seaweedfs }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:4.53
+          command:
+            - sh
+            - -c
+            - |
+              cat > /tmp/s3.json <<JSON
+              {"identities":[{"name":"dev","credentials":[{"accessKey":"${S3_ACCESS_KEY}","secretKey":"${S3_SECRET_KEY}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+              JSON
+              exec weed server -dir=/data -s3 -s3.config=/tmp/s3.json -volume.max=50
+          ports:
+            - { name: s3, containerPort: 8333 }
+            - { name: master, containerPort: 9333 }
+            - { name: master-grpc, containerPort: 19333 }
+          env:
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: data-credentials, key: S3_ACCESS_KEY } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: data-credentials, key: S3_SECRET_KEY } }
+          readinessProbe:
+            exec:
+              command:
+                [
+                  sh,
+                  -c,
+                  'wget -qO- http://127.0.0.1:9333/cluster/healthz >/dev/null && nc -z 127.0.0.1 8333',
+                ]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 30
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: '1', memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources: { requests: { storage: 5Gi } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seaweedfs-buckets
+  namespace: taxfiller-data
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels: { app: seaweedfs-buckets }
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: buckets
+          image: chrislusf/seaweedfs:4.53
+          command:
+            - sh
+            - -c
+            - |
+              for i in $(seq 1 60); do
+                wget -qO- http://seaweedfs:9333/cluster/healthz >/dev/null 2>&1 && break
+                sleep 2
+              done
+              for b in documents returns; do
+                echo "s3.bucket.create -name $b" | weed shell -master=seaweedfs:9333 2>&1 | tail -1
+              done
+              out=$(echo "s3.bucket.list" | weed shell -master=seaweedfs:9333 2>&1)
+              echo "$out" | tail -3
+              echo "$out" | grep -qw documents && echo "$out" | grep -qw returns || { echo "buckets missing"; exit 1; }
+              echo buckets-ready
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }

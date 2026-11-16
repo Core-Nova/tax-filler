@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: taxfiller-data
+data:
+  01-service-databases.sh: |
+    #!/bin/sh
+    # Runs once, on first start of an empty data volume (mirrors infra/postgres/init/01-service-databases.sh).
+    set -eu
+
+    PASS="${SERVICE_DB_PASSWORD:-dev-service}"
+
+    for svc in identity filing document submission audit notification; do
+      psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<SQL
+    CREATE ROLE ${svc}_svc LOGIN PASSWORD '${PASS}';
+    CREATE DATABASE ${svc} OWNER ${svc}_svc;
+    REVOKE ALL ON DATABASE ${svc} FROM PUBLIC;
+    GRANT CONNECT ON DATABASE ${svc} TO ${svc}_svc;
+    SQL
+    done
+
+    echo "service databases ready"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: taxfiller-data
+spec:
+  selector: { app: postgres }
+  ports:
+    - { name: postgres, port: 5432, targetPort: 5432 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: taxfiller-data
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: data-credentials, key: POSTGRES_SUPERUSER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: POSTGRES_SUPERPASS } }
+            - name: SERVICE_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - >-
+                  pg_isready -U "$POSTGRES_USER" &&
+                  psql -U "$POSTGRES_USER" -tAc "select 1 from pg_database where datname='audit'" | grep -q 1
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 30
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: '1', memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+            - { name: run, mountPath: /var/run/postgresql }
+      volumes:
+        - name: init
+          configMap: { name: postgres-init, defaultMode: 0555 }
+        - name: run
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources: { requests: { storage: 2Gi } }

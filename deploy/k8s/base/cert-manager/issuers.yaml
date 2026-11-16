@@ -1,0 +1,50 @@
+# Local certificate chain: self-signed issuer -> CA certificate -> CA issuer -> leaf certificate.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: taxfiller-selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: taxfiller-local-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: taxfiller-local-ca
+  secretName: taxfiller-local-ca
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: taxfiller-selfsigned
+    kind: ClusterIssuer
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: taxfiller-ca
+spec:
+  ca:
+    secretName: taxfiller-local-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: taxfiller-tls
+  namespace: taxfiller
+spec:
+  secretName: taxfiller-tls
+  commonName: taxfiller.localhost
+  dnsNames:
+    - taxfiller.localhost
+  duration: 8760h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: taxfiller-ca
+    kind: ClusterIssuer

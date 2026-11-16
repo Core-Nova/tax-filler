@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - cert-manager/issuers.yaml
+  - data/postgres.yaml
+  - data/redis.yaml
+  - data/nats.yaml
+  - data/seaweedfs.yaml
+  - data/mailpit.yaml
+  - data/networkpolicy.yaml
+  # Application manifests (written by another task), see apps/README.md:
+  # - apps/identity-service
+  # - apps/tax-engine
+  # - apps/filing-service
+  # - apps/bff
+  # - apps/client
+  # - apps/kong
+  # - apps/ingress
