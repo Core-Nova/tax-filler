@@ -2,6 +2,8 @@
 // Argo CD can deploy from it. There is no GitHub for this project; this is the only remote.
 //   pnpm git:sync                push branch main
 //   pnpm git:sync -- --current   also push the checked-out branch (as the same name)
+//   pnpm git:sync -- --current-as-main   bootstrap: publish HEAD as Gitea main (fast-forward only),
+//                                for a branch that is not merged into main yet but must be deployed
 //   pnpm git:sync -- --dry-run   show what would be pushed
 // Never forces. Credentials: deploy/platform/gitea/admin.env (git-ignored), or else the Secret
 // gitea/gitea-admin read through the VM; they travel in the environment, not in the command line.
@@ -64,13 +66,14 @@ function credentials() {
   return parseEnv(r.stdout);
 }
 
-function branchesToPush() {
-  const branches = ['main'];
-  if (args.includes('--current')) {
-    const cur = git(['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim();
-    if (cur && cur !== 'HEAD' && cur !== 'main') branches.push(cur);
+function refspecs() {
+  if (args.includes('--current-as-main')) return ['HEAD:refs/heads/main'];
+  const specs = ['refs/heads/main:refs/heads/main'];
+  const head = git(['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim();
+  if (args.includes('--current') && head && head !== 'HEAD' && head !== 'main') {
+    specs.push(`refs/heads/${head}:refs/heads/${head}`);
   }
-  return branches;
+  return specs;
 }
 
 function main() {
@@ -90,15 +93,13 @@ function main() {
     GIT_CONFIG_VALUE_3: '',
     GIT_TERMINAL_PROMPT: '0',
   };
-  const refspecs = branchesToPush().map((b) => `refs/heads/${b}:refs/heads/${b}`);
-  const push = ['push', ...(dryRun ? ['--dry-run'] : []), URL_, ...refspecs];
+  const specs = refspecs();
+  const push = ['push', ...(dryRun ? ['--dry-run'] : []), URL_, ...specs];
   const r = git(push, env);
   process.stdout.write(r.stdout);
   process.stderr.write(r.stderr.split(token).join('***'));
   if (r.status !== 0) process.exit(r.status ?? 1);
-  console.log(
-    `synced ${refspecs.map((s) => s.split(':')[0].replace('refs/heads/', '')).join(', ')} to ${URL_}`,
-  );
+  console.log(`synced ${specs.join(', ')} to ${URL_}`);
 }
 
 try {
