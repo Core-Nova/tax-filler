@@ -160,7 +160,10 @@ class Worker:
         """Returns the outcome: skipped | redelivered | scanned | failed."""
         tsv = template_set_version()
         doc = await to_thread.run_sync(self.db.get_document, doc_id)
-        if doc is None or doc["status"] in {"awaiting_upload", "uploaded", "rejected"}:
+        # "uploaded" is NOT skipped: complete() publishes the job first and marks the document
+        # "queued" right after, so a fast worker can see "uploaded". The job's existence proves the
+        # upload was accepted; the later "queued" transition is a compare-and-set and then no-ops.
+        if doc is None or doc["status"] in {"awaiting_upload", "rejected"}:
             log.info("scan job for a missing or unqueued document", extra=ctx(documentId=doc_id))
             return "skipped"
         if doc["status"] in FINAL_STATUSES and doc["template_set_version"] == tsv:

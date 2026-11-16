@@ -75,6 +75,24 @@ async def test_full_flow(client, comps, worker, token, sample):
     assert (await client.get(f"/documents/{doc_id}/pages/x.png", headers=auth(tok))).status_code == 404
 
 
+async def test_job_that_arrives_before_queued_is_committed_is_still_scanned(
+    client, comps, worker, token, sample
+):
+    # Race seen live: complete() publishes the job, then marks the document "queued". A fast
+    # worker sees "uploaded"; it must scan, not drop the job (which left the document stuck).
+    tok = token("alice")
+    doc_id = await upload(client, tok, sample.pdf)
+    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    assert r.status_code == 202
+    comps.db.transition(doc_id, "uploaded")  # as if the worker ran before the "queued" commit
+
+    await run_worker(worker)
+
+    body = (await client.get(f"/documents/{doc_id}", headers=auth(tok))).json()
+    assert body["status"] == "done"
+    assert body["docType"] == sample.doc_type
+
+
 async def test_photo_flow_serves_the_straightened_page(client, comps, worker, token):
     from docscan.samples import make_document, make_variant, render_image
 
