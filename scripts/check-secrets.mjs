@@ -115,7 +115,8 @@ function parseNewPath(p) {
 function stagedDiff() {
   // the checker's own test file contains fake secrets on purpose
   const args = ['diff', '--cached', '--unified=0', '--no-color', '--', '.'];
-  args.push(':(exclude)scripts/check-secrets.test.mjs');
+  // the checker itself quotes example patterns in its comments
+  args.push(':(exclude)scripts/check-secrets.test.mjs', ':(exclude)scripts/check-secrets.mjs');
   return execFileSync('git', args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,

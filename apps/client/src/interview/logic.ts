@@ -1,0 +1,198 @@
+/** Pure interview logic: no React, no I/O, so it is fully unit-tested. */
+import type { AnswerValue, LocalText, Question, Step } from './types';
+
+export const SUPPORTED_SCHEMA_VERSION = 1;
+
+export type RendererKind =
+  'single' | 'multi' | 'money' | 'number' | 'percent' | 'date' | 'country' | 'text';
+
+const RENDERERS: Record<string, RendererKind> = {
+  SINGLE: 'single',
+  MULTI: 'multi',
+  MONEY: 'money',
+  NUMBER: 'number',
+  PERCENT: 'percent',
+  DATE: 'date',
+  COUNTRY: 'country',
+  TEXT: 'text',
+};
+
+/** Which component kind renders a type. Unknown types are shown as text (contract rule 2). */
+export function rendererFor(type: string): RendererKind {
+  return Object.prototype.hasOwnProperty.call(RENDERERS, type) ? RENDERERS[type]! : 'text';
+}
+
+export type Converted = { ok: AnswerValue } | { error: string };
+
+export interface DateParts {
+  day: string;
+  month: string;
+  year: string;
+}
+
+/** Raw input: a string for most types, day/month/year for DATE, an array for MULTI. */
+export type RawInput = string | string[] | DateParts;
+
+const DEFAULT_MAX_LENGTH = 500;
+
+/** Strips spaces (including no-break and thin spaces) and turns a decimal comma into a dot. */
+function normaliseDecimal(raw: string): { text: string } | { error: string } {
+  const text = raw.replace(new RegExp('[\\s\\u00a0\\u202f]', 'g'), '').replace(',', '.');
+  if (text === '') return { error: 'required' };
+  if (!/^-?\d+(\.\d*)?$/.test(text)) return { error: 'not_a_number' };
+  return { text };
+}
+
+function checkBounds(n: number, q: Question): string | null {
+  if (q.min !== undefined && n < q.min) return 'too_small';
+  if (q.max !== undefined && n > q.max) return 'too_large';
+  return null;
+}
+
+function money(raw: string, q: Question): Converted {
+  const norm = normaliseDecimal(raw);
+  if ('error' in norm) return norm;
+  const negative = norm.text.startsWith('-');
+  const [intRaw, fracRaw = ''] = norm.text.replace('-', '').split('.');
+  if (fracRaw.length > 2) return { error: 'too_many_decimals' };
+  const intPart = (intRaw as string).replace(/^0+(?=\d)/, '');
+  const value = `${intPart}.${fracRaw.padEnd(2, '0')}`;
+  const n = Number(value) * (negative ? -1 : 1);
+  const bound = checkBounds(n, q);
+  if (bound) return { error: bound };
+  const isZero = Number(value) === 0;
+  return { ok: `${negative && !isZero ? '-' : ''}${value}` };
+}
+
+function wholeNumber(raw: string, q: Question): Converted {
+  const norm = normaliseDecimal(raw);
+  if ('error' in norm) return norm;
+  if (!/^-?\d+$/.test(norm.text)) return { error: 'not_a_whole_number' };
+  const n = Number.parseInt(norm.text, 10);
+  const bound = checkBounds(n, q);
+  if (bound) return { error: bound };
+  return { ok: n };
+}
+
+function percent(raw: string, q: Question): Converted {
+  const norm = normaliseDecimal(raw.replace('%', ''));
+  if ('error' in norm) return norm;
+  const negative = norm.text.startsWith('-');
+  const [intRaw, fracRaw = ''] = norm.text.replace('-', '').split('.');
+  const intPart = (intRaw as string).replace(/^0+(?=\d)/, '');
+  const frac = fracRaw.replace(/0+$/, '');
+  const text = `${negative ? '-' : ''}${intPart}${frac ? `.${frac}` : ''}`;
+  const bound = checkBounds(Number(text), q);
+  if (bound) return { error: bound };
+  // an integer when whole, a decimal string otherwise
+  return { ok: frac ? text : Number.parseInt(text, 10) };
+}
+
+function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function date(raw: DateParts): Converted {
+  const d = raw.day.trim();
+  const m = raw.month.trim();
+  const y = raw.year.trim();
+  if (d === '' && m === '' && y === '') return { error: 'required' };
+  if (!/^\d{1,2}$/.test(d) || !/^\d{1,2}$/.test(m) || !/^\d{4}$/.test(y)) {
+    return { error: 'not_a_date' };
+  }
+  const day = Number(d);
+  const month = Number(m);
+  const year = Number(y);
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+    return { error: 'not_a_date' };
+  }
+  return { ok: `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` };
+}
+
+function text(raw: string, q: Question): Converted {
+  const value = raw.trim();
+  if (value === '') return { error: 'required' };
+  if (value.length > (q.maxLength ?? DEFAULT_MAX_LENGTH)) return { error: 'too_long' };
+  return { ok: value };
+}
+
+function country(raw: string): Converted {
+  const value = raw.trim().toUpperCase();
+  if (value === '') return { error: 'required' };
+  if (!/^[A-Z]{2}$/.test(value)) return { error: 'not_a_country' };
+  return { ok: value };
+}
+
+/** The value to send for the user's input, or the error code to show. */
+export function toAnswerValue(question: Question, raw: RawInput): Converted {
+  const kind = rendererFor(question.type);
+  if (kind === 'single') {
+    return typeof raw === 'string' && raw !== '' ? { ok: raw } : { error: 'required' };
+  }
+  if (kind === 'multi') {
+    return Array.isArray(raw) && raw.length > 0 ? { ok: raw } : { error: 'required' };
+  }
+  if (kind === 'date') {
+    return typeof raw === 'object' && !Array.isArray(raw) ? date(raw) : { error: 'not_a_date' };
+  }
+  if (typeof raw !== 'string') return { error: 'not_text' };
+  switch (kind) {
+    case 'money':
+      return money(raw, question);
+    case 'number':
+      return wholeNumber(raw, question);
+    case 'percent':
+      return percent(raw, question);
+    case 'country':
+      return country(raw);
+    default:
+      return text(raw, question);
+  }
+}
+
+/** Initial input when the user revisits a question that already has a stored answer. */
+export function fromStoredValue(
+  question: Question,
+  value: AnswerValue | null | undefined,
+): RawInput {
+  const kind = rendererFor(question.type);
+  if (kind === 'multi') return Array.isArray(value) ? value.map(String) : [];
+  if (kind === 'date') {
+    const m = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+    return m ? { day: m[3]!, month: m[2]!, year: m[1]! } : { day: '', month: '', year: '' };
+  }
+  if (value === null || value === undefined || Array.isArray(value)) return '';
+  return String(value);
+}
+
+/** Adds or removes `value`; an exclusive option clears the rest, and picking another clears it. */
+export function toggleMulti(question: Question, current: string[], value: string): string[] {
+  if (current.includes(value)) return current.filter((v) => v !== value);
+  const exclusive = new Set(
+    (question.options ?? []).filter((o) => o.exclusive).map((o) => o.value),
+  );
+  if (exclusive.has(value)) return [value];
+  return [...current.filter((v) => !exclusive.has(v)), value];
+}
+
+export function isSupportedSchema(step: Pick<Step, 'schemaVersion'>): boolean {
+  return step.schemaVersion <= SUPPORTED_SCHEMA_VERSION;
+}
+
+export function localText(text: LocalText | undefined, lang: 'bg' | 'en'): string {
+  if (!text) return '';
+  return text[lang] || text.bg || text.en || '';
+}
+
+/** Percentage of questions answered, 0 to 100. */
+export function progressPercent(progress: { answered: number; total: number }): number {
+  if (progress.total <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((progress.answered / progress.total) * 100)));
+}
+
+/** Currency label shown next to an amount: "€" for EUR, "лв" for BGN, else the ISO code. */
+export function currencyLabel(currency: string): string {
+  if (currency === 'EUR') return '€';
+  if (currency === 'BGN') return 'лв';
+  return currency;
+}

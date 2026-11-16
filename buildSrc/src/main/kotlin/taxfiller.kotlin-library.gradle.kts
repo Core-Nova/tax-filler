@@ -1,9 +1,18 @@
 // Shared conventions for every Kotlin module: JDK 21, strict compiler, JUnit 5, Kotest, ktlint.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import taxfiller.registerModuleBoundaryCheck
 
 plugins {
     kotlin("jvm")
     id("org.jlleitschuh.gradle.ktlint")
+}
+
+// Libraries may depend on other libraries, never on services.
+if (project.path.startsWith(":libs:")) {
+    registerModuleBoundaryCheck(
+        forbiddenPrefix = ":services:",
+        rule = "Shared libraries (:libs:*) must not depend on services (:services:*).",
+    )
 }
 
 group = "bg.taxfiller"

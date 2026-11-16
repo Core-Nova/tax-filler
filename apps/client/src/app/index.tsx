@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Card, LinkButton, PrimaryButton, Screen, Text } from '../components/ui';
 import type { MessageKey } from '../i18n/messages';
@@ -6,10 +7,19 @@ import { useAuth, useColors, useI18n } from '../providers';
 import { space } from '../theme/tokens';
 
 export default function Index() {
-  const { state, signIn, signOut, reload } = useAuth();
+  const { state, signIn, signOut, reload, api } = useAuth();
   const { t, toggle } = useI18n();
   const colors = useColors();
   const router = useRouter();
+  const [hasCase, setHasCase] = useState(false);
+  const signedIn = state.status === 'signedIn';
+  useEffect(() => {
+    if (!signedIn) return;
+    api
+      .listCases()
+      .then((cases) => setHasCase(cases.length > 0))
+      .catch(() => setHasCase(false));
+  }, [signedIn, api]);
 
   if (state.status === 'loading') {
     return (
@@ -35,11 +45,18 @@ export default function Index() {
     return (
       <Screen
         footer={
-          <PrimaryButton
-            testID="sign-out"
-            label={t('home.signOut')}
-            onPress={() => void signOut()}
-          />
+          <>
+            <PrimaryButton
+              testID="start-interview"
+              label={hasCase ? t('home.continue') : t('home.start')}
+              onPress={() => router.push('/interview' as Href)}
+            />
+            <LinkButton
+              testID="sign-out"
+              label={t('home.signOut')}
+              onPress={() => void signOut()}
+            />
+          </>
         }
       >
         <Text variant="question" accessibilityRole="header" testID="home-title">
@@ -61,9 +78,6 @@ export default function Index() {
             </Text>
           ))}
         </Card>
-        <Text variant="body" color={colors.textSecondary}>
-          {t('home.next')}
-        </Text>
         <LinkButton label={t('lang.switch')} onPress={toggle} testID="lang-switch" />
       </Screen>
     );

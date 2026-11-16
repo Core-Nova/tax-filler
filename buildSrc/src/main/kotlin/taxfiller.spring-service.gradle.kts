@@ -1,8 +1,17 @@
+import taxfiller.registerModuleBoundaryCheck
+
 // A runnable Spring Boot service.
 plugins {
     id("taxfiller.spring-library")
     id("org.springframework.boot")
 }
+
+// Services may depend on shared libraries (:libs:*), never on each other.
+registerModuleBoundaryCheck(
+    forbiddenPrefix = ":services:",
+    rule = "Services may depend on shared libraries (:libs:*), never on each other. " +
+        "Move shared code into a :libs: module, or talk over HTTP/events.",
+)
 
 dependencies {
     "implementation"(project(":libs:common"))

@@ -3,6 +3,8 @@
  * attaches by itself; scripts never see a token. Changing requests carry the CSRF token that
  * `/me` returned.
  */
+import type { AnswerValue, CaseInfo, InterviewResponse } from '../interview/types';
+
 export interface Me {
   id: string;
   roles: string[];
@@ -66,8 +68,42 @@ export class Api {
     this.csrfToken = undefined;
   }
 
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** Creates the case for the tax year, or returns the one that exists. */
+  createCase(taxYear: number): Promise<CaseInfo> {
+    return this.request('POST', '/api/v1/cases', { taxYear });
+  }
+
+  listCases(): Promise<CaseInfo[]> {
+    return this.request('GET', '/api/v1/cases');
+  }
+
+  interview(caseId: string): Promise<InterviewResponse> {
+    return this.request('GET', `/api/v1/cases/${encodeURIComponent(caseId)}/interview`);
+  }
+
+  /** Stores an answer; `version` is the case version the client last saw (If-Match). */
+  putAnswer(
+    caseId: string,
+    key: string,
+    value: AnswerValue,
+    version: number,
+  ): Promise<InterviewResponse> {
+    return this.request(
+      'PUT',
+      `/api/v1/cases/${encodeURIComponent(caseId)}/answers/${encodeURIComponent(key)}`,
+      { value },
+      { ifMatch: `"${version}"` },
+    );
+  }
+
+  async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    extra?: { ifMatch?: string },
+  ): Promise<T> {
     const headers: Record<string, string> = { accept: 'application/json' };
+    if (extra?.ifMatch) headers['if-match'] = extra.ifMatch;
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (method !== 'GET' && this.csrfToken) headers['x-csrf-token'] = this.csrfToken;
 

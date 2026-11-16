@@ -104,36 +104,77 @@ export function PrimaryButton({
   );
 }
 
-/** A full-width choice. Brand colour appears only when it is selected. */
+/**
+ * A full-width choice. Brand colour appears only when it is selected, and selection is also
+ * shown by a mark (a tick, or a filled box for multi-choice), never by colour alone.
+ */
 export function AnswerButton({
   label,
   onPress,
   selected,
+  multi,
+  accessibilityLabel,
   testID,
 }: {
   label: string;
   onPress: () => void;
   selected?: boolean;
+  /** Checkbox behaviour: the mark is always visible, as an empty or ticked box. */
+  multi?: boolean;
+  accessibilityLabel?: string;
   testID?: string;
 }) {
   const colors = useColors();
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ selected: Boolean(selected) }}
+      accessibilityRole={multi ? 'checkbox' : 'button'}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={multi ? { checked: Boolean(selected) } : { selected: Boolean(selected) }}
+      // react-native-web reads the aria-* props; accessibilityState alone left the state unannounced
+      {...(multi ? { 'aria-checked': Boolean(selected) } : { 'aria-selected': Boolean(selected) })}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: size.answerButton,
         borderRadius: radius.card,
-        justifyContent: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
         paddingHorizontal: space.lg,
+        paddingVertical: space.sm,
         backgroundColor: selected || pressed ? colors.brandTint : colors.surface,
         borderWidth: selected ? 2 : 1.5,
         borderColor: selected ? colors.brand : colors.outline,
       })}
     >
-      <Text variant="answer">{label}</Text>
+      {multi ? (
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 6,
+            borderWidth: 2,
+            borderColor: selected ? colors.brand : colors.outline,
+            backgroundColor: selected ? colors.brand : colors.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {selected ? (
+            <Text variant="caption" color={colors.onBrand}>
+              {'✓'}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      <View style={{ flex: 1 }}>
+        <Text variant="answer">{label}</Text>
+      </View>
+      {!multi && selected ? (
+        <Text variant="answer" color={colors.brand}>
+          {'✓'}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
