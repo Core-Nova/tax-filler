@@ -33,6 +33,7 @@ export interface DocItem {
   pageCount?: number | null;
   failureReason?: string | null;
   createdAt?: string;
+  updatedAt?: string;
   /** Optional flags the backend may add; the screen also remembers what it did itself. */
   confirmed?: boolean;
   typed?: boolean;
@@ -65,9 +66,17 @@ export interface ProposalField {
   bbox?: number[] | null;
 }
 
+export interface ProposalWarning {
+  code: 'year_mismatch' | (string & {});
+  documentYear?: number;
+  caseYear?: number;
+}
+
 export interface Proposal {
   docType: string;
   fields: ProposalField[];
+  warnings?: ProposalWarning[];
 }
 
-export type TileState = 'needed' | 'uploading' | 'reading' | 'check' | 'done' | 'failed' | 'manual';
+export type TileState =
+  'needed' | 'optional' | 'slow' | 'uploading' | 'reading' | 'check' | 'done' | 'failed' | 'manual';

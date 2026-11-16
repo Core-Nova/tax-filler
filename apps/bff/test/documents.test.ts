@@ -446,3 +446,137 @@ describe('documents routes', () => {
     expect(docs.calls[0]).toMatchObject({ op: 'complete', token: 'access-mobile' });
   });
 });
+
+describe('documents list merged with proposal status (L21)', () => {
+  const D2 = '9c2e3d4f-5a61-4b7c-9d8e-0f1a2b3c4d5e';
+  const D3 = 'a03f4e5a-6b72-4c8d-8e9f-1a2b3c4d5e6f';
+  let app: FastifyInstance;
+  let filing: FakeFiling;
+  let docs: FakeDocuments;
+  let cookie: string;
+
+  async function setup(proposalTimeoutMs = 2000) {
+    const config = loadConfig({ LOG_LEVEL: 'silent' });
+    const clock = 1_800_000_000_000;
+    const store = new MemorySessionStore(() => clock);
+    await store.set(
+      {
+        id: 'sess-1',
+        userId: 'user-1',
+        roles: ['TAX_USER'],
+        accessToken: 'access-session',
+        refreshToken: 'r',
+        accessExpiresAt: clock + 600_000,
+        csrfToken: CSRF,
+        createdAt: clock,
+        lastSeenAt: clock,
+      },
+      1800,
+    );
+    filing = new FakeFiling();
+    docs = new FakeDocuments();
+    app = await buildApp({
+      config,
+      store,
+      oidc,
+      filing,
+      documents: docs,
+      now: () => clock,
+      proposalTimeoutMs,
+    });
+    cookie = `${sessionCookieName(config)}=sess-1`;
+  }
+  const list = () => app.inject({ method: 'GET', url: `${base}/documents`, headers: { cookie } });
+
+  it('marks confirmed documents, keeps pending ones, treats 404 as none yet', async () => {
+    await setup();
+    docs.by.list = {
+      status: 200,
+      body: {
+        documents: [
+          { documentId: DOC, status: 'done' },
+          { documentId: D2, status: 'done' },
+          { documentId: D3, status: 'needs_review' },
+          { documentId: 'queued-one', status: 'queued' },
+        ],
+      },
+    };
+    const answers: Record<string, UpstreamResponse> = {
+      [DOC]: { status: 200, body: { status: 'confirmed', fields: [] } },
+      [D2]: { status: 200, body: { status: 'pending' } },
+      [D3]: { status: 404, body: undefined },
+    };
+    filing.proposal = (token, id, doc) => {
+      filing.calls.push({ op: 'proposal', token, args: [id, doc] });
+      return Promise.resolve(answers[doc] ?? { status: 500, body: undefined });
+    };
+    const res = await list();
+    const out = res.json().documents;
+    expect(out[0]).toEqual({
+      documentId: DOC,
+      status: 'done',
+      proposalStatus: 'confirmed',
+      confirmed: true,
+    });
+    expect(out[1]).toEqual({ documentId: D2, status: 'done', proposalStatus: 'pending' });
+    expect(out[2]).toEqual({ documentId: D3, status: 'needs_review' });
+    expect(out[3]).toEqual({ documentId: 'queued-one', status: 'queued' });
+    const asked = filing.calls.filter((c) => c.op === 'proposal');
+    expect(asked.map((c) => c.args[1]).sort()).toEqual([DOC, D2, D3].sort());
+    expect(asked[0]?.token).toBe('access-session');
+  });
+
+  it('looks up in parallel', async () => {
+    await setup();
+    docs.by.list = {
+      status: 200,
+      body: {
+        documents: [
+          { documentId: DOC, status: 'done' },
+          { documentId: D2, status: 'done' },
+        ],
+      },
+    };
+    let inFlight = 0;
+    let peak = 0;
+    filing.proposal = async () => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 20));
+      inFlight -= 1;
+      return { status: 200, body: { status: 'confirmed' } };
+    };
+    const res = await list();
+    expect(peak).toBe(2);
+    expect(res.json().documents.every((d: { confirmed?: boolean }) => d.confirmed)).toBe(true);
+  });
+
+  it('falls back to the own status when a lookup fails, times out or throws', async () => {
+    await setup(30);
+    docs.by.list = {
+      status: 200,
+      body: {
+        documents: [
+          { documentId: DOC, status: 'done' },
+          { documentId: D2, status: 'done' },
+          { documentId: D3, status: 'done' },
+        ],
+      },
+    };
+    filing.proposal = (_t, _i, doc) => {
+      if (doc === DOC) return new Promise(() => undefined);
+      if (doc === D2) return Promise.reject(new Error('down'));
+      return Promise.resolve({ status: 503, body: undefined });
+    };
+    const res = await list();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      required: [],
+      documents: [
+        { documentId: DOC, status: 'done' },
+        { documentId: D2, status: 'done' },
+        { documentId: D3, status: 'done' },
+      ],
+    });
+  });
+});

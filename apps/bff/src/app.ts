@@ -28,6 +28,8 @@ export interface Deps {
   filing: FilingClient;
   documents: DocumentClient;
   now?: () => number;
+  /** Per-document proposal lookup limit when listing documents (default 2000 ms). */
+  proposalTimeoutMs?: number;
 }
 
 const LOGIN_COOKIE = 'tf_login';
@@ -64,6 +66,7 @@ function safeEqual(a: string, b: string): boolean {
 export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   const { config, store, oidc, filing, documents } = deps;
   const now = deps.now ?? Date.now;
+  const proposalTimeoutMs = deps.proposalTimeoutMs ?? 2000;
   const cookieName = sessionCookieName(config);
   const idleSeconds = config.SESSION_IDLE_MINUTES * 60;
   const maxMs = config.SESSION_MAX_HOURS * 3600 * 1000;
@@ -424,6 +427,43 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     return relay(req, reply, await up(filing.getCase(req.auth.token, params.data.id)));
   });
 
+  /** Only these have a proposal to ask about; the others are still waiting or failed. */
+  const HAS_PROPOSAL = new Set(['done', 'needs_review']);
+
+  /**
+   * Adds the proposal status from filing-service to each extracted document, all looked up in
+   * parallel with a limit each. 404 = no proposal yet; any other problem leaves the document as
+   * document-service reported it (the user sees no error).
+   * TODO: typed-by-hand entries (filing items with source "typed") cannot be listed here until
+   * filing-service has an endpoint that lists items by document.
+   */
+  async function withProposalStatus(
+    token: string,
+    caseId: string,
+    docs: unknown[],
+  ): Promise<unknown[]> {
+    return Promise.all(
+      docs.map(async (d) => {
+        const doc = d as { documentId?: unknown; status?: unknown };
+        if (typeof doc?.documentId !== 'string' || !HAS_PROPOSAL.has(String(doc.status))) return d;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const limit = new Promise<UpstreamResponse>((resolve) => {
+          timer = setTimeout(() => resolve({ status: 504, body: undefined }), proposalTimeoutMs);
+        });
+        const r = await Promise.race([up(filing.proposal(token, caseId, doc.documentId)), limit]);
+        clearTimeout(timer);
+        if (!isOk(r)) return d;
+        const status = (r.body as { status?: unknown } | undefined)?.status;
+        if (typeof status !== 'string') return d;
+        return {
+          ...(d as object),
+          proposalStatus: status,
+          ...(status === 'confirmed' ? { confirmed: true } : {}),
+        };
+      }),
+    );
+  }
+
   app.get('/api/v1/cases/:id/documents', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     const params = CaseParams.safeParse(req.params);
@@ -444,7 +484,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     };
     const result: Record<string, unknown> = {
       required: listOf(needed),
-      documents: listOf(stored),
+      documents: await withProposalStatus(token, params.data.id, listOf(stored)),
     };
     // either half may be missing while the other service is down: show what we have
     if (!isOk(needed) || !isOk(stored)) result.partial = true;

@@ -148,7 +148,7 @@ export class Api {
   confirmProposal(
     caseId: string,
     documentId: string,
-    fields: Record<string, string | number>,
+    fields: Record<string, string | number | boolean>,
     version: number,
   ): Promise<unknown> {
     return this.request(
@@ -163,7 +163,7 @@ export class Api {
   submitManual(
     caseId: string,
     documentId: string,
-    body: { docType: string; fields: Record<string, string | number> },
+    body: { docType: string; fields: Record<string, string | number | boolean> },
   ): Promise<unknown> {
     return this.request(
       'POST',

@@ -1,7 +1,14 @@
 /** Pure documents logic: no React, no I/O, so it is fully unit-tested. */
 import { fromStoredValue, localText, toAnswerValue } from '../interview/logic';
 import type { Question } from '../interview/types';
-import type { DocItem, ProposalField, RequiredDoc, TileState } from './types';
+import type {
+  DocItem,
+  Proposal,
+  ProposalField,
+  ProposalWarning,
+  RequiredDoc,
+  TileState,
+} from './types';
 
 /** Below this the field starts empty and the user must type it (contract section 3). */
 export const CONFIDENCE_THRESHOLD = 0.9;
@@ -11,15 +18,48 @@ export const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as 
 
 // ---- tiles ---------------------------------------------------------------------------------
 
+/** A tile in queued or reading for longer than this is "taking longer than usual". */
+export const SLOW_AFTER_MS = 3 * 60 * 1000;
+
 export interface TileContext {
-  /** Document ids the user confirmed in this session. */
-  confirmedIds?: ReadonlySet<string>;
   /** Documents whose values the user typed by hand (they could not be read) in this session. */
   typedIds?: ReadonlySet<string>;
   /** How many documents per type the user typed by hand in this session. */
   typedCounts?: Readonly<Record<string, number>>;
   /** Upload progress (0 to 100) for a type whose file is on its way, before the server knows it. */
   uploading?: Readonly<Record<string, number>>;
+  /** Now, in epoch ms; without it nothing counts as slow. */
+  now?: number;
+  /** When this client first saw a document waiting on the server (epoch ms), by document id. */
+  firstSeen?: Readonly<Record<string, number>>;
+  /** When the user last pressed "Try again" for a document (epoch ms), by document id. */
+  retriedAt?: Readonly<Record<string, number>>;
+}
+
+/** Keeps `firstSeen` to the documents that are still waiting on the server. */
+export function trackFirstSeen(
+  firstSeen: Record<string, number>,
+  docs: readonly Pick<DocItem, 'documentId' | 'status'>[],
+  now: number,
+): void {
+  const waiting = new Set<string>();
+  for (const d of docs) {
+    if (d.status !== 'queued' && d.status !== 'reading') continue;
+    waiting.add(d.documentId);
+    if (firstSeen[d.documentId] === undefined) firstSeen[d.documentId] = now;
+  }
+  for (const id of Object.keys(firstSeen)) if (!waiting.has(id)) delete firstSeen[id];
+}
+
+/** Queued or reading for more than three minutes (server `updatedAt`, else when we first saw it). */
+export function isSlow(doc: DocItem, ctx: TileContext): boolean {
+  if (doc.status !== 'queued' && doc.status !== 'reading') return false;
+  if (ctx.now === undefined) return false;
+  const updated = doc.updatedAt ? Date.parse(doc.updatedAt) : Number.NaN;
+  const since = Number.isFinite(updated) ? updated : ctx.firstSeen?.[doc.documentId];
+  if (since === undefined) return false;
+  const start = Math.max(since, ctx.retriedAt?.[doc.documentId] ?? 0);
+  return ctx.now - start > SLOW_AFTER_MS;
 }
 
 /** The tile state for a stored document. */
@@ -31,10 +71,10 @@ export function tileStateOf(doc: DocItem, ctx: TileContext = {}): TileState {
       return 'uploading';
     case 'queued':
     case 'reading':
-      return 'reading';
+      return isSlow(doc, ctx) ? 'slow' : 'reading';
     case 'done':
     case 'needs_review':
-      return doc.confirmed || ctx.confirmedIds?.has(doc.documentId) ? 'done' : 'check';
+      return doc.confirmed ? 'done' : 'check';
     default:
       // unknown, failed, rejected, and anything this version does not know
       return 'failed';
@@ -120,7 +160,7 @@ export function buildTiles(
         tiles.push({ ...base, state: 'uploading', percent: uploading[r.docType]! });
         delete uploading[r.docType];
       } else {
-        tiles.push({ ...base, state: 'needed' });
+        tiles.push({ ...base, state: r.required ? 'needed' : 'optional' });
       }
     }
   }
@@ -179,10 +219,11 @@ export function tileTitle(tile: Pick<Tile, 'title'>, lang: 'bg' | 'en', fallback
 }
 
 /** What tapping a tile does. Tiles that wait for the server do nothing. */
-export type TileAction = 'capture' | 'check' | 'none';
+export type TileAction = 'capture' | 'check' | 'retry' | 'none';
 
 export function tileAction(state: TileState): TileAction {
-  if (state === 'needed' || state === 'failed') return 'capture';
+  if (state === 'needed' || state === 'optional' || state === 'failed') return 'capture';
+  if (state === 'slow') return 'retry';
   if (state === 'check') return 'check';
   return 'none';
 }
@@ -238,6 +279,37 @@ export function isUncertain(field: Pick<ProposalField, 'confidence' | 'value'>):
   return !(field.confidence >= CONFIDENCE_THRESHOLD) || field.value === null;
 }
 
+/** Fills {name} placeholders of a message. */
+export function fill(template: string, vars: Record<string, string | number | undefined>): string {
+  return template.replace(/\{(\w+)\}/g, (m, k: string) => String(vars[k] ?? m));
+}
+
+/** Alt text of a page image: the document title and the page number (one-based). */
+export function pageAlt(template: string, title: string, page: number): string {
+  return fill(template, { title, n: page + 1 });
+}
+
+/** Yes/no fields are answered with two buttons instead of an input. */
+export function isCheckbox(field: Pick<ProposalField, 'type'>): boolean {
+  return (field.type ?? '').toLowerCase() === 'checkbox';
+}
+
+/** The year-mismatch warning of a proposal, if it has one. */
+export function yearMismatch(
+  proposal: Pick<Proposal, 'warnings'> | null | undefined,
+): ProposalWarning | undefined {
+  return proposal?.warnings?.find((w) => w.code === 'year_mismatch');
+}
+
+/** "Looks right" needs every field filled and, with a warning, the extra "use it anyway" tap. */
+export function canConfirm(
+  proposal: Pick<Proposal, 'fields' | 'warnings'>,
+  inputs: Readonly<Record<string, string>>,
+  overridden: boolean,
+): boolean {
+  return allFilled(proposal.fields, inputs) && (!yearMismatch(proposal) || overridden);
+}
+
 const MONEY_TYPES = new Set(['money', 'amount', 'currency']);
 
 /** The question type the interview logic uses to read and write this kind of value. */
@@ -290,6 +362,8 @@ export function initialInputs(
   for (const f of fields) {
     if (isUncertain(f) || f.value === null) {
       out[f.key] = '';
+    } else if (isCheckbox(f)) {
+      out[f.key] = f.value === true || f.value === 'true' ? 'true' : 'false';
     } else if (isDateType(f.type)) {
       out[f.key] = String(f.value);
     } else {
@@ -308,18 +382,24 @@ export function allFilled(
   return fields.length > 0 && fields.every((f) => (inputs[f.key] ?? '').trim() !== '');
 }
 
+export type FieldValue = string | number | boolean;
 export type ConfirmResult =
-  { ok: { fields: Record<string, string | number> } } | { errors: Record<string, string> };
+  { ok: { fields: Record<string, FieldValue> } } | { errors: Record<string, string> };
 
 /** The body for confirm: values in the machine format, or the error code per field. */
 export function buildConfirmPayload(
   fields: readonly Pick<ProposalField, 'key' | 'type'>[],
   inputs: Readonly<Record<string, string>>,
 ): ConfirmResult {
-  const values: Record<string, string | number> = {};
+  const values: Record<string, FieldValue> = {};
   const errors: Record<string, string> = {};
   for (const f of fields) {
     const raw = inputs[f.key] ?? '';
+    if (isCheckbox(f)) {
+      if (raw === 'true' || raw === 'false') values[f.key] = raw === 'true';
+      else errors[f.key] = 'required';
+      continue;
+    }
     if (isDateType(f.type)) {
       const iso = parseDateText(raw);
       if (iso) values[f.key] = iso;
@@ -344,7 +424,7 @@ export function buildManualPayload(
   fields: readonly Pick<ProposalField, 'key' | 'type'>[],
   inputs: Readonly<Record<string, string>>,
 ):
-  | { ok: { docType: string; fields: Record<string, string | number> } }
+  | { ok: { docType: string; fields: Record<string, FieldValue> } }
   | { errors: Record<string, string> } {
   const filled = fields.filter((f) => (inputs[f.key] ?? '').trim() !== '');
   if (filled.length === 0) {

@@ -98,9 +98,17 @@ export async function uploadDocument(
 
 // ---- what the user did in this session ----------------------------------------------------
 
-/** Remembered while the app is open, so a tile does not fall back after the user confirmed it. */
+/**
+ * Remembered while the app is open. Scanned documents need none of this: the BFF reports
+ * `confirmed` from the proposal status. Typed-by-hand entries still do.
+ * TODO: filing-service needs an endpoint that lists items by document (source `typed`), so typed
+ * tiles survive a reload; until then they live only here.
+ */
 export const sessionMemory = {
-  confirmedIds: new Set<string>(),
   typedIds: new Set<string>(),
   typedCounts: {} as Record<string, number>,
+  /** First time this client saw a document waiting on the server (epoch ms). */
+  firstSeen: {} as Record<string, number>,
+  /** When the user last pressed "Try again" on a document (epoch ms). */
+  retriedAt: {} as Record<string, number>,
 };

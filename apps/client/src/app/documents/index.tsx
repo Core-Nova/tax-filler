@@ -14,6 +14,7 @@ import {
   stateWords,
   tileAction,
   tileTitle,
+  trackFirstSeen,
 } from '../../documents/logic';
 import type { DocumentsResponse } from '../../documents/types';
 import type { MessageKey } from '../../i18n/messages';
@@ -54,7 +55,9 @@ export default function DocumentsScreen() {
     async (silent = false) => {
       try {
         if (!caseId.current) caseId.current = (await api.createCase(TAX_YEAR)).id;
-        setData(await api.documents(caseId.current));
+        const fresh = await api.documents(caseId.current);
+        trackFirstSeen(sessionMemory.firstSeen, fresh.documents, Date.now());
+        setData(fresh);
         setLoad({ status: 'ready' });
       } catch (e) {
         // a failed background refresh keeps what is on screen
@@ -112,9 +115,24 @@ export default function DocumentsScreen() {
     void refresh(true);
   }
 
+  async function retry(documentId: string) {
+    const id = caseId.current;
+    if (!id) return;
+    setBanner(undefined);
+    try {
+      await api.completeDocument(id, documentId);
+      sessionMemory.retriedAt[documentId] = Date.now();
+      await refresh(true);
+    } catch (e) {
+      setBanner(codeOf(e));
+    }
+  }
+
   function press(tile: Tile, title: string) {
     const action = tileAction(tile.state);
-    if (action === 'capture') {
+    if (action === 'retry' && tile.doc) {
+      void retry(tile.doc.documentId);
+    } else if (action === 'capture') {
       setTarget({
         docType: tile.docType === 'other' && !tile.title ? undefined : tile.docType,
         title: tile.title ? title : '',
@@ -158,10 +176,12 @@ export default function DocumentsScreen() {
   }
 
   const tiles = buildTiles(data.required, data.documents, {
-    confirmedIds: sessionMemory.confirmedIds,
     typedIds: sessionMemory.typedIds,
     typedCounts: sessionMemory.typedCounts,
     uploading: uploads,
+    now: Date.now(),
+    firstSeen: sessionMemory.firstSeen,
+    retriedAt: sessionMemory.retriedAt,
   });
   const groups: { key: string; title: MessageKey; tiles: Tile[] }[] = [
     {
@@ -212,7 +232,10 @@ export default function DocumentsScreen() {
               {g.tiles.map((tile) => {
                 const base = tileTitle(tile, lang, t('documents.other'));
                 const title = tile.slot ? `${base} (${tile.slot.index}/${tile.slot.of})` : base;
-                const words = stateWords(tile, t(`tile.${tile.state}` as MessageKey));
+                const stateWord = stateWords(tile, t(`tile.${tile.state}` as MessageKey));
+                // a slow tile is also the "Try again" button
+                const words =
+                  tile.state === 'slow' ? `${stateWord}. ${t('common.tryAgain')}` : stateWord;
                 return (
                   <DocumentTile
                     key={tile.key}

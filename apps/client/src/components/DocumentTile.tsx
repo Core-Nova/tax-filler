@@ -6,6 +6,8 @@ import { Text } from './ui';
 
 const ICON: Record<TileState, string> = {
   needed: '○',
+  optional: '○',
+  slow: '…',
   uploading: '↑',
   reading: '…',
   check: '✎',
@@ -42,7 +44,7 @@ export function DocumentTile({
       ? colors.success
       : state === 'failed'
         ? colors.error
-        : state === 'check'
+        : state === 'check' || state === 'slow'
           ? colors.warning
           : colors.textSecondary;
   return (
@@ -52,7 +54,7 @@ export function DocumentTile({
       accessibilityLabel={`${title}, ${stateLabel}`}
       accessibilityState={{
         disabled: !actionable,
-        busy: state === 'uploading' || state === 'reading',
+        busy: state === 'uploading' || state === 'reading' || state === 'slow',
       }}
       aria-disabled={!actionable}
       disabled={!actionable}

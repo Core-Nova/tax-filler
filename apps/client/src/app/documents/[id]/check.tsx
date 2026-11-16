@@ -4,15 +4,18 @@ import { ActivityIndicator, Image, ScrollView, View, useWindowDimensions } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, TAX_YEAR } from '../../../api/client';
 import { ValueRow } from '../../../components/ValueRow';
-import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
-import { sessionMemory } from '../../../documents/io';
+import { AnswerButton, LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
 import {
-  allFilled,
   bboxToPixels,
   buildConfirmPayload,
+  canConfirm,
+  fill,
   initialInputs,
+  isCheckbox,
   isUncertain,
+  pageAlt,
   pageOf,
+  yearMismatch,
 } from '../../../documents/logic';
 import type { Proposal, ProposalField } from '../../../documents/types';
 import { currencyLabel, localText } from '../../../interview/logic';
@@ -43,6 +46,8 @@ export default function CheckValuesScreen() {
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<string | undefined>(undefined);
   const [currency, setCurrency] = useState('EUR');
+  const [overridden, setOverridden] = useState(false);
+  const [docTitle, setDocTitle] = useState<{ bg: string; en: string } | null>(null);
   const caseRef = useRef<{ id: string; version: number } | undefined>(undefined);
 
   const open = useCallback(async () => {
@@ -53,6 +58,11 @@ export default function CheckValuesScreen() {
       setCurrency(c.currency);
       const p = await api.proposal(c.id, id);
       setProposal(p);
+      // the document's title is only for the page image's alt text: best effort
+      api
+        .documents(c.id)
+        .then((d) => setDocTitle(d.required.find((r) => r.docType === p.docType)?.title ?? null))
+        .catch(() => undefined);
       // keep what the user already typed when this runs again after a conflict
       setInputs((old) => ({ ...initialInputs(p.fields, lang), ...old }));
       setSelected((s) => s ?? p.fields.find((f) => f.bbox)?.key);
@@ -81,7 +91,6 @@ export default function CheckValuesScreen() {
     setBanner(undefined);
     try {
       await api.confirmProposal(c.id, id, res.ok.fields, c.version);
-      sessionMemory.confirmedIds.add(id);
       router.replace('/documents' as Href);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
@@ -136,12 +145,14 @@ export default function CheckValuesScreen() {
   const fields = proposal.fields;
   const current = fields.find((f) => f.key === selected);
   const page = pageOf(current ?? fields.find((f) => f.bbox));
-  const ready = allFilled(fields, inputs);
+  const warning = yearMismatch(proposal);
+  const ready = canConfirm(proposal, inputs, overridden);
+  const imageTitle = (docTitle ? localText(docTitle, lang) : '') || t('documents.other');
 
   const image = (
     <PageImage
       uri={api.pageImageUrl(caseRef.current?.id ?? '', id, page)}
-      page={page}
+      alt={pageAlt(t('check.pageAlt'), imageTitle, page)}
       box={current?.bbox}
     />
   );
@@ -152,6 +163,30 @@ export default function CheckValuesScreen() {
         <Text color={colors.warning} accessibilityRole="alert" testID="check-banner">
           {errorText(banner)}
         </Text>
+      ) : null}
+      {warning ? (
+        <View
+          testID="year-warning"
+          accessibilityRole="alert"
+          style={{
+            gap: space.md,
+            padding: space.lg,
+            borderRadius: radius.card,
+            borderWidth: 1.5,
+            borderColor: colors.warning,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Text color={colors.warning}>
+            {`⚠ ${fill(t('check.yearMismatch'), { documentYear: warning.documentYear, caseYear: warning.caseYear })}`}
+          </Text>
+          <AnswerButton
+            testID="use-anyway"
+            label={t('check.useAnyway')}
+            selected={overridden}
+            onPress={() => setOverridden(true)}
+          />
+        </View>
       ) : null}
       {fields.map((f) => (
         <FieldRow
@@ -240,7 +275,42 @@ function FieldRow({
   onChange: (v: string) => void;
   onFocus: () => void;
 }) {
+  const { t } = useI18n();
+  const colors = useColors();
   const type = (field.type ?? '').toLowerCase();
+  if (isCheckbox(field)) {
+    const label = localText(field.label, lang) || field.key;
+    return (
+      <View style={{ gap: space.sm }} testID={`value-${field.key}`}>
+        <Text variant="label" color={colors.textSecondary}>
+          {label}
+        </Text>
+        {(
+          [
+            ['true', 'check.yes'],
+            ['false', 'check.no'],
+          ] as const
+        ).map(([v, key]) => (
+          <AnswerButton
+            key={v}
+            testID={`value-${field.key}-${v}`}
+            label={t(key)}
+            accessibilityLabel={`${label}: ${t(key)}`}
+            selected={value === v}
+            onPress={() => {
+              onFocus();
+              onChange(v);
+            }}
+          />
+        ))}
+        {error ? (
+          <Text color={colors.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
   const money = type === 'money' || type === 'amount' || type === 'currency';
   return (
     <ValueRow
@@ -263,11 +333,11 @@ function FieldRow({
 /** The page image with the chosen value's box outlined on it. */
 function PageImage({
   uri,
-  page,
+  alt,
   box,
 }: {
   uri: string;
-  page: number;
+  alt: string;
   box: number[] | null | undefined;
 }) {
   const { t } = useI18n();
@@ -308,7 +378,10 @@ function PageImage({
           <Image
             testID="page-image"
             source={{ uri }}
-            alt={`${t('check.page')} ${page + 1}`}
+            alt={alt}
+            // react-native-web puts this on the <img> as alt; its own alt prop is dropped
+            accessibilityLabel={alt}
+            accessibilityRole="image"
             resizeMode="contain"
             style={{ width: boxWidth, height }}
             onLoad={(e) => {

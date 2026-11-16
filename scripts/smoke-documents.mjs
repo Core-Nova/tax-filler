@@ -95,9 +95,14 @@ for (const [key, value] of [
   ['S3', '0'],
   ['E1', '1'],
 ]) {
-  const r = await send('PUT', `/api/v1/cases/${kase.id}/answers/${key}`, { value }, {
-    'if-match': `"${version}"`,
-  });
+  const r = await send(
+    'PUT',
+    `/api/v1/cases/${kase.id}/answers/${key}`,
+    { value },
+    {
+      'if-match': `"${version}"`,
+    },
+  );
   const body = await r.json();
   version = body.case?.version ?? version;
   if (!step(`answer ${key}`, r.status === 200, `status=${r.status}`)) process.exit(1);
@@ -106,7 +111,10 @@ for (const [key, value] of [
 // --- which documents -------------------------------------------------------------------------
 const docs = await (await send('GET', `/api/v1/cases/${kase.id}/documents`)).json();
 const employer = docs.required?.find((d) => d.docType === 'sb_45_1');
-step('employer certificate is required, once', employer?.required === true && employer?.count === 1);
+step(
+  'employer certificate is required, once',
+  employer?.required === true && employer?.count === 1,
+);
 step('documents answer is complete (not partial)', docs.partial !== true);
 
 // --- upload straight to storage ----------------------------------------------------------------
@@ -118,7 +126,11 @@ const created = await send('POST', `/api/v1/cases/${kase.id}/documents`, {
   filename: 'certificate.pdf',
 });
 const upload = await created.json();
-step('upload address issued', created.status === 201 || created.status === 200, `status=${created.status}`);
+step(
+  'upload address issued',
+  created.status === 201 || created.status === 200,
+  `status=${created.status}`,
+);
 const put = await fetch(upload.uploadUrl, {
   method: upload.method ?? 'PUT',
   headers: upload.headers ?? { 'content-type': 'application/pdf' },
@@ -126,7 +138,11 @@ const put = await fetch(upload.uploadUrl, {
 });
 step('file stored in S3 directly (not through the BFF)', put.ok, `status=${put.status}`);
 const done = await send('POST', `/api/v1/cases/${kase.id}/documents/${upload.documentId}/complete`);
-step('upload completed and queued', done.status === 202 || done.status === 200, `status=${done.status}`);
+step(
+  'upload completed and queued',
+  done.status === 202 || done.status === 200,
+  `status=${done.status}`,
+);
 
 // --- wait for the scanner and the proposal -----------------------------------------------------
 let doc;
@@ -135,7 +151,11 @@ for (let i = 0; i < 60; i += 1) {
   if (['done', 'needs_review', 'failed', 'unknown', 'rejected'].includes(doc.status)) break;
   await new Promise((r) => setTimeout(r, 1000));
 }
-step('scanner read the document', ['done', 'needs_review'].includes(doc.status), `status=${doc.status} type=${doc.docType}`);
+step(
+  'scanner read the document',
+  ['done', 'needs_review'].includes(doc.status),
+  `status=${doc.status} type=${doc.docType}`,
+);
 step('identified as an employer certificate', doc.docType === 'sb_45_1');
 
 let proposal;
@@ -149,10 +169,19 @@ for (let i = 0; i < 20; i += 1) {
 }
 const withValue = proposal?.fields?.filter((f) => f.value) ?? [];
 step('filing-service received the proposal', withValue.length > 0, `${withValue.length} values`);
-step('labels in Bulgarian', proposal?.fields?.every((f) => /[А-Яа-я]/.test(f.label?.bg ?? '')) === true);
+step(
+  'labels in Bulgarian',
+  proposal?.fields?.every((f) => /[А-Яа-я]/.test(f.label?.bg ?? '')) === true,
+);
 
-const image = await send('GET', `/api/v1/cases/${kase.id}/documents/${upload.documentId}/pages/0.png`);
-step('page image served for the check screen', image.status === 200 && image.headers.get('content-type') === 'image/png');
+const image = await send(
+  'GET',
+  `/api/v1/cases/${kase.id}/documents/${upload.documentId}/pages/0.png`,
+);
+step(
+  'page image served for the check screen',
+  image.status === 200 && image.headers.get('content-type') === 'image/png',
+);
 
 // --- confirm -----------------------------------------------------------------------------------
 const fields = Object.fromEntries(withValue.map((f) => [f.key, f.value]));

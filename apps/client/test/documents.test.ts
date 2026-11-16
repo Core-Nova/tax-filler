@@ -15,6 +15,12 @@ import {
   stateWords,
   tileAction,
   tileStateOf,
+  canConfirm,
+  fill,
+  isSlow,
+  pageAlt,
+  trackFirstSeen,
+  yearMismatch,
 } from '../src/documents/logic';
 import type { DocItem, ProposalField, RequiredDoc } from '../src/documents/types';
 
@@ -49,7 +55,6 @@ describe('tile state from document status', () => {
 
   it('shows done only after the values were confirmed, and typed by hand when flagged', () => {
     expect(tileStateOf(doc({ status: 'done', confirmed: true }))).toBe('done');
-    expect(tileStateOf(doc({ status: 'done' }), { confirmedIds: new Set(['d1']) })).toBe('done');
     expect(tileStateOf(doc({ status: 'failed', typed: true }))).toBe('manual');
     expect(tileStateOf(doc({ status: 'failed' }), { typedIds: new Set(['d1']) })).toBe('manual');
   });
@@ -64,6 +69,8 @@ describe('tile state from document status', () => {
     expect(tileAction('needed')).toBe('capture');
     expect(tileAction('failed')).toBe('capture');
     expect(tileAction('check')).toBe('check');
+    expect(tileAction('optional')).toBe('capture');
+    expect(tileAction('slow')).toBe('retry');
     for (const s of ['uploading', 'reading', 'done', 'manual'] as const) {
       expect(tileAction(s)).toBe('none');
     }
@@ -98,7 +105,7 @@ describe('building the tile list', () => {
       ['sb_45_1', 'required', 'needed'],
       ['sb_45_1', 'required', 'needed'],
       ['parent_declaration', 'required', 'needed'],
-      ['smetka', 'optional', 'needed'],
+      ['smetka', 'optional', 'optional'],
     ]);
     expect(tiles[0]?.slot).toEqual({ index: 1, of: 2 });
     expect(tiles[2]?.slot).toBeUndefined();
@@ -315,5 +322,110 @@ describe('small helpers', () => {
     expect(newDocumentId()).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
+  });
+});
+
+describe('L16: optional tiles', () => {
+  it('shows optional (not needed) before anything is added', () => {
+    const tiles = buildTiles([req('smetka', { required: false }), req('sb_45_1')], []);
+    expect(tiles.map((t) => [t.docType, t.state])).toEqual([
+      ['sb_45_1', 'needed'],
+      ['smetka', 'optional'],
+    ]);
+  });
+});
+
+describe('L17: checkbox fields', () => {
+  const fields: ProposalField[] = [
+    { key: 'done', type: 'checkbox', value: true, confidence: 0.95 },
+    { key: 'unsure', type: 'checkbox', value: false, confidence: 0.5 },
+    { key: 'text', type: 'text', value: 'x', confidence: 0.99 },
+  ];
+  it('pre-selects confident ones and leaves low confidence empty', () => {
+    expect(initialInputs(fields, 'bg')).toEqual({ done: 'true', unsure: '', text: 'x' });
+    expect(
+      initialInputs([{ key: 'a', type: 'checkbox', value: 'false', confidence: 1 }], 'en'),
+    ).toEqual({ a: 'false' });
+  });
+  it('is not filled until answered, then sends real booleans', () => {
+    const inputs = initialInputs(fields, 'bg');
+    expect(allFilled(fields, inputs)).toBe(false);
+    const answered = { ...inputs, unsure: 'false' };
+    expect(allFilled(fields, answered)).toBe(true);
+    expect(buildConfirmPayload(fields, answered)).toEqual({
+      ok: { fields: { done: true, unsure: false, text: 'x' } },
+    });
+    expect(buildConfirmPayload(fields, inputs)).toEqual({ errors: { unsure: 'required' } });
+  });
+});
+
+describe('L19: page image alt', () => {
+  it('names the document and the one-based page', () => {
+    expect(pageAlt('{title}, страница {n}', 'Служебна бележка', 0)).toBe(
+      'Служебна бележка, страница 1',
+    );
+    expect(pageAlt('{title}, page {n}', 'Certificate', 2)).toBe('Certificate, page 3');
+  });
+});
+
+describe('L18: year mismatch warning', () => {
+  const fields: ProposalField[] = [{ key: 'a', type: 'text', value: 'x', confidence: 1 }];
+  const warn = { code: 'year_mismatch', documentYear: 2022, caseYear: 2026 };
+  it('needs the extra tap only when the warning is there', () => {
+    const inputs = initialInputs(fields, 'bg');
+    expect(yearMismatch({ warnings: [warn] })).toEqual(warn);
+    expect(canConfirm({ fields, warnings: [warn] }, inputs, false)).toBe(false);
+    expect(canConfirm({ fields, warnings: [warn] }, inputs, true)).toBe(true);
+    expect(canConfirm({ fields, warnings: [] }, inputs, false)).toBe(true);
+    expect(canConfirm({ fields }, inputs, false)).toBe(true);
+    expect(yearMismatch({})).toBeUndefined();
+  });
+  it('still needs every field filled after the override', () => {
+    expect(canConfirm({ fields, warnings: [warn] }, { a: '' }, true)).toBe(false);
+  });
+  it('fills the message placeholders', () => {
+    expect(fill('{a} to {b}', { a: 2022, b: 2026 })).toBe('2022 to 2026');
+  });
+});
+
+describe('L20: slow tiles', () => {
+  const T0 = Date.parse('2026-06-01T10:00:00Z');
+  const MIN = 60_000;
+  it('is slow after 3 minutes by updatedAt, else by first seen', () => {
+    const d = doc({ status: 'queued', updatedAt: '2026-06-01T10:00:00Z' });
+    expect(tileStateOf(d, { now: T0 + 2 * MIN })).toBe('reading');
+    expect(tileStateOf(d, { now: T0 + 3 * MIN + 1 })).toBe('slow');
+    const noStamp = doc({ status: 'reading' });
+    expect(tileStateOf(noStamp, { now: T0 + 9 * MIN })).toBe('reading');
+    expect(tileStateOf(noStamp, { now: T0 + 9 * MIN, firstSeen: { d1: T0 + 7 * MIN } })).toBe(
+      'reading',
+    );
+    expect(tileStateOf(noStamp, { now: T0 + 9 * MIN, firstSeen: { d1: T0 } })).toBe('slow');
+  });
+  it('restarts the clock after Try again, and ignores other statuses', () => {
+    const d = doc({ status: 'queued', updatedAt: '2026-06-01T10:00:00Z' });
+    expect(isSlow(d, { now: T0 + 10 * MIN, retriedAt: { d1: T0 + 9 * MIN } })).toBe(false);
+    expect(isSlow(doc({ status: 'done', updatedAt: '2020-01-01T00:00:00Z' }), { now: T0 })).toBe(
+      false,
+    );
+  });
+  it('tracks when a waiting document was first seen and forgets the rest', () => {
+    const seen: Record<string, number> = {};
+    trackFirstSeen(
+      seen,
+      [doc({ documentId: 'a', status: 'queued' }), doc({ documentId: 'b', status: 'done' })],
+      100,
+    );
+    trackFirstSeen(seen, [doc({ documentId: 'a', status: 'reading' })], 200);
+    expect(seen).toEqual({ a: 100 });
+    trackFirstSeen(seen, [doc({ documentId: 'a', status: 'done' })], 300);
+    expect(seen).toEqual({});
+  });
+});
+
+describe('L21: scanned documents need no session memory', () => {
+  it('shows done from the confirmed flag the BFF sets', () => {
+    expect(tileStateOf(doc({ status: 'done', confirmed: true }))).toBe('done');
+    expect(tileStateOf(doc({ status: 'done' }))).toBe('check');
   });
 });
