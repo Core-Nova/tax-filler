@@ -135,6 +135,16 @@ Manifests: `deploy/k8s/base` (namespaces, issuers, data stores, apps) and `deplo
 that is applied). Development secrets come from `deploy/k8s/overlays/local-vm/secrets.env`
 (git-ignored, created from `secrets.env.example` on first run) through a Kustomize `secretGenerator`.
 
+### Environments and GitOps
+
+Besides `overlays/local-vm` there are generated `dev`, `staging` and `prod` overlays (own namespaces
+`taxfiller-<env>[-data]`, hosts `<env>.taxfiller.localhost`; prod is `prod.taxfiller.localhost` until
+local-vm is retired), delivered by Argo CD from a Gitea that runs in the cluster:
+`https://argocd.taxfiller.localhost`, `https://git.taxfiller.localhost`,
+`https://headlamp.taxfiller.localhost`. `pnpm git:sync` pushes `main` to Gitea; `pnpm k8s:park <env>`,
+`pnpm k8s:unpark <env>` and `pnpm k8s:mem` manage memory; `pnpm k8s:gen` and `pnpm k8s:render` regenerate
+and validate the overlays. Details, credentials locations and URLs: [deploy/README.md](deploy/README.md).
+
 ### Applications
 
 The five images plus Kong run in namespace `taxfiller`; `https://taxfiller.localhost` is the only
