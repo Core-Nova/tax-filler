@@ -4,18 +4,28 @@ version = "0.1.0"
 description = "Rule-based document scanning: OCR, form identification and field extraction. No LLM, no cloud OCR."
 requires-python = ">=3.12"
 dependencies = [
+    "boto3>=1.44.3",
+    "fastapi>=0.163.1",
+    "httpx>=0.28.1",
+    "nats-py>=2.16.0",
     "numpy>=2.5.5",
     "opencv-python-headless>=5.0.0.93",
     "pdfplumber>=0.11.10",
     "pillow>=13.0.0",
+    "psycopg[binary,pool]>=3.3.9",
+    "pydantic-settings>=2.16.3",
+    "pyjwt[crypto]>=2.15.1",
     "pypdfium2>=5.15.2",
+    "python-multipart>=0.0.33",
     "pyyaml>=6.0.3",
     "reportlab>=5.1.0",
+    "uvicorn[standard]>=0.54.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3",
+    "pytest-asyncio>=1.5.0",
     "ruff>=0.7",
 ]
 
@@ -29,6 +39,9 @@ packages = ["src/docscan"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100
@@ -44,3 +57,4 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["PLC0415"]
+"tests/service/*" = ["PLC0415", "E501", "B017"]

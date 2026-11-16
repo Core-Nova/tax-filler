@@ -1,0 +1,116 @@
+"""S3-compatible object storage (SeaweedFS locally). Originals are never exposed by a public URL:
+the only URL handed out is a short-lived pre-signed PUT bound to one key, type and length."""
+
+from __future__ import annotations
+
+import uuid
+from urllib.parse import quote
+
+import boto3
+from botocore.client import Config
+from botocore.exceptions import ClientError
+
+from .config import Settings
+
+
+class ObjectMissingError(Exception):
+    pass
+
+
+class Storage:
+    def __init__(self, settings: Settings):
+        self.bucket = settings.s3_bucket
+        self.prefix = settings.s3_prefix
+        self._ttl = settings.upload_url_ttl
+        self.client = boto3.client(
+            "s3",
+            endpoint_url=settings.s3_endpoint,
+            aws_access_key_id=settings.s3_access_key,
+            aws_secret_access_key=settings.s3_secret_key,
+            region_name=settings.s3_region,
+            config=Config(
+                signature_version="s3v4",
+                s3={"addressing_style": "path"},
+                retries={"max_attempts": 3, "mode": "standard"},
+                connect_timeout=5,
+                read_timeout=30,
+            ),
+        )
+
+    # keys --------------------------------------------------------------------------
+    def document_prefix(self, owner_id: str, doc_id: uuid.UUID | str) -> str:
+        return f"{self.prefix}{quote(owner_id, safe='')}/{doc_id}/"
+
+    def original_key(self, owner_id: str, doc_id: uuid.UUID | str) -> str:
+        return self.document_prefix(owner_id, doc_id) + "original"
+
+    def page_key(self, original_key: str, n: int) -> str:
+        return original_key.rsplit("/", 1)[0] + f"/pages/{n}.png"
+
+    # operations --------------------------------------------------------------------
+    def presign_put(self, key: str, content_type: str, size: int) -> str:
+        return self.client.generate_presigned_url(
+            "put_object",
+            Params={
+                "Bucket": self.bucket,
+                "Key": key,
+                "ContentType": content_type,
+                "ContentLength": size,
+            },
+            ExpiresIn=self._ttl,
+            HttpMethod="PUT",
+        )
+
+    def head(self, key: str) -> dict:
+        try:
+            return self.client.head_object(Bucket=self.bucket, Key=key)
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                raise ObjectMissingError(key) from None
+            raise
+
+    def get(self, key: str) -> bytes:
+        try:
+            return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                raise ObjectMissingError(key) from None
+            raise
+
+    def get_head_bytes(self, key: str, n: int = 16) -> bytes:
+        try:
+            r = self.client.get_object(Bucket=self.bucket, Key=key, Range=f"bytes=0-{n - 1}")
+            return r["Body"].read()
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                raise ObjectMissingError(key) from None
+            raise
+
+    def put(self, key: str, data: bytes, content_type: str) -> None:
+        self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
+
+    def exists(self, key: str) -> bool:
+        try:
+            self.head(key)
+            return True
+        except ObjectMissingError:
+            return False
+
+    def delete_prefix(self, prefix: str) -> int:
+        """Delete every object under ``prefix`` (the original and its page images)."""
+        removed = 0
+        token = None
+        while True:
+            kw = {"Bucket": self.bucket, "Prefix": prefix}
+            if token:
+                kw["ContinuationToken"] = token
+            page = self.client.list_objects_v2(**kw)
+            for obj in page.get("Contents", []):
+                self.client.delete_object(Bucket=self.bucket, Key=obj["Key"])
+                removed += 1
+            if not page.get("IsTruncated"):
+                return removed
+            token = page["NextContinuationToken"]
+
+    def ping(self) -> None:
+        self.client.head_bucket(Bucket=self.bucket)

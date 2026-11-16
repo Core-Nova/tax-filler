@@ -41,6 +41,9 @@ class ScanResult:
     fields: dict[str, FieldResult] = field(default_factory=dict)
     missing_required: list[str] = field(default_factory=list)
     checks: list[CheckOutcome] = field(default_factory=list)
+    # the straightened pages the OCR path read (field bboxes are relative to these); empty for
+    # text-layer PDFs. Not part of to_dict().
+    prepared_pages: list[np.ndarray] = field(default_factory=list, repr=False, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
         cls = self.classification
@@ -164,7 +167,9 @@ def scan(
         if changed:
             cls = classify(tpls, pages)
     if cls.doc_type == UNKNOWN:
-        return ScanResult(UNKNOWN, None, None, "unknown", source, len(pages), cls)
+        return ScanResult(
+            UNKNOWN, None, None, "unknown", source, len(pages), cls, prepared_pages=prepared
+        )
 
     by_key = {(t.doc_type, t.layout): t for t in tpls}
     reread = _make_reread(prepared) if source == "ocr" else None
@@ -201,6 +206,7 @@ def scan(
         fields=res.fields,
         missing_required=res.missing_required,
         checks=outcomes,
+        prepared_pages=prepared,
     )
 
 

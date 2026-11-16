@@ -1,0 +1,34 @@
+"""Retention: documents of a deleted user, and abandoned uploads."""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+
+from .api.db import Database
+from .api.logs import ctx
+from .api.storage import Storage
+
+log = logging.getLogger("docscan.retention")
+
+
+def delete_user_documents(db: Database, storage: Storage, owner_id: str) -> int:
+    """Delete every original, page image and row of ``owner_id``. Objects first, then rows, so an
+    interrupted run can be repeated. Returns the number of documents removed."""
+    docs = db.documents_of_owner(owner_id)
+    for doc in docs:
+        storage.delete_prefix(storage.document_prefix(owner_id, doc["id"]))
+        db.delete_document(doc["id"])
+    log.info("user documents deleted", extra=ctx(count=len(docs)))
+    return len(docs)
+
+
+def cleanup_stale_uploads(
+    db: Database, storage: Storage, older_than_seconds: int = 3600, now: datetime | None = None
+) -> int:
+    """Remove ``awaiting_upload`` rows (and any partial object) older than an hour."""
+    stale = db.stale_uploads(older_than_seconds, now)
+    for doc in stale:
+        storage.delete_prefix(storage.document_prefix(doc["owner_id"], doc["id"]))
+        db.delete_document(doc["id"])
+    return len(stale)

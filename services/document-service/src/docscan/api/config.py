@@ -1,0 +1,63 @@
+"""Configuration from the environment, with local-development defaults."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+
+MB = 1024 * 1024
+
+
+def _env(name: str, default: str) -> str:
+    return os.environ.get(name, default)
+
+
+@dataclass(frozen=True)
+class Settings:
+    port: int = field(default_factory=lambda: int(_env("PORT", "8085")))
+    database_url: str = field(
+        default_factory=lambda: _env(
+            "DOCUMENT_DB_URL",
+            "host=localhost port=5432 dbname=document user=document_svc password=dev-service",
+        )
+    )
+    db_schema: str = field(default_factory=lambda: _env("DOCUMENT_DB_SCHEMA", "public"))
+    s3_endpoint: str = field(default_factory=lambda: _env("S3_ENDPOINT", "http://localhost:8333"))
+    s3_access_key: str = field(default_factory=lambda: _env("S3_ACCESS_KEY", "dev-s3-access"))
+    s3_secret_key: str = field(default_factory=lambda: _env("S3_SECRET_KEY", "dev-s3-secret"))
+    s3_bucket: str = field(default_factory=lambda: _env("S3_BUCKET", "documents"))
+    s3_region: str = field(default_factory=lambda: _env("S3_REGION", "us-east-1"))
+    s3_prefix: str = field(default_factory=lambda: _env("S3_PREFIX", ""))
+    nats_url: str = field(default_factory=lambda: _env("NATS_URL", "nats://localhost:4222"))
+    stream: str = field(default_factory=lambda: _env("DOCUMENT_STREAM", "DOCUMENT"))
+    subject_prefix: str = field(default_factory=lambda: _env("DOCUMENT_SUBJECT_PREFIX", "document"))
+    identity_stream: str = field(default_factory=lambda: _env("IDENTITY_STREAM", "IDENTITY"))
+    user_deleted_subject: str = field(
+        default_factory=lambda: _env("USER_DELETED_SUBJECT", "user.deleted")
+    )
+    identity_stream_subjects: str = field(
+        default_factory=lambda: _env("IDENTITY_STREAM_SUBJECTS", "user.>")
+    )
+    consumer_prefix: str = field(default_factory=lambda: _env("CONSUMER_PREFIX", "document"))
+    jwks_uri: str = field(
+        default_factory=lambda: _env("IDENTITY_JWKS_URI", "http://localhost:8081/oauth2/jwks")
+    )
+    issuer: str = field(default_factory=lambda: _env("IDENTITY_ISSUER", "http://localhost:8081"))
+    audience: str = field(default_factory=lambda: _env("IDENTITY_AUDIENCE", "taxfiller-api"))
+    upload_url_ttl: int = 600
+    max_bytes: int = 20 * MB
+    max_pages: int = 30
+    max_deliveries: int = 5
+    stale_upload_seconds: int = 3600
+    log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
+
+    @property
+    def scan_subject(self) -> str:
+        return f"{self.subject_prefix}.scan"
+
+    def event_subject(self, name: str) -> str:
+        return f"{self.subject_prefix}.{name}"
+
+    @property
+    def stream_subjects(self) -> list[str]:
+        return [f"{self.subject_prefix}.>"]

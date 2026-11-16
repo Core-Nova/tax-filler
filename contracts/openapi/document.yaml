@@ -1,0 +1,277 @@
+openapi: 3.1.0
+info:
+  title: document-service
+  version: 0.1.0
+  description: |
+    Document scanning service. Upload goes straight to object storage through a short-lived
+    pre-signed URL; the service then validates the object and scans it with a rule-based
+    pipeline (no LLM, no cloud OCR). Extraction only proposes values; a person confirms them.
+
+    Authorization: bearer access token issued by identity (RS256, audience `taxfiller-api`).
+    Data is authorized against the token `sub` (owner); a delegate (`act.sub`) needs scope
+    `documents:read` / `documents:write` and the tax year in `tax_years`. Anyone who may not see a
+    document gets 404 `document_not_found`, never 403.
+    Page numbers are zero-based and match the `page` of each field.
+servers:
+  - url: http://localhost:8085
+security:
+  - bearer: []
+paths:
+  /documents:
+    post:
+      operationId: createDocument
+      summary: Register a document and get a pre-signed upload URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDocument' }
+      responses:
+        '201':
+          description: Upload URL (PUT, valid 10 minutes, one object, bound to content type and size)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadTicket' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    get:
+      operationId: listDocuments
+      summary: Documents of the caller (a delegate sees only the granted tax years)
+      parameters:
+        - name: caseId
+          in: query
+          required: false
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Documents, without fields
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documents]
+                properties:
+                  documents:
+                    type: array
+                    items: { $ref: '#/components/schemas/Document' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /documents/{documentId}/complete:
+    post:
+      operationId: completeUpload
+      summary: Check the uploaded object and queue the scan (idempotent)
+      parameters: [{ $ref: '#/components/parameters/DocumentId' }]
+      responses:
+        '202':
+          description: Queued (or already past that)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documentId, status]
+                properties:
+                  documentId: { type: string, format: uuid }
+                  status: { $ref: '#/components/schemas/Status' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`upload_missing`: nothing was uploaded yet"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: |
+            The object is not acceptable and was deleted. Codes: `size_mismatch`,
+            `unsupported_file_type`, `unreadable_file`, `too_many_pages`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: "`queue_unavailable`: call complete again"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /documents/{documentId}:
+    get:
+      operationId: getDocument
+      summary: Status, document type and extracted fields (when done)
+      parameters: [{ $ref: '#/components/parameters/DocumentId' }]
+      responses:
+        '200':
+          description: The document
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Document' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteDocument
+      summary: Delete the original, page images and extraction
+      parameters: [{ $ref: '#/components/parameters/DocumentId' }]
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /documents/{documentId}/pages/{page}.png:
+    get:
+      operationId: getPageImage
+      summary: Page image for the confirm screen (the straightened page the fields refer to)
+      parameters:
+        - { $ref: '#/components/parameters/DocumentId' }
+        - name: page
+          in: path
+          required: true
+          description: Zero-based page number
+          schema: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: PNG, `Cache-Control private, no-store`
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /health/live:
+    get:
+      operationId: live
+      security: []
+      responses:
+        '200': { description: Process is up }
+  /health/ready:
+    get:
+      operationId: ready
+      security: []
+      responses:
+        '200': { description: Database, storage and NATS are reachable }
+        '503': { description: Something is down; body lists the checks }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Problem:
+      description: Error (RFC 9457 problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: >
+            Stable. Includes unauthenticated, invalid_token, insufficient_scope,
+            document_not_found, page_not_found, validation_failed, unsupported_content_type,
+            file_too_large, upload_missing, internal_error.
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties: { field: { type: string }, code: { type: string } }
+    Status:
+      type: string
+      enum:
+        [awaiting_upload, uploaded, queued, reading, done, needs_review, unknown, failed, rejected]
+    CreateDocument:
+      type: object
+      required: [caseId, taxYear, contentType, size, filename]
+      properties:
+        caseId: { type: string, minLength: 1, maxLength: 64 }
+        taxYear: { type: integer, minimum: 2000, maximum: 2100 }
+        typeHint: { type: string, maxLength: 64, pattern: '^[a-z0-9_]+$' }
+        contentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
+        size: { type: integer, minimum: 1, maximum: 20971520, description: Bytes (max 20 MB) }
+        filename: { type: string, maxLength: 255 }
+    UploadTicket:
+      type: object
+      required: [documentId, uploadUrl, method, headers, expiresInSeconds]
+      properties:
+        documentId: { type: string, format: uuid }
+        uploadUrl: { type: string, format: uri, description: Pre-signed PUT URL }
+        method: { type: string, const: PUT }
+        headers:
+          type: object
+          description: Headers the PUT must send exactly (Content-Type)
+          additionalProperties: { type: string }
+        expiresInSeconds: { type: integer, const: 600 }
+    Document:
+      type: object
+      required: [documentId, caseId, taxYear, status]
+      properties:
+        documentId: { type: string, format: uuid }
+        caseId: { type: string }
+        taxYear: { type: integer }
+        status: { $ref: '#/components/schemas/Status' }
+        docType: { type: [string, 'null'] }
+        typeHint: { type: [string, 'null'] }
+        pageCount: { type: [integer, 'null'] }
+        failureReason: { type: [string, 'null'] }
+        templateSetVersion: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        layout: { type: [string, 'null'], description: Only with fields }
+        fields:
+          type: array
+          description: Present when status is done or needs_review. Proposals, never confirmed.
+          items: { $ref: '#/components/schemas/Field' }
+        missingRequired: { type: array, items: { type: string } }
+        checks: { type: array, items: { type: object } }
+    Field:
+      type: object
+      required: [key, value, confidence]
+      properties:
+        key: { type: string }
+        type: { type: string }
+        value: { type: [string, boolean, 'null'] }
+        raw: { type: [string, 'null'] }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        page: { type: [integer, 'null'], description: Zero-based }
+        bbox:
+          type: [array, 'null']
+          description: x0, y0, x1, y1 relative to the page image (0..1)
+          items: { type: number }
+          minItems: 4
+          maxItems: 4
+        checks: { type: array, items: { type: object } }
+x-events:
+  description: |
+    Published on JetStream stream `DOCUMENT` (subjects `document.>`). Payloads never contain page
+    text or OCR output. Consumed: `document.scan` (internal job), `user.deleted` on stream
+    `IDENTITY` (payload `{userId}`: all of that user's documents are deleted).
+  document.uploaded: { documentId: uuid, ownerId: string, caseId: string, taxYear: integer, actorId: string }
+  document.extracted:
+    documentId: uuid
+    ownerId: string
+    caseId: string
+    taxYear: integer
+    actorId: string
+    status: done | needs_review
+    docType: string
+    layout: string
+    templateVersion: integer
+    templateSetVersion: string
+    pageCount: integer
+    missingRequired: [string]
+    fields: '[{key, type, value, confidence, page, bbox, checks}]'
+  document.failed:
+    documentId: uuid
+    ownerId: string
+    caseId: string
+    taxYear: integer
+    actorId: string
+    status: failed | unknown | rejected
+    reason: unknown_document | rejected_by_checks | unreadable | object_missing | processing_error
+  document.deleted: { documentId: uuid, ownerId: string, caseId: string, taxYear: integer, actorId: string }

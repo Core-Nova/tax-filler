@@ -1,0 +1,102 @@
+"""Access-token verification and the principal (mirrors libs/security Principal/TokenVerifier).
+
+Authorize against ``subject`` (owner), audit against ``actor`` (delegate). Only RS256; issuer,
+audience and expiry are enforced; signing keys come from the identity JWKS and are cached.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import jwt
+from jwt import PyJWKClient
+
+DOCUMENTS_READ = "documents:read"
+DOCUMENTS_WRITE = "documents:write"
+
+
+class InvalidTokenError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Principal:
+    subject: str
+    actor: str | None = None
+    roles: frozenset[str] = frozenset()
+    scopes: frozenset[str] = frozenset()
+    tax_years: frozenset[int] = frozenset()
+    session_id: str | None = None
+    delegation_id: str | None = None
+
+    @property
+    def audit_actor(self) -> str:
+        return self.actor or self.subject
+
+    @property
+    def is_delegated(self) -> bool:
+        return self.actor is not None
+
+    def may_act(self, owner_id: str, scope: str, tax_year: int | None = None) -> bool:
+        if self.subject != owner_id:
+            return False
+        if not self.is_delegated:
+            return True
+        if scope not in self.scopes:
+            return False
+        return tax_year is None or tax_year in self.tax_years
+
+
+class TokenVerifier:
+    def __init__(
+        self, issuer: str, audience: str, jwks_uri: str | None = None, key: Any | None = None
+    ):
+        """Pass ``jwks_uri`` for production or a fixed public ``key`` (tests)."""
+        self._issuer, self._audience, self._fixed_key = issuer, audience, key
+        self._jwks = PyJWKClient(jwks_uri, cache_keys=True, lifespan=300) if jwks_uri else None
+
+    def verify(self, token: str) -> Principal:
+        try:
+            key = self._fixed_key
+            if key is None:
+                assert self._jwks is not None
+                key = self._jwks.get_signing_key_from_jwt(token).key
+            claims = jwt.decode(
+                token,
+                key,
+                algorithms=["RS256"],
+                audience=self._audience,
+                issuer=self._issuer,
+                options={"require": ["sub", "exp", "iat"]},
+            )
+        except Exception as exc:  # never include the token in the message
+            raise InvalidTokenError(f"token rejected: {type(exc).__name__}") from exc
+        return to_principal(claims)
+
+
+def _strings(raw: Any) -> list[str]:
+    if isinstance(raw, str):
+        return raw.split()
+    if isinstance(raw, list):
+        return [s for s in raw if isinstance(s, str) and s]
+    return []
+
+
+def to_principal(claims: dict[str, Any]) -> Principal:
+    act = claims.get("act")
+    actor = act.get("sub") if isinstance(act, dict) and isinstance(act.get("sub"), str) else None
+    years = claims.get("tax_years")
+    return Principal(
+        subject=claims["sub"],
+        actor=actor,
+        roles=frozenset(_strings(claims.get("roles"))),
+        scopes=frozenset(_strings(claims.get("scope"))),
+        tax_years=frozenset(
+            y for y in years if isinstance(y, int) and not isinstance(y, bool)
+        )
+        if isinstance(years, list)
+        else frozenset(),
+        session_id=claims.get("sid"),
+        delegation_id=claims.get("delegation_id"),
+    )

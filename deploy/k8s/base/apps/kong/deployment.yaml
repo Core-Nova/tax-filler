@@ -26,6 +26,9 @@ spec:
         - name: kong
           image: kong:3.8.0
           imagePullPolicy: IfNotPresent
+          # /tmp is a pod-level emptyDir, so Kong's unix sockets outlive a container restart and the
+          # next start fails with "Address already in use" (seen after a k3s restart). Clear them first.
+          command: ['/bin/sh', '-c', 'rm -rf /tmp/kong/sockets && exec /docker-entrypoint.sh kong docker-start']
           ports:
             - { name: proxy, containerPort: 8000 }
             - { name: status, containerPort: 8100 }

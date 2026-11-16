@@ -1,0 +1,94 @@
+"""NATS JetStream: streams, publishing (with de-duplication ids) and durable pull consumers."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import nats
+from nats.js.api import (
+    AckPolicy,
+    ConsumerConfig,
+    DeliverPolicy,
+    RetentionPolicy,
+    StorageType,
+    StreamConfig,
+)
+from nats.js.errors import NotFoundError
+
+from .config import Settings
+
+DAY = 24 * 3600
+
+
+class Bus:
+    def __init__(self, settings: Settings):
+        self.s = settings
+        self.nc: Any = None
+        self.js: Any = None
+
+    async def connect(self) -> None:
+        self.nc = await nats.connect(self.s.nats_url, connect_timeout=5, max_reconnect_attempts=-1)
+        self.js = self.nc.jetstream()
+        await self.ensure_stream(self.s.stream, self.s.stream_subjects, max_age=7 * DAY)
+
+    async def close(self) -> None:
+        if self.nc is not None and not self.nc.is_closed:
+            await self.nc.drain()
+
+    @property
+    def connected(self) -> bool:
+        return self.nc is not None and self.nc.is_connected
+
+    async def ensure_stream(self, name: str, subjects: list[str], max_age: int = 7 * DAY) -> None:
+        try:
+            await self.js.stream_info(name)
+        except NotFoundError:
+            await self.js.add_stream(
+                StreamConfig(
+                    name=name,
+                    subjects=subjects,
+                    retention=RetentionPolicy.LIMITS,
+                    storage=StorageType.FILE,
+                    max_age=max_age,
+                    duplicate_window=120,
+                )
+            )
+
+    async def ping(self) -> None:
+        if not self.connected:
+            raise ConnectionError("nats not connected")
+        await self.js.account_info()
+
+    async def publish(
+        self, subject: str, payload: dict[str, Any], msg_id: str | None = None
+    ) -> None:
+        headers = {"Nats-Msg-Id": msg_id} if msg_id else None
+        await self.js.publish(
+            subject,
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode(),
+            headers=headers,
+            stream=self.s.stream if subject.startswith(self.s.subject_prefix + ".") else None,
+        )
+
+    async def pull_consumer(
+        self,
+        stream: str,
+        subject: str,
+        durable: str,
+        ack_wait: float = 120,
+        max_deliver: int = -1,
+    ):
+        return await self.js.pull_subscribe(
+            subject,
+            durable=durable,
+            stream=stream,
+            config=ConsumerConfig(
+                durable_name=durable,
+                filter_subject=subject,
+                ack_policy=AckPolicy.EXPLICIT,
+                deliver_policy=DeliverPolicy.ALL,
+                ack_wait=ack_wait,
+                max_deliver=max_deliver,
+            ),
+        )
