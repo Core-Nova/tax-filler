@@ -32,7 +32,6 @@ export const SECTIONS: readonly Section[] = [
     path: '/users',
     label: 'Users',
     roles: ['ADMIN', 'SUPPORT'],
-    comingIn: 'X16',
     summary: 'Find a user by email, lock, unlock, resend verification, sign out everywhere.',
   },
   {

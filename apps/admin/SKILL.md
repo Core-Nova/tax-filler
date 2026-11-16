@@ -34,3 +34,12 @@ static files, `nginx.conf` + `security-headers.conf`) and Deployment `deploy/k8s
 - Layout follows the code guidelines: `src/app` and `src/pages` hold screens only; features keep
   `components/`, `hooks/`, `api/`, `model/`. Colours come from the CSS tokens, never hard-coded.
 - Tests mock `fetch` (`test/helpers.tsx`); no test talks to a real BFF.
+
+## Users screen (X16)
+
+`src/features/users`: exact-email search (no listing, no partial search; the address stays in component state,
+never in the URL), status, roles, last sign-in, second factor on or off, open sessions, resend verification (only
+when unverified), lock or unlock, sign out everywhere. Role editing (ACCOUNTANT, SUPPORT, ADMIN, ANALYST; TAX_USER
+shown fixed and always sent) appears for ADMIN only. Lock, sign out everywhere and role changes go through
+`ConfirmDialog` with old to new. Problem codes become plain words in `model/user.ts` (`problemText`). Accountant
+verification and deletion requests are later phases and show nothing here.
