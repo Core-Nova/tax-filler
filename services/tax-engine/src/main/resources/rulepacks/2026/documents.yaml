@@ -1,0 +1,253 @@
+# Which documents the user needs for tax year 2026, and what the fields of each document mean.
+# Conditions use the same language as questions.yaml (eq, in, includes, answered, not, all, any) and
+# refer to question keys.
+#
+#   when      the document is listed only when this holds; absent = always listed, except that a
+#             document with `required` and no `when` is listed exactly when `required` holds
+#   required  the document is required when this holds; absent = never required (optional)
+#   count     a number, or {from: question key, map: {answer: number}, default: number};
+#             absent = any number
+#   scanned   true when document-service has a template, so values are proposed from the scan;
+#             false = the user types the values
+documents:
+  - docType: sb_45_1
+    title: { bg: 'Служебна бележка от работодател', en: 'Employer certificate' }
+    help:
+      {
+        bg: 'Служебна бележка по чл. 45, ал. 1 ЗДДФЛ. Поискай я от всеки работодател за 2026 г.',
+        en: 'Certificate under art. 45(1) of the Personal Income Tax Act. Ask each employer for the one for 2026.',
+      }
+    required: { includes: [S1, employed] }
+    count: { from: E1, map: { '1': 1, '2': 2, '3+': 3 }, default: 1 }
+    scanned: true
+
+  - docType: sb_45_4
+    title: { bg: 'Документ за доход, различен от трудов', en: 'Certificate for other income' }
+    help:
+      {
+        bg: 'Документ по чл. 45, ал. 4 ЗДДФЛ от фирмата, която ти е плащала или е наемател.',
+        en: 'Certificate under art. 45(4) of the Personal Income Tax Act from the company that paid you or rented from you.',
+      }
+    required:
+      any:
+        - { includes: [F2, companies] }
+        - { in: [R2, [company, both]] }
+    count: 1
+    scanned: true
+
+  - docType: smetka_izplateni_sumi
+    title: { bg: 'Сметка за изплатени суми', en: 'Payment slips' }
+    help:
+      {
+        bg: 'Сметките за изплатени суми от фирмите, на които си издавал/а граждански договори. По желание.',
+        en: 'Payment slips from companies you worked for under civil contracts. Optional.',
+      }
+    when: { includes: [F2, companies] }
+    count: 1
+    scanned: true
+
+  - docType: nra_income_statement
+    title: { bg: 'Справка от НАП за доходите', en: 'Income statement from NRA' }
+    help:
+      {
+        bg: 'Справката за доходите от личния ти профил в НАП. По желание, но помага да сверим данните.',
+        en: 'The income statement from your NRA account. Optional, but it helps us cross-check.',
+      }
+    count: 1
+    scanned: false
+
+  - docType: parent_declaration
+    title: { bg: 'Декларация от другия родител', en: 'Declaration from the other parent' }
+    help:
+      {
+        bg: 'Декларация, че другият родител не ползва облекчението за деца за 2026 г.',
+        en: 'A declaration that the other parent does not claim the child relief for 2026.',
+      }
+    required: { eq: [L1, 'no'] }
+    count: 1
+    scanned: false
+
+  - docType: other
+    title: { bg: 'Друг документ', en: 'Other document' }
+    help:
+      {
+        bg: 'Всичко друго, което подкрепя декларацията: договори, разписки, банкови извлечения.',
+        en: 'Anything else that supports the return: contracts, receipts, bank statements.',
+      }
+    scanned: false
+
+# Fields per document type. Keys are the field keys of the document-service templates
+# (services/document-service/templates), so a scan maps to labels one to one. Types are the
+# template field types: text, money, date, year, eik, egn, iban, checkbox.
+fields:
+  sb_45_1:
+    - {
+        key: employer_name,
+        type: text,
+        required: true,
+        label: { bg: 'Работодател', en: 'Employer' },
+      }
+    - {
+        key: employer_eik,
+        type: eik,
+        required: true,
+        label: { bg: 'ЕИК на работодателя', en: 'Employer company ID (EIK)' },
+      }
+    - { key: employee_name, type: text, label: { bg: 'Име на служителя', en: 'Employee name' } }
+    - {
+        key: employee_egn,
+        type: egn,
+        required: true,
+        label: { bg: 'ЕГН', en: 'Personal ID (EGN)' },
+      }
+    - { key: tax_year, type: year, required: true, label: { bg: 'Година', en: 'Year' } }
+    - {
+        key: taxable_income,
+        type: money,
+        required: true,
+        label: { bg: 'Облагаем доход', en: 'Taxable income' },
+      }
+    - {
+        key: contributions_withheld,
+        type: money,
+        label: { bg: 'Удържани осигурителни вноски', en: 'Social security withheld' },
+      }
+    - {
+        key: annual_tax_base,
+        type: money,
+        label: { bg: 'Годишна данъчна основа', en: 'Annual tax base' },
+      }
+    - {
+        key: tax_withheld,
+        type: money,
+        required: true,
+        label: { bg: 'Удържан данък', en: 'Tax withheld' },
+      }
+    - {
+        key: reconciliation_done,
+        type: checkbox,
+        label: { bg: 'Направено годишно изравняване', en: 'Annual reconciliation done' },
+      }
+
+  sb_45_4:
+    - { key: payer_name, type: text, label: { bg: 'Платец', en: 'Payer' } }
+    - { key: payer_eik, type: eik, label: { bg: 'ЕИК на платеца', en: 'Payer company ID (EIK)' } }
+    - { key: recipient_name, type: text, label: { bg: 'Получател', en: 'Recipient' } }
+    - {
+        key: recipient_egn,
+        type: egn,
+        label: { bg: 'ЕГН на получателя', en: 'Recipient personal ID (EGN)' },
+      }
+    - { key: income_code, type: text, label: { bg: 'Код на дохода', en: 'Income code' } }
+    - { key: tax_year, type: year, label: { bg: 'Година', en: 'Year' } }
+    - {
+        key: amount_q1,
+        type: money,
+        label: { bg: 'Сума за първо тримесечие', en: 'Amount, quarter 1' },
+      }
+    - {
+        key: amount_q2,
+        type: money,
+        label: { bg: 'Сума за второ тримесечие', en: 'Amount, quarter 2' },
+      }
+    - {
+        key: amount_q3,
+        type: money,
+        label: { bg: 'Сума за трето тримесечие', en: 'Amount, quarter 3' },
+      }
+    - {
+        key: amount_q4,
+        type: money,
+        label: { bg: 'Сума за четвърто тримесечие', en: 'Amount, quarter 4' },
+      }
+    - {
+        key: gross_total,
+        type: money,
+        required: true,
+        label: { bg: 'Брутен доход общо', en: 'Gross income, total' },
+      }
+    - {
+        key: statutory_expenses,
+        type: money,
+        label: { bg: 'Нормативно признати разходи', en: 'Statutory expenses' },
+      }
+    - {
+        key: contributions_withheld,
+        type: money,
+        label: { bg: 'Удържани осигурителни вноски', en: 'Social security withheld' },
+      }
+    - {
+        key: tax_withheld,
+        type: money,
+        required: true,
+        label: { bg: 'Удържан данък', en: 'Tax withheld' },
+      }
+
+  smetka_izplateni_sumi:
+    - { key: payer_name, type: text, label: { bg: 'Платец', en: 'Payer' } }
+    - { key: payer_eik, type: eik, label: { bg: 'ЕИК на платеца', en: 'Payer company ID (EIK)' } }
+    - { key: recipient_name, type: text, label: { bg: 'Получател', en: 'Recipient' } }
+    - {
+        key: recipient_egn,
+        type: egn,
+        label: { bg: 'ЕГН на получателя', en: 'Recipient personal ID (EGN)' },
+      }
+    - { key: payment_date, type: date, label: { bg: 'Дата на плащане', en: 'Payment date' } }
+    - {
+        key: gross_amount,
+        type: money,
+        required: true,
+        label: { bg: 'Брутна сума', en: 'Gross amount' },
+      }
+    - {
+        key: expense_percent,
+        type: money,
+        label: { bg: 'Нормативни разходи, %', en: 'Statutory expenses, %' },
+      }
+    - { key: taxable_income, type: money, label: { bg: 'Облагаем доход', en: 'Taxable income' } }
+    - {
+        key: contributions_withheld,
+        type: money,
+        label: { bg: 'Удържани осигурителни вноски', en: 'Social security withheld' },
+      }
+    - { key: tax_withheld, type: money, label: { bg: 'Удържан данък', en: 'Tax withheld' } }
+    - { key: net_amount, type: money, label: { bg: 'Нетна сума', en: 'Net amount' } }
+    - { key: payout_iban, type: iban, label: { bg: 'IBAN за изплащане', en: 'Payout IBAN' } }
+    - {
+        key: self_insured,
+        type: checkbox,
+        label: { bg: 'Самоосигуряващо се лице', en: 'Self-insured person' },
+      }
+
+  # No scanner template yet: the user types these.
+  nra_income_statement:
+    - { key: payer_name, type: text, label: { bg: 'Платец на дохода', en: 'Income payer' } }
+    - {
+        key: total_income,
+        type: money,
+        required: true,
+        label: { bg: 'Общ доход', en: 'Total income' },
+      }
+    - { key: tax_withheld, type: money, label: { bg: 'Удържан данък', en: 'Tax withheld' } }
+
+  parent_declaration:
+    - {
+        key: parent_name,
+        type: text,
+        required: true,
+        label: { bg: 'Име на другия родител', en: 'Name of the other parent' },
+      }
+    - {
+        key: parent_egn,
+        type: egn,
+        label: { bg: 'ЕГН на другия родител', en: 'Personal ID of the other parent' },
+      }
+    - {
+        key: declared_on,
+        type: date,
+        label: { bg: 'Дата на декларацията', en: 'Date of the declaration' },
+      }
+
+  other:
+    - { key: description, type: text, required: true, label: { bg: 'Описание', en: 'Description' } }
+    - { key: amount, type: money, label: { bg: 'Сума', en: 'Amount' } }

@@ -11,6 +11,7 @@ include(
     "libs:common",
     "libs:security",
     "libs:web",
+    "libs:messaging",
     "services:identity-service",
     "services:tax-engine",
     "services:filing-service",

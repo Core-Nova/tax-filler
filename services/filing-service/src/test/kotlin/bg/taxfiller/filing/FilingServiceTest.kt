@@ -94,6 +94,52 @@ class FakeEngine : EngineClient {
             value == null -> "required"
             else -> null
         }
+
+    override fun requiredDocuments(
+        taxYear: Int,
+        answers: Map<String, Any?>,
+        bearerToken: String,
+    ): JsonNode {
+        tokensSeen += bearerToken
+        val docs =
+            listOfNotNull(
+                mapOf("docType" to "sb_45_1", "required" to true, "count" to 2, "because" to listOf("Q1")).takeIf { answers["Q1"] == "a" },
+                mapOf("docType" to "other", "required" to false),
+            )
+        return json.valueToTree(mapOf("documents" to docs))
+    }
+
+    override fun documentFields(
+        taxYear: Int,
+        docType: String,
+        bearerToken: String,
+    ): JsonNode? {
+        fun f(
+            key: String,
+            type: String,
+            required: Boolean = false,
+        ) = mapOf("key" to key, "type" to type, "required" to required, "label" to mapOf("bg" to "bg $key", "en" to "en $key"))
+        val fields =
+            when (docType) {
+                "sb_45_1" ->
+                    listOf(
+                        f("employer_eik", "eik", true),
+                        f("taxable_income", "money", true),
+                        f("employee_egn", "egn"),
+                        f("tax_year", "year"),
+                    )
+                "other" ->
+                    listOf(
+                        f("description", "text", true),
+                        f("amount", "money"),
+                        f("paid_on", "date"),
+                        f("iban", "iban"),
+                        f("flag", "checkbox"),
+                    )
+                else -> return null
+            }
+        return json.valueToTree(mapOf("docType" to docType, "scanned" to (docType == "sb_45_1"), "fields" to fields))
+    }
 }
 
 @TestConfiguration
@@ -109,7 +155,7 @@ class FilingTestBeans {
     fun fakeEngine(): FakeEngine = FakeEngine()
 }
 
-@SpringBootTest
+@SpringBootTest(properties = ["taxfiller.filing.consumer-enabled=false"])
 @AutoConfigureMockMvc
 @Import(FilingTestBeans::class)
 class FilingServiceTest {

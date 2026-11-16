@@ -1,0 +1,567 @@
+package bg.taxfiller.filing
+
+import bg.taxfiller.messaging.Bus
+import bg.taxfiller.messaging.JdbcIdempotencyStore
+import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.TestTokens
+import bg.taxfiller.validation.Synthetic
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import io.kotest.matchers.shouldBe
+import io.nats.client.impl.Headers
+import io.nats.client.impl.NatsMessage
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+import java.util.UUID
+import javax.sql.DataSource
+
+private fun registerDatabase(registry: DynamicPropertyRegistry) {
+    registry.add("spring.datasource.url") { FilingTestDatabase.url }
+    registry.add("spring.flyway.default-schema") { FilingTestDatabase.schema }
+}
+
+abstract class DocumentsTestBase {
+    @Autowired lateinit var mvc: MockMvc
+
+    @Autowired lateinit var tokens: TestTokens
+
+    @Autowired lateinit var json: ObjectMapper
+
+    @Autowired lateinit var jdbc: JdbcClient
+
+    @Autowired lateinit var cases: CaseRepository
+
+    protected val synthetic = Synthetic(7)
+
+    protected fun user() = UUID.randomUUID().toString()
+
+    protected fun bearer(userId: String) = "Bearer ${tokens.user(userId)}"
+
+    protected fun delegated(
+        client: String,
+        accountant: String,
+        vararg scopes: String,
+    ) = "Bearer ${tokens.delegated(client, accountant, scopes.toSet(), setOf(2026))}"
+
+    protected fun newCase(owner: String): TaxCase = cases.findOrCreate(UUID.fromString(owner), 2026)
+
+    protected fun extractedEvent(
+        case: TaxCase,
+        documentId: UUID,
+        docType: String = "sb_45_1",
+        owner: String = case.taxpayerId.toString(),
+        fields: List<Map<String, Any?>> =
+            listOf(
+                mapOf(
+                    "key" to "employer_eik",
+                    "type" to "eik",
+                    "value" to synthetic.eik(),
+                    "confidence" to 0.97,
+                    "page" to 1,
+                    "bbox" to listOf(0.1, 0.2, 0.3, 0.05),
+                ),
+                mapOf(
+                    "key" to "taxable_income",
+                    "type" to "money",
+                    "value" to "12345.60",
+                    "confidence" to 0.62,
+                    "page" to 1,
+                    "bbox" to listOf(0.1, 0.4, 0.3, 0.05),
+                ),
+            ),
+    ): ByteArray =
+        json.writeValueAsBytes(
+            mapOf(
+                "documentId" to documentId.toString(),
+                "ownerId" to owner,
+                "caseId" to case.id.toString(),
+                "taxYear" to case.taxYear,
+                "actorId" to owner,
+                "status" to "needs_review",
+                "docType" to docType,
+                "layout" to "generic",
+                "templateVersion" to 1,
+                "templateSetVersion" to "set-${UUID.randomUUID()}",
+                "pageCount" to 1,
+                "missingRequired" to listOf("employee_egn"),
+                "fields" to fields,
+            ),
+        )
+
+    protected fun confirm(
+        auth: String,
+        caseId: UUID,
+        documentId: UUID,
+        fields: String,
+        ifMatch: Int? = null,
+    ): ResultActionsDsl =
+        mvc.post("/cases/$caseId/proposals/$documentId/confirm") {
+            header("Authorization", auth)
+            ifMatch?.let { header("If-Match", "\"$it\"") }
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"fields":$fields}"""
+        }
+
+    protected fun manual(
+        auth: String,
+        caseId: UUID,
+        documentId: UUID,
+        docType: String?,
+        fields: String,
+    ): ResultActionsDsl =
+        mvc.post("/cases/$caseId/documents/$documentId/manual") {
+            header("Authorization", auth)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"docType":${docType?.let { "\"$it\"" }},"fields":$fields}"""
+        }
+
+    protected fun proposalStatus(documentId: UUID): String? =
+        jdbc
+            .sql("select status from proposal where document_id = ?")
+            .param(documentId)
+            .query(String::class.java)
+            .optional()
+            .orElse(null)
+
+    protected fun version(caseId: UUID) = cases.find(caseId)!!.version
+
+    protected fun itemCount(caseId: UUID) =
+        jdbc
+            .sql("select count(*) from item where case_id = ?")
+            .param(caseId)
+            .query(Int::class.java)
+            .single()
+}
+
+@SpringBootTest(properties = ["taxfiller.filing.consumer-enabled=false"])
+@AutoConfigureMockMvc
+@Import(FilingTestBeans::class)
+class DocumentsTest : DocumentsTestBase() {
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun database(registry: DynamicPropertyRegistry) = registerDatabase(registry)
+    }
+
+    @Autowired lateinit var intake: ProposalIntake
+
+    @Autowired lateinit var engine: FakeEngine
+
+    @Autowired lateinit var dataSource: DataSource
+
+    @Test
+    fun `required documents come from the engine with the case answers and the callers token`() {
+        val owner = user()
+        val case = newCase(owner)
+        cases.saveAnswer(case.id, "Q1", "a", UUID.fromString(owner), null, null)
+        val auth = bearer(owner)
+        mvc.get("/cases/${case.id}/documents/required") { header("Authorization", auth) }.andExpect {
+            status { isOk() }
+            jsonPath("$.documents[0].docType") { value("sb_45_1") }
+            jsonPath("$.documents[0].count") { value(2) }
+        }
+        (engine.tokensSeen.last() == auth.removePrefix("Bearer ")) shouldBe true
+        // a stranger, and a delegate without documents:read, get 404
+        mvc.get("/cases/${case.id}/documents/required") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
+        val accountant = user()
+        mvc
+            .get("/cases/${case.id}/documents/required") {
+                header("Authorization", delegated(owner, accountant, Scopes.CASE_READ))
+            }.andExpect { status { isNotFound() } }
+        mvc
+            .get("/cases/${case.id}/documents/required") {
+                header("Authorization", delegated(owner, accountant, Scopes.DOCUMENTS_READ))
+            }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `an extracted event for the owners case becomes a pending proposal`() {
+        val owner = user()
+        val case = newCase(owner)
+        val doc = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, doc))
+        proposalStatus(doc) shouldBe "pending"
+        itemCount(case.id) shouldBe 0
+    }
+
+    @Test
+    fun `events for an unknown case or another owner are dropped`() {
+        val case = newCase(user())
+        val other = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, other, owner = user()))
+        proposalStatus(other) shouldBe null
+
+        val ghost = case.copy(id = UUID.randomUUID())
+        val ghostDoc = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(ghost, ghostDoc))
+        proposalStatus(ghostDoc) shouldBe null
+
+        val wrongYear = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case.copy(taxYear = 2025), wrongYear))
+        proposalStatus(wrongYear) shouldBe null
+
+        intake.handle("document.extracted", "not json".toByteArray())
+    }
+
+    @Test
+    fun `a failed event stores the reason and never replaces a confirmed proposal`() {
+        val owner = user()
+        val case = newCase(owner)
+        val doc = UUID.randomUUID()
+        val failed = { reason: String ->
+            json.writeValueAsBytes(
+                mapOf(
+                    "documentId" to doc,
+                    "ownerId" to owner,
+                    "caseId" to case.id,
+                    "taxYear" to 2026,
+                    "actorId" to owner,
+                    "status" to "unknown",
+                    "reason" to reason,
+                ),
+            )
+        }
+        intake.handle("document.failed", failed("unknown_document"))
+        proposalStatus(doc) shouldBe "failed"
+        mvc.get("/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(owner)) }.andExpect {
+            jsonPath("$.status") { value("failed") }
+            jsonPath("$.reason") { value("unknown_document") }
+        }
+
+        val confirmedDoc = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, confirmedDoc))
+        confirm(bearer(owner), case.id, confirmedDoc, """{"employer_eik":"${synthetic.eik()}","taxable_income":"10.00"}""").andExpect {
+            status { isOk() }
+        }
+        intake.handle("document.extracted", extractedEvent(case, confirmedDoc))
+        intake.handle(
+            "document.failed",
+            json.writeValueAsBytes(
+                mapOf(
+                    "documentId" to confirmedDoc,
+                    "ownerId" to owner,
+                    "caseId" to case.id,
+                    "taxYear" to 2026,
+                    "reason" to "x",
+                ),
+            ),
+        )
+        proposalStatus(confirmedDoc) shouldBe "confirmed"
+    }
+
+    @Test
+    fun `a proposal is returned with labels, confidence and the fields the scan missed`() {
+        val owner = user()
+        val case = newCase(owner)
+        val doc = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, doc))
+        mvc.get("/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(owner)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.docType") { value("sb_45_1") }
+            jsonPath("$.status") { value("pending") }
+            jsonPath("$.fields[0].key") { value("employer_eik") }
+            jsonPath("$.fields[0].label.en") { value("en employer_eik") }
+            jsonPath("$.fields[0].confidence") { value(0.97) }
+            jsonPath("$.fields[0].page") { value(1) }
+            jsonPath("$.fields[0].bbox.length()") { value(4) }
+            jsonPath("$.fields[1].confidence") { value(0.62) }
+            jsonPath("$.fields[2].key") { value("employee_egn") }
+            jsonPath("$.fields[2].confidence") { value(0.0) }
+            jsonPath("$.fields[2].value") { doesNotExist() }
+        }
+        mvc.get("/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
+        mvc
+            .get(
+                "/cases/${case.id}/proposals/${UUID.randomUUID()}",
+            ) { header("Authorization", bearer(owner)) }
+            .andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `confirming stores items from the document, bumps the version and closes the proposal`() {
+        val owner = user()
+        val case = newCase(owner)
+        val doc = UUID.randomUUID()
+        val eik = synthetic.eik()
+        intake.handle("document.extracted", extractedEvent(case, doc))
+        val before = version(case.id)
+        confirm(bearer(owner), case.id, doc, """{"employer_eik":"$eik","taxable_income":"12345.6","tax_year":2026}""", before).andExpect {
+            status { isOk() }
+            jsonPath("$.case.version") { value(before + 1) }
+            jsonPath("$.source") { value(doc.toString()) }
+            jsonPath("$.items.length()") { value(3) }
+        }
+        proposalStatus(doc) shouldBe "confirmed"
+        val rows =
+            jdbc
+                .sql("select field_key, value::text as v, source, confirmed_by::text as who from item where case_id = ? order by field_key")
+                .param(case.id)
+                .query { rs, _ -> listOf(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)) }
+                .list()
+        rows.map { it[0] } shouldBe listOf("employer_eik", "tax_year", "taxable_income")
+        rows.first { it[0] == "taxable_income" }[1] shouldBe "\"12345.60\""
+        rows.all { it[2] == doc.toString() && it[3] == owner } shouldBe true
+        // confirming twice is refused
+        confirm(bearer(owner), case.id, doc, """{"employer_eik":"$eik","taxable_income":"1"}""").andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("proposal_already_confirmed") }
+        }
+    }
+
+    @Test
+    fun `a stale version is a conflict and stores nothing`() {
+        val owner = user()
+        val case = newCase(owner)
+        val doc = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, doc))
+        confirm(
+            bearer(owner),
+            case.id,
+            doc,
+            """{"employer_eik":"${synthetic.eik()}","taxable_income":"1"}""",
+            version(case.id) + 5,
+        ).andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("case_changed") }
+        }
+        itemCount(case.id) shouldBe 0
+        proposalStatus(doc) shouldBe "pending"
+    }
+
+    @Test
+    fun `values are validated by type and required fields must be present`() {
+        val owner = user()
+        val case = newCase(owner)
+        val doc = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, doc))
+        val auth = bearer(owner)
+        val eik = synthetic.eik()
+
+        fun code(fields: String): JsonNode =
+            json.readTree(
+                confirm(auth, case.id, doc, fields)
+                    .andExpect {
+                        status { isBadRequest() }
+                    }.andReturn()
+                    .response.contentAsString,
+            )
+
+        code("""{"employer_eik":"$eik","taxable_income":"12,5"}""")["code"].asText() shouldBe "invalid_money"
+        code("""{"employer_eik":"$eik","taxable_income":12.5}""")["code"].asText() shouldBe "invalid_money"
+        code("""{"employer_eik":"123456789","taxable_income":"1.00"}""")["code"].asText() shouldBe "invalid_eik"
+        code("""{"employer_eik":"$eik","taxable_income":"1.00","employee_egn":"1234567890"}""")["code"].asText() shouldBe "invalid_egn"
+        code("""{"employer_eik":"$eik","taxable_income":"1.00","tax_year":"26"}""")["code"].asText() shouldBe "invalid_year"
+        code("""{"employer_eik":"$eik","taxable_income":"1.00","surprise":"x"}""")["code"].asText() shouldBe "unknown_field"
+        val missing = code("""{"employer_eik":"$eik","taxable_income":""}""")
+        missing["code"].asText() shouldBe "required"
+        missing["detail"].asText() shouldBe "taxable_income"
+        itemCount(case.id) shouldBe 0
+        // a valid EGN is accepted
+        confirm(
+            auth,
+            case.id,
+            doc,
+            """{"employer_eik":"$eik","taxable_income":"1.00","employee_egn":"${synthetic.person().egn}"}""",
+        ).andExpect {
+            status { isOk() }
+        }
+    }
+
+    @Test
+    fun `a delegate needs documents and case write scopes to confirm`() {
+        val client = user()
+        val accountant = user()
+        val case = newCase(client)
+        val doc = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, doc))
+        val body = """{"employer_eik":"${synthetic.eik()}","taxable_income":"5"}"""
+        confirm(delegated(client, accountant, Scopes.DOCUMENTS_READ, Scopes.DOCUMENTS_WRITE), case.id, doc, body).andExpect {
+            status { isNotFound() }
+        }
+        confirm(delegated(client, accountant, Scopes.CASE_WRITE), case.id, doc, body).andExpect { status { isNotFound() } }
+        confirm(bearer(user()), case.id, doc, body).andExpect { status { isNotFound() } }
+        confirm(
+            delegated(client, accountant, Scopes.DOCUMENTS_WRITE, Scopes.CASE_WRITE),
+            case.id,
+            doc,
+            body,
+        ).andExpect { status { isOk() } }
+        jdbc
+            .sql("select distinct confirmed_by::text from item where case_id = ?")
+            .param(case.id)
+            .query(String::class.java)
+            .single() shouldBe accountant
+    }
+
+    @Test
+    fun `typed values become items with source typed, replace earlier ones and set a waiting proposal aside`() {
+        val owner = user()
+        val case = newCase(owner)
+        val doc = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, doc, docType = "other", fields = emptyList()))
+        val auth = bearer(owner)
+        val before = version(case.id)
+        manual(
+            auth,
+            case.id,
+            doc,
+            "other",
+            """{"description":"Rent receipt","amount":"300","paid_on":"2026-03-01","flag":true}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.source") { value("typed") }
+            jsonPath("$.case.version") { value(before + 1) }
+            jsonPath("$.items.length()") { value(4) }
+        }
+        proposalStatus(doc) shouldBe "discarded"
+        manual(auth, case.id, doc, "other", """{"description":"Corrected"}""").andExpect { status { isOk() } }
+        itemCount(case.id) shouldBe 1
+        jdbc
+            .sql("select source from item where case_id = ?")
+            .param(case.id)
+            .query(String::class.java)
+            .single() shouldBe "typed"
+    }
+
+    @Test
+    fun `typed values are validated, need a known document type and the right scopes`() {
+        val owner = user()
+        val case = newCase(owner)
+        val auth = bearer(owner)
+        val doc = UUID.randomUUID()
+        manual(auth, case.id, doc, "nope", """{}""").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("unknown_document_type") }
+        }
+        manual(auth, case.id, doc, null, """{}""").andExpect { status { isBadRequest() } }
+        manual(
+            auth,
+            case.id,
+            doc,
+            "other",
+            """{"description":"x","amount":"abc"}""",
+        ).andExpect { jsonPath("$.code") { value("invalid_money") } }
+        manual(auth, case.id, doc, "other", """{"description":"x","paid_on":"01.03.2026"}""").andExpect {
+            jsonPath("$.code") { value("invalid_date") }
+        }
+        manual(
+            auth,
+            case.id,
+            doc,
+            "other",
+            """{"description":"x","iban":"BG00XXXX"}""",
+        ).andExpect { jsonPath("$.code") { value("invalid_iban") } }
+        manual(
+            auth,
+            case.id,
+            doc,
+            "other",
+            """{"description":"x","flag":"maybe"}""",
+        ).andExpect { jsonPath("$.code") { value("invalid_checkbox") } }
+        manual(auth, case.id, doc, "other", """{"amount":"1"}""").andExpect { jsonPath("$.code") { value("required") } }
+        manual(bearer(user()), case.id, doc, "other", """{"description":"x"}""").andExpect { status { isNotFound() } }
+        manual(delegated(owner, user(), Scopes.DOCUMENTS_WRITE), case.id, doc, "other", """{"description":"x"}""").andExpect {
+            status { isNotFound() }
+        }
+        itemCount(case.id) shouldBe 0
+        manual(auth, case.id, doc, "other", """{"description":"x","iban":"${synthetic.bulgarianIban()}"}""").andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `the idempotency store accepts an id once and forgets it on request`() {
+        val store = JdbcIdempotencyStore(dataSource)
+        val id = "test:" + UUID.randomUUID()
+        store.firstTime(id) shouldBe true
+        store.firstTime(id) shouldBe false
+        store.forget(id)
+        store.firstTime(id) shouldBe true
+    }
+}
+
+/** The consumer end to end: a real message on the real NATS becomes a stored proposal. */
+@SpringBootTest(
+    properties = [
+        "taxfiller.filing.consumer-enabled=true",
+        "taxfiller.filing.nats-url=nats://localhost:4222",
+        "taxfiller.filing.consumer-prefix=filing-test",
+    ],
+)
+@AutoConfigureMockMvc
+@Import(FilingTestBeans::class)
+class DocumentEventConsumerTest : DocumentsTestBase() {
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun database(registry: DynamicPropertyRegistry) = registerDatabase(registry)
+    }
+
+    private fun waitFor(condition: () -> Boolean): Boolean {
+        val end = System.currentTimeMillis() + 15_000
+        while (System.currentTimeMillis() < end) {
+            if (condition()) return true
+            Thread.sleep(100)
+        }
+        return condition()
+    }
+
+    @Test
+    fun `a document extracted message published to NATS is stored as a proposal`() {
+        val owner = user()
+        val case = newCase(owner)
+        val doc = UUID.randomUUID()
+        val failedDoc = UUID.randomUUID()
+        Bus.connect("nats://localhost:4222", "filing-test-publisher").use { nc ->
+            Bus.ensureStream(nc, "DOCUMENT", listOf("document.>"))
+            val js = nc.jetStream()
+
+            fun publish(
+                subject: String,
+                body: ByteArray,
+            ) = js.publish(
+                NatsMessage
+                    .builder()
+                    .subject(
+                        subject,
+                    ).headers(Headers().add("Nats-Msg-Id", UUID.randomUUID().toString()))
+                    .data(body)
+                    .build(),
+            )
+            publish("document.extracted", extractedEvent(case, doc))
+            publish(
+                "document.failed",
+                json.writeValueAsBytes(
+                    mapOf(
+                        "documentId" to failedDoc,
+                        "ownerId" to owner,
+                        "caseId" to case.id,
+                        "taxYear" to 2026,
+                        "actorId" to owner,
+                        "status" to "unknown",
+                        "reason" to "unknown_document",
+                    ),
+                ),
+            )
+            try {
+                waitFor { proposalStatus(doc) == "pending" && proposalStatus(failedDoc) == "failed" } shouldBe true
+                mvc.get("/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(owner)) }.andExpect {
+                    status { isOk() }
+                    jsonPath("$.fields[0].key") { value("employer_eik") }
+                }
+            } finally {
+                val jsm = nc.jetStreamManagement()
+                listOf("extracted", "failed").forEach { runCatching { jsm.deleteConsumer("DOCUMENT", "filing-test-document-$it") } }
+            }
+        }
+    }
+}

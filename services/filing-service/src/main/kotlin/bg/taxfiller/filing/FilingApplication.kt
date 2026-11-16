@@ -20,6 +20,11 @@ import java.util.UUID
 data class FilingProperties(
     val engineUrl: String,
     val supportedYears: List<Int>,
+    val natsUrl: String = "nats://localhost:4222",
+    /** Off in tests that do not need the document event consumer. */
+    val consumerEnabled: Boolean = true,
+    /** Prefix of the durable consumer names; tests use their own so they never compete with a running service. */
+    val consumerPrefix: String = "filing",
 )
 
 @SpringBootApplication
@@ -126,6 +131,23 @@ class CaseRepository(
         return bumped
     }
 
+    /** Bumps the case version; with [expectedVersion] only if nobody else changed the case. Null on a conflict. */
+    fun bumpVersion(
+        caseId: UUID,
+        expectedVersion: Int?,
+    ): Int? =
+        jdbc
+            .sql(
+                """
+                update tax_case set version = version + 1, updated_at = now()
+                 where id = ? and (?::integer is null or version = ?)
+                returning version
+                """.trimIndent(),
+            ).params(caseId, expectedVersion, expectedVersion)
+            .query(Int::class.java)
+            .optional()
+            .orElse(null)
+
     fun deleteAnswers(
         caseId: UUID,
         keys: Collection<String>,
@@ -166,6 +188,20 @@ interface EngineClient {
         value: Any?,
         bearerToken: String,
     ): String?
+
+    /** The engine's required-documents JSON for these answers. */
+    fun requiredDocuments(
+        taxYear: Int,
+        answers: Map<String, Any?>,
+        bearerToken: String,
+    ): JsonNode
+
+    /** Labels and types of a document type's fields; null when the engine does not know the type. */
+    fun documentFields(
+        taxYear: Int,
+        docType: String,
+        bearerToken: String,
+    ): JsonNode?
 }
 
 @Component
@@ -206,4 +242,34 @@ class HttpEngineClient(
                 .body(JsonNode::class.java)!!
         return if (res["valid"].asBoolean()) null else res["code"]?.asText() ?: "invalid"
     }
+
+    override fun requiredDocuments(
+        taxYear: Int,
+        answers: Map<String, Any?>,
+        bearerToken: String,
+    ): JsonNode =
+        http
+            .post()
+            .uri("/v1/{year}/documents/required", taxYear)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(mapOf("answers" to answers))
+            .retrieve()
+            .body(JsonNode::class.java)!!
+
+    override fun documentFields(
+        taxYear: Int,
+        docType: String,
+        bearerToken: String,
+    ): JsonNode? =
+        try {
+            http
+                .get()
+                .uri("/v1/{year}/documents/fields/{docType}", taxYear, docType)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
+                .retrieve()
+                .body(JsonNode::class.java)
+        } catch (_: org.springframework.web.client.HttpClientErrorException.NotFound) {
+            null
+        }
 }

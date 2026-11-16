@@ -2,8 +2,10 @@ package bg.taxfiller.engine
 
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
+import jakarta.annotation.PostConstruct
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import org.springframework.stereotype.Component
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -24,6 +26,7 @@ fun main(args: Array<String>) {
 class RulePacks {
     private val cache = ConcurrentHashMap<Int, Interview>()
     private val packs = ConcurrentHashMap<Int, RulePack>()
+    private val documentRules = ConcurrentHashMap<Int, DocumentRules>()
 
     fun pack(year: Int): RulePack =
         packs.computeIfAbsent(year) {
@@ -35,6 +38,34 @@ class RulePacks {
         }
 
     fun interview(year: Int): Interview = cache.computeIfAbsent(year) { Interview(pack(year)) }
+
+    fun documents(year: Int): DocumentRules =
+        documentRules.computeIfAbsent(year) {
+            val questions = pack(year)
+            if (RulePacks::class.java.getResource("/rulepacks/$year/documents.yaml") ==
+                null
+            ) {
+                throw NotFoundException("tax_year_not_supported")
+            }
+            DocumentRules.load(year, questions)
+        }
+
+    /** Every rule pack on the classpath is loaded and checked at startup, so a bad file stops the service. */
+    @PostConstruct
+    fun validateAtStart() {
+        PathMatchingResourcePatternResolver()
+            .getResources("classpath:rulepacks/*/questions.yaml")
+            .mapNotNull {
+                Regex("rulepacks/(\\d{4})/")
+                    .find(it.url.toString())
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toInt()
+            }.forEach {
+                interview(it)
+                documents(it)
+            }
+    }
 }
 
 data class NextRequest(
@@ -83,4 +114,28 @@ class InterviewController(
         @PathVariable year: Int,
         @Suppress("UNUSED_PARAMETER") principal: Principal,
     ): RulePack = packs.pack(year)
+}
+
+data class RequiredDocumentsRequest(
+    val answers: Map<String, Any?> = emptyMap(),
+)
+
+/** Which documents a return needs, and what the fields of each mean. Stateless like the interview. */
+@RestController
+class DocumentsController(
+    private val packs: RulePacks,
+) {
+    @PostMapping("/v1/{year}/documents/required")
+    fun required(
+        @PathVariable year: Int,
+        @RequestBody body: RequiredDocumentsRequest,
+        @Suppress("UNUSED_PARAMETER") principal: Principal,
+    ): RequiredDocuments = RequiredDocuments(packs.documents(year).required(body.answers))
+
+    @GetMapping("/v1/{year}/documents/fields/{docType}")
+    fun fields(
+        @PathVariable year: Int,
+        @PathVariable docType: String,
+        @Suppress("UNUSED_PARAMETER") principal: Principal,
+    ): DocumentFields = packs.documents(year).fieldsOf(docType) ?: throw NotFoundException("document_type_unknown")
 }

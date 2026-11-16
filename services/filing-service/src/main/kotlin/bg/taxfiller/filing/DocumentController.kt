@@ -1,0 +1,276 @@
+package bg.taxfiller.filing
+
+import bg.taxfiller.security.Principal
+import bg.taxfiller.security.Scopes
+import bg.taxfiller.web.ConflictException
+import bg.taxfiller.web.NotFoundException
+import bg.taxfiller.web.ProblemException
+import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import jakarta.servlet.http.HttpServletRequest
+import org.springframework.http.HttpStatus
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
+import java.util.UUID
+
+data class ConfirmRequest(
+    val fields: Map<String, Any?> = emptyMap(),
+)
+
+data class ManualRequest(
+    val docType: String?,
+    val fields: Map<String, Any?> = emptyMap(),
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ProposalField(
+    val key: String,
+    val label: JsonNode,
+    val type: String,
+    val required: Boolean,
+    val value: Any?,
+    val confidence: Double,
+    val page: Int?,
+    val bbox: JsonNode?,
+    val checks: JsonNode?,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ProposalResponse(
+    val documentId: UUID,
+    val status: String,
+    val docType: String?,
+    val reason: String?,
+    val receivedAt: Instant,
+    val fields: List<ProposalField>,
+)
+
+data class StoredValue(
+    val key: String,
+    val value: Any?,
+)
+
+data class ItemsResponse(
+    val case: CaseResponse,
+    val documentId: UUID,
+    val docType: String,
+    val source: String,
+    val items: List<StoredValue>,
+)
+
+@RestController
+class DocumentController(
+    private val cases: CaseRepository,
+    private val proposals: ProposalRepository,
+    private val items: ItemRepository,
+    private val engine: EngineClient,
+    private val json: ObjectMapper,
+) {
+    @GetMapping("/cases/{id}/documents/required")
+    fun required(
+        @PathVariable id: UUID,
+        principal: Principal,
+        request: HttpServletRequest,
+    ): JsonNode {
+        val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
+        return engine.requiredDocuments(case.taxYear, cases.answers(case.id), request.bearer())
+    }
+
+    @GetMapping("/cases/{id}/proposals/{documentId}")
+    fun proposal(
+        @PathVariable id: UUID,
+        @PathVariable documentId: UUID,
+        principal: Principal,
+        request: HttpServletRequest,
+    ): ProposalResponse {
+        val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
+        val p = proposals.find(case.id, documentId) ?: throw NotFoundException("proposal_not_found")
+        val labels = p.docType?.let { engine.documentFields(case.taxYear, it, request.bearer()) }
+        return ProposalResponse(p.documentId, p.status, p.docType, p.reason, p.receivedAt, merge(p, labels))
+    }
+
+    @PostMapping("/cases/{id}/proposals/{documentId}/confirm")
+    @Transactional
+    fun confirm(
+        @PathVariable id: UUID,
+        @PathVariable documentId: UUID,
+        @RequestBody body: ConfirmRequest,
+        @RequestHeader(name = "If-Match", required = false) ifMatch: String?,
+        principal: Principal,
+        request: HttpServletRequest,
+    ): ItemsResponse {
+        val case = authorizedToWrite(id, principal)
+        val p = proposals.find(case.id, documentId) ?: throw NotFoundException("proposal_not_found")
+        when (p.status) {
+            "pending" -> Unit
+            "confirmed" -> throw ConflictException("proposal_already_confirmed")
+            else -> throw ConflictException("proposal_not_confirmable")
+        }
+        val docType = p.docType ?: throw ConflictException("proposal_not_confirmable")
+        val values = validated(case, docType, body.fields, request.bearer())
+        store(case, documentId, docType, documentId.toString(), values, ifMatch, principal)
+        proposals.setStatus(documentId, "confirmed")
+        return response(case.id, documentId, docType, documentId.toString(), values)
+    }
+
+    @PostMapping("/cases/{id}/documents/{documentId}/manual")
+    @Transactional
+    fun manual(
+        @PathVariable id: UUID,
+        @PathVariable documentId: UUID,
+        @RequestBody body: ManualRequest,
+        @RequestHeader(name = "If-Match", required = false) ifMatch: String?,
+        principal: Principal,
+        request: HttpServletRequest,
+    ): ItemsResponse {
+        val case = authorizedToWrite(id, principal)
+        val docType =
+            body.docType?.takeIf { it.isNotBlank() }
+                ?: throw ProblemException(HttpStatus.BAD_REQUEST, "doc_type_required", "A document type is required")
+        val existing = proposals.find(case.id, documentId)
+        if (existing?.status == "confirmed") throw ConflictException("proposal_already_confirmed")
+        val values = validated(case, docType, body.fields, request.bearer())
+        store(case, documentId, docType, SOURCE_TYPED, values, ifMatch, principal)
+        // the user typed it instead: a waiting proposal for this document is set aside
+        if (existing?.status == "pending") proposals.setStatus(documentId, "discarded")
+        return response(case.id, documentId, docType, SOURCE_TYPED, values)
+    }
+
+    private fun store(
+        case: TaxCase,
+        documentId: UUID,
+        docType: String,
+        source: String,
+        values: Map<String, Any>,
+        ifMatch: String?,
+        principal: Principal,
+    ) {
+        cases.bumpVersion(case.id, ifMatch?.trim('"')?.toIntOrNull())
+            ?: throw ConflictException("case_changed", "Someone else changed this return")
+        items.replaceForDocument(case.id, documentId, docType, source, values, UUID.fromString(principal.auditActor))
+    }
+
+    private fun response(
+        caseId: UUID,
+        documentId: UUID,
+        docType: String,
+        source: String,
+        values: Map<String, Any>,
+    ) = ItemsResponse(
+        cases.find(caseId)!!.toResponse(),
+        documentId,
+        docType,
+        source,
+        values.map { StoredValue(it.key, it.value) },
+    )
+
+    /** Checks keys and values against the engine's field list for the document type; blank optional values are skipped. */
+    private fun validated(
+        case: TaxCase,
+        docType: String,
+        submitted: Map<String, Any?>,
+        token: String,
+    ): Map<String, Any> {
+        val spec =
+            engine.documentFields(case.taxYear, docType, token)
+                ?: throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_document_type", "Unknown document type")
+        val defs = spec["fields"].associateBy { it["key"].asText() }
+        val result = LinkedHashMap<String, Any>()
+        submitted.forEach { (key, raw) ->
+            val def = defs[key] ?: throw problem("unknown_field", key)
+            if (FieldValues.isBlank(raw)) return@forEach
+            result[key] =
+                try {
+                    FieldValues.normalize(def["type"].asText(), raw)
+                } catch (e: InvalidFieldValue) {
+                    throw problem(e.code, key)
+                }
+        }
+        defs.values.filter { it["required"]?.asBoolean() == true && it["key"].asText() !in result }.forEach {
+            throw problem("required", it["key"].asText())
+        }
+        return result
+    }
+
+    /** The field key goes in `detail`; the value never does. */
+    private fun problem(
+        code: String,
+        key: String,
+    ) = ProblemException(HttpStatus.BAD_REQUEST, code, "The value is not valid", key)
+
+    /** The scanner's fields with their labels; fields the scanner did not find are listed empty so they can be typed. */
+    private fun merge(
+        p: Proposal,
+        labels: JsonNode?,
+    ): List<ProposalField> {
+        val found = p.fields.associateBy { it["key"].asText() }
+        val defs = labels?.get("fields")?.toList().orEmpty()
+        val known =
+            defs.map { d ->
+                val key = d["key"].asText()
+                val f = found[key]
+                field(key, d["label"], d["type"].asText(), d["required"]?.asBoolean() == true, f)
+            }
+        val knownKeys = defs.map { it["key"].asText() }.toSet()
+        val extra =
+            p.fields.filter { it["key"].asText() !in knownKeys }.map {
+                val key = it["key"].asText()
+                field(key, json.valueToTree(mapOf("bg" to key, "en" to key)), it["type"]?.asText() ?: "text", false, it)
+            }
+        return known + extra
+    }
+
+    private fun field(
+        key: String,
+        label: JsonNode,
+        type: String,
+        required: Boolean,
+        f: JsonNode?,
+    ) = ProposalField(
+        key = key,
+        label = label,
+        type = type,
+        required = required,
+        value = f?.get("value")?.takeIf { !it.isNull }?.let { json.treeToValue(it, Any::class.java) },
+        confidence = f?.get("confidence")?.takeIf { it.isNumber }?.asDouble() ?: 0.0,
+        page = f?.get("page")?.takeIf { it.isNumber }?.asInt(),
+        bbox = f?.get("bbox")?.takeIf { !it.isNull },
+        checks = f?.get("checks")?.takeIf { !it.isNull },
+    )
+
+    /** Reading needs `documents:read`; a stranger's or missing case is a 404. */
+    private fun authorized(
+        id: UUID,
+        principal: Principal,
+        scope: String,
+    ): TaxCase {
+        val case = cases.find(id) ?: throw NotFoundException("case_not_found")
+        if (!principal.mayAct(case.taxpayerId.toString(), scope, case.taxYear)) throw NotFoundException("case_not_found")
+        return case
+    }
+
+    /** Confirming and typing change the case, so a delegate needs both `documents:write` and `case:write`. */
+    private fun authorizedToWrite(
+        id: UUID,
+        principal: Principal,
+    ): TaxCase {
+        val case = authorized(id, principal, Scopes.DOCUMENTS_WRITE)
+        if (!principal.mayAct(case.taxpayerId.toString(), Scopes.CASE_WRITE, case.taxYear)) throw NotFoundException("case_not_found")
+        return case
+    }
+
+    private fun HttpServletRequest.bearer(): String = getHeader("Authorization").substring(7).trim()
+
+    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version)
+
+    private companion object {
+        const val SOURCE_TYPED = "typed"
+    }
+}
