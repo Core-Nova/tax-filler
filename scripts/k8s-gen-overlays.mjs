@@ -75,12 +75,16 @@ function annotate(kind, name, wave) {
   return `  - target: { kind: ${kind}, name: ${name} }\n    patch: |-\n      ${JSON.stringify(doc)}\n`;
 }
 
+/** JDBC URL of database n in the env's data namespace. */
+function jdbcUrl(data, n) {
+  return `jdbc:postgresql://postgres.${data}.svc:5432/${n}`;
+}
+
 function configPatches(env, app, data) {
   const url = `https://${env.host}`;
   const identity = `http://identity-service.${app}.svc:8081`;
   const issuer = replaceOp('/data/IDENTITY_ISSUER', url);
   const jwks = replaceOp('/data/IDENTITY_JWKS_URI', `${identity}/oauth2/jwks`);
-  const db = (n) => `jdbc:postgresql://postgres.${data}.svc:5432/${n}`;
   return [
     jsonPatch({ kind: 'ConfigMap', name: 'bff-config' }, [
       replaceOp('/data/PUBLIC_URL', url),
@@ -98,13 +102,13 @@ function configPatches(env, app, data) {
     jsonPatch({ kind: 'ConfigMap', name: 'filing-service-config' }, [
       issuer,
       jwks,
-      replaceOp('/data/FILING_DB_URL', db('filing')),
+      replaceOp('/data/FILING_DB_URL', jdbcUrl(data, 'filing')),
       replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
     ]),
     jsonPatch({ kind: 'ConfigMap', name: 'identity-service-config' }, [
       issuer,
       replaceOp('/data/PUBLIC_BASE_URL', url),
-      replaceOp('/data/IDENTITY_DB_URL', db('identity')),
+      replaceOp('/data/IDENTITY_DB_URL', jdbcUrl(data, 'identity')),
       replaceOp('/data/MAIL_HOST', `mailpit.${data}.svc`),
       replaceOp(
         '/data/TAXFILLER_IDENTITY_CLIENTS_BFF_REDIRECTURIS_0',
@@ -318,14 +322,12 @@ let stale = 0;
 for (const [name, env] of Object.entries(ENVS)) {
   for (const [rel, content] of Object.entries(files(name, env))) {
     const file = path.join(overlays, name, rel);
-    if (checkOnly) {
-      const same = existsSync(file) && readFileSync(file, 'utf8') === content;
-      if (!same) {
-        stale++;
-        console.error(`stale: deploy/k8s/overlays/${name}/${rel}`);
-      }
-      continue;
+    const same = existsSync(file) && readFileSync(file, 'utf8') === content;
+    if (checkOnly && !same) {
+      stale++;
+      console.error(`stale: deploy/k8s/overlays/${name}/${rel}`);
     }
+    if (checkOnly) continue;
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, content);
   }
