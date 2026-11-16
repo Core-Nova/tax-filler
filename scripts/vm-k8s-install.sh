@@ -127,5 +127,15 @@ sudo systemctl restart taxfiller-port-holder
 sleep 2
 ss -ltn | grep -E ':(80|443)\s' || true
 
+# 7. metrics-server. After k3s restarts the packaged metrics-server keeps failing its scrapes
+# ("timeout to access kubelet", "no metrics to serve") until its pod is recreated; a fresh pod works.
+# So recreate it once when the Metrics API is not answering (stateless pod, no real downtime).
+log "metrics-server (kubectl top)"
+if ! kubectl top nodes >/dev/null 2>&1; then
+  kubectl -n kube-system delete pod -l k8s-app=metrics-server --wait=false
+  for i in $(seq 1 40); do kubectl top nodes >/dev/null 2>&1 && break; sleep 3; done
+fi
+kubectl top nodes || echo "metrics-server is still warming up; retry 'kubectl top nodes' in a minute"
+
 log "done"
 kubectl get pods -A
