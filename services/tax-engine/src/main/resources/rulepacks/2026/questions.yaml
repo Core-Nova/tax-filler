@@ -1,7 +1,7 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: '2026.0.1'
+version: '2026.0.2'
 currency: EUR
 
 blocks:
@@ -63,17 +63,6 @@ questions:
       }
     options: *yesNoUnsure
 
-  - key: S3
-    block: situation
-    type: SINGLE
-    text: { bg: 'Имаш ли деца под 18 години?', en: 'Do you have children under 18?' }
-    help: { bg: 'За деца има данъчно облекчение.', en: 'There is a tax relief for children.' }
-    options:
-      - { value: '0', label: { bg: 'Не', en: 'No' } }
-      - { value: '1', label: { bg: '1', en: '1' } }
-      - { value: '2', label: { bg: '2', en: '2' } }
-      - { value: '3+', label: { bg: '3 или повече', en: '3 or more' } }
-
   # ---- employed ----------------------------------------------------------------------------
   - key: E1
     block: employment
@@ -93,38 +82,6 @@ questions:
       - { value: '1', label: { bg: '1', en: '1' } }
       - { value: '2', label: { bg: '2', en: '2' } }
       - { value: '3+', label: { bg: '3 или повече', en: '3 or more' } }
-
-  - key: E2
-    block: employment
-    type: SINGLE
-    when: { includes: [S1, employed] }
-    text:
-      {
-        bg: 'Работодателят ти направи ли годишното изравняване на данъка?',
-        en: 'Did your employer do your yearly tax settlement?',
-      }
-    help:
-      {
-        bg: 'Ако не си сигурен, ще го прочетем от служебната бележка.',
-        en: 'If you are not sure, we will read it from the certificate.',
-      }
-    options: *yesNoUnsure
-
-  - key: E3
-    block: employment
-    type: SINGLE
-    when: { includes: [S1, employed] }
-    text:
-      {
-        bg: 'Работодателят ти вече приложи ли данъчно облекчение за теб?',
-        en: 'Did your employer already apply a tax relief for you?',
-      }
-    help:
-      {
-        bg: 'Така не искаме едно облекчение два пъти.',
-        en: 'So that a relief is not claimed twice.',
-      }
-    options: *yesNoUnsure
 
   # ---- freelance ---------------------------------------------------------------------------
   - key: F1
@@ -475,10 +432,26 @@ questions:
       }
     options: *yesNoUnsure
 
+  # [verify] age limit 18 / 20 in secondary school
+  - key: S3
+    block: reliefs
+    type: SINGLE
+    text:
+      {
+        bg: 'Имаш ли деца под 18 години или по-големи, които още учат в средно училище (до 20 г.)?',
+        en: 'Do you have children under 18, or older children still in secondary school (up to 20)?',
+      }
+    help:
+      {
+        bg: 'За деца може да има данъчно облекчение. Имената и ЕГН на децата ще въведеш в „Твоите данни“.',
+        en: 'There may be a tax relief for children. You will enter their names and personal numbers in Your details.',
+      }
+    options: *yesNo
+
   - key: L1
     block: reliefs
     type: SINGLE
-    when: { in: [S3, ['1', '2', '3+']] }
+    when: { eq: [S3, 'yes'] }
     text:
       {
         bg: 'Другият родител ползва ли вече облекчението за деца за 2026 г.?',
@@ -497,7 +470,7 @@ questions:
   - key: L2
     block: reliefs
     type: SINGLE
-    when: { in: [S3, ['1', '2', '3+']] }
+    when: { eq: [S3, 'yes'] }
     text:
       {
         bg: 'Има ли дете с решение за 50% или повече увреждане?',

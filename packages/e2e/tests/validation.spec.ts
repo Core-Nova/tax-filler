@@ -7,7 +7,6 @@ test('amount field refuses text and negative numbers, saves nothing', async ({ p
   await tick(page, 'Продадох имот, акции или крипто');
   await proceed(page);
   await pick(page, 'Да'); // S2
-  await pick(page, 'Не'); // S3
   await pick(page, 'Граждански договори'); // F1
   await tick(page, 'Частни лица'); // F2
   await proceed(page);
@@ -36,7 +35,6 @@ test('date field refuses an impossible date', async ({ page }) => {
   await tick(page, 'Продадох имот, акции или крипто');
   await proceed(page);
   await pick(page, 'Да'); // S2
-  await pick(page, 'Не'); // S3
   await tick(page, 'Жилище или друг имот'); // P1
   await proceed(page);
   await pick(page, 'Под 3 години'); // P2

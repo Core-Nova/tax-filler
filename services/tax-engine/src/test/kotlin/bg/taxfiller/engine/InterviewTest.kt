@@ -84,17 +84,28 @@ class InterviewTest {
                 mapOf(
                     "S1" to listOf("employed"),
                     "S2" to "yes",
-                    "S3" to "2",
+                    "S3" to "yes",
                     "E1" to "1",
-                    "E2" to "unsure",
-                    "E3" to "no",
                     "L1" to "no",
                     "L2" to "no",
                 ) +
                     noReliefs,
             )
         asked shouldContainExactly
-            listOf("S1", "S2", "S3", "E1", "E2", "E3", "S4", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
+            listOf("S1", "S2", "E1", "S4", "S3", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
+    }
+
+    @Test
+    fun `the children question is a yes-no question in reliefs, asked right after S4`() {
+        val s3 = pack.question("S3")!!
+        s3.block shouldBe "reliefs"
+        s3.type shouldBe QuestionType.SINGLE
+        s3.options.map { it.value } shouldContainExactly listOf("yes", "no")
+        val keys = pack.questions.map { it.key }
+        keys.indexOf("S3") shouldBe keys.indexOf("S4") + 1
+        // the employer-certificate questions are gone: their facts come from the certificate
+        pack.question("E2") shouldBe null
+        pack.question("E3") shouldBe null
     }
 
     @Test
@@ -104,7 +115,7 @@ class InterviewTest {
                 mapOf(
                     "S1" to listOf("freelance"),
                     "S2" to "yes",
-                    "S3" to "0",
+                    "S3" to "no",
                     "F1" to "profession",
                     "F2" to listOf("companies", "individuals"),
                     "F3" to "yes",
@@ -115,7 +126,7 @@ class InterviewTest {
                 ) + noReliefs,
             )
         asked shouldContainExactly
-            listOf("S1", "S2", "S3", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "S4", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
+            listOf("S1", "S2", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "S4", "S3", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
         // no child questions without children
         asked shouldNotContain "L1"
     }
@@ -127,7 +138,7 @@ class InterviewTest {
                 mapOf(
                     "S1" to listOf("freelance"),
                     "S2" to "yes",
-                    "S3" to "0",
+                    "S3" to "no",
                     "F1" to "civil",
                     "F2" to listOf("companies"),
                     "F3" to "no",
@@ -141,7 +152,7 @@ class InterviewTest {
 
     @Test
     fun `follow-ups appear only for the answer that needs them`() {
-        val base = mapOf("S1" to listOf("rent"), "S2" to "yes", "S3" to "0", "R1" to "1") + noReliefs
+        val base = mapOf("S1" to listOf("rent"), "S2" to "yes", "S3" to "no", "R1" to "1") + noReliefs
         val company = walk(base + mapOf("R2" to "company", "R5" to "no"))
         company shouldNotContain "R3"
         company shouldNotContain "R5A"
@@ -160,10 +171,8 @@ class InterviewTest {
         val everything =
             mapOf(
                 "S2" to "yes",
-                "S3" to "1",
+                "S3" to "yes",
                 "E1" to "2",
-                "E2" to "yes",
-                "E3" to "yes",
                 "F1" to "civil",
                 "F2" to listOf("companies", "individuals", "abroad"),
                 "F3" to "yes",
@@ -215,7 +224,7 @@ class InterviewTest {
     @Test
     fun `changing an earlier answer retires the answers that depended on it`() {
         val answers =
-            mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "0", "R1" to "1", "R2" to "individual", "R3" to "5000")
+            mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "no", "R1" to "1", "R2" to "individual", "R3" to "5000")
         interview.next(answers).obsolete.shouldBeEmpty()
 
         // the user goes back and says they were employed, not a landlord
@@ -234,7 +243,7 @@ class InterviewTest {
             mapOf<String, Any?>(
                 "S1" to listOf("employed"),
                 "S2" to "yes",
-                "S3" to "0",
+                "S3" to "no",
                 "R2" to "individual",
                 "R4" to "all",
                 "R4A" to "100",
@@ -247,9 +256,9 @@ class InterviewTest {
     fun `progress and block states follow the answers`() {
         val start = interview.next(emptyMap())
         start.blocks.first().state shouldBe "current"
-        val mid = interview.next(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "0", "E1" to "1"))
+        val mid = interview.next(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1"))
         mid.blocks.map { it.key to it.state } shouldContainExactly
-            listOf("situation" to "done", "employment" to "current", "reliefs" to "todo")
+            listOf("situation" to "done", "employment" to "done", "reliefs" to "current")
         mid.progress.answered shouldBe 4
         (mid.progress.total > mid.progress.answered) shouldBe true
     }
@@ -257,7 +266,7 @@ class InterviewTest {
     @Test
     fun `the interview is done when nothing is left to ask`() {
         val script =
-            mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "0", "E1" to "1", "E2" to "yes", "E3" to "no") + noReliefs
+            mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs
         val answers = LinkedHashMap<String, Any?>()
         walk(script).forEach { answers[it] = script[it] }
         val step = interview.next(answers)
@@ -363,7 +372,7 @@ class InterviewTest {
         interview.next(answers).packVersion shouldNotBe ""
     }
 
-    private val rentOnly = mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "0")
+    private val rentOnly = mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "no")
 
     @Test
     fun `previous is null on the first question`() {
@@ -378,7 +387,8 @@ class InterviewTest {
         // employment and freelance questions do not apply to a rent-only situation
         step.question?.key shouldNotBe null
         step.question?.key?.startsWith("E") shouldBe false
-        step.previous shouldBe "S3"
+        // the children question is asked in reliefs, after the rent questions
+        step.previous shouldBe "S2"
     }
 
     @Test
@@ -406,7 +416,7 @@ class InterviewTest {
             seen += step.question!!.key
             check(seen.size < 50)
         }
-        seen shouldContainExactly listOf("S3", "S2", "S1")
+        seen shouldContainExactly listOf("S2", "S1")
         step.question?.key shouldBe "S1"
     }
 

@@ -92,7 +92,6 @@ let version = kase.version;
 for (const [key, value] of [
   ['S1', ['employed']],
   ['S2', 'yes'],
-  ['S3', '0'],
   ['E1', '1'],
 ]) {
   const r = await send(

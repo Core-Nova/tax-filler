@@ -6,14 +6,13 @@ test('back after a reload, then change an early answer', async ({ page }) => {
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
-  await pick(page, 'Не'); // S3 (0 children)
   await pick(page, '1'); // E1
   const employedTotal = await page.getByRole('progressbar').getAttribute('aria-label');
-  expect(employedTotal).toMatch(/^Отговорени въпроси: 4 от \d+$/);
+  expect(employedTotal).toMatch(/^Отговорени въпроси: 3 от \d+$/);
 
-  // Back is server-driven, so it survives a reload: the interview resumes at E2
+  // Back is server-driven, so it survives a reload: the interview resumes at S4 (reliefs)
   await page.reload();
-  await expect(heading(page)).toContainText('изравняване на данъка');
+  await expect(heading(page)).toContainText('неплатени задължения');
   await page.getByRole('link', { name: 'Назад' }).click();
   await expect(heading(page)).toHaveText('При колко работодатели работи през 2026 г.?');
   await expect(option(page, '1', 'button')).toHaveAttribute('aria-selected', 'true');
@@ -21,7 +20,7 @@ test('back after a reload, then change an early answer', async ({ page }) => {
 
   // all the way back to S1, which has no Back link
   const back = page.getByRole('link', { name: 'Назад' });
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < 2; i += 1) {
     await back.click();
   }
   await expect(heading(page)).toHaveText('Как изкарваше пари през 2026 г.?');
@@ -48,6 +47,6 @@ test('back after a reload, then change an early answer', async ({ page }) => {
   const iv = await interview(page);
   expect(iv.answers.S1).toEqual(['rent']);
   expect(iv.answers).not.toHaveProperty('E1');
-  expect(iv.answers).toMatchObject({ S2: 'yes', S3: '0' });
+  expect(iv.answers).toMatchObject({ S2: 'yes' });
   expect(iv.step.question?.key).toBe('R1');
 });

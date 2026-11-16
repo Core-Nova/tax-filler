@@ -7,11 +7,9 @@ test('employee journey from start to the done screen', async ({ page }) => {
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
-  await pick(page, '2'); // S3
   await pick(page, '1'); // E1
-  await pick(page, 'Не съм сигурен'); // E2
-  await pick(page, 'Не'); // E3
   await pick(page, 'Не'); // S4
+  await pick(page, 'Да'); // S3 (children, asked in reliefs)
   await pick(page, 'Не, аз ще го ползвам'); // L1
   await pick(page, 'Не'); // L2
   for (let i = 3; i <= 9; i += 1) {
@@ -29,11 +27,9 @@ test('employee journey from start to the done screen', async ({ page }) => {
   expect(iv.answers).toMatchObject({
     S1: ['employed'],
     S2: 'yes',
-    S3: '2',
     E1: '1',
-    E2: 'unsure',
-    E3: 'no',
     S4: 'no',
+    S3: 'yes',
     L2: 'no',
     L10: 'no',
   });

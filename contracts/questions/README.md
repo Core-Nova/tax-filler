@@ -18,7 +18,7 @@ working because of the fallback rule below.
     "progress": { "answered": 6, "total": 17 },
     "blocks": [ { "key": "situation", "title": { "bg": "…", "en": "…" }, "state": "done|current|todo" } ],
     "obsolete": [],
-    "packVersion": "2026.0.1"
+    "packVersion": "2026.0.2"
   },
   "currentValue": null,          // stored answer to this question when revisiting it
   "answers": { "S1": ["employed"], "S2": "yes" }

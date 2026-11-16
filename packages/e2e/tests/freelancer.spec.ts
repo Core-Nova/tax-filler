@@ -14,7 +14,6 @@ test('freelancer with rent: quick taps, money formats, rent block', async ({ pag
   await proceed(page);
 
   await pick(page, 'Да'); // S2
-  await pick(page, 'Не'); // S3
   await pick(page, 'Граждански договори'); // F1
   await tick(page, 'Български фирми'); // F2
   await tick(page, 'Частни лица');
