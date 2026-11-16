@@ -16,3 +16,5 @@ taxfiller:
     jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
+    # the anonymous quick estimate (H23) is public; the BFF rate-limits it. Everything else needs a token.
+    public-paths: /actuator/health/**,/actuator/info,/v1/estimate

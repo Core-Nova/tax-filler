@@ -12,7 +12,8 @@ import org.springframework.context.annotation.Configuration
 @Configuration
 class CalculatorConfig {
     @Bean
-    fun calculator2026(packs: RulePacks): TaxYearCalculator = Calculator2026(ParameterSet.load(YEAR_2026), packs.pack(YEAR_2026))
+    fun calculator2026(packs: RulePacks): TaxYearCalculator =
+        Calculator2026(ParameterSet.load(YEAR_2026), packs.pack(YEAR_2026), form = packs.form(YEAR_2026))
 
     @Bean
     fun calculatorRegistry(calculators: List<TaxYearCalculator>): CalculatorRegistry = CalculatorRegistry(calculators)

@@ -68,6 +68,9 @@ parameters:
   - { key: discount.rate, value: '5', unit: percent, article: 'ЗДДФЛ чл. 53, ал. 6', provisional: true }
   - { key: discount.cap, value: '255.65', unit: EUR, article: 'ЗДДФЛ чл. 53, ал. 6', provisional: true }
 
+  # Quick estimate (POST /v1/estimate): the range around the tax due the UI shows as "about"
+  - { key: estimate.band_percent, value: '10', unit: percent, article: 'Ориентировъчна оценка, не е правна норма', provisional: true }
+
   # Appendix of form 2001 each income category goes to (numbering changes between years; the form
   # model of H21 will replace this)
   - { key: appendix.employment, unit: reference, text: '1', article: 'Образец 2001, приложение 1', provisional: false }

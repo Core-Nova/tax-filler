@@ -59,9 +59,12 @@ data class TaxResult(
     val discount: Discount,
 )
 
+/** One row of form 2001 filled from the computation: a stable code, the label, the amount and where it came from. */
 data class FormRow(
     val code: String,
+    val label: Text,
     @get:JsonSerialize(using = MoneySerializer::class) val value: BigDecimal,
+    val refs: List<String>,
 )
 
 /** One line of the explanation: what was computed, from which steps, on which article. */
@@ -104,6 +107,8 @@ data class Computation(
     /** Self-insured equalisation (H16); null until it is built. */
     val equalisation: Any?,
     val formRows: List<FormRow>,
+    /** Appendices of the form that have at least one non-zero row (form Part III), such as "1" or "4". */
+    val appendices: List<String>,
     val steps: List<Step>,
     val issues: List<Issue>,
     val verify: List<String>,

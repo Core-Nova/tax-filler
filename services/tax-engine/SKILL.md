@@ -30,7 +30,7 @@ rulepacks/2026/
                        # its article and `provisional` (= verify); reliefs order; appendix numbers
   messages.yaml        # bilingual texts of issues, missing details and steps
   history/             # older versions of questions.yaml (QX04)
-  form.yaml            # (H21, not built yet) form 2001 and appendices as rows
+  form.yaml            # form 2001 (parts I-VI) and appendices as rows: code, label, `from` path into the computation (H21)
 src/test/resources/golden/2026/*.yaml   # worked cases, status: engineering until an accountant signs
 ```
 
@@ -72,7 +72,7 @@ older ones that cases may have started on are kept in `rulepacks/<year>/history/
 
 ## API
 
-All calls are internal (bearer JWT, no ownership to check: every call carries what it needs).
+All calls are internal (bearer JWT, no ownership to check: every call carries what it needs), except `POST /v1/estimate`.
 
 - `POST /v1/{taxYear}/interview/next`, `POST /v1/{taxYear}/interview/validate`
 - `POST /v1/{taxYear}/compute` body `CaseInput` -> `Computation` (incomes, reliefs, tax, `steps` = the
@@ -82,7 +82,11 @@ All calls are internal (bearer JWT, no ownership to check: every call carries wh
   (unanswered), a DOCUMENT (required and not there) or a DETAIL (a value the questionnaire does not
   collect, or a field missing in an item), with bilingual reason and refs
 - `GET /v1/{taxYear}/form-model`, `GET /v1/{taxYear}/questions`, `POST /v1/{taxYear}/documents/required`
-- `POST /v1/estimate` - anonymous quick estimate (H23, not built yet)
+- `POST /v1/estimate` - anonymous quick estimate (H23): **the only call without a token** (listed in
+  `taxfiller.security.public-paths` in `application.yml`; the BFF rate-limits it). Body `{ taxYear, employmentTaxable?,
+  employmentTaxWithheld?, freelanceGross?, rentGross?, rentTaxPaid?, children?, otherReliefs? }`, answer
+  `{ currency, result, low, high, verify }`; low and high are `result` minus and plus `estimate.band_percent` of the tax
+  due. No case, nothing stored or logged, errors never echo an amount. See the "Quick estimate" section of the contract.
 
 A year with no calculator answers 404 `year_not_supported`. `CaseInput` is `{ packVersion, answers, items,
 details }`; `details` carries what the questionnaire does not ask for: `children.count`,
@@ -99,6 +103,14 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
   (`ScopeChecks2026`: equalisation H16, sales H18 and abroad route to an issue).
 - `config/CalculatorConfig` wires a calculator per year into `CalculatorRegistry`; `service/ComputationService`
   adds the unanswered questions and missing documents from the rule pack.
+- `form/` (H21): `FormModel` reads and checks `form.yaml` (also at start through `RulePacks.validateAtStart`),
+  `FormPath` is the small path language (`field`, `list[]`, `list[field=VALUE]`; no scripting, no reflection),
+  `ComputationTree` is the only thing a path can read, `FormBuilder` fills `formRows` (code, label, value rounded
+  half-up, refs) and derives Part III (`appendices`: those with a non-zero row; a provisional one adds
+  `form.appendix.<id>` to `verify`). Row numbers of the official form are never invented: `formRow` stays empty
+  unless the year's official form is at hand. To add a row, add it to `form.yaml`; a wrong path stops the start.
+- `TaxYearCalculator.estimateCase` turns an `EstimateInput` into the year's own synthetic case (`EstimateCase2026`);
+  `service/EstimateService` runs `compute` on it and adds the band. Question keys of a year stay in that year's class.
 - A calculator file contains no decimal literal except 0, 1 and 100 (`NoNumbersInCalculatorTest` scans the
   sources). Every number is read through `ParameterReader`, which records the provisional ones used: they
   become `verify` in the response.

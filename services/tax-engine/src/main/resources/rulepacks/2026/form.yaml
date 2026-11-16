@@ -1,0 +1,126 @@
+# Form 2001 for tax year 2026 as data (contracts/computation/README.md, item H21).
+#
+#   code      stable name of the row, never a number of the official form: main.<part>.<name> or
+#             app<appendix>.<name>; a code with [] belongs to a repeated row (one per list element,
+#             the index replaces [] and starts at 1)
+#   label     bilingual text shown with the row
+#   from      a path into the computation: field, list[] (every element), list[field=VALUE] (elements
+#             whose field equals VALUE); a path that reaches several values needs total: true
+#   repeat    a list path: one row per element; `from` is then read from each element
+#   total     the row adds every value its path reaches
+#   sign      to_pay or to_refund: the signed result split into the amount to pay or to refund
+#   formRow   the number of the row on the official form. NOT filled in for any row below: the skill
+#             skills/tax-law/bg-form-2001-and-appendices names no row numbers, and row numbers change
+#             every year. Fill it only from the year's official form.
+#
+# Part III (which appendices are attached) is derived by the engine: an appendix is listed when one of
+# its rows is not zero. Parts I, II and V hold personal data or amounts the engine does not compute
+# (identity, foreign final taxes, refund details): they have no rows here; filing-service and
+# submission-service fill them from the person's details.
+#
+# Appendices 1 to 6 are confirmed by two secondary sources in the skill. Appendix 10 (reliefs) is not
+# confirmed ([verify] in the skill): it is provisional and goes to `verify` when it is used. Appendices
+# 5 (transfers) and 6 (other sources) have no rows yet: the computation has no field for them until the
+# sales item (H18) and other sources are built.
+formVersion: '2026.0.1'
+taxYear: 2026
+
+parts:
+  - id: I
+    title: { bg: 'Част I. Данни за декларатора', en: 'Part I. Taxpayer identity' }
+  - id: II
+    title: { bg: 'Част II. Окончателни данъци, определени от декларатора', en: 'Part II. Final taxes self-assessed' }
+  - id: III
+    title: { bg: 'Част III. Приложения към декларацията', en: 'Part III. Appendices attached' }
+    derived: appendices
+  - id: IV
+    title: { bg: 'Част IV. Изчисляване на данъка', en: 'Part IV. Tax computation' }
+    rows:
+      - { code: main.IV.total_base, label: { bg: 'Общ годишен доход за облагане', en: 'Total annual base' }, from: totalBase }
+      - { code: main.IV.relief.employer_applied, label: { bg: 'Облекчение, приложено от работодателя', en: 'Relief applied by the employer' }, from: 'reliefs[key=employer_applied].allowed' }
+      - { code: main.IV.relief.working_capacity, label: { bg: 'Облекчение за намалена работоспособност', en: 'Relief for reduced working capacity' }, from: 'reliefs[key=working_capacity].allowed' }
+      - { code: main.IV.relief.voluntary_pension, label: { bg: 'Доброволни осигурителни вноски (пенсионен фонд)', en: 'Voluntary pension contributions' }, from: 'reliefs[key=voluntary_pension].allowed' }
+      - { code: main.IV.relief.voluntary_insurance, label: { bg: 'Доброволно здравно и допълнително осигуряване', en: 'Voluntary health and additional insurance' }, from: 'reliefs[key=voluntary_insurance].allowed' }
+      - { code: main.IV.relief.pension_service, label: { bg: 'Облекчение за изкупен осигурителен стаж', en: 'Relief for bought-back pension service' }, from: 'reliefs[key=pension_service].allowed' }
+      - { code: main.IV.relief.donations, label: { bg: 'Облекчение за дарения', en: 'Relief for donations' }, from: 'reliefs[key=donations].allowed' }
+      - { code: main.IV.relief.mortgage_interest, label: { bg: 'Облекчение за лихви по ипотечен кредит (млади семейства)', en: 'Relief for mortgage interest (young families)' }, from: 'reliefs[key=mortgage_interest].allowed' }
+      - { code: main.IV.relief.children, label: { bg: 'Облекчение за деца', en: 'Relief for children' }, from: 'reliefs[key=children].allowed' }
+      - { code: main.IV.relief.children_disabled, label: { bg: 'Облекчение за деца с увреждания', en: 'Relief for children with disabilities' }, from: 'reliefs[key=children_disabled].allowed' }
+      - { code: main.IV.relief.home_repair, label: { bg: 'Облекчение за ремонт на жилище', en: 'Relief for home repair' }, from: 'reliefs[key=home_repair].allowed' }
+      - { code: main.IV.taxable_base, label: { bg: 'Годишна данъчна основа', en: 'Annual taxable base' }, from: taxableBase }
+      - { code: main.IV.tax_due, label: { bg: 'Годишен данък', en: 'Annual tax' }, from: tax.due }
+      - { code: main.IV.credits, label: { bg: 'Данъчен кредит', en: 'Tax credits' }, from: tax.credits }
+      - { code: main.IV.tax_withheld, label: { bg: 'Удържан данък', en: 'Tax withheld' }, from: tax.withheld }
+      - { code: main.IV.advance_paid, label: { bg: 'Внесен авансов данък', en: 'Advance tax paid' }, from: tax.advancePaid }
+      - { code: main.IV.to_pay, label: { bg: 'Данък за довнасяне', en: 'Tax to pay' }, from: tax.result, sign: to_pay }
+      - { code: main.IV.to_refund, label: { bg: 'Данък за възстановяване', en: 'Tax to refund' }, from: tax.result, sign: to_refund }
+  - id: V
+    title: { bg: 'Част V. Данни за възстановяване на данъка', en: 'Part V. Refund details' }
+  - id: VI
+    title: { bg: 'Част VI. Отстъпка за ранно подаване', en: 'Part VI. Early-filing discount' }
+    rows:
+      - { code: main.VI.discount, label: { bg: 'Размер на отстъпката', en: 'Discount amount' }, from: tax.discount.amount }
+
+appendices:
+  - id: '1'
+    title: { bg: 'Приложение 1. Доходи от трудови правоотношения', en: 'Appendix 1. Employment income' }
+    rows:
+      - { code: 'app1.employer[].taxable_income', label: { bg: 'Облагаем доход от работодател', en: 'Taxable income from an employer' }, repeat: 'incomes[category=EMPLOYMENT]', from: taxable }
+      - { code: 'app1.employer[].contributions', label: { bg: 'Удържани осигурителни вноски', en: 'Contributions withheld' }, repeat: 'incomes[category=EMPLOYMENT]', from: contributions }
+      - { code: 'app1.employer[].tax_withheld', label: { bg: 'Удържан данък', en: 'Tax withheld' }, repeat: 'incomes[category=EMPLOYMENT]', from: taxWithheld }
+      - { code: app1.total.taxable_income, label: { bg: 'Общо облагаем доход', en: 'Total taxable income' }, from: 'incomes[category=EMPLOYMENT].taxable', total: true }
+      - { code: app1.total.tax_withheld, label: { bg: 'Общо удържан данък', en: 'Total tax withheld' }, from: 'incomes[category=EMPLOYMENT].taxWithheld', total: true }
+
+  - id: '3'
+    title: { bg: 'Приложение 3. Други доходи от стопанска дейност', en: 'Appendix 3. Other business income' }
+    rows:
+      - { code: 'app3.income[].gross', label: { bg: 'Брутен размер на дохода', en: 'Gross income' }, repeat: 'incomes[category=FREELANCE]', from: gross }
+      - { code: 'app3.income[].statutory_expenses', label: { bg: 'Нормативно признати разходи', en: 'Statutory expenses' }, repeat: 'incomes[category=FREELANCE]', from: statutoryExpenses }
+      - { code: 'app3.income[].contributions', label: { bg: 'Осигурителни вноски', en: 'Contributions' }, repeat: 'incomes[category=FREELANCE]', from: contributions }
+      - { code: 'app3.income[].taxable', label: { bg: 'Облагаем доход', en: 'Taxable income' }, repeat: 'incomes[category=FREELANCE]', from: taxable }
+      - { code: 'app3.income[].tax_withheld', label: { bg: 'Удържан данък', en: 'Tax withheld' }, repeat: 'incomes[category=FREELANCE]', from: taxWithheld }
+      - { code: 'app3.income[].advance_paid', label: { bg: 'Внесен авансов данък', en: 'Advance tax paid' }, repeat: 'incomes[category=FREELANCE]', from: advancePaid }
+      - { code: app3.total.taxable, label: { bg: 'Общо облагаем доход', en: 'Total taxable income' }, from: 'incomes[category=FREELANCE].taxable', total: true }
+      - { code: app3.total.tax_withheld, label: { bg: 'Общо удържан данък', en: 'Total tax withheld' }, from: 'incomes[category=FREELANCE].taxWithheld', total: true }
+      - { code: app3.total.advance_paid, label: { bg: 'Общо внесен авансов данък', en: 'Total advance tax paid' }, from: 'incomes[category=FREELANCE].advancePaid', total: true }
+
+  - id: '4'
+    title: { bg: 'Приложение 4. Доходи от наем и други права или имущество', en: 'Appendix 4. Rent and paid use of rights or property' }
+    rows:
+      - { code: 'app4.income[].gross', label: { bg: 'Брутен размер на дохода от наем', en: 'Gross rent' }, repeat: 'incomes[category=RENT]', from: gross }
+      - { code: 'app4.income[].statutory_expenses', label: { bg: 'Нормативно признати разходи', en: 'Statutory expenses' }, repeat: 'incomes[category=RENT]', from: statutoryExpenses }
+      - { code: 'app4.income[].taxable', label: { bg: 'Облагаем доход', en: 'Taxable income' }, repeat: 'incomes[category=RENT]', from: taxable }
+      - { code: 'app4.income[].tax_withheld', label: { bg: 'Удържан данък', en: 'Tax withheld' }, repeat: 'incomes[category=RENT]', from: taxWithheld }
+      - { code: 'app4.income[].advance_paid', label: { bg: 'Внесен авансов данък', en: 'Advance tax paid' }, repeat: 'incomes[category=RENT]', from: advancePaid }
+      - { code: app4.total.taxable, label: { bg: 'Общо облагаем доход', en: 'Total taxable income' }, from: 'incomes[category=RENT].taxable', total: true }
+      - { code: app4.total.tax_withheld, label: { bg: 'Общо удържан данък', en: 'Total tax withheld' }, from: 'incomes[category=RENT].taxWithheld', total: true }
+      - { code: app4.total.advance_paid, label: { bg: 'Общо внесен авансов данък', en: 'Total advance tax paid' }, from: 'incomes[category=RENT].advancePaid', total: true }
+
+  # no rows until the sales item (H18) adds a transfer income to the computation
+  - id: '5'
+    title: { bg: 'Приложение 5. Доходи от прехвърляне на права или имущество', en: 'Appendix 5. Transfer of rights or property' }
+
+  # no rows until other sources (чл. 35) are computed
+  - id: '6'
+    title: { bg: 'Приложение 6. Доходи от други източници', en: 'Appendix 6. Other sources' }
+
+  # the skill marks the number 10 [verify]: provisional, goes to verify when used
+  - id: '10'
+    provisional: true
+    title: { bg: 'Приложение 10. Данъчни облекчения', en: 'Appendix 10. Tax reliefs' }
+    rows:
+      - { code: app10.working_capacity.allowed, label: { bg: 'Намалена работоспособност: признато', en: 'Reduced working capacity: allowed' }, from: 'reliefs[key=working_capacity].allowed' }
+      - { code: app10.voluntary_pension.claimed, label: { bg: 'Доброволни пенсионни вноски: заявено', en: 'Voluntary pension: claimed' }, from: 'reliefs[key=voluntary_pension].claimed' }
+      - { code: app10.voluntary_pension.allowed, label: { bg: 'Доброволни пенсионни вноски: признато', en: 'Voluntary pension: allowed' }, from: 'reliefs[key=voluntary_pension].allowed' }
+      - { code: app10.voluntary_insurance.claimed, label: { bg: 'Доброволно осигуряване: заявено', en: 'Voluntary insurance: claimed' }, from: 'reliefs[key=voluntary_insurance].claimed' }
+      - { code: app10.voluntary_insurance.allowed, label: { bg: 'Доброволно осигуряване: признато', en: 'Voluntary insurance: allowed' }, from: 'reliefs[key=voluntary_insurance].allowed' }
+      - { code: app10.pension_service.claimed, label: { bg: 'Изкупен осигурителен стаж: заявено', en: 'Bought-back pension service: claimed' }, from: 'reliefs[key=pension_service].claimed' }
+      - { code: app10.pension_service.allowed, label: { bg: 'Изкупен осигурителен стаж: признато', en: 'Bought-back pension service: allowed' }, from: 'reliefs[key=pension_service].allowed' }
+      - { code: app10.donations.claimed, label: { bg: 'Дарения: заявено', en: 'Donations: claimed' }, from: 'reliefs[key=donations].claimed' }
+      - { code: app10.donations.allowed, label: { bg: 'Дарения: признато', en: 'Donations: allowed' }, from: 'reliefs[key=donations].allowed' }
+      - { code: app10.mortgage_interest.claimed, label: { bg: 'Лихви по ипотечен кредит: заявено', en: 'Mortgage interest: claimed' }, from: 'reliefs[key=mortgage_interest].claimed' }
+      - { code: app10.mortgage_interest.allowed, label: { bg: 'Лихви по ипотечен кредит: признато', en: 'Mortgage interest: allowed' }, from: 'reliefs[key=mortgage_interest].allowed' }
+      - { code: app10.children.allowed, label: { bg: 'Деца: признато', en: 'Children: allowed' }, from: 'reliefs[key=children].allowed' }
+      - { code: app10.children_disabled.allowed, label: { bg: 'Деца с увреждания: признато', en: 'Children with disabilities: allowed' }, from: 'reliefs[key=children_disabled].allowed' }
+      - { code: app10.home_repair.claimed, label: { bg: 'Ремонт на жилище: заявено', en: 'Home repair: claimed' }, from: 'reliefs[key=home_repair].claimed' }
+      - { code: app10.home_repair.allowed, label: { bg: 'Ремонт на жилище: признато', en: 'Home repair: allowed' }, from: 'reliefs[key=home_repair].allowed' }

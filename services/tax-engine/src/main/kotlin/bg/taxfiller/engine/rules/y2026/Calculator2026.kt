@@ -1,25 +1,32 @@
 package bg.taxfiller.engine.rules.y2026
 
 import bg.taxfiller.engine.RulePack
+import bg.taxfiller.engine.form.FormBuilder
+import bg.taxfiller.engine.form.FormModel
 import bg.taxfiller.engine.model.CaseInput
 import bg.taxfiller.engine.model.Computation
+import bg.taxfiller.engine.model.EstimateInput
 import bg.taxfiller.engine.model.Income
 import bg.taxfiller.engine.model.Step
+import bg.taxfiller.engine.model.TaxResult
 import bg.taxfiller.engine.rules.Calculation
 import bg.taxfiller.engine.rules.Money
 import bg.taxfiller.engine.rules.ParameterReader
 import bg.taxfiller.engine.rules.ParameterSet
 import bg.taxfiller.engine.rules.TaxYearCalculator
+import java.math.BigDecimal
 
 /**
  * The computation of tax year 2026, in the order of contracts/computation/README.md: incomes,
  * total base, reliefs, tax due, credits, result, discount. Every number comes from `parameters.yaml`.
- * Not built yet: self-insured equalisation (H16), sales (H18), form rows (H21), income from abroad.
+ * The form rows come from the year's form model ([FormBuilder]). Not built yet: self-insured equalisation
+ * (H16), sales (H18), income from abroad.
  */
 class Calculator2026(
     private val parameters: ParameterSet,
     private val pack: RulePack,
     private val reliefRules: List<ReliefRule> = ReliefRules2026.all(),
+    private val form: FormModel = FormModel.load(pack.taxYear),
 ) : TaxYearCalculator {
     override val taxYear = pack.taxYear
 
@@ -46,24 +53,44 @@ class Calculator2026(
             )
         val reliefs = ReliefApplier2026(run, reliefRules).apply(totalBase, built)
         val tax = TaxStep2026(run).compute(built.incomes, reliefs.taxableBase)
+        val base = baseComputation(run, built, totalBase, reliefs, tax)
+        val formResult = FormBuilder(form).build(base)
         val computation =
-            Computation(
-                taxYear = taxYear,
-                currency = parameters.currency,
-                packVersion = pack.version,
-                incomes = built.incomes,
-                totalBase = totalBase,
-                reliefs = reliefs.reliefs,
-                taxableBase = reliefs.taxableBase,
-                tax = tax,
-                equalisation = null,
-                formRows = emptyList(),
-                steps = run.steps.toList(),
-                issues = run.issues.toList(),
-                verify = run.params.provisionalUsed(),
+            base.copy(
+                formRows = formResult.rows,
+                appendices = formResult.appendices,
+                verify = (base.verify + formResult.verify).sorted(),
             )
         return Calculation(computation, run.missing.toList())
     }
+
+    /** The computation before the form is filled from it. */
+    private fun baseComputation(
+        run: Run2026,
+        built: IncomeResult,
+        totalBase: BigDecimal,
+        reliefs: ReliefResult,
+        tax: TaxResult,
+    ) = Computation(
+        taxYear = taxYear,
+        currency = parameters.currency,
+        packVersion = pack.version,
+        incomes = built.incomes,
+        totalBase = totalBase,
+        reliefs = reliefs.reliefs,
+        taxableBase = reliefs.taxableBase,
+        tax = tax,
+        equalisation = null,
+        formRows = emptyList(),
+        appendices = emptyList(),
+        steps = run.steps.toList(),
+        issues = run.issues.toList(),
+        verify = run.params.provisionalUsed(),
+    )
+
+    override fun estimateCase(input: EstimateInput): CaseInput = EstimateCase2026.build(input)
+
+    override fun parameterReader(): ParameterReader = ParameterReader(parameters)
 
     private fun incomeStep(income: Income) =
         Step(

@@ -7,14 +7,17 @@ info:
     identifier: LicenseRef-Proprietary
   description: |
     Rule packs as a service: the interview (what to ask next, whether an answer is valid, which
-    outcome screen applies) and the documents a return needs. Written from
+    outcome screen applies), the documents a return needs, and the computation (compute, validate,
+    missing, form rows) with the anonymous quick estimate. Written from
     `services/tax-engine/src/main/kotlin/bg/taxfiller/engine` (`InterviewController`,
-    `DocumentsController`, `Interview`, `Questions`, `Documents`).
+    `DocumentsController`, `ComputationController`, `EstimateController`, `Interview`, `Questions`,
+    `Documents`, `model/ComputationModels.kt`, `form/`). The design is in `contracts/computation/README.md`.
 
     **Stateless.** Every call carries the answers it needs; nothing is stored. A valid access token
     is required (RS256, audience `taxfiller-api`) but no call reads or writes anyone's data, so there
     is no ownership check and no scope. Callers: filing-service (with the user's own token). The
-    BFF and the client never call this service directly.
+    BFF and the client never call this service directly, except `POST /v1/estimate`, which is the one
+    **public** call (no token; the BFF rate-limits it for anonymous visitors).
 
     The year in the path selects the rule pack (latest pack of that year). A year without a pack gives
     404 `tax_year_not_supported`. Tax-year-dependent logic lives only in the packs.
@@ -32,6 +35,10 @@ tags:
     description: Questions, validation and outcomes
   - name: documents
     description: Required documents and their fields
+  - name: computation
+    description: Compute, validate and list what is missing for a case; form rows (H13 to H24)
+  - name: estimate
+    description: The anonymous quick estimate (public)
 security:
   - bearer: []
 paths:
@@ -147,6 +154,120 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /v1/{year}/compute:
+    post:
+      tags: [computation]
+      operationId: compute
+      summary: The annual result of a case, with form rows and the explanation
+      description: |
+        A pure function of the case and the year's rule pack. Only the answers that still apply are used.
+        Money is a string with 2 decimals; the currency follows the year (EUR from 2026). `formRows` are filled
+        from the year's `form.yaml` (code, label, rounded value, provenance `refs`); `appendices` is form
+        Part III. `verify` lists every provisional parameter and form appendix the result used.
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseInput' }
+      responses:
+        '200':
+          description: The computation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Computation' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/validate:
+    post:
+      tags: [computation]
+      operationId: validateCase
+      summary: Only the issues of a case (cheap, used on every answer)
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseInput' }
+      responses:
+        '200':
+          description: The issues
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [currency, issues]
+                properties:
+                  currency: { type: string }
+                  issues:
+                    type: array
+                    items: { $ref: '#/components/schemas/Issue' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/{year}/missing:
+    post:
+      tags: [computation]
+      operationId: missing
+      summary: What is still needed to complete the case
+      description: Unanswered questions, documents with too few items, and details the questionnaire does not collect.
+      parameters: [{ $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseInput' }
+      responses:
+        '200':
+          description: The gaps, questions first in questionnaire order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [currency, missing]
+                properties:
+                  currency: { type: string }
+                  missing:
+                    type: array
+                    items: { $ref: '#/components/schemas/Missing' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/estimate:
+    post:
+      tags: [estimate]
+      operationId: estimate
+      summary: Anonymous quick estimate from a few numbers
+      description: |
+        **Public: no token.** The path is listed in `taxfiller.security.public-paths`; every other computation
+        path still needs a token, and a bad token here is still 401. No case, nothing stored, nothing logged; an
+        error names the field, never the amount. The year's calculator runs on a synthetic case built from the
+        numbers; `low` and `high` are `result` minus and plus `estimate.band_percent` (provisional) of the tax due,
+        so the UI says "about". `verify` always contains `estimate.band_percent`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EstimateInput' }
+      responses:
+        '200':
+          description: The estimate
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EstimateResponse' }
+        '400':
+          description: "`tax_year_required`, `invalid_amount` (detail = field name) or `malformed_request`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`year_not_supported`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /actuator/health/liveness:
     get:
       operationId: healthLive
@@ -185,7 +306,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          description: Stable. Seen here unauthenticated, invalid_token, tax_year_not_supported, document_type_unknown, malformed_request, internal_error.
+          description: Stable. Seen here unauthenticated, invalid_token, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, internal_error.
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -193,6 +314,192 @@ components:
           items:
             type: object
             properties: { field: { type: string }, code: { type: string } }
+    Money:
+      type: string
+      pattern: '^-?[0-9]+\.[0-9]{2}$'
+      description: A decimal amount with 2 places as a string, rounded half-up. Never a JSON number.
+      examples: ['1234.50', '-306.77']
+    CaseItem:
+      type: object
+      required: [id, docType]
+      properties:
+        id: { type: string }
+        docType: { type: string }
+        source: { type: string, description: SCANNED or TYPED }
+        fields:
+          type: object
+          description: Field values of the confirmed document item; never logged
+          additionalProperties: { type: [string, 'null'] }
+    CaseInput:
+      type: object
+      properties:
+        packVersion: { type: [string, 'null'] }
+        answers:
+          type: object
+          description: Answers by question key; only those that still apply are used
+          additionalProperties: true
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CaseItem' }
+        details:
+          type: object
+          description: Values the questionnaire does not collect (children.count, relief.*, advance.freelance), as strings
+          additionalProperties: { type: [string, 'null'] }
+    Income:
+      type: object
+      required: [id, category, appendix, refs, gross, statutoryExpenses, contributions, taxable, taxWithheld, advancePaid]
+      properties:
+        id: { type: string, examples: [inc-1] }
+        category: { type: string, enum: [EMPLOYMENT, FREELANCE, RENT] }
+        appendix: { type: string }
+        refs:
+          type: array
+          description: "Provenance: `answer:<key>`, `item:<id>`, `detail:<key>`"
+          items: { type: string }
+        gross: { $ref: '#/components/schemas/Money' }
+        statutoryExpenses: { $ref: '#/components/schemas/Money' }
+        contributions: { $ref: '#/components/schemas/Money' }
+        taxable: { $ref: '#/components/schemas/Money' }
+        taxWithheld: { $ref: '#/components/schemas/Money' }
+        advancePaid: { $ref: '#/components/schemas/Money' }
+    Relief:
+      type: object
+      required: [key, article, claimed, allowed, alreadyApplied, refs]
+      properties:
+        key: { type: string, examples: [children] }
+        article: { type: string }
+        claimed: { $ref: '#/components/schemas/Money' }
+        allowed: { $ref: '#/components/schemas/Money' }
+        alreadyApplied: { $ref: '#/components/schemas/Money' }
+        refs:
+          type: array
+          items: { type: string }
+    TaxResult:
+      type: object
+      required: [rate, due, withheld, advancePaid, credits, result, discount]
+      properties:
+        rate: { type: string, description: Percent as text, examples: ['10'] }
+        due: { $ref: '#/components/schemas/Money' }
+        withheld: { $ref: '#/components/schemas/Money' }
+        advancePaid: { $ref: '#/components/schemas/Money' }
+        credits: { $ref: '#/components/schemas/Money' }
+        result: { $ref: '#/components/schemas/Money' }
+        discount:
+          type: object
+          required: [eligible, amount]
+          properties:
+            eligible: { type: boolean }
+            amount: { $ref: '#/components/schemas/Money' }
+    FormRow:
+      type: object
+      required: [code, label, value, refs]
+      properties:
+        code:
+          type: string
+          description: Stable code from the year's form.yaml, such as `main.IV.tax_due` or `app1.employer[2].taxable_income`; never an official row number
+        label: { $ref: '#/components/schemas/Text' }
+        value: { $ref: '#/components/schemas/Money' }
+        refs:
+          type: array
+          description: Provenance of the source the row was read from (empty for a relief that was not claimed)
+          items: { type: string }
+    Step:
+      type: object
+      required: [id, label, value, inputs, refs]
+      properties:
+        id: { type: string }
+        label: { $ref: '#/components/schemas/Text' }
+        value: { $ref: '#/components/schemas/Money' }
+        article: { type: [string, 'null'] }
+        inputs:
+          type: array
+          items: { type: string }
+        refs:
+          type: array
+          items: { type: string }
+    Issue:
+      type: object
+      required: [severity, code, refs, text]
+      properties:
+        severity: { type: string, enum: [ERROR, WARNING] }
+        code: { type: string }
+        refs:
+          type: array
+          items: { type: string }
+        text: { $ref: '#/components/schemas/Text' }
+    Missing:
+      type: object
+      required: [kind, key, reason, refs]
+      properties:
+        kind: { type: string, enum: [QUESTION, DOCUMENT, DETAIL] }
+        key: { type: string }
+        reason: { $ref: '#/components/schemas/Text' }
+        refs:
+          type: array
+          items: { type: string }
+    Computation:
+      type: object
+      required: [taxYear, currency, packVersion, incomes, totalBase, reliefs, taxableBase, tax, formRows, appendices, steps, issues, verify]
+      properties:
+        taxYear: { type: integer }
+        currency: { type: string, enum: [BGN, EUR], description: Follows the tax year (EUR from 2026) }
+        packVersion: { type: string }
+        incomes:
+          type: array
+          items: { $ref: '#/components/schemas/Income' }
+        totalBase: { $ref: '#/components/schemas/Money' }
+        reliefs:
+          type: array
+          items: { $ref: '#/components/schemas/Relief' }
+        taxableBase: { $ref: '#/components/schemas/Money' }
+        tax: { $ref: '#/components/schemas/TaxResult' }
+        equalisation:
+          type: ['object', 'null']
+          description: Self-insured equalisation; null until it is built
+        formRows:
+          type: array
+          description: Rows of form 2001 and its appendices filled from the year's form.yaml (H21), in model order
+          items: { $ref: '#/components/schemas/FormRow' }
+        appendices:
+          type: array
+          description: Form Part III, the ids of the appendices with at least one non-zero row, such as ["1","4"]
+          items: { type: string }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/Step' }
+        issues:
+          type: array
+          items: { $ref: '#/components/schemas/Issue' }
+        verify:
+          type: array
+          description: Every provisional parameter (and `form.appendix.<id>`) the result used
+          items: { type: string }
+    EstimateInput:
+      type: object
+      required: [taxYear]
+      description: Every number is optional. Money is a string with at most 2 decimals.
+      properties:
+        taxYear: { type: integer }
+        employmentTaxable: { type: string, examples: ['18000.00'] }
+        employmentTaxWithheld: { type: string }
+        freelanceGross: { type: string }
+        rentGross: { type: string }
+        rentTaxPaid: { type: string }
+        children: { type: integer, minimum: 0, maximum: 20 }
+        otherReliefs:
+          type: string
+          description: Counted as a voluntary pension contribution, with its cap of 10% of the base
+    EstimateResponse:
+      type: object
+      required: [currency, result, low, high, verify]
+      properties:
+        currency: { type: string }
+        result: { $ref: '#/components/schemas/Money' }
+        low: { $ref: '#/components/schemas/Money' }
+        high: { $ref: '#/components/schemas/Money' }
+        verify:
+          type: array
+          items: { type: string }
     Text:
       type: object
       required: [bg, en]

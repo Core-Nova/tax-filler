@@ -1,5 +1,6 @@
 package bg.taxfiller.engine
 
+import bg.taxfiller.engine.form.FormModel
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
 import jakarta.annotation.PostConstruct
@@ -27,6 +28,7 @@ class RulePacks {
     private val cache = ConcurrentHashMap<Int, Interview>()
     private val packs = ConcurrentHashMap<Int, RulePack>()
     private val documentRules = ConcurrentHashMap<Int, DocumentRules>()
+    private val forms = ConcurrentHashMap<Int, FormModel>()
 
     fun pack(year: Int): RulePack =
         packs.computeIfAbsent(year) {
@@ -36,6 +38,9 @@ class RulePacks {
                 throw NotFoundException("tax_year_not_supported")
             }
         }
+
+    /** The form model of a year; a missing or wrong `form.yaml` fails with the reason (checked at start). */
+    fun form(year: Int): FormModel = forms.computeIfAbsent(year) { FormModel.load(year) }
 
     fun interview(year: Int): Interview = cache.computeIfAbsent(year) { Interview(pack(year)) }
 
@@ -64,6 +69,7 @@ class RulePacks {
             }.forEach {
                 interview(it)
                 documents(it)
+                form(it)
                 PackVersions.validate(PackVersions.loadHistory(it) + pack(it))
             }
     }

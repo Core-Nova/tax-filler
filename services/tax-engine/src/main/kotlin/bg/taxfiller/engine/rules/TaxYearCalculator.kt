@@ -2,6 +2,7 @@ package bg.taxfiller.engine.rules
 
 import bg.taxfiller.engine.model.CaseInput
 import bg.taxfiller.engine.model.Computation
+import bg.taxfiller.engine.model.EstimateInput
 import bg.taxfiller.engine.model.Missing
 import bg.taxfiller.web.NotFoundException
 
@@ -19,6 +20,12 @@ interface TaxYearCalculator {
     val taxYear: Int
 
     fun calculate(input: CaseInput): Calculation
+
+    /** The synthetic case of an anonymous quick estimate: the year's own questions answered from the few numbers given. */
+    fun estimateCase(input: EstimateInput): CaseInput
+
+    /** A fresh reader of the year's parameters, for numbers a service needs (the estimate band). */
+    fun parameterReader(): ParameterReader
 }
 
 /** Finds the calculator of a tax year; a year without one is a clean 404. */
