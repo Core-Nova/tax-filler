@@ -11,3 +11,6 @@ secretGenerator:
   - name: data-credentials
     namespace: taxfiller
     envs: [secrets.env]
+  - name: app-credentials
+    namespace: taxfiller
+    envs: [app-secrets.env]

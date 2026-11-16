@@ -1,0 +1,78 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kong
+  namespace: taxfiller
+  labels: { app: kong }
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: kong }
+  template:
+    metadata:
+      labels: { app: kong }
+    spec:
+      enableServiceLinks: false # a Service named kong would inject KONG_PORT, which Kong reads as config
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # kong
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: kong
+          image: kong:3.8.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: proxy, containerPort: 8000 }
+            - { name: status, containerPort: 8100 }
+          env:
+            - { name: KONG_DATABASE, value: 'off' }
+            - { name: KONG_DECLARATIVE_CONFIG, value: /kong/declarative/kong.yml }
+            - { name: KONG_PREFIX, value: /tmp/kong }
+            - { name: KONG_PROXY_LISTEN, value: '0.0.0.0:8000' }
+            - { name: KONG_ADMIN_LISTEN, value: 'off' }
+            - { name: KONG_STATUS_LISTEN, value: '0.0.0.0:8100' }
+            # trust forwarded client addresses only from inside the cluster (k3s pod network),
+            # i.e. from ingress-nginx; anything else could forge X-Forwarded-For to dodge rate limits
+            - { name: KONG_TRUSTED_IPS, value: '10.42.0.0/16' }
+            - { name: KONG_REAL_IP_HEADER, value: X-Forwarded-For }
+            - { name: KONG_REAL_IP_RECURSIVE, value: 'on' }
+            - { name: KONG_PROXY_ACCESS_LOG, value: /dev/stdout }
+            - { name: KONG_PROXY_ERROR_LOG, value: /dev/stderr }
+            - { name: KONG_LOG_LEVEL, value: notice }
+            - { name: KONG_VAULTS, value: env }
+            - { name: KONG_NGINX_WORKER_PROCESSES, value: '2' } # default auto = one per VM CPU
+            - name: REDIS_PASSWORD # read by the config's vault reference
+              valueFrom: { secretKeyRef: { name: data-credentials, key: REDIS_PASSWORD } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /status/ready, port: status }
+            periodSeconds: 3
+            timeoutSeconds: 5
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: { path: /status/ready, port: status }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /status, port: status }
+            periodSeconds: 20
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: declarative, mountPath: /kong/declarative, readOnly: true }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+        - name: declarative
+          configMap: { name: kong-declarative-config }

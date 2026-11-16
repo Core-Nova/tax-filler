@@ -9,11 +9,11 @@ resources:
   - data/seaweedfs.yaml
   - data/mailpit.yaml
   - data/networkpolicy.yaml
-  # Application manifests (written by another task), see apps/README.md:
-  # - apps/identity-service
-  # - apps/tax-engine
-  # - apps/filing-service
-  # - apps/bff
-  # - apps/client
-  # - apps/kong
-  # - apps/ingress
+  - apps/identity-service
+  - apps/tax-engine
+  - apps/filing-service
+  - apps/bff
+  - apps/client
+  - apps/kong
+  - apps/ingress
+  - apps/policies

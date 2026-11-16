@@ -1,0 +1,103 @@
+# namespace taxfiller: deny all ingress, then allow each hop of the request path (egress stays open).
+# Kubelet health probes come from the node and are not affected.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: taxfiller
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-nginx-to-client
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: client }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-nginx-to-kong
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: kong }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+      ports:
+        - { protocol: TCP, port: 8000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-kong-to-bff
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: bff }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: kong } }
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-identity
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: identity-service }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: kong } }
+        - podSelector: { matchLabels: { app: bff } }
+        - podSelector: { matchLabels: { app: tax-engine } }
+        - podSelector: { matchLabels: { app: filing-service } }
+      ports:
+        - { protocol: TCP, port: 8081 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-bff-to-filing
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: filing-service }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: bff } }
+      ports:
+        - { protocol: TCP, port: 8084 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-filing-to-tax-engine
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: tax-engine }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: filing-service } }
+      ports:
+        - { protocol: TCP, port: 8083 }

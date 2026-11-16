@@ -1,0 +1,59 @@
+# https://taxfiller.localhost: TLS ends here (secret taxfiller-tls, issued by cert-manager).
+# "/" is the web app; the API and the identity endpoints go through Kong.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: taxfiller
+  namespace: taxfiller
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffer-size: 16k
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [taxfiller.localhost]
+      secretName: taxfiller-tls
+  rules:
+    - host: taxfiller.localhost
+      http:
+        paths:
+          - {
+              path: /api,
+              pathType: Prefix,
+              backend: { service: { name: kong, port: { number: 8000 } } },
+            }
+          - {
+              path: /oauth2,
+              pathType: Prefix,
+              backend: { service: { name: kong, port: { number: 8000 } } },
+            }
+          - {
+              path: /login,
+              pathType: Prefix,
+              backend: { service: { name: kong, port: { number: 8000 } } },
+            }
+          - {
+              path: /logout,
+              pathType: Prefix,
+              backend: { service: { name: kong, port: { number: 8000 } } },
+            }
+          - {
+              path: /.well-known,
+              pathType: Prefix,
+              backend: { service: { name: kong, port: { number: 8000 } } },
+            }
+          - {
+              path: /userinfo,
+              pathType: Prefix,
+              backend: { service: { name: kong, port: { number: 8000 } } },
+            }
+          - {
+              path: /connect,
+              pathType: Prefix,
+              backend: { service: { name: kong, port: { number: 8000 } } },
+            }
+          - {
+              path: /,
+              pathType: Prefix,
+              backend: { service: { name: client, port: { number: 8080 } } },
+            }

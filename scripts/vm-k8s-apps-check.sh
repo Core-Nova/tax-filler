@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Verifies the applications in the k3s cluster. Exit code 0 = all checks passed.
+# Run from Windows:
+#   wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-apps-check.sh | bash"
+# The rate-limit check uses up the login quota of this client IP for about a minute; it runs last.
+export KUBECONFIG="$HOME/.kube/config"
+REPO=/mnt/c/Users/fiher/coding/tax-filler
+CA="$REPO/deploy/k8s/local-ca.crt"
+FAIL=0
+ok() { echo "PASS  $*"; }
+bad() { echo "FAIL  $*"; FAIL=1; }
+BASE=https://taxfiller.localhost
+c() { curl -sS -m 15 --cacert "$CA" --resolve taxfiller.localhost:443:127.0.0.1 "$@"; }
+
+echo "== pods"
+kubectl -n taxfiller get pods
+NOT_READY="$(kubectl -n taxfiller get pods --no-headers | awk '{split($2,a,"/"); if (a[1]!=a[2] || $3!="Running") print $1}')"
+for a in identity-service tax-engine filing-service bff client kong; do
+  kubectl -n taxfiller get pods -l app=$a --no-headers | grep -q Running || NOT_READY="$NOT_READY $a(missing)"
+done
+[ -z "$NOT_READY" ] && ok "all app pods Ready" || bad "not ready: $NOT_READY"
+
+echo "== through ingress (+ Kong)"
+OUT="$(c -o /tmp/index.html -w '%{http_code} %{content_type}' $BASE/)"
+echo "$OUT" | grep -q '^200 text/html' && grep -qi '<html' /tmp/index.html && ok "/ serves the web app ($OUT)" || bad "/ -> $OUT"
+OUT="$(c -w ' %{http_code}' $BASE/api/v1/health)"
+echo "$OUT" | grep -q '"UP".* 200$' && ok "/api/v1/health via ingress+Kong: $OUT" || bad "/api/v1/health: $OUT"
+ISS="$(c $BASE/.well-known/openid-configuration | grep -o '"issuer":"[^"]*"')"
+[ "$ISS" = '"issuer":"https://taxfiller.localhost"' ] && ok "discovery $ISS" || bad "discovery issuer: '$ISS'"
+JW="$(c -o /dev/null -w '%{http_code}' $BASE/oauth2/jwks)"
+[ "$JW" = 200 ] && ok "/oauth2/jwks 200" || bad "/oauth2/jwks $JW"
+H="$(c -D - -o /dev/null -H 'X-Request-Id: check-12345' $BASE/api/v1/health | tr -d '\r' | grep -i '^x-request-id')"
+echo "$H" | grep -q 'check-12345' && ok "X-Request-Id echoed ($H)" || bad "X-Request-Id: '$H'"
+H="$(c -D - -o /dev/null $BASE/api/v1/health | tr -d '\r' | grep -i '^x-request-id')"
+[ -n "$H" ] && ok "X-Request-Id generated ($H)" || bad "X-Request-Id not generated"
+R="$(c -D - -o /dev/null "$BASE/oauth2/authorize?response_type=code&client_id=taxfiller-bff&scope=openid&code_challenge=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG&code_challenge_method=S256&redirect_uri=$BASE/api/v1/auth/callback&state=x" | tr -d '\r' | grep -i '^location')"
+echo "$R" | grep -q 'https://taxfiller.localhost/login' && ok "identity builds https URLs ($R)" || bad "authorize redirect: '$R'"
+
+echo "== network policy"
+probe() { # namespace, host, port, [pod labels]
+  kubectl -n "$1" run "probe-$RANDOM" --rm -i --restart=Never --quiet --image=redis:7-alpine ${4:+--labels=$4} --command -- \
+    sh -c "nc -z -w 4 $2 $3 && echo OPEN || echo CLOSED" </dev/null 2>/dev/null | grep -Eo 'OPEN|CLOSED' | tail -1
+}
+r="$(probe default bff.taxfiller.svc 8080)"; [ "$r" = CLOSED ] && ok "default -> bff:8080 blocked" || bad "default -> bff:8080 got '$r'"
+r="$(probe default identity-service.taxfiller.svc 8081)"; [ "$r" = CLOSED ] && ok "default -> identity:8081 blocked" || bad "default -> identity:8081 got '$r'"
+r="$(probe taxfiller bff.taxfiller.svc 8080)"; [ "$r" = CLOSED ] && ok "unlabelled pod in taxfiller -> bff blocked" || bad "unlabelled -> bff got '$r'"
+r="$(probe taxfiller bff.taxfiller.svc 8080 app=client)"; [ "$r" = CLOSED ] && ok "client pod -> bff blocked" || bad "client -> bff got '$r'"
+r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller bff.taxfiller.svc 8080 app=kong)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "kong pod -> bff allowed" || bad "kong -> bff got '$r'"
+r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=bff)"; [ "$r" = CLOSED ] && ok "bff -> tax-engine blocked" || bad "bff -> tax-engine got '$r'"
+r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=filing-service)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "filing -> tax-engine allowed" || bad "filing -> tax-engine got '$r'"
+
+echo "== rate limit on /login (5 per minute per IP)"
+CODES=""; for i in 1 2 3 4 5 6 7 8; do CODES="$CODES $(c -o /dev/null -w '%{http_code}' $BASE/login)"; done
+echo "status codes:$CODES"
+echo "$CODES" | grep -q 429 && ok "/login answers 429 after the limit" || bad "no 429 on /login"
+c -D - -o /dev/null $BASE/login | tr -d '\r' | grep -iE '^(ratelimit|x-ratelimit-limit-minute)' | head -2
+
+[ "$FAIL" = 0 ] && echo "ALL APP CHECKS PASSED" || echo "SOME APP CHECKS FAILED"
+exit $FAIL

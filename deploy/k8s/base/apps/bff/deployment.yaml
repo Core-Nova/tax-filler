@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bff-config
+  namespace: taxfiller
+  labels: { app: bff }
+data:
+  PORT: '8080'
+  NODE_ENV: production
+  COOKIE_SECURE: 'true' # cookie __Host-tf_session
+  PUBLIC_URL: https://taxfiller.localhost
+  APP_URL: https://taxfiller.localhost
+  IDENTITY_ISSUER: https://taxfiller.localhost
+  IDENTITY_INTERNAL_URL: http://identity-service.taxfiller.svc:8081
+  FILING_URL: http://filing-service.taxfiller.svc:8084
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff
+  namespace: taxfiller
+  labels: { app: bff }
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: bff }
+  template:
+    metadata:
+      labels: { app: bff }
+    spec:
+      enableServiceLinks: false # a Service named kong would inject KONG_PORT, which Kong reads as config
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: bff
+          image: localhost:5000/taxfiller/bff:dev
+          imagePullPolicy: Always
+          ports:
+            - { name: http, containerPort: 8080 }
+          envFrom:
+            - configMapRef: { name: bff-config }
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: REDIS_PASSWORD } }
+            - name: REDIS_URL # $(REDIS_PASSWORD) is expanded by Kubernetes
+              value: redis://:$(REDIS_PASSWORD)@redis.taxfiller-data.svc:6379
+            - name: CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: app-credentials, key: BFF_CLIENT_SECRET } }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          startupProbe:
+            httpGet: { path: /api/v1/health, port: http }
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: { path: /api/v1/health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /api/v1/health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }

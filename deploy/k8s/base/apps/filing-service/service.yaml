@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: filing-service
+  namespace: taxfiller
+  labels: { app: filing-service }
+spec:
+  selector: { app: filing-service }
+  ports:
+    - { name: http, port: 8084, targetPort: http }
