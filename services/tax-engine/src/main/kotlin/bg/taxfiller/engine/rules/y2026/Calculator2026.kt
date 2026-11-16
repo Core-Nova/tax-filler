@@ -1,0 +1,77 @@
+package bg.taxfiller.engine.rules.y2026
+
+import bg.taxfiller.engine.RulePack
+import bg.taxfiller.engine.model.CaseInput
+import bg.taxfiller.engine.model.Computation
+import bg.taxfiller.engine.model.Income
+import bg.taxfiller.engine.model.Step
+import bg.taxfiller.engine.rules.Calculation
+import bg.taxfiller.engine.rules.Money
+import bg.taxfiller.engine.rules.ParameterReader
+import bg.taxfiller.engine.rules.ParameterSet
+import bg.taxfiller.engine.rules.TaxYearCalculator
+
+/**
+ * The computation of tax year 2026, in the order of contracts/computation/README.md: incomes,
+ * total base, reliefs, tax due, credits, result, discount. Every number comes from `parameters.yaml`.
+ * Not built yet: self-insured equalisation (H16), sales (H18), form rows (H21), income from abroad.
+ */
+class Calculator2026(
+    private val parameters: ParameterSet,
+    private val pack: RulePack,
+    private val reliefRules: List<ReliefRule> = ReliefRules2026.all(),
+) : TaxYearCalculator {
+    override val taxYear = pack.taxYear
+
+    init {
+        require(parameters.taxYear == pack.taxYear) { "parameters and questions are for different tax years" }
+        require(parameters.currency == pack.currency) { "parameters and questions differ in currency" }
+    }
+
+    override fun calculate(input: CaseInput): Calculation {
+        val run = Run2026(taxYear, input, ParameterReader(parameters))
+        ScopeChecks2026.check(run)
+        val built = IncomeBuilder2026(run).build()
+        built.incomes.forEach { run.steps += incomeStep(it) }
+        run.incomeRefs = built.incomes.map { "income:${it.id}" }.ifEmpty { listOf("answer:S1") }
+        val totalBase = Money.round(built.incomes.sumOf { it.taxable })
+        run.steps +=
+            Step(
+                "base.total",
+                Messages2026.step("base.total"),
+                totalBase,
+                null,
+                built.incomes.map { it.id },
+                built.incomes.map { "income:${it.id}" },
+            )
+        val reliefs = ReliefApplier2026(run, reliefRules).apply(totalBase, built)
+        val tax = TaxStep2026(run).compute(built.incomes, reliefs.taxableBase)
+        val computation =
+            Computation(
+                taxYear = taxYear,
+                currency = parameters.currency,
+                packVersion = pack.version,
+                incomes = built.incomes,
+                totalBase = totalBase,
+                reliefs = reliefs.reliefs,
+                taxableBase = reliefs.taxableBase,
+                tax = tax,
+                equalisation = null,
+                formRows = emptyList(),
+                steps = run.steps.toList(),
+                issues = run.issues.toList(),
+                verify = run.params.provisionalUsed(),
+            )
+        return Calculation(computation, run.missing.toList())
+    }
+
+    private fun incomeStep(income: Income) =
+        Step(
+            "income.${income.id}",
+            Messages2026.stepIncome(income.category.name),
+            income.taxable,
+            null,
+            listOf(income.id),
+            income.refs,
+        )
+}

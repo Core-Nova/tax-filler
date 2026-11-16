@@ -1,0 +1,30 @@
+# Synthetic case, no real person. Each withheld on its own; the second withheld too little, so a small amount is to pay.
+# Expected values worked out by hand from the 2026 parameters (rate 10%, rounding half up at the row).
+name: Two employers
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    E1: "2"
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "12000.00", tax_withheld: "1200.00" } }
+    - { id: item-2, docType: sb_45_1, source: TYPED, fields: { taxable_income: "6000.00", tax_withheld: "450.00" } }
+  details: {}
+expected:
+  /totalBase: "18000.00"
+  /tax/due: "1800.00"
+  /tax/withheld: "1650.00"
+  /tax/result: "150.00"
+  /tax/discount/eligible: "false"
+issueCodes: []

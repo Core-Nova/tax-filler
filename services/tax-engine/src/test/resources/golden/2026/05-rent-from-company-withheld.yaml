@@ -1,0 +1,32 @@
+# Synthetic case, no real person. The company withheld the whole tax; the cashless credit of 1% of 1080.00 makes a small refund.
+# Expected values worked out by hand from the 2026 parameters (rate 10%, rounding half up at the row).
+name: Rent from a company, tax withheld, cashless credit
+status: engineering
+input:
+  answers:
+    S1: [rent]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "yes"
+    L9: "no"
+    L10: "no"
+    R1: "1"
+    R2: "company"
+    R5: "no"
+  items:
+    - { id: item-1, docType: sb_45_4, source: TYPED, fields: { gross_total: "12000.00", tax_withheld: "1080.00" } }
+  details: {}
+expected:
+  /incomes/0/statutoryExpenses: "1200.00"
+  /incomes/0/taxable: "10800.00"
+  /tax/due: "1080.00"
+  /tax/credits: "10.80"
+  /tax/result: "-10.80"
+  /tax/discount/eligible: "false"
+issueCodes: []

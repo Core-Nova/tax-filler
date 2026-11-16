@@ -1,0 +1,21 @@
+# Synthetic case, no real person. No incomes: nothing is computed, result 0.
+# Expected values worked out by hand from the 2026 parameters (rate 10%, rounding half up at the row).
+name: Pension only, no return needed
+status: engineering
+input:
+  answers:
+    S1: [none]
+    S2: "yes"
+    S5: [pension]
+    S6: "no"
+    S7: [none]
+  items:
+    []
+  details: {}
+expected:
+  /totalBase: "0.00"
+  /taxableBase: "0.00"
+  /tax/due: "0.00"
+  /tax/result: "0.00"
+  /tax/discount/eligible: "false"
+issueCodes: []

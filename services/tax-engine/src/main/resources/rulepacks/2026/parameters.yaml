@@ -1,0 +1,75 @@
+# Every number the 2026 computation uses (contracts/computation/README.md). Calculator2026 reads
+# them by key and contains no rate, amount or percentage of its own.
+#
+#   key          what the number is (dotted, lower case)
+#   value        a decimal as text; null only together with provisional: true (amount not known yet)
+#   list         instead of value: an ordered list of keys (relief order, blocked reliefs)
+#   text         for a reference: the text it stands for (an appendix number)
+#   unit         EUR, percent, count, list, or reference (no number: the article or the text is wanted)
+#   article      the legal reference shown in the explanation
+#   provisional  true = marked verify in skills/tax-law, or converted from BGN: check against the
+#                2026 State Budget Act and the form instructions before the year opens
+#   validFrom/validTo  optional ISO dates for a number that changes during the year
+#
+# Amounts the skills give only in BGN are converted at the fixed rate 1 EUR = 1.95583 BGN, rounded to
+# 2 places, and marked provisional (converted from BGN, verify against the 2026 State Budget Act).
+taxYear: 2026
+currency: EUR
+parameters:
+  - { key: rate.annual, value: '10', unit: percent, article: 'ЗДДФЛ чл. 48, ал. 1', provisional: false }
+
+  # Statutory expenses by category (skills/tax-law/bg-income-types-and-rates)
+  - { key: expense.freelance.general, value: '25', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2–3', provisional: false }
+  - { key: expense.freelance.royalties, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  # skill: 60% unprocessed, 40% processed [verify]; the questionnaire does not tell them apart
+  - { key: expense.freelance.farming, value: '60', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 1', provisional: true }
+  - { key: expense.rent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
+
+  # Order the reliefs reduce the base (the form instructions fix it; not confirmed yet)
+  - key: relief.order
+    list: [working_capacity, voluntary_pension, voluntary_insurance, pension_service, donations, mortgage_interest, children, children_disabled, home_repair]
+    unit: list
+    article: 'ЗДДФЛ чл. 18–22е'
+    provisional: true
+  # Reliefs a debt to the state or municipality blocks (skill: children explicitly; чл. 22г by analogy)
+  - key: relief.blocked_by_public_debts
+    list: [children, children_disabled]
+    unit: list
+    article: 'ЗДДФЛ чл. 22в'
+    provisional: true
+
+  # Fixed-amount reliefs, converted from BGN
+  - { key: relief.working_capacity.amount, value: '4049.43', unit: EUR, article: 'ЗДДФЛ чл. 18', provisional: true } # 7 920 лв
+  - { key: relief.children.one, value: '3067.75', unit: EUR, article: 'ЗДДФЛ чл. 22в', provisional: true } # 6 000 лв
+  - { key: relief.children.two, value: '6135.50', unit: EUR, article: 'ЗДДФЛ чл. 22в', provisional: true } # 12 000 лв
+  - { key: relief.children.three_plus, value: '9203.25', unit: EUR, article: 'ЗДДФЛ чл. 22в', provisional: true } # 18 000 лв
+  - { key: relief.children.tier_max, value: '3', unit: count, article: 'ЗДДФЛ чл. 22в', provisional: true }
+  # the skill gives no amount for a child with a disability: unknown, never guessed
+  - { key: relief.children_disabled.amount, value: null, unit: EUR, article: 'ЗДДФЛ чл. 22г', provisional: true }
+  - { key: relief.home_repair.cap, value: '1022.58', unit: EUR, article: 'ЗДДФЛ чл. 22е', provisional: true } # 2 000 лв
+  - { key: relief.mortgage.principal_cap, value: '51129.19', unit: EUR, article: 'ЗДДФЛ чл. 22а', provisional: true } # 100 000 лв
+
+  # Reliefs capped by a share of the base at the time they are applied
+  - { key: relief.voluntary_pension.cap_percent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 19, ал. 1', provisional: false }
+  - { key: relief.voluntary_insurance.cap_percent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 19, ал. 2', provisional: false }
+  # donations by recipient class (low, mid, high = 5%, 15%, 50% in the skill) and all together
+  - { key: relief.donations.cap_percent.low, value: '5', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }
+  - { key: relief.donations.cap_percent.mid, value: '15', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }
+  - { key: relief.donations.cap_percent.high, value: '50', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }
+  - { key: relief.donations.cap_percent.total, value: '65', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }
+  # bought-back pension service has no cap other than the base; the entry only carries the article
+  - { key: relief.pension_service, unit: reference, article: 'ЗДДФЛ чл. 20', provisional: false }
+
+  # Credit against the tax due (чл. 22б): 1% of the tax, capped at 500 лв [verify]
+  - { key: credit.cashless.rate, value: '1', unit: percent, article: 'ЗДДФЛ чл. 22б', provisional: true }
+  - { key: credit.cashless.cap, value: '255.65', unit: EUR, article: 'ЗДДФЛ чл. 22б', provisional: true } # 500 лв
+
+  # 5% early-filing discount (bg-deadlines-and-penalties): cap 500 лв / EUR 255.65; paragraph [verify]
+  - { key: discount.rate, value: '5', unit: percent, article: 'ЗДДФЛ чл. 53, ал. 6', provisional: true }
+  - { key: discount.cap, value: '255.65', unit: EUR, article: 'ЗДДФЛ чл. 53, ал. 6', provisional: true }
+
+  # Appendix of form 2001 each income category goes to (numbering changes between years; the form
+  # model of H21 will replace this)
+  - { key: appendix.employment, unit: reference, text: '1', article: 'Образец 2001, приложение 1', provisional: false }
+  - { key: appendix.freelance, unit: reference, text: '3', article: 'Образец 2001, приложение 3', provisional: false }
+  - { key: appendix.rent, unit: reference, text: '4', article: 'Образец 2001, приложение 4', provisional: false }

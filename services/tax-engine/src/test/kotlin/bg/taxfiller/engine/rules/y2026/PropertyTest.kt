@@ -1,0 +1,160 @@
+package bg.taxfiller.engine.rules.y2026
+
+import bg.taxfiller.engine.model.CaseInput
+import bg.taxfiller.engine.model.CaseItem
+import bg.taxfiller.engine.model.Computation
+import bg.taxfiller.engine.rules.y2026.Cases.answers
+import bg.taxfiller.engine.rules.y2026.Cases.certificate
+import bg.taxfiller.engine.rules.y2026.Cases.compute
+import bg.taxfiller.engine.rules.y2026.Cases.employer
+import bg.taxfiller.engine.rules.y2026.Cases.input
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.module.kotlin.registerKotlinModule
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import java.util.Random
+
+/** Randomised checks with a fixed seed, so a failure repeats. Amounts are whole euros, always even, so halves stay exact. */
+class PropertyTest {
+    private val rounds = 300
+
+    private fun euros(
+        rnd: Random,
+        maxHalf: Int,
+    ): String = "${(rnd.nextInt(maxHalf) + 1) * 2}.00"
+
+    private fun randomCase(
+        rnd: Random,
+        reliefs: Boolean,
+    ): CaseInput {
+        val employed = rnd.nextBoolean()
+        val rent = rnd.nextBoolean() || !employed
+        val s1 = listOfNotNull("employed".takeIf { employed }, "rent".takeIf { rent })
+        val extra = mutableListOf<Pair<String, Any?>>()
+        val items = mutableListOf<CaseItem>()
+        if (employed) {
+            extra += "E1" to "1"
+            val taxable = euros(rnd, 50000)
+            items += employer("e1", taxable, "${rnd.nextInt(4000)}.00")
+        }
+        if (rent) extra += listOf("R1" to "1", "R2" to "individual", "R3" to euros(rnd, 30000), "R4" to "none", "R5" to "no")
+        val details = mutableMapOf<String, String?>()
+        if (reliefs) {
+            extra += listOf("L3" to "yes", "L4" to "yes", "L5" to "yes", "L9" to "yes", "L10" to "yes", "L8" to "yes")
+            details += mapOf("relief.voluntary_pension" to euros(rnd, 3000), "relief.voluntary_insurance" to euros(rnd, 3000))
+            details += mapOf("relief.home_repair" to euros(rnd, 2000), "relief.pension_service" to euros(rnd, 3000))
+        }
+        return input(answers(s1, *extra.toTypedArray()), items, details)
+    }
+
+    @Test
+    fun `tax is never negative, the base never goes below zero and credits never exceed the tax`() {
+        val rnd = Random(2026)
+        repeat(rounds) {
+            val c = compute(randomCase(rnd, reliefs = rnd.nextBoolean()))
+            (c.tax.due.signum() >= 0) shouldBe true
+            (c.taxableBase.signum() >= 0) shouldBe true
+            (c.tax.credits <= c.tax.due) shouldBe true
+            c.reliefs.all { it.allowed.signum() >= 0 } shouldBe true
+        }
+    }
+
+    @Test
+    fun `adding reliefs never raises the tax`() {
+        val rnd = Random(77)
+        repeat(rounds) {
+            val seed = rnd.nextLong()
+            val without = compute(randomCase(Random(seed), reliefs = false))
+            val with = compute(randomCase(Random(seed), reliefs = true))
+            (with.tax.due <= without.tax.due) shouldBe true
+            (with.taxableBase <= without.taxableBase) shouldBe true
+            (with.tax.result <= without.tax.result) shouldBe true
+        }
+    }
+
+    @Test
+    fun `splitting an income item into two equal items changes nothing`() {
+        val rnd = Random(5)
+        repeat(rounds) {
+            val gross = (rnd.nextInt(40000) + 1) * 4
+            val withheld = (rnd.nextInt(1000) + 1) * 2
+            val whole = freelance(listOf(certificate("c1", "$gross.00", "$withheld.00")))
+            val half =
+                listOf(
+                    certificate("c1", "${gross / 2}.00", "${withheld / 2}.00"),
+                    certificate("c2", "${gross / 2}.00", "${withheld / 2}.00"),
+                )
+            same(compute(whole), compute(freelance(half)))
+
+            val employed = employed(listOf(employer("e1", "$gross.00", "$withheld.00")))
+            val twoEmployers =
+                employed(
+                    listOf(
+                        employer("e1", "${gross / 2}.00", "${withheld / 2}.00"),
+                        employer("e2", "${gross / 2}.00", "${withheld / 2}.00"),
+                    ),
+                )
+            same(compute(employed), compute(twoEmployers))
+        }
+    }
+
+    private fun freelance(items: List<CaseItem>) =
+        input(
+            answers(listOf("freelance"), "F1" to "civil", "F2" to listOf("companies"), "F3" to "no", "F4" to "withheld", "L3" to "yes"),
+            items,
+        )
+
+    private fun employed(items: List<CaseItem>) =
+        input(
+            answers(listOf("employed"), "E1" to "1", "L4" to "yes"),
+            items,
+            mapOf(
+                "relief.voluntary_pension" to "500.00",
+            ),
+        )
+
+    private fun same(
+        a: Computation,
+        b: Computation,
+    ) {
+        a.totalBase shouldBe b.totalBase
+        a.taxableBase shouldBe b.taxableBase
+        a.tax shouldBe b.tax
+        a.reliefs.map { it.allowed } shouldBe b.reliefs.map { it.allowed }
+    }
+
+    @Test
+    fun `money is a string with two decimals in the pack currency`() {
+        val mapper = ObjectMapper().registerKotlinModule()
+        val money = Regex("^-?[0-9]+\\.[0-9]{2}$")
+        val rnd = Random(9)
+        repeat(50) {
+            val c = compute(randomCase(rnd, reliefs = true))
+            c.currency shouldBe Cases.pack.currency
+            val json = mapper.valueToTree<JsonNode>(c)
+            val fields =
+                listOf(
+                    "/totalBase",
+                    "/taxableBase",
+                    "/tax/due",
+                    "/tax/withheld",
+                    "/tax/advancePaid",
+                    "/tax/credits",
+                    "/tax/result",
+                    "/tax/discount/amount",
+                )
+            (
+                fields +
+                    (0 until json["incomes"].size()).flatMap { i ->
+                        listOf("gross", "taxable", "taxWithheld").map { "/incomes/$i/$it" }
+                    }
+            ).forEach {
+                json.at(it).isTextual shouldBe true
+                money.matches(json.at(it).asText()) shouldBe true
+            }
+            BigDecimal(json.at("/tax/result").asText()).scale() shouldBe 2
+        }
+    }
+}

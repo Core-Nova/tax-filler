@@ -1,0 +1,146 @@
+# Texts of the 2026 computation: issues, missing details and explanation steps, in both languages.
+# Wording has had no accountant or native-speaker review yet. No numbers belong in here.
+issues:
+  sales_needs_accountant:
+    bg: 'Продажбите с облагаем доход още не се изчисляват тук. Нужен е счетоводител.'
+    en: 'Taxable sales are not computed here yet. An accountant is needed.'
+  abroad_needs_accountant:
+    bg: 'Доходите от чужбина още не се изчисляват тук. Нужен е счетоводител.'
+    en: 'Income from abroad is not computed here yet. An accountant is needed.'
+  non_resident_not_supported:
+    bg: 'Покриваме само местни лица за данъчни цели.'
+    en: 'Only tax residents of Bulgaria are covered.'
+  resident_unsure:
+    bg: 'Не е ясно дали си местно лице за данъчни цели.'
+    en: 'It is not clear whether you are a Bulgarian tax resident.'
+  income_kind_ambiguous:
+    bg: 'Не става ясно дали документът е за свободна практика или за наем. Документът не е изчислен.'
+    en: 'It is not clear whether this document is for freelance work or rent. It was not computed.'
+  item_field_missing:
+    bg: 'В документа липсва задължителна стойност. Документът не е изчислен.'
+    en: 'A required value is missing in the document. It was not computed.'
+  invalid_amount:
+    bg: 'Сума не е валидна: очаква се неотрицателно число с до две цифри след точката.'
+    en: 'An amount is not valid: expected a non-negative number with at most two decimals.'
+  answer_missing:
+    bg: 'Липсва отговор, нужен за изчислението.'
+    en: 'An answer needed for the computation is missing.'
+  equalisation_not_computed:
+    bg: 'Годишното изравняване на осигуровките още не е изчислено.'
+    en: 'The yearly social security equalisation is not computed yet.'
+  employment_income_missing:
+    bg: 'Липсва служебна бележка от работодател. Доходът от трудов договор не е включен.'
+    en: 'An employer certificate is missing. Employment income is not included.'
+  company_income_missing:
+    bg: 'Липсва документ от фирма. Доходът от фирми не е включен.'
+    en: 'A document from a company is missing. Income from companies is not included.'
+  income_item_unused:
+    bg: 'Документът не отговаря на нито един отговор в анкетата и не е използван.'
+    en: 'The document matches no answer in the questionnaire and was not used.'
+  slip_covered_by_certificate:
+    bg: 'Сметката за изплатени суми е от платец, чийто документ вече е включен. Не е добавена втори път.'
+    en: 'The payment slip is from a payer whose certificate is already included. It was not added twice.'
+  item_year_mismatch:
+    bg: 'Годината в документа е различна от годината на декларацията.'
+    en: 'The year in the document differs from the tax year.'
+  item_type_unknown:
+    bg: 'Видът документ е непознат и не е използван.'
+    en: 'The document type is unknown and was not used.'
+  relief_detail_missing:
+    bg: 'Облекчението не е приложено: липсва стойност, която анкетата не събира.'
+    en: 'The relief was not applied: a value the questionnaire does not collect is missing.'
+  relief_parameter_unknown:
+    bg: 'Облекчението не е приложено: сумата за годината още не е известна.'
+    en: 'The relief was not applied: the amount for the year is not known yet.'
+  relief_answer_unsure:
+    bg: 'Облекчението не е приложено, докато отговорът е „не съм сигурен“.'
+    en: 'The relief was not applied while the answer is ''not sure''.'
+  relief_blocked_public_debts:
+    bg: 'Облекчението не е приложено заради публични задължения.'
+    en: 'The relief was not applied because of public debts.'
+  public_debts_unsure:
+    bg: 'Не е ясно дали има публични задължения. Облекчения и отстъпка не са приложени.'
+    en: 'It is not clear whether there are public debts. Reliefs and the discount were not applied.'
+  advance_tax_amount_missing:
+    bg: 'Липсва сумата на платения авансов данък. Не е приспадната.'
+    en: 'The amount of advance tax paid is missing. It was not deducted.'
+  advance_tax_unused:
+    bg: 'Платеният авансов данък няма към кой доход да бъде отнесен и не е приспаднат.'
+    en: 'The advance tax paid has no income to attach to and was not deducted.'
+
+details:
+  children.count:
+    bg: 'Брой деца за облекчението'
+    en: 'Number of children for the relief'
+  children.disabled_count:
+    bg: 'Брой деца с ТЕЛК решение'
+    en: 'Number of children with a disability decision'
+  relief.voluntary_pension:
+    bg: 'Платени вноски във фонд за доброволно пенсионно осигуряване'
+    en: 'Contributions paid to a voluntary pension fund'
+  relief.voluntary_insurance:
+    bg: 'Платени премии по доброволно здравно или животозастрахователно осигуряване'
+    en: 'Premiums paid for voluntary health or life insurance'
+  relief.donations:
+    bg: 'Сума на даренията по получател'
+    en: 'Donations by recipient class'
+  relief.mortgage.interest:
+    bg: 'Платена лихва по ипотечния кредит'
+    en: 'Interest paid on the mortgage'
+  relief.mortgage.principal:
+    bg: 'Главница на ипотечния кредит'
+    en: 'Principal of the mortgage'
+  relief.pension_service:
+    bg: 'Платени вноски за изкупуване на осигурителен стаж'
+    en: 'Contributions paid to buy missing pension service years'
+  relief.home_repair:
+    bg: 'Платена стойност на труда за ремонт на жилището'
+    en: 'Labour costs paid for home repairs'
+  advance.freelance:
+    bg: 'Платен авансов данък за свободна практика'
+    en: 'Advance tax paid for freelance work'
+
+steps:
+  base.total:
+    bg: 'Обща годишна данъчна основа'
+    en: 'Total annual tax base'
+  base.taxable:
+    bg: 'Данъчна основа след облекчения'
+    en: 'Tax base after reliefs'
+  tax.due:
+    bg: 'Дължим годишен данък'
+    en: 'Annual tax due'
+  credit.cashless:
+    bg: 'Облекчение за безкасови плащания'
+    en: 'Cashless payments credit'
+  tax.result:
+    bg: 'Резултат: за довнасяне (положителен) или за връщане (отрицателен)'
+    en: 'Result: to pay (positive) or refund (negative)'
+  discount:
+    bg: 'Отстъпка при ранно подаване'
+    en: 'Early-filing discount'
+  relief.employer_applied:
+    bg: 'Облекчения, вече приложени от работодателя'
+    en: 'Reliefs already applied by the employer'
+income:
+  EMPLOYMENT:
+    bg: 'Доход от трудов договор'
+    en: 'Employment income'
+  FREELANCE:
+    bg: 'Доход от свободна практика'
+    en: 'Freelance income'
+  RENT:
+    bg: 'Доход от наем'
+    en: 'Rental income'
+
+# {placeholders} are filled in by the calculator
+templates:
+  relief:
+    bg: 'Облекчение: {key}'
+    en: 'Relief: {key}'
+  detail_missing:
+    bg: 'Липсва стойност: {key}'
+    en: 'A value is missing: {key}'
+  field_missing:
+    bg: 'Липсва стойност „{field}“ в документ {docType}'
+    en: "Value '{field}' is missing in document {docType}"

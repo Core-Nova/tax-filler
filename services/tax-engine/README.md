@@ -2,9 +2,10 @@
 
 Stateless engine: per-year rule packs, interview questions, the documents a taxpayer needs, and
 computation (Kotlin, Spring Boot, no database). Port 8083. Contract and rules: [SKILL.md](SKILL.md).
-Rule packs live in `src/main/resources/rulepacks/<year>/` (`questions.yaml`, `documents.yaml`); formats are
+Rule packs live in `src/main/resources/rulepacks/<year>/` (`questions.yaml`, `documents.yaml`, `parameters.yaml`, `messages.yaml`); formats are
 in the [questions contract](../../contracts/questions/README.md) and the
-[documents contract](../../contracts/documents/README.md).
+[documents contract](../../contracts/documents/README.md); the computation (`/compute`, `/validate`, `/missing`) is in the
+[computation contract](../../contracts/computation/README.md). Golden cases: `src/test/resources/golden/<year>/`.
 
 ## Build, run, test
 

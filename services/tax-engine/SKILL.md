@@ -16,22 +16,25 @@ Given a case's answers and items, for a tax year:
 - `appendices` — which appendices the return must contain.
 - `compute` — every form row, tax due or refundable, reliefs allowed vs claimed.
 - `validate` — errors (cannot file) and warnings (probably wrong).
-- `explain` — for any output row, the inputs and the article it rests on.
+- `explain` — every computation carries its `steps`: inputs, article and provenance of each value.
 
 Pure function: same input and rule-pack version → same output, forever.
 
 ## Rule pack layout
 
 ```
-rulepacks/2025/
-  meta.yaml            # tax year, currency BGN, version, effective dates
-  parameters.yaml      # rates, caps, relief amounts, insurable-income ranges by date
-  questions.yaml       # question keys, types, conditions for asking
-  form-model.yaml      # form 2001 + appendices: parts, rows, types
-  mappings.yaml        # items/answers → rows; row → row transfers
-  rules/               # Kotlin: computations that need real logic
-  golden/              # worked cases with expected rows
+rulepacks/2026/
+  questions.yaml       # question keys, types, conditions for asking, outcomes (the version id lives here)
+  documents.yaml       # which documents, field meaning
+  parameters.yaml      # every number: rates, expense %, relief amounts and caps, discount; each with
+                       # its article and `provisional` (= verify); reliefs order; appendix numbers
+  messages.yaml        # bilingual texts of issues, missing details and steps
+  history/             # older versions of questions.yaml (QX04)
+  form.yaml            # (H21, not built yet) form 2001 and appendices as rows
+src/test/resources/golden/2026/*.yaml   # worked cases, status: engineering until an accountant signs
 ```
+
+Design of the computation: [contracts/computation/README.md](../../contracts/computation/README.md).
 
 Read the tax-law skills before writing rules: `skills/tax-law/*`.
 
@@ -69,11 +72,44 @@ older ones that cases may have started on are kept in `rulepacks/<year>/history/
 
 ## API
 
-- `POST /v1/{taxYear}/interview/next`
-- `POST /v1/{taxYear}/compute` → `{rows, summary, reliefs, validations, packVersion}`
-- `POST /v1/{taxYear}/explain` `{row}` → inputs and citations
-- `GET /v1/{taxYear}/form-model`, `GET /v1/{taxYear}/questions`
-- `POST /v1/estimate` — anonymous quick estimate, coarse inputs only
+All calls are internal (bearer JWT, no ownership to check: every call carries what it needs).
+
+- `POST /v1/{taxYear}/interview/next`, `POST /v1/{taxYear}/interview/validate`
+- `POST /v1/{taxYear}/compute` body `CaseInput` -> `Computation` (incomes, reliefs, tax, `steps` = the
+  explanation, `issues`, `verify`; money as strings with 2 decimals, currency from the pack)
+- `POST /v1/{taxYear}/validate` body `CaseInput` -> `{ currency, issues }`
+- `POST /v1/{taxYear}/missing` body `CaseInput` -> `{ currency, missing }`, each entry a QUESTION
+  (unanswered), a DOCUMENT (required and not there) or a DETAIL (a value the questionnaire does not
+  collect, or a field missing in an item), with bilingual reason and refs
+- `GET /v1/{taxYear}/form-model`, `GET /v1/{taxYear}/questions`, `POST /v1/{taxYear}/documents/required`
+- `POST /v1/estimate` - anonymous quick estimate (H23, not built yet)
+
+A year with no calculator answers 404 `year_not_supported`. `CaseInput` is `{ packVersion, answers, items,
+details }`; `details` carries what the questionnaire does not ask for: `children.count`,
+`children.disabled_count`, `relief.voluntary_pension`, `relief.voluntary_insurance`, `relief.donations.low|mid|high`,
+`relief.mortgage.interest`, `relief.mortgage.principal`, `relief.pension_service`, `relief.home_repair`,
+`advance.freelance` (amounts as strings). Only answers that still apply are used (a changed answer retires
+what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `detail:<key>`.
+
+## Computation code
+
+- `rules/TaxYearCalculator` is the interface; `rules/y2026/Calculator2026` implements 2026 in the order of the
+  contract: incomes (`IncomeBuilder2026`), total base, reliefs (`ReliefApplier2026` with one `ReliefRule` per relief
+  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`), scope hooks
+  (`ScopeChecks2026`: equalisation H16, sales H18 and abroad route to an issue).
+- `config/CalculatorConfig` wires a calculator per year into `CalculatorRegistry`; `service/ComputationService`
+  adds the unanswered questions and missing documents from the rule pack.
+- A calculator file contains no decimal literal except 0, 1 and 100 (`NoNumbersInCalculatorTest` scans the
+  sources). Every number is read through `ParameterReader`, which records the provisional ones used: they
+  become `verify` in the response.
+
+### How to add a tax year
+
+1. Copy the previous year's folder `rulepacks/<year>/`; set `taxYear`, `currency`, versions; update every number
+   in `parameters.yaml` from the new law and form instructions (keep `provisional: true` until verified).
+2. Add `rules/y<year>/Calculator<year>` (copy and change only what the law changed), a bean in `CalculatorConfig`.
+3. Add golden cases in `src/test/resources/golden/<year>/` first, then run the whole suite.
+4. Currency follows the year (BGN up to 2025, EUR from 2026).
 
 ## Tests (this service carries the product's correctness)
 
