@@ -32,6 +32,8 @@ for each downstream service, Redis for web sessions. Shares a workspace with
 Resource-ish, but shaped per screen. Version in the path (`/api/v1`).
 
 ```
+GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sign-in (own client, cookie tf_admin; admin origin only)
+ANY  /api/admin/flags* → admin-service (ADMIN) · /api/admin/users* → identity admin API (SUPPORT, ADMIN; roles PUT ADMIN)
 GET  /api/v1/flags                       → client feature flags evaluated for the caller (anonymous allowed)
 GET  /api/v1/home                        → cases, next step, alerts
 GET  /api/v1/cases/{id}/interview        → next question(s) + progress

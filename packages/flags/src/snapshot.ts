@@ -59,13 +59,13 @@ export function parseSnapshot(body: unknown): FlagSnapshot {
 export class HttpSnapshotSource implements SnapshotSource {
   constructor(
     private readonly baseUrl: string,
-    private readonly token: () => string,
+    private readonly token: () => string | Promise<string>,
     private readonly timeoutMs = 3000,
   ) {}
 
   async fetch(): Promise<FlagSnapshot> {
     const response = await fetch(new URL('/flags/snapshot', this.baseUrl), {
-      headers: { authorization: `Bearer ${this.token()}`, accept: 'application/json' },
+      headers: { authorization: `Bearer ${await this.token()}`, accept: 'application/json' },
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) throw new Error(`snapshot request answered ${response.status}`);

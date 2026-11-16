@@ -1,0 +1,30 @@
+import type { FastifyInstance } from 'fastify';
+import type { Config } from '../config.js';
+import type { AdminProxyService } from '../services/adminProxy.js';
+import type { AdminSessionService } from '../services/adminSession.js';
+import { adminAuthHook, registerAdminLogin, registerAdminSessionRoutes } from './adminAuth.js';
+import { registerAdminFlagRoutes } from './adminFlags.js';
+import { registerAdminGate } from './adminGate.js';
+import { registerAdminUserRoutes } from './adminUsers.js';
+
+/** What the admin routes need: the sign-in/session service and the proxy to the upstream admin APIs. */
+export interface AdminDeps {
+  sessions: AdminSessionService;
+  proxy: AdminProxyService;
+}
+
+/** Registers `/api/admin/**`: origin gate, sign-in, then the routes that need an admin session. */
+export async function registerAdminRoutes(
+  app: FastifyInstance,
+  config: Config,
+  admin: AdminDeps,
+): Promise<void> {
+  registerAdminGate(app, config);
+  registerAdminLogin(app, config, admin.sessions);
+  await app.register(async (scope) => {
+    scope.addHook('preHandler', adminAuthHook(config, admin.sessions));
+    registerAdminSessionRoutes(scope, config, admin.sessions);
+    registerAdminFlagRoutes(scope, admin.proxy);
+    registerAdminUserRoutes(scope, admin.proxy);
+  });
+}

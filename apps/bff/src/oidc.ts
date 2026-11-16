@@ -39,20 +39,50 @@ export class OidcError extends Error {
   }
 }
 
+/** Which OIDC client an `HttpOidcClient` acts as: the taxpayer one or the admin panel's. */
+export interface OidcClientSettings {
+  clientId: string;
+  clientSecret: string;
+  /** Absolute redirect URI registered with identity for this client. */
+  redirectUri: string;
+}
+
+export function taxpayerOidcSettings(config: Config): OidcClientSettings {
+  return {
+    clientId: config.CLIENT_ID,
+    clientSecret: config.CLIENT_SECRET,
+    redirectUri: new URL('/api/v1/auth/callback', config.PUBLIC_URL).toString(),
+  };
+}
+
+/** The admin panel signs in as its own client; the callback is reached through the admin origin. */
+export function adminOidcSettings(config: Config): OidcClientSettings {
+  return {
+    clientId: config.ADMIN_CLIENT_ID,
+    clientSecret: config.ADMIN_CLIENT_SECRET,
+    redirectUri: new URL('/api/admin/auth/callback', config.ADMIN_APP_ORIGIN).toString(),
+  };
+}
+
 export class HttpOidcClient implements OidcClient {
   private jwks;
   private redirectUri: string;
+  private settings: OidcClientSettings;
 
-  constructor(private config: Config) {
+  constructor(
+    private config: Config,
+    settings?: OidcClientSettings,
+  ) {
+    this.settings = settings ?? taxpayerOidcSettings(config);
     this.jwks = createRemoteJWKSet(new URL('/oauth2/jwks', config.IDENTITY_INTERNAL_URL));
-    this.redirectUri = new URL('/api/v1/auth/callback', config.PUBLIC_URL).toString();
+    this.redirectUri = this.settings.redirectUri;
   }
 
   authorizeUrl(state: string, challenge: string): string {
     const url = new URL('/oauth2/authorize', this.config.IDENTITY_ISSUER);
     url.search = new URLSearchParams({
       response_type: 'code',
-      client_id: this.config.CLIENT_ID,
+      client_id: this.settings.clientId,
       redirect_uri: this.redirectUri,
       scope: 'openid profile',
       state,
@@ -114,7 +144,7 @@ export class HttpOidcClient implements OidcClient {
   }
 
   private async token(params: Record<string, string>): Promise<TokenSet> {
-    const basic = Buffer.from(`${this.config.CLIENT_ID}:${this.config.CLIENT_SECRET}`).toString(
+    const basic = Buffer.from(`${this.settings.clientId}:${this.settings.clientSecret}`).toString(
       'base64',
     );
     const res = await fetch(new URL('/oauth2/token', this.config.IDENTITY_INTERNAL_URL), {

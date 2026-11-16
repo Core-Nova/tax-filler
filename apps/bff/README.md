@@ -21,23 +21,28 @@ Needs `pnpm infra:up` (Redis) and identity-service on :8081. Image: `apps/bff/Do
 
 Environment variables, parsed with zod in `src/config.ts` (defaults are for local development):
 
-| Variable                                     | Default                             | Meaning                                                                                 |
-| -------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------- |
-| `PORT`, `HOST`                               | `8080`, `0.0.0.0`                   | Listen address                                                                          |
-| `IDENTITY_ISSUER`                            | `http://localhost:8081`             | Token issuer as seen by the browser                                                     |
-| `IDENTITY_INTERNAL_URL`                      | `http://localhost:8081`             | Where this process reaches identity-service                                             |
-| `CLIENT_ID`, `CLIENT_SECRET`                 | `taxfiller-bff`, dev secret         | OIDC client of the BFF                                                                  |
-| `PUBLIC_URL`, `APP_URL`                      | `:8080`, `:8082`                    | Own public address, web app address                                                     |
-| `FILING_URL`, `DOCUMENT_URL`                 | `:8084`, `:8085`                    | Upstream services                                                                       |
-| `ADMIN_URL`                                  | `http://localhost:8087`             | admin-service, the feature flag snapshot                                                |
-| `FLAGS_SERVICE_TOKEN`                        | none                                | Service token with scope `flags:read`; without it only the registry defaults are served |
-| `FLAGS_ENVIRONMENT`, `FLAGS_REFRESH_SECONDS` | `dev`, `30`                         | Flag environment and refresh period                                                     |
-| `FLAGS_REGISTRY_PATH`                        | `flags/registry.yaml` in the repo   | Registry file when it is elsewhere                                                      |
-| `REDIS_URL`                                  | `redis://:dev-redis@localhost:6379` | Session store                                                                           |
-| `AUDIENCE`                                   | `taxfiller-api`                     | Expected token audience                                                                 |
-| `COOKIE_SECURE`                              | `false`                             | `true` behind TLS (cookie gets the `__Host-` prefix)                                    |
-| `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS`  | `30`, `12`                          | Session lifetime                                                                        |
-| `LOG_LEVEL`                                  | `info`                              | Log level                                                                               |
+| Variable                                                | Default                             | Meaning                                                                                         |
+| ------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `PORT`, `HOST`                                          | `8080`, `0.0.0.0`                   | Listen address                                                                                  |
+| `IDENTITY_ISSUER`                                       | `http://localhost:8081`             | Token issuer as seen by the browser                                                             |
+| `IDENTITY_INTERNAL_URL`                                 | `http://localhost:8081`             | Where this process reaches identity-service                                                     |
+| `CLIENT_ID`, `CLIENT_SECRET`                            | `taxfiller-bff`, dev secret         | OIDC client of the BFF                                                                          |
+| `PUBLIC_URL`, `APP_URL`                                 | `:8080`, `:8082`                    | Own public address, web app address                                                             |
+| `FILING_URL`, `DOCUMENT_URL`                            | `:8084`, `:8085`                    | Upstream services                                                                               |
+| `ADMIN_URL`                                             | `http://localhost:8087`             | admin-service, the feature flag snapshot                                                        |
+| `FLAGS_CLIENT_ID`, `FLAGS_CLIENT_SECRET`                | `taxfiller-bff-service`, dev secret | client_credentials client for the flag snapshot (scope `flags:read`, token cached until expiry) |
+| `FLAGS_SERVICE_TOKEN`                                   | none                                | Fixed `flags:read` token; when set it replaces the client-credentials fetch                     |
+| `ADMIN_CLIENT_ID`, `ADMIN_CLIENT_SECRET`                | `taxfiller-admin`, dev secret       | OIDC client of the admin panel                                                                  |
+| `ADMIN_APP_ORIGIN`                                      | `http://localhost:8088`             | Origin of `apps/admin`; `/api/admin/**` answers only to it (else 404) and gets CORS             |
+| `ADMIN_SESSION_IDLE_MINUTES`, `ADMIN_SESSION_MAX_HOURS` | `15`, `8`                           | Admin session lifetime                                                                          |
+| `IDENTITY_ADMIN_URL`                                    | `IDENTITY_INTERNAL_URL`             | Identity's `/admin/users` API                                                                   |
+| `FLAGS_ENVIRONMENT`, `FLAGS_REFRESH_SECONDS`            | `dev`, `30`                         | Flag environment and refresh period                                                             |
+| `FLAGS_REGISTRY_PATH`                                   | `flags/registry.yaml` in the repo   | Registry file when it is elsewhere                                                              |
+| `REDIS_URL`                                             | `redis://:dev-redis@localhost:6379` | Session store                                                                                   |
+| `AUDIENCE`                                              | `taxfiller-api`                     | Expected token audience                                                                         |
+| `COOKIE_SECURE`                                         | `false`                             | `true` behind TLS (cookie gets the `__Host-` prefix)                                            |
+| `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS`             | `30`, `12`                          | Session lifetime                                                                                |
+| `LOG_LEVEL`                                             | `info`                              | Log level                                                                                       |
 
 ## Feature flags
 
@@ -47,6 +52,17 @@ roles) or, when nobody is signed in, the values everyone gets. The BFF reads the
 OpenFeature ([packages/flags](../../packages/flags/README.md)), refreshes admin-service's snapshot every
 30 seconds and falls back to its last snapshot and then the registry defaults. Code: `src/routes/flags.ts`,
 `src/services/flags.ts`.
+
+## Admin routes
+
+`/api/admin/**` serves [apps/admin](../admin/README.md) only: the request's `Origin` (or, without one, `Host`)
+must be `ADMIN_APP_ORIGIN`, otherwise 404. Sign-in is a second OIDC login (client `taxfiller-admin`):
+`GET /api/admin/auth/login`, `/callback`, `POST /api/admin/auth/logout`, `GET /api/admin/me` (user, roles,
+`csrfToken`). The session lives in Redis under its own prefix with the cookie `tf_admin` (`__Host-tf_admin` when
+`COOKIE_SECURE`), and changing requests need the `x-csrf-token` header. A user without ADMIN, SUPPORT or ANALYST
+gets no session. Proxies, each role-checked here and again upstream: `/api/admin/flags*` to admin-service (ADMIN),
+`/api/admin/users*` to identity's admin API (SUPPORT, ADMIN; `PUT .../roles` ADMIN only). Code: `src/routes/admin*.ts`,
+`src/services/admin*.ts`, `src/clients/`.
 
 ## Layers
 

@@ -8,6 +8,7 @@ import {
   createFlagClient,
 } from '@taxfiller/flags';
 import type { Client } from '@openfeature/server-sdk';
+import { ServiceTokenSource } from '../clients/serviceToken.js';
 import type { Config } from '../config.js';
 
 /** Who is asking for flags: a signed-in user, or null for an anonymous caller. */
@@ -38,17 +39,30 @@ export class ClientFlagService {
   }
 }
 
+/** The token the snapshot call presents: the fixed override if set, else a cached client-credentials token. */
+function snapshotTokenProvider(config: Config): () => string | Promise<string> {
+  const fixed = config.FLAGS_SERVICE_TOKEN;
+  if (fixed) return () => fixed;
+  const source = new ServiceTokenSource({
+    tokenUrl: new URL('/oauth2/token', config.IDENTITY_INTERNAL_URL).toString(),
+    clientId: config.FLAGS_CLIENT_ID,
+    clientSecret: config.FLAGS_CLIENT_SECRET,
+    scope: 'flags:read',
+  });
+  return () => source.token();
+}
+
 /**
  * Builds the service the server runs: registry defaults first, then admin-service's snapshot every
- * 30 seconds when a service token is configured. Without a token only the defaults are served.
+ * 30 seconds, with a token from identity (client credentials) or `FLAGS_SERVICE_TOKEN`. While the
+ * snapshot cannot be fetched the last one, and at first the registry defaults, are served.
  */
 export async function buildClientFlagService(
   config: Config,
   log: (message: string) => void,
 ): Promise<ClientFlagService> {
   const registry = FlagRegistry.fromFile(config.FLAGS_REGISTRY_PATH ?? REPOSITORY_REGISTRY);
-  const token = config.FLAGS_SERVICE_TOKEN;
-  const source = token ? new HttpSnapshotSource(config.ADMIN_URL, () => token) : null;
+  const source = new HttpSnapshotSource(config.ADMIN_URL, snapshotTokenProvider(config));
   const store = new FlagSnapshotStore(registry, source, config.FLAGS_ENVIRONMENT, (error) =>
     log(`flag snapshot not refreshed: ${error instanceof Error ? error.message : 'unknown'}`),
   );

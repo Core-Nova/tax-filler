@@ -1,7 +1,11 @@
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
-import { HttpOidcClient } from './oidc.js';
+import { HttpAdminFlagsClient } from './clients/adminFlags.js';
+import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
+import { HttpOidcClient, adminOidcSettings } from './oidc.js';
+import { AdminProxyService } from './services/adminProxy.js';
+import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
 import { RedisSessionStore } from './session.js';
 import { HttpDocumentClient, HttpFilingClient } from './upstream.js';
@@ -16,6 +20,20 @@ const app = await buildApp({
   filing: new HttpFilingClient(config.FILING_URL),
   documents: new HttpDocumentClient(config.DOCUMENT_URL),
   flags,
+  admin: {
+    sessions: new AdminSessionService(
+      new HttpOidcClient(config, adminOidcSettings(config)),
+      new RedisSessionStore(redis, 'bffadmin:'),
+      {
+        idleSeconds: config.ADMIN_SESSION_IDLE_MINUTES * 60,
+        maxMs: config.ADMIN_SESSION_MAX_HOURS * 3600 * 1000,
+      },
+    ),
+    proxy: new AdminProxyService(
+      new HttpAdminFlagsClient(config.ADMIN_URL),
+      new HttpIdentityAdminClient(config.IDENTITY_ADMIN_URL ?? config.IDENTITY_INTERNAL_URL),
+    ),
+  },
 });
 
 const close = async () => {

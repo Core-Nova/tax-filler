@@ -22,7 +22,19 @@ const Schema = z.object({
   DOCUMENT_URL: z.string().url().default('http://localhost:8085'),
   /** admin-service: the feature flag snapshot comes from here. */
   ADMIN_URL: z.string().url().default('http://localhost:8087'),
-  /** Service token with the scope flags:read. Without it the BFF serves the registry defaults only. */
+  /** Identity's admin API (users). Defaults to the identity address above. */
+  IDENTITY_ADMIN_URL: z.string().url().optional(),
+  /** OIDC client of the admin panel (separate from the taxpayer client, with its own cookie). */
+  ADMIN_CLIENT_ID: z.string().default('taxfiller-admin'),
+  ADMIN_CLIENT_SECRET: z.string().default('dev-admin-client-secret'),
+  /** Where the admin web app is served. /api/admin answers only to this origin (else 404). */
+  ADMIN_APP_ORIGIN: z.string().url().default('http://localhost:8088'),
+  ADMIN_SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(15),
+  ADMIN_SESSION_MAX_HOURS: z.coerce.number().int().positive().default(8),
+  /** Client-credentials client the BFF uses to read the flag snapshot (scope flags:read). */
+  FLAGS_CLIENT_ID: z.string().default('taxfiller-bff-service'),
+  FLAGS_CLIENT_SECRET: z.string().default('dev-bff-service-secret'),
+  /** A fixed service token with the scope flags:read; when set it replaces the client-credentials fetch. */
   FLAGS_SERVICE_TOKEN: z.string().min(1).optional(),
   FLAGS_ENVIRONMENT: z.string().default('dev'),
   FLAGS_REFRESH_SECONDS: z.coerce.number().int().positive().default(30),
@@ -49,4 +61,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
  */
 export function sessionCookieName(config: Config): string {
   return config.COOKIE_SECURE ? '__Host-tf_session' : 'tf_session';
+}
+
+/** The admin panel's own session cookie, so a taxpayer and an admin session never mix. */
+export function adminCookieName(config: Config): string {
+  return config.COOKIE_SECURE ? '__Host-tf_admin' : 'tf_admin';
 }
