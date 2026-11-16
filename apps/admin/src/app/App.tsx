@@ -1,0 +1,43 @@
+import type { ReactElement } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import { AppShell } from '../components/AppShell';
+import { SessionGate } from '../features/session/components/SessionGate';
+import { SessionProvider, useMe } from '../features/session/hooks/useSession';
+import { SECTIONS, type Section, canUse } from '../features/session/model/access';
+import { ComingSoonPage } from '../pages/ComingSoonPage';
+import { NoAccessPage } from '../pages/NoAccessPage';
+import { OverviewPage } from '../pages/OverviewPage';
+
+/** Built sections by id; a section without an entry here shows its "coming in phase" page. */
+const PAGES: Record<string, () => ReactElement> = {
+  overview: () => <OverviewPage />,
+};
+
+function SectionPage({ section }: { section: Section }) {
+  const me = useMe();
+  if (!canUse(me.roles, section)) return <NoAccessPage />;
+  const page = PAGES[section.id];
+  return page ? page() : <ComingSoonPage section={section} />;
+}
+
+/** Session, gate and routes. The router is supplied by the caller (BrowserRouter, MemoryRouter in tests). */
+export function App() {
+  return (
+    <SessionProvider>
+      <SessionGate>
+        <Routes>
+          <Route element={<AppShell />}>
+            {SECTIONS.map((section) => (
+              <Route
+                key={section.id}
+                path={section.path}
+                element={<SectionPage section={section} />}
+              />
+            ))}
+            <Route path="*" element={<NoAccessPage />} />
+          </Route>
+        </Routes>
+      </SessionGate>
+    </SessionProvider>
+  );
+}
