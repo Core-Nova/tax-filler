@@ -1,0 +1,3 @@
+# generated credentials (random, local only)
+*.env
+!*.env.example

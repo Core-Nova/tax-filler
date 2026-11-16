@@ -1,0 +1,24 @@
+# Everything Argo CD deploys for tax-filler lives in this project: one repository, the six
+# taxfiller-<env>[-data] namespaces, and no cluster-scoped resource except Namespace. Cluster-wide
+# things (PriorityClasses, CRDs, ClusterIssuers) are applied by hand with scripts/vm-k8s-platform.sh.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: taxfiller
+  namespace: argocd
+spec:
+  description: tax-filler environments (dev, staging, prod)
+  sourceRepos:
+    - http://gitea-http.gitea.svc:3000/taxfiller/tax-filler.git
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: taxfiller-dev }
+    - { server: https://kubernetes.default.svc, namespace: taxfiller-dev-data }
+    - { server: https://kubernetes.default.svc, namespace: taxfiller-staging }
+    - { server: https://kubernetes.default.svc, namespace: taxfiller-staging-data }
+    - { server: https://kubernetes.default.svc, namespace: taxfiller-prod }
+    - { server: https://kubernetes.default.svc, namespace: taxfiller-prod-data }
+  clusterResourceWhitelist:
+    - { group: '', kind: Namespace }
+  # Secrets are created outside git (scripts/vm-k8s-env-secrets.sh) and are not managed here.
+  namespaceResourceBlacklist:
+    - { group: '', kind: Secret }

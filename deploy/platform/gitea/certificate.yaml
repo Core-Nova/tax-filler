@@ -1,0 +1,12 @@
+# Signed by the shared local CA (ClusterIssuer taxfiller-ca); trust deploy/k8s/local-ca.crt.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: gitea-tls
+spec:
+  secretName: gitea-tls
+  commonName: git.taxfiller.localhost
+  dnsNames: [git.taxfiller.localhost]
+  duration: 8760h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: taxfiller-ca, kind: ClusterIssuer }

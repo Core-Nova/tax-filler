@@ -1,0 +1,63 @@
+# One Application per environment and tier, from overlays/<env>/<tier> in the in-cluster Gitea.
+#   tier "data": stores (PostgreSQL, Redis, NATS, SeaweedFS, Mailpit): auto-sync, selfHeal, NEVER prune
+#   tier "apps": services, Kong, ingress: auto-sync, selfHeal, prune
+# Sync waves inside each Application order namespaces, quotas and certificates (-2, -1), the services
+# (0 to 3) and the ingress (4). The data and apps Applications are independent of each other; the
+# services retry until the databases answer.
+# dev is manual (sync = false) to save memory; staging is automatic but parked at 0 replicas
+# (pnpm k8s:park staging). replicas are ignored in the diff so parking and the prod HPA are not
+# reverted by selfHeal.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: taxfiller
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ['missingkey=error']
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+    - list:
+        elements:
+          - { env: dev, tier: apps, namespace: taxfiller-dev, auto: 'false', prune: 'true' }
+          - { env: dev, tier: data, namespace: taxfiller-dev-data, auto: 'false', prune: 'false' }
+          - { env: staging, tier: apps, namespace: taxfiller-staging, auto: 'true', prune: 'true' }
+          - {
+              env: staging,
+              tier: data,
+              namespace: taxfiller-staging-data,
+              auto: 'true',
+              prune: 'false',
+            }
+          - { env: prod, tier: apps, namespace: taxfiller-prod, auto: 'true', prune: 'true' }
+          - { env: prod, tier: data, namespace: taxfiller-prod-data, auto: 'true', prune: 'false' }
+  template:
+    metadata:
+      name: 'taxfiller-{{.env}}-{{.tier}}'
+      labels:
+        taxfiller.io/env: '{{.env}}'
+        taxfiller.io/tier: '{{.tier}}'
+    spec:
+      project: taxfiller
+      source:
+        repoURL: http://gitea-http.gitea.svc:3000/taxfiller/tax-filler.git
+        targetRevision: main
+        path: 'deploy/k8s/overlays/{{.env}}/{{.tier}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{.namespace}}'
+      syncPolicy:
+        syncOptions:
+          - RespectIgnoreDifferences=true
+      ignoreDifferences:
+        - { group: apps, kind: Deployment, jsonPointers: [/spec/replicas] }
+        - { group: apps, kind: StatefulSet, jsonPointers: [/spec/replicas] }
+  templatePatch: |
+    {{- if eq .auto "true" }}
+    spec:
+      syncPolicy:
+        automated:
+          prune: {{ .prune }}
+          selfHeal: true
+    {{- end }}
