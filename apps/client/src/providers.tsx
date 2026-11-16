@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import { Api, type Me } from './api/client';
+import { loadFlags } from './features/flags/api/loadFlags';
 import { type Language, type MessageKey, errorText, translate } from './i18n/messages';
 import { type Colors, palette } from './theme/tokens';
 
@@ -79,6 +80,12 @@ export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // Flag values depend on who is signed in, so they are fetched again when that changes.
+  const flagUser = state.status === 'signedIn' ? state.me.id : state.status;
+  useEffect(() => {
+    if (flagUser !== 'loading') void loadFlags(api);
+  }, [api, flagUser]);
 
   const auth = useMemo<Auth>(
     () => ({

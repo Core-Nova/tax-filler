@@ -59,6 +59,11 @@ export class Api {
     }
   }
 
+  /** The `client: true` feature flags evaluated for the caller (anonymous allowed). */
+  flags(): Promise<{ flags: Record<string, boolean | string>; revision: number }> {
+    return this.request('GET', '/api/v1/flags');
+  }
+
   register(email: string, password: string): Promise<void> {
     return this.request('POST', '/api/v1/auth/register', { email, password });
   }

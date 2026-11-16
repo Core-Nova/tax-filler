@@ -133,7 +133,8 @@ keyed by question id. No hard-coded strings.
 variants). Guide text comes from the rule pack (`guide` per question and per block, shown on the
 block's first question via `step.blockStart`); the greeting "Здравейте, аз съм Мара." shows on a
 return with nothing answered. All of it sits behind flag `questionnaire.guide`
-(`features/flags/useFlag`, static map until X06/X08).
+(`features/flags/useFlag`: values from the BFF's `/api/v1/flags`, static defaults in
+`model/definitions.ts` while loading or offline; a test keeps them equal to `flags/registry.yaml`).
 
 **Answer tile** (`components/AnswerTile`) — full width, min 64, label centred Inter 18/24 500,
 2px Heather border, radius 12, soft shadow; selected = Indigo border, Lilac wash, tick at right;

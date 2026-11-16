@@ -1,0 +1,51 @@
+/**
+ * The client flags and the value each has until the BFF has answered (loading, offline, BFF down).
+ * They mirror the `client: true` entries of flags/registry.yaml; a test compares the two.
+ */
+export interface FlagDefinition {
+  /** Value used until the flag values arrive from the BFF. */
+  default: boolean;
+  owner: string;
+  description: string;
+  /** ISO date after which the flag must be gone (tests fail past it). */
+  removeBy: string;
+}
+
+export const FLAG_DEFINITIONS = {
+  'questionnaire.guide': {
+    default: true,
+    owner: 'client',
+    description: 'Mara the guide on the questionnaire (avatar, guide lines, greeting)',
+    removeBy: '2027-03-31',
+  },
+  'questionnaire.question_urls': {
+    default: true,
+    owner: 'client',
+    description: 'Every question has its own address, so Back and deep links work',
+    removeBy: '2027-03-31',
+  },
+  'documents.qr_handoff': {
+    default: false,
+    owner: 'documents',
+    description: 'Continue a document upload on the phone by scanning a QR code',
+    removeBy: '2027-06-30',
+  },
+  'cookies.consent_banner': {
+    default: false,
+    owner: 'client',
+    description: 'Cookie consent banner in the web app',
+    removeBy: '2027-06-30',
+  },
+  'accountant.network': {
+    default: false,
+    owner: 'accountant',
+    description: 'Accountant network, find an accountant and invite one to a return',
+    removeBy: '2027-09-30',
+  },
+} as const satisfies Record<string, FlagDefinition>;
+
+export type FlagKey = keyof typeof FLAG_DEFINITIONS;
+
+export function isFlagKey(key: string): key is FlagKey {
+  return Object.hasOwn(FLAG_DEFINITIONS, key);
+}
