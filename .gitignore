@@ -2,6 +2,8 @@
 .env
 .env.local
 .env.*.local
+# development staff accounts written by identity-service DevSeedRunner
+dev-admins.env
 *.pem
 *.key
 secrets/

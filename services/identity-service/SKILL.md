@@ -23,7 +23,9 @@ description: Contract and rules for the user service — accounts, authenticatio
 
 ```
 user(id, email, phone, status, created_at)
-role_assignment(user_id, role)            -- TAX_USER | ACCOUNTANT | SUPPORT | ADMIN
+role_assignment(user_id, role)            -- TAX_USER | ACCOUNTANT | SUPPORT | ADMIN | ANALYST
+user_totp(user_id, secret_cipher, confirmed, last_step, failed_attempts, locked_until)
+recovery_code(id, user_id, code_hash, used_at)
 accountant_profile(user_id, firm_name, eik, verified_at, verified_by)
 invitation(id, accountant_id, code_hash, expires_at, accepted_by)
 delegation(id, taxpayer_id, accountant_id, scopes[], tax_years[],
@@ -89,6 +91,32 @@ the mail is lost and the user asks for a new link. Resend limits per account: 1 
 day (counted from `one_time_token.created_at`); over the limit the endpoint answers as usual and
 sends nothing. Contract: `contracts/events/notify.md`. Needs notification-service running to
 deliver (see `scripts/smoke-identity.mjs`).
+
+## Staff roles, second factor and the admin API (X10, X11, D06)
+
+- Staff roles: `SUPPORT`, `ADMIN`, `ANALYST`. A staff account must use a second factor (TOTP): after
+  the password the sign-in is held on `/login/otp` (or `/login/otp/enrol` the first time) and
+  `MfaGateFilter` lets that session reach nothing else, the authorize endpoint included. Enrolment
+  ends with ten single-use recovery codes (Argon2id hashes). Five wrong codes lock code checks for
+  five minutes; a time step is usable once. TOTP secrets are AES-GCM encrypted with
+  `IDENTITY_MFA_KEY`; the service refuses to start with the development key when the issuer is https.
+- Clients: `taxfiller-bff` (users), `taxfiller-admin` (admin panel, staff only: refused at the
+  authorize endpoint and again when the token is issued unless the account is staff and used the
+  second factor), `taxfiller-mobile` (public, PKCE), `taxfiller-bff-service` (client credentials,
+  scope `flags:read` only). Secrets: `BFF_CLIENT_SECRET`, `ADMIN_CLIENT_SECRET`,
+  `BFF_SERVICE_CLIENT_SECRET` (the BFF's `FLAGS_CLIENT_SECRET` must match).
+- Access tokens carry `roles`, `azp`, `sid` and `amr` (`["pwd"]` or `["pwd","otp","mfa"]`).
+- Self-service: `GET /users/me/mfa`, `POST /users/me/mfa/enrol`, `POST /users/me/mfa/activate`,
+  `POST /users/me/mfa/recovery-codes`.
+- Admin API (bearer token, roles from the token): `GET /admin/users?email=` (exact, case-insensitive),
+  `POST /admin/users/{id}/lock|unlock|resend-verification|sign-out-everywhere`,
+  `GET /admin/users/{id}/sessions` for SUPPORT and ADMIN; `PUT /admin/users/{id}/roles` for ADMIN only
+  (TAX_USER is always kept, an admin cannot drop their own ADMIN, removing a role ends the sessions).
+  SUPPORT cannot act on an ADMIN account; ANALYST gets none of it. Every call, allowed or refused,
+  writes one `audit.admin` log line with actor, action, target id and outcome, never the email.
+- Sessions are the in-memory authorization store indexed by user; they are lost on restart (D11).
+- Development: with profile `dev` or `local`, `DevSeedRunner` makes admin@, support@ and
+  analyst@example.test with random passwords in the git-ignored `dev-admins.env`.
 
 ## Rules
 

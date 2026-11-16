@@ -17,16 +17,35 @@ data class IdentityProperties(
     val accessTokenMinutes: Long = 10,
     val refreshTokenHours: Long = 12,
     val clients: Clients,
+    val mfa: Mfa = Mfa(),
+    val devSeed: DevSeed = DevSeed(),
 ) {
     data class Clients(
         val bff: Client,
         val mobile: Client,
+        /** The admin panel's own client: only staff roles may sign in through it. */
+        val admin: Client,
+        /** Machine client of the BFF (client credentials, scope flags:read only). */
+        val bffService: Client,
     )
 
     data class Client(
         val id: String,
         val secret: String? = null,
-        val redirectUris: List<String>,
+        val redirectUris: List<String> = emptyList(),
+    )
+
+    /** Second factor settings. [encryptionKey] protects TOTP secrets at rest; the default is for development only. */
+    data class Mfa(
+        val encryptionKey: String = "dev-mfa-encryption-key",
+        val issuerLabel: String = "TaxFiller",
+        val maxFailedAttempts: Int = 5,
+        val lockMinutes: Long = 5,
+    )
+
+    /** Development-only staff accounts, see DevSeedRunner. Active only with profile dev or local. */
+    data class DevSeed(
+        val file: String = "dev-admins.env",
     )
 }
 

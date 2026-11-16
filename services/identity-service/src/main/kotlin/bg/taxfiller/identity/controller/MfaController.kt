@@ -1,0 +1,68 @@
+package bg.taxfiller.identity.controller
+
+import bg.taxfiller.identity.dto.MfaCodeRequest
+import bg.taxfiller.identity.dto.MfaEnrolmentDto
+import bg.taxfiller.identity.dto.MfaStatusDto
+import bg.taxfiller.identity.dto.RecoveryCodesDto
+import bg.taxfiller.identity.mapper.AdminMapper
+import bg.taxfiller.identity.model.ActivationResult
+import bg.taxfiller.identity.model.CodeOutcome
+import bg.taxfiller.identity.service.MfaAlreadyEnabledException
+import bg.taxfiller.identity.service.SecondFactorService
+import bg.taxfiller.identity.service.TotpEnrolmentService
+import bg.taxfiller.web.ConflictException
+import bg.taxfiller.web.ProblemException
+import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+/** Second-factor self-service for a signed-in user (D06). The client draws the QR code from `otpauthUri`. */
+@RestController
+@RequestMapping("/users/me/mfa")
+class MfaController(
+    private val enrolment: TotpEnrolmentService,
+    private val secondFactor: SecondFactorService,
+    private val mapper: AdminMapper,
+) {
+    @GetMapping
+    fun status(
+        @AuthenticationPrincipal jwt: Jwt,
+    ): MfaStatusDto = mapper.toDto(secondFactor.status(mapper.self(jwt)))
+
+    /** Returns the same pending secret until it is confirmed; 409 once a second factor is active. */
+    @PostMapping("/enrol")
+    fun enrol(
+        @AuthenticationPrincipal jwt: Jwt,
+    ): MfaEnrolmentDto =
+        try {
+            mapper.toDto(enrolment.begin(mapper.self(jwt)))
+        } catch (_: MfaAlreadyEnabledException) {
+            throw ConflictException("mfa_already_enabled")
+        }
+
+    /** Confirms the first code; the response carries the ten recovery codes, shown only this once. */
+    @PostMapping("/activate")
+    fun activate(
+        @AuthenticationPrincipal jwt: Jwt,
+        @Valid @RequestBody body: MfaCodeRequest,
+    ): RecoveryCodesDto = codes(secondFactor.activate(mapper.self(jwt), body.code))
+
+    @PostMapping("/recovery-codes")
+    fun regenerate(
+        @AuthenticationPrincipal jwt: Jwt,
+        @Valid @RequestBody body: MfaCodeRequest,
+    ): RecoveryCodesDto = codes(secondFactor.regenerateRecoveryCodes(mapper.self(jwt), body.code))
+
+    private fun codes(result: ActivationResult): RecoveryCodesDto =
+        when (result.outcome) {
+            CodeOutcome.OK -> RecoveryCodesDto(result.recoveryCodes)
+            CodeOutcome.LOCKED -> throw ProblemException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts", "Try again later")
+            CodeOutcome.INVALID -> throw ProblemException(HttpStatus.BAD_REQUEST, "invalid_code", "The code is not valid")
+        }
+}

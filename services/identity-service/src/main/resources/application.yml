@@ -47,8 +47,21 @@ taxfiller:
         redirect-uris:
           - http://localhost:8080/api/v1/auth/callback
           - http://localhost:3000/api/v1/auth/callback
+      admin:
+        id: taxfiller-admin
+        secret: ${ADMIN_CLIENT_SECRET:dev-admin-client-secret}
+        redirect-uris:
+          - ${ADMIN_REDIRECT_URI:http://localhost:8080/api/admin/auth/callback}
+      # client credentials: the BFF fetches its own token for flags:read (FLAGS_CLIENT_ID/FLAGS_CLIENT_SECRET there)
+      bff-service:
+        id: taxfiller-bff-service
+        secret: ${BFF_SERVICE_CLIENT_SECRET:dev-bff-service-secret}
       mobile:
         id: taxfiller-mobile
         redirect-uris:
           - taxfiller://auth/callback
           - http://localhost:8082/auth/callback
+    mfa:
+      encryption-key: ${IDENTITY_MFA_KEY:dev-mfa-encryption-key}
+    dev-seed:
+      file: ${DEV_ADMINS_FILE:dev-admins.env}

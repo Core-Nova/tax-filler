@@ -1,5 +1,9 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.config.AdminClientGuardFilter
+import bg.taxfiller.identity.config.MfaAuthenticationSuccessHandler
+import bg.taxfiller.identity.config.MfaGateFilter
+import bg.taxfiller.identity.config.MfaLoginSession
 import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet
@@ -22,24 +26,16 @@ import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
-import org.springframework.security.oauth2.core.AuthorizationGrantType
-import org.springframework.security.oauth2.core.ClientAuthenticationMethod
-import org.springframework.security.oauth2.core.oidc.OidcScopes
 import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.security.oauth2.server.authorization.OAuth2TokenType
-import org.springframework.security.oauth2.server.authorization.client.InMemoryRegisteredClientRepository
-import org.springframework.security.oauth2.server.authorization.client.RegisteredClient
-import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings
-import org.springframework.security.oauth2.server.authorization.settings.ClientSettings
-import org.springframework.security.oauth2.server.authorization.settings.TokenSettings
-import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext
-import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.access.intercept.AuthorizationFilter
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
+import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
+import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.stereotype.Component
 import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPrivateKey
@@ -52,10 +48,16 @@ import java.util.UUID
 class SecurityConfig(
     private val props: IdentityProperties,
 ) {
+    private val bearerRequests = RequestMatcher { it.getHeader("Authorization")?.startsWith("Bearer ", ignoreCase = true) == true }
+
     /** OpenID Connect endpoints: authorize, token, keys, discovery, userinfo. */
     @Bean
     @Order(1)
-    fun authorizationServerChain(http: HttpSecurity): SecurityFilterChain {
+    fun authorizationServerChain(
+        http: HttpSecurity,
+        mfa: MfaLoginSession,
+        users: UserRepository,
+    ): SecurityFilterChain {
         OAuth2AuthorizationServerConfiguration.applyDefaultSecurity(http)
         http.getConfigurer(OAuth2AuthorizationServerConfigurer::class.java).oidc(Customizer.withDefaults())
         http
@@ -65,14 +67,24 @@ class SecurityConfig(
                     MediaTypeRequestMatcher(MediaType.TEXT_HTML),
                 )
             }.oauth2ResourceServer { it.jwt(Customizer.withDefaults()) }
+            // a session that still owes its second factor, and people without a staff role asking for the admin client, stop here
+            // the authorize endpoint filter sits right after AbstractPreAuthenticatedProcessingFilter and answers before
+            // AuthorizationFilter runs, so both checks go in front of it
+            .addFilterBefore(MfaGateFilter(mfa), AbstractPreAuthenticatedProcessingFilter::class.java)
+            .addFilterBefore(AdminClientGuardFilter(props.clients.admin, users), AbstractPreAuthenticatedProcessingFilter::class.java)
         return http.build()
     }
 
     /** Sign-in form and the account API. */
     @Bean
     @Order(2)
-    fun applicationChain(http: HttpSecurity): SecurityFilterChain {
+    fun applicationChain(
+        http: HttpSecurity,
+        mfa: MfaLoginSession,
+        onPasswordAccepted: MfaAuthenticationSuccessHandler,
+    ): SecurityFilterChain {
         http
+            .addFilterBefore(MfaGateFilter(mfa), AuthorizationFilter::class.java)
             .authorizeHttpRequests {
                 it
                     .requestMatchers(HttpMethod.POST, "/users", "/users/verify")
@@ -81,10 +93,10 @@ class SecurityConfig(
                     .permitAll()
                     .anyRequest()
                     .authenticated()
-            }.formLogin(Customizer.withDefaults())
+            }.formLogin { it.successHandler(onPasswordAccepted) }
             .oauth2ResourceServer { it.jwt(Customizer.withDefaults()) }
-            // the two public JSON endpoints carry no session, so there is nothing for CSRF to protect
-            .csrf { it.ignoringRequestMatchers("/users", "/users/verify") }
+            // the two public JSON endpoints and calls with a bearer token carry no session cookie, so there is nothing for CSRF to protect
+            .csrf { it.ignoringRequestMatchers("/users", "/users/verify").ignoringRequestMatchers(bearerRequests) }
             .headers { h ->
                 h.contentSecurityPolicy {
                     it.policyDirectives(
@@ -102,55 +114,6 @@ class SecurityConfig(
 
     @Bean
     fun passwordEncoder(): PasswordEncoder = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()
-
-    @Bean
-    fun registeredClientRepository(encoder: PasswordEncoder): RegisteredClientRepository {
-        val tokens =
-            TokenSettings
-                .builder()
-                .accessTokenTimeToLive(Duration.ofMinutes(props.accessTokenMinutes))
-                .refreshTokenTimeToLive(Duration.ofHours(props.refreshTokenHours))
-                .reuseRefreshTokens(false) // rotate on every use
-                .build()
-        val clientSettings =
-            ClientSettings
-                .builder()
-                .requireProofKey(true)
-                .requireAuthorizationConsent(false)
-                .build()
-
-        val bff =
-            RegisteredClient
-                .withId("client-bff")
-                .clientId(props.clients.bff.id)
-                .clientSecret(encoder.encode(requireNotNull(props.clients.bff.secret) { "bff client secret missing" }))
-                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .redirectUris { it.addAll(props.clients.bff.redirectUris) }
-                .scope(OidcScopes.OPENID)
-                .scope(OidcScopes.PROFILE)
-                .tokenSettings(tokens)
-                .clientSettings(clientSettings)
-                .build()
-
-        // the mobile app cannot keep a secret: a public client protected by PKCE
-        val mobile =
-            RegisteredClient
-                .withId("client-mobile")
-                .clientId(props.clients.mobile.id)
-                .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
-                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .redirectUris { it.addAll(props.clients.mobile.redirectUris) }
-                .scope(OidcScopes.OPENID)
-                .scope(OidcScopes.PROFILE)
-                .tokenSettings(tokens)
-                .clientSettings(clientSettings)
-                .build()
-
-        return InMemoryRegisteredClientRepository(bff, mobile)
-    }
 
     /**
      * Signing key. Generated at start for now, so tokens do not survive a restart;
@@ -173,18 +136,6 @@ class SecurityConfig(
 
     @Bean
     fun authorizationServerSettings(): AuthorizationServerSettings = AuthorizationServerSettings.builder().issuer(props.issuer).build()
-
-    /** Adds what the other services need to the access token: roles, audience, session id. */
-    @Bean
-    fun tokenCustomizer(users: UserRepository): OAuth2TokenCustomizer<JwtEncodingContext> =
-        OAuth2TokenCustomizer { context ->
-            if (context.tokenType == OAuth2TokenType.ACCESS_TOKEN) {
-                val userId = UUID.fromString(context.getPrincipal<org.springframework.security.core.Authentication>().name)
-                context.claims.audience(listOf(props.audience))
-                context.claims.claim("roles", users.roles(userId).map { it.name }.sorted())
-                context.authorization?.id?.let { context.claims.claim("sid", it) }
-            }
-        }
 }
 
 /**

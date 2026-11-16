@@ -1,11 +1,15 @@
 package bg.taxfiller.security
 
-/** Roles a user can hold. A user may hold several: an accountant is also a tax user. */
+/**
+ * Roles a user can hold. A user may hold several: an accountant is also a tax user.
+ * SUPPORT, ADMIN and ANALYST are staff roles: identity-service requires a second factor for them.
+ */
 enum class Role {
     TAX_USER,
     ACCOUNTANT,
     SUPPORT,
     ADMIN,
+    ANALYST,
 }
 
 /**

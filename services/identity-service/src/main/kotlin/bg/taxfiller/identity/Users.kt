@@ -220,7 +220,7 @@ class UserService(
     }
 
     /** At most one link a minute and [MAX_LINKS_PER_DAY] a day per account; over the limit nothing is sent and nothing is said. */
-    private fun resendVerification(
+    fun resendVerification(
         userId: UUID,
         email: String,
     ) {
