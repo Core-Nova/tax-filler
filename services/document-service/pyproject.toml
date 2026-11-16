@@ -49,12 +49,33 @@ target-version = "py312"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "PL", "RUF"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "PL", "RUF", "PLR1702"]
+# PLR1702 (too many nested blocks) is a preview rule; only the explicitly selected preview rules run.
+preview = true
+explicit-preview-rules = true
 ignore = [
     "PLR2004", "RUF001", "RUF002", "RUF003",
-    "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917",  # parsers and drawing code branch a lot
+    "PLR0911", "PLR0912", "PLR0915", "PLR0917",  # parsers and drawing code branch a lot
 ]
 
+[tool.ruff.lint.pylint]
+# Code guidelines section 2: at most 5 parameters (PLR0913) and 3 levels of nesting (PLR1702).
+max-args = 5
+max-nested-blocks = 3
+
 [tool.ruff.lint.per-file-ignores]
+# Baseline for the code guidelines: files that already break PLR0913 or PLR1702 (18 violations,
+# 2026-11-16). The list may only shrink; never add a file here.
+"src/docscan/api/db.py" = ["PLR0913"]
+"src/docscan/api/problems.py" = ["PLR0913"]
+"src/docscan/api/service.py" = ["PLR0913", "PLR1702"]
+"src/docscan/checks.py" = ["PLR1702"]
+"src/docscan/fuzzy.py" = ["PLR1702"]
+"src/docscan/samples.py" = ["PLR0913"]
+"src/docscan/templates.py" = ["PLR0913"]
+"src/docscan/textlayer.py" = ["PLR1702"]
+"src/docscan/worker.py" = ["PLR0913"]
+"tests/conftest.py" = ["PLR0913"]
+"tests/service/test_flow.py" = ["PLR0913"]
 "tests/*" = ["PLC0415"]
 "tests/service/*" = ["PLC0415", "E501", "B017"]

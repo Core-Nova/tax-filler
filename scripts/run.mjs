@@ -1,6 +1,6 @@
 // Small cross-platform launcher for the non-Node toolchains.
 //   node scripts/run.mjs gradle <args...>
-//   node scripts/run.mjs python-test | python-lint
+//   node scripts/run.mjs python-test | python-lint | python-shape
 import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,10 +26,15 @@ switch (what) {
   case 'python-test':
     run('uv', ['run', 'pytest', '-q', ...rest], docService);
     break;
+  case 'python-shape':
+    run('uv', ['run', 'python', '../../scripts/check-code-shape.py', ...rest], docService);
+    break;
   case 'python-lint':
     run('uv', ['run', 'ruff', 'check', '.', ...rest], docService);
     break;
   default:
-    console.error('usage: node scripts/run.mjs gradle <args> | python-test | python-lint');
+    console.error(
+      'usage: node scripts/run.mjs gradle <args> | python-test | python-lint | python-shape',
+    );
     process.exit(2);
 }

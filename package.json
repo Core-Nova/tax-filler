@@ -24,6 +24,7 @@
     "test:ts": "pnpm -r --if-present test",
     "test:kotlin": "node scripts/run.mjs gradle test",
     "test:python": "node scripts/run.mjs python-test",
+    "lint:python": "node scripts/run.mjs python-lint && node scripts/run.mjs python-shape",
     "test": "pnpm test:ts && pnpm test:kotlin && pnpm test:python",
     "e2e": "pnpm --filter @taxfiller/e2e test",
     "check:secrets": "node scripts/check-secrets.mjs"
