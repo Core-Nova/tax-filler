@@ -2,6 +2,8 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: identity-service
+  # after the Deployments: an HPA whose target does not exist yet is Degraded and would fail the wave
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: identity-service }
   minReplicas: 2
@@ -14,6 +16,8 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: tax-engine
+  # after the Deployments: an HPA whose target does not exist yet is Degraded and would fail the wave
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: tax-engine }
   minReplicas: 2
@@ -26,6 +30,8 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: filing-service
+  # after the Deployments: an HPA whose target does not exist yet is Degraded and would fail the wave
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: filing-service }
   minReplicas: 2
@@ -38,6 +44,8 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: bff
+  # after the Deployments: an HPA whose target does not exist yet is Degraded and would fail the wave
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: bff }
   minReplicas: 2
@@ -50,6 +58,8 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: client
+  # after the Deployments: an HPA whose target does not exist yet is Degraded and would fail the wave
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: client }
   minReplicas: 2
@@ -62,6 +72,8 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: kong
+  # after the Deployments: an HPA whose target does not exist yet is Degraded and would fail the wave
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: kong }
   minReplicas: 2

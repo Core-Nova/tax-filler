@@ -187,6 +187,7 @@ const pdbYaml = () =>
 kind: PodDisruptionBudget
 metadata:
   name: ${n}
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:
   minAvailable: 1
   selector:
@@ -202,6 +203,8 @@ const hpaYaml = () =>
 kind: HorizontalPodAutoscaler
 metadata:
   name: ${n}
+  # after the Deployments: an HPA whose target does not exist yet is Degraded and would fail the wave
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: ${n} }
   minReplicas: 2

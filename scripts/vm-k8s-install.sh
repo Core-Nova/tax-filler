@@ -127,14 +127,20 @@ sudo systemctl restart taxfiller-port-holder
 sleep 2
 ss -ltn | grep -E ':(80|443)\s' || true
 
-# 7. metrics-server. After k3s restarts the packaged metrics-server keeps failing its scrapes
-# ("timeout to access kubelet", "no metrics to serve") until its pod is recreated; a fresh pod works.
-# So recreate it once when the Metrics API is not answering (stateless pod, no real downtime).
+# 7. metrics-server (Y03). Diagnosis: the kubelet answers /metrics/resource in 9 to 12 s while the VM is
+# busy (pods starting, load 4 on a small VM), longer than the 10 s scrape timeout of the packaged
+# metrics-server, so every scrape fails ("timeout to access kubelet") and the readiness probe says
+# "no metrics to serve", also after a k3s restart. Network and TLS are fine (5 ms). Fix: scrape
+# timeout 40 s, resolution 60 s. k3s rewrites its packaged manifest on restart, so patch here
+# (idempotent; this script runs after every install and k3s restart).
 log "metrics-server (kubectl top)"
-if ! kubectl top nodes >/dev/null 2>&1; then
-  kubectl -n kube-system delete pod -l k8s-app=metrics-server --wait=false
-  for i in $(seq 1 40); do kubectl top nodes >/dev/null 2>&1 && break; sleep 3; done
+if ! kubectl -n kube-system get deploy metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q kubelet-request-timeout; then
+  kubectl -n kube-system patch deploy metrics-server --type=json -p='[
+   {"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-request-timeout=40s"},
+   {"op":"replace","path":"/spec/template/spec/containers/0/args/4","value":"--metric-resolution=60s"}]'
+  kubectl -n kube-system rollout status deploy/metrics-server --timeout=180s
 fi
+for i in $(seq 1 40); do kubectl top nodes >/dev/null 2>&1 && break; sleep 5; done
 kubectl top nodes || echo "metrics-server is still warming up; retry 'kubectl top nodes' in a minute"
 
 log "done"
