@@ -13,8 +13,7 @@ data:
   IDENTITY_COOKIE_NAME: __Host-identity
   IDENTITY_COOKIE_SECURE: 'true'
   IDENTITY_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/identity
-  MAIL_HOST: mailpit.taxfiller-data.svc
-  MAIL_PORT: '1025'
+  NATS_URL: nats://nats.taxfiller-data.svc:4222
   TAXFILLER_IDENTITY_CLIENTS_BFF_REDIRECTURIS_0: https://taxfiller.localhost/api/v1/auth/callback
 ---
 apiVersion: apps/v1

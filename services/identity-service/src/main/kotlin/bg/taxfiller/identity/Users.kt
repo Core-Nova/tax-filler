@@ -4,21 +4,25 @@ import bg.taxfiller.security.Role
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.mail.SimpleMailMessage
-import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.security.crypto.password.PasswordEncoder
-import org.springframework.stereotype.Component
 import org.springframework.stereotype.Repository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.Base64
 import java.util.UUID
+
+/** When a one-time link was issued and when it stops working. */
+data class TokenTimes(
+    val createdAt: Instant,
+    val expiresAt: Instant,
+)
 
 data class UserRecord(
     val id: UUID,
@@ -111,13 +115,30 @@ class UserRepository(
         tokenHash: String,
         userId: UUID,
         purpose: String,
-        expiresAt: Instant,
+        times: TokenTimes,
     ) {
         jdbc
-            .sql("insert into one_time_token (token_hash, user_id, purpose, expires_at) values (?, ?, ?, ?)")
-            .params(tokenHash, userId, purpose, OffsetDateTime.ofInstant(expiresAt, ZoneOffset.UTC))
-            .update()
+            .sql("insert into one_time_token (token_hash, user_id, purpose, expires_at, created_at) values (?, ?, ?, ?, ?)")
+            .params(
+                tokenHash,
+                userId,
+                purpose,
+                OffsetDateTime.ofInstant(times.expiresAt, ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(times.createdAt, ZoneOffset.UTC),
+            ).update()
     }
+
+    /** How many links of this purpose were issued to the account since [since]; used for the resend limits. */
+    fun tokensIssuedSince(
+        userId: UUID,
+        purpose: String,
+        since: Instant,
+    ): Int =
+        jdbc
+            .sql("select count(*) from one_time_token where user_id = ? and purpose = ? and created_at > ?")
+            .params(userId, purpose, OffsetDateTime.ofInstant(since, ZoneOffset.UTC))
+            .query(Int::class.java)
+            .single()
 
     /** Marks the token used and returns its owner, or null if it is unknown, expired or already used. */
     fun consumeToken(
@@ -150,53 +171,15 @@ class UserRepository(
     )
 }
 
-/** Sends account emails. An interface so tests can capture messages instead of sending them. */
-interface Mailer {
-    fun sendVerification(
-        email: String,
-        link: String,
-    )
-}
-
-@Component
-class SmtpMailer(
-    private val sender: JavaMailSender,
-    private val props: IdentityProperties,
-) : Mailer {
-    override fun sendVerification(
-        email: String,
-        link: String,
-    ) {
-        val message =
-            SimpleMailMessage().apply {
-                from = props.mailFrom
-                setTo(email)
-                subject = "Потвърди имейла си / Confirm your email"
-                text =
-                    """
-                    Здравей,
-
-                    Отвори тази връзка, за да потвърдиш имейла си. Тя важи 24 часа.
-                    Open this link to confirm your email. It is valid for 24 hours.
-
-                    $link
-
-                    Ако не си създавал профил, не прави нищо.
-                    If you did not create an account, do nothing.
-                    """.trimIndent()
-            }
-        sender.send(message)
-    }
-}
-
 class WeakPasswordException : RuntimeException("weak password")
 
 @Service
 class UserService(
     private val users: UserRepository,
     private val encoder: PasswordEncoder,
-    private val mailer: Mailer,
+    private val notifier: VerificationNotifier,
     private val props: IdentityProperties,
+    private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(UserService::class.java)
     private val random = SecureRandom()
@@ -215,8 +198,8 @@ class UserService(
         if (!isAcceptablePassword(password, email)) throw WeakPasswordException()
         val existing = users.findByEmail(email)
         if (existing != null) {
-            // an unverified account gets a fresh link; a verified one gets nothing
-            if (!existing.emailVerified) sendVerification(existing.id, existing.email)
+            // an unverified account gets a fresh link, within the resend limits; a verified one gets nothing
+            if (!existing.emailVerified) resendVerification(existing.id, existing.email)
             return
         }
         val id = UUID.randomUUID()
@@ -225,7 +208,7 @@ class UserService(
         } catch (_: DuplicateKeyException) {
             return // lost a race with the same address: same silent outcome
         }
-        sendVerification(id, email)
+        sendVerification(id, email, REASON_REGISTERED)
         log.info("account created {}", id)
     }
 
@@ -236,13 +219,30 @@ class UserService(
         return true
     }
 
-    private fun sendVerification(
+    /** At most one link a minute and [MAX_LINKS_PER_DAY] a day per account; over the limit nothing is sent and nothing is said. */
+    private fun resendVerification(
         userId: UUID,
         email: String,
     ) {
+        val now = clock.instant()
+        val lastMinute = users.tokensIssuedSince(userId, PURPOSE_VERIFY, now.minus(Duration.ofMinutes(1)))
+        val lastDay = users.tokensIssuedSince(userId, PURPOSE_VERIFY, now.minus(Duration.ofDays(1)))
+        if (lastMinute >= 1 || lastDay >= MAX_LINKS_PER_DAY) {
+            log.info("verification resend limited {}", userId)
+            return
+        }
+        sendVerification(userId, email, REASON_RESENT)
+    }
+
+    private fun sendVerification(
+        userId: UUID,
+        email: String,
+        reason: String,
+    ) {
         val token = newToken()
-        users.saveToken(sha256(token), userId, PURPOSE_VERIFY, Instant.now().plus(Duration.ofHours(24)))
-        mailer.sendVerification(email, "${props.publicBaseUrl}/verify-email?token=$token")
+        val now = clock.instant()
+        users.saveToken(sha256(token), userId, PURPOSE_VERIFY, TokenTimes(now, now.plus(Duration.ofHours(24))))
+        notifier.requestVerification(userId, email, "${props.publicBaseUrl}/verify-email?token=$token", reason)
     }
 
     private fun newToken(): String {
@@ -253,6 +253,9 @@ class UserService(
 
     companion object {
         const val PURPOSE_VERIFY = "verify_email"
+        const val MAX_LINKS_PER_DAY = 5
+        const val REASON_REGISTERED = "user.registered"
+        const val REASON_RESENT = "verification.resent"
         const val MIN_PASSWORD_LENGTH = 10
         const val MAX_PASSWORD_LENGTH = 128
         private val COMMON = setOf("password", "parola", "12345678", "qwerty", "taxfiller")

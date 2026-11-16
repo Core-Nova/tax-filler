@@ -20,9 +20,6 @@ spring:
     password: ${IDENTITY_DB_PASSWORD:dev-service}
   flyway:
     enabled: true
-  mail:
-    host: ${MAIL_HOST:localhost}
-    port: ${MAIL_PORT:1025}
 
 management:
   endpoints:
@@ -39,7 +36,8 @@ taxfiller:
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
     public-base-url: ${PUBLIC_BASE_URL:http://localhost:8082}
-    mail-from: no-reply@taxfiller.localhost
+    nats-url: ${NATS_URL:nats://localhost:4222}
+    default-locale: bg
     access-token-minutes: 10
     refresh-token-hours: 12
     clients:
