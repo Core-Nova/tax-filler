@@ -15,6 +15,7 @@ include(
     "libs:testing",
     "tools:detekt-rules",
     "services:identity-service",
+    "services:notification-service",
     "services:tax-engine",
     "services:filing-service",
 )

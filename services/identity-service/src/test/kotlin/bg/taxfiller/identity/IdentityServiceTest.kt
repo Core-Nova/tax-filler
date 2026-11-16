@@ -49,7 +49,7 @@ class IdentityServiceTest {
 
     @Autowired lateinit var mvc: MockMvc
 
-    @Autowired lateinit var mailer: CapturingMailer
+    @Autowired lateinit var notifier: CapturingNotifier
 
     @Autowired lateinit var json: ObjectMapper
 
@@ -72,7 +72,7 @@ class IdentityServiceTest {
         mvc
             .post("/users/verify") {
                 contentType = MediaType.APPLICATION_JSON
-                content = json.writeValueAsString(mapOf("token" to mailer.tokenFor(email)))
+                content = json.writeValueAsString(mapOf("token" to notifier.tokenFor(email)))
             }.andExpect { status { isNoContent() } }
         return email
     }
@@ -202,7 +202,7 @@ class IdentityServiceTest {
                 .single()
         hash shouldContain "\$argon2id\$"
         hash shouldNotContain PASSWORD
-        val token = mailer.tokenFor(email)
+        val token = notifier.tokenFor(email)
         jdbc
             .sql("select count(*) from one_time_token where token_hash = ?")
             .param(token)
@@ -214,7 +214,7 @@ class IdentityServiceTest {
     fun `a verification link works once`() {
         val email = newEmail()
         register(email)
-        val body = json.writeValueAsString(mapOf("token" to mailer.tokenFor(email)))
+        val body = json.writeValueAsString(mapOf("token" to notifier.tokenFor(email)))
         mvc
             .post("/users/verify") {
                 contentType = MediaType.APPLICATION_JSON
@@ -345,9 +345,9 @@ class IdentityServiceTest {
     @Test
     fun `only one mail is sent per registration and none for a verified duplicate`() {
         val email = registerAndVerify()
-        val before = mailer.sent.filter { it.email == email }
+        val before = notifier.sent.filter { it.email == email }
         before shouldHaveSize 1
         register(email)
-        mailer.sent.filter { it.email == email } shouldHaveSize 1
+        notifier.sent.filter { it.email == email } shouldHaveSize 1
     }
 }

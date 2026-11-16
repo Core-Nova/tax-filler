@@ -1,0 +1,42 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5432/notification}
+    username: ${NOTIFICATION_DB_USER:notification_svc}
+    password: ${NOTIFICATION_DB_PASSWORD:dev-service}
+  flyway:
+    enabled: true
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+taxfiller:
+  notification:
+    # smtp: real delivery (Mailpit in development); log: records nothing but a log line, for tests
+    sender: ${NOTIFICATION_SENDER:smtp}
+    mail-from: ${MAIL_FROM:Tax Filler <no-reply@taxfiller.localhost>}
+    # a link in an email may point only at these hosts; stops a caller from sending our mail with a foreign link
+    allowed-link-hosts: ${NOTIFICATION_LINK_HOSTS:localhost,taxfiller.localhost,app.taxfiller.localhost}
+    nats:
+      enabled: ${NOTIFICATION_NATS_ENABLED:true}
+      url: ${NATS_URL:nats://localhost:4222}
+      stream: NOTIFY
+      subject: notify.email.requested
+      durable: notification-service
+    retry:
+      attempts: 3
+      first-delay-millis: 500

@@ -1,5 +1,6 @@
 // Live check of a running identity-service: register, read the mail from Mailpit, verify.
-// Usage: node scripts/smoke-identity.mjs   (needs `pnpm infra:up` and the service on :8081)
+// Usage: node scripts/smoke-identity.mjs   (needs `pnpm infra:up`, identity-service on :8081 and
+// notification-service on :8086: identity asks it over NATS to send the mail, Mailpit then receives it)
 const identity = process.env.IDENTITY_URL ?? 'http://localhost:8081';
 const mailpit = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 
@@ -30,7 +31,7 @@ step('register returns 202', reg.status === 202);
 step('request id header present', Boolean(reg.headers.get('x-request-id')));
 
 let token;
-for (let i = 0; i < 20 && !token; i += 1) {
+for (let i = 0; i < 40 && !token; i += 1) {
   const list = await fetch(
     `${mailpit}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
   ).then((r) => r.json());

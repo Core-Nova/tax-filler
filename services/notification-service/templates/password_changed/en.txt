@@ -1,0 +1,7 @@
+Hello,
+
+on {{date}} the password of your Tax Filler account was changed.
+
+If this was you, you do not need to do anything. If it was not, secure your account right away:
+
+{{link}}

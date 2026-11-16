@@ -80,6 +80,16 @@ publishes `delegation.revoked` so services can drop open sessions.
 `user.registered`, `user.deleted`, `accountant.verified`, `delegation.granted`,
 `delegation.revoked`, `login.failed` (for abuse detection).
 
+## Email
+
+identity-service sends no email itself. The verification link is requested by publishing
+`notify.email.requested` (template `verify_email`, param `link`) through `libs/messaging`; the
+publish runs after the transaction commits. There is no outbox yet: if NATS is away at that moment
+the mail is lost and the user asks for a new link. Resend limits per account: 1 a minute and 5 a
+day (counted from `one_time_token.created_at`); over the limit the endpoint answers as usual and
+sends nothing. Contract: `contracts/events/notify.md`. Needs notification-service running to
+deliver (see `scripts/smoke-identity.mjs`).
+
 ## Rules
 
 - A grant is always created by the taxpayer, never by the accountant.

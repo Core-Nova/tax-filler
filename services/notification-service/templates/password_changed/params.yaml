@@ -1,0 +1,7 @@
+params:
+  date:
+    kind: date
+    sample: '2026-11-16'
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/account/security

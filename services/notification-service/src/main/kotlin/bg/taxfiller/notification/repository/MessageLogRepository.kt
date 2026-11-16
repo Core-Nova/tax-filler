@@ -1,0 +1,34 @@
+package bg.taxfiller.notification.repository
+
+import bg.taxfiller.notification.entity.MessageLogEntity
+import bg.taxfiller.notification.model.MessageStatus
+import java.time.Instant
+
+/** The message log: what was asked of us and how it ended. One row per message id. */
+interface MessageLogRepository {
+    /** True when the row was created now; false when the message id was already known. */
+    fun insertIfAbsent(entry: MessageLogEntity): Boolean
+
+    fun statusOf(messageId: String): MessageStatus?
+
+    fun find(messageId: String): MessageLogEntity?
+
+    /** Counts a delivery attempt on a message that is not final yet. */
+    fun recordAttempt(
+        messageId: String,
+        now: Instant,
+    )
+
+    fun finish(
+        messageId: String,
+        status: MessageStatus,
+        detail: Outcome,
+        now: Instant,
+    )
+}
+
+/** What is stored when a message reaches a status: a provider id on success, a failure code otherwise. */
+data class Outcome(
+    val providerId: String? = null,
+    val failure: String? = null,
+)

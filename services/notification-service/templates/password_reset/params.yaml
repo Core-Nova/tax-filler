@@ -1,0 +1,4 @@
+params:
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/reset-password?token=sample-token

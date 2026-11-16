@@ -62,6 +62,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Contracts overview](../contracts/README.md)
 - [Questions contract](../contracts/questions/README.md)
 - [Documents contract](../contracts/documents/README.md)
+- [Notify contract (email command)](../contracts/events/notify.md)
 
 ## Deployment
 

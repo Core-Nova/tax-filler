@@ -1,0 +1,72 @@
+package bg.taxfiller.notification.service
+
+import bg.taxfiller.notification.model.EmailLayout
+import bg.taxfiller.notification.model.EmailTemplate
+import bg.taxfiller.notification.model.RenderedEmail
+import bg.taxfiller.notification.model.TemplateLocale
+
+/** The `{{name}}` syntax shared by the renderer and the linter. */
+object Placeholders {
+    val PATTERN = Regex("""\{\{([^{}]*)}}""")
+    val VALID_NAME = Regex("^[a-z][a-z0-9_]*$")
+
+    /** Names the layout fills itself; a template parameter may not use them. */
+    val LAYOUT_NAMES = setOf("content", "subject", "footer", "lang")
+
+    fun namesIn(text: String): List<String> = PATTERN.findAll(text).map { it.groupValues[1] }.toList()
+
+    /** One pass over [text]: a value that itself contains braces is never looked at again. */
+    fun fill(
+        text: String,
+        values: Map<String, String>,
+    ): String =
+        PATTERN.replace(text) {
+            values[it.groupValues[1]] ?: error("unresolved placeholder in template")
+        }
+}
+
+/** Fills a template and the shared layout with already validated parameter values. */
+class TemplateRenderer(
+    private val layout: EmailLayout,
+) {
+    fun render(
+        template: EmailTemplate,
+        locale: TemplateLocale,
+        params: Map<String, String>,
+    ): RenderedEmail {
+        val subject = Placeholders.fill(template.subjects.getValue(locale), params)
+        val body = template.bodies.getValue(locale)
+        val footer = layout.footers.getValue(locale)
+        val innerHtml =
+            Placeholders
+                .fill(
+                    body.html,
+                    params.mapValues {
+                        escapeHtml(it.value)
+                    },
+                ).replace(BUTTON_CLASS, "style=\"${layout.buttonStyle}\"")
+        val html =
+            Placeholders.fill(
+                layout.html,
+                mapOf("lang" to locale.code, "subject" to escapeHtml(subject), "content" to innerHtml.trim(), "footer" to footer.html),
+            )
+        val text =
+            Placeholders.fill(
+                layout.text,
+                mapOf("content" to Placeholders.fill(body.text, params).trim(), "footer" to footer.text),
+            )
+        return RenderedEmail(subject, html, text)
+    }
+
+    private fun escapeHtml(value: String): String =
+        value
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&#39;")
+
+    private companion object {
+        const val BUTTON_CLASS = "class=\"btn\""
+    }
+}

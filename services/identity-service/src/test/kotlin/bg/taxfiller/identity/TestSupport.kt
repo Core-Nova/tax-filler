@@ -4,6 +4,12 @@ import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
 import java.sql.DriverManager
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -34,20 +40,24 @@ object TestDatabase {
     }
 }
 
-/** Captures account emails instead of sending them. */
-class CapturingMailer : Mailer {
+/** Captures the verification emails identity-service would have asked notification-service to send. */
+class CapturingNotifier : VerificationNotifier {
     data class Sent(
+        val userId: UUID,
         val email: String,
         val link: String,
+        val reason: String,
     )
 
     val sent = CopyOnWriteArrayList<Sent>()
 
-    override fun sendVerification(
+    override fun requestVerification(
+        userId: UUID,
         email: String,
         link: String,
+        reason: String,
     ) {
-        sent.add(Sent(email, link))
+        sent.add(Sent(userId, email, link, reason))
     }
 
     fun tokenFor(email: String): String =
@@ -57,9 +67,28 @@ class CapturingMailer : Mailer {
             .substringAfter("token=")
 }
 
+/** A clock the tests move by hand, so the resend limits can be checked without waiting. */
+class MutableClock(
+    private var now: Instant = Instant.now(),
+) : Clock() {
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+
+    override fun withZone(zone: ZoneId): Clock = this
+
+    override fun instant(): Instant = now
+
+    fun advance(by: Duration) {
+        now = now.plus(by)
+    }
+}
+
 @TestConfiguration
 class TestBeans {
     @Bean
     @Primary
-    fun capturingMailer(): CapturingMailer = CapturingMailer()
+    fun capturingNotifier(): CapturingNotifier = CapturingNotifier()
+
+    @Bean
+    @Primary
+    fun testClock(): MutableClock = MutableClock()
 }
