@@ -27,7 +27,8 @@
     "lint:python": "node scripts/run.mjs python-lint && node scripts/run.mjs python-shape",
     "test": "pnpm test:ts && pnpm test:kotlin && pnpm test:python",
     "e2e": "pnpm --filter @taxfiller/e2e test",
-    "check:secrets": "node scripts/check-secrets.mjs"
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "docs:check": "node --test scripts/check-docs.test.mjs && node scripts/check-docs.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.12.0",
