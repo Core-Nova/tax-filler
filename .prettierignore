@@ -13,3 +13,4 @@ services/document-service/templates
 .claude
 playwright-report
 test-results
+eslint-suppressions.json
