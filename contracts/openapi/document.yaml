@@ -222,6 +222,10 @@ components:
         templateSetVersion: { type: [string, 'null'] }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+        attempts:
+          type: integer
+          minimum: 1
+          description: Scan tries; a document stuck in queued/reading for 2 minutes is re-queued, and fails with processing_timeout after the third.
         layout: { type: [string, 'null'], description: Only with fields }
         fields:
           type: array

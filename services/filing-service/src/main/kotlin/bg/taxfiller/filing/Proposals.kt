@@ -28,6 +28,8 @@ data class Proposal(
     val reason: String?,
     val receivedAt: Instant,
     val status: String,
+    /** e.g. `[{"code":"year_mismatch","documentYear":2025,"caseYear":2026}]`; empty when nothing is odd. */
+    val warnings: JsonNode,
 )
 
 @Repository
@@ -42,18 +44,19 @@ class ProposalRepository(
         docType: String,
         fields: JsonNode,
         templateSetVersion: String?,
+        warnings: JsonNode = json.createArrayNode(),
     ) {
         jdbc
             .sql(
                 """
-                insert into proposal (document_id, case_id, doc_type, fields, template_set_version, status)
-                values (?, ?, ?, ?::jsonb, ?, 'pending')
+                insert into proposal (document_id, case_id, doc_type, fields, template_set_version, warnings, status)
+                values (?, ?, ?, ?::jsonb, ?, ?::jsonb, 'pending')
                 on conflict (document_id) do update
                    set doc_type = excluded.doc_type, fields = excluded.fields, template_set_version = excluded.template_set_version,
-                       status = 'pending', reason = null, received_at = now()
+                       warnings = excluded.warnings, status = 'pending', reason = null, received_at = now()
                  where proposal.status <> 'confirmed' and proposal.case_id = excluded.case_id
                 """.trimIndent(),
-            ).params(documentId, caseId, docType, json.writeValueAsString(fields), templateSetVersion)
+            ).params(documentId, caseId, docType, json.writeValueAsString(fields), templateSetVersion, json.writeValueAsString(warnings))
             .update()
     }
 
@@ -79,7 +82,7 @@ class ProposalRepository(
     ): Proposal? =
         jdbc
             .sql(
-                "select document_id, case_id, doc_type, fields::text as fields, reason, received_at, status from proposal where case_id = ? and document_id = ?",
+                "select document_id, case_id, doc_type, fields::text as fields, reason, received_at, status, warnings::text as warnings from proposal where case_id = ? and document_id = ?",
             ).params(caseId, documentId)
             .query { rs, _ ->
                 Proposal(
@@ -90,6 +93,7 @@ class ProposalRepository(
                     reason = rs.getString("reason"),
                     receivedAt = rs.getTimestamp("received_at").toInstant(),
                     status = rs.getString("status"),
+                    warnings = json.readTree(rs.getString("warnings")),
                 )
             }.optional()
             .orElse(null)
@@ -189,10 +193,46 @@ class ProposalIntake(
             SUBJECT_EXTRACTED -> {
                 val docType = body["docType"]?.takeIf { it.isTextual }?.asText() ?: return drop("no_doc_type", documentId)
                 val fields = body["fields"]?.takeIf { it.isArray } ?: return drop("no_fields", documentId)
-                proposals.savePending(documentId, caseId, docType, fields, body["templateSetVersion"]?.asText())
+                proposals.savePending(
+                    documentId,
+                    caseId,
+                    docType,
+                    fields,
+                    body["templateSetVersion"]?.asText(),
+                    warningsFor(fields, case.taxYear),
+                )
             }
             SUBJECT_FAILED -> proposals.saveFailed(documentId, caseId, body["reason"]?.asText()?.take(64) ?: "failed")
             else -> drop("unknown_subject", documentId)
+        }
+    }
+
+    /** A scanned year that differs from the case's year is kept as a proposal but flagged. */
+    private fun warningsFor(
+        fields: JsonNode,
+        caseYear: Int,
+    ) = json.createArrayNode().also { out ->
+        val documentYear =
+            fields
+                .firstOrNull { it["key"]?.asText() == YEAR_FIELD }
+                ?.get("value")
+                ?.let { v ->
+                    if (v.isIntegralNumber) {
+                        v.asInt()
+                    } else {
+                        v
+                            .takeIf { it.isTextual }
+                            ?.asText()
+                            ?.trim()
+                            ?.toIntOrNull()
+                    }
+                }
+        if (documentYear != null && documentYear != caseYear) {
+            out
+                .addObject()
+                .put("code", "year_mismatch")
+                .put("documentYear", documentYear)
+                .put("caseYear", caseYear)
         }
     }
 
@@ -209,6 +249,9 @@ class ProposalIntake(
     companion object {
         const val SUBJECT_EXTRACTED = "document.extracted"
         const val SUBJECT_FAILED = "document.failed"
+
+        /** Every scanner template that reads a year (sb_45_1, sb_45_4) calls the field this. */
+        const val YEAR_FIELD = "tax_year"
     }
 }
 

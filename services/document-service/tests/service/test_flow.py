@@ -372,7 +372,100 @@ async def test_migrations_are_idempotent(comps):
     comps.db.migrate()
     comps.db.migrate()
     with comps.db.pool.connection() as c:
-        assert c.execute("select count(*) as n from schema_migrations").fetchone()["n"] == 1
+        assert c.execute("select count(*) as n from schema_migrations").fetchone()["n"] == 2
+
+
+# ------------------------------------------------------------------------- stuck documents
+async def lose_jobs(worker: Worker) -> None:
+    """Take every waiting scan job off the stream, as if the worker had died with it."""
+    while True:
+        try:
+            msgs = await worker._scan_sub.fetch(5, timeout=0.5)
+        except Exception:
+            return
+        for m in msgs:
+            await m.term()
+
+
+async def test_stuck_queued_document_is_requeued_and_then_scanned(
+    client, comps, worker, token, sample
+):
+    tok = token("alice")
+    doc_id = await upload(client, tok, sample.pdf)
+    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await lose_jobs(worker)
+
+    assert await worker.sweep_stuck() == 0  # still young
+    comps.db.backdate_updated(doc_id, 300)
+    assert await worker.sweep_stuck() == 1
+    row = comps.db.get_document(doc_id)
+    assert row["status"] == "queued" and row["attempts"] == 2
+
+    await run_worker(worker)
+    body = (await client.get(f"/documents/{doc_id}", headers=auth(tok))).json()
+    assert body["status"] == "done" and body["attempts"] == 2 and body["updatedAt"]
+    listed = (await client.get("/documents?caseId=case-1", headers=auth(tok))).json()["documents"]
+    assert listed[0]["attempts"] == 2 and listed[0]["updatedAt"]
+
+
+async def test_stuck_reading_document_is_requeued(client, comps, worker, token, sample):
+    tok = token("alice")
+    doc_id = await upload(client, tok, sample.pdf)
+    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await lose_jobs(worker)
+    comps.db.transition(doc_id, "reading")
+    comps.db.backdate_updated(doc_id, 300)
+    assert await worker.sweep_stuck() == 1
+    await run_worker(worker)
+    assert comps.db.get_document(doc_id)["status"] == "done"
+
+
+async def test_three_timeouts_fail_the_document_and_publish_the_event(
+    client, comps, worker, token, sample
+):
+    tok = token("alice")
+    doc_id = await upload(client, tok, sample.pdf)
+    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await lose_jobs(worker)
+    for expected in (2, 3):
+        comps.db.backdate_updated(doc_id, 300)
+        assert await worker.sweep_stuck() == 1
+        assert comps.db.get_document(doc_id)["attempts"] == expected
+        await lose_jobs(worker)
+    comps.db.backdate_updated(doc_id, 300)
+    assert await worker.sweep_stuck() == 1
+    row = comps.db.get_document(doc_id)
+    assert row["status"] == "failed" and row["failure_reason"] == "processing_timeout"
+    failed = await events(comps, "failed")
+    assert len(failed) == 1
+    assert failed[0]["documentId"] == doc_id and failed[0]["reason"] == "processing_timeout"
+    assert await worker.sweep_stuck() == 0  # final: left alone
+
+
+async def test_complete_on_a_fresh_queued_document_does_nothing(
+    client, comps, worker, token, sample
+):
+    tok = token("alice")
+    doc_id = await upload(client, tok, sample.pdf)
+    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    assert r.status_code == 202 and r.json()["status"] == "queued"
+    assert comps.db.get_document(doc_id)["attempts"] == 1
+    await run_worker(worker)  # exactly one job on the stream
+    assert await worker.poll_scan(timeout=0.5) == 0
+
+
+async def test_complete_on_a_stale_document_requeues_it(client, comps, worker, token, sample):
+    tok = token("alice")
+    doc_id = await upload(client, tok, sample.pdf)
+    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await lose_jobs(worker)
+    comps.db.backdate_updated(doc_id, 300)
+    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    assert r.status_code == 202 and r.json()["status"] == "queued"
+    assert comps.db.get_document(doc_id)["attempts"] == 2
+    await run_worker(worker)
+    assert comps.db.get_document(doc_id)["status"] == "done"
 
 
 # ------------------------------------------------------------------------- logging

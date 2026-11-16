@@ -180,6 +180,9 @@ class DocumentService:
             # client may call complete again
             await self._publish_scan(doc, principal)
             self.db.transition(doc["id"], "queued", from_=("uploaded",))
+        elif status in {"queued", "reading"}:
+            # "Try again": a young job is left alone, an old one is put back
+            await requeue_if_stuck(self.s, self.db, self.bus, doc["id"])
         return {"documentId": str(doc["id"]), "status": self.db.get_document(doc["id"])["status"]}
 
     async def _publish_scan(self, doc: dict[str, Any], principal: Principal) -> None:
@@ -216,6 +219,7 @@ class DocumentService:
             "templateSetVersion": doc["template_set_version"],
             "createdAt": _iso(doc["created_at"]),
             "updatedAt": _iso(doc["updated_at"]),
+            "attempts": doc["attempts"],
         }
         if include_fields and doc["status"] in {"done", "needs_review"}:
             ext = self.db.get_extraction(doc["id"])
@@ -303,6 +307,50 @@ def render_page_png(data: bytes, n: int) -> bytes:
         finally:
             pdf.close()
     return _png(Image.open(io.BytesIO(data)).convert("RGB"))
+
+
+async def requeue_if_stuck(
+    settings: Settings, db: Database, bus: Bus | None, doc_id: Any
+) -> str:
+    """Put a document that has been queued or reading for too long back on the scan subject with a
+    new de-duplication id, or fail it with ``processing_timeout`` once its attempts are used up.
+    Returns ``fresh`` | ``requeued`` | ``exhausted``."""
+    outcome, row = await to_thread.run_sync(
+        db.claim_requeue, doc_id, settings.stuck_after_seconds, settings.max_scan_attempts
+    )
+    if row is None or bus is None:
+        return outcome
+    if outcome == "requeued":
+        await bus.publish(
+            settings.scan_subject,
+            {"documentId": str(row["id"])},
+            msg_id=f"scan:{row['id']}:{row['attempts']}",
+        )
+        log.info(
+            "stuck document re-queued",
+            extra=ctx(documentId=str(row["id"]), attempt=row["attempts"]),
+        )
+    else:
+        tsv = template_set_version()
+        await to_thread.run_sync(
+            lambda: db.transition(row["id"], "failed", template_set_version=tsv)
+        )
+        await bus.publish(
+            settings.event_subject("failed"),
+            {
+                "documentId": str(row["id"]),
+                "ownerId": row["owner_id"],
+                "caseId": row["case_id"],
+                "taxYear": row["tax_year"],
+                "actorId": row["actor_id"],
+                "templateSetVersion": tsv,
+                "status": "failed",
+                "reason": "processing_timeout",
+            },
+            msg_id=f"failed:{row['id']}:{tsv}",
+        )
+        log.info("stuck document failed", extra=ctx(documentId=str(row["id"])))
+    return outcome
 
 
 def is_final(status: str) -> bool:

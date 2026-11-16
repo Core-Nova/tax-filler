@@ -31,7 +31,7 @@ from .api.config import Settings
 from .api.db import FINAL_STATUSES, Database
 from .api.logs import configure as configure_logging
 from .api.logs import ctx
-from .api.service import array_to_png, template_set_version
+from .api.service import array_to_png, requeue_if_stuck, template_set_version
 from .api.storage import ObjectMissingError, Storage
 from .retention import cleanup_stale_uploads, delete_user_documents
 
@@ -105,9 +105,11 @@ class Worker:
         log.info("worker started")
         cleaner = asyncio.create_task(self._cleanup_loop())
         users = asyncio.create_task(self._loop(self.poll_user_deleted))
+        sweeper = asyncio.create_task(self._sweep_loop())
         try:
             await self._loop(self.poll_scan)
         finally:
+            sweeper.cancel()
             cleaner.cancel()
             users.cancel()
 
@@ -130,6 +132,28 @@ class Worker:
             except Exception as exc:
                 log.error("cleanup failed", extra=ctx(error=type(exc).__name__))
             await asyncio.sleep(600)
+
+    async def sweep_stuck(self) -> int:
+        """Re-queue (or, after the last attempt, fail) documents stuck in queued/reading."""
+        ids = await to_thread.run_sync(self.db.stuck_ids, self.s.stuck_after_seconds)
+        n = 0
+        for doc_id in ids:
+            try:
+                if await requeue_if_stuck(self.s, self.db, self.bus, doc_id) != "fresh":
+                    n += 1
+            except Exception as exc:
+                log.error(
+                    "sweep failed", extra=ctx(documentId=str(doc_id), error=type(exc).__name__)
+                )
+        return n
+
+    async def _sweep_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                await self.sweep_stuck()
+            except Exception as exc:
+                log.error("sweep failed", extra=ctx(error=type(exc).__name__))
+            await asyncio.sleep(self.s.sweep_interval_seconds)
 
     def stop(self) -> None:
         self._stop.set()

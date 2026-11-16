@@ -50,6 +50,7 @@ data class ProposalResponse(
     val reason: String?,
     val receivedAt: Instant,
     val fields: List<ProposalField>,
+    val warnings: JsonNode,
 )
 
 data class StoredValue(
@@ -93,7 +94,7 @@ class DocumentController(
         val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
         val p = proposals.find(case.id, documentId) ?: throw NotFoundException("proposal_not_found")
         val labels = p.docType?.let { engine.documentFields(case.taxYear, it, request.bearer()) }
-        return ProposalResponse(p.documentId, p.status, p.docType, p.reason, p.receivedAt, merge(p, labels))
+        return ProposalResponse(p.documentId, p.status, p.docType, p.reason, p.receivedAt, merge(p, labels), p.warnings)
     }
 
     @PostMapping("/cases/{id}/proposals/{documentId}/confirm")

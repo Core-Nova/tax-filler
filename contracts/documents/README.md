@@ -1,0 +1,94 @@
+# Documents contract (phase L)
+
+How the documents page works end to end. Scanning is done by document-service
+(`contracts/openapi/document.yaml`); which documents a user needs comes from tax-engine; what the
+user confirms becomes case data in filing-service. **Extraction only proposes: nothing enters the
+return until the user confirms it.**
+
+## 1. Which documents are needed — tax-engine
+
+`POST /v1/{year}/documents/required` with `{ "answers": { ... } }` →
+
+```jsonc
+{
+  "documents": [
+    {
+      "docType": "sb_45_1",            // matches document-service template doc_type
+      "required": true,
+      "count": 2,                      // e.g. one per employer (E1 = "2")
+      "title": { "bg": "Служебна бележка от работодател", "en": "Employer certificate" },
+      "help": { "bg": "...", "en": "..." },
+      "because": ["E1"]                // question keys that made it required
+    }
+  ]
+}
+```
+
+Rules live in the rule pack (`rulepacks/2026/documents.yaml`), never in code. Initial rules
+(from the design tab "UI 2 · Questionnaire", section Documents):
+
+| docType | Required when | count |
+| --- | --- | --- |
+| `sb_45_1` employer certificate | S1 includes `employed` | E1 (`3+` → 3) |
+| `sb_45_4` certificate for other income | F2 includes `companies`, or R2 in (`company`, `both`) | 1 |
+| `smetka_izplateni_sumi` payment slips | F2 includes `companies` | 1, optional |
+| `nra_income_statement` | always | 1, optional |
+| `parent_declaration` | L1 = `no` | 1 |
+| `other` | always | optional, any number |
+
+Types without a scanner template yet (`nra_income_statement`, `parent_declaration`, `other`) are
+stored and shown with "type the values" instead of extracted fields.
+
+## 2. Upload and scan — BFF in front of document-service
+
+Client → BFF (cookie + CSRF as everywhere) → document-service with the user's token:
+
+| Client call | BFF → document-service |
+| --- | --- |
+| `GET /api/v1/cases/{caseId}/documents` → `{ required: [...from tax-engine via filing...], documents: [...] }` | `GET /documents?caseId=` + filing-service `GET /cases/{id}/documents/required` |
+| `POST /api/v1/cases/{caseId}/documents` `{ docTypeHint, contentType, size, filename }` → `{ documentId, uploadUrl, method, headers }` | `POST /documents` (taxYear from the case) |
+| browser `PUT uploadUrl` with the file bytes | directly to S3, not through BFF |
+| `POST /api/v1/cases/{caseId}/documents/{documentId}/complete` | `POST /documents/{id}/complete` |
+| `GET /api/v1/cases/{caseId}/documents/{documentId}` → status, docType, fields | `GET /documents/{id}` |
+| `GET /api/v1/cases/{caseId}/documents/{documentId}/pages/{n}.png` | `GET /documents/{id}/pages/{n}.png` (streamed) |
+| `DELETE /api/v1/cases/{caseId}/documents/{documentId}` | `DELETE /documents/{id}` |
+
+The pre-signed upload URL points at the S3 store. In development that is `http://localhost:8333`;
+the BFF does not rewrite it. In the cluster it must be reachable from the browser through the
+ingress at `https://taxfiller.localhost/s3/...` (phase K822 decides; until then documents work in
+development only).
+
+Tile states (design tab "UI 4 · Mobile"): needed → uploading → reading → check values → done;
+could not read; typed by hand.
+
+## 3. Check values and confirm — filing-service
+
+filing-service consumes `document.extracted` (stream `DOCUMENT`) and stores a **proposal** per
+document: the fields with confidence, page and box. It never turns them into case data by itself.
+
+| Endpoint (filing-service; BFF exposes the same under `/api/v1`) | Purpose |
+| --- | --- |
+| `GET /cases/{id}/documents/required` | calls tax-engine with the case's answers; returns section 1 |
+| `GET /cases/{id}/proposals/{documentId}` | proposed fields: `{ docType, fields: [{ key, label{bg,en}, type, value, confidence, page, bbox }] }` |
+| `POST /cases/{id}/proposals/{documentId}/confirm` with `If-Match` and `{ "fields": { key: value } }` | stores confirmed **items** (source = document id, confirmed_by = actor); bumps the case version |
+| `POST /cases/{id}/documents/{documentId}/manual` with `{ docType, fields }` | "I don't have it / could not read": typed values become items with source = typed |
+
+Field labels for display come from the scanner template's field keys mapped in the rule pack
+(`documents.yaml`, `fields:` per docType with `{bg, en}` labels and the answer type).
+
+The proposal also carries `warnings` (always present, possibly empty). Today one kind exists:
+`{ "code": "year_mismatch", "documentYear": 2022, "caseYear": 2026 }` when the document's
+`tax_year` field differs from the case. The UI shows it and asks for one extra tap before
+"Looks right"; confirming stays allowed.
+
+Stuck documents: a document left in `queued` or `reading` for 2 minutes is re-queued by the
+worker (`attempts` counts tries, starting at 1); after the third try it becomes `failed` with
+`failureReason: "processing_timeout"`. Calling `complete` again on a stale document does the same
+("Try again" in the UI); on a fresh one it changes nothing.
+
+Confidence handling in the UI: a field with confidence < 0.9 is shown **empty** with an amber hint
+"Please type this value" and the outlined place on the page; the user must fill it before "Looks
+right" enables. Values ≥ 0.9 are pre-filled but editable.
+
+Authorization: as everywhere — subject owns the case; delegates need `documents:read` /
+`documents:write` (+ `case:write` to confirm) for the tax year; strangers get 404.

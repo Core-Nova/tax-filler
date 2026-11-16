@@ -58,6 +58,12 @@ MIGRATIONS: list[tuple[int, str]] = [
         );
         """,
     ),
+    (
+        2,
+        """
+        alter table document add column attempts integer not null default 1;
+        """,
+    ),
 ]
 
 _SCHEMA_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
@@ -170,6 +176,45 @@ class Database:
         with self.pool.connection() as c:
             return c.execute(sql, args).rowcount > 0
 
+    def stuck_ids(self, older_than_seconds: int) -> list[Any]:
+        """Documents still queued or reading whose last change is older than the threshold."""
+        with self.pool.connection() as c:
+            rows = c.execute(
+                """select id from document where status in ('queued','reading')
+                   and updated_at < now() - make_interval(secs => %s) order by updated_at""",
+                (older_than_seconds,),
+            ).fetchall()
+        return [r["id"] for r in rows]
+
+    def claim_requeue(
+        self, doc_id: uuid.UUID | str, older_than_seconds: int, max_attempts: int
+    ) -> tuple[str, dict[str, Any] | None]:
+        """Compare-and-set for a stuck document. Returns ``("requeued", row)`` after setting it back
+        to queued with attempts + 1, ``("exhausted", row)`` after marking it failed
+        (processing_timeout) when it has used up its attempts, or ``("fresh", None)`` when the
+        document is not stuck (any more)."""
+        stale = "status in ('queued','reading') and updated_at < now() - make_interval(secs => %s)"
+        with self.pool.connection() as c, c.transaction():
+            row = c.execute(
+                f"select attempts from document where id = %s and {stale} for update",
+                (doc_id, older_than_seconds),
+            ).fetchone()
+            if row is None:
+                return "fresh", None
+            if row["attempts"] >= max_attempts:
+                done = c.execute(
+                    """update document set status='failed', failure_reason='processing_timeout',
+                       updated_at=now() where id=%s returning *""",
+                    (doc_id,),
+                ).fetchone()
+                return "exhausted", done
+            queued = c.execute(
+                """update document set status='queued', attempts=attempts+1, updated_at=now()
+                   where id=%s returning *""",
+                (doc_id,),
+            ).fetchone()
+            return "requeued", queued
+
     def save_result(
         self,
         doc_id: uuid.UUID | str,
@@ -219,6 +264,14 @@ class Database:
                 "select * from document where status = 'awaiting_upload' and created_at < %s",
                 (cutoff,),
             ).fetchall()
+
+    def backdate_updated(self, doc_id: uuid.UUID | str, seconds: int) -> None:  # tests only
+        with self.pool.connection() as c:
+            c.execute(
+                "update document set updated_at = updated_at - make_interval(secs => %s) "
+                "where id = %s",
+                (seconds, doc_id),
+            )
 
     def backdate(self, doc_id: uuid.UUID | str, seconds: int) -> None:  # tests only
         with self.pool.connection() as c:

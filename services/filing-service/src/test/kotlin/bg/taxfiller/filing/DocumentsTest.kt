@@ -288,6 +288,58 @@ class DocumentsTest : DocumentsTestBase() {
             .andExpect { status { isNotFound() } }
     }
 
+    private fun yearField(value: Any?) = mapOf("key" to "tax_year", "type" to "year", "value" to value, "confidence" to 0.95, "page" to 1)
+
+    private fun warningsOf(
+        owner: String,
+        caseId: UUID,
+        doc: UUID,
+    ): JsonNode =
+        json.readTree(
+            mvc
+                .get("/cases/$caseId/proposals/$doc") { header("Authorization", bearer(owner)) }
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsString,
+        )["warnings"]
+
+    @Test
+    fun `a document from another year keeps its proposal and carries a year_mismatch warning`() {
+        val owner = user()
+        val case = newCase(owner)
+        val doc = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, doc, fields = listOf(yearField(2025))))
+        val w = warningsOf(owner, case.id, doc)
+        w.size() shouldBe 1
+        w[0]["code"].asText() shouldBe "year_mismatch"
+        w[0]["documentYear"].asInt() shouldBe 2025
+        w[0]["caseYear"].asInt() shouldBe 2026
+        proposalStatus(doc) shouldBe "pending"
+        // the client asks the user first; confirming still works
+        val eik = synthetic.eik()
+        confirm(bearer(owner), case.id, doc, """{"employer_eik":"$eik","taxable_income":"12345.6","tax_year":2025}""", version(case.id))
+            .andExpect { status { isOk() } }
+        proposalStatus(doc) shouldBe "confirmed"
+    }
+
+    @Test
+    fun `the same year or no year field means no warnings`() {
+        val owner = user()
+        val case = newCase(owner)
+        val same = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, same, fields = listOf(yearField(2026))))
+        warningsOf(owner, case.id, same).size() shouldBe 0
+        val asText = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, asText, fields = listOf(yearField("2026"))))
+        warningsOf(owner, case.id, asText).size() shouldBe 0
+        val missing = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, missing))
+        warningsOf(owner, case.id, missing).size() shouldBe 0
+        val unreadable = UUID.randomUUID()
+        intake.handle("document.extracted", extractedEvent(case, unreadable, fields = listOf(yearField(null))))
+        warningsOf(owner, case.id, unreadable).size() shouldBe 0
+    }
+
     @Test
     fun `confirming stores items from the document, bumps the version and closes the proposal`() {
         val owner = user()

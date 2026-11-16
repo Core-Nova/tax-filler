@@ -49,6 +49,9 @@ class Settings:
     max_pages: int = 30
     max_deliveries: int = 5
     stale_upload_seconds: int = 3600
+    stuck_after_seconds: int = 120
+    max_scan_attempts: int = 3
+    sweep_interval_seconds: int = 60
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
 
     @property
