@@ -1,4 +1,4 @@
-# TLS for staging.taxfiller.localhost, signed by the shared local CA (ClusterIssuer taxfiller-ca, owned by overlays/local-vm).
+# TLS for staging.taxfiller.localhost and admin.staging.taxfiller.localhost, signed by the shared local CA (ClusterIssuer taxfiller-ca, owned by overlays/local-vm).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -7,7 +7,7 @@ metadata:
 spec:
   secretName: taxfiller-tls
   commonName: staging.taxfiller.localhost
-  dnsNames: [staging.taxfiller.localhost]
+  dnsNames: [staging.taxfiller.localhost, admin.staging.taxfiller.localhost]
   duration: 8760h
   privateKey: { algorithm: ECDSA, size: 256 }
   issuerRef: { name: taxfiller-ca, kind: ClusterIssuer }

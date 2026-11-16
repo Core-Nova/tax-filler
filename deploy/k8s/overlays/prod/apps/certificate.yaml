@@ -1,4 +1,4 @@
-# TLS for prod.taxfiller.localhost, signed by the shared local CA (ClusterIssuer taxfiller-ca, owned by overlays/local-vm).
+# TLS for prod.taxfiller.localhost and admin.prod.taxfiller.localhost, signed by the shared local CA (ClusterIssuer taxfiller-ca, owned by overlays/local-vm).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -7,7 +7,7 @@ metadata:
 spec:
   secretName: taxfiller-tls
   commonName: prod.taxfiller.localhost
-  dnsNames: [prod.taxfiller.localhost]
+  dnsNames: [prod.taxfiller.localhost, admin.prod.taxfiller.localhost]
   duration: 8760h
   privateKey: { algorithm: ECDSA, size: 256 }
   issuerRef: { name: taxfiller-ca, kind: ClusterIssuer }

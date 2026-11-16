@@ -13,6 +13,8 @@ data:
   IDENTITY_ISSUER: https://taxfiller.localhost
   IDENTITY_INTERNAL_URL: http://identity-service.taxfiller.svc:8081
   FILING_URL: http://filing-service.taxfiller.svc:8084
+  # /api/admin answers only to this origin (the admin host); the admin sign-in returns to it
+  ADMIN_APP_ORIGIN: https://admin.taxfiller.localhost
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -53,6 +55,10 @@ spec:
               value: redis://:$(REDIS_PASSWORD)@redis.taxfiller-data.svc:6379
             - name: CLIENT_SECRET
               valueFrom: { secretKeyRef: { name: app-credentials, key: BFF_CLIENT_SECRET } }
+            - name: ADMIN_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: app-credentials, key: ADMIN_CLIENT_SECRET } }
+            - name: FLAGS_CLIENT_SECRET # client-credentials secret of taxfiller-bff-service in identity
+              valueFrom: { secretKeyRef: { name: app-credentials, key: BFF_SERVICE_CLIENT_SECRET } }
           resources:
             requests: { cpu: 50m, memory: 128Mi }
             limits: { memory: 384Mi }

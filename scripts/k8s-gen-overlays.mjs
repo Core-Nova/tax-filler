@@ -21,9 +21,17 @@ const DEPLOYMENTS = {
   'filing-service': 1,
   bff: 2,
   client: 2,
+  'admin-web': 2,
   kong: 3,
 };
 
+// Source addresses ingress-nginx may accept on the admin host (annotation allowlist-source-range).
+// The admin host is reached from Windows through the WSL port forward; ingress-nginx then sees the
+// address of the svclb pod (10.42.0.0/16, the pod network) and, from inside the VM, 127.0.0.0/8 or
+// the VM's own 172.16.0.0/12 address. Narrow this list when the cluster gets a real ingress address
+// (office or VPN ranges). Only environments with `adminAllow` get the annotation.
+const ADMIN_ALLOW = ['127.0.0.0/8', '10.42.0.0/16', '172.16.0.0/12'];
+const adminHost = (env) => `admin.${env.host}`;
 const ENVS = {
   dev: {
     host: 'dev.taxfiller.localhost',
@@ -47,6 +55,7 @@ const ENVS = {
     psa: { enforce: 'restricted', warn: 'restricted', audit: 'restricted' },
     quota: { cpu: '4', memory: '4Gi', limitMemory: '10Gi', pods: 30 },
     ha: true,
+    adminAllow: ADMIN_ALLOW,
   },
 };
 const DATA_QUOTA = { cpu: '1', memory: '1Gi', limitMemory: '3Gi', pods: 12 };
@@ -92,6 +101,7 @@ function configPatches(env, app, data) {
       issuer,
       replaceOp('/data/IDENTITY_INTERNAL_URL', identity),
       replaceOp('/data/FILING_URL', `http://filing-service.${app}.svc:8084`),
+      replaceOp('/data/ADMIN_APP_ORIGIN', `https://${adminHost(env)}`),
     ]),
     jsonPatch({ kind: 'Deployment', name: 'bff' }, [
       replaceOp(
@@ -110,15 +120,30 @@ function configPatches(env, app, data) {
       replaceOp('/data/PUBLIC_BASE_URL', url),
       replaceOp('/data/IDENTITY_DB_URL', jdbcUrl(data, 'identity')),
       replaceOp('/data/MAIL_HOST', `mailpit.${data}.svc`),
+      replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
       replaceOp(
         '/data/TAXFILLER_IDENTITY_CLIENTS_BFF_REDIRECTURIS_0',
         `${url}/api/v1/auth/callback`,
       ),
+      replaceOp('/data/ADMIN_REDIRECT_URI', `https://${adminHost(env)}/api/admin/auth/callback`),
     ]),
     jsonPatch({ kind: 'ConfigMap', name: 'tax-engine-config' }, [issuer, jwks]),
     jsonPatch({ kind: 'Ingress', name: 'taxfiller' }, [
       replaceOp('/spec/tls/0/hosts/0', env.host),
       replaceOp('/spec/rules/0/host', env.host),
+    ]),
+    jsonPatch({ kind: 'Ingress', name: 'taxfiller-admin' }, [
+      replaceOp('/spec/tls/0/hosts/0', adminHost(env)),
+      replaceOp('/spec/rules/0/host', adminHost(env)),
+      ...(env.adminAllow
+        ? [
+            {
+              op: 'add',
+              path: '/metadata/annotations/nginx.ingress.kubernetes.io~1allowlist-source-range',
+              value: env.adminAllow.join(','),
+            },
+          ]
+        : []),
     ]),
   ].join('');
 }
@@ -167,7 +192,7 @@ metadata:
 
 const certificateYaml = (
   env,
-) => `# TLS for ${env.host}, signed by the shared local CA (ClusterIssuer taxfiller-ca, owned by overlays/local-vm).
+) => `# TLS for ${env.host} and ${adminHost(env)}, signed by the shared local CA (ClusterIssuer taxfiller-ca, owned by overlays/local-vm).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -176,7 +201,7 @@ metadata:
 spec:
   secretName: taxfiller-tls
   commonName: ${env.host}
-  dnsNames: [${env.host}]
+  dnsNames: [${env.host}, ${adminHost(env)}]
   duration: 8760h
   privateKey: { algorithm: ECDSA, size: 256 }
   issuerRef: { name: taxfiller-ca, kind: ClusterIssuer }
@@ -242,7 +267,7 @@ configMapGenerator:
     behavior: replace
     files: [kong.yml]
 patches:
-${configPatches(env, app, data)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}`;
+${configPatches(env, app, data)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
 }
 
 function dataKustomization(env, app, data) {
@@ -296,6 +321,10 @@ S3_SECRET_KEY=CHANGE_ME
 `,
     'app-secrets.env.example': `# Keys of the app-credentials Secret (git-ignored copy: app-secrets.env).
 BFF_CLIENT_SECRET=CHANGE_ME
+ADMIN_CLIENT_SECRET=CHANGE_ME
+# client credentials secret of taxfiller-bff-service in identity; the BFF reads it as FLAGS_CLIENT_SECRET
+BFF_SERVICE_CLIENT_SECRET=CHANGE_ME
+IDENTITY_MFA_KEY=CHANGE_ME
 `,
     'apps/kustomization.yaml': appsKustomization(e, app, data),
     'apps/kong.yml': `# Generated from base/apps/kong/kong.yml for ${name}. Do not edit.\n${kong}`,

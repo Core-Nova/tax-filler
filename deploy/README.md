@@ -106,6 +106,36 @@ into the VM by the `taxfiller-port-holder` service (see `scripts/vm-k8s-install.
 serves every host from one address, so no new forwarding is needed per host. With curl on Windows add
 `--ssl-no-revoke --cacert deploy/k8s/local-ca.crt`.
 
+## Admin host (X19)
+
+`admin.<env host>` (`admin.taxfiller.localhost`, `admin.prod.taxfiller.localhost`, `admin.staging.`, `admin.dev.`)
+serves the admin panel: Ingress `taxfiller-admin`, `/` to `admin-web` (nginx-unprivileged, static files, CSP and
+other headers in `apps/admin/security-headers.conf`), `/api/admin` through Kong to the BFF. The certificate
+`taxfiller-tls` carries both names, so cert-manager reissues it when the second name is added. The BFF answers
+`/api/admin` only for the host in `ADMIN_APP_ORIGIN` (404 on the taxpayer host). Sign-in redirects to the main
+host's identity (`/oauth2/authorize`), staff accounts with the second factor only, and returns to
+`https://<admin host>/api/admin/auth/callback` (identity `ADMIN_REDIRECT_URI`).
+
+Address allow list, prod only: annotation `nginx.ingress.kubernetes.io/allowlist-source-range` (present in the
+ingress-nginx 1.14.5 binary; `whitelist-source-range` is its deprecated name) with the list `ADMIN_ALLOW` in
+`scripts/k8s-gen-overlays.mjs`: `127.0.0.0/8,10.42.0.0/16,172.16.0.0/12`. Source address seen by ingress-nginx
+(measured from Windows with curl to `https://taxfiller.localhost/`, controller access log): `10.42.0.117`, the
+`svclb-ingress-nginx-controller` pod (klipper-lb, pod network 10.42.0.0/16): the WSL port forward and the
+LoadBalancer hop replace the client address, so every Windows client looks the same and the list cannot tell
+machines apart. The VM's own address is 172.23.x.x (covered by 172.16.0.0/12), loopback inside the VM is
+127.0.0.0/8. With a real ingress address (externalTrafficPolicy Local, a load balancer that keeps the client
+address) replace the list with office or VPN ranges. Refused clients get 403 before reaching any pod.
+
+Secrets (keys of `app-credentials`, in `overlays/<env>/app-secrets.env`, git-ignored): `ADMIN_CLIENT_SECRET`,
+`BFF_SERVICE_CLIENT_SECRET` (the BFF reads it as `FLAGS_CLIENT_SECRET`), `IDENTITY_MFA_KEY` (identity refuses to
+start with the development key behind https). `scripts/vm-k8s-env-secrets.sh <env>` adds missing keys with random
+values and re-applies the Secret (it used to leave an existing Secret alone), `scripts/vm-k8s-apps.sh` does the
+same for local-vm. Run the first before Argo CD syncs a release that needs new keys, else identity and the BFF
+stop at CreateContainerConfigError. Image: `scripts/docker-build-all.sh --push admin-web`.
+
+Not yet in the base: `admin-service` (the BFF's `ADMIN_URL` flag snapshot source) is still unlisted in
+`base/kustomization.yaml`, so the flag screens have nothing to call in the cluster until it is added.
+
 ## Disk and what is not installed
 
 The VM disk file lives on drive C:. Check free space (`(Get-PSDrive C).Free/1GB`) before pulling images;

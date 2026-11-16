@@ -51,6 +51,16 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
+  name: admin-web
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: admin-web }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
   name: kong
   annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:

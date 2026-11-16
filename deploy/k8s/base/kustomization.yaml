@@ -14,6 +14,7 @@ resources:
   - apps/filing-service
   - apps/bff
   - apps/client
+  - apps/admin-web
   - apps/kong
   - apps/ingress
   - apps/policies

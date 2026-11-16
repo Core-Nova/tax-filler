@@ -20,7 +20,7 @@ const rules = [
     // key = value where the key name suggests a secret and the value is not a dev default,
     // a variable reference or a placeholder
     // ":-" covers shell defaults such as ${REDIS_PASSWORD:-dev-redis}
-    re: /(?:pass(?:word)?|secret|token|api[_-]?key|private[_-]?key)["']?\s*(?::-|[:=])\s*(["']?)(?!dev-|-|\$\{|\{vault:|<|change-?me|example|null|true|false|password\b|\s|["'])([^\s"',;}]{8,})/i,
+    re: /(?:pass(?:word)?|secret|token|api[_-]?key|private[_-]?key)["']?\s*(?::-|[:=])\s*(["']?)(?!dev-|-|\$\{|\{vault:|<|change[-_]?me|example|null|true|false|password\b|\s|["'])([^\s"',;}]{8,})/i,
     // Fixtures in test files use fake values such as `token: 'access-mobile'`: skip this rule there
     skipInTests: true,
     // In program code an unquoted right-hand side is an expression (a call, a variable),

@@ -16,6 +16,7 @@ replicas:
   - { name: filing-service, count: 1 }
   - { name: bff, count: 1 }
   - { name: client, count: 1 }
+  - { name: admin-web, count: 1 }
   - { name: kong, count: 1 }
 configMapGenerator:
   - name: kong-declarative-config
@@ -49,6 +50,11 @@ patches:
           "op": "replace",
           "path": "/data/FILING_URL",
           "value": "http://filing-service.taxfiller-dev.svc:8084"
+        },
+        {
+          "op": "replace",
+          "path": "/data/ADMIN_APP_ORIGIN",
+          "value": "https://admin.dev.taxfiller.localhost"
         }
       ]
   - target: { kind: Deployment, name: bff }
@@ -109,8 +115,18 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-dev-data.svc:4222"
+        },
+        {
+          "op": "replace",
           "path": "/data/TAXFILLER_IDENTITY_CLIENTS_BFF_REDIRECTURIS_0",
           "value": "https://dev.taxfiller.localhost/api/v1/auth/callback"
+        },
+        {
+          "op": "replace",
+          "path": "/data/ADMIN_REDIRECT_URI",
+          "value": "https://admin.dev.taxfiller.localhost/api/admin/auth/callback"
         }
       ]
   - target: { kind: ConfigMap, name: tax-engine-config }
@@ -141,6 +157,20 @@ patches:
           "value": "dev.taxfiller.localhost"
         }
       ]
+  - target: { kind: Ingress, name: taxfiller-admin }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/spec/tls/0/hosts/0",
+          "value": "admin.dev.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/spec/rules/0/host",
+          "value": "admin.dev.taxfiller.localhost"
+        }
+      ]
   - target: { kind: Deployment }
     patch: |-
       {"apiVersion":"v1","kind":"Deployment","metadata":{"name":"x"},"spec":{"template":{"spec":{"priorityClassName":"taxfiller-dev"}}}}
@@ -159,9 +189,15 @@ patches:
   - target: { kind: Deployment, name: client }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"client","annotations":{"argocd.argoproj.io/sync-wave":"2"}}}
+  - target: { kind: Deployment, name: admin-web }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"admin-web","annotations":{"argocd.argoproj.io/sync-wave":"2"}}}
   - target: { kind: Deployment, name: kong }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"kong","annotations":{"argocd.argoproj.io/sync-wave":"3"}}}
   - target: { kind: Ingress, name: taxfiller }
     patch: |-
       {"apiVersion":"v1","kind":"Ingress","metadata":{"name":"taxfiller","annotations":{"argocd.argoproj.io/sync-wave":"4"}}}
+  - target: { kind: Ingress, name: taxfiller-admin }
+    patch: |-
+      {"apiVersion":"v1","kind":"Ingress","metadata":{"name":"taxfiller-admin","annotations":{"argocd.argoproj.io/sync-wave":"4"}}}

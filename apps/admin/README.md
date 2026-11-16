@@ -46,5 +46,7 @@ src/features/<feature>/{components,hooks,api,model}   session, flags, users
 src/styles/      global.css with the Indigo tokens (light, dark through prefers-color-scheme)
 ```
 
-Image: `apps/admin/Dockerfile` (nginx-unprivileged, build context is the repository root); manifests in
-`deploy/k8s/base/apps/admin` (ingress host `admin.taxfiller.localhost`).
+Image: `apps/admin/Dockerfile` (nginx-unprivileged, port 8080, build context is the repository root;
+`scripts/docker-build-all.sh --push admin-web`); manifests in `deploy/k8s/base/apps/admin-web` and the Ingress
+`taxfiller-admin` (host `admin.taxfiller.localhost`; address allow list in prod, see
+[deploy/README.md](../../deploy/README.md)).

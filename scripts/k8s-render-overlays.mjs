@@ -26,6 +26,7 @@ const LEFTOVERS = [
   /(?<![.\w-])taxfiller\.localhost/,
   /\.taxfiller\.svc/,
   /\.taxfiller-data\.svc/,
+  /admin\.taxfiller\.localhost/, // the admin host must be rewritten too
   /namespace: taxfiller(-data)?$/m,
 ];
 const filter = process.argv.slice(2).find((a) => !a.startsWith('-'));

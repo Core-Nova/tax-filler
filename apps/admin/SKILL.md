@@ -6,7 +6,21 @@ description: Contract and rules for the admin panel web app (apps/admin) - secti
 # apps/admin
 
 **Stack:** React + Vite + TypeScript, react-router, vitest + Testing Library. Web only. Served on port 8088 in
-development; own container and Deployment later.
+development. Deployed as its own image `admin-web` (`apps/admin/Dockerfile`, nginx-unprivileged on 8080,
+static files, `nginx.conf` + `security-headers.conf`) and Deployment `deploy/k8s/base/apps/admin-web`.
+
+## Deployment
+
+- Host `admin.<env host>` (`admin.taxfiller.localhost` for local-vm) has its own Ingress `taxfiller-admin`:
+  `/api/admin` goes through Kong to the BFF, `/` to admin-web. The BFF answers `/api/admin` only for the
+  host in `ADMIN_APP_ORIGIN`; identity's `ADMIN_REDIRECT_URI` is `https://<admin host>/api/admin/auth/callback`.
+  Both come from the generator table, never typed per environment.
+- Prod only: annotation `nginx.ingress.kubernetes.io/allowlist-source-range` (list in
+  `scripts/k8s-gen-overlays.mjs`, `ADMIN_ALLOW`). Details: `deploy/README.md`, section "Admin host".
+- The CSP is `default-src 'self'` plus what the app uses: inline style attributes, Google Fonts (`index.html`),
+  `frame-ancestors 'none'`. Adding any other external origin to the app means changing `security-headers.conf`.
+- Secrets in `app-credentials`: `ADMIN_CLIENT_SECRET` (identity and BFF), `BFF_SERVICE_CLIENT_SECRET`
+  (identity; the BFF reads it as `FLAGS_CLIENT_SECRET`), `IDENTITY_MFA_KEY` (identity).
 
 ## Rules
 

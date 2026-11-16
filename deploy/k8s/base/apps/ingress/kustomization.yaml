@@ -3,3 +3,4 @@ kind: Kustomization
 namespace: taxfiller
 resources:
   - ingress.yaml
+  - admin-ingress.yaml

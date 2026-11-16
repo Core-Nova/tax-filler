@@ -8,13 +8,23 @@ set -euo pipefail
 export KUBECONFIG="$HOME/.kube/config"
 REPO=/mnt/c/Users/fiher/coding/tax-filler
 OVERLAY="$REPO/deploy/k8s/overlays/local-vm"
-APPS="identity-service tax-engine filing-service bff client kong"
+APPS="identity-service tax-engine filing-service bff client admin-web kong"
 
 for f in secrets.env app-secrets.env; do
   if [ ! -f "$OVERLAY/$f" ]; then
-    cp "$OVERLAY/$f.example" "$OVERLAY/$f"
-    echo "created $f from the example (development values)"
+    : > "$OVERLAY/$f"
+    echo "created $f from the example"
   fi
+  # add keys the example has and the file lacks (new releases); CHANGE_ME becomes a random value
+  [ -s "$OVERLAY/$f" ] && [ -n "$(tail -c1 "$OVERLAY/$f")" ] && echo >> "$OVERLAY/$f"
+  while IFS= read -r line; do
+    key="${line%%=*}"
+    case "$line" in ''|'#'*) continue;; esac
+    grep -q "^$key=" "$OVERLAY/$f" && continue
+    if [[ "$line" == *CHANGE_ME* ]]; then line="${line//CHANGE_ME/$(openssl rand -hex 16)}"; fi
+    printf '%s\n' "$line" >> "$OVERLAY/$f"
+    echo "added $key to $f"
+  done < "$OVERLAY/$f.example"
 done
 
 kubectl apply -k "$OVERLAY"

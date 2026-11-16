@@ -36,6 +36,18 @@ H="$(c -D - -o /dev/null $BASE/api/v1/health | tr -d '\r' | grep -i '^x-request-
 R="$(c -D - -o /dev/null "$BASE/oauth2/authorize?response_type=code&client_id=taxfiller-bff&scope=openid&code_challenge=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG&code_challenge_method=S256&redirect_uri=$BASE/api/v1/auth/callback&state=x" | tr -d '\r' | grep -i '^location')"
 echo "$R" | grep -q 'https://taxfiller.localhost/login' && ok "identity builds https URLs ($R)" || bad "authorize redirect: '$R'"
 
+echo "== admin host"
+AD=https://admin.taxfiller.localhost
+ca() { curl -sS -m 15 --cacert "$CA" --resolve admin.taxfiller.localhost:443:127.0.0.1 "$@"; }
+OUT="$(ca -o /tmp/admin.html -w '%{http_code} %{content_type}' $AD/)"
+echo "$OUT" | grep -q '^200 text/html' && grep -qi 'Tax filler admin' /tmp/admin.html && ok "admin / serves the admin app ($OUT)" || bad "admin / -> $OUT"
+H="$(ca -D - -o /dev/null $AD/ | tr -d '\r' | grep -i '^content-security-policy')"
+echo "$H" | grep -q "frame-ancestors 'none'" && ok "admin CSP set" || bad "admin CSP missing: '$H'"
+OUT="$(ca -o /dev/null -w '%{http_code}' $AD/api/admin/me)"
+[ "$OUT" = 401 ] || [ "$OUT" = 200 ] && ok "admin /api/admin reaches the BFF ($OUT)" || bad "admin /api/admin/me -> $OUT"
+OUT="$(c -o /dev/null -w '%{http_code}' $BASE/api/admin/me)"
+[ "$OUT" = 404 ] && ok "/api/admin on the taxpayer host is 404" || bad "taxpayer host /api/admin -> $OUT"
+
 echo "== network policy"
 probe() { # namespace, host, port, [pod labels]
   kubectl -n "$1" run "probe-$RANDOM" --rm -i --restart=Never --quiet --image=redis:7-alpine ${4:+--labels=$4} --command -- \

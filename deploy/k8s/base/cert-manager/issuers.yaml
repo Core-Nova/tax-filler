@@ -41,6 +41,7 @@ spec:
   commonName: taxfiller.localhost
   dnsNames:
     - taxfiller.localhost
+    - admin.taxfiller.localhost
   duration: 8760h
   privateKey:
     algorithm: ECDSA

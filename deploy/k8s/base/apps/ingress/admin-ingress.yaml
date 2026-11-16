@@ -1,0 +1,32 @@
+# https://admin.taxfiller.localhost: the admin panel. A separate Ingress from the taxpayer one so that
+# an address allow list (annotation nginx.ingress.kubernetes.io/allowlist-source-range, added by the
+# prod overlay only) applies to this host and nothing else. TLS: the same certificate (secret
+# taxfiller-tls) lists this host as a second name. "/api/admin" goes through Kong to the BFF (the BFF
+# answers it only for this host); everything else is the static web app.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: taxfiller-admin
+  namespace: taxfiller
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffer-size: 16k
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [admin.taxfiller.localhost]
+      secretName: taxfiller-tls
+  rules:
+    - host: admin.taxfiller.localhost
+      http:
+        paths:
+          - {
+              path: /api/admin,
+              pathType: Prefix,
+              backend: { service: { name: kong, port: { number: 8000 } } },
+            }
+          - {
+              path: /,
+              pathType: Prefix,
+              backend: { service: { name: admin-web, port: { number: 8080 } } },
+            }
