@@ -1,0 +1,34 @@
+# NOT INSTALLED (waits for more disk, item Y02). Loki, single binary, filesystem storage, plus Promtail:
+#   helm repo add grafana https://grafana.github.io/helm-charts
+#   helm upgrade --install loki grafana/loki -n monitoring -f deploy/platform/monitoring/loki-values.yaml
+#   helm upgrade --install promtail grafana/promtail -n monitoring \
+#     --set config.clients[0].url=http://loki-gateway.monitoring.svc/loki/api/v1/push
+# Not rendered or validated yet (no helm in the VM). Logs must stay free of personal and tax data
+# (CLAUDE.md non-negotiables); retention is short on purpose.
+deploymentMode: SingleBinary
+loki:
+  auth_enabled: false
+  commonConfig: { replication_factor: 1 }
+  storage: { type: filesystem }
+  schemaConfig:
+    configs:
+      - from: '2024-04-01'
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index: { prefix: index_, period: 24h }
+  limits_config: { retention_period: 72h }
+singleBinary:
+  replicas: 1
+  priorityClassName: taxfiller-platform
+  resources:
+    requests: { cpu: 50m, memory: 200Mi }
+    limits: { memory: 512Mi }
+  persistence: { enabled: true, storageClass: local-path, size: 3Gi }
+read: { replicas: 0 }
+write: { replicas: 0 }
+backend: { replicas: 0 }
+chunksCache: { enabled: false }
+resultsCache: { enabled: false }
+lokiCanary: { enabled: false }
+test: { enabled: false }

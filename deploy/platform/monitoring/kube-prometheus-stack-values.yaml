@@ -1,0 +1,49 @@
+# NOT INSTALLED (waits for more disk, item Y02). Small-footprint values for the kube-prometheus-stack chart:
+#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+#   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack -n monitoring \
+#     --create-namespace -f deploy/platform/monitoring/kube-prometheus-stack-values.yaml
+# Not rendered or validated yet: helm is not installed in the VM and the chart is large.
+# Grafana at https://grafana.taxfiller.localhost (TLS from the local CA through the ingress annotation).
+fullnameOverride: monitoring
+defaultRules:
+  create: true
+  rules: { etcd: false, kubeSchedulerAlerting: false, kubeControllerManager: false }
+alertmanager:
+  enabled: false
+prometheus:
+  prometheusSpec:
+    retention: 3d
+    retentionSize: 3GB
+    priorityClassName: taxfiller-platform
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+      limits: { memory: 800Mi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: 4Gi } }
+grafana:
+  priorityClassName: taxfiller-platform
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  persistence: { enabled: true, storageClassName: local-path, size: 1Gi }
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts: [grafana.taxfiller.localhost]
+    annotations: { cert-manager.io/cluster-issuer: taxfiller-ca }
+    tls:
+      - secretName: grafana-tls
+        hosts: [grafana.taxfiller.localhost]
+kube-state-metrics:
+  resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+prometheus-node-exporter:
+  resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+# k3s runs these inside one process; their scrape endpoints do not exist
+kubeEtcd: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeProxy: { enabled: false }

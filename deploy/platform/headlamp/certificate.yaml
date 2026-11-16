@@ -1,0 +1,11 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: headlamp-tls
+spec:
+  secretName: headlamp-tls
+  commonName: headlamp.taxfiller.localhost
+  dnsNames: [headlamp.taxfiller.localhost]
+  duration: 8760h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: taxfiller-ca, kind: ClusterIssuer }

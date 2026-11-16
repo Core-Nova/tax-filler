@@ -1,0 +1,13 @@
+# Headlamp: web UI for the cluster at https://headlamp.taxfiller.localhost (sign in with a token).
+# Two ServiceAccounts: headlamp-view (ClusterRole "view": read only, no Secrets) and headlamp-admin
+# (cluster-admin). Tokens are made on demand, see deploy/README.md. Applied by scripts/vm-k8s-platform.sh.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: headlamp
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - deployment.yaml
+  - service.yaml
+  - certificate.yaml
+  - ingress.yaml
