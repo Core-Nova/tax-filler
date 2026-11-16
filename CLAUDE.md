@@ -32,6 +32,9 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
   pass `--tessdata-dir`).
 - VM: Docker 29 with Compose, JDK 21, Python 3.12, git, Tesseract 5.3 with
   `bul`, `eng`, `osd`.
+- Web app in development: `pnpm --filter @taxfiller/client web` (port 8082). Do NOT set
+  `CI=1` for it: Expo then turns off file watching and keeps serving the old bundle.
+  After adding new route files, restart it with `--clear`.
 - Not installed: Android SDK and emulator, Maestro, GitHub CLI, Kong (will run
   as a container). iOS builds are not possible on Windows.
 
