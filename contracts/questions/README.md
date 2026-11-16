@@ -70,6 +70,34 @@ continues; the client keeps no history of its own.
 
 Amounts are strings so no precision is lost; binary floating point is refused by the server.
 
+## Outcome (QX09)
+
+Some paths end without a return, or with a message instead of more questions (A02, A04: "you do
+not need to file", "not covered yet"). The rule pack lists them under `outcomes:`; tax-engine picks
+one and the step carries it. The field is additive, so `schemaVersion` stays 1; an app that ignores
+it sees `done: true` and shows its normal end of the interview.
+
+```jsonc
+"step": {
+  "question": null,
+  "done": true,
+  "outcome": {
+    "key": "no_return_pension_only",
+    "needsReturn": false,                 // false: no return is needed; true: a return is needed, the text says why
+    "title": { "bg": "…", "en": "…" },
+    "text":  { "bg": "…", "en": "…" },    // two or three short sentences; may name what would change the answer
+    "verify": true                        // optional: the rule is marked [verify]; the app adds "this is not legal advice"
+  },
+  …
+}
+```
+
+Rule pack shape: `outcomes: [{ key, when, needsReturn, title, text, verify? }]`, `when` in the same
+condition language as questions. tax-engine evaluates outcomes only when no applicable question is
+left unanswered; among the outcomes whose `when` holds, one with `needsReturn: true` wins, then the
+first in file order. `outcome` is `null` when none holds. The client shows the outcome screen (UI 4
+"Stop screens") with Back to `previous`, and Home; it never decides an outcome itself.
+
 ## Rules for the client
 
 1. **Render from data only.** No question keys, wording, options or conditions in client code.
