@@ -51,7 +51,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 
 - [libs/common](../libs/common/README.md) · [libs/messaging](../libs/messaging/README.md) ·
   [libs/security](../libs/security/README.md) · [libs/validation](../libs/validation/README.md) ·
-  [libs/web](../libs/web/README.md) ·
+  [libs/web](../libs/web/README.md) · [libs/flags](../libs/flags/README.md) ·
   [libs/testing](../libs/testing/README.md)
 - [packages/e2e](../packages/e2e/README.md) · [packages/test-data](../packages/test-data/README.md)
 

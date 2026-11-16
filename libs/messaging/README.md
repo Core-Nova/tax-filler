@@ -6,6 +6,7 @@ and the NATS JetStream implementation (`Bus`, `DurableConsumer`). Commands are p
 `CommandPublisher` / `JetStreamCommandPublisher` (message id header, lazy connection).
 `NotifyContract` defines stream `NOTIFY`, subject `notify.email.requested` and payload
 `EmailRequested` (see [contracts/events/notify.md](../../contracts/events/notify.md)).
+`FlagsContract` defines stream `FLAGS`, subject `flags.changed` and payload `FlagsChanged` (flag key, environment, revision; never a value).
 Never log message data: events can carry personal data.
 
 - Build and test: `.\gradlew.bat :libs:messaging:build` (needs `pnpm infra:up`, NATS on localhost:4222)

@@ -1,0 +1,484 @@
+{
+  "description": "Shared by libs/flags (Kotlin) and packages/flags (TypeScript). Bucket = first 4 bytes of sha256('flagKey:subject') as unsigned big-endian, modulo 100.",
+  "buckets": [
+    {
+      "flagKey": "questionnaire.guide",
+      "subject": "user-1",
+      "bucket": 61
+    },
+    {
+      "flagKey": "questionnaire.guide",
+      "subject": "user-2",
+      "bucket": 26
+    },
+    {
+      "flagKey": "questionnaire.guide",
+      "subject": "user-3",
+      "bucket": 0
+    },
+    {
+      "flagKey": "questionnaire.guide",
+      "subject": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "bucket": 67
+    },
+    {
+      "flagKey": "questionnaire.guide",
+      "subject": "Иван",
+      "bucket": 17
+    },
+    {
+      "flagKey": "questionnaire.guide",
+      "subject": "a",
+      "bucket": 28
+    },
+    {
+      "flagKey": "documents.qr_handoff",
+      "subject": "user-1",
+      "bucket": 55
+    },
+    {
+      "flagKey": "documents.qr_handoff",
+      "subject": "user-2",
+      "bucket": 64
+    },
+    {
+      "flagKey": "documents.qr_handoff",
+      "subject": "user-3",
+      "bucket": 28
+    },
+    {
+      "flagKey": "documents.qr_handoff",
+      "subject": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "bucket": 67
+    },
+    {
+      "flagKey": "documents.qr_handoff",
+      "subject": "Иван",
+      "bucket": 38
+    },
+    {
+      "flagKey": "documents.qr_handoff",
+      "subject": "a",
+      "bucket": 41
+    },
+    {
+      "flagKey": "area.thing",
+      "subject": "user-1",
+      "bucket": 13
+    },
+    {
+      "flagKey": "area.thing",
+      "subject": "user-2",
+      "bucket": 15
+    },
+    {
+      "flagKey": "area.thing",
+      "subject": "user-3",
+      "bucket": 79
+    },
+    {
+      "flagKey": "area.thing",
+      "subject": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "bucket": 80
+    },
+    {
+      "flagKey": "area.thing",
+      "subject": "Иван",
+      "bucket": 45
+    },
+    {
+      "flagKey": "area.thing",
+      "subject": "a",
+      "bucket": 17
+    }
+  ],
+  "evaluations": [
+    {
+      "name": "no rule gives the default (false)",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": null,
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": false
+    },
+    {
+      "name": "no rule gives the default (true)",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": true
+      },
+      "rule": null,
+      "context": {
+        "subject": null,
+        "roles": []
+      },
+      "expected": true
+    },
+    {
+      "name": "everyone turns it on",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": true,
+        "percentage": null,
+        "allowList": [],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": null,
+        "roles": []
+      },
+      "expected": true
+    },
+    {
+      "name": "a rule that matches nobody turns a default-on flag off",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": true
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": null,
+        "allowList": [],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": false
+    },
+    {
+      "name": "allow list match",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": null,
+        "allowList": ["user-1", "user-9"],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": true
+    },
+    {
+      "name": "allow list miss",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": null,
+        "allowList": ["user-9"],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": false
+    },
+    {
+      "name": "allow list never matches an anonymous caller",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": null,
+        "allowList": ["user-1"],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": null,
+        "roles": []
+      },
+      "expected": false
+    },
+    {
+      "name": "role match",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": null,
+        "allowList": [],
+        "roles": ["ACCOUNTANT"],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": ["TAX_USER", "ACCOUNTANT"]
+      },
+      "expected": true
+    },
+    {
+      "name": "role miss",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": null,
+        "allowList": [],
+        "roles": ["ADMIN"],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": ["TAX_USER"]
+      },
+      "expected": false
+    },
+    {
+      "name": "percentage 0 is nobody",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": 0,
+        "allowList": [],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": false
+    },
+    {
+      "name": "percentage 100 is every identified subject",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": 100,
+        "allowList": [],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": true
+    },
+    {
+      "name": "percentage 100 never matches an anonymous caller",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": 100,
+        "allowList": [],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": null,
+        "roles": []
+      },
+      "expected": false
+    },
+    {
+      "name": "percentage equal to the bucket (55) is out",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": 55,
+        "allowList": [],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": false
+    },
+    {
+      "name": "percentage one above the bucket (55) is in",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": 56,
+        "allowList": [],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": true
+    },
+    {
+      "name": "roles win even when the percentage misses",
+      "definition": {
+        "key": "documents.qr_handoff",
+        "type": "boolean",
+        "default": false
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": 0,
+        "allowList": [],
+        "roles": ["ADMIN"],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": ["ADMIN"]
+      },
+      "expected": true
+    },
+    {
+      "name": "variant: no rule gives the default",
+      "definition": {
+        "key": "area.thing",
+        "type": "variant",
+        "default": "a",
+        "variants": ["a", "b", "c"]
+      },
+      "rule": null,
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": "a"
+    },
+    {
+      "name": "variant: everyone gets the rule's variant",
+      "definition": {
+        "key": "area.thing",
+        "type": "variant",
+        "default": "a",
+        "variants": ["a", "b", "c"]
+      },
+      "rule": {
+        "everyone": true,
+        "percentage": null,
+        "allowList": [],
+        "roles": [],
+        "variant": "b"
+      },
+      "context": {
+        "subject": null,
+        "roles": []
+      },
+      "expected": "b"
+    },
+    {
+      "name": "variant: a match without a variant keeps the default",
+      "definition": {
+        "key": "area.thing",
+        "type": "variant",
+        "default": "a",
+        "variants": ["a", "b", "c"]
+      },
+      "rule": {
+        "everyone": true,
+        "percentage": null,
+        "allowList": [],
+        "roles": [],
+        "variant": null
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": "a"
+    },
+    {
+      "name": "variant: no match gives the default",
+      "definition": {
+        "key": "area.thing",
+        "type": "variant",
+        "default": "a",
+        "variants": ["a", "b", "c"]
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": null,
+        "allowList": ["user-9"],
+        "roles": [],
+        "variant": "c"
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": "a"
+    },
+    {
+      "name": "variant: allow list gets the variant",
+      "definition": {
+        "key": "area.thing",
+        "type": "variant",
+        "default": "a",
+        "variants": ["a", "b", "c"]
+      },
+      "rule": {
+        "everyone": false,
+        "percentage": null,
+        "allowList": ["user-1"],
+        "roles": [],
+        "variant": "c"
+      },
+      "context": {
+        "subject": "user-1",
+        "roles": []
+      },
+      "expected": "c"
+    }
+  ]
+}

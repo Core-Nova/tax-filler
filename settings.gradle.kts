@@ -12,6 +12,7 @@ include(
     "libs:security",
     "libs:web",
     "libs:messaging",
+    "libs:flags",
     "libs:testing",
     "tools:detekt-rules",
     "services:identity-service",

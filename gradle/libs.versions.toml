@@ -11,6 +11,7 @@ nimbus-jose = "9.41.2"
 jnats = "2.20.4"
 flyway = "10.20.1"
 postgresql = "42.7.4"
+openfeature = "1.14.2"
 
 [libraries]
 kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
@@ -24,6 +25,7 @@ logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "lo
 nimbus-jose = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus-jose" }
 jnats = { module = "io.nats:jnats", version.ref = "jnats" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+openfeature-sdk = { module = "dev.openfeature:sdk", version.ref = "openfeature" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
 testcontainers-postgresql = { module = "org.testcontainers:postgresql", version.ref = "testcontainers" }

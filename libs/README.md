@@ -8,6 +8,7 @@ compiler, JUnit 5, Kotest, ktlint, detekt).
 | --- | --- |
 | [common](common/README.md) | `Money`: exact decimal amounts per currency |
 | [messaging](messaging/README.md) | Event messages, idempotent handling, in-memory bus, NATS JetStream |
+| [flags](flags/README.md) | Feature flags through OpenFeature: shared evaluation, registry, snapshot provider |
 | [security](security/README.md) | Access-token verification and the `Principal` |
 | [testing](testing/README.md) | ArchUnit layered-architecture helper for service tests |
 | [validation](validation/README.md) | Checksums for Bulgarian identifiers, synthetic test identities |
