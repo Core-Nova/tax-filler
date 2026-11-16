@@ -76,6 +76,7 @@ Publishes: `case.created`, `case.status_changed`, `case.approved`,
 - Answers are keyed by stable question keys defined in the rule pack; never by
   screen position.
 - Opening a past year's case uses that year's rule pack and currency, always.
+- Pack versions (QX04): on every interview step the case's stored `rule_pack_version` is replaced by the `packVersion` the engine returns (no case-version bump). Answers are never dropped for a version change; only the engine's `obsolete` list deletes answers, and answers to keys the pack no longer declares stay stored and are ignored.
 - Deleting a user erases identity and answers but keeps a minimal filing record
   where the law requires retention (see `skills/design/design-considerations`).
 

@@ -35,6 +35,24 @@ rulepacks/2025/
 
 Read the tax-law skills before writing rules: `skills/tax-law/*`.
 
+## Pack versions (QX04)
+
+A tax year can have several pack versions. The current one is `rulepacks/<year>/questions.yaml`;
+older ones that cases may have started on are kept in `rulepacks/<year>/history/<version>.yaml`
+(same shape). Policy:
+
+- A case keeps working against the **latest** pack of its tax year. The engine always evaluates
+  with the latest and returns its `packVersion`; filing-service stores that version on the case
+  (`rule_pack_version`) whenever it changes. The stored version is information, not a pin.
+- Every question has a stable `key`. **Rewording** (text, help, option labels) keeps the key, so
+  stored answers stay valid. A **new** question gets a new key and is asked when next applicable.
+  A **removed** key's stored answer is kept in storage and ignored (not listed in `obsolete`,
+  which means "an earlier answer made it not apply" and makes filing-service delete it).
+- A **change of answer type** for a key is a pack-authoring error: change of type means a new key.
+  `PackVersions.validate` checks every version of a year at startup and in tests; it fails the
+  service start when two versions declare one key with different `type`.
+- Stored computations keep the version that produced them (rule 4 below is unchanged).
+
 ## Rules for writing rules
 
 1. Every parameter and rule carries a legal citation; `explain` surfaces it.

@@ -25,7 +25,7 @@ data class InterviewStep(
     val previous: String?,
     val progress: Progress,
     val blocks: List<BlockState>,
-    /** Stored answers that no longer apply because an earlier answer changed. */
+    /** Stored answers that no longer apply because an earlier answer changed. Keys the pack no longer declares are not listed: they are ignored. */
     val obsolete: List<String>,
     val packVersion: String,
     val schemaVersion: Int = QUESTION_SCHEMA_VERSION,
@@ -69,7 +69,8 @@ class Interview(
             answers.keys.filter {
                 it !in effective &&
                     answers[it] != null &&
-                    pack.question(it)?.let { q -> q !in applicable } != false
+                    // a key the pack no longer declares (removed question) is ignored, never reported: its answer stays in storage
+                    pack.question(it)?.let { q -> q !in applicable } ?: false
             }
         val firstUnanswered = applicable.firstOrNull { it.key !in effective }
         // `at` revisits an answered question or names the current one; an unknown, non-applicable

@@ -143,10 +143,15 @@ data class RulePack(
     companion object {
         private val mapper = ObjectMapper().registerKotlinModule()
 
+        /** The current (latest) pack of a tax year. */
         fun load(taxYear: Int): RulePack {
             val path = "/rulepacks/$taxYear/questions.yaml"
             val stream = RulePack::class.java.getResourceAsStream(path) ?: throw IllegalArgumentException("no rule pack for $taxYear")
-            // SnakeYAML expands the shared option lists (anchors); Jackson then builds the typed model
+            return parse(stream)
+        }
+
+        /** Reads one pack file. SnakeYAML expands the shared option lists (anchors); Jackson then builds the typed model. */
+        fun parse(stream: java.io.InputStream): RulePack {
             val tree: Any =
                 stream.use {
                     org.yaml.snakeyaml

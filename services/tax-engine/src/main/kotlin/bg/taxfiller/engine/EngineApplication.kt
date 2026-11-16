@@ -64,6 +64,7 @@ class RulePacks {
             }.forEach {
                 interview(it)
                 documents(it)
+                PackVersions.validate(PackVersions.loadHistory(it) + pack(it))
             }
     }
 }

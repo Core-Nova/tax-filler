@@ -57,6 +57,9 @@ class FakeEngine : EngineClient {
     val tokensSeen = mutableListOf<String>()
     val atSeen = mutableListOf<String?>()
 
+    /** The pack version this stand-in reports; a test moves it to simulate a new pack going live. */
+    @Volatile var packVersion = "test"
+
     override fun next(
         taxYear: Int,
         answers: Map<String, Any?>,
@@ -77,7 +80,7 @@ class FakeEngine : EngineClient {
                 "previous" to previous,
                 "progress" to mapOf("answered" to applicable.count { answers[it] != null }, "total" to applicable.size),
                 "obsolete" to obsolete,
-                "packVersion" to "test",
+                "packVersion" to packVersion,
                 "outcome" to
                     if (first == null) {
                         mapOf(
@@ -285,6 +288,51 @@ class FilingServiceTest {
         first["taxYear"].asInt() shouldBe 2026
         mvc.get("/cases") { header("Authorization", auth) }.andExpect {
             jsonPath("$.length()") { value(1) }
+        }
+    }
+
+    private fun storedVersion(id: String) =
+        jdbc
+            .sql("select rule_pack_version from tax_case where id = ?::uuid")
+            .param(id)
+            .query(String::class.java)
+            .single()
+
+    @Test
+    fun `a case keeps its answers when the engine reports a newer pack version and stores the new version`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+
+        jdbc
+            .sql("select rule_pack_version from tax_case where id = ?::uuid")
+            .param(id)
+            .query(String::class.java)
+            .single()
+        try {
+            engine.packVersion = "2031.0.1"
+            mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+                jsonPath("$.step.packVersion") { value("2031.0.1") }
+            }
+            storedVersion(id) shouldBe "2031.0.1"
+            answer(auth, id, "Q1", "\"a\"").andExpect { status { isOk() } }
+            answer(auth, id, "Q2", "\"x\"").andExpect { status { isOk() } }
+
+            // a new pack goes live mid-season: the case moves to it without losing anything
+            engine.packVersion = "2031.0.2"
+            mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+                jsonPath("$.step.packVersion") { value("2031.0.2") }
+                jsonPath("$.answers.Q1") { value("a") }
+                jsonPath("$.answers.Q2") { value("x") }
+                jsonPath("$.step.question.key") { value("Q3") }
+            }
+            storedVersion(id) shouldBe "2031.0.2"
+            jdbc
+                .sql("select count(*) from answer where case_id = ?::uuid")
+                .param(id)
+                .query(Int::class.java)
+                .single() shouldBe 2
+        } finally {
+            engine.packVersion = "test"
         }
     }
 

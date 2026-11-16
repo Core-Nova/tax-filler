@@ -1,0 +1,23 @@
+# Synthetic pack, version 2: A2 reworded, A4 added, A3 removed (test data only)
+taxYear: 2031
+version: '2031.0.2'
+currency: EUR
+blocks:
+  - { key: b, title: { bg: 'Блок', en: 'Block' } }
+questions:
+  - key: A1
+    block: b
+    type: SINGLE
+    text: { bg: 'Първи ли е?', en: 'Is it the first?' }
+    options:
+      - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
+      - { value: 'no', label: { bg: 'Не', en: 'No' } }
+  - key: A2
+    block: b
+    type: MONEY
+    text: { bg: 'Каква сума?', en: 'What amount?' }
+    help: { bg: 'Нов помощен текст.', en: 'New help text.' }
+  - key: A4
+    block: b
+    type: NUMBER
+    text: { bg: 'Колко пъти?', en: 'How many times?' }

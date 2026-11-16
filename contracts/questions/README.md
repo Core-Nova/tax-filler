@@ -70,6 +70,20 @@ continues; the client keeps no history of its own.
 
 Amounts are strings so no precision is lost; binary floating point is refused by the server.
 
+## Pack versions (QX04)
+
+`step.packVersion` is the version of the pack that produced the step: always the **latest** pack of
+the case's tax year. A case is not pinned to the version it started on; filing-service stores the
+reported version on the case and updates it when it changes.
+
+- Rewording a question (text, help, option labels) keeps its `key`; stored answers stay valid.
+- A new question has a new `key` and is asked next time it is applicable (`progress.total` grows).
+- A removed question: its stored answer stays in storage and is ignored; it is not listed in `obsolete`.
+- A change of `type` is not allowed for an existing key: change of type means a new key. tax-engine
+  fails at startup (and in its tests) when two versions of a year declare a key with different types.
+- Clients need no change: they render whatever question arrives and may see `packVersion` change
+  between two steps.
+
 ## Outcome (QX09)
 
 Some paths end without a return, or with a message instead of more questions (A02, A04: "you do

@@ -118,12 +118,18 @@ class CaseController(
         return step(cases.find(case.id)!!, token)
     }
 
-    /** Asks the engine what comes next and drops stored answers that no longer apply. */
+    /**
+     * Asks the engine what comes next and drops stored answers that no longer apply. The engine
+     * always evaluates with the latest pack of the year (QX04): when its version differs from the one
+     * stored on the case, the stored version moves up and the answers stay. Answers to questions the
+     * pack no longer has are kept in storage and ignored by the engine.
+     */
     private fun step(
-        case: TaxCase,
+        initial: TaxCase,
         token: String,
         at: String? = null,
     ): InterviewResponse {
+        var case = initial
         var answers = cases.answers(case.id)
         var step = engine.next(case.taxYear, answers, token, at)
         val obsolete = step["obsolete"]?.map { it.asText() } ?: emptyList()
@@ -131,6 +137,11 @@ class CaseController(
             cases.deleteAnswers(case.id, obsolete)
             answers = answers - obsolete.toSet()
             step = engine.next(case.taxYear, answers, token, at)
+        }
+        val packVersion = step["packVersion"]?.takeIf { !it.isNull }?.asText()
+        if (packVersion != null && packVersion != case.rulePackVersion) {
+            cases.setRulePackVersion(case.id, packVersion)
+            case = case.copy(rulePackVersion = packVersion)
         }
         val currentKey = step["question"]?.takeIf { !it.isNull }?.get("key")?.asText()
         return InterviewResponse(case.toResponse(), step, currentKey?.let { answers[it] }, answers)

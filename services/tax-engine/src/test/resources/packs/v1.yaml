@@ -1,0 +1,22 @@
+# Synthetic pack, version 1 (test data only)
+taxYear: 2031
+version: '2031.0.1'
+currency: EUR
+blocks:
+  - { key: b, title: { bg: 'Блок', en: 'Block' } }
+questions:
+  - key: A1
+    block: b
+    type: SINGLE
+    text: { bg: 'Първи ли?', en: 'First?' }
+    options:
+      - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
+      - { value: 'no', label: { bg: 'Не', en: 'No' } }
+  - key: A2
+    block: b
+    type: MONEY
+    text: { bg: 'Колко?', en: 'How much?' }
+  - key: A3
+    block: b
+    type: TEXT
+    text: { bg: 'Бележка?', en: 'Note?' }

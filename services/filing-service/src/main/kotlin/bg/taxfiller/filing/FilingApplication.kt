@@ -175,6 +175,17 @@ class CaseRepository(
             .optional()
             .orElse(null)
 
+    /** Remembers the pack version the case now runs on; the case version is not bumped (nobody's data changed). */
+    fun setRulePackVersion(
+        caseId: UUID,
+        rulePackVersion: String,
+    ) {
+        jdbc
+            .sql("update tax_case set rule_pack_version = ? where id = ?")
+            .params(rulePackVersion, caseId)
+            .update()
+    }
+
     fun deleteAnswers(
         caseId: UUID,
         keys: Collection<String>,
