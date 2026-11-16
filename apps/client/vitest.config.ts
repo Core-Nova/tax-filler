@@ -15,6 +15,12 @@ export default defineConfig({
         find: /^react-native-svg$/,
         replacement: fileURLToPath(new URL('./test/stubs/react-native-svg.tsx', import.meta.url)),
       },
+      {
+        find: /^react-native-safe-area-context$/,
+        replacement: fileURLToPath(
+          new URL('./test/stubs/react-native-safe-area-context.tsx', import.meta.url),
+        ),
+      },
     ],
     extensions: ['.web.tsx', '.web.ts', '.tsx', '.ts', '.js', '.json'],
   },

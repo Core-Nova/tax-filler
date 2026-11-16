@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { AnswerTile } from '../src/components/AnswerTile';
+import { tileAppearance } from '../src/components/answerTileStyle';
+import { palette, radius, size, tileShadow, type } from '../src/theme/tokens';
+import { html } from './render';
+
+const noop = () => undefined;
+
+describe('answer tile look per state', () => {
+  const c = palette.light;
+
+  it('rests as the design specifies: 64 high, 2px Heather border, radius 12, soft shadow', () => {
+    const a = tileAppearance({}, c);
+    expect(a.minHeight).toBe(64);
+    expect(a.minHeight).toBe(size.tile);
+    expect(a.width).toBe('100%');
+    expect(a.borderWidth).toBe(2);
+    expect(a.borderColor).toBe('#8C90B0');
+    expect(a.borderRadius).toBe(12);
+    expect(a.borderRadius).toBe(radius.tile);
+    expect(a.backgroundColor).toBe(c.surface);
+    expect(a.opacity).toBe(1);
+    expect(a.boxShadow).toBe('0 4px 12px rgba(27, 31, 59, 0.06)');
+    expect(a.shadowOffset).toEqual(tileShadow.shadowOffset);
+    expect(a.shadowOpacity).toBe(0.06);
+  });
+
+  it('selected has an Indigo border and the Lilac wash', () => {
+    const a = tileAppearance({ selected: true }, c);
+    expect(a.borderColor).toBe('#4338CA');
+    expect(a.backgroundColor).toBe('#EEF0FD');
+    expect(a.borderWidth).toBe(2);
+  });
+
+  it('pressed goes to the deeper indigo border, also when selected', () => {
+    expect(tileAppearance({ pressed: true }, c).borderColor).toBe('#3730A3');
+    expect(tileAppearance({ pressed: true, selected: true }, c).borderColor).toBe('#3730A3');
+    expect(tileAppearance({ pressed: true }, c).backgroundColor).toBe('#EEF0FD');
+  });
+
+  it('hover shows the brand border without filling', () => {
+    const a = tileAppearance({ hovered: true }, c);
+    expect(a.borderColor).toBe(c.brand);
+    expect(a.backgroundColor).toBe(c.surface);
+  });
+
+  it('disabled is faded', () => {
+    expect(tileAppearance({ disabled: true }, c).opacity).toBeLessThan(1);
+  });
+
+  it('the dark scheme uses Dim heather, Periwinkle and the Deep indigo wash', () => {
+    const d = palette.dark;
+    expect(tileAppearance({}, d).borderColor).toBe('#7C80A0');
+    expect(tileAppearance({ selected: true }, d).borderColor).toBe('#A5B4FC');
+    expect(tileAppearance({ selected: true }, d).backgroundColor).toBe('#272B52');
+  });
+
+  it('the label is Inter 18/24 Medium', () => {
+    expect(type.tile).toEqual({ fontSize: 18, lineHeight: 24, fontFamily: 'Inter_500Medium' });
+  });
+});
+
+describe('answer tile markup', () => {
+  it('a single choice is a button that announces selected state', () => {
+    const off = html(<AnswerTile label="Да" onPress={noop} testID="t" />);
+    expect(off).toContain('role="button"');
+    expect(off).toContain('aria-selected="false"');
+    expect(off).not.toContain('tile-tick');
+    const on = html(<AnswerTile label="Да" onPress={noop} selected testID="t" />);
+    expect(on).toContain('aria-selected="true"');
+    expect(on).toContain('data-testid="tile-tick"');
+    expect(on).toContain('✓');
+  });
+
+  it('a multi choice is a checkbox with aria-checked, an empty ring when off and a tick when on', () => {
+    const off = html(<AnswerTile label="Наем" multi onPress={noop} />);
+    expect(off).toContain('role="checkbox"');
+    expect(off).toContain('aria-checked="false"');
+    expect(off).toContain('data-testid="tile-ring"');
+    const on = html(<AnswerTile label="Наем" multi selected onPress={noop} />);
+    expect(on).toContain('aria-checked="true"');
+    expect(on).toContain('data-testid="tile-tick"');
+    expect(on).not.toContain('tile-ring');
+  });
+
+  it('keeps the accessible name given by the caller and falls back to the label', () => {
+    expect(html(<AnswerTile label="Да" accessibilityLabel="Да, 1 от 2" onPress={noop} />)).toContain(
+      'aria-label="Да, 1 от 2"',
+    );
+    expect(html(<AnswerTile label="Да" onPress={noop} />)).toContain('aria-label="Да"');
+  });
+
+  it('a disabled tile is marked disabled', () => {
+    const out = html(<AnswerTile label="Да" disabled onPress={noop} />);
+    expect(out).toContain('aria-disabled="true"');
+  });
+});
