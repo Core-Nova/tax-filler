@@ -49,3 +49,6 @@ expo-env.d.ts
 # e2e
 packages/e2e/playwright-report/
 packages/e2e/test-results/
+
+# Agent worktrees (Claude Code)
+.claude/worktrees/
