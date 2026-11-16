@@ -37,6 +37,17 @@ class TestTokens(
         audience: String = this.audience,
     ): String = sign(baseClaims(subject, roles, expiresAt, issuer, audience).build())
 
+    /** A token for a calling service (a machine subject) with the given scopes and no roles. */
+    fun service(
+        subject: String,
+        scopes: Set<String>,
+    ): String =
+        sign(
+            baseClaims(subject, emptySet(), Instant.now().plusSeconds(300), issuer, audience)
+                .claim("scope", scopes.joinToString(" "))
+                .build(),
+        )
+
     /** A token for an accountant acting in a client's case. */
     fun delegated(
         clientId: String,

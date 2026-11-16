@@ -58,5 +58,8 @@ object Scopes {
     const val DOCUMENTS_WRITE = "documents:write"
     const val FILING_PREPARE = "filing:prepare"
 
+    /** Service-to-service only: reading the flag snapshot from admin-service. Never delegated to a user. */
+    const val FLAGS_READ = "flags:read"
+
     val ALL_DELEGABLE = setOf(CASE_READ, CASE_WRITE, DOCUMENTS_READ, DOCUMENTS_WRITE, FILING_PREPARE)
 }

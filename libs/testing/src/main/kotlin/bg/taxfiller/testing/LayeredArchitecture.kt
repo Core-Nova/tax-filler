@@ -1,5 +1,6 @@
 package bg.taxfiller.testing
 
+import com.tngtech.archunit.base.DescribedPredicate
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.lang.ArchRule
@@ -23,6 +24,7 @@ private const val CREATE_STORE_PROPERTY = "archunit.freeze.create"
  * The rules of code guideline 1: controller -> service -> repository, controllers never touch
  * repositories or entities, entities never reach controllers or DTOs, services never see controllers.
  * Layers are optional so a module that has not adopted the package layout yet passes trivially.
+ * config (wiring) and event (consumers and publishers that call a service) packages may use any layer.
  */
 fun layeredArchitectureRules(): List<ArchRule> =
     listOf(
@@ -35,7 +37,13 @@ fun layeredArchitectureRules(): List<ArchRule> =
             .layer("repository")
             .definedBy(REPOSITORY)
             .withOptionalLayers(true)
-            .whereLayer("controller")
+            .ignoreDependency(
+                DescribedPredicate.describe("config or event") {
+                    it.packageName.contains(".config") ||
+                        it.packageName.contains(".event")
+                },
+                DescribedPredicate.alwaysTrue(),
+            ).whereLayer("controller")
             .mayNotBeAccessedByAnyLayer()
             .whereLayer("service")
             .mayOnlyBeAccessedByLayers("controller")

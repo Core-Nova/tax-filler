@@ -26,3 +26,10 @@ taxfiller:
     jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
+  admin:
+    # the environment served when a call names none; values are kept per environment
+    environment: ${ADMIN_ENVIRONMENT:dev}
+    environments: dev,staging,prod
+    nats:
+      enabled: ${ADMIN_NATS_ENABLED:true}
+      url: ${NATS_URL:nats://localhost:4222}
