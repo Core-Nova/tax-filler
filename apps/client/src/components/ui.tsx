@@ -270,3 +270,37 @@ export function Card({ children }: { children: ReactNode }) {
     </View>
   );
 }
+
+/** A second action on a screen: outlined, so the primary button stays the only filled one. */
+export function SecondaryButton({
+  label,
+  onPress,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  testID?: string;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: size.primaryButton,
+        borderRadius: radius.pill,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: space.xl,
+        borderWidth: 1.5,
+        borderColor: colors.brand,
+        backgroundColor: pressed ? colors.brandTint : colors.surface,
+      })}
+    >
+      <Text variant="answer" color={colors.brand}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}

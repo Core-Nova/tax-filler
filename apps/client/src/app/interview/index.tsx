@@ -1,16 +1,14 @@
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ApiError } from '../../api/client';
+import { ApiError, TAX_YEAR } from '../../api/client';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../components/ui';
 import { QuestionRenderer } from '../../interview/QuestionRenderer';
 import { backTarget, isSupportedSchema, localText, progressPercent } from '../../interview/logic';
 import type { AnswerValue, Block, InterviewResponse, Question } from '../../interview/types';
 import { useAuth, useColors, useI18n } from '../../providers';
 import { breakpoints, radius, size, space } from '../../theme/tokens';
-
-const TAX_YEAR = 2026;
 
 type Load = { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready' };
 
@@ -154,7 +152,7 @@ export default function InterviewScreen() {
           <PrimaryButton
             testID="done-continue"
             label={t('common.continue')}
-            onPress={() => router.replace('/')}
+            onPress={() => router.replace('/documents' as Href)}
           />
         }
       >

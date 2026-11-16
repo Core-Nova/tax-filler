@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { type Config, sessionCookieName } from './config.js';
 import { type OidcClient, newPkce } from './oidc.js';
 import { type Session, type SessionStore, randomId } from './session.js';
-import type { FilingClient, UpstreamResponse } from './upstream.js';
+import type { DocumentClient, FilingClient, UpstreamResponse } from './upstream.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -26,6 +26,7 @@ export interface Deps {
   store: SessionStore;
   oidc: OidcClient;
   filing: FilingClient;
+  documents: DocumentClient;
   now?: () => number;
 }
 
@@ -61,7 +62,7 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 export async function buildApp(deps: Deps): Promise<FastifyInstance> {
-  const { config, store, oidc, filing } = deps;
+  const { config, store, oidc, filing, documents } = deps;
   const now = deps.now ?? Date.now;
   const cookieName = sessionCookieName(config);
   const idleSeconds = config.SESSION_IDLE_MINUTES * 60;
@@ -119,7 +120,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     reply.header('x-request-id', req.id);
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'no-referrer');
-    reply.header('cache-control', 'no-store');
+    // routes that opt into caching (page images) set their own value first
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
   });
 
   async function destroySession(reply: FastifyReply, id: string | undefined) {
@@ -379,6 +381,193 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
         body.data.value,
         ifMatch,
       ),
+    );
+  });
+
+  // ---- documents -----------------------------------------------------------------------------
+
+  const DocParams = z.object({ id: z.string().uuid(), documentId: z.string().uuid() });
+  const DocType = z.string().regex(/^[a-z0-9_]{1,40}$/);
+  const FieldMap = z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,60}$/), z.unknown());
+  const CreateDoc = z.object({
+    docTypeHint: DocType.optional(),
+    contentType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
+    size: z
+      .number()
+      .int()
+      .min(1)
+      .max(20 * 1024 * 1024),
+    filename: z.string().min(1).max(255),
+  });
+  const ConfirmBody = z.object({ fields: FieldMap });
+  const ManualBody = z.object({ docType: DocType, fields: FieldMap });
+  const PageFile = z.string().regex(/^\d{1,3}\.png$/);
+
+  /** An unreachable service is the same as a 502 answer, so callers deal with one shape. */
+  async function up(call: Promise<UpstreamResponse>): Promise<UpstreamResponse> {
+    try {
+      return await call;
+    } catch {
+      return { status: 502, body: undefined };
+    }
+  }
+  const isOk = (r: UpstreamResponse) => r.status >= 200 && r.status < 300;
+  const ifMatchOf = (req: FastifyRequest) =>
+    typeof req.headers['if-match'] === 'string' ? req.headers['if-match'] : undefined;
+  const invalid = (req: FastifyRequest, reply: FastifyReply) =>
+    problem(req, reply, 400, 'validation_failed', 'Some fields are not valid');
+
+  app.get('/api/v1/cases/:id', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = CaseParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
+    return relay(req, reply, await up(filing.getCase(req.auth.token, params.data.id)));
+  });
+
+  app.get('/api/v1/cases/:id/documents', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = CaseParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
+    const { token } = req.auth;
+    const [needed, stored] = await Promise.all([
+      up(filing.requiredDocuments(token, params.data.id)),
+      up(documents.list(token, params.data.id)),
+    ]);
+    // access problems are never softened: a stranger must not see an empty-but-fine page
+    for (const r of [needed, stored]) {
+      if (r.status === 403 || r.status === 404) return relay(req, reply, r);
+    }
+    if (!isOk(needed) && !isOk(stored)) return relay(req, reply, needed);
+    const listOf = (r: UpstreamResponse): unknown[] => {
+      const v = (r.body as { documents?: unknown } | undefined)?.documents;
+      return isOk(r) && Array.isArray(v) ? v : [];
+    };
+    const result: Record<string, unknown> = {
+      required: listOf(needed),
+      documents: listOf(stored),
+    };
+    // either half may be missing while the other service is down: show what we have
+    if (!isOk(needed) || !isOk(stored)) result.partial = true;
+    return reply.send(result);
+  });
+
+  app.get('/api/v1/cases/:id/documents/required', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = CaseParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
+    return relay(req, reply, await up(filing.requiredDocuments(req.auth.token, params.data.id)));
+  });
+
+  app.post('/api/v1/cases/:id/documents', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = CaseParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
+    const body = CreateDoc.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    const found = await up(filing.getCase(req.auth.token, params.data.id));
+    if (!isOk(found)) return relay(req, reply, found);
+    const taxYear = (found.body as { taxYear?: unknown } | undefined)?.taxYear;
+    if (typeof taxYear !== 'number') {
+      return problem(req, reply, 502, 'upstream_error', 'Please try again');
+    }
+    const { docTypeHint, ...rest } = body.data;
+    return relay(
+      req,
+      reply,
+      await up(
+        documents.create(req.auth.token, {
+          caseId: params.data.id,
+          taxYear,
+          ...(docTypeHint ? { typeHint: docTypeHint } : {}),
+          ...rest,
+        }),
+      ),
+    );
+  });
+
+  app.post('/api/v1/cases/:id/documents/:documentId/complete', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = DocParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'document_not_found', 'Not found');
+    return relay(req, reply, await up(documents.complete(req.auth.token, params.data.documentId)));
+  });
+
+  app.get('/api/v1/cases/:id/documents/:documentId', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = DocParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'document_not_found', 'Not found');
+    return relay(req, reply, await up(documents.get(req.auth.token, params.data.documentId)));
+  });
+
+  app.delete('/api/v1/cases/:id/documents/:documentId', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = DocParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'document_not_found', 'Not found');
+    return relay(req, reply, await up(documents.remove(req.auth.token, params.data.documentId)));
+  });
+
+  app.get('/api/v1/cases/:id/documents/:documentId/pages/:file', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = DocParams.extend({ file: PageFile }).safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'page_not_found', 'Not found');
+    const page = Number.parseInt(params.data.file, 10);
+    let res;
+    try {
+      res = await documents.pageImage(req.auth.token, params.data.documentId, page);
+    } catch {
+      return problem(req, reply, 502, 'upstream_error', 'Please try again');
+    }
+    if (res.status !== 200 || !Buffer.isBuffer(res.body)) return relay(req, reply, res);
+    // the page holds personal data: cache only in this browser, and only briefly
+    return reply
+      .code(200)
+      .header('cache-control', 'private, max-age=300')
+      .type('image/png')
+      .send(res.body);
+  });
+
+  app.get('/api/v1/cases/:id/proposals/:documentId', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = DocParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'document_not_found', 'Not found');
+    return relay(
+      req,
+      reply,
+      await up(filing.proposal(req.auth.token, params.data.id, params.data.documentId)),
+    );
+  });
+
+  app.post('/api/v1/cases/:id/proposals/:documentId/confirm', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = DocParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'document_not_found', 'Not found');
+    const body = ConfirmBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return relay(
+      req,
+      reply,
+      await up(
+        filing.confirm(
+          req.auth.token,
+          params.data.id,
+          params.data.documentId,
+          body.data.fields,
+          ifMatchOf(req),
+        ),
+      ),
+    );
+  });
+
+  app.post('/api/v1/cases/:id/documents/:documentId/manual', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = DocParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'document_not_found', 'Not found');
+    const body = ManualBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return relay(
+      req,
+      reply,
+      await up(filing.manual(req.auth.token, params.data.id, params.data.documentId, body.data)),
     );
   });
 

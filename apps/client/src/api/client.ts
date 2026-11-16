@@ -3,7 +3,11 @@
  * attaches by itself; scripts never see a token. Changing requests carry the CSRF token that
  * `/me` returned.
  */
+import type { DocumentsResponse, DocItem, Proposal, UploadTicket } from '../documents/types';
 import type { AnswerValue, CaseInfo, InterviewResponse } from '../interview/types';
+
+/** The tax year the app works on for now; the case is created for it on first use. */
+export const TAX_YEAR = 2026;
 
 export interface Me {
   id: string;
@@ -96,6 +100,85 @@ export class Api {
       { value },
       { ifMatch: `"${version}"` },
     );
+  }
+
+  getCase(caseId: string): Promise<CaseInfo> {
+    return this.request('GET', `/api/v1/cases/${encodeURIComponent(caseId)}`);
+  }
+
+  /** What is needed and what was uploaded; `partial` when one of the two sources is down. */
+  documents(caseId: string): Promise<DocumentsResponse> {
+    return this.request('GET', `${this.docBase(caseId)}`);
+  }
+
+  createDocument(
+    caseId: string,
+    body: { docTypeHint?: string; contentType: string; size: number; filename: string },
+  ): Promise<UploadTicket> {
+    return this.request('POST', this.docBase(caseId), body);
+  }
+
+  completeDocument(
+    caseId: string,
+    documentId: string,
+  ): Promise<{ documentId: string; status: string }> {
+    return this.request(
+      'POST',
+      `${this.docBase(caseId)}/${encodeURIComponent(documentId)}/complete`,
+    );
+  }
+
+  getDocument(caseId: string, documentId: string): Promise<DocItem> {
+    return this.request('GET', `${this.docBase(caseId)}/${encodeURIComponent(documentId)}`);
+  }
+
+  deleteDocument(caseId: string, documentId: string): Promise<void> {
+    return this.request('DELETE', `${this.docBase(caseId)}/${encodeURIComponent(documentId)}`);
+  }
+
+  /** The values read from the document, awaiting the user's check. */
+  proposal(caseId: string, documentId: string): Promise<Proposal> {
+    return this.request(
+      'GET',
+      `/api/v1/cases/${encodeURIComponent(caseId)}/proposals/${encodeURIComponent(documentId)}`,
+    );
+  }
+
+  /** Confirms the checked values; `version` is the case version the client last saw. */
+  confirmProposal(
+    caseId: string,
+    documentId: string,
+    fields: Record<string, string | number>,
+    version: number,
+  ): Promise<unknown> {
+    return this.request(
+      'POST',
+      `/api/v1/cases/${encodeURIComponent(caseId)}/proposals/${encodeURIComponent(documentId)}/confirm`,
+      { fields },
+      { ifMatch: `"${version}"` },
+    );
+  }
+
+  /** Values typed by hand for a document that is missing or could not be read. */
+  submitManual(
+    caseId: string,
+    documentId: string,
+    body: { docType: string; fields: Record<string, string | number> },
+  ): Promise<unknown> {
+    return this.request(
+      'POST',
+      `${this.docBase(caseId)}/${encodeURIComponent(documentId)}/manual`,
+      body,
+    );
+  }
+
+  /** Address of a page image. The browser sends the session cookie with the image request. */
+  pageImageUrl(caseId: string, documentId: string, page: number): string {
+    return `${this.options.baseUrl}${this.docBase(caseId)}/${encodeURIComponent(documentId)}/pages/${page}.png`;
+  }
+
+  private docBase(caseId: string): string {
+    return `/api/v1/cases/${encodeURIComponent(caseId)}/documents`;
   }
 
   async request<T>(

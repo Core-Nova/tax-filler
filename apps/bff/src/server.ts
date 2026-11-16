@@ -3,7 +3,7 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { HttpOidcClient } from './oidc.js';
 import { RedisSessionStore } from './session.js';
-import { HttpFilingClient } from './upstream.js';
+import { HttpDocumentClient, HttpFilingClient } from './upstream.js';
 
 const config = loadConfig();
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2, enableReadyCheck: true });
@@ -12,6 +12,7 @@ const app = await buildApp({
   store: new RedisSessionStore(redis),
   oidc: new HttpOidcClient(config),
   filing: new HttpFilingClient(config.FILING_URL),
+  documents: new HttpDocumentClient(config.DOCUMENT_URL),
 });
 
 const close = async () => {

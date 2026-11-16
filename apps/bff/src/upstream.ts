@@ -16,6 +16,129 @@ export interface FilingClient {
     value: unknown,
     ifMatch: string | undefined,
   ): Promise<UpstreamResponse>;
+  getCase(token: string, caseId: string): Promise<UpstreamResponse>;
+  requiredDocuments(token: string, caseId: string): Promise<UpstreamResponse>;
+  proposal(token: string, caseId: string, documentId: string): Promise<UpstreamResponse>;
+  confirm(
+    token: string,
+    caseId: string,
+    documentId: string,
+    fields: Record<string, unknown>,
+    ifMatch: string | undefined,
+  ): Promise<UpstreamResponse>;
+  manual(
+    token: string,
+    caseId: string,
+    documentId: string,
+    body: { docType: string; fields: Record<string, unknown> },
+  ): Promise<UpstreamResponse>;
+}
+
+/** What the BFF sends document-service when registering an upload. */
+export interface CreateDocumentRequest {
+  caseId: string;
+  taxYear: number;
+  typeHint?: string;
+  contentType: string;
+  size: number;
+  filename: string;
+}
+
+/** A binary answer (the page image). `body` is the bytes when status is 200. */
+export interface BinaryResponse {
+  status: number;
+  contentType?: string;
+  body: Buffer | unknown;
+}
+
+/** Calls to document-service on behalf of the signed-in user. */
+export interface DocumentClient {
+  list(token: string, caseId: string): Promise<UpstreamResponse>;
+  create(token: string, body: CreateDocumentRequest): Promise<UpstreamResponse>;
+  complete(token: string, documentId: string): Promise<UpstreamResponse>;
+  get(token: string, documentId: string): Promise<UpstreamResponse>;
+  remove(token: string, documentId: string): Promise<UpstreamResponse>;
+  pageImage(token: string, documentId: string, page: number): Promise<BinaryResponse>;
+}
+
+async function send(
+  baseUrl: string,
+  timeoutMs: number,
+  token: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  extraHeaders: Record<string, string> = {},
+  accept = 'application/json',
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${token}`,
+    accept,
+    ...extraHeaders,
+  };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  return fetch(new URL(path, baseUrl), {
+    method,
+    headers,
+    signal: AbortSignal.timeout(timeoutMs),
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+async function readJson(res: Response): Promise<UpstreamResponse> {
+  const text = await res.text();
+  let parsed: unknown;
+  try {
+    parsed = text ? JSON.parse(text) : undefined;
+  } catch {
+    parsed = undefined;
+  }
+  return { status: res.status, body: parsed };
+}
+
+export class HttpDocumentClient implements DocumentClient {
+  constructor(
+    private baseUrl: string,
+    private timeoutMs = 4000,
+  ) {}
+
+  list(token: string, caseId: string) {
+    return this.json(token, 'GET', `/documents?caseId=${encodeURIComponent(caseId)}`);
+  }
+  create(token: string, body: CreateDocumentRequest) {
+    return this.json(token, 'POST', '/documents', body);
+  }
+  complete(token: string, documentId: string) {
+    return this.json(token, 'POST', `/documents/${encodeURIComponent(documentId)}/complete`);
+  }
+  get(token: string, documentId: string) {
+    return this.json(token, 'GET', `/documents/${encodeURIComponent(documentId)}`);
+  }
+  remove(token: string, documentId: string) {
+    return this.json(token, 'DELETE', `/documents/${encodeURIComponent(documentId)}`);
+  }
+  async pageImage(token: string, documentId: string, page: number): Promise<BinaryResponse> {
+    const res = await send(
+      this.baseUrl,
+      this.timeoutMs,
+      token,
+      'GET',
+      `/documents/${encodeURIComponent(documentId)}/pages/${page}.png`,
+      undefined,
+      {},
+      'image/png',
+    );
+    if (res.status !== 200) return readJson(res);
+    return {
+      status: 200,
+      contentType: res.headers.get('content-type') ?? 'image/png',
+      body: Buffer.from(await res.arrayBuffer()),
+    };
+  }
+
+  private async json(token: string, method: string, path: string, body?: unknown) {
+    return readJson(await send(this.baseUrl, this.timeoutMs, token, method, path, body));
+  }
 }
 
 export class HttpFilingClient implements FilingClient {
@@ -44,6 +167,48 @@ export class HttpFilingClient implements FilingClient {
     );
   }
 
+  getCase(token: string, caseId: string) {
+    return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}`);
+  }
+  requiredDocuments(token: string, caseId: string) {
+    return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}/documents/required`);
+  }
+  proposal(token: string, caseId: string, documentId: string) {
+    return this.call(
+      token,
+      'GET',
+      `/cases/${encodeURIComponent(caseId)}/proposals/${encodeURIComponent(documentId)}`,
+    );
+  }
+  confirm(
+    token: string,
+    caseId: string,
+    documentId: string,
+    fields: Record<string, unknown>,
+    ifMatch: string | undefined,
+  ) {
+    return this.call(
+      token,
+      'POST',
+      `/cases/${encodeURIComponent(caseId)}/proposals/${encodeURIComponent(documentId)}/confirm`,
+      { fields },
+      ifMatch ? { 'if-match': ifMatch } : {},
+    );
+  }
+  manual(
+    token: string,
+    caseId: string,
+    documentId: string,
+    body: { docType: string; fields: Record<string, unknown> },
+  ) {
+    return this.call(
+      token,
+      'POST',
+      `/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}/manual`,
+      body,
+    );
+  }
+
   private async call(
     token: string,
     method: string,
@@ -51,25 +216,8 @@ export class HttpFilingClient implements FilingClient {
     body?: unknown,
     extraHeaders: Record<string, string> = {},
   ): Promise<UpstreamResponse> {
-    const headers: Record<string, string> = {
-      authorization: `Bearer ${token}`,
-      accept: 'application/json',
-      ...extraHeaders,
-    };
-    if (body !== undefined) headers['content-type'] = 'application/json';
-    const res = await fetch(new URL(path, this.baseUrl), {
-      method,
-      headers,
-      signal: AbortSignal.timeout(this.timeoutMs),
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    });
-    const text = await res.text();
-    let parsed: unknown;
-    try {
-      parsed = text ? JSON.parse(text) : undefined;
-    } catch {
-      parsed = undefined;
-    }
-    return { status: res.status, body: parsed };
+    return readJson(
+      await send(this.baseUrl, this.timeoutMs, token, method, path, body, extraHeaders),
+    );
   }
 }

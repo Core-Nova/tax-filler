@@ -1,0 +1,248 @@
+import { type Href, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ApiError, TAX_YEAR } from '../../api/client';
+import { DocumentTile } from '../../components/DocumentTile';
+import { LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../../components/ui';
+import { CaptureSheet } from '../../documents/CaptureSheet';
+import { type PickedFile, sessionMemory, uploadDocument } from '../../documents/io';
+import {
+  POLL_INTERVAL_MS,
+  type Tile,
+  buildTiles,
+  shouldPoll,
+  stateWords,
+  tileAction,
+  tileTitle,
+} from '../../documents/logic';
+import type { DocumentsResponse } from '../../documents/types';
+import type { MessageKey } from '../../i18n/messages';
+import { useAuth, useColors, useI18n } from '../../providers';
+import { space } from '../../theme/tokens';
+
+type Load = { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready' };
+
+interface Target {
+  docType: string | undefined;
+  title: string;
+  /** A document that could not be read; replaced once the new file is uploaded. */
+  failedId?: string | undefined;
+}
+
+function codeOf(e: unknown): string {
+  if (e instanceof ApiError) return e.code;
+  if (e instanceof Error && e.message === 'upload_failed') return 'upload_failed';
+  return 'generic';
+}
+
+export default function DocumentsScreen() {
+  const { api, state } = useAuth();
+  const { t, lang, errorText } = useI18n();
+  const colors = useColors();
+  const router = useRouter();
+
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [data, setData] = useState<DocumentsResponse | null>(null);
+  const [uploads, setUploads] = useState<Record<string, number>>({});
+  const [target, setTarget] = useState<Target | null>(null);
+  const [banner, setBanner] = useState<string | undefined>(undefined);
+  // bumps when the user comes back from another screen, so the tiles show what happened there
+  const [, setTick] = useState(0);
+  const caseId = useRef<string | undefined>(undefined);
+
+  const refresh = useCallback(
+    async (silent = false) => {
+      try {
+        if (!caseId.current) caseId.current = (await api.createCase(TAX_YEAR)).id;
+        setData(await api.documents(caseId.current));
+        setLoad({ status: 'ready' });
+      } catch (e) {
+        // a failed background refresh keeps what is on screen
+        if (!silent) setLoad({ status: 'error', code: codeOf(e) });
+      }
+    },
+    [api],
+  );
+
+  useEffect(() => {
+    if (state.status === 'signedIn') void refresh();
+    else if (state.status === 'signedOut') router.replace('/');
+  }, [state.status, refresh, router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setTick((n) => n + 1);
+      if (caseId.current) void refresh(true);
+    }, [refresh]),
+  );
+
+  // While the server is still reading something, look again every two seconds; then stop.
+  const polling = shouldPoll(data?.documents ?? []);
+  useEffect(() => {
+    if (!polling) return;
+    const timer = setInterval(() => void refresh(true), POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [polling, refresh]);
+
+  async function onFile(file: PickedFile, docType: string | undefined) {
+    const id = caseId.current;
+    const replace = target?.failedId;
+    if (!id) return;
+    const key = docType ?? 'other';
+    setTarget(null);
+    setBanner(undefined);
+    setUploads((u) => ({ ...u, [key]: 0 }));
+    try {
+      await uploadDocument(api, id, file, docType, (pct) =>
+        setUploads((u) => ({ ...u, [key]: pct })),
+      );
+      if (replace) await api.deleteDocument(id, replace).catch(() => undefined);
+      await refresh(true);
+    } catch (e) {
+      setBanner(codeOf(e));
+    } finally {
+      setUploads((u) => Object.fromEntries(Object.entries(u).filter(([k]) => k !== key)));
+    }
+  }
+
+  function onTyped(docType: string) {
+    if (target?.failedId) sessionMemory.typedIds.add(target.failedId);
+    else sessionMemory.typedCounts[docType] = (sessionMemory.typedCounts[docType] ?? 0) + 1;
+    setTarget(null);
+    void refresh(true);
+  }
+
+  function press(tile: Tile, title: string) {
+    const action = tileAction(tile.state);
+    if (action === 'capture') {
+      setTarget({
+        docType: tile.docType === 'other' && !tile.title ? undefined : tile.docType,
+        title: tile.title ? title : '',
+        failedId: tile.state === 'failed' ? tile.doc?.documentId : undefined,
+      });
+    } else if (action === 'check' && tile.doc) {
+      router.push(`/documents/${tile.doc.documentId}/check` as Href);
+    }
+  }
+
+  if (load.status === 'loading') {
+    return (
+      <Screen>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={colors.brand} accessibilityLabel={t('common.loading')} />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (load.status === 'error' || !data) {
+    const code = load.status === 'error' ? load.code : 'generic';
+    return (
+      <Screen
+        footer={
+          <>
+            <PrimaryButton
+              testID="retry"
+              label={t('common.tryAgain')}
+              onPress={() => void refresh()}
+            />
+            <LinkButton label={t('interview.home')} onPress={() => router.replace('/')} />
+          </>
+        }
+      >
+        <Text variant="title" accessibilityRole="header" testID="load-error">
+          {errorText(code)}
+        </Text>
+      </Screen>
+    );
+  }
+
+  const tiles = buildTiles(data.required, data.documents, {
+    confirmedIds: sessionMemory.confirmedIds,
+    typedIds: sessionMemory.typedIds,
+    typedCounts: sessionMemory.typedCounts,
+    uploading: uploads,
+  });
+  const groups: { key: string; title: MessageKey; tiles: Tile[] }[] = [
+    {
+      key: 'required',
+      title: 'documents.sectionRequired',
+      tiles: tiles.filter((x) => x.section === 'required'),
+    },
+    {
+      key: 'optional',
+      title: 'documents.sectionOptional',
+      tiles: tiles.filter((x) => x.section === 'optional'),
+    },
+    {
+      key: 'extra',
+      title: 'documents.sectionOther',
+      tiles: tiles.filter((x) => x.section === 'extra'),
+    },
+  ];
+
+  return (
+    <Screen
+      footer={
+        <LinkButton testID="home" label={t('interview.home')} onPress={() => router.replace('/')} />
+      }
+    >
+      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
+        <Text variant="question" accessibilityRole="header" testID="documents-title">
+          {t('documents.title')}
+        </Text>
+        <Text color={colors.textSecondary}>{t('documents.intro')}</Text>
+        {data.partial ? (
+          <Text color={colors.warning} accessibilityRole="alert" testID="documents-partial">
+            {`⚠ ${t('documents.partial')}`}
+          </Text>
+        ) : null}
+        {banner ? (
+          <Text color={colors.error} accessibilityRole="alert" testID="documents-error">
+            {errorText(banner)}
+          </Text>
+        ) : null}
+        {groups
+          .filter((g) => g.tiles.length > 0)
+          .map((g) => (
+            <View key={g.key} style={{ gap: space.md }} testID={`group-${g.key}`}>
+              <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
+                {t(g.title)}
+              </Text>
+              {g.tiles.map((tile) => {
+                const base = tileTitle(tile, lang, t('documents.other'));
+                const title = tile.slot ? `${base} (${tile.slot.index}/${tile.slot.of})` : base;
+                const words = stateWords(tile, t(`tile.${tile.state}` as MessageKey));
+                return (
+                  <DocumentTile
+                    key={tile.key}
+                    testID={`tile-${tile.key}`}
+                    title={title}
+                    state={tile.state}
+                    stateLabel={words}
+                    actionable={tileAction(tile.state) !== 'none'}
+                    onPress={() => press(tile, base)}
+                  />
+                );
+              })}
+            </View>
+          ))}
+        <SecondaryButton
+          testID="add-something-else"
+          label={t('documents.addElse')}
+          onPress={() => setTarget({ docType: undefined, title: '' })}
+        />
+      </ScrollView>
+      <CaptureSheet
+        visible={target !== null}
+        caseId={caseId.current ?? ''}
+        docType={target?.docType}
+        docTitle={target?.title ?? ''}
+        existingDocumentId={target?.failedId}
+        onClose={() => setTarget(null)}
+        onFile={(file, type) => void onFile(file, type)}
+        onTyped={onTyped}
+      />
+    </Screen>
+  );
+}

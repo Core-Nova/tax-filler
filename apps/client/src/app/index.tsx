@@ -1,7 +1,7 @@
 import { type Href, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { Card, LinkButton, PrimaryButton, Screen, Text } from '../components/ui';
+import { Card, LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../components/ui';
 import type { MessageKey } from '../i18n/messages';
 import { useAuth, useColors, useI18n } from '../providers';
 import { space } from '../theme/tokens';
@@ -50,6 +50,11 @@ export default function Index() {
               testID="start-interview"
               label={hasCase ? t('home.continue') : t('home.start')}
               onPress={() => router.push('/interview' as Href)}
+            />
+            <SecondaryButton
+              testID="open-documents"
+              label={t('home.documents')}
+              onPress={() => router.push('/documents' as Href)}
             />
             <LinkButton
               testID="sign-out"

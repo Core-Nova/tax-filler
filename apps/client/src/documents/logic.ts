@@ -1,0 +1,374 @@
+/** Pure documents logic: no React, no I/O, so it is fully unit-tested. */
+import { fromStoredValue, localText, toAnswerValue } from '../interview/logic';
+import type { Question } from '../interview/types';
+import type { DocItem, ProposalField, RequiredDoc, TileState } from './types';
+
+/** Below this the field starts empty and the user must type it (contract section 3). */
+export const CONFIDENCE_THRESHOLD = 0.9;
+export const POLL_INTERVAL_MS = 2000;
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+export const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
+
+// ---- tiles ---------------------------------------------------------------------------------
+
+export interface TileContext {
+  /** Document ids the user confirmed in this session. */
+  confirmedIds?: ReadonlySet<string>;
+  /** Documents whose values the user typed by hand (they could not be read) in this session. */
+  typedIds?: ReadonlySet<string>;
+  /** How many documents per type the user typed by hand in this session. */
+  typedCounts?: Readonly<Record<string, number>>;
+  /** Upload progress (0 to 100) for a type whose file is on its way, before the server knows it. */
+  uploading?: Readonly<Record<string, number>>;
+}
+
+/** The tile state for a stored document. */
+export function tileStateOf(doc: DocItem, ctx: TileContext = {}): TileState {
+  if (doc.typed || ctx.typedIds?.has(doc.documentId)) return 'manual';
+  switch (doc.status) {
+    case 'awaiting_upload':
+    case 'uploaded':
+      return 'uploading';
+    case 'queued':
+    case 'reading':
+      return 'reading';
+    case 'done':
+    case 'needs_review':
+      return doc.confirmed || ctx.confirmedIds?.has(doc.documentId) ? 'done' : 'check';
+    default:
+      // unknown, failed, rejected, and anything this version does not know
+      return 'failed';
+  }
+}
+
+/** Polling goes on while the server may still change a document by itself. */
+export function shouldPoll(docs: readonly Pick<DocItem, 'status'>[]): boolean {
+  return docs.some(
+    (d) => d.status === 'queued' || d.status === 'reading' || d.status === 'uploaded',
+  );
+}
+
+export interface Tile {
+  /** Stable React key and test id. */
+  key: string;
+  docType: string;
+  title: { bg: string; en: string } | null;
+  required: boolean;
+  state: TileState;
+  /** Upload progress, only when the state is `uploading` and we are sending the file. */
+  percent?: number;
+  doc?: DocItem;
+  /** "2 of 3" for a type that is needed more than once. */
+  slot?: { index: number; of: number };
+  section: 'required' | 'optional' | 'extra';
+}
+
+function docKind(d: DocItem): string | undefined {
+  return d.docType || d.typeHint || undefined;
+}
+
+function byCreated(a: DocItem, b: DocItem): number {
+  return (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+}
+
+/**
+ * Required tiles first, then optional, then documents the user added that match no listed type.
+ * A type with `count` 2 gets two tiles; stored documents fill them oldest first. The catch-all
+ * `other` type has no placeholder: its documents show up under "added by you".
+ */
+export function buildTiles(
+  required: readonly RequiredDoc[],
+  documents: readonly DocItem[],
+  ctx: TileContext = {},
+): Tile[] {
+  const listed = new Set(required.map((r) => r.docType));
+  const pool = new Map<string, DocItem[]>();
+  const extras: DocItem[] = [];
+  for (const d of [...documents].sort(byCreated)) {
+    const kind = docKind(d);
+    if (kind && listed.has(kind) && kind !== 'other') {
+      pool.set(kind, [...(pool.get(kind) ?? []), d]);
+    } else {
+      extras.push(d);
+    }
+  }
+
+  const tiles: Tile[] = [];
+  const uploading = { ...(ctx.uploading ?? {}) };
+  const typed = { ...(ctx.typedCounts ?? {}) };
+
+  for (const r of required) {
+    if (r.docType === 'other') continue;
+    const docs = pool.get(r.docType) ?? [];
+    const slots = Math.max(r.count ?? 1, docs.length, 1);
+    for (let i = 0; i < slots; i += 1) {
+      const doc = docs[i];
+      const base = {
+        key: `${r.docType}:${i}`,
+        docType: r.docType,
+        title: r.title,
+        required: r.required,
+        section: r.required ? ('required' as const) : ('optional' as const),
+        ...(slots > 1 ? { slot: { index: i + 1, of: slots } } : {}),
+      };
+      if (doc) {
+        tiles.push({ ...base, doc, state: tileStateOf(doc, ctx) });
+      } else if ((typed[r.docType] ?? 0) > 0) {
+        typed[r.docType] = (typed[r.docType] ?? 0) - 1;
+        tiles.push({ ...base, state: 'manual' });
+      } else if (uploading[r.docType] !== undefined) {
+        tiles.push({ ...base, state: 'uploading', percent: uploading[r.docType]! });
+        delete uploading[r.docType];
+      } else {
+        tiles.push({ ...base, state: 'needed' });
+      }
+    }
+  }
+
+  // required before optional, keeping the engine's order inside each group
+  tiles.sort((a, b) => Number(b.required) - Number(a.required));
+
+  // uploads and typed entries of types without a placeholder (the "Add something else" ones)
+  for (const [docType, percent] of Object.entries(uploading)) {
+    tiles.push({
+      key: `${docType}:upload`,
+      docType,
+      title: null,
+      required: false,
+      section: 'extra',
+      state: 'uploading',
+      percent,
+    });
+  }
+  for (const d of extras) {
+    tiles.push({
+      key: d.documentId,
+      docType: docKind(d) ?? 'other',
+      title: null,
+      required: false,
+      section: 'extra',
+      doc: d,
+      state: tileStateOf(d, ctx),
+    });
+  }
+  for (const [docType, n] of Object.entries(typed)) {
+    for (let i = 0; i < n; i += 1) {
+      tiles.push({
+        key: `${docType}:typed:${i}`,
+        docType,
+        title: null,
+        required: false,
+        section: 'extra',
+        state: 'manual',
+      });
+    }
+  }
+  return tiles;
+}
+
+/** What the screen reader and the visible tile say for the state, including a percentage. */
+export function stateWords(tile: Pick<Tile, 'state' | 'percent'>, word: string): string {
+  return tile.state === 'uploading' && tile.percent !== undefined
+    ? `${word} ${Math.round(tile.percent)}%`
+    : word;
+}
+
+/** The title shown on a tile; documents of unknown type use a generic name. */
+export function tileTitle(tile: Pick<Tile, 'title'>, lang: 'bg' | 'en', fallback: string): string {
+  return tile.title ? localText(tile.title, lang) || fallback : fallback;
+}
+
+/** What tapping a tile does. Tiles that wait for the server do nothing. */
+export type TileAction = 'capture' | 'check' | 'none';
+
+export function tileAction(state: TileState): TileAction {
+  if (state === 'needed' || state === 'failed') return 'capture';
+  if (state === 'check') return 'check';
+  return 'none';
+}
+
+// ---- upload --------------------------------------------------------------------------------
+
+/** Error code for a file the server would refuse, so the user hears it before the upload. */
+export function fileProblem(file: { type: string; size: number }): string | null {
+  if (!(ACCEPTED_TYPES as readonly string[]).includes(file.type)) return 'unsupported_content_type';
+  if (file.size <= 0) return 'unreadable_file';
+  if (file.size > MAX_UPLOAD_BYTES) return 'file_too_large';
+  return null;
+}
+
+// ---- page image and boxes ------------------------------------------------------------------
+
+export interface PixelBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Turns a box relative to the page image (x0, y0, x1, y1 in 0..1) into pixels of the image as
+ * shown. Values outside the page are clamped; a box that is not usable gives null.
+ */
+export function bboxToPixels(
+  bbox: readonly number[] | null | undefined,
+  width: number,
+  height: number,
+): PixelBox | null {
+  if (!bbox || bbox.length !== 4 || !(width > 0) || !(height > 0)) return null;
+  if (!bbox.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const clamp = (n: number) => Math.min(1, Math.max(0, n));
+  const x0 = clamp(Math.min(bbox[0]!, bbox[2]!));
+  const x1 = clamp(Math.max(bbox[0]!, bbox[2]!));
+  const y0 = clamp(Math.min(bbox[1]!, bbox[3]!));
+  const y1 = clamp(Math.max(bbox[1]!, bbox[3]!));
+  if (x1 - x0 === 0 || y1 - y0 === 0) return null;
+  return {
+    left: x0 * width,
+    top: y0 * height,
+    width: (x1 - x0) * width,
+    height: (y1 - y0) * height,
+  };
+}
+
+// ---- check values --------------------------------------------------------------------------
+
+/** A field the scanner is not sure about: shown empty, with the amber hint. */
+export function isUncertain(field: Pick<ProposalField, 'confidence' | 'value'>): boolean {
+  return !(field.confidence >= CONFIDENCE_THRESHOLD) || field.value === null;
+}
+
+const MONEY_TYPES = new Set(['money', 'amount', 'currency']);
+
+/** The question type the interview logic uses to read and write this kind of value. */
+function questionTypeFor(fieldType: string | undefined): string {
+  const t = (fieldType ?? '').toLowerCase();
+  if (MONEY_TYPES.has(t)) return 'MONEY';
+  if (t === 'percent') return 'PERCENT';
+  if (t === 'number' || t === 'integer') return 'NUMBER';
+  return 'TEXT';
+}
+
+function pseudoQuestion(field: Pick<ProposalField, 'key' | 'type'>): Question {
+  return {
+    key: field.key,
+    block: 'documents',
+    type: questionTypeFor(field.type),
+    text: { bg: '', en: '' },
+  };
+}
+
+function isDateType(fieldType: string | undefined): boolean {
+  return (fieldType ?? '').toLowerCase() === 'date';
+}
+
+/** "31.12.2026", "31/12/2026" and "2026-12-31" all become "2026-12-31"; anything else is null. */
+export function parseDateText(raw: string): string | null {
+  const text = raw.trim();
+  let y: string | undefined;
+  let m: string | undefined;
+  let d: string | undefined;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+  const local = /^(\d{1,2})[./ -](\d{1,2})[./ -](\d{4})$/.exec(text);
+  if (iso) [, y, m, d] = iso;
+  else if (local) [, d, m, y] = local;
+  if (!y || !m || !d) return null;
+  const day = Number(d);
+  const month = Number(m);
+  const year = Number(y);
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (month < 1 || month > 12 || day < 1 || day > last) return null;
+  return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** What goes in the input at the start: empty for uncertain fields, else the value as the user writes it. */
+export function initialInputs(
+  fields: readonly ProposalField[],
+  lang: 'bg' | 'en',
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of fields) {
+    if (isUncertain(f) || f.value === null) {
+      out[f.key] = '';
+    } else if (isDateType(f.type)) {
+      out[f.key] = String(f.value);
+    } else {
+      const raw = fromStoredValue(pseudoQuestion(f), String(f.value), lang);
+      out[f.key] = typeof raw === 'string' ? raw : '';
+    }
+  }
+  return out;
+}
+
+/** "Looks right" is enabled only when every field has something in it. */
+export function allFilled(
+  fields: readonly Pick<ProposalField, 'key'>[],
+  inputs: Readonly<Record<string, string>>,
+): boolean {
+  return fields.length > 0 && fields.every((f) => (inputs[f.key] ?? '').trim() !== '');
+}
+
+export type ConfirmResult =
+  { ok: { fields: Record<string, string | number> } } | { errors: Record<string, string> };
+
+/** The body for confirm: values in the machine format, or the error code per field. */
+export function buildConfirmPayload(
+  fields: readonly Pick<ProposalField, 'key' | 'type'>[],
+  inputs: Readonly<Record<string, string>>,
+): ConfirmResult {
+  const values: Record<string, string | number> = {};
+  const errors: Record<string, string> = {};
+  for (const f of fields) {
+    const raw = inputs[f.key] ?? '';
+    if (isDateType(f.type)) {
+      const iso = parseDateText(raw);
+      if (iso) values[f.key] = iso;
+      else errors[f.key] = raw.trim() === '' ? 'required' : 'not_a_date';
+      continue;
+    }
+    const converted = toAnswerValue(pseudoQuestion(f), raw);
+    if ('error' in converted) {
+      errors[f.key] = converted.error;
+    } else if (Array.isArray(converted.ok)) {
+      errors[f.key] = 'not_text';
+    } else {
+      values[f.key] = converted.ok;
+    }
+  }
+  return Object.keys(errors).length > 0 ? { errors } : { ok: { fields: values } };
+}
+
+/** Typed-by-hand values: only the fields that were filled in, same conversion as confirm. */
+export function buildManualPayload(
+  docType: string,
+  fields: readonly Pick<ProposalField, 'key' | 'type'>[],
+  inputs: Readonly<Record<string, string>>,
+):
+  | { ok: { docType: string; fields: Record<string, string | number> } }
+  | { errors: Record<string, string> } {
+  const filled = fields.filter((f) => (inputs[f.key] ?? '').trim() !== '');
+  if (filled.length === 0) {
+    return { errors: Object.fromEntries(fields.map((f) => [f.key, 'required'])) };
+  }
+  const res = buildConfirmPayload(filled, inputs);
+  return 'errors' in res ? res : { ok: { docType, fields: res.ok.fields } };
+}
+
+/** Free-text note used when a type has no labelled fields. */
+export const NOTE_FIELD: ProposalField = { key: 'note', type: 'text', value: null, confidence: 0 };
+
+/** Key of the page to show for the field, falling back to the first page. */
+export function pageOf(field: Pick<ProposalField, 'page'> | undefined): number {
+  const p = field?.page;
+  return typeof p === 'number' && Number.isInteger(p) && p >= 0 ? p : 0;
+}
+
+/** A v4 uuid for a document typed by hand without any upload. */
+export function newDocumentId(random: () => number = Math.random): string {
+  const c = globalThis.crypto as { randomUUID?: () => string } | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = Math.floor(random() * 16);
+    return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}

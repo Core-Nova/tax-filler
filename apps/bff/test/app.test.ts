@@ -5,7 +5,7 @@ import { buildApp } from '../src/app.js';
 import { type Config, loadConfig, sessionCookieName } from '../src/config.js';
 import type { Identity, OidcClient, TokenSet } from '../src/oidc.js';
 import { MemorySessionStore, RedisSessionStore, type Session } from '../src/session.js';
-import type { FilingClient, UpstreamResponse } from '../src/upstream.js';
+import type { DocumentClient, FilingClient, UpstreamResponse } from '../src/upstream.js';
 
 /** Stands in for identity-service. The real one is exercised by scripts/smoke-bff.mjs. */
 class FakeOidc implements OidcClient {
@@ -62,7 +62,38 @@ class FakeFiling implements FilingClient {
   answer(token: string, caseId: string, key: string, value: unknown, ifMatch: string | undefined) {
     return this.record('answer', token, caseId, key, value, ifMatch);
   }
+  getCase(token: string, caseId: string) {
+    return this.record('getCase', token, caseId);
+  }
+  requiredDocuments(token: string, caseId: string) {
+    return this.record('requiredDocuments', token, caseId);
+  }
+  proposal(token: string, caseId: string, documentId: string) {
+    return this.record('proposal', token, caseId, documentId);
+  }
+  confirm(
+    token: string,
+    caseId: string,
+    documentId: string,
+    fields: Record<string, unknown>,
+    ifMatch: string | undefined,
+  ) {
+    return this.record('confirm', token, caseId, documentId, fields, ifMatch);
+  }
+  manual(token: string, caseId: string, documentId: string, body: unknown) {
+    return this.record('manual', token, caseId, documentId, body);
+  }
 }
+
+/** Documents are covered in documents.test.ts; here the service just has to exist. */
+const noDocuments: DocumentClient = {
+  list: async () => ({ status: 200, body: { documents: [] } }),
+  create: async () => ({ status: 201, body: {} }),
+  complete: async () => ({ status: 202, body: {} }),
+  get: async () => ({ status: 200, body: {} }),
+  remove: async () => ({ status: 204, body: undefined }),
+  pageImage: async () => ({ status: 404, body: undefined }),
+};
 
 function cookiesOf(res: { cookies: { name: string; value: string }[] }) {
   return Object.fromEntries(res.cookies.map((c) => [c.name, c.value]));
@@ -87,7 +118,7 @@ describe('BFF session and sign-in', () => {
     store = new MemorySessionStore(() => clock);
     oidc = new FakeOidc();
     filing = new FakeFiling();
-    app = await buildApp({ config, store, oidc, filing, now: () => clock });
+    app = await buildApp({ config, store, oidc, filing, documents: noDocuments, now: () => clock });
   }
 
   /** Runs login + callback and returns the browser's cookie jar. */

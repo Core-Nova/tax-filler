@@ -19,6 +19,7 @@ const Schema = z.object({
   /** Where the web app is served: users land here after signing in or out. */
   APP_URL: z.string().url().default('http://localhost:8082'),
   FILING_URL: z.string().url().default('http://localhost:8084'),
+  DOCUMENT_URL: z.string().url().default('http://localhost:8085'),
   REDIS_URL: z.string().default('redis://:dev-redis@localhost:6379'),
   AUDIENCE: z.string().default('taxfiller-api'),
   /** true behind TLS. false only for plain-http local development. */
