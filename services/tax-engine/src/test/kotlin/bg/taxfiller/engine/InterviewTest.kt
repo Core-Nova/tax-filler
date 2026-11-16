@@ -217,8 +217,9 @@ class InterviewTest {
             val asked = walk(everything + mapOf("S1" to picked))
             asked.toSet().size shouldBe asked.size
         }
-        // all five at once asks every question in the pack
-        walk(everything + mapOf("S1" to types)).size shouldBe pack.questions.size
+        // all five at once asks every question in the pack, except the "none of these" path S5 to S7
+        val noneOnly = setOf("S5", "S6", "S7")
+        walk(everything + mapOf("S1" to types)).size shouldBe pack.questions.count { it.key !in noneOnly }
     }
 
     @Test
@@ -468,6 +469,50 @@ class InterviewTest {
             last = q.key
             answers[q.key] = noReliefsAnswer(q)
         }
+    }
+
+    @Test
+    fun `the pack has the none-path questions S5 to S7 in the situation block`() {
+        listOf("S5", "S6", "S7").forEach { key -> pack.question(key)!!.block shouldBe "situation" }
+        pack.question("S5")!!.type shouldBe QuestionType.MULTI
+        pack.question("S6")!!.type shouldBe QuestionType.SINGLE
+        pack.question("S7")!!.type shouldBe QuestionType.MULTI
+        pack.question("S5")!!.options.map { it.value } shouldContainExactly
+            listOf("pension", "student", "parental_leave", "unemployed", "dividends_interest", "other")
+        pack.question("S5")!!.options.any { it.exclusive } shouldBe false
+        pack.question("S6")!!.options.map { it.value } shouldContainExactly listOf("yes", "no", "unsure")
+        pack.question("S7")!!.options.map { it.value } shouldContainExactly listOf("holdings_abroad", "large_loan", "none")
+        pack
+            .question("S7")!!
+            .options
+            .first { it.value == "none" }
+            .exclusive shouldBe true
+        pack.version shouldBe "2026.0.3"
+    }
+
+    @Test
+    fun `S5 is asked only after none of these at S1`() {
+        interview.next(mapOf("S1" to listOf("none"), "S2" to "yes")).question?.key shouldBe "S5"
+        val employed = walk(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs)
+        employed shouldNotContain "S5"
+        employed shouldNotContain "S7"
+        val none =
+            walk(
+                mapOf("S1" to listOf("none"), "S2" to "yes", "S3" to "no", "S5" to listOf("student"), "S7" to listOf("none")) +
+                    noReliefs,
+            )
+        none shouldContainExactly
+            listOf("S1", "S2", "S5", "S7", "S4", "S3", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
+    }
+
+    @Test
+    fun `S6 is asked only when S5 includes pension or dividends and interest`() {
+        val base =
+            mapOf("S1" to listOf("none"), "S2" to "yes", "S3" to "no", "S6" to "yes", "S7" to listOf("none")) + noReliefs
+        walk(base + mapOf("S5" to listOf("pension"))) shouldContain "S6"
+        walk(base + mapOf("S5" to listOf("dividends_interest"))) shouldContain "S6"
+        walk(base + mapOf("S5" to listOf("pension", "student"))) shouldContain "S6"
+        walk(base + mapOf("S5" to listOf("student", "unemployed", "parental_leave", "other"))) shouldNotContain "S6"
     }
 
     private fun noReliefsAnswer(q: Question): Any =

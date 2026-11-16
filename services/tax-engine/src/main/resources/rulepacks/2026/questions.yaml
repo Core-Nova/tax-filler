@@ -1,7 +1,7 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: '2026.0.2'
+version: '2026.0.3'
 currency: EUR
 
 blocks:
@@ -123,6 +123,81 @@ questions:
         en: 'This tells us whether you are a Bulgarian tax resident. For now we only cover residents.',
       }
     options: *yesNoUnsure
+
+  # Shown only after "None of these" at S1: the questions that replace the income questions.
+  - key: S5
+    block: situation
+    type: MULTI
+    when: { includes: [S1, none] }
+    text: { bg: 'Какво се отнася за теб през 2026 г.?', en: 'What applies to you in 2026?' }
+    help:
+      {
+        bg: 'Избери всичко, което важи. Така разбираме дали изобщо трябва да подаваш декларация.',
+        en: 'Pick all that apply. This tells us whether you need to file a return at all.',
+      }
+    options:
+      - { value: pension, label: { bg: 'Получавам пенсия', en: 'I receive a pension' } }
+      - { value: student, label: { bg: 'Уча', en: 'I am a student' } }
+      - {
+          value: parental_leave,
+          label:
+            {
+              bg: 'В майчинство или отпуск за отглеждане на дете',
+              en: 'On maternity or child-care leave',
+            },
+        }
+      - { value: unemployed, label: { bg: 'Без работа', en: 'Unemployed' } }
+      - {
+          value: dividends_interest,
+          label: { bg: 'Само дивиденти или лихви от банка', en: 'Only dividends or bank interest' },
+        }
+      - { value: other, label: { bg: 'Нещо друго', en: 'Something else' } }
+
+  - key: S6
+    block: situation
+    type: SINGLE
+    when:
+      any: [{ includes: [S5, pension] }, { includes: [S5, dividends_interest] }]
+    text:
+      {
+        bg: 'Част от тези пари дойде ли от чужбина?',
+        en: 'Did part of this money come from abroad?',
+      }
+    help:
+      {
+        bg: 'Доходите от чужбина се декларират по друг начин. Чужда банка, приложение за инвестиции или чужд пенсионен фонд се броят за чужбина.',
+        en: 'Income from abroad is declared differently. A foreign bank, investment app or foreign pension fund counts as abroad.',
+      }
+    options: *yesNoUnsure
+
+  - key: S7
+    block: situation
+    type: MULTI
+    when: { includes: [S1, none] }
+    text:
+      {
+        bg: 'Към 31 декември 2026 г. отнасяше ли се за теб нещо от това?',
+        en: 'On 31 December 2026, did any of these apply to you?',
+      }
+    help:
+      {
+        bg: 'Избери всичко, което важи. Тези неща се декларират дори без доход.',
+        en: 'Pick all that apply. These are declared even without income.',
+      }
+    options:
+      - {
+          value: holdings_abroad,
+          label: { bg: 'Имах акции или имот в чужбина', en: 'I held shares or property abroad' },
+        }
+      - {
+          value: large_loan,
+          label: { bg: 'Дадох или получих голям заем', en: 'I gave or received a large loan' },
+        }
+      - {
+          value: none,
+          label: { bg: 'Нито едно от двете', en: 'Neither of these' },
+          exclusive: true,
+        }
 
   # ---- employed ----------------------------------------------------------------------------
   - key: E1
