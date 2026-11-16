@@ -27,6 +27,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 | Skills | [skills/README.md](../skills/README.md) |
 | Build tooling | [tools/README.md](../tools/README.md) |
 | Tool configuration | [config/README.md](../config/README.md) |
+| Feature flags | [flags/README.md](../flags/README.md) |
 
 ## Apps
 

@@ -34,6 +34,7 @@
     "test": "pnpm test:ts && pnpm test:kotlin && pnpm test:python",
     "e2e": "pnpm --filter @taxfiller/e2e test",
     "check:secrets": "node scripts/check-secrets.mjs",
+    "flags:check": "node --test scripts/check-flags.test.mjs && node scripts/check-flags.mjs",
     "docs:check": "node --test scripts/check-docs.test.mjs && node scripts/check-docs.mjs"
   },
   "devDependencies": {
@@ -42,6 +43,7 @@
     "globals": "^15.11.0",
     "prettier": "^3.3.3",
     "typescript": "^5.6.3",
-    "typescript-eslint": "^8.9.0"
+    "typescript-eslint": "^8.9.0",
+    "yaml": "^2.6.0"
   }
 }

@@ -1,0 +1,58 @@
+# Feature flag registry: the single list of flags and their code defaults.
+# Read by admin-service (libs/flags), packages/flags and scripts/check-flags.mjs.
+# Rules: docs/engineering/code-guidelines.md section 4 and flags/README.md.
+#
+#   description  what the flag switches, one sentence
+#   owner        team or area that removes it again
+#   type         boolean | variant (variant also lists `variants`)
+#   default      value when nothing is overridden in admin-service
+#   client       true: the BFF may send the evaluated value to the browser and apps
+#   removeBy     ISO date; a check fails after it, so the flag gets removed or the date is moved on purpose
+flags:
+  questionnaire.guide:
+    description: Mara the guide on the questionnaire (avatar, guide lines, greeting)
+    owner: client
+    type: boolean
+    default: true
+    client: true
+    removeBy: '2027-03-31'
+
+  questionnaire.question_urls:
+    description: Every question has its own address, so Back and deep links work
+    owner: client
+    type: boolean
+    default: true
+    client: true
+    removeBy: '2027-03-31'
+
+  documents.qr_handoff:
+    description: Continue a document upload on the phone by scanning a QR code
+    owner: documents
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-06-30'
+
+  email.reminders:
+    description: Deadline and unfinished-return reminder emails
+    owner: notification
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-06-30'
+
+  cookies.consent_banner:
+    description: Cookie consent banner in the web app
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-06-30'
+
+  accountant.network:
+    description: Accountant network, find an accountant and invite one to a return
+    owner: accountant
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-09-30'
