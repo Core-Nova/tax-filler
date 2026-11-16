@@ -9,7 +9,8 @@ info:
     Tax cases: the case itself, its interview answers, the documents a case needs, and the
     proposals scanned from uploads that a person confirms. Written from
     `services/filing-service/src/main/kotlin/bg/taxfiller/filing` (`CaseController`,
-    `DocumentController`, `Proposals`, `FieldValues`).
+    `DocumentController`, `Proposals`, `FieldValues`, and `controller/TaxpayerDetailsController`,
+    `controller/ComputationController` for details, computation and missing).
 
     **Authorization.** Bearer access token from identity-service (RS256, audience `taxfiller-api`).
     Data is authorized on the token `sub` (the taxpayer who owns the case); a delegate (an accountant
@@ -44,6 +45,10 @@ tags:
     description: Cases and the interview
   - name: documents
     description: Required documents, proposals and typed values
+  - name: details
+    description: The taxpayer's details (field-encrypted personal data) and computation inputs
+  - name: computation
+    description: The computation of a case and what is still missing
 security:
   - bearer: []
 paths:
@@ -314,6 +319,136 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /cases/{id}/details:
+    get:
+      tags: [details]
+      operationId: getDetails
+      summary: The taxpayer's details (names, personal number, IBAN, address, contact, computation inputs)
+      description: |
+        `stored` is what is saved. The personal number is masked to its last four digits (`******1234`) unless
+        the **owner in person** adds `?reveal=egn`; a delegate who asks to reveal gets 403 `reveal_owner_only`.
+        The IBAN and address are returned whole to the owner and to a delegate with `case:read`. While nothing is
+        stored, `suggested` holds values read from confirmed documents (employee or recipient name, personal
+        number, payout IBAN), not stored; it is null otherwise. For anyone but the owner in person the suggested personal number and IBAN are masked to their last four characters. The response is `Cache-Control: no-store`.
+        The personal number, IBAN and address are field-encrypted at rest (AES-256-GCM, key id per row).
+      x-scopes: [case:read]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - name: reveal
+          in: query
+          required: false
+          description: "`egn` shows the personal number whole (owner in person only). Any other value is ignored."
+          schema: { type: string }
+      responses:
+        '200':
+          description: The details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailsResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: "`reveal_owner_only`: a delegate asked for the whole personal number"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [details]
+      operationId: putDetails
+      summary: Replace the taxpayer's details
+      description: |
+        Replaces the whole set; a missing or blank value clears the field. Echoing the masked personal number
+        back unchanged keeps the stored one. Details are case data: a save bumps the case `version`, so a stored
+        computation of the old version is not shown again. Validation: names are letters, spaces, `'`, `.` and `-`
+        (at most 100); personal number by checksum (ЕГН or ЛНЧ); IBAN by checksum and **Bulgarian only** (the refund
+        goes to a Bulgarian account); address at most 300; phone and e-mail by shape; `details` keys are
+        `children.count` and `children.disabled_count` (integers 0..20, disabled at most count) and the amounts
+        `relief.voluntary_pension`, `relief.voluntary_insurance`, `relief.donations.low|mid|high`,
+        `relief.mortgage.interest`, `relief.mortgage.principal`, `relief.pension_service`, `relief.home_repair`,
+        `advance.freelance` (decimal, 0 or more, at most two places; stored with two places). Every problem is
+        reported at once, by field path.
+      x-scopes: [case:write]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PutDetailsRequest' }
+      responses:
+        '200':
+          description: The saved details (personal number masked) and the case with its new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailsResponse' }
+        '400':
+          description: |
+            `validation_failed` with `errors[{field, code}]`. Fields: `firstName`, `middleName`, `lastName`, `egn`,
+            `iban`, `address`, `phone`, `email`, `details.<key>`. Codes: invalid_name, invalid_egn, invalid_iban,
+            iban_not_bulgarian, invalid_address, invalid_phone, invalid_email, invalid_count, invalid_money,
+            unknown_detail, exceeds_children_count. Values are never echoed.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/CaseChanged' }
+  /cases/{id}/computation:
+    get:
+      tags: [computation]
+      operationId: getComputation
+      summary: The computation of the case's current version
+      description: |
+        Builds tax-engine's `CaseInput` from the stored answers, the confirmed items (names, personal numbers and
+        IBANs left out) and the details, calls `POST /v1/{year}/compute` and stores the result with the rule pack
+        version in `computation`, keyed by (case, case version). While the case version is unchanged the stored
+        result is returned without calling the engine; a result of an older version is never returned: any change
+        to answers, items or details bumps the version and the next read computes again. The pack version in the
+        stored result is the one the engine used at that time.
+      x-scopes: [case:read]
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: The computation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComputationResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/CaseChanged' }
+        '503':
+          description: "`engine_unavailable`: tax-engine could not answer; nothing is stored, repeat the call"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /cases/{id}/missing:
+    get:
+      tags: [computation]
+      operationId: getMissing
+      summary: What is still needed to finish (the "to finish" screen)
+      description: |
+        tax-engine's `missing` list for the current case (QUESTION, DOCUMENT and DETAIL entries, see
+        contracts/computation/README.md) followed by filing's own DETAIL entries: `name` (first and last name),
+        `egn`, `address`, and `iban` only when the computation result is a refund. The client opens a question by
+        `/interview/<key>`, a document tile, or the details field named by `key`. Uses the stored computation of the
+        current version (computing it when needed).
+      x-scopes: [case:read]
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: The missing items
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MissingResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/CaseChanged' }
+        '503':
+          description: "`engine_unavailable`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /actuator/health/liveness:
     get:
       operationId: healthLive
@@ -392,8 +527,10 @@ components:
             unknown_question, validation_failed, malformed_request, case_changed, proposal_not_found,
             proposal_already_confirmed, proposal_not_confirmable, doc_type_required, unknown_document_type,
             unknown_field, the field codes listed under `FieldProblem`, the engine's answer codes
-            (not_an_option, too_large, ...), internal_error. A tax-engine that cannot be reached is not
-            mapped to a dedicated code: it surfaces as 500 `internal_error`.
+            (not_an_option, too_large, ...), reveal_owner_only, engine_unavailable, internal_error. On the
+            interview endpoints a tax-engine that cannot be reached is not mapped to a dedicated code: it
+            surfaces as 500 `internal_error`; the computation and missing endpoints answer 503
+            `engine_unavailable`.
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -523,6 +660,78 @@ components:
         fields:
           type: object
           additionalProperties: true
+    PutDetailsRequest:
+      type: object
+      properties:
+        firstName: { type: [string, 'null'] }
+        middleName: { type: [string, 'null'] }
+        lastName: { type: [string, 'null'] }
+        egn: { type: [string, 'null'], description: "ЕГН or ЛНЧ; the masked value from a GET keeps the stored one" }
+        iban: { type: [string, 'null'], description: Bulgarian IBAN }
+        address: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        details:
+          type: object
+          description: Computation inputs by key; counts as integers, amounts as decimal strings or numbers
+          additionalProperties: true
+    DetailsFields:
+      type: object
+      required: [details]
+      properties:
+        firstName: { type: [string, 'null'] }
+        middleName: { type: [string, 'null'] }
+        lastName: { type: [string, 'null'] }
+        egn: { type: [string, 'null'] }
+        iban: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        details:
+          type: object
+          description: Keys as in PutDetailsRequest; every value is text ("2", "150.50")
+          additionalProperties: { type: string }
+    DetailsResponse:
+      type: object
+      required: [case, stored]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        stored:
+          allOf: [{ $ref: '#/components/schemas/DetailsFields' }]
+          description: What is saved; the personal number is masked unless revealed
+        suggested:
+          oneOf: [{ $ref: '#/components/schemas/DetailsFields' }, { type: 'null' }]
+          description: From confirmed documents, only while nothing is stored
+    ComputationResponse:
+      type: object
+      required: [caseVersion, rulePackVersion, computedAt, computation]
+      properties:
+        caseVersion: { type: integer, description: The case version this result belongs to }
+        rulePackVersion: { type: string }
+        computedAt: { type: string, format: date-time }
+        computation:
+          type: object
+          description: tax-engine's `Computation` unchanged (contracts/computation/README.md)
+          additionalProperties: true
+    MissingEntry:
+      type: object
+      required: [kind, key, reason, refs]
+      properties:
+        kind: { type: string, enum: [QUESTION, DOCUMENT, DETAIL] }
+        key: { type: string, description: "A question key, a document type, or a details field (name, egn, address, iban, or an engine key such as children.count)" }
+        reason:
+          type: object
+          properties: { bg: { type: string }, en: { type: string } }
+        refs: { type: array, items: { type: string } }
+    MissingResponse:
+      type: object
+      required: [case, currency, missing]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        currency: { type: string, enum: [BGN, EUR] }
+        missing:
+          type: array
+          items: { $ref: '#/components/schemas/MissingEntry' }
     StoredValue:
       type: object
       required: [key]

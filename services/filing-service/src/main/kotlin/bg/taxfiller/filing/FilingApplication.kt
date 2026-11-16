@@ -1,6 +1,7 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.common.Currency
+import bg.taxfiller.filing.model.EngineCaseInput
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.autoconfigure.SpringBootApplication
@@ -241,7 +242,26 @@ interface EngineClient {
         docType: String,
         bearerToken: String,
     ): JsonNode?
+
+    /** The engine's `Computation` for this input; throws [EngineUnavailableException] when it cannot answer. */
+    fun compute(
+        taxYear: Int,
+        input: EngineCaseInput,
+        bearerToken: String,
+    ): JsonNode
+
+    /** The engine's `{ currency, missing }` for this input; throws [EngineUnavailableException] when it cannot answer. */
+    fun missing(
+        taxYear: Int,
+        input: EngineCaseInput,
+        bearerToken: String,
+    ): JsonNode
 }
+
+/** tax-engine could not be reached or failed. Carries no request data. */
+class EngineUnavailableException(
+    cause: Throwable? = null,
+) : RuntimeException("tax-engine is unavailable", cause)
 
 @Component
 class HttpEngineClient(
@@ -311,5 +331,36 @@ class HttpEngineClient(
                 .body(JsonNode::class.java)
         } catch (_: org.springframework.web.client.HttpClientErrorException.NotFound) {
             null
+        }
+
+    override fun compute(
+        taxYear: Int,
+        input: EngineCaseInput,
+        bearerToken: String,
+    ): JsonNode = post("/v1/{year}/compute", taxYear, input, bearerToken)
+
+    override fun missing(
+        taxYear: Int,
+        input: EngineCaseInput,
+        bearerToken: String,
+    ): JsonNode = post("/v1/{year}/missing", taxYear, input, bearerToken)
+
+    private fun post(
+        uri: String,
+        taxYear: Int,
+        input: EngineCaseInput,
+        bearerToken: String,
+    ): JsonNode =
+        try {
+            http
+                .post()
+                .uri(uri, taxYear)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(input)
+                .retrieve()
+                .body(JsonNode::class.java)!!
+        } catch (e: org.springframework.web.client.RestClientException) {
+            throw EngineUnavailableException(e)
         }
 }

@@ -1,5 +1,6 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
@@ -136,6 +137,70 @@ class FakeEngine : EngineClient {
                 mapOf("docType" to "other", "required" to false),
             )
         return json.valueToTree(mapOf("documents" to docs))
+    }
+
+    /** Set to true to make compute and missing fail as if tax-engine were down. */
+    @Volatile var down = false
+
+    /** The `tax.result` the stand-in computes: below zero is a refund. */
+    @Volatile var taxResult = "-100.00"
+
+    /** What the stand-in lists as missing, as the engine would. */
+    @Volatile var missingFromEngine: List<Map<String, Any>> =
+        listOf(
+            mapOf(
+                "kind" to "QUESTION",
+                "key" to "Q3",
+                "reason" to mapOf("bg" to "липсва", "en" to "missing"),
+                "refs" to emptyList<String>(),
+            ),
+        )
+    val computeCalls =
+        java.util.concurrent.atomic
+            .AtomicInteger()
+    val missingCalls =
+        java.util.concurrent.atomic
+            .AtomicInteger()
+
+    @Volatile var lastInput: EngineCaseInput? = null
+
+    fun reset() {
+        down = false
+        taxResult = "-100.00"
+        packVersion = "test"
+        computeCalls.set(0)
+        missingCalls.set(0)
+        lastInput = null
+    }
+
+    override fun compute(
+        taxYear: Int,
+        input: EngineCaseInput,
+        bearerToken: String,
+    ): JsonNode {
+        computeCalls.incrementAndGet()
+        if (down) throw EngineUnavailableException()
+        lastInput = input
+        return json.valueToTree(
+            mapOf(
+                "taxYear" to taxYear,
+                "currency" to "EUR",
+                "packVersion" to packVersion,
+                "answerCount" to input.answers.size,
+                "tax" to mapOf("result" to taxResult),
+            ),
+        )
+    }
+
+    override fun missing(
+        taxYear: Int,
+        input: EngineCaseInput,
+        bearerToken: String,
+    ): JsonNode {
+        missingCalls.incrementAndGet()
+        if (down) throw EngineUnavailableException()
+        lastInput = input
+        return json.valueToTree(mapOf("currency" to "EUR", "missing" to missingFromEngine))
     }
 
     override fun documentFields(

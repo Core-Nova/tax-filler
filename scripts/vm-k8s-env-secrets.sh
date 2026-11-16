@@ -22,6 +22,8 @@ for f in secrets.env app-secrets.env; do
     key="${line%%=*}"
     case "$line" in ''|'#'*) continue;; esac
     grep -q "^$key=" "$DIR/$f" && continue
+    # a 32-byte AES key in base64 (filing field encryption); must be replaced before the plain CHANGE_ME
+    if [[ "$line" == *CHANGE_ME_B64_32* ]]; then line="${line//CHANGE_ME_B64_32/$(openssl rand -base64 32)}"; fi
     if [[ "$line" == *CHANGE_ME* ]]; then line="${line//CHANGE_ME/$(openssl rand -hex 16)}"; fi
     printf '%s\n' "$line" >> "$DIR/$f"
     echo "added $key to $f"

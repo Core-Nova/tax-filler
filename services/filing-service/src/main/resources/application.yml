@@ -23,3 +23,7 @@ taxfiller:
   filing:
     engine-url: ${TAX_ENGINE_URL:http://localhost:8083}
     supported-years: [2026]
+    crypto:
+      # FILING_FIELD_KEYS = kid1:base64key,kid2:base64key (32 bytes each); empty = development key, refused behind https
+      keys: ${FILING_FIELD_KEYS:}
+      active-key: ${FILING_FIELD_KEY_ACTIVE:}

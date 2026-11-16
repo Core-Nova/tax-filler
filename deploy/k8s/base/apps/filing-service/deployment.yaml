@@ -48,6 +48,10 @@ spec:
           env:
             - name: FILING_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            - name: FILING_FIELD_KEYS # filing refuses to start with the development key behind https
+              valueFrom: { secretKeyRef: { name: app-credentials, key: FILING_FIELD_KEYS } }
+            - name: FILING_FIELD_KEY_ACTIVE
+              valueFrom: { secretKeyRef: { name: app-credentials, key: FILING_FIELD_KEY_ACTIVE } }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 768Mi }

@@ -325,6 +325,9 @@ ADMIN_CLIENT_SECRET=CHANGE_ME
 # client credentials secret of taxfiller-bff-service in identity; the BFF reads it as FLAGS_CLIENT_SECRET
 BFF_SERVICE_CLIENT_SECRET=CHANGE_ME
 IDENTITY_MFA_KEY=CHANGE_ME
+# filing-service field encryption: <key id>:<base64 of 32 bytes>; keep old ids listed until rows are re-saved
+FILING_FIELD_KEYS=k1:CHANGE_ME_B64_32
+FILING_FIELD_KEY_ACTIVE=k1
 `,
     'apps/kustomization.yaml': appsKustomization(e, app, data),
     'apps/kong.yml': `# Generated from base/apps/kong/kong.yml for ${name}. Do not edit.\n${kong}`,

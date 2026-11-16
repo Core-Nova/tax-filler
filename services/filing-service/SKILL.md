@@ -31,11 +31,12 @@ description: Contract and rules for the tax-case service — cases per taxpayer 
 ```
 tax_case(id, taxpayer_id, tax_year, currency, status, rule_pack_version,
          prepared_by, created_at, updated_at, version)
-taxpayer_identity(taxpayer_id, enc_payload, key_id)
+taxpayer_details(case_id, names, egn_enc/egn_kid, iban_enc/iban_kid, address_enc/address_kid, phone, email, details_jsonb)
+   -- replaces the planned taxpayer_identity; sealed columns, see "Field encryption"
 answer(case_id, question_key, value_jsonb, source, answered_by, answered_at)
 item(id, case_id, kind, payload_jsonb, source_document_id, confirmed_by, confirmed_at)
    -- kind: employment | freelance | rent | sale | dividend | relief_children | ...
-computation(id, case_id, input_hash, rule_pack_version, result_jsonb, created_at)
+computation(case_id, case_version, rule_pack_version, result_jsonb, computed_at)   -- pk (case_id, case_version)
 approval(case_id, computation_id, approved_by, approved_at)
 ```
 
@@ -66,7 +67,10 @@ filed → correcting → filed
 - `POST /cases/{id}/proposals/{documentId}/confirm` — accept/correct extracted fields
 - `GET /cases/{id}/documents` — documents with a proposal or stored values, by source
   (`SCANNED` / `TYPED`), status and warnings; never field values (contracts/documents/README.md)
-- `POST /cases/{id}/compute` → snapshot; `GET /cases/{id}/computations/latest`
+- `GET /cases/{id}/details`, `PUT /cases/{id}/details` — "Your details" (I10), see below
+- `GET /cases/{id}/computation` — the computation of the current case version, stored with its rule-pack
+  version (I11); `GET /cases/{id}/missing` — the "to finish" list (I13). There is no separate `POST .../compute`
+  or `computations/latest`: the GET computes when no result exists for the current version.
 - `POST /cases/{id}/submit-for-approval`, `POST /cases/{id}/approve`
 
 Writes use optimistic concurrency (`If-Match` on `version`): the taxpayer and
@@ -96,7 +100,43 @@ Publishes: `case.created`, `case.status_changed`, `case.approved`,
   by any change.
 - Concurrency test: two writers, one wins, the other gets 409 `case_changed`.
 - Contract tests (Pact) with bff as consumer and tax-engine as provider.
-- Encryption test: no ЕГН or IBAN appears in a raw database dump or in logs.
+- Encryption test: no ЕГН or IBAN appears in a raw database dump or in logs (`TaxpayerDetailsTest`,
+  `crypto/FieldCipherTest`).
+
+## Field encryption (I03)
+
+- `crypto/`: `FieldCipher` (AES-256-GCM, random 12-byte IV per value, stored as `<col>_enc` = base64(iv | ciphertext |
+  tag) next to `<col>_kid`), `KeyProvider`. The associated data is `caseId|column`, so a value cannot be moved to
+  another row or column. Decryption picks the key by the stored key id: add the new key to `FILING_FIELD_KEYS`
+  (`kid1:base64key,kid2:base64key`, 32 bytes each), set `FILING_FIELD_KEY_ACTIVE` to it, keep the old one until
+  rows are re-saved (there is no re-encryption job yet).
+- With no keys configured a fixed development key (`dev-insecure-key`, public) is used; the service **refuses to
+  start** when that would happen behind an https issuer (same rule as identity-service's MFA key).
+- Column names in the associated data are part of the format (`egn_enc`, `iban_enc`, `address_enc`): never rename
+  them without re-sealing. Never log a plaintext or a ciphertext.
+
+## Taxpayer details (I10)
+
+- Table `taxpayer_details` (V5): names and contact plain; personal number, IBAN and address sealed; `details` jsonb
+  holds the computation inputs the questionnaire does not collect (`children.count`, `children.disabled_count`,
+  `relief.*`, `advance.freelance`: keys in `contracts/computation/README.md`).
+- Read needs `case:read`, write `case:write` (a delegate may do both within the granted scopes and years). The
+  personal number is masked (`******1234`) unless the owner in person asks `?reveal=egn` (a delegate gets 403
+  `reveal_owner_only`). Echoing the masked number in a PUT keeps the stored one.
+- A PUT replaces the whole set, bumps the case version (`If-Match`, 409 `case_changed`) and returns every
+  validation problem at once as `validation_failed` with `errors[{field, code}]`. IBAN must be Bulgarian.
+- While nothing is stored, GET adds `suggested` from confirmed items (`employee_name`/`recipient_name`,
+  `employee_egn`/`recipient_egn`, `payout_iban`/`iban`); suggestions are never stored by a read; a delegate sees suggested EGN and IBAN masked (last 4).
+
+## Computation and missing (I11, I13)
+
+- `ComputationService` builds `CaseInput` (`CaseInputBuilder`: answers, one item per document with fields of the
+  `*_name`, `*_egn`, `*_iban` kinds left out, details) and calls tax-engine `compute`. The result is kept in
+  `computation` (V6) keyed `(case_id, case_version)` with the engine's `packVersion`; a read returns it only for the
+  current version, so a changed answer, item or detail always recomputes. Engine failure: 503 `engine_unavailable`,
+  nothing stored. Past results stay in the table (history); a result is not re-run when only the pack changes.
+- `GET /cases/{id}/missing` = engine `missing` entries, then own `DETAIL` entries `name` (first and last name),
+  `egn`, `address`, and `iban` when the stored computation is a refund (`tax.result` below zero).
 
 ## Usage events
 
