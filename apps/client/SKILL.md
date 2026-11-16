@@ -75,33 +75,36 @@ components), "UI 4 · Mobile", "UI 5 · Desktop", "UI 6 · Copy". This section i
 summary for code; when it and the document disagree, the document wins and this
 file is corrected in the same change.
 
-**Colour tokens** (light / dark). Never hard-code a hex in a component.
+**Colour tokens** (light / dark), Indigo palette, revision 2026-11-16. Never hard-code a hex in a
+component; `src/theme/tokens.ts` holds the named palette and the semantic tokens below.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `text` | `#14213D` | `#ECF1EE` | questions, values, body |
-| `textSecondary` | `#5B6472` | `#9AA7A1` | help, labels, captions |
-| `brand` | `#0F766E` | `#2DD4BF` | primary button, selected border, links, progress |
-| `brandPressed` | `#115E59` | `#5EEAD4` | pressed, hover |
-| `brandTint` | `#E6F4F1` | `#12332E` | selected answer background |
-| `onBrand` | `#FFFFFF` | `#0E1512` | label on the primary button |
-| `background` | `#FAFAF7` | `#0E1512` | page |
-| `surface` | `#FFFFFF` | `#17201C` | cards, answer buttons, sheets |
-| `border` | `#E3E5E0` | `#2A3631` | dividers, decorative only |
-| `outline` | `#868E96` | `#7A8A82` | input and unselected answer outlines (≥ 3:1) |
-| `goodNews` | `#F4B740` | `#F4B740` | refund / relief highlight, never text, once per screen |
-| `goodNewsTint` | `#FEF3D6` | `#3A2E12` | estimate banner background |
-| `success` | `#15803D` | `#4ADE80` | done, valid |
-| `warning` | `#B45309` | `#FB923C` | check this value, deferred |
-| `error` | `#B91C1C` | `#F87171` | invalid input, failed upload |
+| `text` | Ink `#1B1F3B` | Frost `#ECEDF7` | questions, values, body |
+| `textSecondary` | Slate `#585D70` | Haze `#A3A6BD` | help, labels, captions |
+| `brand` | Indigo `#4338CA` | Periwinkle `#A5B4FC` | primary button, selected border, links, progress |
+| `brandPressed` | Deep indigo `#3730A3` | Pale periwinkle `#C7D2FE` | pressed, hover |
+| `brandTint` | Lilac wash `#EEF0FD` | Deep indigo wash `#272B52` | selected answer, reassurance strip |
+| `onBrand` | White | Night `#12131F` | label on the primary button |
+| `background` | Paper `#FAF9F6` | Night `#12131F` | page |
+| `surface` | White | Dusk `#1C1E2E` | cards, answer tiles, sheets |
+| `border` | Mist `#E3E5EC` | `#2E3150` (our assumption) | dividers, progress track |
+| `outline` | Heather `#8C90B0` | Dim heather `#7C80A0` | unselected tile and input outlines (>= 3:1) |
+| `goodNews` / `goodNewsTint` | Sun `#F4B740` / Sun wash `#FEF3D6` | Sun / Dusk gold `#3A2E12` | refund / relief highlight |
+| `success` | Leaf `#15803D` | `#4ADE80` | done, valid |
+| `warning` | Amber `#B45309` | `#FB923C` | check this value, deferred |
+| `error` | Brick `#B91C1C` | `#F87171` | invalid input, failed upload |
+
+`test/contrast.test.ts` recomputes the contrast of the design's required pairs from these tokens.
 
 Rules: brand colour means "tappable or selected" and nothing else; amounts are
 `text`, never green or red ("to pay" / "to get back" in words); state is never
 colour alone (icon + words); dark theme follows the system, shows elevation by a
 lighter surface, and never tints document images, the camera view or the PDF.
 
-**Type** — Inter (Cyrillic), tabular figures for amounts. Size / line height,
-weight: question 26/32 700 · title 22/28 700 · amount-large 32/36 700 ·
+**Type** — Inter (Cyrillic), tabular figures for amounts; Source Serif 4 Bold (Cyrillic) only for
+the question heading (24/30 phone, 30/38 from 1024) and the greeting (28/34). Size / line height,
+weight: title 22/28 700 · tile 18/24 500 · amount-large 32/36 700 ·
 answer 18/24 600 · body 17/24 400 · label 15/20 500 · caption 13/18 400.
 Nothing below 13. Follow system text size to 200%; stack, never truncate.
 
@@ -125,6 +128,23 @@ marks, no article numbers in primary text. Keys in "UI 6 · Copy" are the i18n
 keys (`common.continue`, `tile.reading`, …); question text comes from the server
 keyed by question id. No hard-coded strings.
 
+**Guide "Мара"** — original illustrated avatar (`features/guide`, SVG via react-native-svg; sizes
+28 at the progress bar end, 56 on a question, 96 on the greeting and done screens; light and dark
+variants). Guide text comes from the rule pack (`guide` per question and per block, shown on the
+block's first question via `step.blockStart`); the greeting "Здравейте, аз съм Мара." shows on a
+return with nothing answered. All of it sits behind flag `questionnaire.guide`
+(`features/flags/useFlag`, static map until X06/X08).
+
+**Answer tile** (`components/AnswerTile`) — full width, min 64, label centred Inter 18/24 500,
+2px Heather border, radius 12, soft shadow; selected = Indigo border, Lilac wash, tick at right;
+pressed = Deep indigo border; disabled faded. Single choice still advances 200 ms after the tap;
+multi choice keeps Continue.
+
+**Question screen order** — reassurance strip (Lilac wash, "Данните ви са криптирани" left,
+"Помощ" right) · progress bar 8 high with the 28 avatar · stage line ("Доходи · 2 от 5") ·
+"‹ Назад" · avatar 56 · guide line · serif question · "Защо питаме?" · tiles, gap 12. One column,
+560 wide and centred from 600 up.
+
 ## Screen map
 
 Phone screens (design ids from "UI 4 · Mobile") and their routes:
@@ -133,11 +153,11 @@ Phone screens (design ids from "UI 4 · Mobile") and their routes:
 | --- | --- | --- | --- |
 | M0 | Welcome | static | `welcome` |
 | — | Home (stages, resume) | list | `index` |
-| M1 | Multi-choice question | question | `interview/[key]` |
+| M1 | Multi-choice question | question | `interview/[key]` (`/interview/<questionKey>`; `/interview` redirects to the current one) |
 | M2 | Single-choice question | question | `interview/[key]` |
 | M3 | Amount, text, percent, search-and-pick, field group | question | `interview/[key]` |
 | M4 | Repeater | question | `interview/[key]` with `?item=n` |
-| M5 | Section done | static | `interview/section-done` |
+| M5 | Section done | static | `interview/done` |
 | M6 | Reliefs found | static | `interview/reliefs-found` |
 | M7 | Documents | tile list | `documents/index` |
 | M8 | Capture sheet | bottom sheet | modal over `documents` |
@@ -153,7 +173,7 @@ M1 to M4 are one route: the question renderer picks the component from the
 question `type`. Filing is out of scope, so there are no `pay` or `file` routes
 yet, whatever the Structure block above lists.
 
-Layout by width: under 600 phone; 600 to 1023 phone layout centred at 560 with
+Layout by width (the questionnaire itself is a single 560 column at every width since the 2026-11-16 design; the three-column layout below is for later screens): under 600 phone; 600 to 1023 phone layout centred at 560 with
 the stage list behind a menu button; 1024 and up three columns (stage list 240,
 question column up to 640, side panel 280) where a whole block of questions is
 one page. Desktop has no camera: file upload, drag and drop, and a QR hand-off

@@ -1,52 +1,111 @@
 /**
- * Design tokens from the design document, tab "UI 3 · Design language".
- * Components never hard-code a colour, size or radius: they read these.
+ * Design tokens from the design document, tab "UI 3 · Design language" (revision 2026-11-16,
+ * Indigo palette). Components never hard-code a colour, size or radius: they read these.
  */
-export const palette = {
+
+/** The design's named palette. The semantic `palette` below is built from it. */
+export const named = {
   light: {
-    text: '#14213D',
-    textSecondary: '#5B6472',
-    brand: '#0F766E',
-    brandPressed: '#115E59',
-    brandTint: '#E6F4F1',
-    onBrand: '#FFFFFF',
-    background: '#FAFAF7',
-    surface: '#FFFFFF',
-    border: '#E3E5E0',
-    outline: '#868E96',
-    goodNews: '#F4B740',
-    goodNewsTint: '#FEF3D6',
-    success: '#15803D',
-    warning: '#B45309',
-    error: '#B91C1C',
+    ink: '#1B1F3B',
+    slate: '#585D70',
+    indigo: '#4338CA',
+    deepIndigo: '#3730A3',
+    lilacWash: '#EEF0FD',
+    paper: '#FAF9F6',
+    white: '#FFFFFF',
+    heather: '#8C90B0',
+    mist: '#E3E5EC',
+    sun: '#F4B740',
+    sunWash: '#FEF3D6',
+    leaf: '#15803D',
+    amber: '#B45309',
+    brick: '#B91C1C',
   },
   dark: {
-    text: '#ECF1EE',
-    textSecondary: '#9AA7A1',
-    brand: '#2DD4BF',
-    brandPressed: '#5EEAD4',
-    brandTint: '#12332E',
-    onBrand: '#0E1512',
-    background: '#0E1512',
-    surface: '#17201C',
-    border: '#2A3631',
-    outline: '#7A8A82',
-    goodNews: '#F4B740',
-    goodNewsTint: '#3A2E12',
-    success: '#4ADE80',
-    warning: '#FB923C',
-    error: '#F87171',
+    night: '#12131F',
+    dusk: '#1C1E2E',
+    frost: '#ECEDF7',
+    haze: '#A3A6BD',
+    periwinkle: '#A5B4FC',
+    palePeriwinkle: '#C7D2FE',
+    deepIndigoWash: '#272B52',
+    dimHeather: '#7C80A0',
+    // the design document gives no dark divider colour; this one is our assumption
+    dividerDusk: '#2E3150',
+    duskGold: '#3A2E12',
+    sun: '#F4B740',
+    lightLeaf: '#4ADE80',
+    lightAmber: '#FB923C',
+    lightBrick: '#F87171',
+  },
+} as const;
+
+const l = named.light;
+const d = named.dark;
+
+/** Semantic tokens: what components read. */
+export const palette = {
+  light: {
+    text: l.ink,
+    textSecondary: l.slate,
+    brand: l.indigo,
+    brandPressed: l.deepIndigo,
+    brandTint: l.lilacWash,
+    onBrand: l.white,
+    background: l.paper,
+    surface: l.white,
+    border: l.mist,
+    outline: l.heather,
+    goodNews: l.sun,
+    goodNewsTint: l.sunWash,
+    success: l.leaf,
+    warning: l.amber,
+    error: l.brick,
+  },
+  dark: {
+    text: d.frost,
+    textSecondary: d.haze,
+    brand: d.periwinkle,
+    brandPressed: d.palePeriwinkle,
+    brandTint: d.deepIndigoWash,
+    onBrand: d.night,
+    background: d.night,
+    surface: d.dusk,
+    border: d.dividerDusk,
+    outline: d.dimHeather,
+    goodNews: d.sun,
+    goodNewsTint: d.duskGold,
+    success: d.lightLeaf,
+    warning: d.lightAmber,
+    error: d.lightBrick,
   },
 } as const;
 
 export type ColorScheme = keyof typeof palette;
 export type Colors = { [K in keyof (typeof palette)['light']]: string };
 
+/** Elevation of an answer tile: 0 4 12 rgba(27,31,59,0.06). */
+export const tileShadow = {
+  shadowColor: '#1B1F3B',
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.06,
+  shadowRadius: 12,
+  elevation: 1,
+  boxShadow: '0 4px 12px rgba(27, 31, 59, 0.06)',
+} as const;
+
 export const type = {
-  question: { fontSize: 26, lineHeight: 32, fontFamily: 'Inter_700Bold' },
+  /** Question heading on phones. Source Serif 4 carries Cyrillic. */
+  question: { fontSize: 24, lineHeight: 30, fontFamily: 'SourceSerif4_700Bold' },
+  /** Question heading from the desktop breakpoint. */
+  questionLarge: { fontSize: 30, lineHeight: 38, fontFamily: 'SourceSerif4_700Bold' },
+  /** The guide's greeting on a new return. */
+  greeting: { fontSize: 28, lineHeight: 34, fontFamily: 'SourceSerif4_700Bold' },
   title: { fontSize: 22, lineHeight: 28, fontFamily: 'Inter_700Bold' },
   amountLarge: { fontSize: 32, lineHeight: 36, fontFamily: 'Inter_700Bold' },
   answer: { fontSize: 18, lineHeight: 24, fontFamily: 'Inter_600SemiBold' },
+  /** Label of an answer tile. */
+  tile: { fontSize: 18, lineHeight: 24, fontFamily: 'Inter_500Medium' },
   body: { fontSize: 17, lineHeight: 24, fontFamily: 'Inter_400Regular' },
   label: { fontSize: 15, lineHeight: 20, fontFamily: 'Inter_500Medium' },
   caption: { fontSize: 13, lineHeight: 18, fontFamily: 'Inter_400Regular' },
@@ -56,11 +115,13 @@ export type TypeVariant = keyof typeof type;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
 
-export const radius = { card: 16, input: 12, pill: 999 } as const;
+export const radius = { card: 16, input: 12, tile: 12, pill: 999 } as const;
 
 export const size = {
   touchTarget: 48,
   answerButton: 60,
+  tile: 64,
+  progressBar: 8,
   primaryButton: 56,
   input: 56,
   screenPadding: 20,

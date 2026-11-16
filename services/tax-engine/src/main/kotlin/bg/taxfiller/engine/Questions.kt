@@ -61,11 +61,15 @@ data class Question(
     val maxLength: Int? = null,
     /** Hint shown inside an empty field, such as an example answer. */
     val placeholder: Text? = null,
+    /** The guide's own line above the question ("Mara says"); the app shows nothing when absent. */
+    val guide: Text? = null,
 )
 
 data class Block(
     val key: String,
     val title: Text,
+    /** The guide's intro line for the block, shown when the block starts or is finished. */
+    val guide: Text? = null,
 )
 
 // yesNo and yesNoUnsure are YAML anchors for shared option lists, not data

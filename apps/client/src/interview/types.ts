@@ -27,12 +27,16 @@ export interface Question {
   min?: number;
   max?: number;
   maxLength?: number;
+  /** The guide's own line above the question (additive in the contract). */
+  guide?: LocalText;
 }
 
 export interface Block {
   key: string;
   title: LocalText;
   state: 'done' | 'current' | 'todo';
+  /** The guide's intro line for the block. */
+  guide?: LocalText;
 }
 
 export interface Step {
@@ -41,6 +45,8 @@ export interface Step {
   done: boolean;
   /** Key of the question to go Back to, or null/absent on the first one. */
   previous?: string | null;
+  /** True on the first question of a block: show that block's guide line. */
+  blockStart?: boolean;
   progress: { answered: number; total: number };
   blocks: Block[];
   obsolete?: string[];

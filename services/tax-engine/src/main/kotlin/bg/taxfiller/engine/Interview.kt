@@ -12,6 +12,9 @@ data class BlockState(
     val title: Text,
     /** done | current | todo */
     val state: String,
+    /** The guide's intro line for the block, when the rule pack has one. */
+    @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    val guide: Text? = null,
 )
 
 data class InterviewStep(
@@ -26,6 +29,8 @@ data class InterviewStep(
     val obsolete: List<String>,
     val packVersion: String,
     val schemaVersion: Int = QUESTION_SCHEMA_VERSION,
+    /** True when [question] is the first applicable question of its block: the app shows the block's guide line. */
+    val blockStart: Boolean = false,
 )
 
 sealed interface Validation {
@@ -65,8 +70,9 @@ class Interview(
                     pack.question(it)?.let { q -> q !in applicable } != false
             }
         val firstUnanswered = applicable.firstOrNull { it.key !in effective }
-        // `at` revisits an applicable question; an unknown or non-applicable key is ignored
-        val next = at?.let { k -> applicable.firstOrNull { it.key == k } } ?: firstUnanswered
+        // `at` revisits an answered question or names the current one; an unknown, non-applicable
+        // or not yet reachable key (after the first unanswered question) is ignored
+        val next = at?.let { k -> applicable.firstOrNull { it.key == k && isReachable(it, effective, firstUnanswered) } } ?: firstUnanswered
         val before = if (next == null) applicable else applicable.takeWhile { it.key != next.key }
         val previous = before.lastOrNull { it.key in effective }?.key
 
@@ -81,7 +87,7 @@ class Interview(
                             firstUnanswered?.block == b.key -> "current"
                             else -> "todo"
                         }
-                    BlockState(b.key, b.title, state)
+                    BlockState(b.key, b.title, state, b.guide)
                 }
 
         return InterviewStep(
@@ -92,8 +98,15 @@ class Interview(
             blocks = blocks,
             obsolete = obsolete,
             packVersion = pack.version,
+            blockStart = next != null && applicable.first { it.block == next.block }.key == next.key,
         )
     }
+
+    private fun isReachable(
+        q: Question,
+        effective: Map<String, Any?>,
+        firstUnanswered: Question?,
+    ): Boolean = q.key in effective || q.key == firstUnanswered?.key
 
     fun validate(
         key: String,

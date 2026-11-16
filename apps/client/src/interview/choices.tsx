@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
-import { AnswerButton } from '../components/ui';
+import { AnswerTile } from '../components/AnswerTile';
 import { useI18n } from '../providers';
 import { motion, space } from '../theme/tokens';
 import { localText } from './logic';
@@ -50,12 +50,13 @@ export function SingleChoice({
       {options.map((o, i) => {
         const label = localText(o.label, lang);
         return (
-          <AnswerButton
+          <AnswerTile
             key={o.value}
             testID={`option-${o.value}`}
             label={label}
             accessibilityLabel={`${label}, ${i + 1} ${t('interview.optionCount')} ${options.length}`}
             selected={picked === o.value}
+            disabled={disabled}
             onPress={() => {
               if (disabled) return;
               setPicked(o.value);
@@ -87,7 +88,7 @@ export function MultiChoice({
       {options.map((o, i) => {
         const label = localText(o.label, lang);
         return (
-          <AnswerButton
+          <AnswerTile
             key={o.value}
             multi
             testID={`option-${o.value}`}

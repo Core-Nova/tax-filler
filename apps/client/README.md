@@ -1,30 +1,31 @@
-# client
+# apps/client
 
-One React Native + Expo codebase for iOS, Android and web: the tax-user flow (interview, documents) and,
-later, the accountant console. Contract and rules: [SKILL.md](SKILL.md).
+Expo (React Native) app for iOS, Android and web, one codebase. Rules and contract: [SKILL.md](SKILL.md).
 
-## Run, test
+## Run
 
-```bash
-pnpm --filter @taxfiller/client web         # web app on http://localhost:8082
-pnpm --filter @taxfiller/client start       # Expo dev server
-pnpm --filter @taxfiller/client android     # needs the Android SDK (not installed here)
-pnpm --filter @taxfiller/client export:web  # static web build
-pnpm --filter @taxfiller/client test        # vitest run
-pnpm --filter @taxfiller/client typecheck   # tsc --noEmit
+```
+pnpm --filter @taxfiller/client web      # web on port 8082 (never set CI=1)
+pnpm --filter @taxfiller/client test     # vitest: logic and component tests
+pnpm --filter @taxfiller/client typecheck
 ```
 
-Do not set `CI=1` for the web command: Expo then stops watching files and serves the old bundle. After
-adding route files under `src/app`, restart with `--clear`. The web app needs the BFF on :8080.
-Image: `apps/client/Dockerfile` (nginx config `infra/docker/client-nginx.conf`).
-
-## Configuration
-
-- `EXPO_PUBLIC_BFF_URL`: address of the BFF; empty means same origin (build argument of the image).
-- App metadata: `app.json`.
+The BFF is expected at `EXPO_PUBLIC_BFF_URL` (default `http://localhost:8080`).
 
 ## Layout
 
-`src/app` (routes and screens), `src/api`, `src/components`, `src/documents`, `src/interview`,
-`src/i18n`, `src/theme`. Target structure `src/features/<feature>/` is described in the
-[code guidelines](../../docs/engineering/code-guidelines.md).
+- `src/app/` screens only (Expo Router). The questionnaire has one address per question:
+  `interview/index.tsx` redirects to the current question, `interview/[key].tsx` is
+  `/interview/<questionKey>` (`/interview/done` when everything is answered).
+- `src/features/<feature>/{components,hooks,api,model}`: `questionnaire` (screens, step hook,
+  routing and stage helpers), `guide` (Mara the illustrated guide), `flags` (`useFlag`, static map
+  until phases X06/X08).
+- `src/components/` shared UI (answer tile, buttons, fields); `src/theme/tokens.ts` design tokens;
+  `src/i18n/messages.ts` bg and en text.
+- Older folders `src/interview`, `src/documents` move into `features/` as they are touched.
+
+## Tests
+
+Component tests render the real components through react-native-web and `react-dom/server`
+(`vitest.config.ts` aliases `react-native`; `test/stubs/` replaces the two native-only packages).
+`test/contrast.test.ts` recomputes the WCAG contrast of the design's colour pairs from the tokens.

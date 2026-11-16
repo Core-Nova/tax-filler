@@ -15,8 +15,9 @@ working because of the fallback rule below.
     "question": { /* Question, or null when done */ },
     "done": false,
     "previous": "S2",             // key of the question Back goes to; null on the first question
+    "blockStart": false,          // true on the first question of a block: show the block's guide line
     "progress": { "answered": 6, "total": 17 },
-    "blocks": [ { "key": "situation", "title": { "bg": "…", "en": "…" }, "state": "done|current|todo" } ],
+    "blocks": [ { "key": "situation", "title": { "bg": "…", "en": "…" }, "state": "done|current|todo", "guide": { "bg": "…", "en": "…" } /* guide optional */ } ],
     "obsolete": [],
     "packVersion": "2026.0.2"
   },
@@ -34,7 +35,7 @@ when it is null.
 
 `GET /api/v1/cases/{id}/interview?at=<key>` returns the step with `question` set to that question
 and `currentValue` its stored answer; `previous` is computed relative to it. A key that is not an
-applicable question, or not a valid key, is ignored and the normal step is returned. `progress`,
+applicable question, not a valid key, or a question that is not reachable yet (it comes after the first unanswered one), is ignored and the normal step is returned. `progress`,
 `blocks`, `obsolete` and `done` are unaffected by `at` (`done` means nothing is unanswered, so it can
 be true while an earlier question is shown). After the user answers, the server's normal next step
 continues; the client keeps no history of its own.
@@ -52,6 +53,7 @@ continues; the client keeps no history of its own.
 | `options` | `[{value, label:{bg,en}, exclusive?}]` | Only for SINGLE and MULTI |
 | `min`, `max` | number? | Bounds for MONEY, NUMBER, PERCENT |
 | `maxLength` | number? | For TEXT, default 500 |
+| `guide` | `{bg, en}`? | The guide's own line above the question; additive, the app shows nothing when absent |
 
 ## Types and the answer value each sends
 

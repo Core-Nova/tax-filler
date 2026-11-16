@@ -1,0 +1,114 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Card, LinkButton, Text } from '../../../components/ui';
+import { QuestionRenderer } from '../../../interview/QuestionRenderer';
+import { backTarget } from '../../../interview/logic';
+import type { AnswerValue, Question, Step } from '../../../interview/types';
+import { useColors, useI18n } from '../../../providers';
+import { size, space } from '../../../theme/tokens';
+import { useFlag } from '../../flags/useFlag';
+import { guideLineFor, isNewReturn, stageLine, stageOf } from '../model/stage';
+import { GreetingHeader } from './GreetingHeader';
+import { QuestionHeading } from './QuestionHeading';
+import { ReassuranceStrip } from './ReassuranceStrip';
+import { StageProgress } from './StageProgress';
+
+export interface QuestionScreenProps {
+  step: Step;
+  question: Question;
+  currency: string;
+  stored: AnswerValue | null;
+  busy: boolean;
+  serverError?: string | undefined;
+  onSubmit: (value: AnswerValue) => void;
+  onGoBack: () => void;
+  onHome: () => void;
+}
+
+/** Help from the strip: reassurance and the way out to Home. */
+function TopHelp({ onHome, onClose }: { onHome: () => void; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <Card>
+      <Text testID="help-top-text">{t('interview.helpTopBody')}</Text>
+      <LinkButton testID="home" label={t('interview.home')} onPress={onHome} />
+      <LinkButton testID="help-top-close" label={t('interview.helpTopClose')} onPress={onClose} />
+    </Card>
+  );
+}
+
+/** The heading block: the greeting on a new return, else Mara and her line above the question. */
+function headingFor(props: QuestionScreenProps, guideOn: boolean, lang: 'bg' | 'en') {
+  const { step, question } = props;
+  const line = guideOn ? guideLineFor(step, question, lang) : '';
+  if (guideOn && isNewReturn(step)) {
+    return (
+      <>
+        <GreetingHeader line={line} />
+        <QuestionHeading question={question} showAvatar={false} />
+      </>
+    );
+  }
+  return <QuestionHeading question={question} guideLine={line} showAvatar={guideOn} />;
+}
+
+/**
+ * One question, in the order of the design: reassurance strip, progress with the small avatar,
+ * stage name, Back, then Mara, the serif question, "Why do we ask?" and the answers.
+ */
+export function QuestionScreen(props: QuestionScreenProps) {
+  const { step, question, currency, stored, busy, serverError, onSubmit, onGoBack, onHome } = props;
+  const colors = useColors();
+  const { t, lang } = useI18n();
+  const guideOn = useFlag('questionnaire.guide');
+  const [helpOpen, setHelpOpen] = useState(false);
+  const stage = stageOf(step, question, lang);
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <ReassuranceStrip helpOpen={helpOpen} onHelp={() => setHelpOpen((o) => !o)} />
+      <View
+        style={{
+          flex: 1,
+          width: '100%',
+          maxWidth: size.phoneColumn,
+          alignSelf: 'center',
+          paddingHorizontal: size.screenPadding,
+          paddingTop: space.lg,
+          paddingBottom: space.lg,
+          gap: space.sm,
+        }}
+      >
+        {helpOpen ? <TopHelp onHome={onHome} onClose={() => setHelpOpen(false)} /> : null}
+        <StageProgress
+          progress={step.progress}
+          stageText={stage ? stageLine(stage, t('interview.optionCount')) : ''}
+          showAvatar={guideOn}
+        />
+        <View style={{ minHeight: size.touchTarget, justifyContent: 'center' }}>
+          {backTarget(step) !== undefined ? (
+            <LinkButton
+              testID="back"
+              label={`‹ ${t('common.back')}`}
+              accessibilityLabel={t('common.back')}
+              color={colors.textSecondary}
+              align="flex-start"
+              onPress={onGoBack}
+            />
+          ) : null}
+        </View>
+        <QuestionRenderer
+          key={question.key}
+          question={question}
+          currency={currency}
+          stored={stored}
+          serverError={serverError}
+          busy={busy}
+          header={headingFor(props, guideOn, lang)}
+          onSubmit={onSubmit}
+        />
+      </View>
+    </SafeAreaView>
+  );
+}

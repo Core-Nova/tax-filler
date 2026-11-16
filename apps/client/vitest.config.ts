@@ -1,0 +1,31 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+/**
+ * Component tests render the real React Native components through react-native-web and
+ * react-dom/server, so they need no device and no extra test library.
+ */
+export default defineConfig({
+  esbuild: { jsx: 'automatic' },
+  resolve: {
+    alias: [
+      { find: /^react-native$/, replacement: 'react-native-web' },
+      // the package loads native code; tests use plain svg elements instead
+      {
+        find: /^react-native-svg$/,
+        replacement: fileURLToPath(new URL('./test/stubs/react-native-svg.tsx', import.meta.url)),
+      },
+      {
+        find: /^react-native-safe-area-context$/,
+        replacement: fileURLToPath(
+          new URL('./test/stubs/react-native-safe-area-context.tsx', import.meta.url),
+        ),
+      },
+    ],
+    extensions: ['.web.tsx', '.web.ts', '.tsx', '.ts', '.js', '.json'],
+  },
+  test: {
+    include: ['test/**/*.test.{ts,tsx}'],
+    server: { deps: { inline: [/react-native/, /@react-native/, /expo/] } },
+  },
+});

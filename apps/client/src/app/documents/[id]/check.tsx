@@ -4,7 +4,8 @@ import { ActivityIndicator, Image, ScrollView, View, useWindowDimensions } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, TAX_YEAR } from '../../../api/client';
 import { ValueRow } from '../../../components/ValueRow';
-import { AnswerButton, LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
+import { AnswerTile } from '../../../components/AnswerTile';
+import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
 import {
   bboxToPixels,
   buildConfirmPayload,
@@ -180,7 +181,7 @@ export default function CheckValuesScreen() {
           <Text color={colors.warning}>
             {`⚠ ${fill(t('check.yearMismatch'), { documentYear: warning.documentYear, caseYear: warning.caseYear })}`}
           </Text>
-          <AnswerButton
+          <AnswerTile
             testID="use-anyway"
             label={t('check.useAnyway')}
             selected={overridden}
@@ -291,7 +292,7 @@ function FieldRow({
             ['false', 'check.no'],
           ] as const
         ).map(([v, key]) => (
-          <AnswerButton
+          <AnswerTile
             key={v}
             testID={`value-${field.key}-${v}`}
             label={t(key)}

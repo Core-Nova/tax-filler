@@ -12,7 +12,7 @@ tests). No database. Rule packs are versioned artifacts bundled in the image.
 
 Given a case's answers and items, for a tax year:
 
-- `interview/next` — which questions are still needed, in what order.
+- `interview/next` — which questions are still needed, in what order. Questions and blocks may carry an optional bilingual `guide` line; the step has `blockStart`; `at` is honoured only for answered or current questions.
 - `appendices` — which appendices the return must contain.
 - `compute` — every form row, tax due or refundable, reliefs allowed vs claimed.
 - `validate` — errors (cannot file) and warnings (probably wrong).
