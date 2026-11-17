@@ -287,3 +287,53 @@ describe('prepared view', () => {
     expect(out).toContain('Тя не е подадена в НАП.');
   });
 });
+
+function desktop(review: Review, over: Partial<ReviewViewProps> = {}): string {
+  return html(<ReviewView {...reviewProps(review, { width: 1280, ...over })} />);
+}
+
+function at(out: string, id: string): number {
+  return out.indexOf(`data-testid="${id}"`);
+}
+
+describe('review view on desktop (M11)', () => {
+  it('shows two columns at desktop width: cards left, warnings and status right', () => {
+    const out = desktop(reviewOf({ verify: [], cards: [card as never] }));
+    expect(out).toContain('data-testid="review-desktop"');
+    const cards = at(out, 'review-col-cards');
+    const warnings = at(out, 'review-col-warnings');
+    expect(cards).toBeGreaterThan(-1);
+    expect(warnings).toBeGreaterThan(cards);
+    expect(at(out, 'warning-w1')).toBeGreaterThan(warnings);
+    expect(at(out, 'card-income.EMPLOYMENT')).toBeGreaterThan(cards);
+    expect(at(out, 'card-income.EMPLOYMENT')).toBeLessThan(warnings);
+  });
+
+  it('keeps the result, the not-advice line and the button in the band, button last', () => {
+    const out = desktop(reviewOf({ verify: ['rate.final'] }));
+    const band = at(out, 'review-band');
+    expect(at(out, 'review-result')).toBeGreaterThan(band);
+    expect(at(out, 'review-verify')).toBeGreaterThan(band);
+    expect(at(out, 'review-verify')).toBeLessThan(at(out, 'review-col-cards'));
+    expect(at(out, 'review-band-button')).toBeGreaterThan(at(out, 'review-col-warnings'));
+    expect(at(out, 'review-prepare')).toBeGreaterThan(at(out, 'warning-w1'));
+    expect(out).toContain('Подготви декларацията');
+  });
+
+  it('announces the acknowledgement state and gates the button as on the phone', () => {
+    const none = desktop(reviewOf());
+    expect(tagOf(none, 'ack-w1')).toContain('aria-checked="false"');
+    const one = desktop(reviewOf(), { ticked: ['w1'] });
+    expect(tagOf(one, 'ack-w1')).toContain('aria-checked="true"');
+    expect(tagOf(none, 'review-prepare')).toContain('disabled');
+  });
+
+  it('leaves the phone layout unchanged below the desktop breakpoint', () => {
+    for (const width of [375, 800, 1023]) {
+      const out = html(<ReviewView {...reviewProps(reviewOf(), { width })} />);
+      expect(out).not.toContain('review-desktop');
+      expect(out).not.toContain('review-col-cards');
+      expect(out).toContain('data-testid="review-prepare"');
+    }
+  });
+});

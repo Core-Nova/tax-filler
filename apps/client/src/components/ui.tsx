@@ -39,10 +39,23 @@ export function Text({
 }
 
 /** Page frame: safe areas, side padding, and a centred column on wide screens. */
-export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+export function Screen({
+  children,
+  footer,
+  wide,
+}: {
+  children: ReactNode;
+  footer?: ReactNode;
+  /** A two-column desktop page: lifts the phone column limit. */
+  wide?: boolean;
+}) {
   const colors = useColors();
   const { width } = useWindowDimensions();
-  const column = width >= breakpoints.tablet ? size.phoneColumn : undefined;
+  const column = wide
+    ? size.wideColumn
+    : width >= breakpoints.tablet
+      ? size.phoneColumn
+      : undefined;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <View

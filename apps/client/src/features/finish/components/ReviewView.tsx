@@ -1,9 +1,10 @@
-import { ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { SummaryCard } from '../../../components/SummaryCard';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
 import { localText } from '../../../interview/logic';
 import { useColors, useI18n } from '../../../providers';
-import { radius, space } from '../../../theme/tokens';
+import { breakpoints, radius, space } from '../../../theme/tokens';
 import { formatMoney } from '../model/money';
 import { canSubmit } from '../model/review';
 import type { EditTarget, Review, ReviewCard, ReviewLine, ReviewWarning } from '../model/types';
@@ -22,6 +23,8 @@ export interface ReviewViewProps {
   onFinish: () => void;
   onOpenPrepared: () => void;
   onHome: () => void;
+  /** Window width; read from the device when not given (tests give it). */
+  width?: number;
 }
 
 /** The result at the top: the amount in the case currency and what it means in words. */
@@ -164,9 +167,20 @@ function WarningView({
   );
 }
 
+/** The not-legal-advice line, only when a rule behind this result is marked [verify]. */
+function VerifyLine({ review }: { review: Review }) {
+  const colors = useColors();
+  const { t } = useI18n();
+  if (review.verify.length === 0) return null;
+  return (
+    <Text variant="body" color={colors.textSecondary} testID="review-verify">
+      {t('review.notAdvice')}
+    </Text>
+  );
+}
+
 /** What is left before preparing: missing things, or a version that is already prepared. */
 function Notices({ props }: { props: ReviewViewProps }) {
-  const colors = useColors();
   const { t } = useI18n();
   const { review } = props;
   return (
@@ -187,34 +201,78 @@ function Notices({ props }: { props: ReviewViewProps }) {
           onPress={props.onOpenPrepared}
         />
       ) : null}
-      {review.verify.length > 0 ? (
-        <Text variant="body" color={colors.textSecondary} testID="review-verify">
-          {t('review.notAdvice')}
-        </Text>
-      ) : null}
     </>
   );
 }
 
-/** The review: result, summary cards, warnings to acknowledge, and the prepare button. */
-export function ReviewView(props: ReviewViewProps) {
+function WarningList({ props }: { props: ReviewViewProps }) {
   const colors = useColors();
   const { t } = useI18n();
   const { review, ticked } = props;
-  const currency = review.case.currency;
-  const ready = canSubmit(review, ticked);
+  return (
+    <>
+      {review.warnings.length > 0 ? (
+        <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
+          {t('review.warnings')}
+        </Text>
+      ) : null}
+      {review.warnings.map((w) => (
+        <WarningView
+          key={w.code}
+          warning={w}
+          checked={ticked.includes(w.code)}
+          onToggle={props.onToggle}
+          onEdit={props.onEdit}
+        />
+      ))}
+    </>
+  );
+}
+
+function CardList({ props }: { props: ReviewViewProps }) {
+  const { review } = props;
+  return (
+    <>
+      {review.cards.map((card) => (
+        <CardView key={card.id} card={card} currency={review.case.currency} onEdit={props.onEdit} />
+      ))}
+    </>
+  );
+}
+
+function ErrorLine({ error }: { error?: string | undefined }) {
+  const colors = useColors();
+  if (!error) return null;
+  return (
+    <Text color={colors.error} accessibilityRole="alert" testID="review-error">
+      {error}
+    </Text>
+  );
+}
+
+function PrepareButton({ props }: { props: ReviewViewProps }) {
+  const { t } = useI18n();
+  const ready = canSubmit(props.review, props.ticked);
+  return (
+    <PrimaryButton
+      testID="review-prepare"
+      label={t('review.prepare')}
+      disabled={!ready}
+      loading={props.busy}
+      hint={props.review.canPrepare && !ready ? t('review.ackFirst') : undefined}
+      onPress={props.onPrepare}
+    />
+  );
+}
+
+function PhoneReview({ props }: { props: ReviewViewProps }) {
+  const { t } = useI18n();
+  const { review } = props;
   return (
     <Screen
       footer={
         <>
-          <PrimaryButton
-            testID="review-prepare"
-            label={t('review.prepare')}
-            disabled={!ready}
-            loading={props.busy}
-            hint={review.canPrepare && !ready ? t('review.ackFirst') : undefined}
-            onPress={props.onPrepare}
-          />
+          <PrepareButton props={props} />
           <LinkButton testID="home" label={t('interview.home')} onPress={props.onHome} />
         </>
       }
@@ -223,31 +281,83 @@ export function ReviewView(props: ReviewViewProps) {
         <Text variant="question" accessibilityRole="header" testID="review-title">
           {t('review.title')}
         </Text>
-        <ResultCard result={review.result} currency={currency} />
-        {props.error ? (
-          <Text color={colors.error} accessibilityRole="alert" testID="review-error">
-            {props.error}
-          </Text>
-        ) : null}
+        <ResultCard result={review.result} currency={review.case.currency} />
+        <ErrorLine error={props.error} />
         <Notices props={props} />
-        {review.warnings.length > 0 ? (
-          <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
-            {t('review.warnings')}
-          </Text>
-        ) : null}
-        {review.warnings.map((w) => (
-          <WarningView
-            key={w.code}
-            warning={w}
-            checked={ticked.includes(w.code)}
-            onToggle={props.onToggle}
-            onEdit={props.onEdit}
-          />
-        ))}
-        {review.cards.map((card) => (
-          <CardView key={card.id} card={card} currency={currency} onEdit={props.onEdit} />
-        ))}
+        <VerifyLine review={review} />
+        <WarningList props={props} />
+        <CardList props={props} />
       </ScrollView>
     </Screen>
+  );
+}
+
+const BUTTON_WIDTH = 300;
+const BAND_FALLBACK_HEIGHT = 120;
+
+/**
+ * Desktop: the result band stays on top while the columns scroll under it. The prepare button
+ * belongs to the band but comes last in the document, so the focus order is result, summary
+ * cards, warnings, button; it is laid over the right end of the band.
+ */
+function DesktopReview({ props }: { props: ReviewViewProps }) {
+  const { t } = useI18n();
+  const { review } = props;
+  const [bandHeight, setBandHeight] = useState(BAND_FALLBACK_HEIGHT);
+  return (
+    <Screen
+      wide
+      footer={<LinkButton testID="home" label={t('interview.home')} onPress={props.onHome} />}
+    >
+      <View testID="review-desktop" style={{ flex: 1, gap: space.lg }}>
+        <View
+          testID="review-band"
+          onLayout={(e) => setBandHeight(Math.round(e.nativeEvent.layout.height))}
+          style={{ gap: space.sm, paddingRight: BUTTON_WIDTH + space.lg }}
+        >
+          <Text variant="question" accessibilityRole="header" testID="review-title">
+            {t('review.title')}
+          </Text>
+          <ResultCard result={review.result} currency={review.case.currency} />
+          <VerifyLine review={review} />
+        </View>
+        <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
+          <View style={{ flexDirection: 'row', gap: space.xl, alignItems: 'flex-start' }}>
+            <View testID="review-col-cards" style={{ flex: 1, gap: space.lg }}>
+              <CardList props={props} />
+            </View>
+            <View testID="review-col-warnings" style={{ flex: 1, gap: space.lg }}>
+              <ErrorLine error={props.error} />
+              <Notices props={props} />
+              <WarningList props={props} />
+            </View>
+          </View>
+        </ScrollView>
+        <View
+          testID="review-band-button"
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            height: bandHeight,
+            width: BUTTON_WIDTH,
+            justifyContent: 'center',
+          }}
+        >
+          <PrepareButton props={props} />
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
+/** The review: result, summary cards, warnings to acknowledge, and the prepare button. */
+export function ReviewView(props: ReviewViewProps) {
+  const device = useWindowDimensions().width;
+  const width = props.width ?? device;
+  return width >= breakpoints.desktop ? (
+    <DesktopReview props={props} />
+  ) : (
+    <PhoneReview props={props} />
   );
 }

@@ -127,6 +127,7 @@ export const size = {
   screenPadding: 20,
   contentWidth: 640,
   phoneColumn: 560,
+  wideColumn: 1120,
 } as const;
 
 export const breakpoints = { tablet: 600, desktop: 1024 } as const;
