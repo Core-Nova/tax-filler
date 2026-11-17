@@ -1,0 +1,26 @@
+server:
+  port: 8089
+
+spring:
+  application:
+    name: submission-service
+  datasource:
+    url: ${SUBMISSION_DB_URL:jdbc:postgresql://localhost:5432/submission}
+    username: ${SUBMISSION_DB_USER:submission_svc}
+    password: ${SUBMISSION_DB_PASSWORD:dev-service}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+taxfiller:
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+  submission:
+    filing-url: ${FILING_URL:http://localhost:8084}
+    connect-timeout-ms: 2000
+    read-timeout-ms: 15000

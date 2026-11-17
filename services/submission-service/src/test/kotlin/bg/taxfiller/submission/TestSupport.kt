@@ -1,0 +1,185 @@
+package bg.taxfiller.submission
+
+import bg.taxfiller.security.TestTokens
+import bg.taxfiller.security.TokenVerifier
+import bg.taxfiller.submission.client.FilingCaseNotFoundException
+import bg.taxfiller.submission.client.FilingClient
+import bg.taxfiller.submission.client.FilingUnavailableException
+import bg.taxfiller.submission.model.FilingCase
+import bg.taxfiller.submission.model.FilingComputation
+import bg.taxfiller.submission.model.Preparation
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
+import java.sql.DriverManager
+import java.time.Instant
+import java.util.Base64
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Throwaway schema in the PostgreSQL started by `pnpm infra:up` (no Docker on the Windows side). */
+object SubmissionTestDatabase {
+    private const val BASE = "jdbc:postgresql://localhost:5432/submission"
+    private const val USER = "submission_svc"
+    private const val PASSWORD = "dev-service"
+    val schema: String = "test_" + System.nanoTime().toString(36)
+    val url: String by lazy {
+        DriverManager.getConnection(BASE, USER, PASSWORD).use { c -> c.createStatement().use { it.execute("create schema \"$schema\"") } }
+        Runtime.getRuntime().addShutdownHook(
+            Thread {
+                runCatching {
+                    DriverManager.getConnection(BASE, USER, PASSWORD).use { c ->
+                        c.createStatement().use { it.execute("drop schema if exists \"$schema\" cascade") }
+                    }
+                }
+            },
+        )
+        "$BASE?currentSchema=$schema"
+    }
+}
+
+/** Synthetic computations: no real people, no real amounts. */
+object SampleData {
+    /** A recognisable value and label that must never appear in a log. */
+    const val SECRET_VALUE = "7391.42"
+    const val SECRET_LABEL = "Тайна сума"
+
+    private val json = ObjectMapper()
+
+    fun row(
+        code: String,
+        bg: String,
+        en: String,
+        value: String,
+    ): String = """{"code":"$code","label":{"bg":"$bg","en":"$en"},"value":"$value","refs":["income:inc-1"]}"""
+
+    /** [extraRows] more rows of appendix 3, to push the form onto several pages. */
+    fun computation(
+        extraRows: Int = 0,
+        issues: String = "[]",
+        verify: String = "[]",
+    ): JsonNode {
+        val rows =
+            mutableListOf(
+                row("main.IV.total_base", "Обща годишна данъчна основа", "Total annual tax base", "12345.50"),
+                row("main.IV.tax_due", "Дължим данък", "Tax due", SECRET_VALUE),
+                row("main.IV.to_refund", "$SECRET_LABEL за възстановяване", "Amount to refund", "412.50"),
+                row("app1.employer[1].taxable_income", "Облагаем доход от работодател 1", "Taxable income, employer 1", "18000.00"),
+                row("app1.total.taxable_income", "Общо по приложение 1", "Appendix 1 total", "-1234567.89"),
+            )
+        for (i in 1..extraRows) rows += row("app3.income[$i].gross", "Приход от свободна професия $i", "Freelance income $i", "$i.00")
+        return json.readTree(
+            """{"taxYear":2026,"currency":"EUR","packVersion":"2026.0.4","formRows":[${rows.joinToString(",")}],
+               "appendices":["1","3"],"issues":$issues,"verify":$verify}""",
+        )
+    }
+
+    fun preparation(
+        computation: JsonNode = computation(),
+        currency: String = "EUR",
+        taxYear: Int = 2026,
+        createdAt: Instant = Instant.parse("2026-11-17T06:30:00Z"),
+    ): Preparation {
+        val snapshot = json.createObjectNode().put("taxYear", taxYear).put("currency", currency)
+        snapshot.set<JsonNode>("computation", computation)
+        return Preparation(
+            id = UUID.fromString("00000000-0000-4000-8000-000000000001"),
+            caseId = UUID.fromString("00000000-0000-4000-8000-000000000002"),
+            caseVersion = 3,
+            taxYear = taxYear,
+            currency = currency,
+            rulePackVersion = "2026.0.4",
+            taxpayerSub = UUID.fromString("00000000-0000-4000-8000-000000000003"),
+            preparedBy = UUID.fromString("00000000-0000-4000-8000-000000000003"),
+            createdAt = createdAt,
+            snapshot = snapshot,
+            snapshotSha256 = "0".repeat(64),
+        )
+    }
+}
+
+/**
+ * Stands in for filing-service the way it behaves for the caller: a case is visible only to its owner
+ * (the token `sub`), which is how filing authorizes. Records the tokens it was called with.
+ */
+class FakeFilingClient : FilingClient {
+    class CaseState(
+        val owner: String,
+        var version: Int = 3,
+        var taxYear: Int = 2026,
+        var currency: String = "EUR",
+        var missing: Int = 0,
+        var computation: JsonNode = SampleData.computation(),
+    )
+
+    private val json = ObjectMapper()
+    val cases = ConcurrentHashMap<UUID, CaseState>()
+    val tokensSeen = CopyOnWriteArrayList<String>()
+
+    @Volatile var down = false
+
+    fun add(
+        owner: String,
+        configure: CaseState.() -> Unit = {},
+    ): UUID {
+        val id = UUID.randomUUID()
+        cases[id] = CaseState(owner).apply(configure)
+        return id
+    }
+
+    fun reset() {
+        cases.clear()
+        tokensSeen.clear()
+        down = false
+    }
+
+    override fun case(
+        caseId: UUID,
+        bearerToken: String,
+    ): FilingCase {
+        val state = visible(caseId, bearerToken)
+        return FilingCase(caseId, state.taxYear, state.currency, "in_progress", state.version)
+    }
+
+    override fun missingCount(
+        caseId: UUID,
+        bearerToken: String,
+    ): Int = visible(caseId, bearerToken).missing
+
+    override fun computation(
+        caseId: UUID,
+        bearerToken: String,
+    ): FilingComputation {
+        val state = visible(caseId, bearerToken)
+        return FilingComputation(state.version, "2026.0.4", "2026-11-17T06:00:00Z", state.computation)
+    }
+
+    private fun visible(
+        caseId: UUID,
+        bearerToken: String,
+    ): CaseState {
+        tokensSeen += bearerToken
+        if (down) throw FilingUnavailableException()
+        val state = cases[caseId] ?: throw FilingCaseNotFoundException()
+        if (subjectOf(bearerToken) != state.owner) throw FilingCaseNotFoundException()
+        return state
+    }
+
+    private fun subjectOf(token: String): String = json.readTree(Base64.getUrlDecoder().decode(token.split('.')[1]))["sub"].asText()
+}
+
+@TestConfiguration
+class SubmissionTestBeans {
+    @Bean
+    fun testTokens() = TestTokens()
+
+    @Bean
+    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
+
+    @Bean
+    @Primary
+    fun fakeFiling(): FakeFilingClient = FakeFilingClient()
+}

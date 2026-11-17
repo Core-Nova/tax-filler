@@ -39,7 +39,15 @@ info:
 
     **Idempotency.** `POST /preparations` honours `Idempotency-Key` (same key and body returns the same
     preparation), and a second request for the same case and `caseVersion` returns the existing
-    preparation (200) instead of creating another.
+    preparation (200) instead of creating another. A key already used for another case or version is
+    409 `idempotency_key_reused`.
+
+    **As built (M01–M04).** The service forwards the caller's token to filing-service, so a delegate needs
+    `case:read` as well as `filing:prepare`. `GET /preparations?caseId=` with no preparations asks filing
+    whether the case is visible (404 `case_not_found` or 502 possible). The 422 `errors` entries are
+    `{field: <first ref of the issue, or "computation">, code: <issue code>}`. Malformed body → 400
+    `malformed_request`; bad query, header or Idempotency-Key length → 400 `validation_failed`.
+    `case.prepared` is not published yet (no outbox in this service).
 
     Currency follows the tax year (BGN up to 2025, EUR from 2026). Money in the snapshot is a decimal string.
     Events: publishes `case.prepared` when the preparation is stored (see `contracts/asyncapi/events.yaml`,

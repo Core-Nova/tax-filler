@@ -11,15 +11,27 @@ Read `skills/tax-law/bg-nra-filing-channels` first: there is no known public
 NRA API for third-party submission, so this service prepares and records;
 a human files.
 
-**Status: design only.** The first slice is prepare-and-render, as in
-[openapi/submission.yaml](../../contracts/openapi/submission.yaml) (`/preparations`): a complete
-case at a reviewed version becomes an immutable snapshot and a PDF, laid out from
-[computation/README.md](../../contracts/computation/README.md). Filing with the NRA stays out of
-scope. The gates, pack and filing routes below are the later full shape.
+**Status: first slice built** (phase M, M01 to M04): prepare-and-render, as in
+[openapi/submission.yaml](../../contracts/openapi/submission.yaml). A complete case at a reviewed version becomes an
+immutable snapshot and a PDF laid out from [computation/README.md](../../contracts/computation/README.md). Filing with
+the NRA stays out of scope; the gates, pack and filing routes further down are the later full shape.
+
+Routes served: `POST /preparations` (201, or 200 for an existing case and version or the same `Idempotency-Key`),
+`GET /preparations?caseId=`, `GET /preparations/{id}`, `GET /preparations/{id}/form.pdf` (`Cache-Control: private, no-store`,
+authorized on every request), `/actuator/health/**`. Not built: publishing `case.prepared` (there is no outbox yet; a TODO
+in `PreparationService`), payment and approval gates, filing channels.
+
+How it works: `PreconditionService` asks filing-service (`/cases/{id}`, `/missing`, `/computation`) with the caller's own
+token. Failures: 404 `case_not_found`, 409 `case_changed` (version differs), 409 `case_not_complete` (missing list not empty),
+422 `computation_has_errors` (ERROR issues in `errors`), 502 `upstream_unavailable` (nothing stored). The row in `preparation`
+(Flyway V1) holds the snapshot as JSONB with its SHA-256, unique per (case, version), and a trigger refuses update, delete and
+truncate. The PDF is rendered from the snapshot on every download (PDFBox, bundled DejaVu fonts) after the hash is checked
+(409 `render_failed` if it does not match or rendering fails). Delegates need `filing:prepare` here and `case:read` for
+filing-service, which sees the same token.
 
 ## Contracts
 
-- [openapi/submission.yaml](../../contracts/openapi/submission.yaml): **design only**, the service is not built
+- [openapi/submission.yaml](../../contracts/openapi/submission.yaml): the first slice, built
 - [computation/README.md](../../contracts/computation/README.md): the computation it prepares from
 
 ## Responsibilities
@@ -53,7 +65,7 @@ includes `filing:prepare`.
 
 ## API
 
-The first slice is the `/preparations` API in the contract. The routes below come later.
+The first slice is the `/preparations` API in the contract (built). The routes below come later.
 
 - `POST /filings` `{caseId, computationId, channel}` → pack id
 - `GET /filings/{id}/pack` → portal-ordered values (JSON for the guide UI)
@@ -74,7 +86,8 @@ Consumes `case.approved`.
 - The incoming number is validated for format only and labelled "as reported".
 - Payment instructions (NRA account, payment code, reference) come from the
   tax-year rule pack parameters, not from code.
-- Rendered PDFs carry a visible "prepared with …, not an NRA receipt" footer.
+- Rendered PDFs carry a visible "prepared, not filed" footer in Bulgarian and English on every page, and say they are not an NRA receipt.
+- Logs carry ids only: never snapshot content, PDF bytes, names or personal numbers (a test captures the logs).
 
 ## Tests
 

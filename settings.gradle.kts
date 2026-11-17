@@ -20,4 +20,5 @@ include(
     "services:admin-service",
     "services:tax-engine",
     "services:filing-service",
+    "services:submission-service",
 )

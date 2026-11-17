@@ -1,0 +1,65 @@
+package bg.taxfiller.submission.render
+
+import com.fasterxml.jackson.databind.JsonNode
+
+/** One printed row: both labels as the form model gave them and the value already formatted for the page. */
+data class FormRowView(
+    val labelBg: String,
+    val labelEn: String,
+    val value: String,
+)
+
+/** A part of the main form or an appendix, with its rows in model order. */
+data class FormSection(
+    val titleBg: String,
+    val titleEn: String,
+    val rows: List<FormRowView>,
+)
+
+/**
+ * Groups the `formRows` of a computation into sections by the stable row code (`main.<part>.<name>`,
+ * `app<id>.<name>`). Only layout: no value is read for any purpose but printing it.
+ */
+object FormSections {
+    private val MAIN = Regex("^main\\.([A-Za-z0-9]+)\\.")
+    private val APPENDIX = Regex("^app([A-Za-z0-9]+)\\.")
+
+    fun from(
+        computation: JsonNode,
+        currency: String,
+    ): List<FormSection> {
+        val grouped = linkedMapOf<String, MutableList<FormRowView>>()
+        val titles = mutableMapOf<String, Pair<String, String>>()
+        for (row in computation["formRows"] ?: return emptyList()) {
+            val code = row["code"]?.asText().orEmpty()
+            val (key, title) = classify(code)
+            titles.putIfAbsent(key, title)
+            grouped.getOrPut(key) { mutableListOf() } += view(row, currency)
+        }
+        return grouped.map { (key, rows) -> FormSection(titles.getValue(key).first, titles.getValue(key).second, rows) }
+    }
+
+    private fun classify(code: String): Pair<String, Pair<String, String>> {
+        MAIN.find(code)?.let {
+            val part = it.groupValues[1]
+            return "main.$part" to ("Част $part" to "Part $part")
+        }
+        APPENDIX.find(code)?.let {
+            val id = it.groupValues[1]
+            return "app.$id" to ("Приложение № $id" to "Appendix No. $id")
+        }
+        return "other" to ("Други редове" to "Other rows")
+    }
+
+    private fun view(
+        row: JsonNode,
+        currency: String,
+    ): FormRowView {
+        val label = row["label"]
+        return FormRowView(
+            labelBg = label?.get("bg")?.asText().orEmpty(),
+            labelEn = label?.get("en")?.asText().orEmpty(),
+            value = MoneyFormat.format(row["value"]?.asText().orEmpty(), currency),
+        )
+    }
+}

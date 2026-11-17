@@ -1,0 +1,30 @@
+package bg.taxfiller.submission.dto
+
+import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.NotNull
+import java.time.Instant
+import java.util.UUID
+
+data class PrepareRequest(
+    val caseId: UUID,
+    @field:NotNull
+    @field:Min(0)
+    val caseVersion: Int?,
+)
+
+/** The `Preparation` of the contract: never the snapshot. */
+data class PreparationResponse(
+    val id: UUID,
+    val caseId: UUID,
+    val taxYear: Int,
+    val currency: String,
+    val caseVersion: Int,
+    val rulePackVersion: String,
+    val status: String,
+    val createdAt: Instant,
+    val createdBy: UUID,
+)
+
+data class PreparationListResponse(
+    val preparations: List<PreparationResponse>,
+)

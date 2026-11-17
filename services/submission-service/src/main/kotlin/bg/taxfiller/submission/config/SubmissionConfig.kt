@@ -1,0 +1,59 @@
+package bg.taxfiller.submission.config
+
+import bg.taxfiller.submission.client.FilingClient
+import bg.taxfiller.submission.client.HttpFilingClient
+import bg.taxfiller.submission.render.FormPdfRenderer
+import bg.taxfiller.submission.render.PdfBoxFormRenderer
+import bg.taxfiller.submission.repository.JdbcPreparationRepository
+import bg.taxfiller.submission.repository.PreparationRepository
+import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.core.io.ClassPathResource
+import org.springframework.http.client.JdkClientHttpRequestFactory
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.web.client.RestClient
+import java.net.http.HttpClient
+import java.time.Clock
+import java.time.Duration
+
+@ConfigurationProperties("taxfiller.submission")
+data class SubmissionProperties(
+    val filingUrl: String,
+    val connectTimeoutMs: Long = 2000,
+    val readTimeoutMs: Long = 15000,
+)
+
+/** Wires interfaces to their implementations; services and controllers only know the interfaces. */
+@Configuration
+@EnableConfigurationProperties(SubmissionProperties::class)
+class SubmissionConfig {
+    @Bean
+    fun clock(): Clock = Clock.systemUTC()
+
+    @Bean
+    fun preparationRepository(jdbc: JdbcClient): PreparationRepository = JdbcPreparationRepository(jdbc)
+
+    @Bean
+    fun filingClient(props: SubmissionProperties): FilingClient {
+        val factory =
+            JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(Duration.ofMillis(props.connectTimeoutMs)).build(),
+            ).apply { setReadTimeout(Duration.ofMillis(props.readTimeoutMs)) }
+        return HttpFilingClient(
+            RestClient
+                .builder()
+                .baseUrl(props.filingUrl)
+                .requestFactory(factory)
+                .build(),
+        )
+    }
+
+    @Bean
+    fun formPdfRenderer(): FormPdfRenderer =
+        PdfBoxFormRenderer(
+            regularFont = ClassPathResource("fonts/DejaVuSans.ttf").inputStream.use { it.readAllBytes() },
+            boldFont = ClassPathResource("fonts/DejaVuSans-Bold.ttf").inputStream.use { it.readAllBytes() },
+        )
+}
