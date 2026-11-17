@@ -1,0 +1,46 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Employer A did the annual reconciliation and applied 12000 - 10000 = 2000.00 of relief; employer B did not.
+#   total base           12000.00 + 6000.00                       = 18000.00
+#   employer relief      2000.00 (kept once, never applied again)
+#   children (1 child)   3067.75; 2000.00 of it already applied -> the base falls by 3067.75 in all
+#   taxable base         18000.00 - 3067.75                       = 14932.25
+#   tax due              14932.25 x 10% = 1493.225                = 1493.23 (half up)
+#   withheld             800.00 + 600.00                          = 1400.00
+#   result               1493.23 - 1400.00                        = 93.23 to pay; every income has tax withheld, so no discount
+name: Two employers, one reconciled, children relief kept once
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: "yes"
+    S3: "yes"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    E1: "2"
+    L1: "no"
+    L2: "no"
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "12000.00", annual_tax_base: "10000.00", reconciliation_done: "true", tax_withheld: "800.00" } }
+    - { id: item-2, docType: sb_45_1, source: TYPED, fields: { taxable_income: "6000.00", tax_withheld: "600.00" } }
+  details: { children.count: "1" }
+expected:
+  /totalBase: "18000.00"
+  /reliefs/0/key: "employer_applied"
+  /reliefs/0/allowed: "2000.00"
+  /reliefs/1/key: "children"
+  /reliefs/1/allowed: "3067.75"
+  /reliefs/1/alreadyApplied: "2000.00"
+  /taxableBase: "14932.25"
+  /tax/due: "1493.23"
+  /tax/withheld: "1400.00"
+  /tax/result: "93.23"
+  /tax/discount/eligible: "false"
+issueCodes: []

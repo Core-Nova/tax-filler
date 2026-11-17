@@ -1,0 +1,51 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Self-insured freelancer whose activity income is below the minimum insurable income (parameters, provisional).
+#   activity income      3000.00 - 25% (750.00)                   = 2250.00
+#   minimum total        7 x 550.66 + 5 x 620.20 = 3854.62 + 3101.00 = 6955.62 -> insurable income 6955.62, limit MINIMUM
+#   pension 19.8%        6955.62 x 19.8% = 1377.21276             = 1377.21
+#   health 8%            6955.62 x 8% = 556.4496                  = 556.45
+#   contributions due    1377.21 + 556.45                         = 1933.66
+#   advance paid         550.66 x 12 = 6607.92: pension 1308.36816 = 1308.37, health 528.6336 = 528.63 -> 1837.00
+#   balance              1933.66 - 1837.00                        = 96.66 to pay
+#   taxable              2250.00 - 1933.66                        = 316.34 (contributions of the year come off the income)
+#   tax due              31.634                                   = 31.63
+#   discount             base min(31.63, 31.63 x 316.34/316.34) = 31.63; 5% = 1.5815 = 1.58
+name: Self-insured below the minimum insurable income
+status: engineering
+input:
+  answers:
+    S1: [freelance]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    F1: civil
+    F2: [individuals]
+    F3: "yes"
+    F4: none
+    F5: "3000.00"
+    F6: "550.66"
+    F7: 12
+  items: []
+  details: {}
+expected:
+  /equalisation/activityIncome: "2250.00"
+  /equalisation/minimumTotal: "6955.62"
+  /equalisation/insurableIncome: "6955.62"
+  /equalisation/limit: MINIMUM
+  /equalisation/contributionsDue: "1933.66"
+  /equalisation/advancePaid: "1837.00"
+  /equalisation/balance: "96.66"
+  /incomes/0/taxable: "316.34"
+  /tax/due: "31.63"
+  /tax/result: "31.63"
+  /tax/discount/amount: "1.58"
+issueCodes: []

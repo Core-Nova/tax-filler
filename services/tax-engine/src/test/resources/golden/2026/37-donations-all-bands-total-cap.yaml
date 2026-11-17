@@ -1,0 +1,37 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Donations to all three recipient classes on a base of 50000.00: each class is cut to its share, then all together to 65%.
+#   low (5%)             min(4000.00, 2500.00)                    = 2500.00
+#   mid (15%)            min(10000.00, 7500.00)                   = 7500.00
+#   high (50%)           min(30000.00, 25000.00)                  = 25000.00
+#   classes together     35000.00; total cap 65% x 50000.00       = 32500.00 -> allowed 32500.00 (claimed 44000.00)
+#   taxable base         50000.00 - 32500.00                      = 17500.00
+#   tax due              1750.00; result 1750.00 - 5000.00        = -3250.00
+name: Donations to every band, total cap reached
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "yes"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    E1: "1"
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "50000.00", tax_withheld: "5000.00" } }
+  details: { relief.donations.low: "4000.00", relief.donations.mid: "10000.00", relief.donations.high: "30000.00" }
+expected:
+  /reliefs/0/key: donations
+  /reliefs/0/claimed: "44000.00"
+  /reliefs/0/allowed: "32500.00"
+  /taxableBase: "17500.00"
+  /tax/due: "1750.00"
+  /tax/result: "-3250.00"
+issueCodes: []

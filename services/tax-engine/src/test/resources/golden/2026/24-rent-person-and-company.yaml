@@ -1,0 +1,43 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Two rented properties: one to a private person (no advance tax), one to a company that withheld.
+#   person:  gross 6000.00, expenses 10% = 600.00, taxable 5400.00
+#   company: gross 12000.00, expenses 10% = 1200.00, taxable 10800.00, withheld 1080.00
+#   total base           5400.00 + 10800.00                       = 16200.00
+#   tax due              16200.00 x 10%                           = 1620.00
+#   result               1620.00 - 1080.00                        = 540.00 to pay
+#   discount             only the unwithheld income counts: min(540.00, 1620.00 x 5400/16200 = 540.00) = 540.00; 5% = 27.00
+name: Rent from a person and a company
+status: engineering
+input:
+  answers:
+    S1: [rent]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    R1: "2"
+    R2: both
+    R3: "6000.00"
+    R4: none
+    R5: "no"
+  items:
+    - { id: item-1, docType: sb_45_4, source: TYPED, fields: { gross_total: "12000.00", tax_withheld: "1080.00" } }
+  details: {}
+expected:
+  /incomes/0/taxable: "5400.00"
+  /incomes/1/taxable: "10800.00"
+  /totalBase: "16200.00"
+  /tax/due: "1620.00"
+  /tax/withheld: "1080.00"
+  /tax/result: "540.00"
+  /tax/discount/eligible: "true"
+  /tax/discount/amount: "27.00"
+issueCodes: []

@@ -1,0 +1,38 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Registered farmer, 60% statutory expenses. The skill says 60% unprocessed / 40% processed [verify] and the
+# questionnaire does not tell them apart: the parameter is provisional (expense.freelance.farming is listed in verify).
+#   expenses             10000.00 x 60%                           = 6000.00
+#   taxable              10000.00 - 6000.00                       = 4000.00
+#   tax due              4000.00 x 10%                            = 400.00
+#   result               400.00 to pay; discount 5% of 400.00     = 20.00
+name: Farmer with 60 percent expenses (provisional)
+status: engineering
+input:
+  answers:
+    S1: [freelance]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    F1: farming
+    F2: [individuals]
+    F3: "no"
+    F4: none
+    F5: "10000.00"
+  items: []
+  details: {}
+expected:
+  /incomes/0/statutoryExpenses: "6000.00"
+  /incomes/0/taxable: "4000.00"
+  /tax/due: "400.00"
+  /tax/result: "400.00"
+  /tax/discount/amount: "20.00"
+issueCodes: []

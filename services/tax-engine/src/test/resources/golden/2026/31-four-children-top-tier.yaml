@@ -1,0 +1,35 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Four children fall in the top tier (three or more): 9203.25.
+#   taxable base         30000.00 - 9203.25                       = 20796.75
+#   tax due              20796.75 x 10% = 2079.675                = 2079.68 (half up)
+#   result               2079.68 - 3000.00 withheld               = -920.32 (refund)
+name: Four children, top tier
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: "yes"
+    S3: "yes"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    E1: "1"
+    L1: "no"
+    L2: "no"
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "30000.00", tax_withheld: "3000.00" } }
+  details: { children.count: "4" }
+expected:
+  /reliefs/0/key: children
+  /reliefs/0/allowed: "9203.25"
+  /taxableBase: "20796.75"
+  /tax/due: "2079.68"
+  /tax/result: "-920.32"
+issueCodes: []

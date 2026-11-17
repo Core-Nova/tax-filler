@@ -1,0 +1,36 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Agricultural land held over 5 years: exempt whatever their number (чл. 13), reported in appendix 5.
+#   gain                 40000.00 - 25000.00                      = 15000.00, all exempt
+#   base, tax            0.00
+name: Land over five years, exempt
+status: engineering
+input:
+  answers:
+    S1: [sale]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    P1: [realestate]
+    P2: gt5
+    P3: "no"
+    P4: "2015-06-01"
+  items:
+    - { id: item-1, docType: notary_deed, source: TYPED, fields: { sale_price: "40000.00", acquisition_cost: "25000.00", land: "true" } }
+  details: {}
+expected:
+  /transfers/0/exemption: land_over_5y
+  /transfers/0/gain: "15000.00"
+  /transfers/0/exemptGain: "15000.00"
+  /totalBase: "0.00"
+  /tax/due: "0.00"
+  /tax/result: "0.00"
+issueCodes: []

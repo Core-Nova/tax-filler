@@ -1,0 +1,35 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Young family's mortgage: principal 40000.00 is under the limit 51129.19 (100 000 лв, provisional), all interest counts.
+#   relief               2400.00
+#   taxable base         36000.00 - 2400.00                       = 33600.00
+#   tax due              3360.00; result 3360.00 - 3600.00        = -240.00
+name: Mortgage interest, principal under the limit
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "yes"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    L7A: "yes"
+    E1: "1"
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "36000.00", tax_withheld: "3600.00" } }
+  details: { relief.mortgage.interest: "2400.00", relief.mortgage.principal: "40000.00" }
+expected:
+  /reliefs/0/key: mortgage_interest
+  /reliefs/0/claimed: "2400.00"
+  /reliefs/0/allowed: "2400.00"
+  /taxableBase: "33600.00"
+  /tax/due: "3360.00"
+  /tax/result: "-240.00"
+issueCodes: []

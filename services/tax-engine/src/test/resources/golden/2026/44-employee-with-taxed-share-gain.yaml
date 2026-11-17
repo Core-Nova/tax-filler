@@ -1,0 +1,39 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Employee plus a share gain (no regulated market): the gain is in the annual base at 10% and has no withholding.
+#   share gain           15000.00 - 10000.00                      = 5000.00
+#   total base           24000.00 + 5000.00                       = 29000.00
+#   tax due              2900.00
+#   result               2900.00 - 2400.00 withheld               = 500.00 to pay
+#   discount             min(500.00, 2900.00 x 5000/29000 = 500.00) = 500.00; 5% = 25.00
+name: Employee with a taxed share gain
+status: engineering
+input:
+  answers:
+    S1: [employed, sale]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    E1: "1"
+    P1: [securities]
+    P5: [foreign_broker]
+  items:
+    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "24000.00", tax_withheld: "2400.00" } }
+    - { id: item-2, docType: broker_statement, source: TYPED, fields: { proceeds: "15000.00", cost: "10000.00" } }
+  details: {}
+expected:
+  /incomes/1/taxable: "5000.00"
+  /totalBase: "29000.00"
+  /tax/due: "2900.00"
+  /tax/result: "500.00"
+  /tax/discount/eligible: "true"
+  /tax/discount/amount: "25.00"
+issueCodes: []

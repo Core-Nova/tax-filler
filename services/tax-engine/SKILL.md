@@ -129,7 +129,7 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
 
 ## Tests (this service carries the product's correctness)
 
-- **Golden cases:** at least 150 per tax year before launch — every income type,
+- **Golden cases:** (46 engineering cases today, H25) at least 150 per tax year before launch — every income type,
   every relief, edge values at each cap, multi-employer, mid-year changes. Each
   reviewed and signed off by a licensed accountant. Sources: NRA worked examples
   from the form instructions, and accountant-written cases.
@@ -140,4 +140,6 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
 - **Differential tests:** recompute last year's filed, anonymised cases with the
   new engine build; any change must be explained by a pack diff.
 - **Mutation testing** on rule code (Pitest) with a high threshold: an untested
-  branch in tax logic is a defect.
+  branch in tax logic is a defect. Run `.\gradlew.bat :services:tax-engine:pitest` (about 3 minutes; not part of
+  `check`). It targets the rule packages, `Conditions` and the form mapping; threshold 70%, measured 73% on 2026-11-17
+  (H27). Raise the threshold as the score rises.

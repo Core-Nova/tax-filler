@@ -1,0 +1,49 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Three properties (none a home, none land) held over 5 years. Two other properties are exempt (чл. 13); the third is taxed.
+#   third property       gain 90000.00 - 70000.00                 = 20000.00
+#   statutory deduction  20000.00 x 10%                           = 2000.00
+#   taxable              20000.00 - 2000.00                       = 18000.00 (income: gross 90000.00, expenses 70000.00 + 2000.00 = 72000.00)
+#   tax due              18000.00 x 10%                           = 1800.00
+#   result               1800.00 to pay; discount 5% = 90.00 (no withholding anywhere)
+# The exempt sales are still reported in appendix 5 (transfers 1 and 2): gains 30000.00 and 20000.00.
+name: Three properties over five years, the third is taxed
+status: engineering
+input:
+  answers:
+    S1: [sale]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    P1: [realestate]
+    P2: gt5
+    P3: "no"
+    P4: "2018-05-01"
+  items:
+    - { id: item-1, docType: notary_deed, source: TYPED, fields: { sale_price: "80000.00", acquisition_cost: "50000.00", holding: gt5 } }
+    - { id: item-2, docType: notary_deed, source: TYPED, fields: { sale_price: "60000.00", acquisition_cost: "40000.00", holding: gt5 } }
+    - { id: item-3, docType: notary_deed, source: TYPED, fields: { sale_price: "90000.00", acquisition_cost: "70000.00", holding: gt5 } }
+  details: {}
+expected:
+  /transfers/0/exemption: property_over_5y
+  /transfers/0/exemptGain: "30000.00"
+  /transfers/1/exemption: property_over_5y
+  /transfers/1/exemptGain: "20000.00"
+  /transfers/2/gain: "20000.00"
+  /transfers/2/exemptGain: "0.00"
+  /incomes/0/gross: "90000.00"
+  /incomes/0/statutoryExpenses: "72000.00"
+  /incomes/0/taxable: "18000.00"
+  /totalBase: "18000.00"
+  /tax/due: "1800.00"
+  /tax/result: "1800.00"
+  /tax/discount/amount: "90.00"
+issueCodes: []

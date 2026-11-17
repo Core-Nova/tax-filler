@@ -1,0 +1,39 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Liberal profession, clients are private people and abroad, no advance tax and no withholding: 25% expenses, everything is to pay.
+#   expenses             30000.00 x 25%                           = 7500.00
+#   taxable              30000.00 - 7500.00                       = 22500.00
+#   tax due              22500.00 x 10%                           = 2250.00
+#   result               2250.00 to pay
+#   discount             all income is without withholding: base min(2250.00, 2250.00 x 22500/22500) = 2250.00; 5% = 112.50 (cap 255.65 not reached)
+name: Profession with private and foreign clients, 25 percent expenses, discount
+status: engineering
+input:
+  answers:
+    S1: [freelance]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    F1: profession
+    F2: [individuals, abroad]
+    F3: "no"
+    F4: none
+    F5: "30000.00"
+  items: []
+  details: {}
+expected:
+  /incomes/0/statutoryExpenses: "7500.00"
+  /incomes/0/taxable: "22500.00"
+  /tax/due: "2250.00"
+  /tax/result: "2250.00"
+  /tax/discount/eligible: "true"
+  /tax/discount/amount: "112.50"
+issueCodes: []

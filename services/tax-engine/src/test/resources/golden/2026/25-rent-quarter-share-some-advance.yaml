@@ -1,0 +1,43 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Property owned in a 25% share, advance tax paid for some quarters.
+#   gross share          9600.00 x 25%                            = 2400.00
+#   expenses             2400.00 x 10%                            = 240.00
+#   taxable              2400.00 - 240.00                         = 2160.00
+#   tax due              2160.00 x 10%                            = 216.00
+#   result               216.00 - 54.00 advance                   = 162.00 to pay
+#   discount             min(162.00, 216.00 x 2160/2160 = 216.00) = 162.00; 5% = 8.10
+name: Rent in a quarter share, advance tax for some quarters
+status: engineering
+input:
+  answers:
+    S1: [rent]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    R1: "1"
+    R2: individual
+    R3: "9600.00"
+    R4: some
+    R4A: "54.00"
+    R5: "yes"
+    R5A: "25"
+  items: []
+  details: {}
+expected:
+  /incomes/0/gross: "2400.00"
+  /incomes/0/statutoryExpenses: "240.00"
+  /incomes/0/taxable: "2160.00"
+  /tax/due: "216.00"
+  /tax/advancePaid: "54.00"
+  /tax/result: "162.00"
+  /tax/discount/amount: "8.10"
+issueCodes: []

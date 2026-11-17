@@ -59,9 +59,9 @@ class GoldenCasesTest {
     }
 
     @org.junit.jupiter.api.Test
-    fun `there are at least eight cases and each is still an engineering case`() {
+    fun `there are at least thirty cases and each is still an engineering case`() {
         val all = cases()
-        (all.size >= 8) shouldBe true
+        (all.size >= 30) shouldBe true
         all.all { it.status == "engineering" } shouldBe true
         all.map { it.name }.toSet().size shouldBe all.size
     }
