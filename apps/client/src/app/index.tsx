@@ -1,6 +1,7 @@
 import { type Href, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { FinishReturnButton } from '../features/finish/components/FinishReturnButton';
 import { Card, LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../components/ui';
 import type { MessageKey } from '../i18n/messages';
 import { useAuth, useColors, useI18n } from '../providers';
@@ -12,12 +13,16 @@ export default function Index() {
   const colors = useColors();
   const router = useRouter();
   const [hasCase, setHasCase] = useState(false);
+  const [caseId, setCaseId] = useState<string | undefined>(undefined);
   const signedIn = state.status === 'signedIn';
   useEffect(() => {
     if (!signedIn) return;
     api
       .listCases()
-      .then((cases) => setHasCase(cases.length > 0))
+      .then((cases) => {
+        setHasCase(cases.length > 0);
+        setCaseId(cases[0]?.id);
+      })
       .catch(() => setHasCase(false));
   }, [signedIn, api]);
 
@@ -56,6 +61,7 @@ export default function Index() {
               label={t('home.documents')}
               onPress={() => router.push('/documents' as Href)}
             />
+            {hasCase && caseId ? <FinishReturnButton caseId={caseId} /> : null}
             <LinkButton
               testID="sign-out"
               label={t('home.signOut')}

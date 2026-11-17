@@ -20,6 +20,8 @@ const Schema = z.object({
   APP_URL: z.string().url().default('http://localhost:8082'),
   FILING_URL: z.string().url().default('http://localhost:8084'),
   DOCUMENT_URL: z.string().url().default('http://localhost:8085'),
+  /** submission-service: prepared returns and their PDF. */
+  SUBMISSION_URL: z.string().url().default('http://localhost:8089'),
   /** admin-service: the feature flag snapshot comes from here. */
   ADMIN_URL: z.string().url().default('http://localhost:8087'),
   /** Identity's admin API (users). Defaults to the identity address above. */

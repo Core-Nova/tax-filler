@@ -52,3 +52,23 @@ export async function forward(
 export function invalid(req: FastifyRequest, reply: FastifyReply) {
   return problem(req, reply, 400, 'validation_failed', 'Some fields are not valid');
 }
+
+/** A problem that also lists field errors or the warning codes still to acknowledge (never values). */
+export function problemWith(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  failure: { status: number; code: string; errors?: unknown; codes?: unknown },
+) {
+  return reply
+    .code(failure.status)
+    .type('application/problem+json')
+    .send({
+      type: `https://taxfiller.example/problems/${failure.code}`,
+      title: 'The request could not be completed',
+      status: failure.status,
+      code: failure.code,
+      requestId: req.id,
+      ...(failure.errors ? { errors: failure.errors } : {}),
+      ...(failure.codes ? { codes: failure.codes } : {}),
+    });
+}

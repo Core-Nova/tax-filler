@@ -1,0 +1,136 @@
+import type { ComponentProps } from 'react';
+import { ScrollView, View } from 'react-native';
+import { Field, LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
+import { useColors, useI18n } from '../../../providers';
+import { radius, space } from '../../../theme/tokens';
+import type { FieldErrors, FieldName, Form } from '../model/details';
+
+export interface DetailsViewProps {
+  form: Form;
+  /** Error codes by field; shown as text in the language of the app. */
+  errors: FieldErrors;
+  prefilled: boolean;
+  /** The "eye" button: hidden when there is no stored number or the server refused (403). */
+  reveal: 'hidden' | 'show' | 'hide';
+  saving: boolean;
+  /** A message above the form (a conflict, a failed save), already translated. */
+  banner?: string | undefined;
+  /** The field to put the cursor in. */
+  focus: FieldName | null;
+  onChange: (field: FieldName, value: string) => void;
+  onToggleReveal: () => void;
+  onSave: () => void;
+}
+
+/** One field of the details form with its label, error and the focus rule. */
+function DetailsField({
+  name,
+  label,
+  props,
+  hint,
+  extra,
+}: {
+  name: FieldName;
+  label: string;
+  props: DetailsViewProps;
+  hint?: string;
+  extra?: Partial<ComponentProps<typeof Field>>;
+}) {
+  const { errorText } = useI18n();
+  const code = props.errors[name];
+  return (
+    <Field
+      testID={`details-${name}`}
+      label={label}
+      value={props.form[name]}
+      onChangeText={(v) => props.onChange(name, v)}
+      autoFocus={props.focus === name}
+      autoCorrect={false}
+      {...(hint ? { hint } : {})}
+      {...(code ? { error: errorText(code) } : {})}
+      {...extra}
+    />
+  );
+}
+
+/** The "Your details" form: pre-filled values, a reveal button for the number, per-field errors. */
+export function DetailsView(props: DetailsViewProps) {
+  const colors = useColors();
+  const { t } = useI18n();
+  return (
+    <Screen
+      footer={
+        <PrimaryButton
+          testID="details-save"
+          label={t('details.save')}
+          loading={props.saving}
+          onPress={props.onSave}
+        />
+      }
+    >
+      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
+        <Text variant="question" accessibilityRole="header" testID="details-title">
+          {t('details.title')}
+        </Text>
+        {props.prefilled ? (
+          <View
+            style={{
+              backgroundColor: colors.brandTint,
+              padding: space.md,
+              borderRadius: radius.input,
+            }}
+          >
+            <Text variant="label" testID="details-prefilled">
+              {t('details.prefilled')}
+            </Text>
+          </View>
+        ) : null}
+        {props.banner ? (
+          <Text color={colors.error} accessibilityRole="alert" testID="details-banner">
+            {props.banner}
+          </Text>
+        ) : null}
+        <Text
+          variant="label"
+          color={colors.textSecondary}
+          accessibilityRole="header"
+          aria-level={2}
+        >
+          {t('details.name')}
+        </Text>
+        <DetailsField name="firstName" label={t('details.firstName')} props={props} />
+        <DetailsField name="middleName" label={t('details.middleName')} props={props} />
+        <DetailsField name="lastName" label={t('details.lastName')} props={props} />
+        <DetailsField name="egn" label={t('details.pid')} props={props} />
+        {props.reveal !== 'hidden' ? (
+          <LinkButton
+            testID="details-reveal"
+            align="flex-start"
+            label={props.reveal === 'show' ? t('details.reveal') : t('details.hide')}
+            onPress={props.onToggleReveal}
+          />
+        ) : null}
+        <DetailsField name="address" label={t('details.address')} props={props} />
+        <DetailsField
+          name="phone"
+          label={t('details.phone')}
+          props={props}
+          extra={{ keyboardType: 'phone-pad' }}
+        />
+        <DetailsField
+          name="email"
+          label={t('details.email')}
+          props={props}
+          extra={{ keyboardType: 'email-address', autoCapitalize: 'none' }}
+        />
+        <DetailsField
+          name="iban"
+          label={t('details.iban')}
+          hint={t('details.iban.hint')}
+          props={props}
+          extra={{ autoCapitalize: 'characters' }}
+        />
+      </ScrollView>
+    </Screen>
+  );
+}

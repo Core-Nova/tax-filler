@@ -8,6 +8,8 @@ export interface JsonCall {
   path: string;
   body?: unknown;
   timeoutMs?: number;
+  /** Extra request headers such as `if-match` or `idempotency-key`. */
+  headers?: Record<string, string>;
 }
 
 /** One JSON call to an internal service with the caller's bearer token; the body is parsed if it is JSON. */
@@ -15,6 +17,7 @@ export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
   const headers: Record<string, string> = {
     authorization: `Bearer ${call.token}`,
     accept: 'application/json',
+    ...call.headers,
   };
   if (call.body !== undefined) headers['content-type'] = 'application/json';
   const res = await fetch(new URL(call.path, call.baseUrl), {

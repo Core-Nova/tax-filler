@@ -1,0 +1,65 @@
+/** Shapes the finish routes read from filing-service and submission-service (contracts/openapi). */
+
+export interface Localized {
+  bg: string;
+  en: string;
+}
+
+export interface EditTarget {
+  screen: 'interview' | 'documents' | 'details';
+  key: string;
+}
+
+export interface CaseSummary {
+  id: string;
+  taxYear: number;
+  currency: string;
+  status: string;
+  version: number;
+}
+
+export interface MissingEntry {
+  kind: 'QUESTION' | 'DOCUMENT' | 'DETAIL';
+  key: string;
+  reason: Localized;
+  refs?: string[];
+}
+
+export interface Issue {
+  severity: 'ERROR' | 'WARNING';
+  code: string;
+  refs?: string[];
+  text: Localized;
+}
+
+/** The parts of tax-engine's Computation the review reads. Money is always a decimal string. */
+export interface Computation {
+  incomes?: { id: string; category: string; refs?: string[] }[];
+  reliefs?: { key: string }[];
+  tax: { result: string; discount: { eligible: boolean; amount: string } };
+  steps?: { id: string; label: Localized; value: string; refs?: string[] }[];
+  issues?: Issue[];
+  verify?: string[];
+}
+
+export interface Preparation {
+  id: string;
+  caseId: string;
+  caseVersion: number;
+  createdAt: string;
+}
+
+/** Why a finish operation did not succeed; the route turns it into a problem response. */
+export interface Failure {
+  ok: false;
+  status: number;
+  code: string;
+  /** Field errors (`details` save, `computation_has_errors`): field and code only, never values. */
+  errors?: { field: string; code: string }[];
+  /** Warning codes still to acknowledge. */
+  codes?: string[];
+}
+
+export type Outcome<T> = { ok: true; status: number; value: T } | Failure;
+
+export const ok = <T>(value: T, status = 200): Outcome<T> => ({ ok: true, status, value });

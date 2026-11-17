@@ -29,6 +29,7 @@ Environment variables, parsed with zod in `src/config.ts` (defaults are for loca
 | `CLIENT_ID`, `CLIENT_SECRET`                            | `taxfiller-bff`, dev secret         | OIDC client of the BFF                                                                          |
 | `PUBLIC_URL`, `APP_URL`                                 | `:8080`, `:8082`                    | Own public address, web app address                                                             |
 | `FILING_URL`, `DOCUMENT_URL`                            | `:8084`, `:8085`                    | Upstream services                                                                               |
+| `SUBMISSION_URL`                                        | `http://localhost:8089`             | submission-service: prepared returns and their PDF                                              |
 | `ADMIN_URL`                                             | `http://localhost:8087`             | admin-service, the feature flag snapshot                                                        |
 | `FLAGS_CLIENT_ID`, `FLAGS_CLIENT_SECRET`                | `taxfiller-bff-service`, dev secret | client_credentials client for the flag snapshot (scope `flags:read`, token cached until expiry) |
 | `FLAGS_SERVICE_TOKEN`                                   | none                                | Fixed `flags:read` token; when set it replaces the client-credentials fetch                     |

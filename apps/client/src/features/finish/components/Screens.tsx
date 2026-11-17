@@ -1,0 +1,189 @@
+import { type Href, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Platform } from 'react-native';
+import { useAuth, useI18n } from '../../../providers';
+import { fetchDetails, fetchMissing, fetchReview, nextAfter } from '../api/loaders';
+import { runPrepare } from '../api/prepare';
+import { useCaseData } from '../hooks/useCaseData';
+import { useDetailsForm } from '../hooks/useDetailsForm';
+import { fieldForKey } from '../model/details';
+import { toggleTicked } from '../model/review';
+import { hrefFor } from '../model/targets';
+import type { DetailsResponse, EditTarget } from '../model/types';
+import { DetailsView } from './DetailsView';
+import { FinishView } from './FinishView';
+import { ErrorView, LoadingView } from './LoadStates';
+import { PreparedView } from './PreparedView';
+import { ReviewView } from './ReviewView';
+
+function useGo() {
+  const router = useRouter();
+  const home = useCallback(() => router.replace('/'), [router]);
+  const open = useCallback((href: string) => router.push(href as Href), [router]);
+  return { router, home, open };
+}
+
+function DetailsForm({
+  resp,
+  caseId,
+  focus,
+  notice,
+  onConflict,
+}: {
+  resp: DetailsResponse;
+  caseId: string;
+  focus: string | undefined;
+  notice: string | undefined;
+  onConflict: () => void;
+}) {
+  const { api } = useAuth();
+  const { router } = useGo();
+  const onSaved = useCallback(async () => {
+    router.replace((await nextAfter(api, caseId)) as Href);
+  }, [api, caseId, router]);
+  const form = useDetailsForm(resp, caseId, () => void onSaved(), onConflict);
+  return (
+    <DetailsView
+      form={form.form}
+      errors={form.errors}
+      prefilled={form.loaded.prefilled}
+      reveal={form.reveal.state}
+      saving={form.saving}
+      banner={form.banner ?? notice}
+      focus={fieldForKey(focus)}
+      onChange={form.onChange}
+      onToggleReveal={() => void form.reveal.toggle()}
+      onSave={() => void form.onSave()}
+    />
+  );
+}
+
+/** "Your details": loads the stored and suggested values, then shows the form. */
+export function DetailsScreen({ focus }: { focus?: string | undefined }) {
+  const { t } = useI18n();
+  const { home } = useGo();
+  const { load, caseId, reload } = useCaseData(fetchDetails, false);
+  const [conflicts, setConflicts] = useState(0);
+  const onConflict = useCallback(() => {
+    setConflicts((n) => n + 1);
+    void reload(true);
+  }, [reload]);
+  if (load.status === 'error') {
+    return <ErrorView code={load.code} onRetry={() => void reload()} onHome={home} />;
+  }
+  if (load.status === 'loading' || !caseId) return <LoadingView />;
+  return (
+    <DetailsForm
+      // a new case version (after a conflict) starts the form again from what is stored
+      key={`${load.data.case.version}:${conflicts}`}
+      resp={load.data}
+      caseId={caseId}
+      focus={focus}
+      notice={conflicts > 0 ? t('error.case_changed') : undefined}
+      onConflict={onConflict}
+    />
+  );
+}
+
+/** "To finish": the missing things as cards; reloads when the person comes back from fixing one. */
+export function FinishScreen() {
+  const { home, open } = useGo();
+  const { load, reload } = useCaseData(fetchMissing, true);
+  const onOpen = useCallback((target: EditTarget) => open(hrefFor(target)), [open]);
+  if (load.status === 'loading') return <LoadingView />;
+  if (load.status === 'error') {
+    return <ErrorView code={load.code} onRetry={() => void reload()} onHome={home} />;
+  }
+  return (
+    <FinishView
+      items={load.data.missing}
+      onOpen={onOpen}
+      onReview={() => open('/review')}
+      onHome={home}
+    />
+  );
+}
+
+/** Review: reads the result and the cards, gates the prepare button on the ticks, goes on to prepared. */
+export function ReviewScreen() {
+  const { api } = useAuth();
+  const { errorText } = useI18n();
+  const { home, open } = useGo();
+  const { load, reload } = useCaseData(fetchReview, true);
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>(undefined);
+  const onToggle = useCallback((code: string) => setTicked((t) => toggleTicked(t, code)), []);
+  const onEdit = useCallback((target: EditTarget) => open(hrefFor(target)), [open]);
+
+  const onPrepare = useCallback(async () => {
+    if (load.status !== 'ready') return;
+    setBusy(true);
+    setError(undefined);
+    const outcome = await runPrepare(api, load.data, ticked);
+    setBusy(false);
+    if (outcome.ok) {
+      const { preparation, case: c } = outcome.result;
+      return open(`/prepared?case=${c.id}&preparation=${preparation.id}`);
+    }
+    setError(errorText(outcome.code));
+    // somebody changed the return meanwhile, or something is missing: show the latest
+    if (outcome.code === 'case_changed' || outcome.code === 'case_not_complete') void reload(true);
+  }, [api, errorText, load, open, reload, ticked]);
+
+  if (load.status === 'loading') return <LoadingView />;
+  if (load.status === 'error') {
+    return <ErrorView code={load.code} onRetry={() => void reload()} onHome={home} />;
+  }
+  const review = load.data;
+  return (
+    <ReviewView
+      review={review}
+      ticked={ticked}
+      busy={busy}
+      error={error}
+      onToggle={onToggle}
+      onEdit={onEdit}
+      onPrepare={() => void onPrepare()}
+      onFinish={() => open('/finish')}
+      onOpenPrepared={() =>
+        review.preparation &&
+        open(`/prepared?case=${review.case.id}&preparation=${review.preparation.id}`)
+      }
+      onHome={home}
+    />
+  );
+}
+
+/** The prepared return. The PDF opens in the browser (web); a phone shows a note instead. */
+export function PreparedScreen({
+  caseId,
+  preparationId,
+}: {
+  caseId: string | undefined;
+  preparationId: string | undefined;
+}) {
+  const { api } = useAuth();
+  const { home } = useGo();
+  const canOpenPdf = Platform.OS === 'web' && Boolean(caseId && preparationId);
+  const show = useCallback(
+    (inline: boolean) => {
+      if (!caseId || !preparationId) return;
+      const url = api.preparedPdfUrl(caseId, preparationId, inline);
+      // inline: a new tab with the viewer; attachment: the browser saves it without leaving the page
+      if (inline) window.open(url, '_blank', 'noopener');
+      else window.location.assign(url);
+    },
+    [api, caseId, preparationId],
+  );
+  // TODO(native): open the PDF with the system viewer once native sign-in sends tokens; the
+  // session cookie that authorizes the address does not exist on a phone.
+  return (
+    <PreparedView
+      canOpenPdf={canOpenPdf}
+      onView={() => show(true)}
+      onDownload={() => show(false)}
+      onHome={home}
+    />
+  );
+}

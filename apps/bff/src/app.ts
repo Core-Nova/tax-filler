@@ -7,6 +7,7 @@ import { type OidcClient, newPkce } from './oidc.js';
 import { type Session, type SessionStore, randomId } from './session.js';
 import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
 import { isAdminPath } from './routes/adminGate.js';
+import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
 import { registerFlagRoutes } from './routes/flags.js';
 import type { ClientFlagService } from './services/flags.js';
 import type { DocumentClient, FilingClient, UpstreamResponse } from './upstream.js';
@@ -35,6 +36,10 @@ export interface Deps {
   flags?: ClientFlagService;
   /** The admin panel's sign-in and proxies; when absent `/api/admin` does not exist. */
   admin?: AdminDeps;
+  /** Details, to finish, review, prepare and the prepared PDF; when absent those routes do not exist. */
+  finish?: FinishDeps;
+  /** Where the logger writes (tests capture it); standard output when absent. */
+  logStream?: NodeJS.WritableStream;
   now?: () => number;
   /** Limit for the filing-service lookup when listing documents (default 2000 ms). */
   proposalTimeoutMs?: number;
@@ -87,6 +92,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
         paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
         remove: true,
       },
+      ...(deps.logStream ? { stream: deps.logStream } : {}),
     },
     genReqId: (req) => {
       const incoming = req.headers['x-request-id'];
@@ -207,6 +213,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   app.get('/api/v1/health', async () => ({ status: 'UP' }));
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
+  if (deps.finish) registerFinishRoutes(app, deps.finish);
 
   // ---- sign-in -----------------------------------------------------------------------------
 

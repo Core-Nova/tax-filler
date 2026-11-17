@@ -3,17 +3,23 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
+import { HttpFinishFilingClient } from './clients/finishFiling.js';
+import { HttpSubmissionClient } from './clients/submission.js';
 import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
 import { HttpOidcClient, adminOidcSettings } from './oidc.js';
 import { AdminProxyService } from './services/adminProxy.js';
 import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
+import { FinishService } from './services/finish.js';
+import { PrepareService } from './services/prepare.js';
 import { RedisSessionStore } from './session.js';
 import { HttpDocumentClient, HttpFilingClient } from './upstream.js';
 
 const config = loadConfig();
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2, enableReadyCheck: true });
 const flags = await buildClientFlagService(config, (message) => console.warn(message));
+const finishFiling = new HttpFinishFilingClient(config.FILING_URL);
+const submission = new HttpSubmissionClient(config.SUBMISSION_URL);
 const app = await buildApp({
   config,
   store: new RedisSessionStore(redis),
@@ -21,6 +27,10 @@ const app = await buildApp({
   filing: new HttpFilingClient(config.FILING_URL),
   documents: new HttpDocumentClient(config.DOCUMENT_URL),
   flags,
+  finish: {
+    finish: new FinishService(finishFiling, submission),
+    prepare: new PrepareService(finishFiling, submission),
+  },
   admin: {
     sessions: new AdminSessionService(
       new HttpOidcClient(config, adminOidcSettings(config)),

@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Synthetic Bulgarian identifiers with valid checksums for tests. Never real people.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

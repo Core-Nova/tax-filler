@@ -1,7 +1,8 @@
-import { type Href, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type Href, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { ApiError, TAX_YEAR } from '../../api/client';
+import { nextAfter } from '../../features/finish/api/loaders';
 import { DocumentTile } from '../../components/DocumentTile';
 import { LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../../components/ui';
 import { CaptureSheet } from '../../documents/CaptureSheet';
@@ -41,6 +42,10 @@ export default function DocumentsScreen() {
   const { t, lang, errorText } = useI18n();
   const colors = useColors();
   const router = useRouter();
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // where the tile named by `?focus=` sits, so the page can scroll to it once
+  const spots = useRef({ group: {} as Record<string, number>, tile: 0, groupKey: '', done: false });
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [data, setData] = useState<DocumentsResponse | null>(null);
@@ -86,6 +91,20 @@ export default function DocumentsScreen() {
     const timer = setInterval(() => void refresh(true), POLL_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [polling, refresh]);
+
+  useEffect(() => {
+    if (!focus || load.status !== 'ready' || spots.current.done) return;
+    const timer = setTimeout(() => {
+      const { group, tile, groupKey } = spots.current;
+      if (!groupKey) return;
+      spots.current.done = true;
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, (group[groupKey] ?? 0) + tile - space.lg),
+        animated: false,
+      });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [focus, load.status]);
 
   async function onFile(file: PickedFile, docType: string | undefined) {
     const id = caseId.current;
@@ -201,10 +220,26 @@ export default function DocumentsScreen() {
   return (
     <Screen
       footer={
-        <LinkButton testID="home" label={t('interview.home')} onPress={() => router.replace('/')} />
+        <>
+          <PrimaryButton
+            testID="documents-continue"
+            label={t('common.continue')}
+            onPress={() =>
+              void nextAfter(api, caseId.current ?? '').then((to) => router.push(to as Href))
+            }
+          />
+          <LinkButton
+            testID="home"
+            label={t('interview.home')}
+            onPress={() => router.replace('/')}
+          />
+        </>
       }
     >
-      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}
+      >
         <Text variant="question" accessibilityRole="header" testID="documents-title">
           {t('documents.title')}
         </Text>
@@ -222,7 +257,14 @@ export default function DocumentsScreen() {
         {groups
           .filter((g) => g.tiles.length > 0)
           .map((g) => (
-            <View key={g.key} style={{ gap: space.md }} testID={`group-${g.key}`}>
+            <View
+              key={g.key}
+              style={{ gap: space.md }}
+              testID={`group-${g.key}`}
+              onLayout={(e) => {
+                spots.current.group[g.key] = e.nativeEvent.layout.y;
+              }}
+            >
               <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
                 {t(g.title)}
               </Text>
@@ -233,16 +275,29 @@ export default function DocumentsScreen() {
                 // a slow tile is also the "Try again" button
                 const words =
                   tile.state === 'slow' ? `${stateWord}. ${t('common.tryAgain')}` : stateWord;
+                const hit = focus !== undefined && (tile.docType === focus || tile.key === focus);
                 return (
-                  <DocumentTile
+                  <View
                     key={tile.key}
-                    testID={`tile-${tile.key}`}
-                    title={title}
-                    state={tile.state}
-                    stateLabel={words}
-                    actionable={tileAction(tile.state) !== 'none'}
-                    onPress={() => press(tile, base)}
-                  />
+                    onLayout={
+                      hit
+                        ? (e) => {
+                            spots.current.tile = e.nativeEvent.layout.y;
+                            spots.current.groupKey = g.key;
+                          }
+                        : undefined
+                    }
+                  >
+                    <DocumentTile
+                      testID={`tile-${tile.key}`}
+                      title={title}
+                      state={tile.state}
+                      stateLabel={words}
+                      actionable={tileAction(tile.state) !== 'none'}
+                      highlighted={hit}
+                      onPress={() => press(tile, base)}
+                    />
+                  </View>
                 );
               })}
             </View>

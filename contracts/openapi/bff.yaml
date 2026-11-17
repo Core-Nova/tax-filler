@@ -55,7 +55,9 @@ info:
     **CORS.** Only the configured web app origin may call `/api/v1` with credentials; `/api/admin` allows
     only the admin app origin. Behind the gateway both share one origin and this does not apply.
 
-    **Not built yet** (listed in `apps/bff/SKILL.md`, absent here): review and computed return, checkout,
+    **Designed, being built (phase M):** the `finish` routes (details, missing, review, prepare, prepared PDF).
+
+    **Not built yet** (listed in `apps/bff/SKILL.md`, absent here): checkout,
     approve, filing guide, receipts, accountant and network routes, anonymous estimate.
 servers:
   - url: http://localhost:8080
@@ -69,6 +71,8 @@ tags:
     description: Cases and the interview
   - name: documents
     description: Documents page, uploads, proposals
+  - name: finish
+    description: Your details, to finish, review, prepare and the prepared PDF (phase M)
   - name: admin-session
     description: Admin sign-in and session
   - name: admin-flags
@@ -639,6 +643,208 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/details:
+    get:
+      tags: [finish]
+      operationId: getDetails
+      summary: Your details (M07)
+      description: |
+        filing-service `GET /cases/{id}/details`, relayed unchanged (`DetailsResponse` in `filing.yaml`): `stored`
+        with the personal number masked, and `suggested` values from confirmed documents while nothing is
+        stored. `?reveal=egn` is passed on (owner in person only; a delegate gets 403 `reveal_owner_only`).
+        `Cache-Control: no-store`. The BFF never logs the body.
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - name: reveal
+          in: query
+          required: false
+          schema: { type: string, enum: [egn] }
+      responses:
+        '200':
+          description: The details (shape `DetailsResponse` in filing.yaml)
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [finish]
+      operationId: putDetails
+      summary: Save your details (M07)
+      description: |
+        filing-service `PUT /cases/{id}/details` with `If-Match`. A 400 `validation_failed` is relayed with its
+        `errors[{field, code}]` so the screen can mark each field; values are never echoed. A save bumps the case
+        version (the returned `case.version` is the one to send next).
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: "`PutDetailsRequest` in filing.yaml" }
+      responses:
+        '200':
+          description: The saved details and the case
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/CaseChanged' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/missing:
+    get:
+      tags: [finish]
+      operationId: getMissing
+      summary: What is still needed (the "to finish" screen, M08)
+      description: |
+        filing-service `GET /cases/{id}/missing`, with a `target` added to each entry so the client opens the exact
+        place without knowing the rules: QUESTION → `{screen: "interview", key}` (route `/interview/<key>`),
+        DOCUMENT → `{screen: "documents", key}` (the tile of that document type), DETAIL → `{screen: "details",
+        key}` (the field). An empty `missing` means the review can open. filing's 503 `engine_unavailable` becomes
+        503 with the same code (the screen offers "try again").
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: Missing entries in the engine's order, then filing's own
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MissingPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/review:
+    get:
+      tags: [finish]
+      operationId: getReview
+      summary: The review screen (M09)
+      description: |
+        Composed by the BFF from filing-service (`GET /cases/{id}`, `/computation`, `/missing`) and
+        submission-service (`GET /preparations?caseId=`, newest first). The BFF **calculates nothing**: every
+        amount is the engine's decimal string, passed through. It only groups:
+        - `result`: from `tax.result` (< 0 refund, > 0 to pay, 0 nothing), its absolute value as `amount`, and
+          `tax.discount`.
+        - `cards`: one per income category present, one for reliefs, one for tax; each line carries the
+          engine's label, value and an `edit` target (the question or document behind its first ref:
+          `answer:<key>` → interview, `item:<id>` → documents; none → no Edit link).
+        - `warnings`: the engine's `issues` with severity WARNING (each must be acknowledged before preparing,
+          `ackRequired: true`) and ERROR (block preparing; `blocking: true`).
+        - `verify`: not empty → the client shows the not-legal-advice line.
+        - `canPrepare`: no missing entries, no ERROR issues, status `in_progress`, `ready_for_review` or
+          `prepared`.
+        - `preparation`: the newest preparation for **this** case version, else null (an older version's
+          preparation is listed in `previousPreparations` only).
+        Viewing the review does not change the case status. As built: an `item:<id>` ref is turned into its
+        document type with one best-effort `GET /cases/{id}/documents` (2 s; on failure the key is the item id);
+        reads that disagree on the case version give 409 `case_changed`; submission-service down → the review
+        still opens with `preparation: null`.
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: The review
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/prepare:
+    post:
+      tags: [finish]
+      operationId: prepareReturn
+      summary: Prepare the return from the reviewed version (M06)
+      description: |
+        Orchestrated by the BFF; each service authorizes for itself on the user's token.
+        1. Re-reads the computation of the current version; `If-Match` must equal it (else 409 `case_changed`).
+        2. Every WARNING issue code must be in `acknowledged` (else 409 `warnings_not_acknowledged` with the
+           missing codes in `codes`); ERROR issues → 422 `computation_has_errors`.
+        3. filing `POST /cases/{id}/transitions {to: ready_for_review}` with `If-Match` when the status is
+           `in_progress` (filing refuses with 409 `case_not_complete` while anything is missing).
+        4. submission `POST /preparations {caseId, caseVersion}` with an `Idempotency-Key` derived from case id
+           and version (a repeat returns the same preparation).
+        5. filing transition `to: prepared` when not already prepared.
+        A transition does not change the case version, so the preparation's `caseVersion` is the reviewed one.
+        Order of checks as built: missing or malformed `If-Match` → 400 `validation_failed`; ERROR issues (422)
+        before unacknowledged warnings (409).
+        If step 4 fails after step 3, the case stays `ready_for_review` (harmless; any edit drops it back to
+        `in_progress`) and the error is relayed.
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [acknowledged]
+              properties:
+                acknowledged:
+                  type: array
+                  description: Codes of the WARNING issues the user has read and accepted on the review screen
+                  items: { type: string, maxLength: 80 }
+                  maxItems: 50
+      responses:
+        '201':
+          description: Prepared (or the existing preparation of this version, 200)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrepareResult' }
+        '200':
+          description: This version was already prepared; returned unchanged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrepareResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`case_changed`, `case_not_complete`, `warnings_not_acknowledged`, `illegal_transition`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/preparations/{preparationId}/form.pdf:
+    get:
+      tags: [finish]
+      operationId: downloadPreparedPdf
+      summary: The prepared form 2001 as PDF (M10)
+      description: |
+        Streamed from submission-service `GET /preparations/{id}/form.pdf`; the BFF first checks that the
+        preparation belongs to this case (else 404). `Cache-Control: private, no-store`,
+        `Content-Disposition: attachment; filename="form-2001-<year>.pdf"` (`?inline=1` → `inline`, for the
+        in-app viewer). The body is never logged or buffered to disk.
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - name: preparationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: inline
+          in: query
+          required: false
+          schema: { type: string, enum: ['1'] }
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/admin/auth/login:
     get:
       tags: [admin-session]
@@ -1134,9 +1340,23 @@ components:
             internal_error. Relayed from services unchanged: the codes of filing.yaml, document.yaml,
             identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
             admin_role_required, analyst_role_required, missing_from, missing_to, invalid_date,
-            invalid_range, range_too_long, invalid_tax_year, ...).
+            invalid_range, range_too_long, invalid_tax_year, ...). Finish routes (phase M): warnings_not_acknowledged
+            (BFF), and relayed case_not_complete, computation_has_errors, engine_unavailable, illegal_transition,
+            case_not_editable, render_failed, preparation_not_found, idempotency_key_reused.
         detail: { type: string }
         requestId: { type: string }
+        errors:
+          type: array
+          description: "`validation_failed` (field problems, values never echoed) and `computation_has_errors` (issue codes)"
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              code: { type: string }
+        codes:
+          type: array
+          description: "`warnings_not_acknowledged`: the WARNING codes still to acknowledge"
+          items: { type: string }
     ClientFlags:
       type: object
       required: [flags, revision]
@@ -1193,6 +1413,117 @@ components:
         currency: { type: string, enum: [BGN, EUR] }
         status: { type: string, enum: [in_progress, ready_for_review, prepared, abandoned] }
         version: { type: integer }
+    Localized:
+      type: object
+      required: [bg, en]
+      properties:
+        bg: { type: string }
+        en: { type: string }
+    EditTarget:
+      type: object
+      required: [screen, key]
+      properties:
+        screen: { type: string, enum: [interview, documents, details] }
+        key: { type: string, description: "Question key, document type or details field" }
+    MissingPage:
+      type: object
+      required: [case, missing]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        missing:
+          type: array
+          items:
+            type: object
+            required: [kind, key, reason, target]
+            properties:
+              kind: { type: string, enum: [QUESTION, DOCUMENT, DETAIL] }
+              key: { type: string }
+              reason: { $ref: '#/components/schemas/Localized' }
+              target: { $ref: '#/components/schemas/EditTarget' }
+    Money:
+      type: string
+      pattern: '^-?\d+\.\d{2}$'
+      description: Decimal string with two places, in the case currency
+    ReviewLine:
+      type: object
+      required: [code, label, value]
+      properties:
+        code: { type: string, description: Form row code or step id from the engine }
+        label: { $ref: '#/components/schemas/Localized' }
+        value: { $ref: '#/components/schemas/Money' }
+        edit:
+          oneOf:
+            - { $ref: '#/components/schemas/EditTarget' }
+            - { type: 'null' }
+    Preparation:
+      type: object
+      required: [id, caseId, caseVersion, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        caseVersion: { type: integer }
+        createdAt: { type: string, format: date-time }
+    Review:
+      type: object
+      required: [case, result, cards, warnings, verify, missingCount, canPrepare, preparation, previousPreparations]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        result:
+          type: object
+          required: [kind, amount, discount]
+          properties:
+            kind: { type: string, enum: [refund, pay, zero] }
+            amount: { $ref: '#/components/schemas/Money' }
+            discount:
+              type: object
+              required: [eligible, amount]
+              properties:
+                eligible: { type: boolean }
+                amount: { $ref: '#/components/schemas/Money' }
+        cards:
+          type: array
+          items:
+            type: object
+            required: [id, title, lines]
+            properties:
+              id: { type: string, description: "`income.EMPLOYMENT`, … , `reliefs`, `tax`" }
+              title: { $ref: '#/components/schemas/Localized' }
+              lines:
+                type: array
+                items: { $ref: '#/components/schemas/ReviewLine' }
+        warnings:
+          type: array
+          items:
+            type: object
+            required: [code, severity, text, ackRequired, blocking]
+            properties:
+              code: { type: string }
+              severity: { type: string, enum: [WARNING, ERROR] }
+              text: { $ref: '#/components/schemas/Localized' }
+              ackRequired: { type: boolean }
+              blocking: { type: boolean }
+              edit:
+                oneOf:
+                  - { $ref: '#/components/schemas/EditTarget' }
+                  - { type: 'null' }
+        verify:
+          type: array
+          items: { type: string }
+        missingCount: { type: integer, minimum: 0 }
+        canPrepare: { type: boolean }
+        preparation:
+          oneOf:
+            - { $ref: '#/components/schemas/Preparation' }
+            - { type: 'null' }
+        previousPreparations:
+          type: array
+          items: { $ref: '#/components/schemas/Preparation' }
+    PrepareResult:
+      type: object
+      required: [case, preparation]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        preparation: { $ref: '#/components/schemas/Preparation' }
     InterviewResponse:
       type: object
       required: [case, step, answers]

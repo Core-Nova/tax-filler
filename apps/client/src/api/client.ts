@@ -4,6 +4,14 @@
  * `/me` returned.
  */
 import type { DocumentsResponse, DocItem, Proposal, UploadTicket } from '../documents/types';
+import type {
+  DetailsResponse,
+  FieldError,
+  MissingPage,
+  PrepareResult,
+  PutDetailsBody,
+  Review,
+} from '../features/finish/model/types';
 import type { AnswerValue, CaseInfo, InterviewResponse } from '../interview/types';
 
 /** The tax year the app works on for now; the case is created for it on first use. */
@@ -22,6 +30,10 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     readonly requestId?: string,
+    /** Per-field errors of a save (field and code only). */
+    readonly errors: FieldError[] = [],
+    /** Warning codes still to acknowledge (`warnings_not_acknowledged`). */
+    readonly codes: string[] = [],
   ) {
     super(`${status} ${code}`);
   }
@@ -182,6 +194,46 @@ export class Api {
     );
   }
 
+  /** The saved details; `reveal` asks for the whole personal number (owner only). */
+  details(caseId: string, reveal = false): Promise<DetailsResponse> {
+    return this.request('GET', `${this.caseBase(caseId)}/details${reveal ? '?reveal=egn' : ''}`);
+  }
+
+  putDetails(caseId: string, body: PutDetailsBody, version: number): Promise<DetailsResponse> {
+    return this.request('PUT', `${this.caseBase(caseId)}/details`, body, {
+      ifMatch: `"${version}"`,
+    });
+  }
+
+  /** What is still needed, each with the place to open. */
+  missing(caseId: string): Promise<MissingPage> {
+    return this.request('GET', `${this.caseBase(caseId)}/missing`);
+  }
+
+  review(caseId: string): Promise<Review> {
+    return this.request('GET', `${this.caseBase(caseId)}/review`);
+  }
+
+  /** Prepares the reviewed version; `acknowledged` are the codes of the warnings the person ticked. */
+  prepare(caseId: string, version: number, acknowledged: string[]): Promise<PrepareResult> {
+    return this.request(
+      'POST',
+      `${this.caseBase(caseId)}/prepare`,
+      { acknowledged },
+      { ifMatch: `"${version}"` },
+    );
+  }
+
+  /** Address of the prepared PDF; the browser sends the session cookie. `inline` shows it instead of saving it. */
+  preparedPdfUrl(caseId: string, preparationId: string, inline: boolean): string {
+    const path = `${this.caseBase(caseId)}/preparations/${encodeURIComponent(preparationId)}/form.pdf`;
+    return `${this.options.baseUrl}${path}${inline ? '?inline=1' : ''}`;
+  }
+
+  private caseBase(caseId: string): string {
+    return `/api/v1/cases/${encodeURIComponent(caseId)}`;
+  }
+
   /** Address of a page image. The browser sends the session cookie with the image request. */
   pageImageUrl(caseId: string, documentId: string, page: number): string {
     return `${this.options.baseUrl}${this.docBase(caseId)}/${encodeURIComponent(documentId)}/pages/${page}.png`;
@@ -221,13 +273,22 @@ export class Api {
     }
     let code = 'generic';
     let requestId: string | undefined;
+    let errors: FieldError[] = [];
+    let codes: string[] = [];
     try {
-      const problem = (await res.json()) as { code?: string; requestId?: string };
+      const problem = (await res.json()) as {
+        code?: string;
+        requestId?: string;
+        errors?: FieldError[];
+        codes?: string[];
+      };
       code = problem.code ?? code;
       requestId = problem.requestId;
+      errors = Array.isArray(problem.errors) ? problem.errors : [];
+      codes = Array.isArray(problem.codes) ? problem.codes : [];
     } catch {
       // not a problem body; keep the generic code
     }
-    throw new ApiError(res.status, code, requestId);
+    throw new ApiError(res.status, code, requestId, errors, codes);
   }
 }

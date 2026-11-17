@@ -178,6 +178,17 @@ Phone screens (design ids from "UI 4 · Mobile") and their routes:
 | M14 | Review                                                 | summary      | `review`                                                                                                                                                        |
 | M15 | Return prepared                                        | static       | `prepared`                                                                                                                                                      |
 
+Built (the finish phase), routes are flat under `src/app/`: `details` (M12, `?focus=<field>`), `finish` (M13),
+`review` (M14) and `prepared` (M15, `?case=&preparation=`). Code is in `src/features/finish/`
+(`model/` pure rules and types, `api/`, `hooks/`, `components/` views and screens). Fix-it cards open
+`/interview/<key>`, `/documents?focus=<docType>` (that tile is outlined and scrolled to) or
+`/details?focus=<field>`; home and documents go on to `finish` while something is missing, else `review`.
+Details: masked personal number echoed back to keep it, an eye button (`?reveal=egn`, hidden on 403), the
+`details` map (children, reliefs) echoed unchanged, shape checks for the number and the Bulgarian IBAN,
+server errors per field, `If-Match` with the case version (409 reloads and says so). Review: the prepare button
+needs `canPrepare` and every `ackRequired` warning ticked; amounts are only regrouped, never parsed. The PDF
+buttons work on the web; on a phone a note shows until native sign-in sends tokens (TODO in `Screens.tsx`).
+
 M1 to M4 are one route: the question renderer picks the component from the
 question `type`. Filing is out of scope, so there are no `pay` or `file` routes
 yet, whatever the Structure block above lists.

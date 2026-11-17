@@ -170,7 +170,7 @@ export function toAnswerValue(question: Question, raw: RawInput): Converted {
  * Writes a plain decimal string in the user's format: thousands grouped with a normal space
  * (bg) or a comma (en), decimal mark a comma (bg) or a dot (en). Decimals are kept as stored.
  */
-function formatDecimal(text: string, lang: 'bg' | 'en'): string {
+export function formatDecimal(text: string, lang: 'bg' | 'en'): string {
   const m = /^(-?)(\d+)(?:\.(\d*))?$/.exec(text.trim());
   if (!m) return text;
   const [, sign, intPart, frac] = m;

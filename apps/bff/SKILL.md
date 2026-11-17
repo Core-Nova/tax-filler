@@ -61,12 +61,29 @@ GET  /api/v1/cases/{id}/documents/{docId}/pages/{n}.png   → page image, n is z
 GET  /api/v1/cases/{id}/proposals/{docId}    → extracted fields to check
 POST /api/v1/cases/{id}/proposals/{docId}/confirm
 POST /api/v1/cases/{id}/documents/{docId}/manual          → fields typed by hand
+GET  /api/v1/cases/{id}/details              → filing details relayed; ?reveal=egn (owner only), no-store
+PUT  /api/v1/cases/{id}/details              → save (If-Match); 400 relays errors[{field, code}], never values
+GET  /api/v1/cases/{id}/missing              → what is still needed, each with a target {screen, key}
+GET  /api/v1/cases/{id}/review               → result, cards, warnings (ack), verify, canPrepare, preparation
+POST /api/v1/cases/{id}/prepare              → {acknowledged[]} + If-Match: transitions and submission, in order
+GET  /api/v1/cases/{id}/preparations/{preparationId}/form.pdf   → streamed PDF; ?inline=1
 ```
+
+The finish routes live in `routes/finish.ts` (controller), `services/finish.ts` and `services/prepare.ts`
+(orchestration), `services/reviewBuilder.ts` and `services/editTargets.ts` (grouping, no arithmetic),
+`clients/finishFiling.ts` and `clients/submission.ts` (upstream, behind interfaces). They need
+`SUBMISSION_URL` (default `http://localhost:8089`). Rules: the review calls filing `/cases/{id}`,
+`/computation`, `/missing` and submission `GET /preparations?caseId=` (when submission is down the review
+still opens, with no preparation); the three filing reads must agree on one version, else 409
+`case_changed`. Prepare checks ERROR issues first (422 `computation_has_errors`), then the WARNING codes
+(409 `warnings_not_acknowledged` with `codes`), and skips a transition the case already went through; the
+idempotency key is `prepare-<caseId>-<version>`. The PDF route checks the preparation's `caseId` first
+(404 `preparation_not_found`). No body, PDF byte or personal value is logged.
 
 Planned (phase M/N), not built, so the BFF does not serve them yet:
 
 ```
-GET  /api/v1/home · GET /api/v1/cases/{id}/review · POST /api/v1/cases/{id}/checkout
+GET  /api/v1/home · POST /api/v1/cases/{id}/checkout
 POST /api/v1/cases/{id}/approve · GET /api/v1/cases/{id}/filing-guide · POST /api/v1/cases/{id}/filing-receipt
 GET  /api/v1/accountant/clients · POST /api/v1/accountant/clients/{clientId}/enter
 POST /api/v1/network/invitations · POST /api/v1/network/grants · DELETE /api/v1/network/grants/{id}

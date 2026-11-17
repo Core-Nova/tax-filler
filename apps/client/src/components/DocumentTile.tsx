@@ -26,6 +26,7 @@ export function DocumentTile({
   state,
   stateLabel,
   actionable,
+  highlighted,
   onPress,
   testID,
 }: {
@@ -35,6 +36,8 @@ export function DocumentTile({
   /** The state in words, including a percentage while uploading. */
   stateLabel: string;
   actionable: boolean;
+  /** The tile a fix-it card sent the person to. */
+  highlighted?: boolean | undefined;
   onPress: () => void;
   testID?: string;
 }) {
@@ -68,8 +71,8 @@ export function DocumentTile({
         paddingHorizontal: space.lg,
         paddingVertical: space.md,
         backgroundColor: pressed ? colors.brandTint : colors.surface,
-        borderWidth: 1.5,
-        borderColor: colors.border,
+        borderWidth: highlighted ? 2 : 1.5,
+        borderColor: highlighted ? colors.brand : colors.border,
       })}
     >
       <Text variant="answer" color={tone} accessibilityRole="text">

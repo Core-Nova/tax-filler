@@ -1,0 +1,65 @@
+import type { UpstreamResponse } from '../upstream.js';
+import { callJson } from './http.js';
+
+/** The filing-service calls the finish routes use (details, computation, missing, transitions). */
+export interface FinishFilingClient {
+  getCase(token: string, caseId: string): Promise<UpstreamResponse>;
+  details(token: string, caseId: string, reveal: boolean): Promise<UpstreamResponse>;
+  putDetails(
+    token: string,
+    caseId: string,
+    body: unknown,
+    ifMatch: string | undefined,
+  ): Promise<UpstreamResponse>;
+  computation(token: string, caseId: string): Promise<UpstreamResponse>;
+  missing(token: string, caseId: string): Promise<UpstreamResponse>;
+  caseDocuments(token: string, caseId: string): Promise<UpstreamResponse>;
+  /** A status change; it does not change the case version. */
+  transition(token: string, caseId: string, to: string, ifMatch: string): Promise<UpstreamResponse>;
+}
+
+export class HttpFinishFilingClient implements FinishFilingClient {
+  constructor(
+    private baseUrl: string,
+    private timeoutMs = 4000,
+  ) {}
+
+  getCase(token: string, caseId: string) {
+    return this.call(token, 'GET', path(caseId, ''));
+  }
+  details(token: string, caseId: string, reveal: boolean) {
+    return this.call(token, 'GET', path(caseId, `/details${reveal ? '?reveal=egn' : ''}`));
+  }
+  putDetails(token: string, caseId: string, body: unknown, ifMatch: string | undefined) {
+    return this.call(token, 'PUT', path(caseId, '/details'), body, ifMatch);
+  }
+  computation(token: string, caseId: string) {
+    return this.call(token, 'GET', path(caseId, '/computation'));
+  }
+  missing(token: string, caseId: string) {
+    return this.call(token, 'GET', path(caseId, '/missing'));
+  }
+  caseDocuments(token: string, caseId: string) {
+    return this.call(token, 'GET', path(caseId, '/documents'));
+  }
+  transition(token: string, caseId: string, to: string, ifMatch: string) {
+    return this.call(token, 'POST', path(caseId, '/transitions'), { to }, ifMatch);
+  }
+
+  private call(token: string, method: string, path: string, body?: unknown, ifMatch?: string) {
+    return callJson({
+      baseUrl: this.baseUrl,
+      token,
+      method,
+      path,
+      body,
+      timeoutMs: this.timeoutMs,
+      ...(ifMatch ? { headers: { 'if-match': ifMatch } } : {}),
+    });
+  }
+}
+
+/** `/cases/<id><suffix>` with the id encoded. */
+function path(caseId: string, suffix: string): string {
+  return `/cases/${encodeURIComponent(caseId)}${suffix}`;
+}

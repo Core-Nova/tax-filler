@@ -3,6 +3,8 @@
  * Keys follow the design document, tab "UI 6 · Copy". Question text is not here: it comes
  * from the server with each question.
  */
+import { finishMessages } from './finishMessages';
+
 export const messages = {
   bg: {
     'app.name': 'Данък',
@@ -154,6 +156,7 @@ export const messages = {
     'error.upload_missing': 'Файлът още не е качен. Опитай отново.',
     'error.document_not_found': 'Не намерихме документа.',
     'lang.switch': 'English',
+    ...finishMessages.bg,
   },
   en: {
     'app.name': 'Danak',
@@ -305,6 +308,7 @@ export const messages = {
     'error.upload_missing': 'The file is not uploaded yet. Try again.',
     'error.document_not_found': 'We could not find the document.',
     'lang.switch': 'Български',
+    ...finishMessages.en,
   },
 } as const;
 
