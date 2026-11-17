@@ -48,3 +48,20 @@ The baseline was made on Windows with JDK 21; if a Linux CI run differs by anti-
 
 detekt baseline `detekt-baseline.xml` (empty); ArchUnit freeze store in `src/test/resources/archunit_store` (no
 recorded violations).
+
+## Deployment
+
+Kubernetes: `deploy/k8s/base/apps/submission-service` (Deployment, Service `submission-service` on port 8089, namespace
+`taxfiller`, sync wave 1 with filing-service). The ConfigMap `submission-service-config` holds the issuer, the JWKS URI,
+`SUBMISSION_DB_URL` (database `submission` in the data namespace), `SUBMISSION_DB_USER` (`submission_svc`) and `FILING_URL`
+(`filing-service`, port 8084). `SUBMISSION_DB_PASSWORD` comes from the `data-credentials` Secret key `SERVICE_DB_PASSWORD`,
+the same password every service role uses; no new key is needed in `secrets.env`.
+
+The pod runs non-root (10001) with a read-only root filesystem, all capabilities dropped, no service account token, and an
+`emptyDir` for `/tmp`. Network policies: the BFF may call it on 8089 (`allow-bff-to-submission`), it may call filing-service
+on 8084 (`allow-submission-to-filing`), identity-service admits it for JWKS (8081), and PostgreSQL admits the whole `taxfiller`
+namespace. The BFF reads `SUBMISSION_URL` from `bff-config`.
+
+Compose (`docker-compose.yml`) holds only infrastructure, so the service has no entry there; run it with `bootRun` or from the
+image. Overlays are generated: change the table in `scripts/k8s-gen-overlays.mjs`, then `pnpm k8s:gen` and `pnpm k8s:render`.
+Image: `scripts/docker-build-all.sh submission-service`.

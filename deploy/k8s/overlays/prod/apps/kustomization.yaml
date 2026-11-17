@@ -16,6 +16,7 @@ replicas:
   - { name: identity-service, count: 2 }
   - { name: tax-engine, count: 2 }
   - { name: filing-service, count: 2 }
+  - { name: submission-service, count: 2 }
   - { name: bff, count: 2 }
   - { name: client, count: 2 }
   - { name: admin-web, count: 2 }
@@ -55,6 +56,11 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/SUBMISSION_URL",
+          "value": "http://submission-service.taxfiller-prod.svc:8089"
+        },
+        {
+          "op": "replace",
           "path": "/data/ADMIN_APP_ORIGIN",
           "value": "https://admin.prod.taxfiller.localhost"
         }
@@ -90,6 +96,30 @@ patches:
           "op": "replace",
           "path": "/data/TAX_ENGINE_URL",
           "value": "http://tax-engine.taxfiller-prod.svc:8083"
+        }
+      ]
+  - target: { kind: ConfigMap, name: submission-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://prod.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/SUBMISSION_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-prod-data.svc:5432/submission"
+        },
+        {
+          "op": "replace",
+          "path": "/data/FILING_URL",
+          "value": "http://filing-service.taxfiller-prod.svc:8084"
         }
       ]
   - target: { kind: ConfigMap, name: identity-service-config }
@@ -190,6 +220,9 @@ patches:
   - target: { kind: Deployment, name: filing-service }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"filing-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: submission-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"submission-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
   - target: { kind: Deployment, name: bff }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"bff","annotations":{"argocd.argoproj.io/sync-wave":"2"}}}

@@ -15,7 +15,7 @@ c() { curl -sS -m 15 --cacert "$CA" --resolve taxfiller.localhost:443:127.0.0.1 
 echo "== pods"
 kubectl -n taxfiller get pods
 NOT_READY="$(kubectl -n taxfiller get pods --no-headers | awk '{split($2,a,"/"); if (a[1]!=a[2] || $3!="Running") print $1}')"
-for a in identity-service tax-engine filing-service bff client kong; do
+for a in identity-service tax-engine filing-service submission-service bff client kong; do
   kubectl -n taxfiller get pods -l app=$a --no-headers | grep -q Running || NOT_READY="$NOT_READY $a(missing)"
 done
 [ -z "$NOT_READY" ] && ok "all app pods Ready" || bad "not ready: $NOT_READY"
@@ -60,6 +60,10 @@ r="$(probe taxfiller bff.taxfiller.svc 8080 app=client)"; [ "$r" = CLOSED ] && o
 r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller bff.taxfiller.svc 8080 app=kong)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "kong pod -> bff allowed" || bad "kong -> bff got '$r'"
 r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=bff)"; [ "$r" = CLOSED ] && ok "bff -> tax-engine blocked" || bad "bff -> tax-engine got '$r'"
 r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=filing-service)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "filing -> tax-engine allowed" || bad "filing -> tax-engine got '$r'"
+r="$(probe default submission-service.taxfiller.svc 8089)"; [ "$r" = CLOSED ] && ok "default -> submission:8089 blocked" || bad "default -> submission:8089 got '$r'"
+r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller submission-service.taxfiller.svc 8089 app=bff)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "bff -> submission allowed" || bad "bff -> submission got '$r'"
+r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller filing-service.taxfiller.svc 8084 app=submission-service)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "submission -> filing allowed" || bad "submission -> filing got '$r'"
+r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=submission-service)"; [ "$r" = CLOSED ] && ok "submission -> tax-engine blocked" || bad "submission -> tax-engine got '$r'"
 
 echo "== rate limit on /login (5 per minute per IP)"
 CODES=""; for i in 1 2 3 4 5 6 7 8; do CODES="$CODES $(c -o /dev/null -w '%{http_code}' $BASE/login)"; done

@@ -19,6 +19,7 @@ const DEPLOYMENTS = {
   'identity-service': 0,
   'tax-engine': 0,
   'filing-service': 1,
+  'submission-service': 1,
   bff: 2,
   client: 2,
   'admin-web': 2,
@@ -101,6 +102,7 @@ function configPatches(env, app, data) {
       issuer,
       replaceOp('/data/IDENTITY_INTERNAL_URL', identity),
       replaceOp('/data/FILING_URL', `http://filing-service.${app}.svc:8084`),
+      replaceOp('/data/SUBMISSION_URL', `http://submission-service.${app}.svc:8089`),
       replaceOp('/data/ADMIN_APP_ORIGIN', `https://${adminHost(env)}`),
     ]),
     jsonPatch({ kind: 'Deployment', name: 'bff' }, [
@@ -114,6 +116,12 @@ function configPatches(env, app, data) {
       jwks,
       replaceOp('/data/FILING_DB_URL', jdbcUrl(data, 'filing')),
       replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
+    ]),
+    jsonPatch({ kind: 'ConfigMap', name: 'submission-service-config' }, [
+      issuer,
+      jwks,
+      replaceOp('/data/SUBMISSION_DB_URL', jdbcUrl(data, 'submission')),
+      replaceOp('/data/FILING_URL', `http://filing-service.${app}.svc:8084`),
     ]),
     jsonPatch({ kind: 'ConfigMap', name: 'identity-service-config' }, [
       issuer,

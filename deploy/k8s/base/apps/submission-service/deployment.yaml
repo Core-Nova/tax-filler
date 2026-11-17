@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: submission-service-config
+  namespace: taxfiller
+  labels: { app: submission-service }
+data:
+  SERVER_PORT: '8089'
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
+  # Tokens carry the address the browser sees; signing keys are fetched inside the cluster.
+  IDENTITY_ISSUER: https://taxfiller.localhost
+  IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
+  SUBMISSION_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/submission
+  SUBMISSION_DB_USER: submission_svc
+  FILING_URL: http://filing-service.taxfiller.svc:8084
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: submission-service
+  namespace: taxfiller
+  labels: { app: submission-service }
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: submission-service }
+  template:
+    metadata:
+      labels: { app: submission-service }
+    spec:
+      enableServiceLinks: false # a Service named kong would inject KONG_PORT, which Kong reads as config
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: submission-service
+          image: localhost:5000/taxfiller/submission-service:dev
+          imagePullPolicy: Always
+          ports:
+            - { name: http, containerPort: 8089 }
+          envFrom:
+            - configMapRef: { name: submission-service-config }
+          env:
+            - name: SUBMISSION_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 128Mi }

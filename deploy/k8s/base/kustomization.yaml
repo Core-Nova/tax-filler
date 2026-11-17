@@ -12,6 +12,7 @@ resources:
   - apps/identity-service
   - apps/tax-engine
   - apps/filing-service
+  - apps/submission-service
   - apps/bff
   - apps/client
   - apps/admin-web

@@ -55,7 +55,7 @@ stay quiet: their pods cannot start until you create them.
 3. Look at Argo CD (below) or `kubectl -n argocd get applications`.
 
 Sync waves inside an Application: -2 namespace, -1 quota, limit range, certificate, 0 identity-service
-and tax-engine, 1 filing-service, 2 bff and client, 3 kong, 4 ingress, 5 HPA and PDB (data: 0 stores,
+and tax-engine, 1 filing-service and submission-service, 2 bff and client, 3 kong, 4 ingress, 5 HPA and PDB (data: 0 stores,
 1 bucket Job). The data and apps Applications do not wait for each other; services retry until the
 stores answer. Data Applications never prune.
 

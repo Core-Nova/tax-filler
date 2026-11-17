@@ -24,6 +24,7 @@ if (uninstall) {
     'identity-service',
     'tax-engine',
     'filing-service',
+    'submission-service',
     'bff',
     'client',
     'kong',

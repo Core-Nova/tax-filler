@@ -31,6 +31,16 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
+  name: submission-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: submission-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
   name: bff
   annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:

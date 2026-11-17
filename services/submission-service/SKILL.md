@@ -99,3 +99,10 @@ Consumes `case.approved`.
 - Portal-order test: the pack's row order matches a recorded snapshot of the
   portal's structure for the year; refreshed manually each January.
 - Precondition tests: each of the four gates blocks independently.
+
+## Deployment
+
+Base manifests in `deploy/k8s/base/apps/submission-service`; overlays are generated from `scripts/k8s-gen-overlays.mjs`.
+The service reads `SUBMISSION_DB_*` and `FILING_URL` from its ConfigMap, `SUBMISSION_DB_PASSWORD` from `data-credentials`, and
+the JWKS and issuer like filing-service. Network policy allows the BFF in and filing-service out only; it never calls
+identity except for JWKS. Details in [README.md](README.md#deployment).

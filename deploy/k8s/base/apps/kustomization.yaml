@@ -6,6 +6,7 @@ resources:
   - identity-service
   - tax-engine
   - filing-service
+  - submission-service
   - bff
   - client
   - admin-web

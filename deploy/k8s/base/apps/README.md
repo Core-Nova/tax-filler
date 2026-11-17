@@ -2,7 +2,7 @@
 
 One folder per component, all in namespace `taxfiller`, each applicable alone (`kubectl apply -k`):
 
-- `identity-service/`, `tax-engine/`, `filing-service/`, `bff/`, `client/`: Deployment, Service, ConfigMap
+- `identity-service/`, `tax-engine/`, `filing-service/`, `submission-service/`, `bff/`, `client/`: Deployment, Service, ConfigMap
 - `notification-service/`: Deployment, Service, ConfigMap; not yet listed in `base/kustomization.yaml` (add it, with `policies/` unchanged, once the image is built and the first publisher is deployed)
 - `admin-web/`: Deployment, Service for the admin panel (static files, nginx); its Ingress is `ingress/admin-ingress.yaml`
 - `admin-service/`: Deployment, Service, ConfigMap; not yet listed in `base/kustomization.yaml` (add it once the image is built and the first service reads flags from it)
