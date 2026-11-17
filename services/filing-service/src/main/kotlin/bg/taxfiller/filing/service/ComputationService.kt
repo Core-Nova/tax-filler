@@ -4,6 +4,8 @@ import bg.taxfiller.filing.CaseRepository
 import bg.taxfiller.filing.EngineClient
 import bg.taxfiller.filing.EngineUnavailableException
 import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.event.CaseEventRecorder
+import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.StoredComputation
 import bg.taxfiller.filing.repository.ComputationRepository
@@ -28,12 +30,17 @@ class ComputationService(
     private val builder: CaseInputBuilder,
     private val engine: EngineClient,
     private val computations: ComputationRepository,
+    private val events: CaseEventRecorder,
 ) {
     fun latest(
         id: UUID,
         principal: Principal,
         bearerToken: String,
-    ): StoredComputation = forCase(access.authorize(id, principal, Scopes.CASE_READ), bearerToken)
+    ): StoredComputation {
+        val case = access.authorize(id, principal, Scopes.CASE_READ)
+        events.delegateRead(case, principal, DataCategory.COMPUTATION)
+        return forCase(case, bearerToken)
+    }
 
     /** The result for the case's current version: the stored one, or a fresh one from the engine. */
     fun forCase(

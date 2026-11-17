@@ -1,7 +1,11 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.common.Currency
+import bg.taxfiller.filing.event.CaseEventRecorder
+import bg.taxfiller.filing.model.CaseStatus
+import bg.taxfiller.filing.model.CaseTransitions
 import bg.taxfiller.filing.model.EngineCaseInput
+import bg.taxfiller.web.ConflictException
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.autoconfigure.SpringBootApplication
@@ -13,6 +17,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.RestClient
 import java.time.Instant
 import java.util.UUID
@@ -60,14 +65,17 @@ enum class UsageMarker(
 class CaseRepository(
     private val jdbc: JdbcClient,
     private val json: ObjectMapper,
+    private val events: CaseEventRecorder,
 ) {
     /** Creates the case for this taxpayer and year, or returns the one that already exists. */
+    @Transactional
     fun findOrCreate(
         taxpayerId: UUID,
         taxYear: Int,
     ): TaxCase = findOrCreateTracked(taxpayerId, taxYear).first
 
-    /** Like [findOrCreate]; the flag is true only for the call that created the case. */
+    /** Like [findOrCreate]; the flag is true only for the call that created the case (which also records `case.created`). */
+    @Transactional
     fun findOrCreateTracked(
         taxpayerId: UUID,
         taxYear: Int,
@@ -87,6 +95,7 @@ class CaseRepository(
                 .params(taxpayerId, taxYear)
                 .query(::map)
                 .single()
+        if (inserted) events.created(case)
         return case to inserted
     }
 
@@ -126,6 +135,7 @@ class CaseRepository(
     /**
      * Saves an answer and bumps the case version. With [expectedVersion] the write succeeds only if
      * nobody else changed the case in between; returns the new version, or null on a conflict.
+     * A case past `in_progress` drops back to it in the same transaction (see [bumpAndDrop]).
      */
     fun saveAnswer(
         caseId: UUID,
@@ -135,18 +145,7 @@ class CaseRepository(
         expectedVersion: Int?,
         rulePackVersion: String?,
     ): Int? {
-        val bumped =
-            jdbc
-                .sql(
-                    """
-                    update tax_case set version = version + 1, updated_at = now(), rule_pack_version = coalesce(?, rule_pack_version)
-                     where id = ? and (?::integer is null or version = ?)
-                    returning version
-                    """.trimIndent(),
-                ).params(rulePackVersion, caseId, expectedVersion, expectedVersion)
-                .query(Int::class.java)
-                .optional()
-                .orElse(null) ?: return null
+        val bumped = bumpAndDrop(caseId, expectedVersion, rulePackVersion, answeredBy) ?: return null
         jdbc
             .sql(
                 """
@@ -159,22 +158,68 @@ class CaseRepository(
         return bumped
     }
 
-    /** Bumps the case version; with [expectedVersion] only if nobody else changed the case. Null on a conflict. */
+    /**
+     * Bumps the case version for a data write by [actor]; with [expectedVersion] only if nobody else changed the
+     * case. Null on a conflict. A case that was ready, prepared, awaiting approval or approved drops to `in_progress`.
+     */
     fun bumpVersion(
         caseId: UUID,
         expectedVersion: Int?,
-    ): Int? =
+        actor: UUID,
+    ): Int? = bumpAndDrop(caseId, expectedVersion, null, actor)
+
+    /**
+     * The one place a data write moves the version. Locks the row, refuses a case whose data is frozen or over
+     * (409 `case_not_editable`), bumps the version and, for statuses in [CaseTransitions.DROPS_ON_CHANGE], sets
+     * `in_progress` and records `case.status_changed` in the same transaction.
+     */
+    private fun bumpAndDrop(
+        caseId: UUID,
+        expectedVersion: Int?,
+        rulePackVersion: String?,
+        actor: UUID,
+    ): Int? {
+        val locked = lockForUpdate(caseId) ?: return null
+        val from = CaseStatus.fromWire(locked.status)
+        if (from != null && !from.dataEditable) throw ConflictException("case_not_editable", "This return can no longer be changed")
+        val drops = from in CaseTransitions.DROPS_ON_CHANGE
+        val status = if (drops) CaseStatus.IN_PROGRESS.wire else locked.status
+        val version =
+            jdbc
+                .sql(
+                    """
+                    update tax_case set version = version + 1, updated_at = now(), status = ?,
+                           rule_pack_version = coalesce(?, rule_pack_version)
+                     where id = ? and (?::integer is null or version = ?)
+                    returning version
+                    """.trimIndent(),
+                ).params(status, rulePackVersion, caseId, expectedVersion, expectedVersion)
+                .query(Int::class.java)
+                .optional()
+                .orElse(null) ?: return null
+        if (drops && from != null) events.statusChanged(locked, from, CaseStatus.IN_PROGRESS, version, actor)
+        return version
+    }
+
+    /** Reads the case and holds its row lock until the surrounding transaction ends. */
+    fun lockForUpdate(id: UUID): TaxCase? =
         jdbc
-            .sql(
-                """
-                update tax_case set version = version + 1, updated_at = now()
-                 where id = ? and (?::integer is null or version = ?)
-                returning version
-                """.trimIndent(),
-            ).params(caseId, expectedVersion, expectedVersion)
-            .query(Int::class.java)
+            .sql("select * from tax_case where id = ? for update")
+            .param(id)
+            .query(::map)
             .optional()
             .orElse(null)
+
+    /** Moves the status from [from] to [to] without touching the version; false when the status was no longer [from]. */
+    fun setStatus(
+        caseId: UUID,
+        from: CaseStatus,
+        to: CaseStatus,
+    ): Boolean =
+        jdbc
+            .sql("update tax_case set status = ?, updated_at = now() where id = ? and status = ?")
+            .params(to.wire, caseId, from.wire)
+            .update() == 1
 
     /** Remembers the pack version the case now runs on; the case version is not bumped (nobody's data changed). */
     fun setRulePackVersion(

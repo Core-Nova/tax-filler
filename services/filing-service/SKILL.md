@@ -44,6 +44,8 @@ approval(case_id, computation_id, approved_by, approved_at)
 
 ## Status machine
 
+The diagram is the target machine; "Enforced today" below says what exists.
+
 ```
 draft → in_progress → ready_for_review → (awaiting_client_approval →) approved
       → filing → filed → closed
@@ -52,11 +54,55 @@ filed → correcting → filed
 ```
 
 - `awaiting_client_approval` is entered only when `prepared_by` is an accountant.
-- `approved` binds to one `computation_id`. Any later change to answers or items
+- (Target machine, phase N.) `approved` binds to one `computation_id`. Any later change to answers or items
   drops the case back to `in_progress` and voids the approval.
 - Only the taxpayer (`sub` with no `act` claim) may approve.
-- Today the database allows only `in_progress`, `ready_for_review`, `prepared` and `abandoned`
-  (`V1__cases.sql`). No transition rules are enforced yet (item I12); the machine above is the target.
+
+### Enforced today (I12)
+
+- Statuses (`CaseStatus`, migration V7 widened the check constraint; old rows keep their values):
+  `in_progress`, `ready_for_review`, `prepared`, `abandoned` are **reachable**; `awaiting_client_approval`, `approved`,
+  `filing`, `filed`, `correcting`, `closed` are defined with their transitions but **no endpoint reaches them yet** (phase N).
+- `CaseTransitions` holds three tables, all unit-tested: `ALLOWED` (the whole machine), `VIA_ENDPOINT` (what the
+  endpoint may do) and `DROPS_ON_CHANGE`. Everything outside the table is 409 `illegal_transition` with
+  `detail` `from=<status> to=<status>`, a move to the status the case already has included.
+- `POST /cases/{id}/transitions` `{ "to": "<status>" }`, `If-Match: "<version>"` (stale: 409 `case_changed`):
+  - `in_progress` to `ready_for_review` only when `GET /cases/{id}/missing` is empty, else 409 `case_not_complete`
+    (the delegate then also needs `case:read`);
+  - `ready_for_review` to `prepared`;
+  - `in_progress`, `ready_for_review` or `prepared` to `abandoned`: the taxpayer in person only (delegate: 403
+    `owner_only`). `abandoned` is terminal.
+  - Authorization is as for other writes (owner, or a delegate with `case:write` for that year). An unknown status is 400
+    `unknown_status`.
+- **A transition does not bump the case `version`.** The version pins the case data (answers, items, details); the status is
+  not data. A reviewed version V stays V through `ready_for_review` and `prepared`, so submission-service's
+  `case_changed` check compares against the same V it saw at review. Writing the status is a separate update that holds the
+  row lock and never touches `version`.
+- **Automatic drop:** every data write (answer, typed document, proposal confirmation, details save) goes through
+  `CaseRepository.bumpAndDrop`, which locks the row, bumps the version and, for a case in `ready_for_review`, `prepared`,
+  `awaiting_client_approval` or `approved`, sets `in_progress` in the same transaction and records `case.status_changed`.
+  A case in `filing`, `filed`, `closed` or `abandoned` refuses data writes with 409 `case_not_editable`.
+- Explicit moves back to `in_progress` are not offered by the endpoint (only the drop does that).
+- Note for the target machine (phase N): `prepared` has no way forward yet except `abandoned` or a drop; filing starts from
+  `approved`.
+
+### Outbox and events (I15)
+
+- Table `outbox_event(id, subject, payload jsonb, created_at, published_at, attempts, next_attempt_at)` (V7). Rows are
+  written by `CaseEventRecorder` **in the transaction of the change**: a rollback leaves no row.
+- `OutboxRelay` (`event/`), run by `OutboxScheduler` every `taxfiller.filing.outbox.interval-ms` (default 2 s) when
+  `taxfiller.filing.outbox.relay-enabled` is true (default; tests set it false and call `runOnce()`). It takes due rows in
+  creation order with `for update skip locked`, publishes to the `FILING` stream with the row id as `Nats-Msg-Id`
+  (JetStream de-duplicates a double publish), sets `published_at`, and on failure sets `attempts + 1` and
+  `next_attempt_at = now + min(5 s * 2^attempts, 15 min)`, stopping the batch. Order is kept per pass; a row in backoff
+  can be overtaken by later rows, so consumers order by `occurredAt` and `version`. Published rows are purged after 7 days.
+  It logs subject, attempts and the exception class, never a payload.
+- Events (shapes in `contracts/asyncapi/events.yaml`; ids, statuses, versions and counts only):
+  `case.created` (same payload as before, now through the outbox; the old after-commit publish was removed),
+  `case.status_changed` (`from`, `to`, `version`, `actorId` = `act.sub` else `sub`, `occurredAt`; transitions and automatic drops),
+  `case.data_accessed` (`taxpayerId`, `actorId`, `category` = `details` | `computation` | `documents` | `answers`; only when
+  a token with `act` reads `GET .../details`, `.../computation`, `.../documents`, `.../proposals/{id}` or `.../interview`; one
+  event per request, written before the read, never a value).
 
 ## API
 
@@ -71,6 +117,7 @@ filed → correcting → filed
 - `GET /cases/{id}/computation` — the computation of the current case version, stored with its rule-pack
   version (I11); `GET /cases/{id}/missing` — the "to finish" list (I13). There is no separate `POST .../compute`
   or `computations/latest`: the GET computes when no result exists for the current version.
+- `POST /cases/{id}/transitions` — status change (I12), see "Status machine"
 - `POST /cases/{id}/submit-for-approval`, `POST /cases/{id}/approve`
 
 Writes use optimistic concurrency (`If-Match` on `version`): the taxpayer and
@@ -80,8 +127,7 @@ the accountant may have the same case open.
 
 Consumes: `document.extracted`, `filing.recorded`, `delegation.revoked`,
 `user.deleted`.
-Publishes: `case.created`, `case.status_changed`, `case.approved`,
-`case.data_accessed` (for audit).
+Publishes (outbox, I15): `case.created`, `case.status_changed`, `case.data_accessed` (for audit); planned: `case.approved`.
 
 ## Rules
 
@@ -96,8 +142,9 @@ Publishes: `case.created`, `case.status_changed`, `case.approved`,
 
 ## Tests
 
-- State-machine tests: every illegal transition is rejected; approval is voided
-  by any change.
+- State-machine tests (`StatusMachineTest`, `CaseTransitionTableTest`): every illegal transition is rejected (table-driven over all
+  pairs), a data write drops ready and prepared cases to `in_progress`; approval is voided
+  by any change. Outbox tests (`OutboxEventsTest`): same-transaction rows, relay publish, retry, delegate-only `data_accessed`, no payload in logs.
 - Concurrency test: two writers, one wins, the other gets 409 `case_changed`.
 - Contract tests (Pact) with bff as consumer and tax-engine as provider.
 - Encryption test: no ЕГН or IBAN appears in a raw database dump or in logs (`TaxpayerDetailsTest`,
@@ -140,7 +187,7 @@ Publishes: `case.created`, `case.status_changed`, `case.approved`,
 
 ## Usage events
 
-Publishes on stream `FILING` after commit (`CaseUsageEvents`): `case.created`, `case.answered` (first
+Publishes on stream `FILING` after commit (`CaseUsageEvents`): `case.answered` (first
 answer of a case), `case.documents_started` (first confirmed or typed document), `case.proposal_confirmed`
 (`fieldsTotal` = fields with a value proposed or confirmed, `fieldsCorrected` = those whose confirmed value
 differs). Once-per-case events use the markers `first_answer_event_at` / `documents_started_event_at`

@@ -1,0 +1,84 @@
+package bg.taxfiller.filing.event
+
+import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.model.CaseDataAccessed
+import bg.taxfiller.filing.model.CaseEventSubjects
+import bg.taxfiller.filing.model.CaseStatus
+import bg.taxfiller.filing.model.CaseStatusChanged
+import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.repository.OutboxRepository
+import bg.taxfiller.messaging.CaseEvent
+import bg.taxfiller.security.Principal
+import com.fasterxml.jackson.databind.ObjectMapper
+import java.time.Clock
+import java.util.UUID
+
+/**
+ * Records the events a change announces. Every method writes an outbox row in the caller's transaction;
+ * nothing is published here (the relay does that), so a rolled-back change announces nothing.
+ */
+interface CaseEventRecorder {
+    fun created(case: TaxCase)
+
+    fun statusChanged(
+        case: TaxCase,
+        from: CaseStatus,
+        to: CaseStatus,
+        version: Int,
+        actor: UUID,
+    )
+
+    /** Only a delegate's read is recorded (token with `act`); the owner reading their own case records nothing. */
+    fun delegateRead(
+        case: TaxCase,
+        principal: Principal,
+        category: DataCategory,
+    )
+}
+
+class OutboxCaseEventRecorder(
+    private val outbox: OutboxRepository,
+    private val json: ObjectMapper,
+    private val clock: Clock,
+) : CaseEventRecorder {
+    override fun created(case: TaxCase) {
+        val id = UUID.randomUUID()
+        add(id, CaseEventSubjects.CREATED, CaseEvent(id, clock.instant(), case.id, case.taxYear))
+    }
+
+    override fun statusChanged(
+        case: TaxCase,
+        from: CaseStatus,
+        to: CaseStatus,
+        version: Int,
+        actor: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        add(
+            id,
+            CaseEventSubjects.STATUS_CHANGED,
+            CaseStatusChanged(id, clock.instant(), case.id, case.taxYear, from.wire, to.wire, version, actor),
+        )
+    }
+
+    override fun delegateRead(
+        case: TaxCase,
+        principal: Principal,
+        category: DataCategory,
+    ) {
+        if (!principal.isDelegated) return
+        val id = UUID.randomUUID()
+        val actor = UUID.fromString(principal.auditActor)
+        add(
+            id,
+            CaseEventSubjects.DATA_ACCESSED,
+            CaseDataAccessed(id, clock.instant(), case.id, case.taxYear, case.taxpayerId, actor, category.wire),
+        )
+    }
+
+    private fun add(
+        id: UUID,
+        subject: String,
+        payload: Any,
+    ) = outbox.add(id, subject, json.writeValueAsString(payload), clock.instant())
+}

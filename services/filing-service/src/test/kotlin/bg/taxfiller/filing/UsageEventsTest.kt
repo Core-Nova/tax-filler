@@ -1,6 +1,5 @@
 package bg.taxfiller.filing
 
-import bg.taxfiller.messaging.CaseEvent
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.ProposalConfirmed
 import com.fasterxml.jackson.module.kotlin.readValue
@@ -63,16 +62,6 @@ class UsageEventsTest : DocumentsTestBase() {
             mapOf("key" to "employer_eik", "type" to "eik", "value" to eik, "confidence" to 0.97, "page" to 1),
             mapOf("key" to "taxable_income", "type" to "money", "value" to "12345.60", "confidence" to 0.62, "page" to 1),
         )
-
-    @Test
-    fun `creating a case publishes case created once, asking again does not`() {
-        val owner = user()
-        val auth = bearer(owner)
-        createCase(auth).andExpect { status { isOk() } }
-        createCase(auth).andExpect { status { isOk() } }
-        val id = caseIdOf(owner)
-        usage.of("case.created", id).single().taxYear shouldBe 2026
-    }
 
     @Test
     fun `only the first answer of a case publishes case answered`() {
@@ -171,21 +160,16 @@ class UsageEventsTest : DocumentsTestBase() {
         val events = NatsCaseUsageEvents(publisher, json, Clock.systemUTC())
         val case = newCase(user())
 
-        events.created(case)
         events.proposalConfirmed(case, "sb_45_1", FieldCounts(3, 1))
 
-        seen.map { it.first } shouldBe listOf("case.created", "case.proposal_confirmed")
-        val created = json.readValue<CaseEvent>(seen[0].third)
-        created.caseId shouldBe case.id
-        created.taxYear shouldBe 2026
-        created.eventId.toString() shouldBe seen[0].second
-        val confirmed = json.readValue<ProposalConfirmed>(seen[1].third)
+        seen.map { it.first } shouldBe listOf("case.proposal_confirmed")
+        val confirmed = json.readValue<ProposalConfirmed>(seen[0].third)
         confirmed.docType shouldBe "sb_45_1"
         confirmed.fieldsTotal shouldBe 3
         confirmed.fieldsCorrected shouldBe 1
-        confirmed.eventId.toString() shouldBe seen[1].second
+        confirmed.eventId.toString() shouldBe seen[0].second
         json
-            .readTree(seen[1].third)
+            .readTree(seen[0].third)
             .fieldNames()
             .asSequence()
             .toSet() shouldBe
@@ -202,6 +186,6 @@ class UsageEventsTest : DocumentsTestBase() {
                     data: ByteArray,
                 ) = error("nats is away")
             }
-        NatsCaseUsageEvents(failing, json, Clock.systemUTC()).created(newCase(user()))
+        NatsCaseUsageEvents(failing, json, Clock.systemUTC()).answered(newCase(user()))
     }
 }

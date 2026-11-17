@@ -1,5 +1,7 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.event.CaseEventRecorder
+import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.web.ConflictException
@@ -53,6 +55,7 @@ class CaseController(
     private val engine: EngineClient,
     private val props: FilingProperties,
     private val usage: CaseUsageEvents,
+    private val events: CaseEventRecorder,
 ) {
     @PostMapping("/cases")
     fun create(
@@ -64,8 +67,7 @@ class CaseController(
         if (body.taxYear !in props.supportedYears) {
             throw ProblemException(HttpStatus.BAD_REQUEST, "tax_year_not_supported", "This tax year is not supported")
         }
-        val (case, created) = cases.findOrCreateTracked(UUID.fromString(principal.subject), body.taxYear)
-        if (created) usage.created(case)
+        val case = cases.findOrCreate(UUID.fromString(principal.subject), body.taxYear)
         return ResponseEntity.ok(case.toResponse())
     }
 
@@ -92,6 +94,7 @@ class CaseController(
         @RequestParam(name = "view", required = false) view: String?,
     ): InterviewResponse {
         val case = authorized(id, principal, Scopes.CASE_READ)
+        events.delegateRead(case, principal, DataCategory.ANSWERS)
         // an invalid `at` is ignored, as the engine ignores an unknown one
         return step(case, request.bearer(), at?.takeIf { KEY.matches(it) }, view.takeIf { it == VIEW_BLOCK })
     }

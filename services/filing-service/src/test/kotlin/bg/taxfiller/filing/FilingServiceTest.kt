@@ -253,10 +253,6 @@ class CapturingCaseUsage : CaseUsageEvents {
         caseId: UUID,
     ) = seen.filter { it.subject == subject && it.caseId == caseId }
 
-    override fun created(case: TaxCase) {
-        seen += Seen("case.created", case.id, case.taxYear)
-    }
-
     override fun answered(case: TaxCase) {
         seen += Seen("case.answered", case.id, case.taxYear)
     }

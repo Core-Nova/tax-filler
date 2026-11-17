@@ -82,6 +82,16 @@ channels:
     address: case.created
     messages:
       created: { $ref: '#/components/messages/CaseEvent' }
+  caseStatusChanged:
+    address: case.status_changed
+    description: Outbox event of filing-service (stream FILING). Every transition, automatic drops to `in_progress` included. No answers, no amounts.
+    messages:
+      changed: { $ref: '#/components/messages/CaseStatusChanged' }
+  caseDataAccessed:
+    address: case.data_accessed
+    description: Outbox event of filing-service (stream FILING), for audit. Written when a delegate (token with `act`) reads details, computation, documents or answers; one event per request, never a value.
+    messages:
+      accessed: { $ref: '#/components/messages/CaseDataAccessed' }
   caseAnswered:
     address: case.answered
     messages:
@@ -188,7 +198,15 @@ operations:
   filingService_publishCreated:
     action: send
     channel: { $ref: '#/channels/caseCreated' }
-    title: filing-service, a case is created
+    title: filing-service, a case is created (through the outbox since I15; same payload as before)
+  filingService_publishStatusChanged:
+    action: send
+    channel: { $ref: '#/channels/caseStatusChanged' }
+    title: filing-service, a status transition or an automatic drop to in_progress (outbox, Nats-Msg-Id = eventId)
+  filingService_publishDataAccessed:
+    action: send
+    channel: { $ref: '#/channels/caseDataAccessed' }
+    title: filing-service, a delegate read case data (outbox, one per request)
   filingService_publishAnswered:
     action: send
     channel: { $ref: '#/channels/caseAnswered' }
@@ -204,7 +222,7 @@ operations:
   adminService_receiveCaseEvents:
     action: receive
     channel: { $ref: '#/channels/caseCreated' }
-    title: admin-service counts case events (one durable `admin-service-usage-case` on `case.>`, so it also receives answered, documents_started, proposal_confirmed, review_opened and prepared)
+    title: admin-service counts case events (one durable `admin-service-usage-case` on `case.>`, so it also receives answered, documents_started, proposal_confirmed, review_opened, prepared, status_changed and data_accessed; it counts only the first five kinds and ignores the others)
   identityService_publishEmailRequested:
     action: send
     channel: { $ref: '#/channels/notifyEmailRequested' }
@@ -265,6 +283,12 @@ components:
     CaseEvent:
       name: case.created / case.answered / case.documents_started / case.review_opened / case.prepared
       payload: { $ref: '#/components/schemas/CaseEvent' }
+    CaseStatusChanged:
+      name: case.status_changed
+      payload: { $ref: '#/components/schemas/CaseStatusChanged' }
+    CaseDataAccessed:
+      name: case.data_accessed
+      payload: { $ref: '#/components/schemas/CaseDataAccessed' }
     ProposalConfirmed:
       name: case.proposal_confirmed
       payload: { $ref: '#/components/schemas/ProposalConfirmed' }
@@ -358,6 +382,27 @@ components:
         occurredAt: { type: string, format: date-time }
         caseId: { type: string, format: uuid }
         taxYear: { type: integer }
+    CaseStatusChanged:
+      allOf:
+        - $ref: '#/components/schemas/CaseEvent'
+        - type: object
+          required: [from, to, version, actorId]
+          description: '`occurredAt` is the time of the change. No answers, no amounts.'
+          properties:
+            from: { type: string, description: The status before, see filing.yaml Case.status }
+            to: { type: string, description: The status after }
+            version: { type: integer, description: The case version at the change (a transition keeps it; an automatic drop carries the new one) }
+            actorId: { type: string, format: uuid, description: 'Token `act.sub`, else `sub`' }
+    CaseDataAccessed:
+      allOf:
+        - $ref: '#/components/schemas/CaseEvent'
+        - type: object
+          required: [taxpayerId, actorId, category]
+          description: '`occurredAt` is the time of the read. Never a value.'
+          properties:
+            taxpayerId: { type: string, format: uuid, description: 'Token `sub`: whose case it is' }
+            actorId: { type: string, format: uuid, description: 'Token `act.sub`: the delegate who read' }
+            category: { type: string, enum: [details, computation, documents, answers] }
     ProposalConfirmed:
       allOf:
         - $ref: '#/components/schemas/CaseEvent'

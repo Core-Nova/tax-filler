@@ -22,10 +22,8 @@ data class FieldCounts(
     val corrected: Int,
 )
 
-/** Case events for the usage counters (`contracts/events/usage.md`). Ids, year and counts only. */
+/** Case events for the usage counters (`contracts/events/usage.md`); `case.created` goes through the outbox. Ids, year and counts only. */
 interface CaseUsageEvents {
-    fun created(case: TaxCase)
-
     /** Call only for the first answer of a case. */
     fun answered(case: TaxCase)
 
@@ -49,8 +47,6 @@ class NatsCaseUsageEvents(
     private val clock: Clock,
 ) : CaseUsageEvents {
     private val log = LoggerFactory.getLogger(NatsCaseUsageEvents::class.java)
-
-    override fun created(case: TaxCase) = simple(CaseEvents.CREATED, case)
 
     override fun answered(case: TaxCase) = simple(CaseEvents.ANSWERED, case)
 

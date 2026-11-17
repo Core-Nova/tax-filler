@@ -1,5 +1,7 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.event.CaseEventRecorder
+import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.web.ConflictException
@@ -92,6 +94,7 @@ class DocumentController(
     private val engine: EngineClient,
     private val json: ObjectMapper,
     private val usage: CaseUsageEvents,
+    private val events: CaseEventRecorder,
 ) {
     @GetMapping("/cases/{id}/documents/required")
     fun required(
@@ -113,6 +116,7 @@ class DocumentController(
         principal: Principal,
     ): CaseDocumentsResponse {
         val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
+        events.delegateRead(case, principal, DataCategory.DOCUMENTS)
         val stored = items.documentsForCase(case.id)
         val byDocument = proposals.forCase(case.id).associateBy { it.documentId }
         val none = json.createArrayNode()
@@ -144,6 +148,7 @@ class DocumentController(
         request: HttpServletRequest,
     ): ProposalResponse {
         val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
+        events.delegateRead(case, principal, DataCategory.DOCUMENTS)
         val p = proposals.find(case.id, documentId) ?: throw NotFoundException("proposal_not_found")
         val labels = p.docType?.let { engine.documentFields(case.taxYear, it, request.bearer()) }
         return ProposalResponse(p.documentId, p.status, p.docType, p.reason, p.receivedAt, merge(p, labels), p.warnings)
@@ -213,7 +218,7 @@ class DocumentController(
         ifMatch: String?,
         principal: Principal,
     ) {
-        cases.bumpVersion(case.id, ifMatch?.trim('"')?.toIntOrNull())
+        cases.bumpVersion(case.id, ifMatch?.trim('"')?.toIntOrNull(), UUID.fromString(principal.auditActor))
             ?: throw ConflictException("case_changed", "Someone else changed this return")
         items.replaceForDocument(case.id, documentId, docType, source, values, UUID.fromString(principal.auditActor))
     }

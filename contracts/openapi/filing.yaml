@@ -21,7 +21,8 @@ info:
     **Optimistic concurrency.** The case carries an integer `version` in the body (there is no
     `ETag` header in the responses). Changing calls accept `If-Match: "<version>"` (quotes optional);
     when it does not match the stored version the answer is **409 `case_changed`** (not 412). A
-    call without `If-Match` skips the check.
+    call without `If-Match` skips the check. A status transition (`POST /cases/{id}/transitions`) does not
+    change the `version`: the version pins the case data, not its status.
 
     **Idempotency.** No `Idempotency-Key` header is read by this service. `POST /cases` is
     naturally idempotent (one case per taxpayer and year); confirming and typing are idempotent by
@@ -33,7 +34,7 @@ info:
     Currency follows the tax year: BGN up to 2025, EUR from 2026. Supported years are configured
     (`supported-years`, today 2026).
 
-    Events: publishes `case.*` and consumes `document.extracted` / `document.failed`; see
+    Events: publishes `case.*` (through a transactional outbox: created, status_changed, data_accessed) and consumes `document.extracted` / `document.failed`; see
     `contracts/asyncapi/events.yaml`.
 
     Errors are problem details (`application/problem+json`, RFC 9457) with a stable `code`.
@@ -59,7 +60,7 @@ paths:
       summary: Start (or get) the taxpayer's case for a tax year
       description: |
         Answers 200 with the existing case when one exists for this taxpayer and year, else creates it
-        (also 200, not 201). Publishes `case.created` once.
+        (also 200, not 201). Records `case.created` in the outbox once.
       x-subject-rule: The taxpayer in person. A delegated token gets 404 `case_not_found`.
       requestBody:
         required: true
@@ -109,6 +110,60 @@ paths:
               schema: { $ref: '#/components/schemas/Case' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /cases/{id}/transitions:
+    post:
+      tags: [cases]
+      operationId: transitionCase
+      summary: Move the case to another status
+      description: |
+        Moves the case along the status machine. Reachable today: `in_progress` to `ready_for_review`
+        (only when `GET /cases/{id}/missing` is empty, else 409 `case_not_complete`), `ready_for_review`
+        to `prepared`, and `in_progress`, `ready_for_review` or `prepared` to `abandoned` (owner in
+        person only: a delegated token gets 403 `owner_only`). Every other pair, including the status the
+        case already has, is 409 `illegal_transition` with `detail` `from=<status> to=<status>`. An unknown
+        status is 400 `unknown_status`. The drop of `ready_for_review` and `prepared` back to `in_progress`
+        is not requested here: it happens by itself in every write of answers, items, proposals confirmation,
+        typed documents or details.
+
+        **A transition does not change the case `version`.** The version pins the case data; the status is
+        not data, so a reviewed version keeps its number through `ready_for_review` and `prepared`. The
+        call still needs the current version in `If-Match` when given (stale: 409 `case_changed`).
+        An abandoned case is final and refuses data writes with 409 `case_not_editable`.
+
+        Publishes `case.status_changed` through the outbox.
+      x-scopes: [case:write]
+      x-subject-rule: "`abandoned` needs the taxpayer in person. A delegate also needs `case:read` for `ready_for_review` (the missing list is read)."
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The case with its new status (same version)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400':
+          description: "`unknown_status`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: "`owner_only`: only the taxpayer in person may abandon a case"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`case_changed`, `illegal_transition` or `case_not_complete`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /cases/{id}/interview:
     get:
       tags: [cases]
@@ -526,7 +581,8 @@ components:
             Stable. Seen here: unauthenticated, invalid_token, case_not_found, tax_year_not_supported,
             unknown_question, validation_failed, malformed_request, case_changed, proposal_not_found,
             proposal_already_confirmed, proposal_not_confirmable, doc_type_required, unknown_document_type,
-            unknown_field, the field codes listed under `FieldProblem`, the engine's answer codes
+            unknown_field, unknown_status, illegal_transition, case_not_complete, case_not_editable, owner_only,
+            the field codes listed under `FieldProblem`, the engine's answer codes
             (not_an_option, too_large, ...), reveal_owner_only, engine_unavailable, internal_error. On the
             interview endpoints a tax-engine that cannot be reached is not mapped to a dedicated code: it
             surfaces as 500 `internal_error`; the computation and missing endpoints answer 503
@@ -550,8 +606,16 @@ components:
         id: { type: string, format: uuid }
         taxYear: { type: integer }
         currency: { type: string, enum: [BGN, EUR], description: "BGN up to 2025, EUR from 2026" }
-        status: { type: string, enum: [in_progress, ready_for_review, prepared, abandoned] }
-        version: { type: integer, description: Bumped by every change of the case's data; send it in If-Match }
+        status:
+          type: string
+          enum: [in_progress, ready_for_review, prepared, awaiting_client_approval, approved, filing, filed, correcting, closed, abandoned]
+          description: Today only in_progress, ready_for_review, prepared and abandoned are reachable; the rest belong to the filing phase (SKILL.md "Status machine").
+        version: { type: integer, description: "Bumped by every change of the case data (answers, items, details); a status transition does not bump it. Send it in If-Match" }
+    TransitionRequest:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string, description: "A status name; see Case.status. Anything outside the transitions listed on the operation is 409 illegal_transition" }
     AnswerRequest:
       type: object
       required: [value]

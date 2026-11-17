@@ -1,7 +1,9 @@
 package bg.taxfiller.filing.service
 
 import bg.taxfiller.filing.CaseRepository
+import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
+import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.DetailsInput
 import bg.taxfiller.filing.model.DetailsView
 import bg.taxfiller.filing.model.Masking
@@ -24,6 +26,7 @@ class TaxpayerDetailsService(
     private val mapper: TaxpayerDetailsMapper,
     private val validator: DetailsValidator,
     private val suggestions: DetailSuggestionService,
+    private val events: CaseEventRecorder,
 ) {
     /**
      * The stored details, or suggestions from documents while nothing is stored. The personal number is
@@ -35,6 +38,7 @@ class TaxpayerDetailsService(
         revealEgn: Boolean,
     ): DetailsView {
         val case = access.authorize(id, principal, Scopes.CASE_READ)
+        events.delegateRead(case, principal, DataCategory.DETAILS)
         if (revealEgn && !principal.isOwnerInPerson(case.taxpayerId.toString())) throw ForbiddenException("reveal_owner_only")
         val stored = stored(case.id)
         val suggested = if (stored.isEmpty) suggestions.forCase(case.id) else null
@@ -55,7 +59,7 @@ class TaxpayerDetailsService(
         val case = access.authorize(id, principal, Scopes.CASE_WRITE)
         val validated = validator.validate(keepStoredNumber(input, stored(case.id).egn))
         val version =
-            cases.bumpVersion(case.id, expectedVersion)
+            cases.bumpVersion(case.id, expectedVersion, UUID.fromString(principal.auditActor))
                 ?: throw ConflictException("case_changed", "Someone else changed this return")
         repository.save(mapper.toRow(case.id, validated, UUID.fromString(principal.auditActor)))
         return DetailsView(case.copy(version = version), validated, null, false, principal.isOwnerInPerson(case.taxpayerId.toString()))
