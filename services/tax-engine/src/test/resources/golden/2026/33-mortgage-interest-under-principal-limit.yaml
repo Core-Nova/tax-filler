@@ -9,27 +9,32 @@ status: engineering
 input:
   answers:
     S1: [employed]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "yes"
-    L8: "no"
-    L9: "no"
-    L10: "no"
-    L7A: "yes"
-    E1: "1"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'yes'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    L7A: 'yes'
+    E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "36000.00", tax_withheld: "3600.00" } }
-  details: { relief.mortgage.interest: "2400.00", relief.mortgage.principal: "40000.00" }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '36000.00', tax_withheld: '3600.00' },
+      }
+  details: { relief.mortgage.interest: '2400.00', relief.mortgage.principal: '40000.00' }
 expected:
   /reliefs/0/key: mortgage_interest
-  /reliefs/0/claimed: "2400.00"
-  /reliefs/0/allowed: "2400.00"
-  /taxableBase: "33600.00"
-  /tax/due: "3360.00"
-  /tax/result: "-240.00"
+  /reliefs/0/claimed: '2400.00'
+  /reliefs/0/allowed: '2400.00'
+  /taxableBase: '33600.00'
+  /tax/due: '3360.00'
+  /tax/result: '-240.00'
 issueCodes: []

@@ -5,33 +5,33 @@ status: engineering
 input:
   answers:
     S1: [freelance]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
     F1: civil
     F2: [individuals]
-    F3: "yes"
+    F3: 'yes'
     F4: none
-    F5: "20000.00"
-    F6: "800.00"
+    F5: '20000.00'
+    F6: '800.00'
     F7: 12
   items: []
   details: {}
 expected:
-  /equalisation/insurableIncome: "15000.00"
-  /equalisation/contributionsDue: "4170.00"
-  /equalisation/advancePaid: "2668.80"
-  /equalisation/balance: "1501.20"
+  /equalisation/insurableIncome: '15000.00'
+  /equalisation/contributionsDue: '4170.00'
+  /equalisation/advancePaid: '2668.80'
+  /equalisation/balance: '1501.20'
   /equalisation/limit: NONE
-  /incomes/0/contributions: "4170.00"
-  /incomes/0/taxable: "10830.00"
-  /tax/due: "1083.00"
+  /incomes/0/contributions: '4170.00'
+  /incomes/0/taxable: '10830.00'
+  /tax/due: '1083.00'
 issueCodes: []

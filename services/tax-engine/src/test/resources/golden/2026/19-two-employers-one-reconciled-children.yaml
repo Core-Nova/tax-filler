@@ -13,34 +13,50 @@ status: engineering
 input:
   answers:
     S1: [employed]
-    S2: "yes"
-    S3: "yes"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
-    E1: "2"
-    L1: "no"
-    L2: "no"
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '2'
+    L1: 'no'
+    L2: 'no'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "12000.00", annual_tax_base: "10000.00", reconciliation_done: "true", tax_withheld: "800.00" } }
-    - { id: item-2, docType: sb_45_1, source: TYPED, fields: { taxable_income: "6000.00", tax_withheld: "600.00" } }
-  details: { children.count: "1" }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields:
+          {
+            taxable_income: '12000.00',
+            annual_tax_base: '10000.00',
+            reconciliation_done: 'true',
+            tax_withheld: '800.00',
+          },
+      }
+    - {
+        id: item-2,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '6000.00', tax_withheld: '600.00' },
+      }
+  details: { children.count: '1' }
 expected:
-  /totalBase: "18000.00"
-  /reliefs/0/key: "employer_applied"
-  /reliefs/0/allowed: "2000.00"
-  /reliefs/1/key: "children"
-  /reliefs/1/allowed: "3067.75"
-  /reliefs/1/alreadyApplied: "2000.00"
-  /taxableBase: "14932.25"
-  /tax/due: "1493.23"
-  /tax/withheld: "1400.00"
-  /tax/result: "93.23"
-  /tax/discount/eligible: "false"
+  /totalBase: '18000.00'
+  /reliefs/0/key: 'employer_applied'
+  /reliefs/0/allowed: '2000.00'
+  /reliefs/1/key: 'children'
+  /reliefs/1/allowed: '3067.75'
+  /reliefs/1/alreadyApplied: '2000.00'
+  /taxableBase: '14932.25'
+  /tax/due: '1493.23'
+  /tax/withheld: '1400.00'
+  /tax/result: '93.23'
+  /tax/discount/eligible: 'false'
 issueCodes: []

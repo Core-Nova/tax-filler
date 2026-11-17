@@ -12,32 +12,32 @@ status: engineering
 input:
   answers:
     S1: [rent]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
-    R1: "1"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    R1: '1'
     R2: individual
-    R3: "9600.00"
+    R3: '9600.00'
     R4: some
-    R4A: "54.00"
-    R5: "yes"
-    R5A: "25"
+    R4A: '54.00'
+    R5: 'yes'
+    R5A: '25'
   items: []
   details: {}
 expected:
-  /incomes/0/gross: "2400.00"
-  /incomes/0/statutoryExpenses: "240.00"
-  /incomes/0/taxable: "2160.00"
-  /tax/due: "216.00"
-  /tax/advancePaid: "54.00"
-  /tax/result: "162.00"
-  /tax/discount/amount: "8.10"
+  /incomes/0/gross: '2400.00'
+  /incomes/0/statutoryExpenses: '240.00'
+  /incomes/0/taxable: '2160.00'
+  /tax/due: '216.00'
+  /tax/advancePaid: '54.00'
+  /tax/result: '162.00'
+  /tax/discount/amount: '8.10'
 issueCodes: []

@@ -151,6 +151,8 @@ data class Computation(
     val taxYear: Int,
     val currency: String,
     val packVersion: String,
+    /** SHA-256 of the rule pack files the result was computed with (H02). */
+    val packChecksum: String? = null,
     val incomes: List<Income>,
     /** Sales reported in appendix 5 (H18), taxed or exempt. */
     val transfers: List<Transfer>,

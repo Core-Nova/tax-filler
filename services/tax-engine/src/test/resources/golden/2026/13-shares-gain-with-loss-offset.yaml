@@ -6,30 +6,45 @@ status: engineering
 input:
   answers:
     S1: [sale]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
     P1: [securities]
     P5: [foreign_broker]
   items:
-    - { id: item-1, docType: broker_statement, source: TYPED, fields: { proceeds: "20000.00", cost: "12000.00" } }
-    - { id: item-2, docType: broker_statement, source: TYPED, fields: { proceeds: "5000.00", cost: "9000.00" } }
-    - { id: item-3, docType: broker_statement, source: TYPED, fields: { proceeds: "3000.00", cost: "1000.00", regulated_market: "true" } }
+    - {
+        id: item-1,
+        docType: broker_statement,
+        source: TYPED,
+        fields: { proceeds: '20000.00', cost: '12000.00' },
+      }
+    - {
+        id: item-2,
+        docType: broker_statement,
+        source: TYPED,
+        fields: { proceeds: '5000.00', cost: '9000.00' },
+      }
+    - {
+        id: item-3,
+        docType: broker_statement,
+        source: TYPED,
+        fields: { proceeds: '3000.00', cost: '1000.00', regulated_market: 'true' },
+      }
   details: {}
 expected:
-  /incomes/0/gross: "25000.00"
-  /incomes/0/statutoryExpenses: "21000.00"
-  /incomes/0/taxable: "4000.00"
-  /transfers/2/exemptGain: "2000.00"
-  /totalBase: "4000.00"
-  /tax/due: "400.00"
-  /tax/result: "400.00"
+  /incomes/0/gross: '25000.00'
+  /incomes/0/statutoryExpenses: '21000.00'
+  /incomes/0/taxable: '4000.00'
+  /transfers/2/exemptGain: '2000.00'
+  /totalBase: '4000.00'
+  /tax/due: '400.00'
+  /tax/result: '400.00'
 issueCodes: []

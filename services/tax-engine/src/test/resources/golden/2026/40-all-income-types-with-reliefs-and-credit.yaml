@@ -17,47 +17,52 @@ status: engineering
 input:
   answers:
     S1: [employed, freelance, rent]
-    S2: "yes"
-    S3: "yes"
-    S4: "no"
-    L3: "yes"
-    L4: "yes"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "yes"
-    L9: "no"
-    L10: "no"
-    E1: "1"
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'yes'
+    L4: 'yes'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'yes'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
     F1: royalties
     F2: [individuals]
-    F3: "no"
+    F3: 'no'
     F4: self
-    F5: "10000.00"
-    R1: "1"
+    F5: '10000.00'
+    R1: '1'
     R2: individual
-    R3: "6000.00"
+    R3: '6000.00'
     R4: none
-    R5: "no"
-    L1: "no"
-    L2: "no"
+    R5: 'no'
+    L1: 'no'
+    L2: 'no'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "30000.00", tax_withheld: "3000.00" } }
-  details: { children.count: "1", relief.voluntary_pension: "3000.00", advance.freelance: "200.00" }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '30000.00', tax_withheld: '3000.00' },
+      }
+  details: { children.count: '1', relief.voluntary_pension: '3000.00', advance.freelance: '200.00' }
 expected:
-  /incomes/0/taxable: "30000.00"
-  /incomes/1/taxable: "6000.00"
-  /incomes/2/taxable: "5400.00"
-  /totalBase: "41400.00"
+  /incomes/0/taxable: '30000.00'
+  /incomes/1/taxable: '6000.00'
+  /incomes/2/taxable: '5400.00'
+  /totalBase: '41400.00'
   /reliefs/0/key: working_capacity
-  /reliefs/0/allowed: "4049.43"
+  /reliefs/0/allowed: '4049.43'
   /reliefs/1/key: voluntary_pension
-  /reliefs/1/allowed: "3000.00"
+  /reliefs/1/allowed: '3000.00'
   /reliefs/2/key: children
-  /reliefs/2/allowed: "3067.75"
-  /taxableBase: "31282.82"
-  /tax/due: "3128.28"
-  /tax/credits: "31.28"
-  /tax/advancePaid: "200.00"
-  /tax/result: "-103.00"
+  /reliefs/2/allowed: '3067.75'
+  /taxableBase: '31282.82'
+  /tax/due: '3128.28'
+  /tax/credits: '31.28'
+  /tax/advancePaid: '200.00'
+  /tax/result: '-103.00'
 issueCodes: []

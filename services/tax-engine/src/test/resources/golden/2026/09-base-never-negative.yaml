@@ -5,28 +5,33 @@ status: engineering
 input:
   answers:
     S1: [employed]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "yes"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "yes"
-    E1: "1"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'yes'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'yes'
+    E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "10000.00", tax_withheld: "800.00" } }
-  details: { relief.voluntary_pension: "3000.00", relief.pension_service: "20000.00" }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '10000.00', tax_withheld: '800.00' },
+      }
+  details: { relief.voluntary_pension: '3000.00', relief.pension_service: '20000.00' }
 expected:
-  /reliefs/0/key: "voluntary_pension"
-  /reliefs/0/claimed: "3000.00"
-  /reliefs/0/allowed: "1000.00"
-  /reliefs/1/key: "pension_service"
-  /reliefs/1/allowed: "9000.00"
-  /taxableBase: "0.00"
-  /tax/due: "0.00"
-  /tax/result: "-800.00"
+  /reliefs/0/key: 'voluntary_pension'
+  /reliefs/0/claimed: '3000.00'
+  /reliefs/0/allowed: '1000.00'
+  /reliefs/1/key: 'pension_service'
+  /reliefs/1/allowed: '9000.00'
+  /taxableBase: '0.00'
+  /tax/due: '0.00'
+  /tax/result: '-800.00'
 issueCodes: []

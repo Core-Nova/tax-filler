@@ -18,38 +18,43 @@ status: engineering
 input:
   answers:
     S1: [employed, freelance]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
-    E1: "1"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
     F1: civil
     F2: [individuals]
-    F3: "yes"
+    F3: 'yes'
     F4: none
-    F5: "12000.00"
-    F6: "500.00"
+    F5: '12000.00'
+    F6: '500.00'
     F7: 12
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "20000.00", tax_withheld: "2000.00" } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_withheld: '2000.00' },
+      }
   details: {}
 expected:
-  /equalisation/activityIncome: "9000.00"
-  /equalisation/employmentIncome: "20000.00"
-  /equalisation/insurableIncome: "6281.48"
+  /equalisation/activityIncome: '9000.00'
+  /equalisation/employmentIncome: '20000.00'
+  /equalisation/insurableIncome: '6281.48'
   /equalisation/limit: EMPLOYMENT
-  /equalisation/contributionsDue: "1746.25"
-  /equalisation/advancePaid: "1668.00"
-  /equalisation/balance: "78.25"
-  /incomes/1/taxable: "7253.75"
-  /totalBase: "27253.75"
-  /tax/due: "2725.38"
-  /tax/result: "725.38"
+  /equalisation/contributionsDue: '1746.25'
+  /equalisation/advancePaid: '1668.00'
+  /equalisation/balance: '78.25'
+  /incomes/1/taxable: '7253.75'
+  /totalBase: '27253.75'
+  /tax/due: '2725.38'
+  /tax/result: '725.38'
 issueCodes: []

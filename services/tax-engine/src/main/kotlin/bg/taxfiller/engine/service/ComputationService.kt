@@ -25,7 +25,7 @@ class ComputationService(
     fun compute(
         year: Int,
         input: CaseInput,
-    ): Computation = calculate(year, input).computation
+    ): Computation = calculate(year, input).computation.copy(packChecksum = packs.checksum(year))
 
     fun validate(
         year: Int,

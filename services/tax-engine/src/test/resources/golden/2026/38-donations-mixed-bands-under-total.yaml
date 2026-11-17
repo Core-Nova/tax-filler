@@ -12,25 +12,35 @@ status: engineering
 input:
   answers:
     S1: [employed]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "yes"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
-    E1: "1"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'yes'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "20000.00", tax_withheld: "2000.00" } }
-  details: { relief.donations.low: "600.00", relief.donations.mid: "4000.00", relief.donations.high: "2000.00" }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_withheld: '2000.00' },
+      }
+  details:
+    {
+      relief.donations.low: '600.00',
+      relief.donations.mid: '4000.00',
+      relief.donations.high: '2000.00',
+    }
 expected:
-  /reliefs/0/claimed: "6600.00"
-  /reliefs/0/allowed: "5600.00"
-  /taxableBase: "14400.00"
-  /tax/due: "1440.00"
-  /tax/result: "-560.00"
+  /reliefs/0/claimed: '6600.00'
+  /reliefs/0/allowed: '5600.00'
+  /taxableBase: '14400.00'
+  /tax/due: '1440.00'
+  /tax/result: '-560.00'
 issueCodes: []

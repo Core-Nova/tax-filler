@@ -3,7 +3,9 @@ package bg.taxfiller.engine
 import bg.taxfiller.engine.form.FormModel
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
+import com.fasterxml.jackson.annotation.JsonUnwrapped
 import jakarta.annotation.PostConstruct
+import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver
@@ -22,6 +24,8 @@ fun main(args: Array<String>) {
     runApplication<EngineApplication>(*args)
 }
 
+private val log = LoggerFactory.getLogger(RulePacks::class.java)
+
 /** Rule packs are loaded once and never change while the service runs. */
 @Component
 class RulePacks {
@@ -29,6 +33,7 @@ class RulePacks {
     private val packs = ConcurrentHashMap<Int, RulePack>()
     private val documentRules = ConcurrentHashMap<Int, DocumentRules>()
     private val forms = ConcurrentHashMap<Int, FormModel>()
+    private val checksums = ConcurrentHashMap<Int, String>()
 
     fun pack(year: Int): RulePack =
         packs.computeIfAbsent(year) {
@@ -42,7 +47,13 @@ class RulePacks {
     /** The form model of a year; a missing or wrong `form.yaml` fails with the reason (checked at start). */
     fun form(year: Int): FormModel = forms.computeIfAbsent(year) { FormModel.load(year) }
 
-    fun interview(year: Int): Interview = cache.computeIfAbsent(year) { Interview(pack(year)) }
+    /** SHA-256 of the year's pack files (H02); a year without a pack fails like [pack]. */
+    fun checksum(year: Int): String {
+        pack(year)
+        return checksums.computeIfAbsent(year) { PackChecksum.ofYear(it) }
+    }
+
+    fun interview(year: Int): Interview = cache.computeIfAbsent(year) { Interview(pack(year), checksum(year)) }
 
     fun documents(year: Int): DocumentRules =
         documentRules.computeIfAbsent(year) {
@@ -71,9 +82,16 @@ class RulePacks {
                 documents(it)
                 form(it)
                 PackVersions.validate(PackVersions.loadHistory(it) + pack(it))
+                log.info("rule pack {} version {} checksum {}", it, pack(it).version, checksum(it))
             }
     }
 }
+
+/** The rule pack as loaded, with the checksum of its files next to the version (H02). */
+data class RulePackResponse(
+    @field:JsonUnwrapped val pack: RulePack,
+    val packChecksum: String,
+)
 
 data class NextRequest(
     val answers: Map<String, Any?> = emptyMap(),
@@ -121,7 +139,7 @@ class InterviewController(
     fun questions(
         @PathVariable year: Int,
         @Suppress("UNUSED_PARAMETER") principal: Principal,
-    ): RulePack = packs.pack(year)
+    ): RulePackResponse = RulePackResponse(packs.pack(year), packs.checksum(year))
 }
 
 data class RequiredDocumentsRequest(

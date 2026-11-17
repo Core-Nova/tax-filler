@@ -9,28 +9,38 @@ status: engineering
 input:
   answers:
     S1: [sale]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
     P1: [securities]
     P5: [bg_broker]
   items:
-    - { id: item-1, docType: broker_statement, source: TYPED, fields: { proceeds: "5000.00", cost: "9000.00" } }
-    - { id: item-2, docType: broker_statement, source: TYPED, fields: { proceeds: "2000.00", cost: "2500.00" } }
+    - {
+        id: item-1,
+        docType: broker_statement,
+        source: TYPED,
+        fields: { proceeds: '5000.00', cost: '9000.00' },
+      }
+    - {
+        id: item-2,
+        docType: broker_statement,
+        source: TYPED,
+        fields: { proceeds: '2000.00', cost: '2500.00' },
+      }
   details: {}
 expected:
-  /incomes/0/gross: "7000.00"
-  /incomes/0/statutoryExpenses: "11500.00"
-  /incomes/0/taxable: "0.00"
-  /totalBase: "0.00"
-  /tax/due: "0.00"
-  /tax/result: "0.00"
+  /incomes/0/gross: '7000.00'
+  /incomes/0/statutoryExpenses: '11500.00'
+  /incomes/0/taxable: '0.00'
+  /totalBase: '0.00'
+  /tax/due: '0.00'
+  /tax/result: '0.00'
 issueCodes: []

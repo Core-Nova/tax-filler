@@ -34,6 +34,12 @@ rulepacks/2026/
 src/test/resources/golden/2026/*.yaml   # worked cases, status: engineering until an accountant signs
 ```
 
+**Checksum (H02).** `PackChecksum.ofYear(year)` is the SHA-256 (hex) over every file under `rulepacks/<year>/`
+(history included), name and bytes, in name order. `RulePacks` computes it once per year, logs it at start
+(`rule pack 2026 version ... checksum ...`) and returns it as `packChecksum` next to `packVersion` in the
+questions, interview step and computation responses. A changed pack changes the checksum, so a stored result can be
+tied to the exact pack bytes that produced it.
+
 Design of the computation: [contracts/computation/README.md](../../contracts/computation/README.md).
 
 Read the tax-law skills before writing rules: `skills/tax-law/*`.
@@ -65,8 +71,8 @@ older ones that cases may have started on are kept in `rulepacks/<year>/history/
 4. A rule pack is immutable once its season opens. Fixes ship as a new pack
    version; stored computations keep the version that produced them.
 5. Parameters that change mid-year are date-ranged (see the 2026 insurable income).
-6. Currency comes from `meta.yaml`. Rules never convert between BGN and EUR
-   except where the law itself requires it (e.g. foreign income).
+6. Currency is declared by the pack (`currency` in `questions.yaml`, read by the calculator from `parameters.yaml`;
+   both must agree). Rules never convert between BGN and EUR except where the law itself requires it (e.g. foreign income).
 7. Unknown or contradictory input yields a validation result, never an exception
    and never a silently assumed value.
 
@@ -81,14 +87,16 @@ All calls are internal (bearer JWT, no ownership to check: every call carries wh
 - `POST /v1/{taxYear}/missing` body `CaseInput` -> `{ currency, missing }`, each entry a QUESTION
   (unanswered), a DOCUMENT (required and not there) or a DETAIL (a value the questionnaire does not
   collect, or a field missing in an item), with bilingual reason and refs
-- `GET /v1/{taxYear}/form-model`, `GET /v1/{taxYear}/questions`, `POST /v1/{taxYear}/documents/required`
+- `GET /v1/{taxYear}/questions` (the whole pack, with `packChecksum`), `POST /v1/{taxYear}/documents/required`,
+  `GET /v1/{taxYear}/documents/fields/{docType}`. There is no form-model endpoint: the form is served as `formRows` of
+  `compute`; `form.yaml` is read and checked at start (`FormModel`).
 - `POST /v1/estimate` - anonymous quick estimate (H23): **the only call without a token** (listed in
   `taxfiller.security.public-paths` in `application.yml`; the BFF rate-limits it). Body `{ taxYear, employmentTaxable?,
   employmentTaxWithheld?, freelanceGross?, rentGross?, rentTaxPaid?, children?, otherReliefs? }`, answer
   `{ currency, result, low, high, verify }`; low and high are `result` minus and plus `estimate.band_percent` of the tax
   due. No case, nothing stored or logged, errors never echo an amount. See the "Quick estimate" section of the contract.
 
-A year with no calculator answers 404 `year_not_supported`. `CaseInput` is `{ packVersion, answers, items,
+A year with no rule pack answers 404 `tax_year_not_supported`; a pack without a calculator answers 404 `year_not_supported`. `CaseInput` is `{ packVersion, answers, items,
 details }`; `details` carries what the questionnaire does not ask for: `children.count`,
 `children.disabled_count`, `relief.voluntary_pension`, `relief.voluntary_insurance`, `relief.donations.low|mid|high`,
 `relief.mortgage.interest`, `relief.mortgage.principal`, `relief.pension_service`, `relief.home_repair`,
@@ -127,18 +135,26 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
 3. Add golden cases in `src/test/resources/golden/<year>/` first, then run the whole suite.
 4. Currency follows the year (BGN up to 2025, EUR from 2026).
 
+## Build and deployment
+
+- `services/tax-engine/Dockerfile` (build context: repository root) builds the jar and runs it as a non-root user on
+  port 8083. Compose (`docker-compose.yml`) holds infrastructure only (postgres, redis, nats, mailpit); the service has
+  no compose entry, it runs in Kubernetes like the others.
+
 ## Tests (this service carries the product's correctness)
 
 - **Golden cases:** (46 engineering cases today, H25) at least 150 per tax year before launch — every income type,
   every relief, edge values at each cap, multi-employer, mid-year changes. Each
   reviewed and signed off by a licensed accountant. Sources: NRA worked examples
   from the form instructions, and accountant-written cases.
-- **Property tests:** tax is never negative; more deductible relief never raises
-  tax; splitting one income item into two equal halves does not change the
-  result; BGN 2025 case equals the same case in EUR ×1.95583 within rounding for
-  proportional rules.
-- **Differential tests:** recompute last year's filed, anonymised cases with the
-  new engine build; any change must be explained by a pack diff.
+- **Property tests:** `rules/y2026/PropertyTest` covers the 2026 rules: tax is never negative; more deductible relief never
+  raises tax; splitting one income item into two equal halves does not change the result. The BGN 2025 vs EUR
+  comparison is not built: there is no 2025 pack yet.
+- **Differential tests:** not built. They need a previous year's pack and anonymised filed cases; the first pack
+  year after 2026 brings them.
+- **Contract test:** `ContractTest` checks the served `/v1` routes against `contracts/openapi/tax-engine.yaml` in both
+  directions and that each 200 response carries the fields the contract requires. A change to a route or a response
+  shape means changing the contract in the same commit. `contracts:lint` (redocly) lints the file.
 - **Mutation testing** on rule code (Pitest) with a high threshold: an untested
   branch in tax logic is a defect. Run `.\gradlew.bat :services:tax-engine:pitest` (about 3 minutes; not part of
   `check`). It targets the rule packages, `Conditions` and the form mapping; threshold 70%, measured 73% on 2026-11-17

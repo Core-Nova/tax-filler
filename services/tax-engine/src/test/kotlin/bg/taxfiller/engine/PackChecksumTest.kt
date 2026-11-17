@@ -1,0 +1,54 @@
+package bg.taxfiller.engine
+
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldMatch
+import org.junit.jupiter.api.Test
+
+class PackChecksumTest {
+    private val files =
+        listOf(
+            "questions.yaml" to "version: '1'".toByteArray(),
+            "form.yaml" to "rows: []".toByteArray(),
+        )
+
+    @Test
+    fun `the checksum is 64 lower case hex characters`() {
+        PackChecksum.of(files) shouldMatch Regex("[0-9a-f]{64}")
+    }
+
+    @Test
+    fun `the order of the files does not change the checksum`() {
+        PackChecksum.of(files.reversed()) shouldBe PackChecksum.of(files)
+    }
+
+    @Test
+    fun `a changed byte in one file changes the checksum`() {
+        val changed = listOf("questions.yaml" to "version: '2'".toByteArray(), files[1])
+        PackChecksum.of(changed) shouldNotBe PackChecksum.of(files)
+    }
+
+    @Test
+    fun `a renamed file changes the checksum even with the same bytes`() {
+        val renamed = listOf("questions-old.yaml" to files[0].second, files[1])
+        PackChecksum.of(renamed) shouldNotBe PackChecksum.of(files)
+    }
+
+    @Test
+    fun `an added file changes the checksum`() {
+        PackChecksum.of(files + ("messages.yaml" to byteArrayOf(1))) shouldNotBe PackChecksum.of(files)
+    }
+
+    @Test
+    fun `the checksum of the shipped 2026 pack is stable and covers every pack file`() {
+        val expected =
+            listOf("documents.yaml", "form.yaml", "messages.yaml", "parameters.yaml", "questions.yaml")
+                .map { name ->
+                    name to
+                        checkNotNull(javaClass.getResourceAsStream("/rulepacks/2026/$name")) { "missing $name" }
+                            .use { it.readBytes() }
+                }
+        PackChecksum.ofYear(2026) shouldBe PackChecksum.of(expected)
+        PackChecksum.ofYear(2026) shouldBe PackChecksum.ofYear(2026)
+    }
+}

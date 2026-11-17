@@ -8,26 +8,31 @@ status: engineering
 input:
   answers:
     S1: [employed]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "yes"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
-    E1: "1"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'yes'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "20000.00", tax_withheld: "2000.00" } }
-  details: { relief.voluntary_insurance: "5000.00" }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_withheld: '2000.00' },
+      }
+  details: { relief.voluntary_insurance: '5000.00' }
 expected:
   /reliefs/0/key: voluntary_insurance
-  /reliefs/0/claimed: "5000.00"
-  /reliefs/0/allowed: "2000.00"
-  /taxableBase: "18000.00"
-  /tax/due: "1800.00"
-  /tax/result: "-200.00"
+  /reliefs/0/claimed: '5000.00'
+  /reliefs/0/allowed: '2000.00'
+  /taxableBase: '18000.00'
+  /tax/due: '1800.00'
+  /tax/result: '-200.00'
 issueCodes: []

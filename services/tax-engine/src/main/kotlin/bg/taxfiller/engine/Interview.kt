@@ -34,6 +34,8 @@ data class InterviewStep(
     /** Stored answers that no longer apply because an earlier answer changed. Keys the pack no longer declares are not listed: they are ignored. */
     val obsolete: List<String>,
     val packVersion: String,
+    /** SHA-256 of the rule pack files (H02); null only when the interview runs outside the service. */
+    val packChecksum: String? = null,
     val schemaVersion: Int = QUESTION_SCHEMA_VERSION,
     /** True when [question] is the first applicable question of its block: the app shows the block's guide line. */
     val blockStart: Boolean = false,
@@ -58,6 +60,8 @@ sealed interface Validation {
  */
 class Interview(
     private val pack: RulePack,
+    /** SHA-256 of the pack files, given by [RulePacks]; null when the interview is used outside the service. */
+    private val packChecksum: String? = null,
 ) {
     fun next(
         answers: Map<String, Any?>,
@@ -101,6 +105,7 @@ class Interview(
             blocks = blocks,
             obsolete = obsolete,
             packVersion = pack.version,
+            packChecksum = packChecksum,
             outcome = if (next == null) outcomeFor(effective) else null,
             page = if (next != null && view == VIEW_BLOCK) BlockPage(next.block, applicable.filter { it.block == next.block }) else null,
             blockStart = next != null && applicable.first { it.block == next.block }.key == next.key,

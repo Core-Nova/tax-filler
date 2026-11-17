@@ -9,24 +9,29 @@ status: engineering
 input:
   answers:
     S1: [employed]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "yes"
-    L9: "no"
-    L10: "no"
-    E1: "1"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'yes'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "30000.00", tax_withheld: "2970.00" } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '30000.00', tax_withheld: '2970.00' },
+      }
   details: {}
 expected:
-  /tax/due: "3000.00"
-  /tax/credits: "30.00"
-  /tax/result: "0.00"
-  /tax/discount/eligible: "false"
+  /tax/due: '3000.00'
+  /tax/credits: '30.00'
+  /tax/result: '0.00'
+  /tax/discount/eligible: 'false'
 issueCodes: []

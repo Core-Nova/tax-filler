@@ -11,27 +11,32 @@ status: engineering
 input:
   answers:
     S1: [employed]
-    S2: "yes"
-    S3: "yes"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
-    E1: "1"
-    L1: "no"
-    L2: "yes"
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    L1: 'no'
+    L2: 'yes'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "18000.00", tax_withheld: "1800.00" } }
-  details: { children.count: "2", children.disabled_count: "1" }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '18000.00', tax_withheld: '1800.00' },
+      }
+  details: { children.count: '2', children.disabled_count: '1' }
 expected:
   /reliefs/0/key: children
-  /reliefs/0/allowed: "6135.50"
-  /taxableBase: "11864.50"
-  /tax/due: "1186.45"
-  /tax/result: "-613.55"
+  /reliefs/0/allowed: '6135.50'
+  /taxableBase: '11864.50'
+  /tax/due: '1186.45'
+  /tax/result: '-613.55'
 issueCodes: [relief_parameter_unknown]

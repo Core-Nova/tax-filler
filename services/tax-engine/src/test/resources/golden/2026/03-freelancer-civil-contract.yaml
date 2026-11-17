@@ -5,28 +5,34 @@ status: engineering
 input:
   answers:
     S1: [freelance]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
-    F1: "civil"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: 'civil'
     F2: [companies]
-    F3: "no"
-    F4: "withheld"
+    F3: 'no'
+    F4: 'withheld'
   items:
-    - { id: item-1, docType: sb_45_4, source: TYPED, fields: { gross_total: "20000.00", contributions_withheld: "1000.00", tax_withheld: "1500.00" } }
+    - {
+        id: item-1,
+        docType: sb_45_4,
+        source: TYPED,
+        fields:
+          { gross_total: '20000.00', contributions_withheld: '1000.00', tax_withheld: '1500.00' },
+      }
   details: {}
 expected:
-  /incomes/0/statutoryExpenses: "5000.00"
-  /incomes/0/taxable: "14000.00"
-  /totalBase: "14000.00"
-  /tax/due: "1400.00"
-  /tax/result: "-100.00"
+  /incomes/0/statutoryExpenses: '5000.00'
+  /incomes/0/taxable: '14000.00'
+  /totalBase: '14000.00'
+  /tax/due: '1400.00'
+  /tax/result: '-100.00'
 issueCodes: []

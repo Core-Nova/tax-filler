@@ -12,33 +12,38 @@ status: engineering
 input:
   answers:
     S1: [employed, rent]
-    S2: "yes"
-    S3: "yes"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
-    E1: "1"
-    R1: "1"
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    R1: '1'
     R2: individual
-    R3: "8000.00"
+    R3: '8000.00'
     R4: none
-    R5: "no"
-    L1: "no"
-    L2: "no"
+    R5: 'no'
+    L1: 'no'
+    L2: 'no'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "20000.00", tax_withheld: "1800.00" } }
-  details: { children.count: "1" }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_withheld: '1800.00' },
+      }
+  details: { children.count: '1' }
 expected:
-  /totalBase: "27200.00"
-  /taxableBase: "24132.25"
-  /tax/due: "2413.23"
-  /tax/result: "613.23"
-  /tax/discount/eligible: "true"
-  /tax/discount/amount: "30.66"
+  /totalBase: '27200.00'
+  /taxableBase: '24132.25'
+  /tax/due: '2413.23'
+  /tax/result: '613.23'
+  /tax/discount/eligible: 'true'
+  /tax/discount/amount: '30.66'
 issueCodes: []

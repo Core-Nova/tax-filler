@@ -12,38 +12,53 @@ status: engineering
 input:
   answers:
     S1: [sale]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "no"
-    L10: "no"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
     P1: [realestate]
     P2: gt5
-    P3: "no"
-    P4: "2018-05-01"
+    P3: 'no'
+    P4: '2018-05-01'
   items:
-    - { id: item-1, docType: notary_deed, source: TYPED, fields: { sale_price: "80000.00", acquisition_cost: "50000.00", holding: gt5 } }
-    - { id: item-2, docType: notary_deed, source: TYPED, fields: { sale_price: "60000.00", acquisition_cost: "40000.00", holding: gt5 } }
-    - { id: item-3, docType: notary_deed, source: TYPED, fields: { sale_price: "90000.00", acquisition_cost: "70000.00", holding: gt5 } }
+    - {
+        id: item-1,
+        docType: notary_deed,
+        source: TYPED,
+        fields: { sale_price: '80000.00', acquisition_cost: '50000.00', holding: gt5 },
+      }
+    - {
+        id: item-2,
+        docType: notary_deed,
+        source: TYPED,
+        fields: { sale_price: '60000.00', acquisition_cost: '40000.00', holding: gt5 },
+      }
+    - {
+        id: item-3,
+        docType: notary_deed,
+        source: TYPED,
+        fields: { sale_price: '90000.00', acquisition_cost: '70000.00', holding: gt5 },
+      }
   details: {}
 expected:
   /transfers/0/exemption: property_over_5y
-  /transfers/0/exemptGain: "30000.00"
+  /transfers/0/exemptGain: '30000.00'
   /transfers/1/exemption: property_over_5y
-  /transfers/1/exemptGain: "20000.00"
-  /transfers/2/gain: "20000.00"
-  /transfers/2/exemptGain: "0.00"
-  /incomes/0/gross: "90000.00"
-  /incomes/0/statutoryExpenses: "72000.00"
-  /incomes/0/taxable: "18000.00"
-  /totalBase: "18000.00"
-  /tax/due: "1800.00"
-  /tax/result: "1800.00"
-  /tax/discount/amount: "90.00"
+  /transfers/1/exemptGain: '20000.00'
+  /transfers/2/gain: '20000.00'
+  /transfers/2/exemptGain: '0.00'
+  /incomes/0/gross: '90000.00'
+  /incomes/0/statutoryExpenses: '72000.00'
+  /incomes/0/taxable: '18000.00'
+  /totalBase: '18000.00'
+  /tax/due: '1800.00'
+  /tax/result: '1800.00'
+  /tax/discount/amount: '90.00'
 issueCodes: []

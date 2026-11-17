@@ -11,28 +11,33 @@ status: engineering
 input:
   answers:
     S1: [employed]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "no"
-    L9: "yes"
-    L10: "yes"
-    E1: "1"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'yes'
+    L10: 'yes'
+    E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "15000.00", tax_withheld: "1500.00" } }
-  details: { relief.pension_service: "800.00", relief.home_repair: "1500.00" }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '15000.00', tax_withheld: '1500.00' },
+      }
+  details: { relief.pension_service: '800.00', relief.home_repair: '1500.00' }
 expected:
   /reliefs/0/key: pension_service
-  /reliefs/0/allowed: "800.00"
+  /reliefs/0/allowed: '800.00'
   /reliefs/1/key: home_repair
-  /reliefs/1/claimed: "1500.00"
-  /reliefs/1/allowed: "1022.58"
-  /taxableBase: "13177.42"
-  /tax/due: "1317.74"
-  /tax/result: "-182.26"
+  /reliefs/1/claimed: '1500.00'
+  /reliefs/1/allowed: '1022.58'
+  /taxableBase: '13177.42'
+  /tax/due: '1317.74'
+  /tax/result: '-182.26'
 issueCodes: []

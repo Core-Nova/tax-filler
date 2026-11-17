@@ -12,28 +12,40 @@ status: engineering
 input:
   answers:
     S1: [employed]
-    S2: "yes"
-    S3: "no"
-    S4: "no"
-    L3: "no"
-    L4: "no"
-    L5: "no"
-    L6: "no"
-    L7: "no"
-    L8: "yes"
-    L9: "no"
-    L10: "no"
-    E1: "1"
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'yes'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
   items:
-    - { id: item-1, docType: sb_45_1, source: TYPED, fields: { taxable_income: "20000.00", contributions_withheld: "2400.00", annual_tax_base: "17000.00", reconciliation_done: "false", tax_withheld: "1700.00" } }
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields:
+          {
+            taxable_income: '20000.00',
+            contributions_withheld: '2400.00',
+            annual_tax_base: '17000.00',
+            reconciliation_done: 'false',
+            tax_withheld: '1700.00',
+          },
+      }
   details: {}
 expected:
-  /incomes/0/gross: "22400.00"
-  /incomes/0/contributions: "2400.00"
-  /incomes/0/taxable: "20000.00"
-  /taxableBase: "20000.00"
-  /tax/due: "2000.00"
-  /tax/credits: "20.00"
-  /tax/result: "280.00"
-  /tax/discount/eligible: "false"
+  /incomes/0/gross: '22400.00'
+  /incomes/0/contributions: '2400.00'
+  /incomes/0/taxable: '20000.00'
+  /taxableBase: '20000.00'
+  /tax/due: '2000.00'
+  /tax/credits: '20.00'
+  /tax/result: '280.00'
+  /tax/discount/eligible: 'false'
 issueCodes: []

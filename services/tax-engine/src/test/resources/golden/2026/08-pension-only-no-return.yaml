@@ -5,17 +5,16 @@ status: engineering
 input:
   answers:
     S1: [none]
-    S2: "yes"
+    S2: 'yes'
     S5: [pension]
-    S6: "no"
+    S6: 'no'
     S7: [none]
-  items:
-    []
+  items: []
   details: {}
 expected:
-  /totalBase: "0.00"
-  /taxableBase: "0.00"
-  /tax/due: "0.00"
-  /tax/result: "0.00"
-  /tax/discount/eligible: "false"
+  /totalBase: '0.00'
+  /taxableBase: '0.00'
+  /tax/due: '0.00'
+  /tax/result: '0.00'
+  /tax/discount/eligible: 'false'
 issueCodes: []

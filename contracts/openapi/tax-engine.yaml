@@ -479,11 +479,14 @@ components:
           items: { type: string }
     Computation:
       type: object
-      required: [taxYear, currency, packVersion, incomes, transfers, totalBase, reliefs, taxableBase, tax, formRows, appendices, steps, issues, verify]
+      required: [taxYear, currency, packVersion, packChecksum, incomes, transfers, totalBase, reliefs, taxableBase, tax, formRows, appendices, steps, issues, verify]
       properties:
         taxYear: { type: integer }
         currency: { type: string, enum: [BGN, EUR], description: Follows the tax year (EUR from 2026) }
         packVersion: { type: string }
+        packChecksum:
+          type: string
+          description: SHA-256 (64 lower case hex characters) over the files of the year's rule pack, in name order; names the exact pack bytes the result came from
         incomes:
           type: array
           items: { $ref: '#/components/schemas/Income' }
@@ -614,10 +617,13 @@ components:
           description: The rule is marked [verify]; the app adds the not-legal-advice line.
     RulePack:
       type: object
-      required: [taxYear, version, currency, blocks, questions, outcomes]
+      required: [taxYear, version, packChecksum, currency, blocks, questions, outcomes]
       properties:
         taxYear: { type: integer }
         version: { type: string, examples: ['2026.0.4'] }
+        packChecksum:
+          type: string
+          description: SHA-256 (64 lower case hex characters) over the files of the year's rule pack, in name order
         currency: { type: string, enum: [BGN, EUR] }
         blocks:
           type: array
@@ -669,7 +675,7 @@ components:
         guide: { $ref: '#/components/schemas/Text' }
     InterviewStep:
       type: object
-      required: [question, done, previous, progress, blocks, obsolete, packVersion, schemaVersion, blockStart]
+      required: [question, done, previous, progress, blocks, obsolete, packVersion, packChecksum, schemaVersion, blockStart]
       properties:
         question:
           oneOf:
@@ -689,6 +695,7 @@ components:
           description: Stored answers that no longer apply because an earlier answer changed (keys the pack no longer declares are not listed)
           items: { type: string }
         packVersion: { type: string }
+        packChecksum: { type: string, description: 'SHA-256 of the rule pack files, as in the computation' }
         schemaVersion:
           type: integer
           description: Question format version (1). A client that supports less shows "update the app".
