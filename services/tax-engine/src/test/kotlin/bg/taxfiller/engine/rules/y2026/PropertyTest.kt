@@ -100,6 +100,34 @@ class PropertyTest {
         }
     }
 
+    @Test
+    fun `splitting a sale into two lots of the same security changes nothing`() {
+        val rnd = Random(11)
+        repeat(rounds) {
+            val proceeds = (rnd.nextInt(40000) + 1) * 4
+            val cost = (rnd.nextInt(40000) + 1) * 4
+            val exempt = rnd.nextInt(3) == 0
+            val flag = if (exempt) arrayOf("regulated_market" to "true") else emptyArray()
+            val whole = shares(listOf(lot("l1", "$proceeds.00", "$cost.00", *flag)))
+            val halves =
+                listOf(
+                    lot("l1", "${proceeds / 2}.00", "${cost / 2}.00", *flag),
+                    lot("l2", "${proceeds / 2}.00", "${cost / 2}.00", *flag),
+                )
+            same(compute(whole), compute(shares(halves)))
+            compute(whole).transfers.sumOf { it.gain } shouldBe compute(shares(halves)).transfers.sumOf { it.gain }
+        }
+    }
+
+    private fun lot(
+        id: String,
+        proceeds: String,
+        cost: String,
+        vararg more: Pair<String, String>,
+    ) = CaseItem(id, "broker_statement", "TYPED", mapOf("proceeds" to proceeds, "cost" to cost) + more)
+
+    private fun shares(items: List<CaseItem>) = input(answers(listOf("sale"), "P1" to listOf("securities")), items)
+
     private fun freelance(items: List<CaseItem>) =
         input(
             answers(listOf("freelance"), "F1" to "civil", "F2" to listOf("companies"), "F3" to "no", "F4" to "withheld", "L3" to "yes"),

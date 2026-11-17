@@ -2,8 +2,14 @@
 # Wording has had no accountant or native-speaker review yet. No numbers belong in here.
 issues:
   sales_needs_accountant:
-    bg: 'Продажбите с облагаем доход още не се изчисляват тук. Нужен е счетоводител.'
-    en: 'Taxable sales are not computed here yet. An accountant is needed.'
+    bg: 'Продажба на автомобил, притежаван до година, и на други неща още не се изчислява тук. Нужен е счетоводител.'
+    en: 'The sale of a vehicle held up to a year and of other things is not computed here yet. An accountant is needed.'
+  sale_item_missing:
+    bg: 'Липсва документ за продажбата (нотариален акт или отчет на брокера), затова облагаемият доход не е изчислен.'
+    en: 'The document for the sale (notary deed or broker statement) is missing, so the taxable amount is not computed.'
+  sale_currency_not_converted:
+    bg: 'Сумите в документа за продажба са в друга валута. Конвертирането още не е изчислено, документът не е използван.'
+    en: 'The amounts in the sale document are in another currency. Conversion is not computed yet, the document was not used.'
   abroad_needs_accountant:
     bg: 'Доходите от чужбина още не се изчисляват тук. Нужен е счетоводител.'
     en: 'Income from abroad is not computed here yet. An accountant is needed.'
@@ -25,9 +31,15 @@ issues:
   answer_missing:
     bg: 'Липсва отговор, нужен за изчислението.'
     en: 'An answer needed for the computation is missing.'
-  equalisation_not_computed:
-    bg: 'Годишното изравняване на осигуровките още не е изчислено.'
-    en: 'The yearly social security equalisation is not computed yet.'
+  selfinsured_unsure:
+    bg: 'Не е ясно дали сам плащаш осигуровките си. Годишното изравняване не е изчислено.'
+    en: 'It is not clear whether you pay your own social security. The yearly balance was not computed.'
+  selfinsured_months_assumed:
+    bg: 'Не са посочени месеците на осигуряване: приети са първите месеци от годината.'
+    en: 'The months of insurance are not given: the first months of the year were assumed.'
+  selfinsured_months_invalid:
+    bg: 'Списъкът с месеци на осигуряване не е валиден (брой, повторения или стойности извън 1 до 12). Приети са първите месеци от годината.'
+    en: 'The list of insured months is not valid (count, repeats or values outside 1 to 12). The first months of the year were assumed.'
   employment_income_missing:
     bg: 'Липсва служебна бележка от работодател. Доходът от трудов договор не е включен.'
     en: 'An employer certificate is missing. Employment income is not included.'
@@ -122,6 +134,21 @@ steps:
   relief.employer_applied:
     bg: 'Облекчения, вече приложени от работодателя'
     en: 'Reliefs already applied by the employer'
+  transfer.realestate:
+    bg: 'Продажба на имот: облагаема печалба след нормативното приспадане'
+    en: 'Sale of a property: taxable gain after the statutory deduction'
+  transfer.securities:
+    bg: 'Продажба на акции, фондове или крипто: печалба, нетирана със загубите за годината'
+    en: 'Sale of shares, funds or crypto: gain net of the losses of the year'
+  selfinsured.insurable:
+    bg: 'Осигурителен доход за годината след минимума и максимума'
+    en: 'Insurable income of the year after the minimum and maximum'
+  selfinsured.due:
+    bg: 'Осигурителни вноски, дължими за годината'
+    en: 'Contributions due for the year'
+  selfinsured.balance:
+    bg: 'Изравняване на осигуровките: за довнасяне (положително) или надплатено (отрицателно)'
+    en: 'Contribution balance: to pay (positive) or overpaid (negative)'
 income:
   EMPLOYMENT:
     bg: 'Доход от трудов договор'
@@ -132,6 +159,9 @@ income:
   RENT:
     bg: 'Доход от наем'
     en: 'Rental income'
+  TRANSFER:
+    bg: 'Доход от продажба на имущество'
+    en: 'Income from the sale of property'
 
 # {placeholders} are filled in by the calculator
 templates:

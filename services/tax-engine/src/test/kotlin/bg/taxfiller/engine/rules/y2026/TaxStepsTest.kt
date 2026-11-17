@@ -12,6 +12,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
 
 private fun rentAnswers(
@@ -149,8 +150,10 @@ class TaxStepsTest {
 
     @Test
     fun `scope hooks leave the value open and say so`() {
-        val sale = compute(input(answers(listOf("sale"), "P1" to listOf("securities"))))
+        val sale = compute(input(answers(listOf("sale"), "P1" to listOf("other"), "P7" to "a painting")))
         sale.issues.single { it.code == "sales_needs_accountant" }.severity shouldBe Severity.ERROR
+        val noDeed = compute(input(answers(listOf("sale"), "P1" to listOf("securities"))))
+        noDeed.issues.single { it.code == "sale_item_missing" }.severity shouldBe Severity.ERROR
         val exempt =
             compute(input(answers(listOf("sale"), "P1" to listOf("realestate"), "P2" to "gt5", "P3" to "no", "P4" to "2015-05-01")))
         exempt.codes().shouldBeEmpty()
@@ -170,8 +173,8 @@ class TaxStepsTest {
                     ),
                 ),
             )
-        self.equalisation shouldBe null
-        self.issues.single { it.code == "equalisation_not_computed" }.severity shouldBe Severity.WARNING
+        self.equalisation shouldNotBe null
+        self.codes() shouldBe listOf("company_income_missing")
     }
 
     @Test

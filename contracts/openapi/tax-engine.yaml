@@ -343,14 +343,54 @@ components:
           items: { $ref: '#/components/schemas/CaseItem' }
         details:
           type: object
-          description: Values the questionnaire does not collect (children.count, relief.*, advance.freelance), as strings
+          description: Values the questionnaire does not collect (children.count, relief.*, advance.freelance, selfinsured.months), as strings
           additionalProperties: { type: [string, 'null'] }
+    Transfer:
+      type: object
+      required: [id, kind, refs, proceeds, cost, gain, exemptGain, exemption]
+      properties:
+        id: { type: string, examples: [tr-1] }
+        kind: { type: string, enum: [REAL_ESTATE, SECURITIES] }
+        refs: { type: array, items: { type: string } }
+        proceeds: { $ref: '#/components/schemas/Money' }
+        cost: { $ref: '#/components/schemas/Money' }
+        gain: { $ref: '#/components/schemas/Money', description: Signed, proceeds minus cost }
+        exemptGain: { $ref: '#/components/schemas/Money', description: The gain when exempt, else 0.00 }
+        exemption:
+          type: [string, 'null']
+          description: Why the gain is not taxed (regulated_market, home_over_3y, property_over_5y, land_over_5y), null when taxed
+    Equalisation:
+      type: object
+      required: [months, activityIncome, employmentIncome, minimumTotal, maximumTotal, insurableIncome, limit, pensionDue, healthDue, contributionsDue, advancePaid, balance, refs]
+      properties:
+        months:
+          type: array
+          items:
+            type: object
+            required: [month, minimum, maximum, advanceIncome]
+            properties:
+              month: { type: integer, minimum: 1, maximum: 12 }
+              minimum: { $ref: '#/components/schemas/Money' }
+              maximum: { $ref: '#/components/schemas/Money' }
+              advanceIncome: { $ref: '#/components/schemas/Money' }
+        activityIncome: { $ref: '#/components/schemas/Money' }
+        employmentIncome: { $ref: '#/components/schemas/Money' }
+        minimumTotal: { $ref: '#/components/schemas/Money' }
+        maximumTotal: { $ref: '#/components/schemas/Money' }
+        insurableIncome: { $ref: '#/components/schemas/Money' }
+        limit: { type: string, enum: [NONE, MINIMUM, MAXIMUM, EMPLOYMENT] }
+        pensionDue: { $ref: '#/components/schemas/Money' }
+        healthDue: { $ref: '#/components/schemas/Money' }
+        contributionsDue: { $ref: '#/components/schemas/Money', description: Full amount for the year; reduces the tax base }
+        advancePaid: { $ref: '#/components/schemas/Money' }
+        balance: { $ref: '#/components/schemas/Money', description: Above 0 to pay, below 0 overpaid }
+        refs: { type: array, items: { type: string } }
     Income:
       type: object
       required: [id, category, appendix, refs, gross, statutoryExpenses, contributions, taxable, taxWithheld, advancePaid]
       properties:
         id: { type: string, examples: [inc-1] }
-        category: { type: string, enum: [EMPLOYMENT, FREELANCE, RENT] }
+        category: { type: string, enum: [EMPLOYMENT, FREELANCE, RENT, TRANSFER], description: 'TRANSFER = taxed part of sales (appendix 5)' }
         appendix: { type: string }
         refs:
           type: array
@@ -439,7 +479,7 @@ components:
           items: { type: string }
     Computation:
       type: object
-      required: [taxYear, currency, packVersion, incomes, totalBase, reliefs, taxableBase, tax, formRows, appendices, steps, issues, verify]
+      required: [taxYear, currency, packVersion, incomes, transfers, totalBase, reliefs, taxableBase, tax, formRows, appendices, steps, issues, verify]
       properties:
         taxYear: { type: integer }
         currency: { type: string, enum: [BGN, EUR], description: Follows the tax year (EUR from 2026) }
@@ -447,6 +487,10 @@ components:
         incomes:
           type: array
           items: { $ref: '#/components/schemas/Income' }
+        transfers:
+          type: array
+          description: Sales reported in appendix 5 (H18), taxed or exempt
+          items: { $ref: '#/components/schemas/Transfer' }
         totalBase: { $ref: '#/components/schemas/Money' }
         reliefs:
           type: array
@@ -454,8 +498,10 @@ components:
         taxableBase: { $ref: '#/components/schemas/Money' }
         tax: { $ref: '#/components/schemas/TaxResult' }
         equalisation:
-          type: ['object', 'null']
-          description: Self-insured equalisation; null until it is built
+          oneOf:
+            - { $ref: '#/components/schemas/Equalisation' }
+            - { type: 'null' }
+          description: Yearly contribution balance of a self-insured person (H16); null when F3 is not yes or it could not be computed
         formRows:
           type: array
           description: Rows of form 2001 and its appendices filled from the year's form.yaml (H21), in model order

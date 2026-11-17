@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.form
 
+import bg.taxfiller.engine.model.CaseItem
 import bg.taxfiller.engine.model.Computation
 import bg.taxfiller.engine.model.FormRow
 import bg.taxfiller.engine.rules.y2026.Cases
@@ -90,6 +91,76 @@ class FormRowsTest {
         c.value("main.IV.to_pay") shouldBe "150.00"
         c.value("main.IV.to_refund") shouldBe "0.00"
         c.formRows.map { it.code } shouldNotContain "app1.employer[3].taxable_income"
+    }
+
+    private val sales =
+        Cases.input(
+            Cases.answers(listOf("sale"), "P1" to listOf("securities", "realestate"), "P2" to "lt3", "P3" to "no"),
+            listOf(
+                CaseItem("l1", "broker_statement", "TYPED", mapOf("proceeds" to "20000.00", "cost" to "12000.00")),
+                CaseItem(
+                    "l2",
+                    "broker_statement",
+                    "TYPED",
+                    mapOf("proceeds" to "3000.00", "cost" to "1000.00", "regulated_market" to "true"),
+                ),
+                CaseItem("d1", "notary_deed", "TYPED", mapOf("sale_price" to "100000.00", "acquisition_cost" to "90000.00")),
+            ),
+        )
+
+    private val selfInsured =
+        Cases.input(
+            Cases.answers(
+                listOf("freelance"),
+                "F1" to "civil",
+                "F2" to listOf("individuals"),
+                "F3" to "yes",
+                "F4" to "none",
+                "F5" to "20000.00",
+                "F6" to "800.00",
+                "F7" to 12,
+            ),
+        )
+
+    @Test
+    fun `sales fill appendix 5 per transfer and in total`() {
+        val c = Cases.compute(sales)
+        // the property comes first, then the lots in the order of the items
+        c.value("app5.transfer[1].proceeds") shouldBe "100000.00"
+        c.value("app5.transfer[1].cost") shouldBe "90000.00"
+        c.value("app5.transfer[1].gain") shouldBe "10000.00"
+        c.value("app5.transfer[2].gain") shouldBe "8000.00"
+        c.value("app5.transfer[2].exempt_gain") shouldBe "0.00"
+        c.value("app5.transfer[3].exempt_gain") shouldBe "2000.00"
+        c.value("app5.total.proceeds") shouldBe "123000.00"
+        c.value("app5.total.exempt_gain") shouldBe "2000.00"
+        // shares 8000 plus the property 10000 less 10%
+        c.value("app5.total.taxable") shouldBe "17000.00"
+        c.value("main.IV.total_base") shouldBe "17000.00"
+        c.row("app5.transfer[2].proceeds").refs shouldBe listOf("item:l1")
+        c.appendices shouldBe listOf("5")
+    }
+
+    @Test
+    fun `the self-insured balance fills the equalisation rows of appendix 3`() {
+        val c = Cases.compute(selfInsured)
+        c.value("app3.equalisation.activity_income") shouldBe "15000.00"
+        c.value("app3.equalisation.insurable_income") shouldBe "15000.00"
+        c.value("app3.equalisation.pension_due") shouldBe "2970.00"
+        c.value("app3.equalisation.health_due") shouldBe "1200.00"
+        c.value("app3.equalisation.contributions_due") shouldBe "4170.00"
+        c.value("app3.equalisation.advance_paid") shouldBe "2668.80"
+        c.value("app3.equalisation.balance") shouldBe "1501.20"
+        c.value("app3.income[1].contributions") shouldBe "4170.00"
+        c.row("app3.equalisation.balance").refs shouldBe listOf("answer:F3", "answer:F6", "answer:F7", "income:inc-1")
+    }
+
+    @Test
+    fun `the equalisation rows are zero for a person who is not self-insured`() {
+        val c = Cases.compute(freelancer)
+        c.value("app3.equalisation.balance") shouldBe "0.00"
+        c.row("app3.equalisation.balance").refs shouldBe emptyList()
+        c.value("app5.total.taxable") shouldBe "0.00"
     }
 
     @Test

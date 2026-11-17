@@ -67,7 +67,7 @@ data class ParameterSet(
         const val LIST = "list"
         const val REFERENCE = "reference"
         val UNITS = setOf("EUR", "BGN", "percent", "count", LIST, REFERENCE)
-        private val mapper = ObjectMapper().registerKotlinModule()
+        private val mapper = ObjectMapper().registerKotlinModule().findAndRegisterModules()
 
         fun load(taxYear: Int): ParameterSet {
             val stream =
@@ -94,13 +94,22 @@ class ParameterReader(
 ) {
     private val used = sortedSetOf<String>()
 
-    private fun read(key: String): Parameter =
-        set.get(key, date).also {
+    private fun read(
+        key: String,
+        at: LocalDate? = date,
+    ): Parameter =
+        set.get(key, at).also {
             if (it.provisional) used += it.key
         }
 
     /** The number of [key]; the call fails for a key that has none (a pack authoring error). */
     fun number(key: String): BigDecimal = read(key).value ?: error("parameter $key has no value")
+
+    /** The number of [key] valid on [at], for a parameter that changes during the year (date ranges). */
+    fun number(
+        key: String,
+        at: LocalDate,
+    ): BigDecimal = read(key, at).value ?: error("parameter $key has no value on $at")
 
     /** The number of [key], or null when the amount is still unknown (provisional with no value). */
     fun numberOrNull(key: String): BigDecimal? = read(key).value

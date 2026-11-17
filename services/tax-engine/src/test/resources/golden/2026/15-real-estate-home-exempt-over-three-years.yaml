@@ -1,0 +1,32 @@
+# Synthetic case, no real person. The only home sold this year after more than three years: exempt (чл. 13), reported.
+# Engineering case pending accountant sign-off.
+name: Home sold after more than three years, exempt
+status: engineering
+input:
+  answers:
+    S1: [sale]
+    S2: "yes"
+    S3: "no"
+    S4: "no"
+    L3: "no"
+    L4: "no"
+    L5: "no"
+    L6: "no"
+    L7: "no"
+    L8: "no"
+    L9: "no"
+    L10: "no"
+    P1: [realestate]
+    P2: 3to5
+    P3: "yes"
+    P3A: "yes"
+    P4: "2022-03-01"
+  items:
+    - { id: item-1, docType: notary_deed, source: TYPED, fields: { sale_price: "150000.00", acquisition_cost: "100000.00" } }
+  details: {}
+expected:
+  /transfers/0/exemption: home_over_3y
+  /transfers/0/exemptGain: "50000.00"
+  /totalBase: "0.00"
+  /tax/due: "0.00"
+issueCodes: []

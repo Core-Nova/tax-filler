@@ -76,3 +76,31 @@ parameters:
   - { key: appendix.employment, unit: reference, text: '1', article: 'Образец 2001, приложение 1', provisional: false }
   - { key: appendix.freelance, unit: reference, text: '3', article: 'Образец 2001, приложение 3', provisional: false }
   - { key: appendix.rent, unit: reference, text: '4', article: 'Образец 2001, приложение 4', provisional: false }
+  - { key: appendix.transfer, unit: reference, text: '5', article: 'Образец 2001, приложение 5', provisional: false }
+
+  # Sales (H18; skills/tax-law/bg-income-types-and-rates, чл. 13 and чл. 33). Gains are in the annual base at rate.annual.
+  # Statutory deduction from a property gain: the skill says "10% of the gain" [verify]
+  - { key: sale.realestate.statutory_deduction, value: '10', unit: percent, article: 'ЗДДФЛ чл. 33', provisional: true }
+  # Exempt without limit on tax: one home held over 3 years, and up to two other properties held over 5 years
+  # (land: any number held over 5 years). The holding periods are the answer values of P2 (lt3, 3to5, gt5).
+  - { key: sale.realestate.exempt.home_max, value: '1', unit: count, article: 'ЗДДФЛ чл. 13', provisional: false }
+  - { key: sale.realestate.exempt.other_max, value: '2', unit: count, article: 'ЗДДФЛ чл. 13', provisional: false }
+  # Shares sold on a regulated EU/EEA market are exempt; the entry carries the article of the exemption
+  - { key: sale.securities.exemption, unit: reference, text: 'regulated EU/EEA market', article: 'ЗДДФЛ чл. 13', provisional: false }
+  # Other gains: proceeds minus acquisition cost, losses of the year offset against gains of the year, never below 0
+  # (the skill says "gains net of losses in the year"; carry forward and the exact rule are not confirmed)
+  - { key: sale.securities.offset, unit: reference, text: 'losses offset within the year', article: 'ЗДДФЛ чл. 33', provisional: true }
+
+  # Self-insured yearly balance (H16; skills/tax-law/bg-social-security-self-insured). Amounts per month,
+  # keyed by date range; every one comes from secondary sources, the August maximum is not seen in the official text.
+  - { key: selfinsured.income.min, value: '550.66', unit: EUR, article: 'КСО, минимален осигурителен доход на самоосигуряващите се', provisional: true, validFrom: '2026-01-01', validTo: '2026-07-31' }
+  - { key: selfinsured.income.min, value: '620.20', unit: EUR, article: 'КСО, минимален осигурителен доход на самоосигуряващите се', provisional: true, validFrom: '2026-08-01' }
+  - { key: selfinsured.income.max, value: '2111.64', unit: EUR, article: 'КСО, максимален месечен осигурителен доход', provisional: true, validFrom: '2026-01-01', validTo: '2026-07-31' }
+  - { key: selfinsured.income.max, value: '2300.00', unit: EUR, article: 'КСО, максимален месечен осигурителен доход', provisional: true, validFrom: '2026-08-01' }
+  # Pension: 19.8% (born before 1960), or 14.8% plus 5% universal fund: the same 19.8% in all. Optional sickness and
+  # maternity (3.5%) is not computed: the questionnaire does not ask whether the person chose it.
+  - { key: selfinsured.rate.pension, value: '19.8', unit: percent, article: 'КСО, вноска за пенсионно осигуряване', provisional: true }
+  - { key: selfinsured.rate.health, value: '8', unit: percent, article: 'ЗЗО, здравноосигурителна вноска', provisional: true }
+  # Insurable income from employment insured elsewhere counts towards the maximum; the minimum then does not apply.
+  # How the form instructions treat this is not confirmed.
+  - { key: selfinsured.employment_cap, unit: reference, text: 'employment income insured elsewhere reduces the maximum and lifts the minimum', article: 'КСО, общ максимален осигурителен доход', provisional: true }

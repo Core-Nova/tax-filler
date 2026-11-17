@@ -1,8 +1,10 @@
 package bg.taxfiller.engine.rules.y2026
 
 import bg.taxfiller.engine.model.CaseItem
+import bg.taxfiller.engine.model.Equalisation
 import bg.taxfiller.engine.model.Income
 import bg.taxfiller.engine.model.IncomeCategory
+import bg.taxfiller.engine.model.Transfer
 import bg.taxfiller.engine.rules.Money
 import java.math.BigDecimal
 
@@ -11,6 +13,8 @@ data class IncomeResult(
     val incomes: List<Income>,
     val employerApplied: BigDecimal,
     val employerRefs: List<String>,
+    val transfers: List<Transfer> = emptyList(),
+    val equalisation: Equalisation? = null,
 )
 
 private data class Amounts(
@@ -40,8 +44,16 @@ class IncomeBuilder2026(
         employment()
         freelance(certificates.takeIf { kind == CertificateKind.FREELANCE }.orEmpty())
         rent(certificates.takeIf { kind == CertificateKind.RENT }.orEmpty())
+        val sales = sales()
         certificateIssues(kind, certificates)
-        return IncomeResult(incomes.toList(), employerApplied, employerRefs.toList())
+        return IncomeResult(incomes.toList(), employerApplied, employerRefs.toList(), sales.transfers)
+    }
+
+    /** Sales (H18): every taxed part becomes an income of category TRANSFER (appendix 5). */
+    private fun sales(): SalesResult {
+        val result = SalesBuilder2026(run).build()
+        result.incomes.forEach { add(IncomeCategory.TRANSFER, it.refs, Amounts(gross = it.gross, expenses = it.expenses)) }
+        return result
     }
 
     /** Which income a company's certificate (sb_45_4) is for follows from the answers; when both fit, it cannot be told. */

@@ -56,6 +56,28 @@ documents:
     count: 1
     scanned: false
 
+  - docType: notary_deed
+    title: { bg: 'Нотариален акт за продажбата на имот', en: 'Notary deed of the property sale' }
+    help:
+      {
+        bg: 'Един документ за всеки продаден имот: продажна цена и цена на придобиване. Показва се и когато продажбата е освободена от данък.',
+        en: 'One document for each property sold: sale price and acquisition cost. Needed even when the sale is exempt from tax.',
+      }
+    when: { includes: [P1, realestate] }
+    required: { includes: [P1, realestate] }
+    scanned: false
+
+  - docType: broker_statement
+    title: { bg: 'Годишен отчет на брокера', en: 'Broker annual statement' }
+    help:
+      {
+        bg: 'Един ред за всяка продадена позиция: приходи, цена на придобиване и дали е търгувана на регулиран пазар в ЕС или ЕИП.',
+        en: 'One entry for each position sold: proceeds, acquisition cost, and whether it traded on a regulated EU or EEA market.',
+      }
+    when: { includes: [P1, securities] }
+    required: { includes: [P1, securities] }
+    scanned: false
+
   - docType: parent_declaration
     title: { bg: 'Декларация от другия родител', en: 'Declaration from the other parent' }
     help:
@@ -247,6 +269,61 @@ fields:
         type: date,
         label: { bg: 'Дата на декларацията', en: 'Date of the declaration' },
       }
+
+  notary_deed:
+    - {
+        key: sale_price,
+        type: money,
+        required: true,
+        label: { bg: 'Продажна цена', en: 'Sale price' },
+      }
+    - {
+        key: acquisition_cost,
+        type: money,
+        required: true,
+        label: { bg: 'Цена на придобиване', en: 'Acquisition cost' },
+      }
+    - { key: sale_date, type: date, label: { bg: 'Дата на продажбата', en: 'Date of the sale' } }
+    - {
+        key: acquisition_date,
+        type: date,
+        label: { bg: 'Дата на придобиване', en: 'Date of acquisition' },
+      }
+    - {
+        key: holding,
+        type: text,
+        label: { bg: 'Срок на притежание (lt3, 3to5 или gt5)', en: 'Holding period (lt3, 3to5 or gt5)' },
+      }
+    - { key: home, type: checkbox, label: { bg: 'Жилище', en: 'Residential property' } }
+    - {
+        key: land,
+        type: checkbox,
+        label: { bg: 'Земеделска или горска земя', en: 'Agricultural or forest land' },
+      }
+    - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
+
+  broker_statement:
+    - { key: instrument, type: text, label: { bg: 'Инструмент', en: 'Instrument' } }
+    - { key: isin, type: text, label: { bg: 'ISIN', en: 'ISIN' } }
+    - {
+        key: proceeds,
+        type: money,
+        required: true,
+        label: { bg: 'Приходи от продажбата', en: 'Sale proceeds' },
+      }
+    - {
+        key: cost,
+        type: money,
+        required: true,
+        label: { bg: 'Цена на придобиване', en: 'Acquisition cost' },
+      }
+    - {
+        key: regulated_market,
+        type: checkbox,
+        label: { bg: 'Регулиран пазар в ЕС или ЕИП', en: 'Regulated EU or EEA market' },
+      }
+    - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
+    - { key: tax_year, type: year, label: { bg: 'Година', en: 'Year' } }
 
   other:
     - { key: description, type: text, required: true, label: { bg: 'Описание', en: 'Description' } }

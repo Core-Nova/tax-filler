@@ -20,9 +20,9 @@
 #
 # Appendices 1 to 6 are confirmed by two secondary sources in the skill. Appendix 10 (reliefs) is not
 # confirmed ([verify] in the skill): it is provisional and goes to `verify` when it is used. Appendices
-# 5 (transfers) and 6 (other sources) have no rows yet: the computation has no field for them until the
-# sales item (H18) and other sources are built.
-formVersion: '2026.0.1'
+# 5 (transfers) has rows since the sales item (H18); 6 (other sources) has none yet: the computation has no field for it until the
+# other sources are built.
+formVersion: '2026.0.2'
 taxYear: 2026
 
 parts:
@@ -83,6 +83,14 @@ appendices:
       - { code: app3.total.taxable, label: { bg: 'Общо облагаем доход', en: 'Total taxable income' }, from: 'incomes[category=FREELANCE].taxable', total: true }
       - { code: app3.total.tax_withheld, label: { bg: 'Общо удържан данък', en: 'Total tax withheld' }, from: 'incomes[category=FREELANCE].taxWithheld', total: true }
       - { code: app3.total.advance_paid, label: { bg: 'Общо внесен авансов данък', en: 'Total advance tax paid' }, from: 'incomes[category=FREELANCE].advancePaid', total: true }
+      # yearly contribution balance of the self-insured (H16): one value each, zero when the person is not self-insured
+      - { code: app3.equalisation.activity_income, label: { bg: 'Доход от дейността за изравняване', en: 'Activity income for the equalisation' }, from: 'equalisation[].activityIncome', total: true }
+      - { code: app3.equalisation.insurable_income, label: { bg: 'Осигурителен доход за годината', en: 'Insurable income of the year' }, from: 'equalisation[].insurableIncome', total: true }
+      - { code: app3.equalisation.pension_due, label: { bg: 'Дължими вноски за пенсии', en: 'Pension contributions due' }, from: 'equalisation[].pensionDue', total: true }
+      - { code: app3.equalisation.health_due, label: { bg: 'Дължими здравни вноски', en: 'Health contributions due' }, from: 'equalisation[].healthDue', total: true }
+      - { code: app3.equalisation.contributions_due, label: { bg: 'Общо дължими вноски за годината', en: 'Total contributions due for the year' }, from: 'equalisation[].contributionsDue', total: true }
+      - { code: app3.equalisation.advance_paid, label: { bg: 'Платени авансови вноски', en: 'Advance contributions paid' }, from: 'equalisation[].advancePaid', total: true }
+      - { code: app3.equalisation.balance, label: { bg: 'Вноски за довнасяне (отрицателно: надплатени)', en: 'Contributions to pay (negative: overpaid)' }, from: 'equalisation[].balance', total: true }
 
   - id: '4'
     title: { bg: 'Приложение 4. Доходи от наем и други права или имущество', en: 'Appendix 4. Rent and paid use of rights or property' }
@@ -96,9 +104,16 @@ appendices:
       - { code: app4.total.tax_withheld, label: { bg: 'Общо удържан данък', en: 'Total tax withheld' }, from: 'incomes[category=RENT].taxWithheld', total: true }
       - { code: app4.total.advance_paid, label: { bg: 'Общо внесен авансов данък', en: 'Total advance tax paid' }, from: 'incomes[category=RENT].advancePaid', total: true }
 
-  # no rows until the sales item (H18) adds a transfer income to the computation
   - id: '5'
     title: { bg: 'Приложение 5. Доходи от прехвърляне на права или имущество', en: 'Appendix 5. Transfer of rights or property' }
+    rows:
+      - { code: 'app5.transfer[].proceeds', label: { bg: 'Продажна цена', en: 'Sale price' }, repeat: 'transfers[]', from: proceeds }
+      - { code: 'app5.transfer[].cost', label: { bg: 'Цена на придобиване', en: 'Acquisition cost' }, repeat: 'transfers[]', from: cost }
+      - { code: 'app5.transfer[].gain', label: { bg: 'Печалба или загуба', en: 'Gain or loss' }, repeat: 'transfers[]', from: gain }
+      - { code: 'app5.transfer[].exempt_gain', label: { bg: 'Освободена от данък печалба', en: 'Gain exempt from tax' }, repeat: 'transfers[]', from: exemptGain }
+      - { code: app5.total.proceeds, label: { bg: 'Общо продажни цени', en: 'Total sale prices' }, from: 'transfers[].proceeds', total: true }
+      - { code: app5.total.exempt_gain, label: { bg: 'Общо освободени печалби', en: 'Total exempt gains' }, from: 'transfers[].exemptGain', total: true }
+      - { code: app5.total.taxable, label: { bg: 'Общо облагаем доход', en: 'Total taxable income' }, from: 'incomes[category=TRANSFER].taxable', total: true }
 
   # no rows until other sources (чл. 35) are computed
   - id: '6'

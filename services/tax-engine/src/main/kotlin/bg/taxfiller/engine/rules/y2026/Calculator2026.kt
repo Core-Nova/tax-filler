@@ -19,8 +19,8 @@ import java.math.BigDecimal
 /**
  * The computation of tax year 2026, in the order of contracts/computation/README.md: incomes,
  * total base, reliefs, tax due, credits, result, discount. Every number comes from `parameters.yaml`.
- * The form rows come from the year's form model ([FormBuilder]). Not built yet: self-insured equalisation
- * (H16), sales (H18), income from abroad.
+ * The form rows come from the year's form model ([FormBuilder]). Self-insured equalisation (H16) and sales
+ * (H18) are computed before the totals; not built yet: income from abroad.
  */
 class Calculator2026(
     private val parameters: ParameterSet,
@@ -38,8 +38,11 @@ class Calculator2026(
     override fun calculate(input: CaseInput): Calculation {
         val run = Run2026(taxYear, input, ParameterReader(parameters))
         ScopeChecks2026.check(run)
-        val built = IncomeBuilder2026(run).build()
+        val first = IncomeBuilder2026(run).build()
+        val equalised = Equalisation2026(run).apply(first.incomes)
+        val built = first.copy(incomes = equalised.incomes, equalisation = equalised.equalisation)
         built.incomes.forEach { run.steps += incomeStep(it) }
+        run.steps += equalised.steps
         run.incomeRefs = built.incomes.map { "income:${it.id}" }.ifEmpty { listOf("answer:S1") }
         val totalBase = Money.round(built.incomes.sumOf { it.taxable })
         run.steps +=
@@ -76,11 +79,12 @@ class Calculator2026(
         currency = parameters.currency,
         packVersion = pack.version,
         incomes = built.incomes,
+        transfers = built.transfers,
         totalBase = totalBase,
         reliefs = reliefs.reliefs,
         taxableBase = reliefs.taxableBase,
         tax = tax,
-        equalisation = null,
+        equalisation = built.equalisation,
         formRows = emptyList(),
         appendices = emptyList(),
         steps = run.steps.toList(),

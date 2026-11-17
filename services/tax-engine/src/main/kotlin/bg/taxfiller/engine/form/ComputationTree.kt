@@ -2,10 +2,14 @@ package bg.taxfiller.engine.form
 
 import bg.taxfiller.engine.model.Computation
 import bg.taxfiller.engine.model.Discount
+import bg.taxfiller.engine.model.Equalisation
 import bg.taxfiller.engine.model.Income
 import bg.taxfiller.engine.model.IncomeCategory
+import bg.taxfiller.engine.model.InsurableLimit
 import bg.taxfiller.engine.model.Relief
 import bg.taxfiller.engine.model.TaxResult
+import bg.taxfiller.engine.model.Transfer
+import bg.taxfiller.engine.model.TransferKind
 import java.math.BigDecimal
 
 /**
@@ -18,6 +22,9 @@ object ComputationTree {
             "totalBase" to c.totalBase,
             "taxableBase" to c.taxableBase,
             "incomes" to c.incomes.map { income(it) },
+            "transfers" to c.transfers.map { transfer(it) },
+            // a list of none or one, so a row reads zero (and has no refs) when the person is not self-insured
+            "equalisation" to listOfNotNull(c.equalisation).map { equalisation(it) },
             "reliefs" to c.reliefs.map { relief(it) },
             "tax" to tax(c.tax),
         )
@@ -34,6 +41,29 @@ object ComputationTree {
             "taxable" to i.taxable,
             "taxWithheld" to i.taxWithheld,
             "advancePaid" to i.advancePaid,
+        )
+
+    private fun transfer(t: Transfer): Map<String, Any?> =
+        mapOf(
+            "id" to t.id,
+            "kind" to t.kind.name,
+            "refs" to t.refs,
+            "proceeds" to t.proceeds,
+            "cost" to t.cost,
+            "gain" to t.gain,
+            "exemptGain" to t.exemptGain,
+        )
+
+    private fun equalisation(e: Equalisation): Map<String, Any?> =
+        mapOf(
+            "refs" to e.refs,
+            "activityIncome" to e.activityIncome,
+            "insurableIncome" to e.insurableIncome,
+            "pensionDue" to e.pensionDue,
+            "healthDue" to e.healthDue,
+            "contributionsDue" to e.contributionsDue,
+            "advancePaid" to e.advancePaid,
+            "balance" to e.balance,
         )
 
     private fun relief(r: Relief): Map<String, Any?> =
@@ -58,7 +88,28 @@ object ComputationTree {
         )
 
     /** Values a filter on a field may name, where the set is closed; other filter values are not checked at load. */
-    val closedFilterValues: Map<String, Set<String>> = mapOf("category" to IncomeCategory.entries.map { it.name }.toSet())
+    val closedFilterValues: Map<String, Set<String>> =
+        mapOf(
+            "category" to IncomeCategory.entries.map { it.name }.toSet(),
+            "kind" to TransferKind.entries.map { it.name }.toSet(),
+        )
+
+    private fun prototypeEqualisation(zero: BigDecimal) =
+        Equalisation(
+            months = emptyList(),
+            activityIncome = zero,
+            employmentIncome = zero,
+            minimumTotal = zero,
+            maximumTotal = zero,
+            insurableIncome = zero,
+            limit = InsurableLimit.NONE,
+            pensionDue = zero,
+            healthDue = zero,
+            contributionsDue = zero,
+            advancePaid = zero,
+            balance = zero,
+            refs = listOf("answer:prototype"),
+        )
 
     /**
      * A computation with one element in every list (one income per category, one relief), used to check
@@ -76,11 +127,12 @@ object ComputationTree {
                 currency = "EUR",
                 packVersion = "prototype",
                 incomes = incomes,
+                transfers = listOf(Transfer("proto", TransferKind.REAL_ESTATE, listOf("item:proto"), zero, zero, zero, zero, null)),
                 totalBase = zero,
                 reliefs = listOf(Relief("prototype", "-", zero, zero, zero, listOf("answer:prototype"))),
                 taxableBase = zero,
                 tax = TaxResult("0", zero, zero, zero, zero, zero, Discount(false, zero)),
-                equalisation = null,
+                equalisation = prototypeEqualisation(zero),
                 formRows = emptyList(),
                 appendices = emptyList(),
                 steps = emptyList(),

@@ -73,6 +73,7 @@ No names or identifiers are needed for the computation; filing-service may leave
   "taxableBase": "…",
   "tax": { "rate": "10", "due": "…", "withheld": "…", "advancePaid": "…", "credits": "…",
            "result": "-412.50", "discount": { "eligible": false, "amount": "0.00" } },
+  "transfers": [],
   "equalisation": null,
   "formRows": [ { "code": "app1.employer[1].taxable_income", "label": { "bg": "…", "en": "…" },
                   "value": "18000.00", "refs": ["item:uuid"] } ],
@@ -111,14 +112,20 @@ The order follows the form instructions for the year (`verify` against the 2026 
      `statutoryExpenses = gross × expense percent of the category` (25% general, 40% royalties
      and authors' fees; percent from parameters), then `contributions` withheld or paid.
    - rent (R3, R4A): `statutoryExpenses = 10%` of gross; R5A share applies first.
-   - sales (P block): per transaction; exempt cases from чл. 13 produce an income with
-     `taxable = 0` and an exemption step, still reported (appendix 5 / non-taxable list).
+   - sales (P block, H18): every sale is a `transfers[]` entry for appendix 5, taxed or exempt (still reported). A
+     property (`notary_deed` item: `sale_price`, `acquisition_cost`, optional `holding`, `home`, `land`, `currency`)
+     is exempt for one home held over 3 years and up to two other properties held over 5 years (land: any number),
+     else `gain = price - cost` less the statutory deduction of the gain (10%), as an income of category
+     `TRANSFER` (loss: nothing, not offset). Shares, funds and crypto (`broker_statement` items: `proceeds`, `cost`,
+     `regulated_market`, `currency`, one per lot) are exempt on a regulated EU/EEA market; the other lots give one
+     `TRANSFER` income of proceeds less cost, never below 0, so losses offset gains of the year. Taxed gains join the
+     base at the annual rate.
    - abroad (A block): not computed in the first release; an `ERROR` issue `abroad_needs_accountant`
      routes the case to the accountant hand-off (same as the A1 salary notice).
 2. **Self-insured equalisation** (H16) when F3 says self-insured: the yearly table per
    `bg-social-security-self-insured`, each month with its own minimum and maximum from the
    date-ranged parameters; result in `equalisation` (rows per month) and the contributions
-   still due feed step 3.
+   due for the year feed step 3 (they come off the freelance incomes). See "Decisions during build".
 3. **Contributions** paid by the person reduce the base of the category they belong to.
 4. **Total annual base** = sum of `taxable` of all non-final incomes.
 5. **Reliefs** (H19) in the order of the parameters file `reliefOrder`; each one computes
@@ -138,7 +145,7 @@ The order follows the form instructions for the year (`verify` against the 2026 
 The form is data, never code (bg-form-2001-and-appendices: row numbers change every year). Shape:
 
 ```yaml
-formVersion: '2026.0.1'
+formVersion: '2026.0.2'
 taxYear: 2026
 parts:                       # main form I to VI
   - id: IV
@@ -163,10 +170,11 @@ appendices:
   official row number and is **left out for every row of 2026**: the skill names none, so none is invented.
 - **Paths** are a small language of our own (`FormPath`), not a script: `name` (field), `name[]` (every element
   of a list), `name[field=VALUE]` (elements whose field equals VALUE), joined with dots. They read a plain tree of
-  the computation (`ComputationTree`: `totalBase`, `taxableBase`, `incomes[]`, `reliefs[]`, `tax`, with the income and
-  relief fields named in the contract above); nothing else is reachable and nothing is looked up by reflection.
+  the computation (`ComputationTree`: `totalBase`, `taxableBase`, `incomes[]`, `transfers[]`, `equalisation[]` (none or one element, so
+  its rows are 0.00 for a person who is not self-insured), `reliefs[]`, `tax`, with the income and relief fields named in
+  the contract above); nothing else is reachable and nothing is looked up by reflection.
 - **Check at start.** `RulePacks.validateAtStart` loads `form.yaml` with the other pack files. The load fails the
-  service start (and a test) on: an unknown field or filter field, a filter value outside a closed set (`category`),
+  service start (and a test) on: an unknown field or filter field, a filter value outside a closed set (`category`, `kind`),
   a path that does not reach an amount, a `[]` path that is not a total or a repeat, a `total` on a single value,
   a repeat code without `[]` (or the reverse), a duplicate code, a property the model does not know, an unknown `sign`.
   Filter values on open fields (relief `key`) are checked by a test against the relief rules.
@@ -178,7 +186,9 @@ appendices:
 - **2026 content.** Parts I, II and V have no rows (identity, foreign final taxes and refund details are person
   data, not computed). Part IV: total base, one row per relief, taxable base, tax due, credits, withheld, advance paid,
   to pay, to refund. Part VI: discount. Appendices 1 (employment), 3 (freelance), 4 (rent) with a repeated block per
-  income and totals; 5 and 6 without rows until sales (H18) and other sources exist; **10 (reliefs, claimed and
+  income and totals (appendix 3 also carries the self-insured yearly balance, rows `app3.equalisation.*`, H16);
+  appendix 5 has a repeated block per sale (proceeds, cost, gain, exempt gain), totals and the taxed total (H18); 6
+  stays without rows until other sources exist; **10 (reliefs, claimed and
   allowed) is provisional** (the skill marks the number `[verify]`), and numbers 7, 8, 9, 11 and 13 are not modelled.
   The relief rows in Part IV and in appendix 10 are both kept until the 2026 form shows where the reliefs go.
 
@@ -258,13 +268,14 @@ reading was taken; change them here first, then in code.
   clock and does not check dates.
 - **Steps** carry `refs` as well as `inputs`: income steps are `income.<income id>`, then `base.total`, one
   `relief.<key>` per relief, `base.taxable`, `tax.due`, `credit.cashless`, `tax.result`, `discount`.
-- **Responses.** `validate` and `missing` also echo `currency`. `equalisation` is `null`. `Computation` has the extra
+- **Responses.** `validate` and `missing` also echo `currency`. `equalisation` is `null` unless the person is self-insured (H16). `Computation` has the extra `transfers` (H18) and the
   field `appendices` (form Part III) and a form row has `label` and `refs` besides `code` and `value`.
 - **`missing` QUESTION** lists every applicable question without a valid answer, in questionnaire order; DOCUMENT
   lists required documents with fewer confirmed items than needed; DETAIL comes from the calculator.
-- **Scope hooks.** ERROR `abroad_needs_accountant` (S1 abroad), ERROR `sales_needs_accountant` (a sale not shown
-  exempt by P2/P3/P3A/P6; shares and other things always count as taxable), WARNING `equalisation_not_computed`
-  (F3 "yes"), ERROR `non_resident_not_supported` (S2 "no"), WARNING `resident_unsure`. ERROR `answer_missing`
+- **Scope hooks.** ERROR `abroad_needs_accountant` (S1 abroad), ERROR `sales_needs_accountant` (now only a vehicle
+  held up to a year, or "something else" sold; H18 computes the rest), ERROR `sale_item_missing`, ERROR
+  `sale_currency_not_converted`, WARNING `selfinsured_unsure` (F3 "not sure"), WARNING `selfinsured_months_assumed`,
+  ERROR `selfinsured_months_invalid`, ERROR `non_resident_not_supported` (S2 "no"), WARNING `resident_unsure`. ERROR `answer_missing`
   when an answer the computation needs is absent.
 - **Pack version** is not bumped: `parameters.yaml` and `messages.yaml` are new files of 2026.0.4, which has not
   opened yet. Texts are in `messages.yaml`, appendix numbers are `reference` parameters (the form model of H21
@@ -278,3 +289,34 @@ reading was taken; change them here first, then in code.
   common relief and one with a cap (10% of the base), so the estimate does not promise more than the law allows.
   A year's question keys appear only in that year's `EstimateCase<year>`; the service and controller know none.
   The band is a percentage of the tax due, not of the result, so it does not collapse to nothing when the result is 0.
+
+### Decisions during build: self-insured balance and sales (H16, H18)
+
+The skills are short on both; the simplest reading was taken and every number is a `provisional` parameter (see
+`verify`). The rule pack questions are unchanged (version 2026.0.4); `form.yaml` is 2026.0.2 and `documents.yaml` gained
+two document types.
+
+- **Self-insured balance (H16)** runs when F3 is "yes" and F6 (chosen monthly insurable income) and F7 (months) are
+  answered. Activity income = sum of `gross - statutoryExpenses` of the freelance incomes. Months are the detail
+  `selfinsured.months` (comma list, as many as F7), else the first F7 months with WARNING `selfinsured_months_assumed`.
+  Each month reads its own `selfinsured.income.min|max` (date ranges: 2026-01-01..07-31 and from 2026-08-01). Final
+  insurable income = activity income held between the sum of the minima and the sum of the maxima. Income from
+  employment (`gross` of the employment incomes) counts towards the maximum (cap = sum of maxima less it, not below 0)
+  and then no minimum applies; `limit` says which bound hit (`NONE|MINIMUM|MAXIMUM|EMPLOYMENT`). Contributions due =
+  19.8% pension + 8% health on it, each rounded to 2 places; advance paid = the same rates on F6 x months (F6 as
+  stated, not clamped); `balance = due - advancePaid` (below 0 overpaid). The contributions due for the year, not
+  only the balance, come off the freelance incomes (`Income.contributions`), in turn, never below zero on one income.
+  The balance is not part of `tax.result`: it is paid to the NRA with Declaration 6. Optional sickness and maternity
+  (3.5%) is not computed (no question asks for it).
+- **Sales (H18)** need amounts the questionnaire does not collect, so they come from confirmed document items:
+  `notary_deed` (one per property sold) and `broker_statement` (one per lot), both typed (`scanned: false`) and
+  required by P1. Exemptions come from the answers P2, P3, P3A for a single property, and from the item fields
+  `holding` (`lt3|3to5|gt5`), `home`, `land` when there are several; P3A "no" counts as the home exemption already used.
+  Slots (`sale.realestate.exempt.home_max|other_max`) are used in item order. A taxed sale without its document is
+  ERROR `sale_item_missing`; an exempt property without a deed costs nothing and raises nothing. Amounts in another
+  currency than the pack's are not converted (ERROR `sale_currency_not_converted`, item left out). Exempt gains and the
+  losses of exempt lots are reported in appendix 5 but neither add to the base nor offset anything.
+- **Statutory deduction of a property gain** (10%) is taken off a positive gain before the annual rate: taxable = 90%
+  of the gain. The skill says only "10% of the gain" (`[verify]`: it could be read as the tax); the parameter is provisional.
+- **Not computed:** foreign-currency conversion, a vehicle or other movable property held less than a year (gain not
+  collected), carry-forward of share losses, the 3.5% optional insurance.

@@ -17,7 +17,7 @@ class MoneySerializer : JsonSerializer<BigDecimal>() {
     ) = gen.writeString(Money.round(value).toPlainString())
 }
 
-enum class IncomeCategory { EMPLOYMENT, FREELANCE, RENT }
+enum class IncomeCategory { EMPLOYMENT, FREELANCE, RENT, TRANSFER }
 
 data class Income(
     val id: String,
@@ -30,6 +30,58 @@ data class Income(
     @get:JsonSerialize(using = MoneySerializer::class) val taxable: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val taxWithheld: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val advancePaid: BigDecimal,
+)
+
+enum class TransferKind { REAL_ESTATE, SECURITIES }
+
+/**
+ * One sale reported in appendix 5 (H18): a property, or one lot of shares, funds or crypto. [gain] is signed
+ * (proceeds minus acquisition cost). [exemption] names why the gain is not taxed (a code of the rule pack), null
+ * when taxed. Taxed gains reach the base through the incomes of category TRANSFER, where the statutory deduction
+ * of a property and the offsetting of losses against gains within the year are applied.
+ */
+data class Transfer(
+    val id: String,
+    val kind: TransferKind,
+    val refs: List<String>,
+    @get:JsonSerialize(using = MoneySerializer::class) val proceeds: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val cost: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val gain: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val exemptGain: BigDecimal,
+    val exemption: String?,
+)
+
+/** What limits the insurable income of the self-insured year. */
+enum class InsurableLimit { NONE, MINIMUM, MAXIMUM, EMPLOYMENT }
+
+/** One month of the equalisation table with the minimum and maximum insurable income of that month. */
+data class EqualisationMonth(
+    val month: Int,
+    @get:JsonSerialize(using = MoneySerializer::class) val minimum: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val maximum: BigDecimal,
+    /** The monthly insurable income the advance contributions were paid on. */
+    @get:JsonSerialize(using = MoneySerializer::class) val advanceIncome: BigDecimal,
+)
+
+/**
+ * The yearly equalisation of a self-insured person (H16): contributions due on the final insurable income
+ * against the advance contributions paid. [balance] above 0 is still to pay, below 0 overpaid. [contributionsDue]
+ * is the full amount for the year and is what reduces the tax base.
+ */
+data class Equalisation(
+    val months: List<EqualisationMonth>,
+    @get:JsonSerialize(using = MoneySerializer::class) val activityIncome: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val employmentIncome: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val minimumTotal: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val maximumTotal: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val insurableIncome: BigDecimal,
+    val limit: InsurableLimit,
+    @get:JsonSerialize(using = MoneySerializer::class) val pensionDue: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val healthDue: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val contributionsDue: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val advancePaid: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val balance: BigDecimal,
+    val refs: List<String>,
 )
 
 data class Relief(
@@ -100,12 +152,14 @@ data class Computation(
     val currency: String,
     val packVersion: String,
     val incomes: List<Income>,
+    /** Sales reported in appendix 5 (H18), taxed or exempt. */
+    val transfers: List<Transfer>,
     @get:JsonSerialize(using = MoneySerializer::class) val totalBase: BigDecimal,
     val reliefs: List<Relief>,
     @get:JsonSerialize(using = MoneySerializer::class) val taxableBase: BigDecimal,
     val tax: TaxResult,
-    /** Self-insured equalisation (H16); null until it is built. */
-    val equalisation: Any?,
+    /** Self-insured equalisation (H16); null when the person is not self-insured or it could not be computed. */
+    val equalisation: Equalisation?,
     val formRows: List<FormRow>,
     /** Appendices of the form that have at least one non-zero row (form Part III), such as "1" or "4". */
     val appendices: List<String>,

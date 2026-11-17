@@ -108,6 +108,9 @@ class ItemFields(
 
     fun text(key: String): String? = item.fields[key]?.trim()?.takeIf { it.isNotEmpty() }
 
+    /** The flag when the field is there, null when it is not (the caller has another source). */
+    fun optionalFlag(key: String): Boolean? = text(key)?.let { it.lowercase() in TRUE_VALUES }
+
     fun flag(key: String): Boolean = item.fields[key]?.trim()?.lowercase() in TRUE_VALUES
 
     /** True when every key has an amount; otherwise records an error and a missing detail per gap. */
@@ -121,6 +124,19 @@ class ItemFields(
             }
         }
         return gaps.isEmpty()
+    }
+
+    /** The text of [key]; records an error and a missing detail when it is not there. */
+    fun requireText(key: String): String? {
+        val value = text(key)
+        if (value == null) {
+            run.error("item_field_missing", ref)
+            val missingKey = "${item.docType}.$key"
+            if (run.missing.none { m -> m.key == missingKey && m.refs == listOf(ref) }) {
+                run.missing += Missing(MissingKind.DETAIL, missingKey, Messages2026.field(item.docType, key), listOf(ref))
+            }
+        }
+        return value
     }
 
     companion object {

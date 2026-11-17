@@ -27,7 +27,7 @@ rulepacks/2026/
   questions.yaml       # question keys, types, conditions for asking, outcomes (the version id lives here)
   documents.yaml       # which documents, field meaning
   parameters.yaml      # every number: rates, expense %, relief amounts and caps, discount; each with
-                       # its article and `provisional` (= verify); reliefs order; appendix numbers
+                       # its article and `provisional` (= verify); reliefs order; appendix numbers; dated numbers (`validFrom`/`validTo`)
   messages.yaml        # bilingual texts of issues, missing details and steps
   history/             # older versions of questions.yaml (QX04)
   form.yaml            # form 2001 (parts I-VI) and appendices as rows: code, label, `from` path into the computation (H21)
@@ -92,15 +92,19 @@ A year with no calculator answers 404 `year_not_supported`. `CaseInput` is `{ pa
 details }`; `details` carries what the questionnaire does not ask for: `children.count`,
 `children.disabled_count`, `relief.voluntary_pension`, `relief.voluntary_insurance`, `relief.donations.low|mid|high`,
 `relief.mortgage.interest`, `relief.mortgage.principal`, `relief.pension_service`, `relief.home_repair`,
-`advance.freelance` (amounts as strings). Only answers that still apply are used (a changed answer retires
+`advance.freelance` (amounts as strings), `selfinsured.months` (comma list of insured months, optional). Only answers that still apply are used (a changed answer retires
 what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `detail:<key>`.
 
 ## Computation code
 
 - `rules/TaxYearCalculator` is the interface; `rules/y2026/Calculator2026` implements 2026 in the order of the
   contract: incomes (`IncomeBuilder2026`), total base, reliefs (`ReliefApplier2026` with one `ReliefRule` per relief
-  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`), scope hooks
-  (`ScopeChecks2026`: equalisation H16, sales H18 and abroad route to an issue).
+  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`), the self-insured yearly balance
+  (`Equalisation2026`, H16: contributions due on the insurable income held between the date-ranged monthly minima and
+  maxima, against advance paid; result in `equalisation`, contributions of the year taken off the freelance incomes),
+  sales (`SalesBuilder2026`, H18: `transfers` for appendix 5 plus TRANSFER incomes; property from `notary_deed` items,
+  shares from `broker_statement` items), and scope hooks (`ScopeChecks2026`: abroad and a non-resident route to an
+  issue; a vehicle held up to a year and "something else" sold still raise `sales_needs_accountant`).
 - `config/CalculatorConfig` wires a calculator per year into `CalculatorRegistry`; `service/ComputationService`
   adds the unanswered questions and missing documents from the rule pack.
 - `form/` (H21): `FormModel` reads and checks `form.yaml` (also at start through `RulePacks.validateAtStart`),
