@@ -58,8 +58,29 @@ export interface Failure {
   errors?: { field: string; code: string }[];
   /** Warning codes still to acknowledge. */
   codes?: string[];
+  /** Set on 429: seconds until the caller may try again. */
+  retryAfterSeconds?: number;
 }
 
 export type Outcome<T> = { ok: true; status: number; value: T } | Failure;
 
 export const ok = <T>(value: T, status = 200): Outcome<T> => ({ ok: true, status, value });
+
+export type StageId = 'questions' | 'documents' | 'details' | 'review' | 'prepared';
+export type StageState = 'not_started' | 'in_progress' | 'done';
+
+/** The place "Continue" leads to; the client maps it to a route. */
+export interface HomeNext {
+  screen: 'interview' | 'documents' | 'details' | 'review' | 'prepared';
+  /** The question, document or detail to open; absent means "where you left off". */
+  key?: string;
+}
+
+/** `GET /api/v1/home`: where the person stands, from what filing-service already reports. */
+export interface HomeView {
+  case: CaseSummary | null;
+  stages: { id: StageId; state: StageState }[];
+  progress: { answered: number; total: number } | null;
+  missingCount: number;
+  next: HomeNext;
+}

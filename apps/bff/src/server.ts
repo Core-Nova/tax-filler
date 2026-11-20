@@ -3,6 +3,7 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
+import { HttpEstimateClient } from './clients/estimate.js';
 import { HttpFinishFilingClient } from './clients/finishFiling.js';
 import { HttpSubmissionClient } from './clients/submission.js';
 import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
@@ -10,8 +11,11 @@ import { HttpOidcClient, adminOidcSettings } from './oidc.js';
 import { AdminProxyService } from './services/adminProxy.js';
 import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
+import { EstimateService } from './services/estimate.js';
 import { FinishService } from './services/finish.js';
+import { HomeService } from './services/home.js';
 import { PrepareService } from './services/prepare.js';
+import { RedisRateLimiter } from './rateLimit.js';
 import { RedisSessionStore } from './session.js';
 import { HttpDocumentClient, HttpFilingClient } from './upstream.js';
 
@@ -30,7 +34,13 @@ const app = await buildApp({
   finish: {
     finish: new FinishService(finishFiling, submission),
     prepare: new PrepareService(finishFiling, submission),
+    home: new HomeService(finishFiling),
   },
+  estimate: new EstimateService(
+    new HttpEstimateClient(config.TAX_ENGINE_URL),
+    new RedisRateLimiter(redis),
+    { limit: config.ESTIMATE_RATE_LIMIT, windowSeconds: config.ESTIMATE_RATE_WINDOW_SECONDS },
+  ),
   admin: {
     sessions: new AdminSessionService(
       new HttpOidcClient(config, adminOidcSettings(config)),

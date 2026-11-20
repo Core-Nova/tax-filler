@@ -3,6 +3,9 @@ import { callJson } from './http.js';
 
 /** The filing-service calls the finish routes use (details, computation, missing, transitions). */
 export interface FinishFilingClient {
+  listCases(token: string): Promise<UpstreamResponse>;
+  /** The current interview step (no `at`): progress and whether every question is answered. */
+  interview(token: string, caseId: string): Promise<UpstreamResponse>;
   getCase(token: string, caseId: string): Promise<UpstreamResponse>;
   details(token: string, caseId: string, reveal: boolean): Promise<UpstreamResponse>;
   putDetails(
@@ -24,6 +27,12 @@ export class HttpFinishFilingClient implements FinishFilingClient {
     private timeoutMs = 4000,
   ) {}
 
+  listCases(token: string) {
+    return this.call(token, 'GET', '/cases');
+  }
+  interview(token: string, caseId: string) {
+    return this.call(token, 'GET', path(caseId, '/interview'));
+  }
   getCase(token: string, caseId: string) {
     return this.call(token, 'GET', path(caseId, ''));
   }

@@ -22,6 +22,13 @@ const Schema = z.object({
   DOCUMENT_URL: z.string().url().default('http://localhost:8085'),
   /** submission-service: prepared returns and their PDF. */
   SUBMISSION_URL: z.string().url().default('http://localhost:8089'),
+  /** tax-engine: only the public `POST /v1/estimate` is called from here, without a token. */
+  TAX_ENGINE_URL: z.string().url().default('http://localhost:8083'),
+  /** Anonymous estimates allowed per client address in one window. */
+  ESTIMATE_RATE_LIMIT: z.coerce.number().int().positive().default(10),
+  ESTIMATE_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+  /** true behind the gateway: the client address is then read from X-Forwarded-For. */
+  TRUST_PROXY: bool,
   /** admin-service: the feature flag snapshot comes from here. */
   ADMIN_URL: z.string().url().default('http://localhost:8087'),
   /** Identity's admin API (users). Defaults to the identity address above. */

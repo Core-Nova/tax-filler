@@ -8,7 +8,9 @@ import { type Session, type SessionStore, randomId } from './session.js';
 import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
 import { isAdminPath } from './routes/adminGate.js';
 import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
+import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerFlagRoutes } from './routes/flags.js';
+import type { EstimateService } from './services/estimate.js';
 import type { ClientFlagService } from './services/flags.js';
 import type { DocumentClient, FilingClient, UpstreamResponse } from './upstream.js';
 
@@ -38,6 +40,8 @@ export interface Deps {
   admin?: AdminDeps;
   /** Details, to finish, review, prepare and the prepared PDF; when absent those routes do not exist. */
   finish?: FinishDeps;
+  /** The anonymous estimate (rate limited); when absent `/api/v1/estimate` does not exist. */
+  estimate?: EstimateService;
   /** Where the logger writes (tests capture it); standard output when absent. */
   logStream?: NodeJS.WritableStream;
   now?: () => number;
@@ -49,7 +53,11 @@ const LOGIN_COOKIE = 'tf_login';
 const LOGIN_TTL_SECONDS = 600;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** Endpoints that work without a session, so there is nothing for a forged request to abuse. */
-const ANONYMOUS_POSTS = new Set(['/api/v1/auth/register', '/api/v1/auth/verify-email']);
+const ANONYMOUS_POSTS = new Set([
+  '/api/v1/auth/register',
+  '/api/v1/auth/verify-email',
+  '/api/v1/estimate',
+]);
 
 function problem(
   req: FastifyRequest,
@@ -101,6 +109,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
         : randomId(16);
     },
     bodyLimit: 1024 * 1024,
+    // behind the gateway the caller's address is in X-Forwarded-For; the estimate limit uses it
+    trustProxy: config.TRUST_PROXY,
   });
 
   await app.register(cookie);
@@ -214,6 +224,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);
+  if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
 
   // ---- sign-in -----------------------------------------------------------------------------
 

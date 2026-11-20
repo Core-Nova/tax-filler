@@ -26,7 +26,7 @@ info:
     - *CSRF.* Every non-safe request (anything but GET, HEAD, OPTIONS) made with a **cookie** session must
       send the per-session token in the `X-CSRF-Token` header (the value comes from `GET /api/v1/me` or
       `GET /api/admin/me`, field `csrfToken`), else 403 `csrf_token_invalid`. Bearer requests are not
-      subject to it. `POST /api/v1/auth/register` and `/verify-email` need no session and no token.
+      subject to it. `POST /api/v1/auth/register`, `/verify-email` and `/api/v1/estimate` need no session and no token.
     - *Bearer.* `Authorization: Bearer <access token>`; verified against identity's keys. An invalid token is
       401 `invalid_token`. No token and no session on a route that needs one is 401 `unauthenticated`.
 
@@ -57,14 +57,19 @@ info:
 
     **Designed, being built (phase M):** the `finish` routes (details, missing, review, prepare, prepared PDF).
 
+    **Public estimate.** `POST /api/v1/estimate` needs no session and no CSRF token and is limited per client
+    address (429 `rate_limited` with `Retry-After`); the request body is never logged.
+
     **Not built yet** (listed in `apps/bff/SKILL.md`, absent here): checkout,
-    approve, filing guide, receipts, accountant and network routes, anonymous estimate.
+    approve, filing guide, receipts, accountant and network routes.
 servers:
   - url: http://localhost:8080
     description: Local development
 tags:
   - name: system
     description: Health and feature flags
+  - name: estimate
+    description: The anonymous quick estimate (public, rate limited)
   - name: auth
     description: Sign-in, sign-out, registration, the signed-in user
   - name: cases
@@ -124,6 +129,89 @@ paths:
               schema: { $ref: '#/components/schemas/ClientFlags' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/estimate:
+    post:
+      tags: [estimate]
+      operationId: estimate
+      summary: Anonymous quick estimate from a few numbers
+      description: |
+        Public: no session, no CSRF token (no cookie is used; a stale cookie does no harm). Passes tax-engine's
+        public `POST /v1/estimate` (no token). The body is validated here, passed on and the answer is passed back
+        unchanged: the BFF calculates nothing. `low` and `high` are the provisional band around `result`
+        (`verify` always names `estimate.band_percent`, so the screen says "about" and shows the
+        not-legal-advice line). Nothing is stored; the request body and the amounts are never logged.
+
+        **Rate limit** per client address (the client address Fastify resolves: `X-Forwarded-For` when
+        `TRUST_PROXY=true`, else the connection address), fixed window, default 10 per 60 seconds
+        (`ESTIMATE_RATE_LIMIT`, `ESTIMATE_RATE_WINDOW_SECONDS`), counted in Redis with the address hashed. Every
+        request counts, valid or not. Over the limit: 429 `rate_limited` with `Retry-After` in seconds. If the
+        counter store is down the call is let through (the landing page keeps working).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EstimateRequest' }
+      responses:
+        '200':
+          description: The estimate
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EstimateResponse' }
+        '400':
+          description: "`validation_failed` here, or an engine refusal such as `invalid_amount` or `tax_year_required`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`year_not_supported` (no rule pack for the year)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: "`rate_limited`"
+          headers:
+            Retry-After:
+              description: Seconds until the next window
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/home:
+    get:
+      tags: [finish]
+      operationId: getHome
+      summary: The home screen - stages and where to continue (J11)
+      description: |
+        Composed by the BFF from filing-service (`GET /cases`, then for the return of the **latest tax year**
+        `GET /cases/{id}/interview`, `/missing` and `/documents`). It calculates nothing and carries no amount or
+        personal data.
+
+        `stages` is always the five stages in order (`questions`, `documents`, `details`, `review`, `prepared`),
+        each `not_started`, `in_progress` or `done`:
+        - `questions`: `done` when the interview step is done; `in_progress` once something is answered.
+        - `documents`: `done` when the questions are done and no DOCUMENT is missing; `in_progress` once a document
+          was added or the questions are done; else `not_started`.
+        - `details`: `done` when the questions are done and no DETAIL is missing; `in_progress` when the questions
+          are done and a detail is missing.
+        - `review`: `done` from status `prepared` on; `in_progress` when the questions are done and nothing is
+          missing.
+        - `prepared`: `done` from status `prepared` on.
+
+        `next` is the one place "Continue" opens: the interview (where the person left off) while questions are
+        open, else the first `missing` entry (`documents`, `details` or `interview` with its `key`), else `review`,
+        or `prepared` once prepared. Without a case: `case` and `progress` are null, every stage `not_started`, `next`
+        is `interview`. The documents read is best effort; when it fails the home still opens.
+      responses:
+        '200':
+          description: The home view
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/auth/login:
     get:
       tags: [auth]
@@ -1425,6 +1513,62 @@ components:
       properties:
         screen: { type: string, enum: [interview, documents, details] }
         key: { type: string, description: "Question key, document type or details field" }
+    EstimateRequest:
+      type: object
+      required: [taxYear]
+      additionalProperties: false
+      description: Every amount is optional, a string with at most 2 decimals (no number, no minus). Unknown fields are refused.
+      properties:
+        taxYear: { type: integer, minimum: 2000, maximum: 2100 }
+        employmentTaxable: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$', examples: ['18000.00'] }
+        employmentTaxWithheld: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }
+        freelanceGross: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }
+        rentGross: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }
+        rentTaxPaid: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }
+        children: { type: integer, minimum: 0, maximum: 20 }
+        otherReliefs: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$', description: "Counted as a voluntary pension contribution" }
+    EstimateResponse:
+      type: object
+      required: [currency, result, low, high, verify]
+      properties:
+        currency: { type: string }
+        result: { $ref: '#/components/schemas/Money' }
+        low: { $ref: '#/components/schemas/Money' }
+        high: { $ref: '#/components/schemas/Money' }
+        verify: { type: array, items: { type: string } }
+    HomeView:
+      type: object
+      required: [case, stages, progress, missingCount, next]
+      properties:
+        case:
+          oneOf:
+            - { $ref: '#/components/schemas/Case' }
+            - { type: 'null' }
+        stages:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items:
+            type: object
+            required: [id, state]
+            properties:
+              id: { type: string, enum: [questions, documents, details, review, prepared] }
+              state: { type: string, enum: [not_started, in_progress, done] }
+        progress:
+          oneOf:
+            - type: object
+              required: [answered, total]
+              properties:
+                answered: { type: integer }
+                total: { type: integer }
+            - { type: 'null' }
+        missingCount: { type: integer, minimum: 0 }
+        next:
+          type: object
+          required: [screen]
+          properties:
+            screen: { type: string, enum: [interview, documents, details, review, prepared] }
+            key: { type: string, description: "The question, document type or detail to open; absent means where the person left off" }
     MissingPage:
       type: object
       required: [case, missing]

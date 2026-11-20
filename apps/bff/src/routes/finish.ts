@@ -9,12 +9,16 @@ import {
   RevealQuery,
 } from '../schemas/finish.js';
 import type { FinishService } from '../services/finish.js';
+import type { HomeService } from '../services/home.js';
 import type { PrepareService } from '../services/prepare.js';
+import { registerHomeRoute } from './home.js';
 import { invalid, problem, problemWith } from './problem.js';
 
 export interface FinishDeps {
   finish: FinishService;
   prepare: PrepareService;
+  /** `GET /api/v1/home`; absent in older wiring, then the route does not exist. */
+  home?: HomeService;
 }
 
 const ifMatchOf = (req: FastifyRequest) =>
@@ -111,4 +115,5 @@ export function registerFinishRoutes(app: FastifyInstance, deps: FinishDeps): vo
   registerDetailsRoutes(app, deps);
   registerReviewRoutes(app, deps);
   registerPrepareRoutes(app, deps);
+  if (deps.home) registerHomeRoute(app, deps.home);
 }

@@ -6,6 +6,7 @@ import type { PdfResponse, SubmissionClient } from '../src/clients/submission.js
 import { loadConfig, sessionCookieName } from '../src/config.js';
 import type { OidcClient } from '../src/oidc.js';
 import { FinishService } from '../src/services/finish.js';
+import { HomeService } from '../src/services/home.js';
 import { PrepareService } from '../src/services/prepare.js';
 import { MemorySessionStore } from '../src/session.js';
 import type { DocumentClient, FilingClient, UpstreamResponse } from '../src/upstream.js';
@@ -31,6 +32,12 @@ export class FakeFiling extends Recorder implements FinishFilingClient {
   constructor(log: Call[]) {
     super();
     this.calls = log;
+  }
+  listCases(_t: string) {
+    return this.pick('listCases');
+  }
+  interview(_t: string, id: string) {
+    return this.pick('interview', id);
   }
   getCase(_t: string, id: string) {
     return this.pick('getCase', id);
@@ -240,6 +247,7 @@ export async function makeHarness(): Promise<Harness> {
     finish: {
       finish: new FinishService(filing, submission),
       prepare: new PrepareService(filing, submission),
+      home: new HomeService(filing),
     },
     logStream,
     now: () => clock,
