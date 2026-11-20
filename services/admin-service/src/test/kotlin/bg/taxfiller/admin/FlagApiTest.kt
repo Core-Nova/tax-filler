@@ -2,6 +2,7 @@ package bg.taxfiller.admin
 
 import bg.taxfiller.admin.service.FlagChangePublisher
 import bg.taxfiller.flags.client.SnapshotParser
+import bg.taxfiller.flags.registry.FlagRegistry
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens
@@ -39,6 +40,9 @@ class FlagApiTest {
     @Autowired lateinit var jdbc: JdbcTemplate
 
     @Autowired lateinit var publisher: FlagChangePublisher
+
+    // every flag of flags/registry.yaml is listed; counted from the registry so a new flag needs no test edit
+    @Autowired lateinit var registry: FlagRegistry
 
     private val capture get() = publisher as CapturingPublisher
 
@@ -90,7 +94,7 @@ class FlagApiTest {
             status { isOk() }
             jsonPath("$.environment") { value("dev") }
             jsonPath("$.revision") { value(0) }
-            jsonPath("$.flags", hasSize<Any>(6))
+            jsonPath("$.flags", hasSize<Any>(registry.definitions.size))
             jsonPath("$.flags[?(@.key=='questionnaire.guide')].default") { value(true) }
             jsonPath("$.flags[?(@.key=='email.reminders')].client") { value(false) }
             jsonPath("$.flags[?(@.key=='documents.qr_handoff')].rule") { value(null) }
@@ -218,7 +222,7 @@ class FlagApiTest {
         mvc.get("/admin/flags") { header("Authorization", "Bearer $admin") }.andExpect {
             status { isOk() }
             jsonPath("$.environment") { value("dev") }
-            jsonPath("$.flags", hasSize<Any>(6))
+            jsonPath("$.flags", hasSize<Any>(registry.definitions.size))
             jsonPath("$.flags[?(@.flag.key=='documents.qr_handoff')].effective") { value(true) }
             jsonPath("$.flags[?(@.flag.key=='documents.qr_handoff')].updatedBy") { value("admin-1") }
             jsonPath("$.flags[?(@.flag.key=='questionnaire.guide')].effective") { value(false) }
