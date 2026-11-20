@@ -1,12 +1,13 @@
 # Synthetic case, no real person. Engineering case pending accountant sign-off.
 # Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
-# Two children, one with a disability decision. The skill gives the children amounts (чл. 22в) but no amount for
-# чл. 22г, so the parameter is empty and that relief is not applied (WARNING relief_parameter_unknown); never guessed.
+# Two children, one with a disability decision. Children (чл. 22в) for two: 6135.50; disabled child (чл. 22г): 6135.50 per
+# child (provisional, NRA handbook 2026 fiche II.II.8).
 #   children (2)         6135.50
-#   taxable base         18000.00 - 6135.50                       = 11864.50
-#   tax due              11864.50 x 10%                           = 1186.45
-#   result               1186.45 - 1800.00 withheld               = -613.55 (refund)
-name: Child with a disability, amount for the year not known
+#   children disabled    1 x 6135.50                              = 6135.50
+#   taxable base         18000.00 - 6135.50 - 6135.50             = 5729.00
+#   tax due              5729.00 x 10%                            = 572.90
+#   result               572.90 - 1800.00 withheld                = -1227.10 (refund)
+name: Child with a disability
 status: engineering
 input:
   answers:
@@ -36,7 +37,9 @@ input:
 expected:
   /reliefs/0/key: children
   /reliefs/0/allowed: '6135.50'
-  /taxableBase: '11864.50'
-  /tax/due: '1186.45'
-  /tax/result: '-613.55'
-issueCodes: [relief_parameter_unknown]
+  /reliefs/1/key: children_disabled
+  /reliefs/1/allowed: '6135.50'
+  /taxableBase: '5729.00'
+  /tax/due: '572.90'
+  /tax/result: '-1227.10'
+issueCodes: []

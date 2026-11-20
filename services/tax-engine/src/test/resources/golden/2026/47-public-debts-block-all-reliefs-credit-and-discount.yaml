@@ -1,0 +1,45 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# S4 = yes (public debt subject to enforced collection, чл. 23, ал. 2): children, donations, reduced working capacity and
+# the cashless relief are all asked for and none is applied; no discount either. One warning, pointing at S4.
+#   incomes              employment 20000.00; total base 20000.00, no relief
+#   tax due              20000.00 x 10%                           = 2000.00
+#   credit               0.00 (cashless relief blocked)
+#   result               2000.00 - 1500.00 withheld               = 500.00 to pay; no discount, row 11 = 500.00
+name: Public debts block every relief, the cashless relief and the discount
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'yes'
+    L3: 'yes'
+    L4: 'no'
+    L5: 'no'
+    L6: 'yes'
+    L7: 'no'
+    L8: 'yes'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    L1: 'no'
+    L2: 'no'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_withheld: '1500.00' },
+      }
+  details: { children.count: '1', relief.donations.low: '1000.00' }
+expected:
+  /totalBase: '20000.00'
+  /taxableBase: '20000.00'
+  /tax/due: '2000.00'
+  /tax/credits: '0.00'
+  /tax/result: '500.00'
+  /tax/discount/eligible: 'false'
+  /tax/discount/amount: '0.00'
+  /tax/discount/toPayAfter: '500.00'
+issueCodes: [relief_blocked_public_debts]

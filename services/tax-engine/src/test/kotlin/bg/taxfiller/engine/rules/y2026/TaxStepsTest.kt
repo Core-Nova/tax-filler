@@ -11,6 +11,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
@@ -80,7 +81,7 @@ class TaxStepsTest {
     }
 
     @Test
-    fun `the discount covers only the part for income without withholding`() {
+    fun `the discount is a share of the whole tax to pay, withheld income included`() {
         val items = listOf(employer("e1", "10000.00", "500.00"))
         val a =
             answers(
@@ -93,10 +94,49 @@ class TaxStepsTest {
                 "R5" to "no",
             )
         val c = compute(input(a, items))
-        // base 10000 + 9000, due 1900.00, withheld 500.00 -> to pay 1400.00; the rent part of the tax is 900.00; 5% = 45.00
+        // base 10000 + 9000, due 1900.00, withheld 500.00 -> to pay 1400.00; 5% of all of it = 70.00; row 11 = 1330.00
         c.tax.result.toPlainString() shouldBe "1400.00"
         c.tax.discount.amount
-            .toPlainString() shouldBe "45.00"
+            .toPlainString() shouldBe "70.00"
+        c.tax.discount.toPayAfter
+            .toPlainString() shouldBe "1330.00"
+    }
+
+    @Test
+    fun `the amount to pay after the discount is the result when no discount is given`() {
+        compute(employee("18000.00", "1000.00")).tax.discount.also {
+            it.eligible shouldBe true
+            it.amount.toPlainString() shouldBe "40.00"
+            it.toPayAfter.toPlainString() shouldBe "760.00"
+        }
+        compute(input(rentAnswers("6000.00", "S4" to "yes"))).tax.discount.also {
+            it.eligible shouldBe false
+            it.toPayAfter.toPlainString() shouldBe "540.00"
+        }
+        compute(employee("18000.00", "2500.00"))
+            .tax.discount.toPayAfter
+            .toPlainString() shouldBe "0.00"
+        // rent 400000.00 less 10% = 360000.00, tax 36000.00, 5% capped at 255.65: 36000.00 - 255.65
+        compute(input(rentAnswers("400000.00")))
+            .tax.discount.toPayAfter
+            .toPlainString() shouldBe "35744.35"
+    }
+
+    @Test
+    fun `public debts block the cashless credit and say so`() {
+        val c = compute(input(rentAnswers("6000.00", "L8" to "yes", "S4" to "yes")))
+        c.tax.credits.toPlainString() shouldBe "0.00"
+        c.codes() shouldContain "relief_blocked_public_debts"
+        c.steps.map { it.id } shouldNotContain "credit.cashless"
+        val unsure = compute(input(rentAnswers("6000.00", "L8" to "yes", "S4" to "unsure")))
+        unsure.tax.credits.toPlainString() shouldBe "0.00"
+        unsure.codes() shouldContain "public_debts_unsure"
+    }
+
+    @Test
+    fun `the cashless credit shows the article 22d`() {
+        val c = compute(input(rentAnswers("6000.00", "L8" to "yes")))
+        c.steps.single { it.id == "credit.cashless" }.article shouldBe "ЗДДФЛ чл. 22д"
     }
 
     @Test
@@ -104,7 +144,6 @@ class TaxStepsTest {
         compute(employee("18000.00", "2500.00")).tax.discount.eligible shouldBe false
         compute(input(rentAnswers("6000.00", "S4" to "yes"))).tax.discount.eligible shouldBe false
         compute(input(rentAnswers("6000.00", "S4" to "unsure"))).tax.discount.eligible shouldBe false
-        compute(employee("18000.00", "1000.00")).tax.discount.eligible shouldBe false
     }
 
     @Test
@@ -121,7 +160,7 @@ class TaxStepsTest {
     @Test
     fun `verify lists only the provisional parameters that were used`() {
         val c = compute(employee("18000.00", "1800.00"))
-        c.verify shouldBe listOf("relief.blocked_by_public_debts", "relief.order")
+        c.verify shouldBe listOf("relief.order")
     }
 
     @Test

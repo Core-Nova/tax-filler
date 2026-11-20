@@ -97,6 +97,8 @@ data class Relief(
 data class Discount(
     val eligible: Boolean,
     @get:JsonSerialize(using = MoneySerializer::class) val amount: BigDecimal,
+    /** Form Part IV row 11: the amount to pay minus the discount (0 when nothing is to pay); not yet cut to whole units. */
+    @get:JsonSerialize(using = MoneySerializer::class) val toPayAfter: BigDecimal,
 )
 
 data class TaxResult(

@@ -107,7 +107,7 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
 
 - `rules/TaxYearCalculator` is the interface; `rules/y2026/Calculator2026` implements 2026 in the order of the
   contract: incomes (`IncomeBuilder2026`), total base, reliefs (`ReliefApplier2026` with one `ReliefRule` per relief
-  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`), the self-insured yearly balance
+  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`; a public debt, S4, blocks every relief and the cashless credit through `PublicDebts2026`; percentage caps use the total base; the discount is 5% of the whole tax to pay and `discount.toPayAfter` is form row 11), the self-insured yearly balance
   (`Equalisation2026`, H16: contributions due on the insurable income held between the date-ranged monthly minima and
   maxima, against advance paid; result in `equalisation`, contributions of the year taken off the freelance incomes),
   sales (`SalesBuilder2026`, H18: `transfers` for appendix 5 plus TRANSFER incomes; property from `notary_deed` items,
@@ -143,7 +143,7 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
 
 ## Tests (this service carries the product's correctness)
 
-- **Golden cases:** (46 engineering cases today, H25) at least 150 per tax year before launch — every income type,
+- **Golden cases:** (49 engineering cases today, H25) at least 150 per tax year before launch — every income type,
   every relief, edge values at each cap, multi-employer, mid-year changes. Each
   reviewed and signed off by a licensed accountant. Sources: NRA worked examples
   from the form instructions, and accountant-written cases.

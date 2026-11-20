@@ -90,7 +90,7 @@ class ParameterSetTest {
         reader.article("discount.rate")
         reader.provisionalUsed() shouldBe emptyList()
         reader.number("discount.rate")
-        reader.numberOrNull("relief.children_disabled.amount") shouldBe null
+        reader.numberOrNull("relief.children_disabled.amount") shouldBe BigDecimal("6135.50")
         reader.provisionalUsed() shouldBe listOf("discount.rate", "relief.children_disabled.amount")
     }
 }

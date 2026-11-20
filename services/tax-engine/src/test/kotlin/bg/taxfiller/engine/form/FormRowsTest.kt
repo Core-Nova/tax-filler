@@ -89,6 +89,8 @@ class FormRowsTest {
         c.value("app1.total.taxable_income") shouldBe "18000.00"
         c.value("app1.total.tax_withheld") shouldBe "1650.00"
         c.value("main.IV.to_pay") shouldBe "150.00"
+        c.value("main.VI.discount") shouldBe "7.50"
+        c.value("main.IV.to_pay_after_discount") shouldBe "142.50"
         c.value("main.IV.to_refund") shouldBe "0.00"
         c.formRows.map { it.code } shouldNotContain "app1.employer[3].taxable_income"
     }

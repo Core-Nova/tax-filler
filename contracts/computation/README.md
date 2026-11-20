@@ -72,7 +72,7 @@ No names or identifiers are needed for the computation; filing-service may leave
   ],
   "taxableBase": "…",
   "tax": { "rate": "10", "due": "…", "withheld": "…", "advancePaid": "…", "credits": "…",
-           "result": "-412.50", "discount": { "eligible": false, "amount": "0.00" } },
+           "result": "-412.50", "discount": { "eligible": false, "amount": "0.00", "toPayAfter": "0.00" } },
   "transfers": [],
   "equalisation": null,
   "formRows": [ { "code": "app1.employer[1].taxable_income", "label": { "bg": "…", "en": "…" },
@@ -132,11 +132,12 @@ The order follows the form instructions for the year (`verify` against the 2026 
    `claimed` from answers and items, `allowed` after its cap (fixed amount, % of the base,
    65% overall cap for donations); the running base never goes below 0; unused relief is lost.
 6. **Tax due** = taxable base × rate (10%), rounded to 2 places.
-7. **Credits**: cashless-payment relief (чл. 22б) as a credit on tax due, capped; foreign tax
+7. **Credits**: cashless-payment relief (чл. 22д) as a credit on tax due, capped; foreign tax
    credit not in the first release.
 8. **Result** = due − credits − withheld − advance paid.
-9. **5% discount** (H20) only on the part due for income without withholding, when the user
+9. **5% discount** (H20, чл. 53, ал. 6) = 5% of the whole tax to pay (form Part IV row 9), when the user
    files electronically by the early deadline and pays in time; amount capped by parameter.
+   `discount.toPayAfter` is row 11 (to pay minus discount, 0 when nothing is to pay; not yet cut to whole units).
    `verify`
 10. **Form rows** (H21): `form.yaml` maps results to rows; totals in Part IV come only from rows.
 
@@ -254,17 +255,17 @@ reading was taken; change them here first, then in code.
   records a relief row `employer_applied`, and gives each relief an `alreadyApplied` part (in `reliefOrder`), so the
   base falls by `max(employer relief, reliefs claimed)` and nothing is applied twice. `Relief` has the extra field
   `alreadyApplied`.
-- **Percentage caps** (10% pension and insurance, 5/15/50% and 65% donations) use the running base at the moment the
-  relief is applied. Donation recipient classes are named `low`, `mid`, `high` after their cap.
-- **Public debts.** Parameter `relief.blocked_by_public_debts` (provisional) lists the blocked reliefs: children and
-  children with disabilities. S4 "yes" blocks (WARNING `relief_blocked_public_debts`), "not sure" blocks until clear
-  (WARNING `public_debts_unsure`). The same parameter style would hold more reliefs once confirmed.
-- **Unknown amount in the parameters.** The skill gives no amount for children with disabilities (чл. 22г): the
-  parameter has `value: null, provisional: true`; the relief is not applied (WARNING `relief_parameter_unknown`).
-- **Cashless credit** (L8 "yes") = 1% of the tax due, capped, never above the tax due; "not sure" is not applied.
-- **5% discount.** Offered (`eligible`) when the result is to pay, S4 is "no" and some tax is for income without
-  withholding; the base is `min(result, due x share of taxable base without withholding)`; amount is
-  `discount.rate` of it, capped. Filing electronically and paying by 31 March is the person's part: the engine has no
+- **Percentage caps** (10% pension and insurance, 5/15/50% and 65% donations) are shares of the sum of the annual tax bases
+  (form row 1, `totalBase`, before any relief; чл. 19 and чл. 22); the allowed amount is still cut to what is left of the base. Donation recipient classes are named `low`, `mid`, `high` after their cap.
+- **Public debts.** Parameter `relief.blocked_by_public_debts` (provisional) lists the blocked reliefs: every key of
+  `relief.order` plus `cashless_credit` (чл. 23, ал. 2). S4 "yes" blocks (WARNING `relief_blocked_public_debts`), "not sure"
+  blocks until clear (WARNING `public_debts_unsure`). Relief the employer already applied is not claimed by the return and is not blocked.
+- **Children with disabilities** (чл. 22г): EUR 6 135.50 per child (`provisional`, NRA handbook 2026 fiche II.II.8). A parameter
+  with `value: null` stays possible for an unknown amount (the loader allows it with `provisional: true`).
+- **Cashless credit** (L8 "yes") = 1% of the tax due, capped, never above the tax due; "not sure" is not applied;
+  blocked by public debts like the reliefs.
+- **5% discount.** Offered (`eligible`) when the result is to pay and S4 is "no"; amount is
+  `discount.rate` of the whole result (row 9), capped; `toPayAfter` = result - amount (row 11). Filing electronically and paying by 31 March is the person's part: the engine has no
   clock and does not check dates.
 - **Steps** carry `refs` as well as `inputs`: income steps are `income.<income id>`, then `base.total`, one
   `relief.<key>` per relief, `base.taxable`, `tax.due`, `credit.cashless`, `tax.result`, `discount`.

@@ -55,20 +55,70 @@ class ReliefStepsTest {
     }
 
     @Test
-    fun `a child with a disability has no amount for the year yet, so nothing is applied`() {
+    fun `a child with a disability gets the amount per child, and it is marked to verify`() {
         val answers = mapOf("S3" to "yes", "L1" to "no", "L2" to "yes")
-        val c = compute(employee("20000.00", "2000.00", answers, mapOf("children.count" to "1", "children.disabled_count" to "1")))
-        c.codes() shouldContain "relief_parameter_unknown"
-        c.reliefs.map { it.key } shouldBe listOf("children")
-        c.verify shouldContain "relief.children_disabled.amount"
+        val one = compute(employee("20000.00", "2000.00", answers, mapOf("children.count" to "1", "children.disabled_count" to "1")))
+        one.reliefs.map { it.key } shouldBe listOf("children", "children_disabled")
+        one.allowed("children_disabled") shouldBe "6135.50"
+        one.verify shouldContain "relief.children_disabled.amount"
+        one.codes().shouldBeEmpty()
+        val two = compute(employee("30000.00", "2000.00", answers, mapOf("children.count" to "2", "children.disabled_count" to "2")))
+        two.allowed("children_disabled") shouldBe "12271.00"
     }
 
     @Test
-    fun `public debts block the children relief but not the others`() {
-        val answers = CHILDREN + mapOf("S4" to "yes", "L3" to "yes")
-        val c = compute(employee("20000.00", "2000.00", answers, mapOf("children.count" to "1")))
-        c.reliefs.map { it.key } shouldBe listOf("working_capacity")
+    fun `public debts block every relief, not only the children ones`() {
+        val answers =
+            CHILDREN + mapOf("S4" to "yes", "L3" to "yes", "L4" to "yes", "L5" to "yes", "L6" to "yes", "L9" to "yes", "L10" to "yes")
+        val details =
+            mapOf(
+                "children.count" to "1",
+                "relief.voluntary_pension" to "500.00",
+                "relief.voluntary_insurance" to "500.00",
+                "relief.donations.low" to "500.00",
+                "relief.home_repair" to "500.00",
+                "relief.pension_service" to "500.00",
+            )
+        val c = compute(employee("20000.00", "2000.00", answers, details))
+        c.reliefs.shouldBeEmpty()
+        c.taxableBase.toPlainString() shouldBe "20000.00"
         c.issues.single { it.code == "relief_blocked_public_debts" }.refs shouldBe listOf("answer:S4")
+    }
+
+    @Test
+    fun `the blocked list names every relief of the order and the cashless relief`() {
+        val blocked = Cases.parameters.get("relief.blocked_by_public_debts").list!!
+        blocked.toSet() shouldBe Cases.parameters
+            .get("relief.order")
+            .list!!
+            .toSet() + PublicDebts2026.CASHLESS
+    }
+
+    @Test
+    fun `being debt free leaves every relief in place`() {
+        val answers = CHILDREN + mapOf("S4" to "no", "L3" to "yes")
+        val c = compute(employee("20000.00", "2000.00", answers, mapOf("children.count" to "1")))
+        c.reliefs.map { it.key } shouldBe listOf("working_capacity", "children")
+        c.codes().shouldBeEmpty()
+    }
+
+    @Test
+    fun `percentage caps are shares of the total base even after earlier reliefs`() {
+        val answers = mapOf("L3" to "yes", "L4" to "yes", "L6" to "yes")
+        val details = mapOf("relief.voluntary_pension" to "6000.00", "relief.donations.low" to "5000.00")
+        val c = compute(employee("40000.00", "4000.00", answers, details))
+        c.allowed("working_capacity") shouldBe "4049.43"
+        c.allowed("voluntary_pension") shouldBe "4000.00"
+        c.allowed("donations") shouldBe "2000.00"
+    }
+
+    @Test
+    fun `a relief is still cut to what is left of the base`() {
+        // base 3000.00: working capacity takes all of it, nothing is left although 10% of the total base is 300.00
+        val c = compute(employee("3000.00", "0.00", mapOf("L3" to "yes", "L4" to "yes"), mapOf("relief.voluntary_pension" to "300.00")))
+        c.allowed("working_capacity") shouldBe "3000.00"
+        c.allowed("voluntary_pension") shouldBe "0.00"
+        c.taxableBase.toPlainString() shouldBe "0.00"
     }
 
     @Test

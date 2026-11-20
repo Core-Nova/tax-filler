@@ -1,0 +1,49 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# The caps of чл. 19 (10%) and чл. 22 (5% for the low class) are shares of the sum of the annual tax bases (form row 1),
+# even though reduced working capacity (чл. 18) already took 4049.43 off the base.
+#   total base           40000.00
+#   working capacity     4049.43                                  -> running base 35950.57
+#   pension              min(6000.00, 10% x 40000.00 = 4000.00)   = 4000.00 (not 10% x 35950.57 = 3595.06)
+#   donations (low)      min(5000.00, 5% x 40000.00 = 2000.00)    = 2000.00 (not 5% x 31950.57 = 1597.53)
+#   taxable base         40000.00 - 4049.43 - 4000.00 - 2000.00   = 29950.57
+#   tax due              2995.057                                 = 2995.06
+#   result               2995.06 - 4000.00 withheld               = -1004.94 (refund)
+name: Percentage caps measured on the total base when working capacity comes first
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'yes'
+    L4: 'yes'
+    L5: 'no'
+    L6: 'yes'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '40000.00', tax_withheld: '4000.00' },
+      }
+  details: { relief.voluntary_pension: '6000.00', relief.donations.low: '5000.00' }
+expected:
+  /reliefs/0/key: working_capacity
+  /reliefs/0/allowed: '4049.43'
+  /reliefs/1/key: voluntary_pension
+  /reliefs/1/claimed: '6000.00'
+  /reliefs/1/allowed: '4000.00'
+  /reliefs/2/key: donations
+  /reliefs/2/claimed: '5000.00'
+  /reliefs/2/allowed: '2000.00'
+  /taxableBase: '29950.57'
+  /tax/due: '2995.06'
+  /tax/result: '-1004.94'
+issueCodes: []

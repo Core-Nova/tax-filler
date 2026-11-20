@@ -1,5 +1,6 @@
 # Synthetic case, no real person. Each withheld on its own; the second withheld too little, so a small amount is to pay.
 # Expected values worked out by hand from the 2026 parameters (rate 10%, rounding half up at the row).
+# Discount (чл. 53, ал. 6) is 5% of the whole tax to pay: 5% x 150.00 = 7.50; row 11 = 150.00 - 7.50 = 142.50.
 name: Two employers
 status: engineering
 input:
@@ -36,5 +37,7 @@ expected:
   /tax/due: '1800.00'
   /tax/withheld: '1650.00'
   /tax/result: '150.00'
-  /tax/discount/eligible: 'false'
+  /tax/discount/eligible: 'true'
+  /tax/discount/amount: '7.50'
+  /tax/discount/toPayAfter: '142.50'
 issueCodes: []

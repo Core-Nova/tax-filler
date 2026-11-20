@@ -2,7 +2,7 @@
 # Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
 # Voluntary pension paid 3000.00 is cut to 10% of the base; voluntary insurance 1500.00 is under its cap either way.
 #   pension              min(3000.00, 10% x 20000.00 = 2000.00)   = 2000.00
-#   insurance            min(1500.00, 10% x running base 18000.00 = 1800.00) = 1500.00 (also under 10% of 20000.00)
+#   insurance            min(1500.00, 10% x total base 20000.00 = 2000.00) = 1500.00
 #   taxable base         20000.00 - 2000.00 - 1500.00             = 16500.00
 #   tax due              1650.00; result 1650.00 - 1900.00        = -250.00
 name: Voluntary pension capped, voluntary insurance under the cap

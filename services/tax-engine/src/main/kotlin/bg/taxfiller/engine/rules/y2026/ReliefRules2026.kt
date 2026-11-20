@@ -20,10 +20,14 @@ interface ReliefRule {
     /** True when the answers ask for this relief. May record a warning when an answer is "not sure". */
     fun applies(run: Run2026): Boolean
 
-    /** The claim at the running [base], or null (with a warning or a missing detail recorded) when it cannot be made. */
+    /**
+     * The claim, or null (with a warning or a missing detail recorded) when it cannot be made. Percentage caps are
+     * shares of [totalBase], the sum of the annual tax bases (form row 1, чл. 19 and чл. 22), not of the base left after
+     * earlier reliefs; the applier still cuts the allowed amount to what is left of the base.
+     */
     fun claim(
         run: Run2026,
-        base: BigDecimal,
+        totalBase: BigDecimal,
     ): ReliefClaim?
 }
 
@@ -45,14 +49,14 @@ class WorkingCapacityRelief : ReliefRule {
 
     override fun claim(
         run: Run2026,
-        base: BigDecimal,
+        totalBase: BigDecimal,
     ): ReliefClaim {
         val amount = run.params.number(articleKey)
         return ReliefClaim(amount, amount, listOf("answer:L3"))
     }
 }
 
-/** An amount the person paid, taken from the case's details, with a cap computed from the running base. */
+/** An amount the person paid, taken from the case's details, with a cap computed from the total base. */
 class PaidAmountRelief(
     override val key: String,
     override val articleKey: String,
@@ -64,14 +68,14 @@ class PaidAmountRelief(
 
     override fun claim(
         run: Run2026,
-        base: BigDecimal,
+        totalBase: BigDecimal,
     ): ReliefClaim? {
         val paid = run.detail(detailKey)
         if (paid == null) {
             missingDetail(run, detailKey, "answer:$answerKey")
             return null
         }
-        return ReliefClaim(paid, capOf(run, base), listOf("answer:$answerKey", "detail:$detailKey"))
+        return ReliefClaim(paid, capOf(run, totalBase), listOf("answer:$answerKey", "detail:$detailKey"))
     }
 }
 
@@ -84,7 +88,7 @@ class DonationsRelief : ReliefRule {
 
     override fun claim(
         run: Run2026,
-        base: BigDecimal,
+        totalBase: BigDecimal,
     ): ReliefClaim? {
         val paid = CLASSES.mapNotNull { c -> run.detail("$DETAIL.$c")?.let { c to it } }
         if (paid.isEmpty()) {
@@ -93,9 +97,9 @@ class DonationsRelief : ReliefRule {
         }
         val perClass =
             paid.sumOf { (c, amount) ->
-                Money.min(amount, Money.percentOf(base, run.params.number("relief.donations.cap_percent.$c")))
+                Money.min(amount, Money.percentOf(totalBase, run.params.number("relief.donations.cap_percent.$c")))
             }
-        val total = Money.percentOf(base, run.params.number("relief.donations.cap_percent.total"))
+        val total = Money.percentOf(totalBase, run.params.number("relief.donations.cap_percent.total"))
         return ReliefClaim(
             claimed = paid.sumOf { it.second },
             cap = Money.min(perClass, total),
@@ -122,7 +126,7 @@ class MortgageInterestRelief : ReliefRule {
 
     override fun claim(
         run: Run2026,
-        base: BigDecimal,
+        totalBase: BigDecimal,
     ): ReliefClaim? {
         val interest = run.detail(INTEREST)
         val principal = run.detail(PRINCIPAL)
@@ -183,7 +187,7 @@ class ChildrenRelief : ReliefRule {
 
     override fun claim(
         run: Run2026,
-        base: BigDecimal,
+        totalBase: BigDecimal,
     ): ReliefClaim? {
         val count = ChildGate.count(run, DETAIL) ?: return null
         val tierMax = run.params.number("relief.children.tier_max")
@@ -201,7 +205,7 @@ class ChildrenRelief : ReliefRule {
     }
 }
 
-/** Fixed amount per child with a disability decision; the amount for the year is not known yet, so nothing is applied. */
+/** Fixed amount (чл. 22г) for each child with a disability decision of 50% or more; provisional until checked against the budget act. */
 class ChildrenDisabledRelief : ReliefRule {
     override val key = "children_disabled"
     override val articleKey = "relief.children_disabled.amount"
@@ -210,13 +214,9 @@ class ChildrenDisabledRelief : ReliefRule {
 
     override fun claim(
         run: Run2026,
-        base: BigDecimal,
+        totalBase: BigDecimal,
     ): ReliefClaim? {
-        val amount = run.params.numberOrNull(articleKey)
-        if (amount == null) {
-            run.warning("relief_parameter_unknown", "answer:L2")
-            return null
-        }
+        val amount = run.params.number(articleKey)
         val count = ChildGate.count(run, DETAIL) ?: return null
         val total = amount.multiply(count)
         return ReliefClaim(total, total, listOf("answer:L2", "answer:L1", "detail:$DETAIL"))
@@ -232,18 +232,23 @@ object ReliefRules2026 {
     fun all(): List<ReliefRule> =
         listOf(
             WorkingCapacityRelief(),
-            PaidAmountRelief("voluntary_pension", "relief.voluntary_pension.cap_percent", "L4", "relief.voluntary_pension") { run, base ->
-                Money.percentOf(base, run.params.number("relief.voluntary_pension.cap_percent"))
+            PaidAmountRelief(
+                "voluntary_pension",
+                "relief.voluntary_pension.cap_percent",
+                "L4",
+                "relief.voluntary_pension",
+            ) { run, totalBase ->
+                Money.percentOf(totalBase, run.params.number("relief.voluntary_pension.cap_percent"))
             },
             PaidAmountRelief(
                 "voluntary_insurance",
                 "relief.voluntary_insurance.cap_percent",
                 "L5",
                 "relief.voluntary_insurance",
-            ) { run, base ->
-                Money.percentOf(base, run.params.number("relief.voluntary_insurance.cap_percent"))
+            ) { run, totalBase ->
+                Money.percentOf(totalBase, run.params.number("relief.voluntary_insurance.cap_percent"))
             },
-            PaidAmountRelief("pension_service", "relief.pension_service", "L10", "relief.pension_service") { _, base -> base },
+            PaidAmountRelief("pension_service", "relief.pension_service", "L10", "relief.pension_service") { _, totalBase -> totalBase },
             DonationsRelief(),
             MortgageInterestRelief(),
             ChildrenRelief(),

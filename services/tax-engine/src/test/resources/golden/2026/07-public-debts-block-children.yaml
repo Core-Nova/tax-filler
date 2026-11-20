@@ -1,6 +1,7 @@
-# Synthetic case, no real person. S4 = yes: children relief is not applied (warning); reduced working capacity still is.
+# Synthetic case, no real person. S4 = yes: a public debt blocks every relief (чл. 23, ал. 2), so neither the children relief
+# nor reduced working capacity is applied (one warning). Base 18000.00, tax 1800.00, withheld 1800.00.
 # Expected values worked out by hand from the 2026 parameters (rate 10%, rounding half up at the row).
-name: Public debts block the children relief but not the disability relief
+name: Public debts block the children relief and the disability relief
 status: engineering
 input:
   answers:
@@ -28,10 +29,8 @@ input:
       }
   details: {}
 expected:
-  /reliefs/0/key: 'working_capacity'
-  /reliefs/0/allowed: '4049.43'
-  /taxableBase: '13950.57'
-  /tax/due: '1395.06'
-  /tax/result: '-404.94'
+  /taxableBase: '18000.00'
+  /tax/due: '1800.00'
+  /tax/result: '0.00'
   /tax/discount/eligible: 'false'
 issueCodes: [relief_blocked_public_debts]

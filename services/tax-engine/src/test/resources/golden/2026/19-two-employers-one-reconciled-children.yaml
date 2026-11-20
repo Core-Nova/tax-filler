@@ -7,7 +7,8 @@
 #   taxable base         18000.00 - 3067.75                       = 14932.25
 #   tax due              14932.25 x 10% = 1493.225                = 1493.23 (half up)
 #   withheld             800.00 + 600.00                          = 1400.00
-#   result               1493.23 - 1400.00                        = 93.23 to pay; every income has tax withheld, so no discount
+#   result               1493.23 - 1400.00                        = 93.23 to pay
+#   discount             5% x 93.23 = 4.6615                      = 4.66; row 11 = 93.23 - 4.66 = 88.57
 name: Two employers, one reconciled, children relief kept once
 status: engineering
 input:
@@ -58,5 +59,7 @@ expected:
   /tax/due: '1493.23'
   /tax/withheld: '1400.00'
   /tax/result: '93.23'
-  /tax/discount/eligible: 'false'
+  /tax/discount/eligible: 'true'
+  /tax/discount/amount: '4.66'
+  /tax/discount/toPayAfter: '88.57'
 issueCodes: []

@@ -426,10 +426,11 @@ components:
         result: { $ref: '#/components/schemas/Money' }
         discount:
           type: object
-          required: [eligible, amount]
+          required: [eligible, amount, toPayAfter]
           properties:
             eligible: { type: boolean }
-            amount: { $ref: '#/components/schemas/Money' }
+            amount: { $ref: '#/components/schemas/Money', description: '5% of the whole tax to pay (form Part IV row 10), capped' }
+            toPayAfter: { $ref: '#/components/schemas/Money', description: 'Tax to pay minus the discount (row 11), 0 when nothing is to pay; not yet cut to whole units' }
     FormRow:
       type: object
       required: [code, label, value, refs]

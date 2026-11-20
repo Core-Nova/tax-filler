@@ -6,7 +6,8 @@
 #   taxable base         20000.00 (no relief)
 #   tax due              20000.00 x 10%                           = 2000.00
 #   cashless credit      1% of 2000.00 = 20.00 (cap 255.65 not reached)
-#   result               2000.00 - 20.00 - 1700.00                = 280.00 to pay; the tax was withheld, so no discount
+#   result               2000.00 - 20.00 - 1700.00                = 280.00 to pay
+#   discount             5% x 280.00                              = 14.00; row 11 = 266.00
 name: Employer did not reconcile, contributions withheld, cashless credit
 status: engineering
 input:
@@ -47,5 +48,7 @@ expected:
   /tax/due: '2000.00'
   /tax/credits: '20.00'
   /tax/result: '280.00'
-  /tax/discount/eligible: 'false'
+  /tax/discount/eligible: 'true'
+  /tax/discount/amount: '14.00'
+  /tax/discount/toPayAfter: '266.00'
 issueCodes: []

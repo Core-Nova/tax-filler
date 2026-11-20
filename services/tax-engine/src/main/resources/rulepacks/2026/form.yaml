@@ -54,6 +54,7 @@ parts:
       - { code: main.IV.advance_paid, label: { bg: 'Внесен авансов данък', en: 'Advance tax paid' }, from: tax.advancePaid }
       - { code: main.IV.to_pay, label: { bg: 'Данък за довнасяне', en: 'Tax to pay' }, from: tax.result, sign: to_pay }
       - { code: main.IV.to_refund, label: { bg: 'Данък за възстановяване', en: 'Tax to refund' }, from: tax.result, sign: to_refund }
+      - { code: main.IV.to_pay_after_discount, label: { bg: 'Данък за довнасяне след отстъпката', en: 'Tax to pay after the discount' }, from: tax.discount.toPayAfter }
   - id: V
     title: { bg: 'Част V. Данни за възстановяване на данъка', en: 'Part V. Refund details' }
   - id: VI

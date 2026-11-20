@@ -1,0 +1,46 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Employment with too little withheld plus rent from a person (no advance). The discount (чл. 53, ал. 6) is 5% of the
+# whole tax to pay (Part IV row 9), not of the part for income without withholding.
+#   incomes              employment 10000.00; rent 10000.00 - 1000.00 = 9000.00; total base 19000.00
+#   tax due              1900.00; result 1900.00 - 500.00 withheld = 1400.00 to pay
+#   discount             5% x 1400.00                             = 70.00 (cap 255.65 not reached)
+#   row 11               1400.00 - 70.00                          = 1330.00
+name: Discount is 5 percent of the whole tax to pay, mixed withheld and unwithheld income
+status: engineering
+input:
+  answers:
+    S1: [employed, rent]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+    R1: '1'
+    R2: individual
+    R3: '10000.00'
+    R4: none
+    R5: 'no'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '10000.00', tax_withheld: '500.00' },
+      }
+  details: {}
+expected:
+  /totalBase: '19000.00'
+  /tax/due: '1900.00'
+  /tax/result: '1400.00'
+  /tax/discount/eligible: 'true'
+  /tax/discount/amount: '70.00'
+  /tax/discount/toPayAfter: '1330.00'
+issueCodes: []

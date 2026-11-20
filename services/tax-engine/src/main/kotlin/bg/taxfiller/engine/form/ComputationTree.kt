@@ -84,7 +84,8 @@ object ComputationTree {
             "advancePaid" to t.advancePaid,
             "credits" to t.credits,
             "result" to t.result,
-            "discount" to mapOf("eligible" to t.discount.eligible, "amount" to t.discount.amount),
+            "discount" to
+                mapOf("eligible" to t.discount.eligible, "amount" to t.discount.amount, "toPayAfter" to t.discount.toPayAfter),
         )
 
     /** Values a filter on a field may name, where the set is closed; other filter values are not checked at load. */
@@ -131,7 +132,7 @@ object ComputationTree {
                 totalBase = zero,
                 reliefs = listOf(Relief("prototype", "-", zero, zero, zero, listOf("answer:prototype"))),
                 taxableBase = zero,
-                tax = TaxResult("0", zero, zero, zero, zero, zero, Discount(false, zero)),
+                tax = TaxResult("0", zero, zero, zero, zero, zero, Discount(false, zero, zero)),
                 equalisation = prototypeEqualisation(zero),
                 formRows = emptyList(),
                 appendices = emptyList(),

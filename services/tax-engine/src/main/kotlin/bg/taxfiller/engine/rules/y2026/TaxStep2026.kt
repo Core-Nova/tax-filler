@@ -42,7 +42,7 @@ class TaxStep2026(
             advancePaid = advance,
             credits = credits,
             result = result,
-            discount = discount(incomes, due, result),
+            discount = discount(result),
         )
     }
 
@@ -50,6 +50,7 @@ class TaxStep2026(
     private fun cashlessCredit(due: BigDecimal): BigDecimal {
         if (run.eq("L8", "unsure")) run.warning("relief_answer_unsure", "answer:L8")
         if (!run.eq("L8", "yes")) return Money.zero()
+        if (PublicDebts2026.blocks(run, PublicDebts2026.CASHLESS)) return Money.zero()
         val share = Money.round(Money.percentOf(due, run.params.number("credit.cashless.rate")))
         val credit = Money.min(Money.min(share, run.params.number("credit.cashless.cap")), due)
         run.steps +=
@@ -65,21 +66,14 @@ class TaxStep2026(
     }
 
     /**
-     * The discount is a share of the tax to pay for income without withholding, capped. It is offered
-     * when there is something to pay and no public debt; filing and paying in time is the person's part.
+     * The discount (чл. 53, ал. 6) is `discount.rate` of the whole tax to pay (form Part IV row 9, the result when
+     * positive), capped. It is offered when there is something to pay and no public debt; filing
+     * electronically and paying in time is the person's part. `toPayAfter` is row 11 before whole-unit rounding.
      */
-    private fun discount(
-        incomes: List<Income>,
-        due: BigDecimal,
-        result: BigDecimal,
-    ): Discount {
-        val none = Discount(false, Money.zero())
-        val totalBase = incomes.sumOf { it.taxable }
-        if (result.signum() <= 0 || totalBase.signum() == 0 || !run.eq("S4", "no")) return none
-        val unwithheld = incomes.filter { it.taxWithheld.signum() == 0 }.sumOf { it.taxable }
-        val base = Money.min(result, Money.ratio(due, unwithheld, totalBase))
-        if (base.signum() == 0) return none
-        val share = Money.round(Money.percentOf(base, run.params.number("discount.rate")))
+    private fun discount(result: BigDecimal): Discount {
+        val none = Discount(false, Money.zero(), result.max(Money.zero()))
+        if (result.signum() <= 0 || !run.eq("S4", "no")) return none
+        val share = Money.round(Money.percentOf(result, run.params.number("discount.rate")))
         val amount = Money.round(Money.min(share, run.params.number("discount.cap")))
         run.steps +=
             Step(
@@ -90,6 +84,6 @@ class TaxStep2026(
                 listOf("tax.result"),
                 listOf("answer:S4"),
             )
-        return Discount(true, amount)
+        return Discount(true, amount, result - amount)
     }
 }
