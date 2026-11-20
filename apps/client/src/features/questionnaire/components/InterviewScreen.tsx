@@ -66,6 +66,7 @@ function QuestionPerScreen({ routeKey }: { routeKey: string | undefined }) {
     <SectionBreakGate
       step={data.step}
       question={question}
+      answered={data.currentValue !== null && data.currentValue !== undefined}
       caseId={data.case.id}
       currency={data.case.currency}
     >

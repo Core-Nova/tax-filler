@@ -53,6 +53,7 @@ export function BlockInterviewScreen({ routeKey }: { routeKey: string | undefine
     <SectionBreakGate
       step={step}
       question={step.question}
+      answered={step.question.key in step.page.values}
       caseId={data.case.id}
       currency={data.case.currency}
     >

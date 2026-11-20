@@ -1,5 +1,14 @@
 import { expect, test } from './fixtures';
-import { heading, interview, option, pick, proceed, startInterview, tick } from './helpers';
+import {
+  heading,
+  interview,
+  option,
+  passSectionBreak,
+  pick,
+  proceed,
+  startInterview,
+  tick,
+} from './helpers';
 
 test('back after a reload, then change an early answer', async ({ page }) => {
   await startInterview(page);
@@ -12,6 +21,7 @@ test('back after a reload, then change an early answer', async ({ page }) => {
 
   // Back is server-driven, so it survives a reload: the interview resumes at S4 (reliefs)
   await page.reload();
+  await passSectionBreak(page);
   await expect(heading(page)).toContainText('неплатени задължения');
   await page.getByRole('link', { name: 'Назад' }).click();
   await expect(heading(page)).toHaveText('При колко работодатели работи през 2026 г.?');

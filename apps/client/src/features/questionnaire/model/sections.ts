@@ -25,14 +25,17 @@ export function blockOfQuestion(
 
 /**
  * Show the break before this question? Only on the first question of a block, after something was
- * answered, when a block was just finished, and not again once the person has seen it.
+ * answered, when a block was just finished, and not again once the person has seen it. Never on a
+ * question that already has an answer: the person has been there (Back, or a reload), so the break
+ * would only stand in the way.
  */
 export function showsSectionBreak(
   step: Pick<Step, 'blocks' | 'blockStart' | 'progress'>,
   question: Pick<Question, 'key' | 'block'>,
   seen: (key: string) => boolean,
+  answered = false,
 ): boolean {
-  if (step.blockStart !== true || step.progress.answered <= 0) return false;
+  if (step.blockStart !== true || step.progress.answered <= 0 || answered) return false;
   if (seen(question.key)) return false;
   return finishedBlock(step, question) !== undefined;
 }

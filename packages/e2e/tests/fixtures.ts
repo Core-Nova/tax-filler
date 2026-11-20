@@ -84,7 +84,26 @@ export async function signIn(page: Page, email: string): Promise<void> {
   throw new Error('sign-in kept hitting the login rate limit');
 }
 
-export const test = base.extend<{ user: { email: string; password: string } }>({
+/**
+ * Client flags the journeys pin, whatever the server says. The journeys walk one question per
+ * screen, so the desktop block page (QX05) is off here; block-page.spec.ts turns it on.
+ */
+export const PINNED_FLAGS: Record<string, boolean> = { 'questionnaire.desktop_block_page': false };
+
+/** Rewrites the flags snapshot (`GET /api/v1/flags`) with the given values on top. */
+export async function pinFlags(page: Page, pinned: Record<string, boolean>): Promise<void> {
+  await page.route(/\/api\/v1\/flags(\?|$)/, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { flags: Record<string, unknown>; revision: number };
+    await route.fulfill({ response: res, json: { ...body, flags: { ...body.flags, ...pinned } } });
+  });
+}
+
+export const test = base.extend<{
+  user: { email: string; password: string };
+  flags: Record<string, boolean>;
+}>({
+  flags: [PINNED_FLAGS, { option: true }],
   user: async ({ request }, use) => {
     const email = randomEmail();
     const reg = await request.post(`${BFF}/api/v1/auth/register`, {
@@ -96,7 +115,8 @@ export const test = base.extend<{ user: { email: string; password: string } }>({
     expect(ver.status()).toBe(204);
     await use({ email, password: PASSWORD });
   },
-  page: async ({ page, user }, use) => {
+  page: async ({ page, user, flags }, use) => {
+    await pinFlags(page, flags);
     await signIn(page, user.email);
     await use(page);
   },

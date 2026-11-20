@@ -19,11 +19,38 @@ export async function startInterview(page: Page): Promise<void> {
   await expect(page.getByRole('progressbar')).toBeVisible();
 }
 
+/** Heading of the screen between two blocks (J12): "Готово с „<block>“". */
+const SECTION_BREAK = /^Готово с „/;
+
+/**
+ * Waits until the heading is no longer `before`. When the new screen is the section break between
+ * two blocks, continues past it to the first question of the next block.
+ */
+async function nextScreen(page: Page, before: string): Promise<void> {
+  await expect(heading(page)).not.toHaveText(before);
+  const now = await heading(page).innerText();
+  if (!SECTION_BREAK.test(now)) return;
+  await page.getByRole('button', { name: 'Продължи' }).click();
+  await expect(heading(page)).not.toHaveText(now);
+}
+
+/**
+ * After a reload the section break can show again (which breaks were seen is kept in memory only):
+ * continues past it when it is there, else does nothing.
+ */
+export async function passSectionBreak(page: Page): Promise<void> {
+  await expect(heading(page)).toBeVisible();
+  const now = await heading(page).innerText();
+  if (!SECTION_BREAK.test(now)) return;
+  await page.getByRole('button', { name: 'Продължи' }).click();
+  await expect(heading(page)).not.toHaveText(now);
+}
+
 /** Taps a single-choice answer and waits until the question changed. */
 export async function pick(page: Page, label: string): Promise<void> {
   const before = await heading(page).innerText();
   await option(page, label, 'button').click();
-  await expect(heading(page)).not.toHaveText(before);
+  await nextScreen(page, before);
 }
 
 /** Ticks a multi-choice answer (does not continue). */
@@ -34,7 +61,7 @@ export async function tick(page: Page, label: string): Promise<void> {
 export async function proceed(page: Page): Promise<void> {
   const before = await heading(page).innerText();
   await page.getByRole('button', { name: 'Продължи' }).click();
-  await expect(heading(page)).not.toHaveText(before);
+  await nextScreen(page, before);
 }
 
 /** Types into the single input of a MONEY/NUMBER question and continues. */

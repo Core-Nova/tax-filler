@@ -15,6 +15,14 @@ pnpm --filter @taxfiller/e2e test:cluster                       # against https:
 pnpm --filter @taxfiller/e2e typecheck
 ```
 
+## Flags and screens between questions
+
+The journeys walk one question per screen, so `fixtures.ts` pins the client flag
+`questionnaire.desktop_block_page` off by rewriting `GET /api/v1/flags` in the browser (`PINNED_FLAGS`);
+`block-page.spec.ts` turns it on with `test.use({ flags: … })` and runs in the desktop project only.
+`pick` and `proceed` pass the section-break screen between blocks ("Готово с „…“", J12) on their own;
+after a reload call `passSectionBreak`, because which breaks were seen is kept in memory only.
+
 ## Configuration
 
 `E2E_TARGET=local` (default) or `cluster` derives every URL, the session cookie name and Mailpit

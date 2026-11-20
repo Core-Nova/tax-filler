@@ -62,6 +62,11 @@ describe('section break rules', () => {
     expect(showsSectionBreak(none, q('R1', 'rent'), seenNone)).toBe(false);
     expect(showsSectionBreak(step({ blockStart: false }), q('R1', 'rent'), seenNone)).toBe(false);
   });
+
+  it('does not show on a question that already has an answer (going Back into a block)', () => {
+    expect(showsSectionBreak(step(), q('R1', 'rent'), seenNone, true)).toBe(false);
+    expect(showsSectionBreak(step(), q('R1', 'rent'), seenNone, false)).toBe(true);
+  });
 });
 
 describe('review parts', () => {
