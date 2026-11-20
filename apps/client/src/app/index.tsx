@@ -1,31 +1,15 @@
-import { type Href, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
-import { FinishReturnButton } from '../features/finish/components/FinishReturnButton';
-import { Card, LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../components/ui';
-import type { MessageKey } from '../i18n/messages';
+import { SignedInHome } from '../features/home/components/SignedInHome';
+import { LinkButton, PrimaryButton, Screen, Text } from '../components/ui';
 import { useAuth, useColors, useI18n } from '../providers';
 import { space } from '../theme/tokens';
 
 export default function Index() {
-  const { state, signIn, signOut, reload, api } = useAuth();
+  const { state, signIn, reload } = useAuth();
   const { t, toggle } = useI18n();
   const colors = useColors();
   const router = useRouter();
-  const [hasCase, setHasCase] = useState(false);
-  const [caseId, setCaseId] = useState<string | undefined>(undefined);
-  const signedIn = state.status === 'signedIn';
-  useEffect(() => {
-    if (!signedIn) return;
-    api
-      .listCases()
-      .then((cases) => {
-        setHasCase(cases.length > 0);
-        setCaseId(cases[0]?.id);
-      })
-      .catch(() => setHasCase(false));
-  }, [signedIn, api]);
-
   if (state.status === 'loading') {
     return (
       <Screen>
@@ -46,53 +30,7 @@ export default function Index() {
     );
   }
 
-  if (state.status === 'signedIn') {
-    return (
-      <Screen
-        footer={
-          <>
-            <PrimaryButton
-              testID="start-interview"
-              label={hasCase ? t('home.continue') : t('home.start')}
-              onPress={() => router.push('/interview' as Href)}
-            />
-            <SecondaryButton
-              testID="open-documents"
-              label={t('home.documents')}
-              onPress={() => router.push('/documents' as Href)}
-            />
-            {hasCase && caseId ? <FinishReturnButton caseId={caseId} /> : null}
-            <LinkButton
-              testID="sign-out"
-              label={t('home.signOut')}
-              onPress={() => void signOut()}
-            />
-          </>
-        }
-      >
-        <Text variant="question" accessibilityRole="header" testID="home-title">
-          {t('home.title')}
-        </Text>
-        <Card>
-          <Text variant="label" color={colors.textSecondary}>
-            {t('home.signedInAs')}
-          </Text>
-          <Text variant="body" testID="user-id">
-            {state.me.id}
-          </Text>
-          <Text variant="label" color={colors.textSecondary} style={{ marginTop: space.sm }}>
-            {t('home.role')}
-          </Text>
-          {state.me.roles.map((role) => (
-            <Text key={role} variant="answer" testID={`role-${role}`}>
-              {t(`home.role.${role}` as MessageKey) ?? role}
-            </Text>
-          ))}
-        </Card>
-        <LinkButton label={t('lang.switch')} onPress={toggle} testID="lang-switch" />
-      </Screen>
-    );
-  }
+  if (state.status === 'signedIn') return <SignedInHome me={state.me} />;
 
   return (
     <Screen

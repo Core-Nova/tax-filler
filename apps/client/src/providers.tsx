@@ -5,6 +5,7 @@ import { Api, type Me } from './api/client';
 import { loadFlags } from './features/flags/api/loadFlags';
 import { type Language, type MessageKey, errorText, translate } from './i18n/messages';
 import { type Colors, palette } from './theme/tokens';
+import { applyFocusRing } from './web/focusRing';
 
 // ---- theme -------------------------------------------------------------------------------
 
@@ -53,6 +54,7 @@ const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? 'http://localhost:8080';
 export function Providers({ children }: { children: ReactNode }) {
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? palette.dark : palette.light;
+  useEffect(() => applyFocusRing(colors.brand), [colors.brand]);
 
   const [lang, setLang] = useState<Language>('bg');
   const i18n = useMemo<I18n>(

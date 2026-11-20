@@ -1,7 +1,7 @@
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useColors } from '../providers';
 import { space } from '../theme/tokens';
-import { tileAppearance } from './answerTileStyle';
+import { secondaryTileAppearance, tileAppearance } from './answerTileStyle';
 import { Text } from './ui';
 
 /**
@@ -17,6 +17,8 @@ export function AnswerTile({
   disabled,
   accessibilityLabel,
   testID,
+  secondary,
+  hotkey,
 }: {
   label: string;
   onPress: () => void;
@@ -25,6 +27,10 @@ export function AnswerTile({
   disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;
+  /** A quieter choice such as "Not sure". */
+  secondary?: boolean;
+  /** The number key (1 to 9) that picks this tile; shown at its left edge on the web only. */
+  hotkey?: number;
 }) {
   const colors = useColors();
   const on = Boolean(selected);
@@ -44,7 +50,7 @@ export function AnswerTile({
       onPress={onPress}
       style={(s) =>
         ({
-          ...tileAppearance(
+          ...(secondary ? secondaryTileAppearance : tileAppearance)(
             {
               selected: on,
               pressed: s.pressed,
@@ -58,10 +64,31 @@ export function AnswerTile({
       }
     >
       <View style={{ paddingHorizontal: space.xxxl, paddingVertical: space.md }}>
-        <Text variant="tile" style={{ textAlign: 'center' }}>
+        <Text
+          variant="tile"
+          color={secondary ? colors.textSecondary : undefined}
+          style={{ textAlign: 'center' }}
+        >
           {label}
         </Text>
       </View>
+      {hotkey !== undefined && Platform.OS === 'web' ? (
+        <View
+          pointerEvents="none"
+          aria-hidden
+          style={{
+            position: 'absolute',
+            left: space.lg,
+            top: 0,
+            bottom: 0,
+            justifyContent: 'center',
+          }}
+        >
+          <Text variant="caption" color={colors.textSecondary} testID="tile-hotkey">
+            {String(hotkey)}
+          </Text>
+        </View>
+      ) : null}
       <View
         pointerEvents="none"
         style={{

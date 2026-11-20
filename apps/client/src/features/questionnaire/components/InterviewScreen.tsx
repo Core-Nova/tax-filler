@@ -10,6 +10,7 @@ import { BlockInterviewScreen } from './BlockInterviewScreen';
 import { Loading, LoadFailed, UpdateApp } from './InterviewStates';
 import { OutcomeScreen } from './OutcomeScreen';
 import { QuestionScreen } from './QuestionScreen';
+import { SectionBreakGate } from './SectionBreakGate';
 import { SectionDoneScreen } from './SectionDoneScreen';
 
 function failureOf(load: Load, data: InterviewResponse | null): string | undefined {
@@ -62,16 +63,23 @@ function QuestionPerScreen({ routeKey }: { routeKey: string | undefined }) {
     );
   }
   return (
-    <QuestionScreen
+    <SectionBreakGate
       step={data.step}
       question={question}
+      caseId={data.case.id}
       currency={data.case.currency}
-      stored={data.currentValue}
-      busy={busy}
-      serverError={serverError}
-      onSubmit={(v) => void submit(v)}
-      onGoBack={() => void goBack()}
-      onHome={home}
-    />
+    >
+      <QuestionScreen
+        step={data.step}
+        question={question}
+        currency={data.case.currency}
+        stored={data.currentValue}
+        busy={busy}
+        serverError={serverError}
+        onSubmit={(v) => void submit(v)}
+        onGoBack={() => void goBack()}
+        onHome={home}
+      />
+    </SectionBreakGate>
   );
 }

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import { Card, LinkButton, Text } from '../../../components/ui';
+import { LinkButton, Text } from '../../../components/ui';
 import { localText } from '../../../interview/logic';
 import type { Question } from '../../../interview/types';
 import { useColors, useI18n } from '../../../providers';
 import { breakpoints, space } from '../../../theme/tokens';
 import { MaraAvatar } from '../../guide/components/MaraAvatar';
+import { HelpSheet } from './HelpSheet';
 
 /**
  * What stands above the answers: Mara (56) with her line when the guide is on, the question in
@@ -50,19 +51,13 @@ export function QuestionHeading({
         {localText(question.text, lang)}
       </Text>
       {help ? (
-        <View style={{ gap: space.sm, alignSelf: 'stretch', alignItems: 'center' }}>
+        <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
           <LinkButton
             testID="help-link"
-            label={helpOpen ? t('interview.helpHide') : t('interview.help')}
-            onPress={() => setHelpOpen((o) => !o)}
+            label={t('interview.help')}
+            onPress={() => setHelpOpen(true)}
           />
-          {helpOpen ? (
-            <View style={{ alignSelf: 'stretch' }}>
-              <Card>
-                <Text testID="help-text">{help}</Text>
-              </Card>
-            </View>
-          ) : null}
+          <HelpSheet visible={helpOpen} text={help} onClose={() => setHelpOpen(false)} />
         </View>
       ) : null}
     </View>

@@ -8,6 +8,8 @@ import { displayedKey } from './routing';
 
 let known: { userId: string; caseId: string } | undefined;
 let handoff: InterviewResponse | undefined;
+/** Questions whose section-done screen the person has already seen in this session. */
+const sectionsSeen = new Set<string>();
 
 /** The case id found earlier in this session for this user. */
 export function rememberedCase(userId: string): string | undefined {
@@ -21,7 +23,13 @@ export function rememberCase(userId: string, caseId: string): void {
 export function forgetCase(): void {
   known = undefined;
   handoff = undefined;
+  sectionsSeen.clear();
 }
+
+export const sectionSeen = (questionKey: string): boolean => sectionsSeen.has(questionKey);
+export const markSectionSeen = (questionKey: string): void => {
+  sectionsSeen.add(questionKey);
+};
 
 /** Keeps the server's latest answer for the next screen to pick up. */
 export function putHandoff(response: InterviewResponse): void {

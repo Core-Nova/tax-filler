@@ -29,3 +29,20 @@ The BFF is expected at `EXPO_PUBLIC_BFF_URL` (default `http://localhost:8080`).
 Component tests render the real components through react-native-web and `react-dom/server`
 (`vitest.config.ts` aliases `react-native`; `test/stubs/` replaces the two native-only packages).
 `test/contrast.test.ts` recomputes the WCAG contrast of the design's colour pairs from the tokens.
+Tests that need real click and key events start with `// @vitest-environment jsdom` and render with
+`renderDom` from `test/dom.tsx` (Testing Library); the others use `html` from `test/render.tsx`.
+
+## Home, section breaks, help and keyboard
+
+- **Home** (`features/home`): `HomeBody` draws the five stages from the BFF's `GET /api/v1/home`;
+  "Continue" goes to `hrefForNext(home.next)`, the place the server names (Start before anything is done).
+- **Section break** (`SectionBreakGate`, `SectionBreakScreen`): before the first question of a block, once
+  per session, after a block was finished. It names the finished and the next block, shows the
+  provisional amount (`EstimateBanner`, only once the engine has an income card) and the reliefs the
+  engine found so far (`ReliefsFound`, only when the reliefs card has lines), both from one read of
+  `GET /cases/{id}/review` (`useReviewPeek`). If that read fails the screen says so and Continue still
+  works. The gate wraps both the one-question screen and the desktop block page.
+- **"Why do we ask?"** (`HelpSheet`): bottom sheet on phones, side panel from 1024 px; Close, backdrop and
+  Escape close it. A "Not sure" option is shown last and quieter.
+- **Keyboard on web** (`interview/keyboard.ts`): digits 1 to 9 pick an answer, Enter continues; Enter in an
+  input or on another button keeps its own meaning.

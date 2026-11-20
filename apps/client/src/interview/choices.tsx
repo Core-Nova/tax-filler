@@ -1,9 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Platform, View } from 'react-native';
 import { AnswerTile } from '../components/AnswerTile';
-import { useI18n } from '../providers';
+import { useColors, useI18n } from '../providers';
 import { motion, space } from '../theme/tokens';
-import { localText } from './logic';
+import {
+  consume,
+  digitOf,
+  isEditableTarget,
+  isOtherControl,
+  isPlainEnter,
+  tileValueOf,
+  useKeydown,
+} from './keyboard';
+import { UNSURE_VALUE, localText, orderedOptions } from './logic';
+import { Text } from '../components/ui';
 import type { Question } from './types';
 
 /** Auto-advance waits longer when a screen reader is on, so the choice can be heard. */
@@ -25,47 +35,102 @@ function useAdvanceDelay(): number {
   return delay;
 }
 
-/** Answer buttons: tapping one selects it, shows the selection briefly, then submits. */
+/**
+ * Answer buttons: tapping one selects it, shows the selection briefly, then submits. A "Not sure"
+ * option is shown last and quieter. With `keyboard` (web): number keys 1 to 9 pick the answer of
+ * that position, Enter (also on a focused answer) continues at once.
+ */
 export function SingleChoice({
   question,
   value,
   disabled,
+  keyboard = false,
   onSubmit,
 }: {
   question: Question;
   value: string;
   disabled?: boolean;
+  keyboard?: boolean;
   onSubmit: (value: string) => void;
 }) {
   const { lang, t } = useI18n();
+  const colors = useColors();
   const delay = useAdvanceDelay();
   const [picked, setPicked] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const sent = useRef(false);
   useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(() => setPicked(value), [value, question.key]);
+  useEffect(() => {
+    setPicked(value);
+    sent.current = false;
+  }, [value, question.key]);
 
-  const options = question.options ?? [];
+  const options = orderedOptions(question);
+  const send = useCallback(
+    (v: string) => {
+      if (sent.current) return;
+      sent.current = true;
+      clearTimeout(timer.current);
+      onSubmit(v);
+    },
+    [onSubmit],
+  );
+  const pick = useCallback(
+    (v: string) => {
+      if (disabled) return;
+      setPicked(v);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => send(v), delay);
+    },
+    [disabled, delay, send],
+  );
+
+  useKeydown((e) => {
+    if (disabled || isEditableTarget(e.target)) return;
+    const n = digitOf(e);
+    const option = n === null ? undefined : options[n - 1];
+    if (option) {
+      consume(e);
+      pick(option.value);
+      return;
+    }
+    if (!isPlainEnter(e) || isOtherControl(e.target)) return;
+    const chosen = tileValueOf(e.target) ?? picked;
+    if (chosen) {
+      consume(e);
+      setPicked(chosen);
+      send(chosen);
+    }
+  }, keyboard);
+
+  const showKeys = keyboard && Platform.OS === 'web';
   return (
-    <View style={{ gap: space.md }} accessibilityRole="radiogroup">
-      {options.map((o, i) => {
-        const label = localText(o.label, lang);
-        return (
-          <AnswerTile
-            key={o.value}
-            testID={`option-${o.value}`}
-            label={label}
-            accessibilityLabel={`${label}, ${i + 1} ${t('interview.optionCount')} ${options.length}`}
-            selected={picked === o.value}
-            disabled={disabled}
-            onPress={() => {
-              if (disabled) return;
-              setPicked(o.value);
-              clearTimeout(timer.current);
-              timer.current = setTimeout(() => onSubmit(o.value), delay);
-            }}
-          />
-        );
-      })}
+    <View style={{ gap: space.md }}>
+      <View style={{ gap: space.md }} accessibilityRole="radiogroup">
+        {options.map((o, i) => {
+          const label = localText(o.label, lang);
+          const unsure = o.value === UNSURE_VALUE;
+          return (
+            <View key={o.value} style={unsure ? { marginTop: space.sm } : undefined}>
+              <AnswerTile
+                testID={`option-${o.value}`}
+                label={label}
+                accessibilityLabel={`${label}, ${i + 1} ${t('interview.optionCount')} ${options.length}`}
+                selected={picked === o.value}
+                disabled={disabled}
+                {...(unsure ? { secondary: true } : {})}
+                {...(showKeys && i < 9 ? { hotkey: i + 1 } : {})}
+                onPress={() => pick(o.value)}
+              />
+            </View>
+          );
+        })}
+      </View>
+      {showKeys ? (
+        <Text variant="caption" color={colors.textSecondary} testID="keys-hint">
+          {t('interview.keysHint')}
+        </Text>
+      ) : null}
     </View>
   );
 }

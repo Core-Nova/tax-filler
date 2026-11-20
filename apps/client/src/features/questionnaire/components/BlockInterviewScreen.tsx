@@ -6,6 +6,7 @@ import { interviewPath } from '../model/routing';
 import { BlockPageScreen } from './BlockPageScreen';
 import { LoadFailed, Loading, UpdateApp } from './InterviewStates';
 import { OutcomeScreen } from './OutcomeScreen';
+import { SectionBreakGate } from './SectionBreakGate';
 import { SectionDoneScreen } from './SectionDoneScreen';
 
 /** Back from an end screen: to the block page of the question before it. */
@@ -49,18 +50,25 @@ export function BlockInterviewScreen({ routeKey }: { routeKey: string | undefine
   if (!step.page)
     return <LoadFailed code="generic" onRetry={() => void block.reload()} onHome={home} />;
   return (
-    <BlockPageScreen
+    <SectionBreakGate
       step={step}
-      page={step.page}
+      question={step.question}
+      caseId={data.case.id}
       currency={data.case.currency}
-      busyKeys={block.busyKeys}
-      errors={block.errors}
-      pageError={block.pageError}
-      navigating={block.navigating}
-      onAnswer={block.answer}
-      onNext={() => void block.next()}
-      onBack={() => void block.back()}
-      onHome={home}
-    />
+    >
+      <BlockPageScreen
+        step={step}
+        page={step.page}
+        currency={data.case.currency}
+        busyKeys={block.busyKeys}
+        errors={block.errors}
+        pageError={block.pageError}
+        navigating={block.navigating}
+        onAnswer={block.answer}
+        onNext={() => void block.next()}
+        onBack={() => void block.back()}
+        onHome={home}
+      />
+    </SectionBreakGate>
   );
 }

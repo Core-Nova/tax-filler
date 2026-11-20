@@ -4,6 +4,7 @@ import { PrimaryButton, Text } from '../components/ui';
 import { useColors, useI18n } from '../providers';
 import { space } from '../theme/tokens';
 import { MultiChoice, SingleChoice } from './choices';
+import { consume, isEditableTarget, isOtherControl, isPlainEnter, useKeydown } from './keyboard';
 import {
   AmountField,
   CountryField,
@@ -103,6 +104,7 @@ export function QuestionRenderer({
           question={question}
           value={text}
           disabled={busy}
+          keyboard={!inline}
           onSubmit={(v) => {
             setRaw(v);
             submit(v);
@@ -162,6 +164,15 @@ export function QuestionRenderer({
 
   const needsContinue = kind !== 'single';
   const multiEmpty = kind === 'multi' && (!Array.isArray(raw) || raw.length === 0);
+
+  // Enter continues from anywhere on the page that is not a field or another button. A single
+  // choice handles its own keys (SingleChoice); on the block page every question would answer.
+  useKeydown((e) => {
+    if (!isPlainEnter(e) || isEditableTarget(e.target) || isOtherControl(e.target)) return;
+    if (busy || multiEmpty) return;
+    consume(e);
+    submit(raw);
+  }, !inline && needsContinue);
   const errorLine = errorCode ? (
     <Text variant="label" color={colors.error} accessibilityRole="alert" testID="field-error">
       {`⚠ ${errorText(errorCode)}`}

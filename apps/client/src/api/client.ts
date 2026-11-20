@@ -12,6 +12,7 @@ import type {
   PutDetailsBody,
   Review,
 } from '../features/finish/model/types';
+import type { HomeData } from '../features/home/model/home';
 import type { AnswerValue, CaseInfo, InterviewResponse } from '../interview/types';
 
 /** The tax year the app works on for now; the case is created for it on first use. */
@@ -92,6 +93,11 @@ export class Api {
   /** Creates the case for the tax year, or returns the one that exists. */
   createCase(taxYear: number): Promise<CaseInfo> {
     return this.request('POST', '/api/v1/cases', { taxYear });
+  }
+
+  /** The five stages of the return, where each stands, and the one place to continue. */
+  home(): Promise<HomeData> {
+    return this.request('GET', '/api/v1/home');
   }
 
   listCases(): Promise<CaseInfo[]> {

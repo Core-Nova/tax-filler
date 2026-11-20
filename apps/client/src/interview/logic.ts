@@ -1,5 +1,5 @@
 /** Pure interview logic: no React, no I/O, so it is fully unit-tested. */
-import type { AnswerValue, LocalText, Question, Step } from './types';
+import type { AnswerValue, LocalText, Option, Question, Step } from './types';
 
 export const SUPPORTED_SCHEMA_VERSION = 1;
 
@@ -20,6 +20,25 @@ const RENDERERS: Record<string, RendererKind> = {
 /** Which component kind renders a type. Unknown types are shown as text (contract rule 2). */
 export function rendererFor(type: string): RendererKind {
   return Object.prototype.hasOwnProperty.call(RENDERERS, type) ? RENDERERS[type]! : 'text';
+}
+
+/**
+ * The value the rule packs give the "Not sure" option of a question (yes / no / not sure). The
+ * contract has no flag for it yet, so this one agreed value marks it; it is shown apart from the
+ * other answers, as a quieter choice, and sent like any other option.
+ */
+export const UNSURE_VALUE = 'unsure';
+
+/**
+ * The options in the order they are shown and numbered: the question's own order, except that a
+ * "Not sure" option goes last. Number keys 1 to 9 follow this order.
+ */
+export function orderedOptions(question: Pick<Question, 'options'>): Option[] {
+  const all = question.options ?? [];
+  return [
+    ...all.filter((o) => o.value !== UNSURE_VALUE),
+    ...all.filter((o) => o.value === UNSURE_VALUE),
+  ];
 }
 
 /** The key Back goes to, or undefined when there is nowhere to go (the server decides). */

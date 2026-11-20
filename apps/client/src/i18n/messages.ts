@@ -4,6 +4,7 @@
  * from the server with each question.
  */
 import { finishMessages } from './finishMessages';
+import { homeMessages } from './homeMessages';
 
 export const messages = {
   bg: {
@@ -157,6 +158,7 @@ export const messages = {
     'error.document_not_found': 'Не намерихме документа.',
     'lang.switch': 'English',
     ...finishMessages.bg,
+    ...homeMessages.bg,
   },
   en: {
     'app.name': 'Danak',
@@ -309,6 +311,7 @@ export const messages = {
     'error.document_not_found': 'We could not find the document.',
     'lang.switch': 'Български',
     ...finishMessages.en,
+    ...homeMessages.en,
   },
 } as const;
 
