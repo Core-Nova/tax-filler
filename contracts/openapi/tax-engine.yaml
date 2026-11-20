@@ -481,7 +481,7 @@ components:
           items: { type: string }
     Computation:
       type: object
-      required: [taxYear, currency, packVersion, packChecksum, incomes, transfers, totalBase, reliefs, totalReliefs, taxableBase, tax, formRows, appendices, steps, issues, verify]
+      required: [taxYear, currency, packVersion, packChecksum, incomes, transfers, totalBase, reliefs, totalReliefs, taxableBase, tax, partI, formRows, appendices, attachments, steps, issues, verify]
       properties:
         taxYear: { type: integer }
         currency: { type: string, enum: [BGN, EUR], description: Follows the tax year (EUR from 2026) }
@@ -508,6 +508,12 @@ components:
             - { $ref: '#/components/schemas/Equalisation' }
             - { type: 'null' }
           description: Yearly contribution balance of a self-insured person (H16); null when F3 is not yes or it could not be computed
+        partI:
+          type: object
+          required: [selfInsured]
+          description: What the engine knows of the Part I checkboxes. Item 10 (insured under чл. 40, ал. 5 ЗЗО) is not asked by the questionnaire and is not here.
+          properties:
+            selfInsured: { type: boolean, description: 'Item 9: the person pays their own social security (answer F3 is yes)' }
         formRows:
           type: array
           description: Rows of form 2001 and its appendices filled from the year's form.yaml (H21), in model order
@@ -516,6 +522,16 @@ components:
           type: array
           description: Form Part III, the ids of the appendices with at least one non-zero row, such as ["1","4"]
           items: { type: string }
+        attachments:
+          type: array
+          description: Form Part III rows 14.1, 15 and 16, in that order, for the documents that belong to the return besides the appendices
+          items:
+            type: object
+            required: [id, partIIIRow, title]
+            properties:
+              id: { type: string, enum: ['2004', '2005', '2006'], description: 'Form number: 2004 statement of the final insurable income (row 14.1, a self-insured person), 2005 declaration under чл. 22в, ал. 8 (row 15, children relief claimed), 2006 declaration under чл. 22г, ал. 7 (row 16, relief for children with disabilities claimed)' }
+              partIIIRow: { type: string, examples: ['14.1'] }
+              title: { $ref: '#/components/schemas/Text' }
         steps:
           type: array
           items: { $ref: '#/components/schemas/Step' }

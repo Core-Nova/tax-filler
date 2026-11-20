@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.form
 
+import bg.taxfiller.engine.model.AttachmentRef
 import bg.taxfiller.engine.model.Computation
 import bg.taxfiller.engine.model.FormRow
 import bg.taxfiller.engine.rules.Money
@@ -9,6 +10,7 @@ import java.math.BigDecimal
 data class FormResult(
     val rows: List<FormRow>,
     val appendices: List<String>,
+    val attachments: List<AttachmentRef>,
     val verify: List<String>,
 )
 
@@ -31,11 +33,25 @@ class FormBuilder(
             rows += own
             if (own.any { it.value.signum() != 0 }) attached += appendix
         }
+        val attachments = model.attachments.filter { attachedOrNot(it, tree, defaultRefs, rows) }
         return FormResult(
             rows,
             attached.map { it.id },
+            attachments.map { AttachmentRef(it.id, it.partIIIRow, it.title) },
             attached.filter { it.provisional }.map { "form.appendix.${it.id}" },
         )
+    }
+
+    /** Emits the rows of an attachment and tells whether it is attached: what its path reaches adds up to more than zero. */
+    private fun attachedOrNot(
+        attachment: FormAttachment,
+        tree: Map<String, Any?>,
+        defaultRefs: List<String>,
+        rows: MutableList<FormRow>,
+    ): Boolean {
+        rows += attachment.rows.flatMap { emit(it, tree, defaultRefs) }
+        val reached = FormPath.parse(attachment.attachedWhen).resolve(tree, defaultRefs)
+        return reached.fold(BigDecimal.ZERO) { acc, r -> acc + (r.value as BigDecimal) }.signum() > 0
     }
 
     private fun emit(

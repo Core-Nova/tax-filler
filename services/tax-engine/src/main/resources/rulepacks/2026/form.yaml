@@ -26,15 +26,27 @@
 # rows 14 to 16). Part IV is the computation. Part V (cross-border tax schemes, чл. 143я ДОПК) is not supported
 # by the product: title only.
 #
+# Attachments (`attachments:` at the end): documents that go with the return but are not appendices of form 2001, each
+# with its Part III row: образец 2004 (row 14.1, the self-insured), the declarations of form 2005 (row 15, чл. 22в,
+# ал. 8) and form 2006 (row 16, чл. 22г, ал. 7). `attachedWhen` is a path to amounts; the attachment is listed in
+# `attachments` of the computation when they add up to more than zero. Rows 14.2 (statements for earlier years), 17 (annual
+# activity report) and 18 (other documents) are not derived: the person's own documents.
+#
 # Appendix 8 (foreign final taxes, which the earlier model wrongly kept in Part II) and Appendix 6 (other
 # sources) have no rows until those incomes are computed. Appendix 10 (reliefs, образец 2010) is confirmed by the
 # official form. A provisional appendix would go to `verify` when it is used; none is provisional now.
-formVersion: '2026.1.0'
+formVersion: '2026.2.0'
 taxYear: 2026
 
 parts:
   - id: I
     title: { bg: 'Част I. Данни за декларатора', en: 'Part I. Taxpayer data' }
+    # checkboxes filled by submission-service from the computation and the person's details, no value here:
+    # т. 9 from `partI.selfInsured` of the computation (answer F3: the person pays their own social security);
+    # т. 10 is not asked by the questionnaire and the engine does not know it: filing-service must collect it (FX09 open item)
+    external:
+      - { code: main.I.self_insured, formRow: '9', label: { bg: 'Самоосигуряващо се лице (т. 9)', en: 'Self-insured person (item 9)' } }
+      - { code: main.I.insured_art40, formRow: '10', label: { bg: 'Осигурявано по чл. 40, ал. 5 от ЗЗО (т. 10)', en: 'Insured under чл. 40, ал. 5 ЗЗО (item 10)' } }
   - id: II
     title: { bg: 'Част II. Данни за упълномощеното лице или за законния представител', en: 'Part II. Data of the proxy or the legal representative' }
   - id: III
@@ -89,18 +101,21 @@ appendices:
       - { code: 'app3.income[].taxable', label: { bg: 'Облагаем доход', en: 'Taxable income' }, repeat: 'incomes[category=FREELANCE]', from: taxable }
       - { code: 'app3.income[].tax_withheld', label: { bg: 'Удържан данък', en: 'Tax withheld' }, repeat: 'incomes[category=FREELANCE]', from: taxWithheld }
       - { code: 'app3.income[].advance_paid', label: { bg: 'Внесен авансов данък', en: 'Advance tax paid' }, repeat: 'incomes[category=FREELANCE]', from: advancePaid }
-      - { code: app3.total.taxable, label: { bg: 'Общо облагаем доход', en: 'Total taxable income' }, from: 'incomes[category=FREELANCE].taxable', total: true }
+      - { code: app3.total.taxable, label: { bg: 'Годишна данъчна основа за доходите от друга стопанска дейност', en: 'Annual tax base of other business income' }, from: 'incomes[category=FREELANCE].taxable', total: true }
       - { code: app3.total.tax_withheld, label: { bg: 'Общо удържан данък', en: 'Total tax withheld' }, from: 'incomes[category=FREELANCE].taxWithheld', total: true }
       - { code: app3.total.advance_paid, label: { bg: 'Общо внесен авансов данък', en: 'Total advance tax paid' }, from: 'incomes[category=FREELANCE].advancePaid', total: true }
-      # yearly contribution balance of the self-insured (H16): one value each, zero when the person is not self-insured
-      - { code: app3.equalisation.activity_income, label: { bg: 'Доход от дейността за изравняване', en: 'Activity income for the equalisation' }, from: 'equalisation[].activityIncome', total: true }
-      - { code: app3.equalisation.insurable_income, label: { bg: 'Осигурителен доход за годината', en: 'Insurable income of the year' }, from: 'equalisation[].insurableIncome', total: true }
-      - { code: app3.equalisation.pension_due, label: { bg: 'Дължими вноски за пенсии', en: 'Pension contributions due' }, from: 'equalisation[].pensionDue', total: true }
-      - { code: app3.equalisation.health_due, label: { bg: 'Дължими здравни вноски', en: 'Health contributions due' }, from: 'equalisation[].healthDue', total: true }
-      - { code: app3.equalisation.contributions_due, label: { bg: 'Общо дължими вноски за годината', en: 'Total contributions due for the year' }, from: 'equalisation[].contributionsDue', total: true }
-      - { code: app3.equalisation.advance_paid, label: { bg: 'Платени авансови вноски', en: 'Advance contributions paid' }, from: 'equalisation[].advancePaid', total: true }
-      - { code: app3.equalisation.balance, label: { bg: 'Вноски за довнасяне (отрицателно: надплатени)', en: 'Contributions to pay (negative: overpaid)' }, from: 'equalisation[].balance', total: true }
-
+      # Appendix 3 Part I rows 7 to 10 (numbers of the 2017 edition; the current main form names the annual base at row 10,
+      # so every number here is [verify] and no formRow is filled). The income rows 1 to 6 are not split by expense column
+      # (60 / 40 / 25 percent) because the computation carries no income code per item: it keeps one statutory-expense
+      # amount per income. Part III (payers of codes 304 and 307) needs that code and the payer's EIK too: not modelled.
+      # row 7: income after statutory expenses, before contributions
+      - { code: app3.total.income_before_contributions, label: { bg: 'Общ размер на облагаемия доход (ред 7)', en: 'Total taxable income (row 7)' }, from: appendix3.income }
+      # row 8: contributions withheld by payers or paid in advance; row 9: final contributions of the year (the positive
+      # balance of образец 2004); together they equal what the engine took off the freelance incomes, so
+      # row 7 - row 8 - row 9 is the annual base below
+      - { code: app3.contributions.advance_or_withheld, label: { bg: 'Удържани или внесени авансово осигурителни вноски (ред 8)', en: 'Contributions withheld or paid in advance (row 8)' }, from: appendix3.advanceContributions }
+      - { code: app3.contributions.final, label: { bg: 'Окончателни осигурителни вноски (ред 9)', en: 'Final contributions of the year (row 9)' }, from: appendix3.finalContributions }
+      # row 10, contributions paid abroad: not modelled yet (no question asks for them), so no row
   - id: '4'
     title: { bg: 'Приложение 4. Доходи от наем и други права или имущество', en: 'Appendix 4. Rent and paid use of rights or property' }
     rows:
@@ -160,3 +175,29 @@ appendices:
       # non-zero exactly when the engine grants the relief (conditions met, no public debts), so Part III lists the
       # appendix for it without a new computation field. A claim for a person whose tax is zero gives 0 and no row.
       - { code: app10.cashless.credit, label: { bg: 'Безкасови плащания (Част IX): облекчение', en: 'Cashless payments (Part IX): relief' }, from: tax.credits }
+
+# Documents attached to the return (Part III rows 14.1, 15, 16)
+attachments:
+  # образец 2004, Таблици 1 и 2: the yearly equalisation of a self-insured person (H16); listed when the person has an insurable income
+  - id: '2004'
+    partIIIRow: '14.1'
+    title: { bg: 'Справка за окончателния размер на осигурителния доход (образец 2004)', en: 'Statement of the final insurable income (form 2004)' }
+    attachedWhen: 'equalisation[].insurableIncome'
+    rows:
+      - { code: att2004.activity_income, label: { bg: 'Доход от дейността за изравняване', en: 'Activity income for the equalisation' }, from: 'equalisation[].activityIncome', total: true }
+      - { code: att2004.insurable_income, label: { bg: 'Осигурителен доход за годината', en: 'Insurable income of the year' }, from: 'equalisation[].insurableIncome', total: true }
+      - { code: att2004.pension_due, label: { bg: 'Дължими вноски за пенсии', en: 'Pension contributions due' }, from: 'equalisation[].pensionDue', total: true }
+      - { code: att2004.health_due, label: { bg: 'Дължими здравни вноски', en: 'Health contributions due' }, from: 'equalisation[].healthDue', total: true }
+      - { code: att2004.contributions_due, label: { bg: 'Общо дължими вноски за годината', en: 'Total contributions due for the year' }, from: 'equalisation[].contributionsDue', total: true }
+      - { code: att2004.advance_paid, label: { bg: 'Платени авансови вноски', en: 'Advance contributions paid' }, from: 'equalisation[].advancePaid', total: true }
+      - { code: att2004.balance, label: { bg: 'Вноски за довнасяне (отрицателно: надплатени)', en: 'Contributions to pay (negative: overpaid)' }, from: 'equalisation[].balance', total: true }
+  # declaration under чл. 22в, ал. 8 ЗДДФЛ: the children relief is claimed in this return (not when the employer already applied it)
+  - id: '2005'
+    partIIIRow: '15'
+    title: { bg: 'Декларация по чл. 22в, ал. 8 от ЗДДФЛ (образец 2005)', en: 'Declaration under чл. 22в, ал. 8 ЗДДФЛ (form 2005)' }
+    attachedWhen: 'reliefs[key=children].inReturn'
+  # declaration under чл. 22г, ал. 7 ЗДДФЛ: the relief for children with disabilities is claimed in this return
+  - id: '2006'
+    partIIIRow: '16'
+    title: { bg: 'Декларация по чл. 22г, ал. 7 от ЗДДФЛ (образец 2006)', en: 'Declaration under чл. 22г, ал. 7 ЗДДФЛ (form 2006)' }
+    attachedWhen: 'reliefs[key=children_disabled].inReturn'

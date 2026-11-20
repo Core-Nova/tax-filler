@@ -128,7 +128,11 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
   the computation keeps cents). Rows 12.1 to 12.4 are `external`: the person's choices, filled by filing and submission. The
   `formRow` numbers come from the BGN edition and must be re-checked against the 2026 form in January 2027; appendix rows have none.
   The reliefs live in Appendix 10 (confirmed, образец 2010: per relief, the employer-applied amount, the total, and Part IX
-  `app10.cashless.credit`). Foreign final taxes belong to Appendix 8 (no rows yet). To add a row, add it to `form.yaml`; a wrong
+  `app10.cashless.credit`). Foreign final taxes belong to Appendix 8 (no rows yet).
+  Attachments (FX08, FX09): `attachments:` in form.yaml lists the documents of Part III rows 14.1 (образец 2004: the self-insured
+  equalisation rows `att2004.*`, moved out of Appendix 3), 15 (form 2005, children relief) and 16 (form 2006, disabled children);
+  each has `attachedWhen`, a path to amounts, and is listed in `Computation.attachments` when they add up to more than 0. Appendix 3 has
+  rows 7, 8, 9 and the annual base (see the contract); `partI.selfInsured` is Part I item 9, item 10 is filled by filing. To add a row, add it to `form.yaml`; a wrong
   path stops the start. `Computation.totalReliefs` and `tax.afterDeductions` exist so rows 2 and 7 are plain paths.
 - `TaxYearCalculator.estimateCase` turns an `EstimateInput` into the year's own synthetic case (`EstimateCase2026`);
   `service/EstimateService` runs `compute` on it and adds the band. Question keys of a year stay in that year's class.

@@ -61,6 +61,9 @@ object SampleData {
         extraRows: Int = 0,
         issues: String = "[]",
         verify: String = "[]",
+        selfInsured: Boolean = false,
+        /** Raw JSON for `attachments` and `reliefs`; each defaults to an empty list. */
+        extra: Map<String, String> = emptyMap(),
     ): JsonNode {
         val rows =
             mutableListOf(
@@ -73,9 +76,15 @@ object SampleData {
         for (i in 1..extraRows) rows += row("app3.income[$i].gross", "Приход от свободна професия $i", "Freelance income $i", "$i.00")
         return json.readTree(
             """{"taxYear":2026,"currency":"EUR","packVersion":"2026.0.4","formRows":[${rows.joinToString(",")}],
-               "appendices":["1","3"],"issues":$issues,"verify":$verify}""",
+               "appendices":["1","3"],"partI":{"selfInsured":$selfInsured},"attachments":${extra["attachments"] ?: "[]"},"reliefs":${extra["reliefs"] ?: "[]"},
+               "issues":$issues,"verify":$verify}""",
         )
     }
+
+    fun attachment(
+        id: String,
+        row: String,
+    ) = """{"id":"$id","partIIIRow":"$row","title":{"bg":"Образец $id","en":"Form $id"}}"""
 
     fun preparation(
         computation: JsonNode = computation(),

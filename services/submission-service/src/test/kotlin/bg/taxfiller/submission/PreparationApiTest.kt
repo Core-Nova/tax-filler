@@ -337,6 +337,31 @@ class PreparationApiTest {
     }
 
     @Test
+    fun `a person who is not self-insured is offered electronic, paper and post`() {
+        val owner = user()
+        val caseId = filing.add(owner)
+        val created = body(prepare(caseId, 3, bearer(owner)))
+        created["channels"].map { it.asText() } shouldBe listOf("electronic", "paper", "post")
+        created["electronicOnly"].asBoolean() shouldBe false
+        created["electronicOnlyReason"].isNull shouldBe true
+    }
+
+    @Test
+    fun `a self-insured person is offered the electronic route only, with the reason, on every read`() {
+        val owner = user()
+        val caseId = filing.add(owner) { computation = SampleData.computation(selfInsured = true) }
+        val created = body(prepare(caseId, 3, bearer(owner)).andExpect { status { isCreated() } })
+        created["channels"].map { it.asText() } shouldBe listOf("electronic")
+        created["electronicOnly"].asBoolean() shouldBe true
+        created["electronicOnlyReason"].asText() shouldBe "self_insured_electronic_only"
+        val id = created["id"].asText()
+        val read = body(mvc.get("/preparations/$id") { header("Authorization", bearer(owner)) })
+        read["channels"].map { it.asText() } shouldBe listOf("electronic")
+        val listed = body(mvc.get("/preparations?caseId=$caseId") { header("Authorization", bearer(owner)) })
+        listed["preparations"][0]["electronicOnly"].asBoolean() shouldBe true
+    }
+
+    @Test
     fun `the download has the PDF headers, is checked on every request and is the same each time`() {
         val owner = user()
         val caseId = filing.add(owner)

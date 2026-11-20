@@ -3,7 +3,9 @@ package bg.taxfiller.submission
 import bg.taxfiller.submission.render.MoneyFormat
 import bg.taxfiller.submission.render.PdfBoxFormRenderer
 import bg.taxfiller.submission.render.PdfTexts
+import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.matchers.collections.shouldHaveAtLeastSize
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.apache.pdfbox.Loader
@@ -58,6 +60,83 @@ class PdfRendererTest {
         text shouldContain "Данъчна година / Tax year: 2026"
         text shouldContain "2026.0.4"
         text shouldContain "2026-11-17 06:30 UTC"
+    }
+
+    private val childrenRelief = """[{"key":"children","allowed":"6135.50"},{"key":"children_disabled","allowed":"3067.75"}]"""
+
+    @Test
+    fun `a return with no attachments has no attachment sheet and no electronic-only note`() {
+        val text = pages(renderer.render(SampleData.preparation())).joinToString("\n")
+        text.contains("ПОМОЩЕН ЛИСТ") shouldBe false
+        text.contains("само по електронен път") shouldBe false
+        text.contains("Други приложения") shouldBe false
+    }
+
+    @Test
+    fun `forms 2005 and 2006 are rendered as marked sheets with the relief, blank child data and the other-parent statement`() {
+        val computation =
+            SampleData.computation(
+                extra =
+                    mapOf(
+                        "attachments" to "[${SampleData.attachment("2005", "15")},${SampleData.attachment("2006", "16")}]",
+                        "reliefs" to childrenRelief,
+                    ),
+            )
+        val all = pages(renderer.render(SampleData.preparation(computation))).map { it.replace(Regex("\\s+"), " ") }
+        all shouldHaveSize 3
+        val first = all[0]
+        first shouldContain "ред 15 / row 15: образец 2005"
+        first shouldContain "ред 16 / row 16: образец 2006"
+        val sheet2005 = all[1]
+        sheet2005 shouldContain "образец 2005 (чл. 22в, ал. 8 ЗДДФЛ)"
+        sheet2005 shouldContain "ПОМОЩЕН ЛИСТ, НЕ Е ОФИЦИАЛНИЯТ ОБРАЗЕЦ"
+        sheet2005 shouldContain "HELPER SHEET, NOT THE OFFICIAL FORM"
+        sheet2005 shouldContain "6 135,50 €"
+        sheet2005 shouldContain "ЕГН или ЛНЧ"
+        sheet2005 shouldContain "Другият родител не ползва данъчното облекчение"
+        sheet2005 shouldContain "The other parent does not claim the relief"
+        sheet2005 shouldContain "Подготвено, не е подадено в НАП"
+        val sheet2006 = all[2]
+        sheet2006 shouldContain "образец 2006 (чл. 22г, ал. 7 ЗДДФЛ)"
+        sheet2006 shouldContain "3 067,75 €"
+        sheet2006 shouldContain "Документ за увреждането"
+        sheet2006 shouldContain "Другият родител не ползва данъчното облекчение"
+    }
+
+    @Test
+    fun `only the declaration that Part III lists gets a sheet`() {
+        val computation =
+            SampleData.computation(extra = mapOf("attachments" to "[${SampleData.attachment("2005", "15")}]", "reliefs" to childrenRelief))
+        val all = pages(renderer.render(SampleData.preparation(computation)))
+        all shouldHaveSize 2
+        all.joinToString("\n").contains("образец 2006 (чл. 22г") shouldBe false
+    }
+
+    @Test
+    fun `a self-insured return says it is filed electronically only and lists form 2004 in Part III`() {
+        val computation =
+            SampleData.computation(
+                selfInsured = true,
+                extra =
+                    mapOf(
+                        "attachments" to "[${SampleData.attachment("2004", "14.1")}]",
+                    ),
+            )
+        val text = pages(renderer.render(SampleData.preparation(computation))).joinToString("\n")
+        text shouldContain "само по електронен път"
+        text shouldContain "electronically only"
+        text shouldContain "ред 14.1 / row 14.1: образец 2004"
+    }
+
+    @Test
+    fun `rows of form 2004 print as their own section`() {
+        val computation = SampleData.computation()
+        (computation["formRows"] as com.fasterxml.jackson.databind.node.ArrayNode).add(
+            ObjectMapper().readTree(SampleData.row("att2004.balance", "Вноски за довнасяне", "Contributions to pay", "1501.20")),
+        )
+        val text = pages(renderer.render(SampleData.preparation(computation))).joinToString("\n")
+        text shouldContain "образец 2004"
+        text shouldContain "1 501,20 €"
     }
 
     @Test

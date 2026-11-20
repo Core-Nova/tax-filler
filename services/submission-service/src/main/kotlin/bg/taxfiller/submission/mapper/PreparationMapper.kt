@@ -3,6 +3,7 @@ package bg.taxfiller.submission.mapper
 import bg.taxfiller.submission.dto.PreparationListResponse
 import bg.taxfiller.submission.dto.PreparationResponse
 import bg.taxfiller.submission.entity.PreparationEntity
+import bg.taxfiller.submission.model.FilingChannelRules
 import bg.taxfiller.submission.model.Preparation
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.stereotype.Component
@@ -46,8 +47,9 @@ class PreparationMapper(
             createdAt = model.createdAt,
         )
 
-    fun toResponse(model: Preparation): PreparationResponse =
-        PreparationResponse(
+    fun toResponse(model: Preparation): PreparationResponse {
+        val offer = FilingChannelRules.offerFor(model.snapshot["computation"])
+        return PreparationResponse(
             id = model.id,
             caseId = model.caseId,
             taxYear = model.taxYear,
@@ -57,7 +59,11 @@ class PreparationMapper(
             status = STATUS_PREPARED,
             createdAt = model.createdAt,
             createdBy = model.preparedBy,
+            channels = offer.channels,
+            electronicOnly = offer.electronicOnly,
+            electronicOnlyReason = offer.electronicOnlyReason,
         )
+    }
 
     fun toResponse(models: List<Preparation>): PreparationListResponse = PreparationListResponse(models.map(::toResponse))
 

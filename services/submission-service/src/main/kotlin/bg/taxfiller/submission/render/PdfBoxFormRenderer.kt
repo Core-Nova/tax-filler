@@ -1,5 +1,6 @@
 package bg.taxfiller.submission.render
 
+import bg.taxfiller.submission.model.FilingChannelRules
 import bg.taxfiller.submission.model.Preparation
 import org.apache.pdfbox.cos.COSArray
 import org.apache.pdfbox.cos.COSName
@@ -52,6 +53,7 @@ class PdfBoxFormRenderer(
             writer.section(section.titleBg, section.titleEn)
             for (row in section.rows) writer.row(row.labelBg, row.labelEn, row.value)
         }
+        AttachmentPages.write(writer, preparation.snapshot["computation"], preparation.currency)
         writer.close()
     }
 
@@ -70,6 +72,13 @@ class PdfBoxFormRenderer(
         writer.meta("Номер на подготовката / Preparation: ${p.id}")
         val appendices = computation?.get("appendices")?.map { it.asText() }.orEmpty()
         if (appendices.isNotEmpty()) writer.meta("Приложения (част III) / Appendices (Part III): ${appendices.joinToString(", ")}")
+        AttachmentPages.writeList(writer, computation)
+        if (FilingChannelRules.selfInsured(computation)) {
+            writer.note(
+                "Самоосигуряващите се лица подават декларацията само по електронен път (чл. 53, ал. 7 ЗДДФЛ). / " +
+                    "Self-insured persons file the return electronically only (Art. 53(7) of the Personal Income Tax Act).",
+            )
+        }
         if ((computation?.get("verify")?.size() ?: 0) > 0) {
             writer.note(
                 "Част от параметрите са предварителни и подлежат на проверка. Това не е правна консултация. / " +

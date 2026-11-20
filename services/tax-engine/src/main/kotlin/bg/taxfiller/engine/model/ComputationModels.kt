@@ -116,6 +116,21 @@ data class TaxResult(
     val discount: Discount,
 )
 
+/** A document attached to the return besides the appendices (form 2001 Part III rows 14 to 16): its id, Part III row and title. */
+data class AttachmentRef(
+    val id: String,
+    val partIIIRow: String,
+    val title: Text,
+)
+
+/**
+ * What the engine knows of the checkboxes of Part I. [selfInsured] is т. 9: the person pays their own social
+ * security (answer F3). т. 10 (insured under чл. 40, ал. 5 ЗЗО) is not asked by the questionnaire, so it is not here.
+ */
+data class PartI(
+    val selfInsured: Boolean,
+)
+
 /** One row of form 2001 filled from the computation: a stable code, the label, the amount and where it came from. */
 data class FormRow(
     val code: String,
@@ -173,9 +188,12 @@ data class Computation(
     val tax: TaxResult,
     /** Self-insured equalisation (H16); null when the person is not self-insured or it could not be computed. */
     val equalisation: Equalisation?,
+    val partI: PartI,
     val formRows: List<FormRow>,
     /** Appendices of the form that have at least one non-zero row (form Part III), such as "1" or "4". */
     val appendices: List<String>,
+    /** Form Part III rows 14.1, 15 and 16: образец 2004, the declarations of forms 2005 and 2006, when each belongs to the return. */
+    val attachments: List<AttachmentRef>,
     val steps: List<Step>,
     val issues: List<Issue>,
     val verify: List<String>,

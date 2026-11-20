@@ -62,6 +62,9 @@ class PdfPageWriter(
 
     fun note(text: String) = lines(text, Style(fonts.regular, SMALL_SIZE, GRAY))
 
+    /** Starts a new page now (an attachment sheet begins on its own page). */
+    fun pageBreak() = newPage()
+
     fun gap() {
         y -= GAP
     }

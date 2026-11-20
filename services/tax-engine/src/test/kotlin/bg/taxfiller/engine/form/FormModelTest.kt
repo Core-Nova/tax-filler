@@ -35,6 +35,19 @@ class FormModelTest {
         model.taxYear shouldBe 2026
         model.parts.map { it.id } shouldBe listOf("I", "II", "III", "IV", "V")
         model.appendices.map { it.id } shouldBe listOf("1", "3", "4", "5", "6", "8", "10")
+        model.attachments.map { it.id to it.partIIIRow } shouldBe listOf("2004" to "14.1", "2005" to "15", "2006" to "16")
+        model.attachments
+            .single { it.id == "2004" }
+            .rows
+            .all { it.code.startsWith("att2004.") } shouldBe true
+        model.appendices
+            .single { it.id == "3" }
+            .rows
+            .none { it.code.contains("equalisation") } shouldBe true
+        model.parts
+            .single { it.id == "I" }
+            .external
+            .map { it.formRow } shouldBe listOf("9", "10")
         model.parts.single { it.id == "III" }.derived shouldBe "appendices"
     }
 
@@ -60,6 +73,34 @@ class FormModelTest {
         part.external.map { it.formRow } shouldBe listOf("12.1", "12.2", "12.3", "12.4")
         part.rows.filter { it.round != null }.map { it.formRow } shouldBe listOf("11", "12")
         part.rows.none { it.code.contains("relief.") } shouldBe true
+    }
+
+    private fun withAttachment(
+        id: String = "2005",
+        row: String = "15",
+        path: String = "reliefs[key=children].inReturn",
+        appendixId: String? = null,
+    ): FormModel {
+        val appendix = if (appendixId == null) "appendices: []" else "appendices:\n  - { id: '$appendixId', title: { bg: 'б', en: 'e' } }"
+        return FormModel.parse(
+            listOf(
+                "formVersion: t",
+                "taxYear: 2026",
+                "parts: []",
+                appendix,
+                "attachments:",
+                "  - { id: '$id', partIIIRow: '$row', title: { bg: 'б', en: 'e' }, attachedWhen: '$path' }",
+            ).joinToString("\n"),
+        )
+    }
+
+    @Test
+    fun `an attachment needs a path to amounts, a Part III row and an id of its own`() {
+        withAttachment().attachments.single().id shouldBe "2005"
+        shouldThrow<IllegalArgumentException> { withAttachment(path = "tax.rate") }
+        shouldThrow<IllegalArgumentException> { withAttachment(path = "nothing.here") }
+        shouldThrow<IllegalArgumentException> { withAttachment(row = "") }
+        shouldThrow<IllegalArgumentException> { withAttachment(id = "7", appendixId = "7") }
     }
 
     @Test

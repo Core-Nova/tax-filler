@@ -55,6 +55,20 @@ data class FormAppendix(
 )
 
 /**
+ * A document attached to the return that is not an appendix of form 2001: образец 2004 (statement of the final
+ * insurable income, Part III row 14.1), the declarations of form 2005 (row 15) and 2006 (row 16). [partIIIRow] is its
+ * row in Part III. It is listed in `attachments` of the computation when the amounts [attachedWhen] reaches
+ * add up to more than zero. [rows] are the engine's values that belong on the attachment (none for a declaration).
+ */
+data class FormAttachment(
+    val id: String,
+    val partIIIRow: String,
+    val title: Text,
+    val attachedWhen: String,
+    val rows: List<FormRowDef> = emptyList(),
+)
+
+/**
  * Form 2001 of one tax year as data (`rulepacks/<year>/form.yaml`). Checked when built: structure in the
  * constructor, paths against the computation by [checkPaths].
  */
@@ -63,11 +77,19 @@ data class FormModel(
     val taxYear: Int,
     val parts: List<FormPart>,
     val appendices: List<FormAppendix>,
+    val attachments: List<FormAttachment> = emptyList(),
 ) {
     init {
         require(formVersion.isNotBlank()) { "form.yaml needs a formVersion" }
         require(parts.map { it.id }.toSet().size == parts.size) { "two parts with one id in form.yaml" }
         require(appendices.map { it.id }.toSet().size == appendices.size) { "two appendices with one id in form.yaml" }
+        val ids = appendices.map { it.id } + attachments.map { it.id }
+        require(ids.toSet().size == ids.size) { "an attachment id repeats an appendix or attachment id in form.yaml" }
+        attachments.forEach {
+            require(it.partIIIRow.isNotBlank() && it.title.bg.isNotBlank() && it.title.en.isNotBlank()) {
+                "attachment ${it.id} needs a Part III row and both titles"
+            }
+        }
         val codes = allRows().map { it.code } + parts.flatMap { p -> p.external.map { it.code } }
         require(codes.toSet().size == codes.size) {
             "two rows with one code in form.yaml: ${codes.groupBy { it }.filter { it.value.size > 1 }.keys}"
@@ -81,7 +103,7 @@ data class FormModel(
         allRows().forEach { checkRow(it) }
     }
 
-    fun allRows(): List<FormRowDef> = parts.flatMap { it.rows } + appendices.flatMap { it.rows }
+    fun allRows(): List<FormRowDef> = parts.flatMap { it.rows } + appendices.flatMap { it.rows } + attachments.flatMap { it.rows }
 
     private fun checkRow(row: FormRowDef) {
         require(
@@ -107,6 +129,18 @@ data class FormModel(
     /** Reads every path on [prototype]: unknown fields, a filter value outside a closed set, or a non-money value fail here. */
     fun checkPaths(prototype: Map<String, Any?>) {
         allRows().forEach { checkRowPaths(it, prototype) }
+        attachments.forEach { checkAttachedWhen(it, prototype) }
+    }
+
+    private fun checkAttachedWhen(
+        attachment: FormAttachment,
+        prototype: Map<String, Any?>,
+    ) {
+        val path = FormPath.parse(attachment.attachedWhen)
+        checkClosedFilters(FormRowDef("attachment ${attachment.id}", attachment.title, attachment.attachedWhen), path)
+        path.resolve(prototype, anyFilterValue = true).forEach {
+            require(it.value is BigDecimal) { "attachment ${attachment.id}: '${attachment.attachedWhen}' does not reach an amount" }
+        }
     }
 
     private fun checkRowPaths(

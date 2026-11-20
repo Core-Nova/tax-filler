@@ -156,7 +156,10 @@ paths:
       summary: The rendered form 2001 for this preparation
       description: |
         Always rendered from the stored snapshot, so the same preparation gives the same values. Every page
-        carries the footer "prepared, not filed" (bg and en).
+        carries the footer "prepared, not filed" (bg and en). Rows of the statement form 2004 print as their own
+        section. For each declaration Part III lists (form 2005, row 15; form 2006, row 16) the PDF ends with one marked
+        helper sheet, not the official form: the relief the return claims, blank lines for the child's data (the
+        snapshot holds none), the statement that the other parent does not claim the relief, and what to sign and attach.
       x-scopes: [filing:prepare]
       parameters: [{ $ref: '#/components/parameters/PreparationId' }]
       responses:
@@ -235,7 +238,7 @@ components:
           description: The case `version` the person reviewed. A different stored version is 409 `case_changed`.
     Preparation:
       type: object
-      required: [id, caseId, taxYear, currency, caseVersion, status, createdAt, createdBy]
+      required: [id, caseId, taxYear, currency, caseVersion, status, createdAt, createdBy, channels, electronicOnly]
       properties:
         id: { type: string, format: uuid }
         caseId: { type: string, format: uuid }
@@ -252,3 +255,14 @@ components:
           type: string
           format: uuid
           description: Audit actor (`act.sub`, else `sub`)
+        channels:
+          type: array
+          items: { type: string, enum: [electronic, paper, post] }
+          description: The ways this return may be filed; a client offers exactly these and no other
+        electronicOnly:
+          type: boolean
+          description: True when the law allows electronic filing only
+        electronicOnlyReason:
+          type: [string, 'null']
+          enum: [self_insured_electronic_only, null]
+          description: A self-insured person (Part I item 9 of the computation) files electronically only (form 2001 instructions, чл. 53, ал. 7 ЗДДФЛ); `channels` is then [electronic]

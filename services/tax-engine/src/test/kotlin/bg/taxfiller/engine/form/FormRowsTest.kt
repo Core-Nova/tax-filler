@@ -131,6 +131,98 @@ class FormRowsTest {
             ),
         )
 
+    private fun selfInsuredWith(advanceMonthly: String) =
+        Cases.input(
+            Cases.answers(
+                listOf("freelance"),
+                "F1" to "civil",
+                "F2" to listOf("individuals"),
+                "F3" to "yes",
+                "F4" to "none",
+                "F5" to "20000.00",
+                "F6" to advanceMonthly,
+                "F7" to 12,
+            ),
+        )
+
+    @Test
+    fun `appendix 3 rows 7 to 9 add up to the annual base the engine uses`() {
+        val c = Cases.compute(selfInsured)
+        c.value("app3.total.income_before_contributions") shouldBe "15000.00"
+        // 4170.00 due: 2668.80 was paid in advance, 1501.20 is the final balance of form 2004
+        c.value("app3.contributions.advance_or_withheld") shouldBe "2668.80"
+        c.value("app3.contributions.final") shouldBe "1501.20"
+        c.value("app3.total.taxable") shouldBe "10830.00"
+        (
+            BigDecimal(c.value("app3.total.income_before_contributions")) - BigDecimal(c.value("app3.contributions.advance_or_withheld")) -
+                BigDecimal(c.value("app3.contributions.final"))
+        ).toPlainString() shouldBe
+            "10830.00"
+        c.value("main.IV.total_base") shouldBe "10830.00"
+        c.formRows.map { it.code }.filter { it.startsWith("app3.equalisation") } shouldBe emptyList()
+    }
+
+    @Test
+    fun `an overpaid balance is not a negative final contribution`() {
+        val c = Cases.compute(selfInsuredWith("2000.00"))
+        c.equalisation!!.balance.signum() shouldBe -1
+        c.value("app3.contributions.final") shouldBe "0.00"
+        c.value("app3.contributions.advance_or_withheld") shouldBe "4170.00"
+        c.value("app3.total.taxable") shouldBe "10830.00"
+    }
+
+    @Test
+    fun `withheld contributions of a payer stay in row 8 of a person who is not self-insured`() {
+        val c = Cases.compute(freelancer)
+        c.value("app3.total.income_before_contributions") shouldBe "15000.00"
+        c.value("app3.contributions.advance_or_withheld") shouldBe "1000.00"
+        c.value("app3.contributions.final") shouldBe "0.00"
+        c.value("app3.total.taxable") shouldBe "14000.00"
+    }
+
+    @Test
+    fun `Part III lists form 2004 as row 14_1 for a self-insured person only`() {
+        Cases.compute(selfInsured).attachments.map { it.id to it.partIIIRow } shouldBe listOf("2004" to "14.1")
+        Cases.compute(freelancer).attachments shouldBe emptyList()
+        Cases.compute(selfInsured).partI.selfInsured shouldBe true
+        Cases.compute(freelancer).partI.selfInsured shouldBe false
+    }
+
+    @Test
+    fun `Part III lists form 2005 for the children relief and 2006 for the disabled children relief`() {
+        val kids = mapOf("S3" to "yes", "L1" to "no", "L2" to "no")
+        val one = Cases.compute(Cases.employee("20000.00", "2000.00", kids, mapOf("children.count" to "1")))
+        one.attachments.map { it.id to it.partIIIRow } shouldBe listOf("2005" to "15")
+        val disabled =
+            Cases.compute(
+                Cases.employee(
+                    "40000.00",
+                    "4000.00",
+                    mapOf("S3" to "yes", "L1" to "no", "L2" to "yes"),
+                    mapOf(
+                        "children.count" to "2",
+                        "children.disabled_count" to "1",
+                    ),
+                ),
+            )
+        disabled.attachments.map { it.id to it.partIIIRow } shouldBe listOf("2005" to "15", "2006" to "16")
+        Cases.compute(Cases.employee("20000.00", "2000.00")).attachments shouldBe emptyList()
+    }
+
+    @Test
+    fun `a relief the employer already applied is not attached again as form 2005`() {
+        val item = Cases.employer("item-1", "18000.00", "1500.00", "annual_tax_base" to "15000.00", "reconciliation_done" to "true")
+        val answers = Cases.answers(listOf("employed"), "E1" to "1", "S3" to "yes", "L1" to "no", "L2" to "no")
+        // the employer applied 3000.00, the children relief of 3067.75 adds 67.75 in the return: still claimed here
+        Cases.compute(Cases.input(answers, listOf(item), mapOf("children.count" to "1"))).attachments.map { it.id } shouldBe listOf("2005")
+    }
+
+    @Test
+    fun `a public debt blocks the children relief and so form 2005`() {
+        val kids = mapOf("S3" to "yes", "L1" to "no", "L2" to "no", "S4" to "yes")
+        Cases.compute(Cases.employee("20000.00", "2000.00", kids, mapOf("children.count" to "1"))).attachments shouldBe emptyList()
+    }
+
     @Test
     fun `sales fill appendix 5 per transfer and in total`() {
         val c = Cases.compute(sales)
@@ -151,24 +243,24 @@ class FormRowsTest {
     }
 
     @Test
-    fun `the self-insured balance fills the equalisation rows of appendix 3`() {
+    fun `the self-insured balance fills the rows of the statement form 2004`() {
         val c = Cases.compute(selfInsured)
-        c.value("app3.equalisation.activity_income") shouldBe "15000.00"
-        c.value("app3.equalisation.insurable_income") shouldBe "15000.00"
-        c.value("app3.equalisation.pension_due") shouldBe "2970.00"
-        c.value("app3.equalisation.health_due") shouldBe "1200.00"
-        c.value("app3.equalisation.contributions_due") shouldBe "4170.00"
-        c.value("app3.equalisation.advance_paid") shouldBe "2668.80"
-        c.value("app3.equalisation.balance") shouldBe "1501.20"
+        c.value("att2004.activity_income") shouldBe "15000.00"
+        c.value("att2004.insurable_income") shouldBe "15000.00"
+        c.value("att2004.pension_due") shouldBe "2970.00"
+        c.value("att2004.health_due") shouldBe "1200.00"
+        c.value("att2004.contributions_due") shouldBe "4170.00"
+        c.value("att2004.advance_paid") shouldBe "2668.80"
+        c.value("att2004.balance") shouldBe "1501.20"
         c.value("app3.income[1].contributions") shouldBe "4170.00"
-        c.row("app3.equalisation.balance").refs shouldBe listOf("answer:F3", "answer:F6", "answer:F7", "income:inc-1")
+        c.row("att2004.balance").refs shouldBe listOf("answer:F3", "answer:F6", "answer:F7", "income:inc-1")
     }
 
     @Test
-    fun `the equalisation rows are zero for a person who is not self-insured`() {
+    fun `the rows of form 2004 are zero for a person who is not self-insured`() {
         val c = Cases.compute(freelancer)
-        c.value("app3.equalisation.balance") shouldBe "0.00"
-        c.row("app3.equalisation.balance").refs shouldBe emptyList()
+        c.value("att2004.balance") shouldBe "0.00"
+        c.row("att2004.balance").refs shouldBe emptyList()
         c.value("app5.total.taxable") shouldBe "0.00"
     }
 

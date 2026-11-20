@@ -77,9 +77,11 @@ No names or identifiers are needed for the computation; filing-service may leave
            "afterDeductions": "…", "result": "-412.50", "discount": { "eligible": false, "amount": "0.00", "toPayAfter": "0.00" } },
   "transfers": [],
   "equalisation": null,
+  "partI": { "selfInsured": false },
   "formRows": [ { "code": "app1.employer[1].taxable_income", "label": { "bg": "…", "en": "…" },
                   "value": "18000.00", "refs": ["item:uuid"] } ],
   "appendices": ["1", "10"],
+  "attachments": [ { "id": "2005", "partIIIRow": "15", "title": { "bg": "…", "en": "…" } } ],
   "steps": [ { "id": "base.total", "label": { "bg": "…", "en": "…" }, "value": "24000.00",
                "article": "ЗДДФЛ чл. 24", "inputs": ["inc-1", "inc-2"] } ],
   "issues": [ { "severity": "ERROR|WARNING", "code": "…", "refs": ["…"], "text": { "bg": "…", "en": "…" } } ],
@@ -89,7 +91,11 @@ No names or identifiers are needed for the computation; filing-service may leave
 
 - `formRows` come from `form.yaml` (H21): rows of the main form and of every appendix, in model order; a row for
   a value that is zero is still listed (the form shows it), repeated rows exist only for the items that exist.
-  `appendices` is form Part III: the ids of the appendices with at least one non-zero row.
+  `appendices` is form Part III: the ids of the appendices with at least one non-zero row. `attachments` is the rest of
+  Part III (FX08): образец 2004 as row 14.1 when the person has an insurable income (a self-insured person with an equalisation),
+  the declaration of form 2005 as row 15 when the children relief is claimed in this return (allowed above what the employer
+  already applied), form 2006 as row 16 likewise for `children_disabled`; rows 14.2, 17 and 18 are the person's own documents and
+  are not derived. `partI.selfInsured` is item 9 of Part I (answer F3); item 10 (чл. 40, ал. 5 ЗЗО) is not asked and not in the computation.
 - `tax.result` < 0 is a refund, > 0 is to pay. It is rounded to 2 places (cents stay here; only the form rows 11 and 12 are
   cut down to whole units). `totalReliefs` is form Part IV row 2 (= `totalBase` - `taxableBase`, cashless credit not in it);
   `tax.afterDeductions` is row 7, `tax.withheld` row 6, `tax.advancePaid` row 8.
@@ -150,7 +156,7 @@ The order follows the form instructions for the year (`verify` against the 2026 
 The form is data, never code (bg-form-2001-and-appendices: row numbers change every year). Shape:
 
 ```yaml
-formVersion: '2026.1.0'
+formVersion: '2026.2.0'
 taxYear: 2026
 parts:                       # main form I to V
   - id: IV
@@ -162,6 +168,12 @@ parts:                       # main form I to V
       - { code: main.IV.refund_to_account, formRow: '12.1', label: { bg: ..., en: ... } }
   - id: III                  # derived: no rows, the engine lists the appendices that have a non-zero row
     derived: appendices
+attachments:                 # documents of Part III rows 14.1, 15, 16 that are not appendices
+  - id: '2004'
+    partIIIRow: '14.1'
+    title: { bg: ..., en: ... }
+    attachedWhen: 'equalisation[].insurableIncome'   # listed when the amounts this path reaches add up to more than 0
+    rows: [ { code: att2004.balance, label: ..., from: 'equalisation[].balance', total: true } ]
 appendices:
   - id: '1'
     title: { bg: ..., en: ... }
@@ -183,7 +195,7 @@ appendices:
 - **Paths** are a small language of our own (`FormPath`), not a script: `name` (field), `name[]` (every element
   of a list), `name[field=VALUE]` (elements whose field equals VALUE), joined with dots. They read a plain tree of
   the computation (`ComputationTree`: `totalBase`, `taxableBase`, `incomes[]`, `transfers[]`, `equalisation[]` (none or one element, so
-  its rows are 0.00 for a person who is not self-insured), `reliefs[]`, `tax`, with the income and relief fields named in
+  its rows are 0.00 for a person who is not self-insured), `reliefs[]` (also `inReturn` = allowed less what the employer already applied), `tax`, `appendix3` (sums of the freelance incomes: `income` = row 7, `advanceContributions` = row 8, `finalContributions` = row 9), with the income and relief fields named in
   the contract above); nothing else is reachable and nothing is looked up by reflection.
 - **Check at start.** `RulePacks.validateAtStart` loads `form.yaml` with the other pack files. The load fails the
   service start (and a test) on: an unknown field or filter field, a filter value outside a closed set (`category`, `kind`),
@@ -206,9 +218,21 @@ appendices:
   rows left Part IV for appendix 10 (claimed and allowed per relief, `app10.employer_applied.allowed`, the total
   `app10.total.allowed` and Part IX `app10.cashless.credit`, the amount of the relief: non-zero exactly when it is granted).
   Appendices 1 (employment), 3 (freelance), 4 (rent) with a repeated block per income and totals (appendix 3 also carries
-  the self-insured yearly balance, rows `app3.equalisation.*`, H16); appendix 5 has a repeated block per sale (H18), totals
+  the rows that reduce the base, see below); appendix 5 has a repeated block per sale (H18), totals
   and the taxed total; 6 and 8 (foreign final taxes, which belong there and not in a Part II) have no rows yet; **10 (образец
   2010) is confirmed** and no longer provisional. Numbers 2, 7, 9, 11, 12 and 13 are not modelled.
+  **Appendix 3 and form 2004 (FX09).** The yearly equalisation table (H16) is the statement образец 2004, an attachment with
+  rows `att2004.*` (activity income, insurable income, pension and health due, contributions due, advance paid, balance), no
+  longer rows of appendix 3. Appendix 3 keeps `app3.total.income_before_contributions` (row 7), `app3.contributions.advance_or_withheld`
+  (row 8), `app3.contributions.final` (row 9) and `app3.total.taxable` (the annual base). Mapping: the engine takes the whole
+  contributions of the year off the freelance incomes (withheld by payers, plus the full yearly amount due from the equalisation).
+  Row 9 is the positive balance of the equalisation (the final top-up from form 2004; 0 when the person overpaid, never negative);
+  row 8 is every other contribution taken off (withheld by payers, advance paid, or the part of the yearly total the advance covers).
+  So row 8 + row 9 = what was taken off and row 7 - row 8 - row 9 = the annual base the engine uses (equal unless the
+  contributions exceed the income of a single income line, where the engine floors that line at 0 and the form floors the total). Row 10
+  (contributions paid abroad) has no row: no question asks for them. The income is not split by expense column (60 / 40 / 25 percent)
+  and Part III (payers of codes 304 and 307) is not modelled: the computation holds one statutory-expense amount per income, with no
+  income code or payer. Every row number is the 2017 edition's and is `[verify]` (the current main form puts the annual base at row 10, not 11).
 
 ## Quick estimate (`POST /v1/estimate`, H23)
 

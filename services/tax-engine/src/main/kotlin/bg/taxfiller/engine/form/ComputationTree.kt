@@ -6,6 +6,7 @@ import bg.taxfiller.engine.model.Equalisation
 import bg.taxfiller.engine.model.Income
 import bg.taxfiller.engine.model.IncomeCategory
 import bg.taxfiller.engine.model.InsurableLimit
+import bg.taxfiller.engine.model.PartI
 import bg.taxfiller.engine.model.Relief
 import bg.taxfiller.engine.model.TaxResult
 import bg.taxfiller.engine.model.Transfer
@@ -27,6 +28,7 @@ object ComputationTree {
             "equalisation" to listOfNotNull(c.equalisation).map { equalisation(it) },
             "reliefs" to c.reliefs.map { relief(it) },
             "totalReliefs" to c.totalReliefs,
+            "appendix3" to appendix3(c),
             "tax" to tax(c.tax),
         )
 
@@ -67,6 +69,22 @@ object ComputationTree {
             "balance" to e.balance,
         )
 
+    /**
+     * Appendix 3 Part I rows that are sums of the freelance incomes (row numbers of the 2017 edition, [verify]):
+     * `income` is row 7, income after statutory expenses and before contributions; `finalContributions` is row 9,
+     * the positive balance of the yearly equalisation (contributions due less the advance paid, as the statement
+     * образец 2004 gives it); `advanceContributions` is row 8, every other contribution that reduced the base
+     * (withheld by payers, advance paid by the person, and the part of the yearly total the advance covers). So
+     * row 8 + row 9 equal what the engine took off the freelance incomes, and row 7 - row 8 - row 9 is the base.
+     */
+    private fun appendix3(c: Computation): Map<String, Any?> {
+        val freelance = c.incomes.filter { it.category == IncomeCategory.FREELANCE }
+        val income = freelance.fold(BigDecimal.ZERO) { acc, i -> acc + i.gross - i.statutoryExpenses }
+        val deducted = freelance.fold(BigDecimal.ZERO) { acc, i -> acc + i.contributions }
+        val final = (c.equalisation?.balance ?: BigDecimal.ZERO).max(BigDecimal.ZERO).min(deducted)
+        return mapOf("income" to income, "advanceContributions" to deducted - final, "finalContributions" to final)
+    }
+
     private fun relief(r: Relief): Map<String, Any?> =
         mapOf(
             "key" to r.key,
@@ -74,6 +92,8 @@ object ComputationTree {
             "claimed" to r.claimed,
             "allowed" to r.allowed,
             "alreadyApplied" to r.alreadyApplied,
+            // what this return claims: the part the employer did not already apply
+            "inReturn" to (r.allowed - r.alreadyApplied).max(BigDecimal.ZERO),
             "refs" to r.refs,
         )
 
@@ -137,8 +157,10 @@ object ComputationTree {
                 taxableBase = zero,
                 tax = TaxResult("0", zero, zero, zero, zero, zero, zero, Discount(false, zero, zero)),
                 equalisation = prototypeEqualisation(zero),
+                partI = PartI(false),
                 formRows = emptyList(),
                 appendices = emptyList(),
+                attachments = emptyList(),
                 steps = emptyList(),
                 issues = emptyList(),
                 verify = emptyList(),

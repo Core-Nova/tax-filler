@@ -23,6 +23,11 @@ data class PreparationResponse(
     val status: String,
     val createdAt: Instant,
     val createdBy: UUID,
+    /** How the return may be filed: only these routes are offered. */
+    val channels: List<String>,
+    /** True when the law allows electronic filing only (a self-insured person); [electronicOnlyReason] says why. */
+    val electronicOnly: Boolean,
+    val electronicOnlyReason: String?,
 )
 
 data class PreparationListResponse(

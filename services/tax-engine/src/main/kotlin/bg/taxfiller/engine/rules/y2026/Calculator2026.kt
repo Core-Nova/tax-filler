@@ -7,6 +7,7 @@ import bg.taxfiller.engine.model.CaseInput
 import bg.taxfiller.engine.model.Computation
 import bg.taxfiller.engine.model.EstimateInput
 import bg.taxfiller.engine.model.Income
+import bg.taxfiller.engine.model.PartI
 import bg.taxfiller.engine.model.Step
 import bg.taxfiller.engine.model.TaxResult
 import bg.taxfiller.engine.rules.Calculation
@@ -62,6 +63,7 @@ class Calculator2026(
             base.copy(
                 formRows = formResult.rows,
                 appendices = formResult.appendices,
+                attachments = formResult.attachments,
                 verify = (base.verify + formResult.verify).sorted(),
             )
         return Calculation(computation, run.missing.toList())
@@ -86,8 +88,10 @@ class Calculator2026(
         taxableBase = reliefs.taxableBase,
         tax = tax,
         equalisation = built.equalisation,
+        partI = PartI(selfInsured = run.eq("F3", "yes")),
         formRows = emptyList(),
         appendices = emptyList(),
+        attachments = emptyList(),
         steps = run.steps.toList(),
         issues = run.issues.toList(),
         verify = run.params.provisionalUsed(),

@@ -29,6 +29,25 @@ truncate. The PDF is rendered from the snapshot on every download (PDFBox, bundl
 (409 `render_failed` if it does not match or rendering fails). Delegates need `filing:prepare` here and `case:read` for
 filing-service, which sees the same token.
 
+## Filing routes and attachments (FX08, FX12)
+
+- **Routes offered.** Every `Preparation` carries `channels`, `electronicOnly` and `electronicOnlyReason`, decided by
+  `FilingChannelRules` from the stored computation. A self-insured person (Part I item 9, `partI.selfInsured`; also any
+  computation with a form 2004 attachment or an equalisation, so an old snapshot is never offered paper by mistake) gets
+  `channels: [electronic]`, `electronicOnly: true`, reason `self_insured_electronic_only`: the form 2001 instructions
+  allow them to file electronically only (чл. 53, ал. 7 ЗДДФЛ). Everyone else gets `[electronic, paper, post]`. A client shows
+  exactly these routes; when the filing routes of the later design below are built, `POST /filings` must refuse a channel that
+  is not in the preparation's `channels` (the rule lives in `FilingChannelRules`, not in the adapters). The PDF says so on its first page.
+- **Attachments of Part III.** The PDF lists `attachments` of the computation (rows 14.1, 15, 16) in its header. Form 2004 prints
+  as the section of its `att2004.*` rows. Forms 2005 and 2006 are **not** reproduced as the official forms: each gets one marked
+  helper sheet ("not the official form") with the relief the return claims, the steps to get, sign and attach the official form,
+  blank lines for each child's name, personal number and date of birth (and for 2006 the disability document), and the statement
+  that the other parent does not claim the relief. The child's identifiers are blank because the snapshot holds the computation
+  only, and the questionnaire and filing details keep a child count, not children. If filing-service later stores them, pass them
+  in the snapshot and print them in `AttachmentPages`.
+- Part I items 9 and 10 (checkboxes) are not printed from the engine's rows: item 9 is `partI.selfInsured`; item 10 is not asked
+  yet (filing-service must collect it).
+
 ## Contracts
 
 - [openapi/submission.yaml](../../contracts/openapi/submission.yaml): the first slice, built

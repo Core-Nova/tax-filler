@@ -22,6 +22,7 @@ data class FormSection(
  */
 object FormSections {
     private val MAIN = Regex("^main\\.([A-Za-z0-9]+)\\.")
+    private val ATTACHMENT = Regex("^att([A-Za-z0-9]+)\\.")
     private val APPENDIX = Regex("^app([A-Za-z0-9]+)\\.")
 
     fun from(
@@ -43,6 +44,10 @@ object FormSections {
         MAIN.find(code)?.let {
             val part = it.groupValues[1]
             return "main.$part" to ("Част $part" to "Part $part")
+        }
+        ATTACHMENT.find(code)?.let {
+            val id = it.groupValues[1]
+            return "att.$id" to ("Справка или декларация, образец $id" to "Statement or declaration, form $id")
         }
         APPENDIX.find(code)?.let {
             val id = it.groupValues[1]
