@@ -33,9 +33,60 @@ class FormModelTest {
     fun `the 2026 form model loads and every path reads on the prototype`() {
         val model = FormModel.load(2026)
         model.taxYear shouldBe 2026
-        model.parts.map { it.id } shouldBe listOf("I", "II", "III", "IV", "V", "VI")
-        model.appendices.map { it.id } shouldBe listOf("1", "3", "4", "5", "6", "10")
+        model.parts.map { it.id } shouldBe listOf("I", "II", "III", "IV", "V")
+        model.appendices.map { it.id } shouldBe listOf("1", "3", "4", "5", "6", "8", "10")
         model.parts.single { it.id == "III" }.derived shouldBe "appendices"
+    }
+
+    @Test
+    fun `Parts I, II and V have no rows and Part VI does not exist`() {
+        val model = FormModel.load(2026)
+        listOf("I", "II", "III", "V").forEach { id -> model.parts.single { it.id == id }.rows shouldBe emptyList() }
+        model.parts
+            .single { it.id == "II" }
+            .title.en shouldContain "proxy"
+        model.parts
+            .single { it.id == "V" }
+            .title.en shouldContain "cross-border"
+        model.allRows().filter { it.code.startsWith("main.") }.all { it.code.startsWith("main.IV.") } shouldBe true
+        model.appendices.single { it.id == "8" }.rows shouldBe emptyList()
+        model.appendices.single { it.id == "10" }.provisional shouldBe false
+    }
+
+    @Test
+    fun `Part IV has the rows 1 to 12 of the official form in order, 12_1 to 12_4 are filled outside the engine`() {
+        val part = FormModel.load(2026).parts.single { it.id == "IV" }
+        part.rows.map { it.formRow } shouldBe listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12")
+        part.external.map { it.formRow } shouldBe listOf("12.1", "12.2", "12.3", "12.4")
+        part.rows.filter { it.round != null }.map { it.formRow } shouldBe listOf("11", "12")
+        part.rows.none { it.code.contains("relief.") } shouldBe true
+    }
+
+    @Test
+    fun `an unknown round, or one on a repeated row, is refused`() {
+        shouldThrow<IllegalArgumentException> { load(row("main.IV.x", "tax.result", ", round: nearest")) }
+        shouldThrow<IllegalArgumentException> {
+            load(row("main.IV.x[]", "taxable", ", repeat: 'incomes[category=RENT]', round: whole_down"))
+        }
+        load(row("main.IV.x", "tax.result", ", round: whole_down")).allRows().single().round shouldBe "whole_down"
+    }
+
+    @Test
+    fun `an external row shares the code space of the rows`() {
+        val yaml =
+            """
+            formVersion: t
+            taxYear: 2026
+            parts:
+              - id: IV
+                title: { bg: 'б', en: 'e' }
+                rows:
+                  - { code: main.IV.a, label: { bg: 'б', en: 'e' }, from: taxableBase }
+                external:
+                  - { code: main.IV.a, formRow: '12.1', label: { bg: 'б', en: 'e' } }
+            appendices: []
+            """.trimIndent()
+        shouldThrow<IllegalArgumentException> { FormModel.parse(yaml) }
     }
 
     @Test
@@ -104,7 +155,9 @@ class FormModelTest {
     }
 
     @Test
-    fun `no row of the 2026 form claims a number of the official form`() {
-        FormModel.load(2026).allRows().all { it.formRow == null } shouldBe true
+    fun `only Part IV rows carry a number of the official form`() {
+        val model = FormModel.load(2026)
+        model.parts.flatMap { it.rows }.all { (it.formRow != null) == it.code.startsWith("main.IV.") } shouldBe true
+        model.appendices.flatMap { it.rows }.all { it.formRow == null } shouldBe true
     }
 }

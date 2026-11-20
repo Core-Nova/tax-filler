@@ -30,7 +30,7 @@ rulepacks/2026/
                        # its article and `provisional` (= verify); reliefs order; appendix numbers; dated numbers (`validFrom`/`validTo`)
   messages.yaml        # bilingual texts of issues, missing details and steps
   history/             # older versions of questions.yaml (QX04)
-  form.yaml            # form 2001 (parts I-VI) and appendices as rows: code, label, `from` path into the computation (H21)
+  form.yaml            # form 2001 (parts I-V as on the official form) and appendices as rows: code, label, `from` path into the computation, `formRow`, `round` (H21)
 src/test/resources/golden/2026/*.yaml   # worked cases, status: engineering until an accountant signs
 ```
 
@@ -107,7 +107,7 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
 
 - `rules/TaxYearCalculator` is the interface; `rules/y2026/Calculator2026` implements 2026 in the order of the
   contract: incomes (`IncomeBuilder2026`), total base, reliefs (`ReliefApplier2026` with one `ReliefRule` per relief
-  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`; a public debt, S4, blocks every relief and the cashless credit through `PublicDebts2026`; percentage caps use the total base; the discount is 5% of the whole tax to pay and `discount.toPayAfter` is form row 11), the self-insured yearly balance
+  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`; a public debt, S4, blocks every relief and the cashless credit through `PublicDebts2026`; percentage caps use the total base; the discount is 5% of the whole tax to pay and `discount.toPayAfter` is form row 11 with cents; the form row cuts it down; `relief.order` follows чл. 21: 18, 19, 20, 22в, 22г, then donations, mortgage interest, home repair), the self-insured yearly balance
   (`Equalisation2026`, H16: contributions due on the insurable income held between the date-ranged monthly minima and
   maxima, against advance paid; result in `equalisation`, contributions of the year taken off the freelance incomes),
   sales (`SalesBuilder2026`, H18: `transfers` for appendix 5 plus TRANSFER incomes; property from `notary_deed` items,
@@ -118,9 +118,18 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
 - `form/` (H21): `FormModel` reads and checks `form.yaml` (also at start through `RulePacks.validateAtStart`),
   `FormPath` is the small path language (`field`, `list[]`, `list[field=VALUE]`; no scripting, no reflection),
   `ComputationTree` is the only thing a path can read, `FormBuilder` fills `formRows` (code, label, value rounded
-  half-up, refs) and derives Part III (`appendices`: those with a non-zero row; a provisional one adds
-  `form.appendix.<id>` to `verify`). Row numbers of the official form are never invented: `formRow` stays empty
-  unless the year's official form is at hand. To add a row, add it to `form.yaml`; a wrong path stops the start.
+  half-up, or cut down to whole units where the row says `round: whole_down`, refs) and derives Part III (`appendices`:
+  those with a non-zero row; a provisional one adds `form.appendix.<id>` to `verify`; none is provisional in 2026).
+  Structure (FX05 to FX07, FX10): Part I taxpayer data and Part II data of the proxy or legal representative have no engine
+  rows (filing and submission fill them); Part V is a title only; there is no Part VI. Part IV is rows 1 to 12 of the form with
+  `formRow` filled (`main.IV.total_base` 1, `reliefs_total` 2 = Appendix 10 Part VIII total without the cashless relief,
+  `taxable_base` 3, `tax_due` 4, `cashless_relief` 5, `tax_withheld` 6, `tax_after_deductions` 7, `advance_paid` 8 = the person's own
+  advance only, `to_pay` 9, `discount` 10, `to_pay_after_discount` 11, `to_refund` 12; 11 and 12 are cut down with `Money.wholeDown`,
+  the computation keeps cents). Rows 12.1 to 12.4 are `external`: the person's choices, filled by filing and submission. The
+  `formRow` numbers come from the BGN edition and must be re-checked against the 2026 form in January 2027; appendix rows have none.
+  The reliefs live in Appendix 10 (confirmed, образец 2010: per relief, the employer-applied amount, the total, and Part IX
+  `app10.cashless.credit`). Foreign final taxes belong to Appendix 8 (no rows yet). To add a row, add it to `form.yaml`; a wrong
+  path stops the start. `Computation.totalReliefs` and `tax.afterDeductions` exist so rows 2 and 7 are plain paths.
 - `TaxYearCalculator.estimateCase` turns an `EstimateInput` into the year's own synthetic case (`EstimateCase2026`);
   `service/EstimateService` runs `compute` on it and adds the band. Question keys of a year stay in that year's class.
 - A calculator file contains no decimal literal except 0, 1 and 100 (`NoNumbersInCalculatorTest` scans the
@@ -143,7 +152,7 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
 
 ## Tests (this service carries the product's correctness)
 
-- **Golden cases:** (49 engineering cases today, H25) at least 150 per tax year before launch — every income type,
+- **Golden cases:** (50 engineering cases today, H25) at least 150 per tax year before launch — every income type,
   every relief, edge values at each cap, multi-employer, mid-year changes. Each
   reviewed and signed off by a licensed accountant. Sources: NRA worked examples
   from the form instructions, and accountant-written cases.

@@ -1,66 +1,74 @@
-# Form 2001 for tax year 2026 as data (contracts/computation/README.md, item H21).
+# Form 2001 for tax year 2026 as data (contracts/computation/README.md, items H21, FX05 to FX07, FX10).
+# Structure follows the official form 2001 with its filling instructions, BGN edition (service 298 of the
+# government services register); see docs/legal/form-2001-check-2026-11.md.
 #
-#   code      stable name of the row, never a number of the official form: main.<part>.<name> or
-#             app<appendix>.<name>; a code with [] belongs to a repeated row (one per list element,
-#             the index replaces [] and starts at 1)
+#   code      stable name of the row: main.<part>.<name> or app<appendix>.<name>; a code with [] belongs to a
+#             repeated row (one per list element, the index replaces [] and starts at 1)
 #   label     bilingual text shown with the row
 #   from      a path into the computation: field, list[] (every element), list[field=VALUE] (elements
 #             whose field equals VALUE); a path that reaches several values needs total: true
 #   repeat    a list path: one row per element; `from` is then read from each element
 #   total     the row adds every value its path reaches
 #   sign      to_pay or to_refund: the signed result split into the amount to pay or to refund
-#   formRow   the number of the row on the official form. NOT filled in for any row below: the skill
-#             skills/tax-law/bg-form-2001-and-appendices names no row numbers, and row numbers change
-#             every year. Fill it only from the year's official form.
+#   round     how the form cuts the amount. Not given: 2 places, half-up. whole_down: cut down to whole
+#             units, never half-up (1000.31 and 1000.95 both become 1000; Money.wholeDown)
+#   formRow   the number of the row on the official form. Filled for Part IV only: those numbers come from the
+#             BGN edition of the form and MUST be re-checked against the 2026 form (EUR edition) when the NRA
+#             publishes it in January 2027. Appendix rows have none: their pages were not part of the file.
+#   external  (on a part) rows of the official form the engine does not compute: personal data and the person's
+#             own choices. filing-service and submission-service fill them; they have a code and formRow, no value.
 #
-# Part III (which appendices are attached) is derived by the engine: an appendix is listed when one of
-# its rows is not zero. Parts I, II and V hold personal data or amounts the engine does not compute
-# (identity, foreign final taxes, refund details): they have no rows here; filing-service and
-# submission-service fill them from the person's details.
+# Part I (taxpayer data, with the checkboxes for resident, self-insured т. 9 and the persons under чл. 40, ал. 5
+# ЗЗО т. 10) and Part II (data of the proxy or legal representative; filled when an accountant or a legal
+# representative files) are filled by filing-service and submission-service from the person's details: the engine
+# has no rows for them. т. 9 and т. 10 come from the person's answers (FX09). Part III (attachments) is derived by
+# the engine: an appendix is listed when one of its rows is not zero (FX08 adds forms 2004, 2005 and 2006,
+# rows 14 to 16). Part IV is the computation. Part V (cross-border tax schemes, чл. 143я ДОПК) is not supported
+# by the product: title only.
 #
-# Appendices 1 to 6 are confirmed by two secondary sources in the skill. Appendix 10 (reliefs) is not
-# confirmed ([verify] in the skill): it is provisional and goes to `verify` when it is used. Appendices
-# 5 (transfers) has rows since the sales item (H18); 6 (other sources) has none yet: the computation has no field for it until the
-# other sources are built.
-formVersion: '2026.0.2'
+# Appendix 8 (foreign final taxes, which the earlier model wrongly kept in Part II) and Appendix 6 (other
+# sources) have no rows until those incomes are computed. Appendix 10 (reliefs, образец 2010) is confirmed by the
+# official form. A provisional appendix would go to `verify` when it is used; none is provisional now.
+formVersion: '2026.1.0'
 taxYear: 2026
 
 parts:
   - id: I
-    title: { bg: 'Част I. Данни за декларатора', en: 'Part I. Taxpayer identity' }
+    title: { bg: 'Част I. Данни за декларатора', en: 'Part I. Taxpayer data' }
   - id: II
-    title: { bg: 'Част II. Окончателни данъци, определени от декларатора', en: 'Part II. Final taxes self-assessed' }
+    title: { bg: 'Част II. Данни за упълномощеното лице или за законния представител', en: 'Part II. Data of the proxy or the legal representative' }
   - id: III
     title: { bg: 'Част III. Приложения към декларацията', en: 'Part III. Appendices attached' }
     derived: appendices
   - id: IV
-    title: { bg: 'Част IV. Изчисляване на данъка', en: 'Part IV. Tax computation' }
+    title: { bg: 'Част IV. Изчисляване на данъка върху общата годишна данъчна основа', en: 'Part IV. Tax on the total annual tax base' }
     rows:
-      - { code: main.IV.total_base, label: { bg: 'Общ годишен доход за облагане', en: 'Total annual base' }, from: totalBase }
-      - { code: main.IV.relief.employer_applied, label: { bg: 'Облекчение, приложено от работодателя', en: 'Relief applied by the employer' }, from: 'reliefs[key=employer_applied].allowed' }
-      - { code: main.IV.relief.working_capacity, label: { bg: 'Облекчение за намалена работоспособност', en: 'Relief for reduced working capacity' }, from: 'reliefs[key=working_capacity].allowed' }
-      - { code: main.IV.relief.voluntary_pension, label: { bg: 'Доброволни осигурителни вноски (пенсионен фонд)', en: 'Voluntary pension contributions' }, from: 'reliefs[key=voluntary_pension].allowed' }
-      - { code: main.IV.relief.voluntary_insurance, label: { bg: 'Доброволно здравно и допълнително осигуряване', en: 'Voluntary health and additional insurance' }, from: 'reliefs[key=voluntary_insurance].allowed' }
-      - { code: main.IV.relief.pension_service, label: { bg: 'Облекчение за изкупен осигурителен стаж', en: 'Relief for bought-back pension service' }, from: 'reliefs[key=pension_service].allowed' }
-      - { code: main.IV.relief.donations, label: { bg: 'Облекчение за дарения', en: 'Relief for donations' }, from: 'reliefs[key=donations].allowed' }
-      - { code: main.IV.relief.mortgage_interest, label: { bg: 'Облекчение за лихви по ипотечен кредит (млади семейства)', en: 'Relief for mortgage interest (young families)' }, from: 'reliefs[key=mortgage_interest].allowed' }
-      - { code: main.IV.relief.children, label: { bg: 'Облекчение за деца', en: 'Relief for children' }, from: 'reliefs[key=children].allowed' }
-      - { code: main.IV.relief.children_disabled, label: { bg: 'Облекчение за деца с увреждания', en: 'Relief for children with disabilities' }, from: 'reliefs[key=children_disabled].allowed' }
-      - { code: main.IV.relief.home_repair, label: { bg: 'Облекчение за ремонт на жилище', en: 'Relief for home repair' }, from: 'reliefs[key=home_repair].allowed' }
-      - { code: main.IV.taxable_base, label: { bg: 'Годишна данъчна основа', en: 'Annual taxable base' }, from: taxableBase }
-      - { code: main.IV.tax_due, label: { bg: 'Годишен данък', en: 'Annual tax' }, from: tax.due }
-      - { code: main.IV.credits, label: { bg: 'Данъчен кредит', en: 'Tax credits' }, from: tax.credits }
-      - { code: main.IV.tax_withheld, label: { bg: 'Удържан данък', en: 'Tax withheld' }, from: tax.withheld }
-      - { code: main.IV.advance_paid, label: { bg: 'Внесен авансов данък', en: 'Advance tax paid' }, from: tax.advancePaid }
-      - { code: main.IV.to_pay, label: { bg: 'Данък за довнасяне', en: 'Tax to pay' }, from: tax.result, sign: to_pay }
-      - { code: main.IV.to_refund, label: { bg: 'Данък за възстановяване', en: 'Tax to refund' }, from: tax.result, sign: to_refund }
-      - { code: main.IV.to_pay_after_discount, label: { bg: 'Данък за довнасяне след отстъпката', en: 'Tax to pay after the discount' }, from: tax.discount.toPayAfter }
+      - { code: main.IV.total_base, formRow: '1', label: { bg: 'Сума от годишните данъчни основи по чл. 17 от ЗДДФЛ', en: 'Sum of the annual tax bases' }, from: totalBase }
+      # the same total as Appendix 10 Part VIII row 10; the cashless relief is not in it (row 5)
+      - { code: main.IV.reliefs_total, formRow: '2', label: { bg: 'Общ размер на данъчните облекчения', en: 'Total tax reliefs' }, from: totalReliefs }
+      - { code: main.IV.taxable_base, formRow: '3', label: { bg: 'Обща годишна данъчна основа', en: 'Total annual tax base' }, from: taxableBase }
+      - { code: main.IV.tax_due, formRow: '4', label: { bg: 'Данък върху общата годишна данъчна основа', en: 'Tax on the total annual tax base' }, from: tax.due }
+      - { code: main.IV.cashless_relief, formRow: '5', label: { bg: 'Данъчно облекчение за извършени безкасови плащания', en: 'Tax relief for cashless payments' }, from: tax.credits }
+      # taxes withheld or paid by payers of income (and, later, foreign credit, appendices 8, 9, 12); never the person's own advance tax (row 8)
+      - { code: main.IV.tax_withheld, formRow: '6', label: { bg: 'Данъци, подлежащи на приспадане', en: 'Taxes to deduct' }, from: tax.withheld }
+      - { code: main.IV.tax_after_deductions, formRow: '7', label: { bg: 'Данък, намален със сумите по ред 5 и ред 6 (може да е отрицателен)', en: 'Tax reduced by rows 5 and 6 (may be negative)' }, from: tax.afterDeductions }
+      # advance tax the person paid themselves (form 4001)
+      - { code: main.IV.advance_paid, formRow: '8', label: { bg: 'Внесен авансов данък от лицето', en: 'Advance tax paid by the person' }, from: tax.advancePaid }
+      - { code: main.IV.to_pay, formRow: '9', label: { bg: 'Дължим данък за довнасяне', en: 'Tax to pay' }, from: tax.result, sign: to_pay }
+      - { code: main.IV.discount, formRow: '10', label: { bg: 'Отстъпка', en: 'Discount' }, from: tax.discount.amount }
+      # whole units, cut down: [verify] that 2026 means whole euros, not whole leva
+      - { code: main.IV.to_pay_after_discount, formRow: '11', label: { bg: 'Дължим данък за довнасяне, намален с отстъпката', en: 'Tax to pay after the discount' }, from: tax.discount.toPayAfter, round: whole_down }
+      # whole units, cut down: [verify] as for row 11
+      - { code: main.IV.to_refund, formRow: '12', label: { bg: 'Надвнесен данък', en: 'Tax overpaid' }, from: tax.result, sign: to_refund, round: whole_down }
+    # the person's choice, asked by the UI and filled by filing and submission (12.1 or 12.2; neither: чл. 129 ДОПК by the NRA)
+    external:
+      - { code: main.IV.refund_to_account, formRow: '12.1', label: { bg: 'Възстановяване по реда на чл. 128-130 от ДОПК (с данни за банкова сметка)', en: 'Refund to a bank account (чл. 128-130 ДОПК)' } }
+      - { code: main.IV.use_for_debts, formRow: '12.2', label: { bg: 'Използване на надвнесения данък за погасяване на задължения (чл. 130а от ДОПК)', en: 'Use the overpayment for debts (чл. 130а ДОПК)' } }
+      - { code: main.IV.overpaid_total, formRow: '12.3', label: { bg: 'Общ размер на надвнесената сума', en: 'Total overpaid amount' } }
+      - { code: main.IV.overpaid_split, formRow: '12.4', label: { bg: 'Заявено разпределение по чл. 130а от ДОПК', en: 'Requested split under чл. 130а ДОПК' } }
+  # no rows: the product does not support cross-border tax schemes (чл. 143я ДОПК)
   - id: V
-    title: { bg: 'Част V. Данни за възстановяване на данъка', en: 'Part V. Refund details' }
-  - id: VI
-    title: { bg: 'Част VI. Отстъпка за ранно подаване', en: 'Part VI. Early-filing discount' }
-    rows:
-      - { code: main.VI.discount, label: { bg: 'Размер на отстъпката', en: 'Discount amount' }, from: tax.discount.amount }
+    title: { bg: 'Част V. Информация за трансгранични данъчни схеми', en: 'Part V. Information on cross-border tax schemes' }
 
 appendices:
   - id: '1'
@@ -120,9 +128,12 @@ appendices:
   - id: '6'
     title: { bg: 'Приложение 6. Доходи от други източници', en: 'Appendix 6. Other sources' }
 
-  # the skill marks the number 10 [verify]: provisional, goes to verify when used
+  # no rows until final taxes on foreign income (чл. 37, Part III of the appendix) are computed
+  - id: '8'
+    title: { bg: 'Приложение 8. Доходи от източници в чужбина', en: 'Appendix 8. Income from sources abroad' }
+
+  # образец 2010, confirmed by the official form (finding 10). Part VIII feeds Part IV row 2; Part IX is the cashless relief.
   - id: '10'
-    provisional: true
     title: { bg: 'Приложение 10. Данъчни облекчения', en: 'Appendix 10. Tax reliefs' }
     rows:
       - { code: app10.working_capacity.allowed, label: { bg: 'Намалена работоспособност: признато', en: 'Reduced working capacity: allowed' }, from: 'reliefs[key=working_capacity].allowed' }
@@ -140,3 +151,12 @@ appendices:
       - { code: app10.children_disabled.allowed, label: { bg: 'Деца с увреждания: признато', en: 'Children with disabilities: allowed' }, from: 'reliefs[key=children_disabled].allowed' }
       - { code: app10.home_repair.claimed, label: { bg: 'Ремонт на жилище: заявено', en: 'Home repair: claimed' }, from: 'reliefs[key=home_repair].claimed' }
       - { code: app10.home_repair.allowed, label: { bg: 'Ремонт на жилище: признато', en: 'Home repair: allowed' }, from: 'reliefs[key=home_repair].allowed' }
+      # relief the employer already applied (annual reconciliation): it lowers the base, so it is in the total below [verify]
+      # against Part VIII of the official appendix
+      - { code: app10.employer_applied.allowed, label: { bg: 'Приложено от работодателя: признато', en: 'Applied by the employer: allowed' }, from: 'reliefs[key=employer_applied].allowed' }
+      # Part VIII row 10 column 4: the same amount as Part IV row 2 (no cashless relief in it)
+      - { code: app10.total.allowed, label: { bg: 'Общ размер на данъчните облекчения', en: 'Total tax reliefs' }, from: totalReliefs }
+      # Part IX: the cashless relief is claimed. The row holds the relief amount (Part IV row 5), not a 1/0 marker: it is
+      # non-zero exactly when the engine grants the relief (conditions met, no public debts), so Part III lists the
+      # appendix for it without a new computation field. A claim for a person whose tax is zero gives 0 and no row.
+      - { code: app10.cashless.credit, label: { bg: 'Безкасови плащания (Част IX): облекчение', en: 'Cashless payments (Part IX): relief' }, from: tax.credits }

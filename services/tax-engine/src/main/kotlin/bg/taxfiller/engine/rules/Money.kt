@@ -16,6 +16,13 @@ object Money {
 
     fun round(value: BigDecimal): BigDecimal = value.setScale(SCALE, RoundingMode.HALF_UP)
 
+    /**
+     * Cuts [value] down to whole units, toward zero, never half-up: 1000.31 and 1000.95 both become 1000
+     * ("закръглява към всеки пълен лев", form 2001 Part IV rows 11 and 12). The result keeps [SCALE] places
+     * so it travels like every other form amount.
+     */
+    fun wholeDown(value: BigDecimal): BigDecimal = value.setScale(0, RoundingMode.DOWN).setScale(SCALE)
+
     /** [percent] of [base], full scale (not rounded). */
     fun percentOf(
         base: BigDecimal,

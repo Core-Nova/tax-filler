@@ -1,0 +1,48 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Order of the reliefs (чл. 21: чл. 18, 19, 20, 22в, 22г; donations follow them). The base runs out, so the order decides.
+# Before FX10 donations came before children and took 900.00 first, leaving 5100.00 for the children.
+#   total base           6000.00
+#   children (2)         min(6135.50, running base 6000.00)      = 6000.00  -> running base 0.00
+#   donations (mid)      claimed 2000.00, cap 15% x 6000.00 = 900.00, nothing left of the base = 0.00
+#   taxable base         6000.00 - 6000.00                       = 0.00
+#   tax due              0.00; result 0.00 - 612.40 withheld     = -612.40
+name: Base used up by the children relief, donations come after it
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L1: 'no'
+    L2: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'yes'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '6000.00', tax_withheld: '612.40' },
+      }
+  details: { children.count: '2', relief.donations.mid: '2000.00' }
+expected:
+  /reliefs/0/key: children
+  /reliefs/0/allowed: '6000.00'
+  /reliefs/1/key: donations
+  /reliefs/1/claimed: '2000.00'
+  /reliefs/1/allowed: '0.00'
+  /totalReliefs: '6000.00'
+  /taxableBase: '0.00'
+  /tax/due: '0.00'
+  /tax/afterDeductions: '-612.40'
+  /tax/result: '-612.40'
+issueCodes: []

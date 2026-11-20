@@ -9,6 +9,8 @@ import java.math.BigDecimal
 data class ReliefResult(
     val reliefs: List<Relief>,
     val taxableBase: BigDecimal,
+    /** Form Part IV row 2: the total base minus [taxableBase]. */
+    val total: BigDecimal,
 )
 
 private class Applied(
@@ -107,7 +109,7 @@ class ReliefApplier2026(
                 run.steps.map { it.id }.filter { it.startsWith("relief.") } + BASE_TOTAL,
                 run.incomeRefs,
             )
-        return ReliefResult(reliefs, taxable)
+        return ReliefResult(reliefs, taxable, totalBase - taxable)
     }
 
     private fun step(

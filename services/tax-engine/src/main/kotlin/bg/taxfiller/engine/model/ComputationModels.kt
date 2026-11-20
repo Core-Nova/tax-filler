@@ -106,9 +106,12 @@ data class TaxResult(
     val rate: String,
     @get:JsonSerialize(using = MoneySerializer::class) val due: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val withheld: BigDecimal,
+    /** Form Part IV row 8: advance tax the person paid themselves (чл. 67, form 4001); never tax a payer withheld (row 6). */
     @get:JsonSerialize(using = MoneySerializer::class) val advancePaid: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val credits: BigDecimal,
-    /** Below 0 a refund, above 0 to pay. */
+    /** Form Part IV row 7: [due] minus [credits] minus [withheld]; below 0 when more was deducted than the tax. */
+    @get:JsonSerialize(using = MoneySerializer::class) val afterDeductions: BigDecimal,
+    /** Row 7 minus [advancePaid] (row 8). Below 0 a refund (row 12), above 0 to pay (row 9). */
     @get:JsonSerialize(using = MoneySerializer::class) val result: BigDecimal,
     val discount: Discount,
 )
@@ -160,6 +163,12 @@ data class Computation(
     val transfers: List<Transfer>,
     @get:JsonSerialize(using = MoneySerializer::class) val totalBase: BigDecimal,
     val reliefs: List<Relief>,
+    /**
+     * Form Part IV row 2 and Appendix 10 Part VIII: the total the reliefs take off [totalBase], the part the employer
+     * already applied included, the cashless credit (a credit against the tax, row 5) excluded. Equals
+     * [totalBase] minus [taxableBase].
+     */
+    @get:JsonSerialize(using = MoneySerializer::class) val totalReliefs: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val taxableBase: BigDecimal,
     val tax: TaxResult,
     /** Self-insured equalisation (H16); null when the person is not self-insured or it could not be computed. */

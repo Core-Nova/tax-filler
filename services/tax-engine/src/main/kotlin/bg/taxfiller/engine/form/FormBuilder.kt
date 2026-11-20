@@ -14,7 +14,7 @@ data class FormResult(
 
 /**
  * Fills the form model from a computation. Values are the computation's own, rounded half-up to 2 places
- * at the row. Each row carries the provenance of the source it was read from. Part III is derived: an
+ * at the row, or cut down to whole units where the row says `round: whole_down` (the form's own rule). Each row carries the provenance of the source it was read from. Part III is derived: an
  * appendix is attached when at least one of its rows is not zero.
  */
 class FormBuilder(
@@ -77,6 +77,6 @@ class FormBuilder(
                 "to_refund" -> amount.negate().max(BigDecimal.ZERO)
                 else -> amount
             }
-        return Money.round(signed)
+        return if (def.round == FormModel.ROUND_WHOLE_DOWN) Money.wholeDown(signed) else Money.round(signed)
     }
 }

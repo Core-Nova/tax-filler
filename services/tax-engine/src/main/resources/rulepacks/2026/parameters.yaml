@@ -25,9 +25,13 @@ parameters:
   - { key: expense.freelance.farming, value: '60', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 1', provisional: true }
   - { key: expense.rent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
 
-  # Order the reliefs reduce the base (the form instructions fix it; not confirmed yet)
+  # Order the reliefs reduce the base. чл. 21 fixes only the first five, in this order: чл. 18 working_capacity,
+  # чл. 19 voluntary_pension and voluntary_insurance, чл. 20 pension_service, чл. 22в children, чл. 22г
+  # children_disabled. The law gives no place to donations (чл. 22), mortgage interest (чл. 22а) or home repair
+  # (чл. 22е): they follow, in this order, which is our choice and stays provisional. Percentage caps use the total
+  # base, so the order matters only when the base runs out.
   - key: relief.order
-    list: [working_capacity, voluntary_pension, voluntary_insurance, pension_service, donations, mortgage_interest, children, children_disabled, home_repair]
+    list: [working_capacity, voluntary_pension, voluntary_insurance, pension_service, children, children_disabled, donations, mortgage_interest, home_repair]
     unit: list
     article: 'ЗДДФЛ чл. 18–22е'
     provisional: true

@@ -162,8 +162,8 @@ paths:
       description: |
         A pure function of the case and the year's rule pack. Only the answers that still apply are used.
         Money is a string with 2 decimals; the currency follows the year (EUR from 2026). `formRows` are filled
-        from the year's `form.yaml` (code, label, rounded value, provenance `refs`); `appendices` is form
-        Part III. `verify` lists every provisional parameter and form appendix the result used.
+        from the year's `form.yaml` (code, label, value, provenance `refs`; 2 places half-up, except form rows 11 and 12,
+        which the form cuts down to whole units); `appendices` is form Part III. `verify` lists every provisional parameter and form appendix the result used.
       parameters: [{ $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
@@ -317,7 +317,7 @@ components:
     Money:
       type: string
       pattern: '^-?[0-9]+\.[0-9]{2}$'
-      description: A decimal amount with 2 places as a string, rounded half-up. Never a JSON number.
+      description: A decimal amount with 2 places as a string, rounded half-up (form rows 11 and 12 of Part IV are cut down to whole units, still written with 2 places). Never a JSON number.
       examples: ['1234.50', '-306.77']
     CaseItem:
       type: object
@@ -416,21 +416,22 @@ components:
           items: { type: string }
     TaxResult:
       type: object
-      required: [rate, due, withheld, advancePaid, credits, result, discount]
+      required: [rate, due, withheld, advancePaid, credits, afterDeductions, result, discount]
       properties:
         rate: { type: string, description: Percent as text, examples: ['10'] }
         due: { $ref: '#/components/schemas/Money' }
-        withheld: { $ref: '#/components/schemas/Money' }
-        advancePaid: { $ref: '#/components/schemas/Money' }
-        credits: { $ref: '#/components/schemas/Money' }
-        result: { $ref: '#/components/schemas/Money' }
+        withheld: { $ref: '#/components/schemas/Money', description: 'Form Part IV row 6: tax withheld or paid by payers of income; never the advance tax the person paid themselves' }
+        advancePaid: { $ref: '#/components/schemas/Money', description: 'Form Part IV row 8: advance tax the person paid themselves (form 4001)' }
+        credits: { $ref: '#/components/schemas/Money', description: 'Form Part IV row 5: the cashless-payment relief' }
+        afterDeductions: { $ref: '#/components/schemas/Money', description: 'Form Part IV row 7: due minus credits minus withheld; negative when more was deducted than the tax' }
+        result: { $ref: '#/components/schemas/Money', description: 'Row 7 minus row 8: below 0 overpaid (row 12), above 0 to pay (row 9)' }
         discount:
           type: object
           required: [eligible, amount, toPayAfter]
           properties:
             eligible: { type: boolean }
             amount: { $ref: '#/components/schemas/Money', description: '5% of the whole tax to pay (form Part IV row 10), capped' }
-            toPayAfter: { $ref: '#/components/schemas/Money', description: 'Tax to pay minus the discount (row 11), 0 when nothing is to pay; not yet cut to whole units' }
+            toPayAfter: { $ref: '#/components/schemas/Money', description: 'Tax to pay minus the discount (row 11), 0 when nothing is to pay; keeps cents here, the form row 11 is cut down to whole units' }
     FormRow:
       type: object
       required: [code, label, value, refs]
@@ -480,7 +481,7 @@ components:
           items: { type: string }
     Computation:
       type: object
-      required: [taxYear, currency, packVersion, packChecksum, incomes, transfers, totalBase, reliefs, taxableBase, tax, formRows, appendices, steps, issues, verify]
+      required: [taxYear, currency, packVersion, packChecksum, incomes, transfers, totalBase, reliefs, totalReliefs, taxableBase, tax, formRows, appendices, steps, issues, verify]
       properties:
         taxYear: { type: integer }
         currency: { type: string, enum: [BGN, EUR], description: Follows the tax year (EUR from 2026) }
@@ -499,6 +500,7 @@ components:
         reliefs:
           type: array
           items: { $ref: '#/components/schemas/Relief' }
+        totalReliefs: { $ref: '#/components/schemas/Money', description: 'Form Part IV row 2 and Appendix 10 Part VIII: what the reliefs took off totalBase (the employer-applied part included, the cashless relief excluded)' }
         taxableBase: { $ref: '#/components/schemas/Money' }
         tax: { $ref: '#/components/schemas/TaxResult' }
         equalisation:

@@ -44,6 +44,8 @@ class TaxStepsTest {
         c.tax.due.toPlainString() shouldBe "540.00"
         c.tax.credits.toPlainString() shouldBe "5.40"
         c.tax.advancePaid.toPlainString() shouldBe "405.00"
+        // row 7 is before the person's own advance tax (row 8)
+        c.tax.afterDeductions.toPlainString() shouldBe "534.60"
         c.tax.result.toPlainString() shouldBe "129.60"
     }
 

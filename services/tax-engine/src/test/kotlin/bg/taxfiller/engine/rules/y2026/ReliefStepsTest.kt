@@ -216,6 +216,27 @@ class ReliefStepsTest {
     }
 
     @Test
+    fun `the order of the five reliefs of article 21 is fixed and the rest follows, still provisional`() {
+        val order = Cases.parameters.get("relief.order")
+        order.list!!.take(6) shouldBe
+            listOf("working_capacity", "voluntary_pension", "voluntary_insurance", "pension_service", "children", "children_disabled")
+        order.list!!.drop(6) shouldBe listOf("donations", "mortgage_interest", "home_repair")
+        order.provisional shouldBe true
+    }
+
+    @Test
+    fun `when the base runs out the children relief comes before donations`() {
+        // base 6000.00: children (2) would take 6135.50 and are cut to 6000.00; donations (cap 900.00) get nothing
+        val answers = CHILDREN + mapOf("L6" to "yes")
+        val details = mapOf("children.count" to "2", "relief.donations.mid" to "2000.00")
+        val c = compute(employee("6000.00", "612.40", answers, details))
+        c.allowed("children") shouldBe "6000.00"
+        c.allowed("donations") shouldBe "0.00"
+        c.totalReliefs.toPlainString() shouldBe "6000.00"
+        c.taxableBase.toPlainString() shouldBe "0.00"
+    }
+
+    @Test
     fun `the order of the reliefs comes from the parameters`() {
         val answers = mapOf("L4" to "yes", "L10" to "yes")
         val details = mapOf("relief.voluntary_pension" to "3000.00", "relief.pension_service" to "20000.00")

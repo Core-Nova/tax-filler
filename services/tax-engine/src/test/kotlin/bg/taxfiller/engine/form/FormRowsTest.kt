@@ -57,12 +57,18 @@ class FormRowsTest {
         c.value("app4.income[1].statutory_expenses") shouldBe "200.00"
         c.value("app4.income[1].taxable") shouldBe "1800.00"
         c.value("main.IV.total_base") shouldBe "25800.00"
-        c.value("main.IV.relief.children") shouldBe "6135.50"
+        c.value("main.IV.reliefs_total") shouldBe "6135.50"
         c.value("main.IV.taxable_base") shouldBe "19664.50"
         c.value("main.IV.tax_due") shouldBe "1966.45"
+        c.value("main.IV.cashless_relief") shouldBe "0.00"
         c.value("main.IV.tax_withheld") shouldBe "2400.00"
+        c.value("main.IV.tax_after_deductions") shouldBe "-433.55"
+        c.value("main.IV.advance_paid") shouldBe "0.00"
         c.value("main.IV.to_pay") shouldBe "0.00"
-        c.value("main.IV.to_refund") shouldBe "433.55"
+        c.value("main.IV.discount") shouldBe "0.00"
+        c.value("main.IV.to_pay_after_discount") shouldBe "0.00"
+        // 433.55 overpaid is cut down to whole units
+        c.value("main.IV.to_refund") shouldBe "433.00"
         c.value("app10.children.allowed") shouldBe "6135.50"
     }
 
@@ -89,8 +95,9 @@ class FormRowsTest {
         c.value("app1.total.taxable_income") shouldBe "18000.00"
         c.value("app1.total.tax_withheld") shouldBe "1650.00"
         c.value("main.IV.to_pay") shouldBe "150.00"
-        c.value("main.VI.discount") shouldBe "7.50"
-        c.value("main.IV.to_pay_after_discount") shouldBe "142.50"
+        c.value("main.IV.discount") shouldBe "7.50"
+        // 150.00 - 7.50 = 142.50, cut down to whole units
+        c.value("main.IV.to_pay_after_discount") shouldBe "142.00"
         c.value("main.IV.to_refund") shouldBe "0.00"
         c.formRows.map { it.code } shouldNotContain "app1.employer[3].taxable_income"
     }
@@ -174,10 +181,30 @@ class FormRowsTest {
     }
 
     @Test
-    fun `the unconfirmed reliefs appendix goes to verify only when it is used`() {
-        Cases.compute(employeeWithRentAndChildren).verify shouldContain "form.appendix.10"
+    fun `the reliefs appendix is confirmed and no longer goes to verify`() {
+        Cases.compute(employeeWithRentAndChildren).verify shouldNotContain "form.appendix.10"
         Cases.compute(twoEmployers).verify shouldNotContain "form.appendix.10"
-        Cases.compute(freelancer).verify shouldNotContain "form.appendix.10"
+    }
+
+    @Test
+    fun `a provisional appendix goes to verify only when it is used`() {
+        val yaml =
+            """
+            formVersion: t
+            taxYear: 2026
+            parts: []
+            appendices:
+              - id: '9'
+                provisional: true
+                title: { bg: 'б', en: 'e' }
+                rows:
+                  - { code: app9.base, label: { bg: 'б', en: 'e' }, from: totalBase }
+            """.trimIndent()
+        val builder = FormBuilder(FormModel.parse(yaml))
+        val used = builder.build(Cases.compute(twoEmployers))
+        used.appendices shouldBe listOf("9")
+        used.verify shouldBe listOf("form.appendix.9")
+        builder.build(Cases.compute(Cases.input(Cases.answers(listOf("none"))))).verify shouldBe emptyList()
     }
 
     @Test
@@ -187,8 +214,8 @@ class FormRowsTest {
         c.row("app1.total.taxable_income").refs shouldBe listOf("item:item-1", "item:item-2")
         c.row("main.IV.tax_due").refs shouldBe listOf("income:inc-1", "income:inc-2")
         val relief = Cases.compute(employeeWithRentAndChildren)
-        relief.row("main.IV.relief.children").refs shouldBe listOf("answer:S3", "answer:L1", "detail:children.count")
-        relief.row("main.IV.relief.donations").refs shouldBe emptyList()
+        relief.row("app10.children.allowed").refs shouldBe listOf("answer:S3", "answer:L1", "detail:children.count")
+        relief.row("app10.donations.allowed").refs shouldBe emptyList()
     }
 
     @Test
@@ -202,6 +229,109 @@ class FormRowsTest {
             .map { it.code }
             .toSet()
             .size shouldBe c.formRows.size
+    }
+
+    private val withCashless =
+        Cases.employee(
+            "30000.00",
+            "2970.00",
+            mapOf("S3" to "yes", "L1" to "no", "L2" to "no", "L8" to "yes"),
+            mapOf("children.count" to "1"),
+        )
+
+    @Test
+    fun `row 2 is the reliefs of appendix 10 without the cashless relief, which is row 5`() {
+        val c = Cases.compute(withCashless)
+        // children 3067.75 take the base to 26932.25; tax 2693.23; cashless 1% = 26.93
+        c.value("main.IV.total_base") shouldBe "30000.00"
+        c.value("main.IV.reliefs_total") shouldBe "3067.75"
+        c.value("app10.total.allowed") shouldBe "3067.75"
+        c.value("main.IV.taxable_base") shouldBe "26932.25"
+        c.value("main.IV.cashless_relief") shouldBe "26.93"
+        c.value("app10.cashless.credit") shouldBe "26.93"
+        c.value("main.IV.tax_after_deductions") shouldBe "-303.70"
+        c.value("main.IV.to_refund") shouldBe "303.00"
+        c.appendices shouldContain "10"
+    }
+
+    @Test
+    fun `the cashless relief alone fills Part IX of appendix 10 but not the total of the reliefs`() {
+        val c = Cases.compute(Cases.employee("30000.00", "2970.00", mapOf("L8" to "yes")))
+        c.value("main.IV.reliefs_total") shouldBe "0.00"
+        c.value("app10.total.allowed") shouldBe "0.00"
+        c.value("app10.cashless.credit") shouldBe "30.00"
+        c.appendices shouldBe listOf("1", "10")
+        Cases.compute(Cases.employee("30000.00", "2970.00")).appendices shouldBe listOf("1")
+    }
+
+    @Test
+    fun `the relief the employer applied is in the total of the reliefs once`() {
+        val item = Cases.employer("item-1", "18000.00", "1500.00", "annual_tax_base" to "15000.00", "reconciliation_done" to "true")
+        val answers = Cases.answers(listOf("employed"), "E1" to "1", "S3" to "yes", "L1" to "no", "L2" to "no")
+        val c = Cases.compute(Cases.input(answers, listOf(item), mapOf("children.count" to "1")))
+        c.value("app10.employer_applied.allowed") shouldBe "3000.00"
+        c.value("main.IV.reliefs_total") shouldBe "3067.75"
+        c.value("main.IV.taxable_base") shouldBe "14932.25"
+    }
+
+    @Test
+    fun `row 6 holds what payers withheld and row 8 only the advance tax the person paid`() {
+        val rent = listOf("R1" to "1", "R2" to "individual", "R3" to "6000.00", "R4" to "all", "R4A" to "405.00", "R5" to "no")
+        val c = Cases.compute(Cases.input(Cases.answers(listOf("rent"), *rent.toTypedArray())))
+        c.value("main.IV.tax_withheld") shouldBe "0.00"
+        c.value("main.IV.advance_paid") shouldBe "405.00"
+        c.value("main.IV.tax_after_deductions") shouldBe "540.00"
+        c.value("main.IV.to_pay") shouldBe "135.00"
+        val answers = Cases.answers(listOf("employed", "rent"), "E1" to "1", *rent.toTypedArray())
+        val both = Cases.compute(Cases.input(answers, listOf(Cases.employer("e1", "20000.00", "1500.00"))))
+        both.value("main.IV.tax_withheld") shouldBe "1500.00"
+        both.value("main.IV.advance_paid") shouldBe "405.00"
+    }
+
+    @Test
+    fun `rows 11 and 12 are cut down to whole units and the cents stay in the computation`() {
+        val c = Cases.compute(Cases.employee("18000.50", "1000.00"))
+        // tax 1800.05, to pay 800.05, discount 5% = 40.00, row 11 = 760.05 cut down
+        c.value("main.IV.to_pay") shouldBe "800.05"
+        c.value("main.IV.discount") shouldBe "40.00"
+        c.value("main.IV.to_pay_after_discount") shouldBe "760.00"
+        c.tax.discount.toPayAfter
+            .toPlainString() shouldBe "760.05"
+        c.tax.result.toPlainString() shouldBe "800.05"
+        val refund = Cases.compute(Cases.employee("18000.00", "2106.77"))
+        refund.tax.result.toPlainString() shouldBe "-306.77"
+        refund.value("main.IV.to_refund") shouldBe "306.00"
+        refund.value("main.IV.to_pay") shouldBe "0.00"
+    }
+
+    private fun rowsWith(
+        toPayAfter: String,
+        result: String,
+    ): Map<String, String> {
+        val base = Cases.compute(twoEmployers)
+        val tax = base.tax.copy(result = BigDecimal(result), discount = base.tax.discount.copy(toPayAfter = BigDecimal(toPayAfter)))
+        return FormBuilder(FormModel.load(2026))
+            .build(base.copy(tax = tax))
+            .rows
+            .associate { it.code to it.value.toPlainString() }
+    }
+
+    @Test
+    fun `the form examples 1000_31 and 1000_95 give 1000, a value below one unit gives 0`() {
+        rowsWith("1000.31", "1000.31")["main.IV.to_pay_after_discount"] shouldBe "1000.00"
+        rowsWith("1000.95", "1000.95")["main.IV.to_pay_after_discount"] shouldBe "1000.00"
+        rowsWith("0.99", "0.99")["main.IV.to_pay_after_discount"] shouldBe "0.00"
+        // the amount to pay (row 9) keeps its cents
+        rowsWith("1000.95", "1000.95")["main.IV.to_pay"] shouldBe "1000.95"
+    }
+
+    @Test
+    fun `the refund side is a positive overpaid amount cut down`() {
+        rowsWith("0.00", "-1000.31")["main.IV.to_refund"] shouldBe "1000.00"
+        rowsWith("0.00", "-1000.95")["main.IV.to_refund"] shouldBe "1000.00"
+        rowsWith("0.00", "-0.99")["main.IV.to_refund"] shouldBe "0.00"
+        rowsWith("0.00", "-1000.95")["main.IV.to_pay"] shouldBe "0.00"
+        rowsWith("0.00", "1000.95")["main.IV.to_refund"] shouldBe "0.00"
     }
 
     @Test

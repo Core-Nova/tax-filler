@@ -146,9 +146,11 @@ class EstimateApiTest {
             }.andExpect {
                 status { isOk() }
                 jsonPath("$.formRows[?(@.code=='main.IV.taxable_base')].value") { value("14932.25") }
-                jsonPath("$.formRows[?(@.code=='main.IV.to_refund')].value") { value("306.77") }
+                jsonPath("$.formRows[?(@.code=='main.IV.to_refund')].value") { value("306.00") }
+                jsonPath("$.formRows[?(@.code=='main.IV.tax_after_deductions')].value") { value("-306.77") }
+                jsonPath("$.formRows[?(@.code=='main.IV.reliefs_total')].value") { value("3067.75") }
                 jsonPath("$.formRows[?(@.code=='app1.employer[1].taxable_income')].refs[0]") { value("item:item-1") }
-                jsonPath("$.formRows[?(@.code=='main.IV.tax_due')].label.en") { value("Annual tax") }
+                jsonPath("$.formRows[?(@.code=='main.IV.tax_due')].label.en") { value("Tax on the total annual tax base") }
                 jsonPath("$.appendices[0]") { value("1") }
                 jsonPath("$.appendices[1]") { value("10") }
             }

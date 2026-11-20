@@ -82,6 +82,7 @@ class Calculator2026(
         transfers = built.transfers,
         totalBase = totalBase,
         reliefs = reliefs.reliefs,
+        totalReliefs = Money.round(reliefs.total),
         taxableBase = reliefs.taxableBase,
         tax = tax,
         equalisation = built.equalisation,

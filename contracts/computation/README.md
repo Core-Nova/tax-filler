@@ -15,7 +15,7 @@ plus one calculator class for that year:
 | Questions | `questions.yaml` | the interview (exists) |
 | Documents | `documents.yaml` | which documents, field meaning (exists) |
 | Parameters | `parameters.yaml` | every number: rates, expense percentages, relief amounts and caps, insurable income by date range, thresholds. Each entry has `key`, `value`, `unit` (`EUR`, `percent`, `count`), `article`, `provisional` (true = `verify`), and optional `validFrom`/`validTo` |
-| Form model | `form.yaml` | main form parts I to VI and the appendices as rows; each row = `code`, label `{bg,en}`, `from` (a path into the computation); see "Form model" below |
+| Form model | `form.yaml` | main form parts I to V and the appendices as rows; each row = `code`, label `{bg,en}`, `from` (a path into the computation); see "Form model" below |
 | Calculator | `bg.taxfiller.engine.rules.y2026.Calculator2026` | the order of steps for that year; implements `TaxYearCalculator`; reads every number from `parameters.yaml` |
 
 Service code (controllers, the interview, filing) never contains a rate, an amount or an article.
@@ -27,7 +27,8 @@ The parameters file is part of the pack version: changing a number is a new pack
 - `BigDecimal` throughout, never floating point; JSON carries money as strings `"1234.50"`.
 - Currency comes from the pack (`EUR` for 2026, `BGN` for 2025) and is echoed in every response.
 - Intermediate values keep full scale. A value is rounded to 2 places, half-up, only where it
-  becomes a form row, and the next step uses the rounded row (the form is what is filed). `verify`
+  becomes a form row, except the two rows the form cuts down to whole units (Part IV rows 11 and 12, `Money.wholeDown`:
+  1000.31 and 1000.95 both give 1000; whole euros for 2026 is `[verify]`), and the next step uses the rounded row (the form is what is filed). `verify`
 
 ## Endpoints (internal, bearer JWT; caller is filing-service; the estimate is public)
 
@@ -67,12 +68,13 @@ No names or identifiers are needed for the computation; filing-service may leave
       "taxable": "18000.00", "taxWithheld": "1800.00", "advancePaid": "0.00" }
   ],
   "totalBase": "24000.00",
+  "totalReliefs": "…",
   "reliefs": [
     { "key": "children", "article": "ЗДДФЛ чл. 22в", "claimed": "…", "allowed": "…", "refs": ["answer:S3", "item:uuid"] }
   ],
   "taxableBase": "…",
   "tax": { "rate": "10", "due": "…", "withheld": "…", "advancePaid": "…", "credits": "…",
-           "result": "-412.50", "discount": { "eligible": false, "amount": "0.00", "toPayAfter": "0.00" } },
+           "afterDeductions": "…", "result": "-412.50", "discount": { "eligible": false, "amount": "0.00", "toPayAfter": "0.00" } },
   "transfers": [],
   "equalisation": null,
   "formRows": [ { "code": "app1.employer[1].taxable_income", "label": { "bg": "…", "en": "…" },
@@ -88,7 +90,9 @@ No names or identifiers are needed for the computation; filing-service may leave
 - `formRows` come from `form.yaml` (H21): rows of the main form and of every appendix, in model order; a row for
   a value that is zero is still listed (the form shows it), repeated rows exist only for the items that exist.
   `appendices` is form Part III: the ids of the appendices with at least one non-zero row.
-- `tax.result` < 0 is a refund, > 0 is to pay. It is rounded to 2 places.
+- `tax.result` < 0 is a refund, > 0 is to pay. It is rounded to 2 places (cents stay here; only the form rows 11 and 12 are
+  cut down to whole units). `totalReliefs` is form Part IV row 2 (= `totalBase` - `taxableBase`, cashless credit not in it);
+  `tax.afterDeductions` is row 7, `tax.withheld` row 6, `tax.advancePaid` row 8.
 - `refs` are provenance: `answer:<key>`, `item:<id>`, `income:<id>`. Every income, relief and
   form row traces to at least one ref (bg-form-2001 mapping rule).
 - `verify` lists every provisional parameter the result used; the UI shows the
@@ -128,16 +132,16 @@ The order follows the form instructions for the year (`verify` against the 2026 
    due for the year feed step 3 (they come off the freelance incomes). See "Decisions during build".
 3. **Contributions** paid by the person reduce the base of the category they belong to.
 4. **Total annual base** = sum of `taxable` of all non-final incomes.
-5. **Reliefs** (H19) in the order of the parameters file `reliefOrder`; each one computes
+5. **Reliefs** (H19) in the order of the parameter `relief.order` (чл. 21 fixes the first five: чл. 18, 19, 20, 22в, 22г; donations, mortgage interest and home repair follow, provisional); each one computes
    `claimed` from answers and items, `allowed` after its cap (fixed amount, % of the base,
    65% overall cap for donations); the running base never goes below 0; unused relief is lost.
 6. **Tax due** = taxable base × rate (10%), rounded to 2 places.
 7. **Credits**: cashless-payment relief (чл. 22д) as a credit on tax due, capped; foreign tax
    credit not in the first release.
-8. **Result** = due − credits − withheld − advance paid.
+8. **Result** = row 7 (due − credits − withheld, may be negative) − advance paid (row 8, only the person's own payments).
 9. **5% discount** (H20, чл. 53, ал. 6) = 5% of the whole tax to pay (form Part IV row 9), when the user
    files electronically by the early deadline and pays in time; amount capped by parameter.
-   `discount.toPayAfter` is row 11 (to pay minus discount, 0 when nothing is to pay; not yet cut to whole units).
+   `discount.toPayAfter` is row 11 before the form cuts it down to whole units (to pay minus discount, 0 when nothing is to pay).
    `verify`
 10. **Form rows** (H21): `form.yaml` maps results to rows; totals in Part IV come only from rows.
 
@@ -146,13 +150,16 @@ The order follows the form instructions for the year (`verify` against the 2026 
 The form is data, never code (bg-form-2001-and-appendices: row numbers change every year). Shape:
 
 ```yaml
-formVersion: '2026.0.2'
+formVersion: '2026.1.0'
 taxYear: 2026
-parts:                       # main form I to VI
+parts:                       # main form I to V
   - id: IV
     title: { bg: ..., en: ... }
     rows:
-      - { code: main.IV.tax_due, label: { bg: ..., en: ... }, from: tax.due }
+      - { code: main.IV.tax_due, formRow: '4', label: { bg: ..., en: ... }, from: tax.due }
+      - { code: main.IV.to_refund, formRow: '12', label: { bg: ..., en: ... }, from: tax.result, sign: to_refund, round: whole_down }
+    external:                # rows of the form that others fill (12.1 to 12.4): code, formRow, label, no value
+      - { code: main.IV.refund_to_account, formRow: '12.1', label: { bg: ..., en: ... } }
   - id: III                  # derived: no rows, the engine lists the appendices that have a non-zero row
     derived: appendices
 appendices:
@@ -167,8 +174,12 @@ appendices:
 - **Row fields.** `code` is stable (`main.<part>.<name>`, `app<id>.<name>`) and never an official row number;
   `label {bg,en}`; `from` is a path; `repeat` is a list path, one row per element (the code carries `[]`, the index
   replaces it, from 1; `from` is then read from each element); `total: true` adds every value the path reaches;
-  `sign: to_pay|to_refund` splits the signed `tax.result` into the amount to pay or to refund; `formRow` is the
-  official row number and is **left out for every row of 2026**: the skill names none, so none is invented.
+  `sign: to_pay|to_refund` splits the signed `tax.result` into the amount to pay or to refund; `round: whole_down` cuts
+  the amount down to whole units (the form's own rule, `Money.wholeDown`, never half-up; omitted = 2 places half-up);
+  `formRow` is the official row number: filled for **Part IV only**, from the BGN edition of form 2001 (service 298 of
+  the government register). **Re-check every `formRow` against the 2026 form in January 2027.** Appendix rows have none (their pages were not at hand).
+  `external` (on a part) lists rows the engine does not compute, the person's own choices and data that filing-service and
+  submission-service fill (Part IV rows 12.1 to 12.4); they share the code space and have no value in `formRows`.
 - **Paths** are a small language of our own (`FormPath`), not a script: `name` (field), `name[]` (every element
   of a list), `name[field=VALUE]` (elements whose field equals VALUE), joined with dots. They read a plain tree of
   the computation (`ComputationTree`: `totalBase`, `taxableBase`, `incomes[]`, `transfers[]`, `equalisation[]` (none or one element, so
@@ -177,21 +188,27 @@ appendices:
 - **Check at start.** `RulePacks.validateAtStart` loads `form.yaml` with the other pack files. The load fails the
   service start (and a test) on: an unknown field or filter field, a filter value outside a closed set (`category`, `kind`),
   a path that does not reach an amount, a `[]` path that is not a total or a repeat, a `total` on a single value,
-  a repeat code without `[]` (or the reverse), a duplicate code, a property the model does not know, an unknown `sign`.
+  a repeat code without `[]` (or the reverse), a duplicate code, a property the model does not know, an unknown `sign` or `round`, a `round` on a repeated row, an `external` code that repeats a row code.
   Filter values on open fields (relief `key`) are checked by a test against the relief rules.
-- **Values and provenance.** Amounts are rounded half-up to 2 places at the row. `refs` of a row are those of the
+- **Values and provenance.** Amounts are rounded half-up to 2 places at the row (`round: whole_down` rows are cut down). `refs` of a row are those of the
   income or relief element it was read from; a row that reads totals or tax values carries the `income:<id>` refs of
   all incomes; a row that matched nothing (a relief not claimed) is `0.00` with no refs. A non-total row that reaches
   more than one value is a pack error and fails the call (the golden cases catch it).
 - **Part III** is derived, not data: an appendix is attached when one of its rows is not zero.
-- **2026 content.** Parts I, II and V have no rows (identity, foreign final taxes and refund details are person
-  data, not computed). Part IV: total base, one row per relief, taxable base, tax due, credits, withheld, advance paid,
-  to pay, to refund. Part VI: discount. Appendices 1 (employment), 3 (freelance), 4 (rent) with a repeated block per
-  income and totals (appendix 3 also carries the self-insured yearly balance, rows `app3.equalisation.*`, H16);
-  appendix 5 has a repeated block per sale (proceeds, cost, gain, exempt gain), totals and the taxed total (H18); 6
-  stays without rows until other sources exist; **10 (reliefs, claimed and
-  allowed) is provisional** (the skill marks the number `[verify]`), and numbers 7, 8, 9, 11 and 13 are not modelled.
-  The relief rows in Part IV and in appendix 10 are both kept until the 2026 form shows where the reliefs go.
+- **2026 content (form structure of FX05 to FX07 and FX10).** Parts as on the official form: I (taxpayer data) and II
+  (data of the proxy or legal representative, filled when an accountant or legal representative files) have no
+  engine rows: filing-service and submission-service fill them from the details (т. 9 self-insured and т. 10 under
+  чл. 40, ал. 5 ЗЗО come with FX09); III is derived; V (cross-border tax schemes, чл. 143я ДОПК) is a title, the product
+  does not support it; there is no Part VI. Part IV is exactly rows 1 to 12: `main.IV.total_base` (1), `reliefs_total` (2,
+  = Appendix 10 Part VIII total, no cashless relief), `taxable_base` (3), `tax_due` (4), `cashless_relief` (5),
+  `tax_withheld` (6), `tax_after_deductions` (7), `advance_paid` (8), `to_pay` (9), `discount` (10),
+  `to_pay_after_discount` (11, whole units down), `to_refund` (12, whole units down); 12.1 to 12.4 are `external`. The relief
+  rows left Part IV for appendix 10 (claimed and allowed per relief, `app10.employer_applied.allowed`, the total
+  `app10.total.allowed` and Part IX `app10.cashless.credit`, the amount of the relief: non-zero exactly when it is granted).
+  Appendices 1 (employment), 3 (freelance), 4 (rent) with a repeated block per income and totals (appendix 3 also carries
+  the self-insured yearly balance, rows `app3.equalisation.*`, H16); appendix 5 has a repeated block per sale (H18), totals
+  and the taxed total; 6 and 8 (foreign final taxes, which belong there and not in a Part II) have no rows yet; **10 (образец
+  2010) is confirmed** and no longer provisional. Numbers 2, 7, 9, 11, 12 and 13 are not modelled.
 
 ## Quick estimate (`POST /v1/estimate`, H23)
 
@@ -284,8 +301,7 @@ reading was taken; change them here first, then in code.
 - **Form model (H21).** The row model, the path language and the checks are described in "Form model". Choices: a
   zero row is listed, not left out, so the form shows every row of a part; the appendix numbers of the income
   categories stay as `appendix.*` parameters (they feed `Income.appendix`); the signed result is split into two rows
-  (`to_pay`, `to_refund`) because the form has separate rows for them; reliefs appear in Part IV (one row each) and in
-  provisional appendix 10 (claimed and allowed).
+  (`to_pay`, `to_refund`) because the form has separate rows for them; reliefs appear in appendix 10 (claimed and allowed), their total in Part IV row 2 (FX06).
 - **Estimate (H23).** `otherReliefs` is counted as a voluntary pension contribution (questionnaire L4), the most
   common relief and one with a cap (10% of the base), so the estimate does not promise more than the law allows.
   A year's question keys appear only in that year's `EstimateCase<year>`; the service and controller know none.
@@ -294,7 +310,7 @@ reading was taken; change them here first, then in code.
 ### Decisions during build: self-insured balance and sales (H16, H18)
 
 The skills are short on both; the simplest reading was taken and every number is a `provisional` parameter (see
-`verify`). The rule pack questions are unchanged (version 2026.0.4); `form.yaml` is 2026.0.2 and `documents.yaml` gained
+`verify`). The rule pack questions are unchanged (version 2026.0.4); `form.yaml` was 2026.0.2 (2026.1.0 since FX05 to FX07) and `documents.yaml` gained
 two document types.
 
 - **Self-insured balance (H16)** runs when F3 is "yes" and F6 (chosen monthly insurable income) and F7 (months) are

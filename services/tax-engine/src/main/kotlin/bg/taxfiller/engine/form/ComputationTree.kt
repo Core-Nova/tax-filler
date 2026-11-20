@@ -26,6 +26,7 @@ object ComputationTree {
             // a list of none or one, so a row reads zero (and has no refs) when the person is not self-insured
             "equalisation" to listOfNotNull(c.equalisation).map { equalisation(it) },
             "reliefs" to c.reliefs.map { relief(it) },
+            "totalReliefs" to c.totalReliefs,
             "tax" to tax(c.tax),
         )
 
@@ -83,6 +84,7 @@ object ComputationTree {
             "withheld" to t.withheld,
             "advancePaid" to t.advancePaid,
             "credits" to t.credits,
+            "afterDeductions" to t.afterDeductions,
             "result" to t.result,
             "discount" to
                 mapOf("eligible" to t.discount.eligible, "amount" to t.discount.amount, "toPayAfter" to t.discount.toPayAfter),
@@ -131,8 +133,9 @@ object ComputationTree {
                 transfers = listOf(Transfer("proto", TransferKind.REAL_ESTATE, listOf("item:proto"), zero, zero, zero, zero, null)),
                 totalBase = zero,
                 reliefs = listOf(Relief("prototype", "-", zero, zero, zero, listOf("answer:prototype"))),
+                totalReliefs = zero,
                 taxableBase = zero,
-                tax = TaxResult("0", zero, zero, zero, zero, zero, Discount(false, zero, zero)),
+                tax = TaxResult("0", zero, zero, zero, zero, zero, zero, Discount(false, zero, zero)),
                 equalisation = prototypeEqualisation(zero),
                 formRows = emptyList(),
                 appendices = emptyList(),

@@ -38,7 +38,9 @@ expected:
   /reliefs/0/allowed: '3000.00'
   /reliefs/1/key: 'children'
   /reliefs/1/alreadyApplied: '3000.00'
+  /totalReliefs: '3067.75'
   /taxableBase: '14932.25'
   /tax/due: '1493.23'
+  /tax/afterDeductions: '-6.77'
   /tax/result: '-6.77'
 issueCodes: []

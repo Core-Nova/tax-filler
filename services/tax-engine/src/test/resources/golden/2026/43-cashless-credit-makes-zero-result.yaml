@@ -32,6 +32,8 @@ input:
 expected:
   /tax/due: '3000.00'
   /tax/credits: '30.00'
+  /totalReliefs: '0.00'
+  /tax/afterDeductions: '0.00'
   /tax/result: '0.00'
   /tax/discount/eligible: 'false'
 issueCodes: []

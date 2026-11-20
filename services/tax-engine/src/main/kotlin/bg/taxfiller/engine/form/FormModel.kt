@@ -9,8 +9,9 @@ import java.math.BigDecimal
  * One row of the form as data. [code] is stable and never a number of the official form; [from] is a path into
  * the computation. A [repeat] row has one copy per element of the list path in [repeat] and reads [from] from
  * that element; a [total] row sums every value its path reaches; [sign] splits a signed result into the
- * amount to pay (`to_pay`) or to refund (`to_refund`). [formRow] is the number on the official form, kept
- * only where the skills name it.
+ * amount to pay (`to_pay`) or to refund (`to_refund`). [round] is how the form itself cuts the amount:
+ * null keeps 2 places (half-up), `whole_down` cuts down to whole units ([Money.wholeDown]; Part IV rows 11 and
+ * 12). [formRow] is the number on the official form, filled only where the year's form is at hand.
  */
 data class FormRowDef(
     val code: String,
@@ -20,14 +21,29 @@ data class FormRowDef(
     val total: Boolean = false,
     val sign: String? = null,
     val formRow: String? = null,
+    val round: String? = null,
 )
 
-/** A part of the main form (I to VI). A part with [derived] has no rows: the engine fills it from the rest. */
+/**
+ * A row of the official form that the engine does not compute: the person's choice or personal data, filled by
+ * filing-service and submission-service. It has a stable [code] and the number [formRow], and no value here.
+ */
+data class FormExternalRow(
+    val code: String,
+    val label: Text,
+    val formRow: String,
+)
+
+/**
+ * A part of the main form (I to V). A part with [derived] has no rows: the engine fills it from the rest.
+ * [external] lists the rows of the part that others fill.
+ */
 data class FormPart(
     val id: String,
     val title: Text,
     val derived: String? = null,
     val rows: List<FormRowDef> = emptyList(),
+    val external: List<FormExternalRow> = emptyList(),
 )
 
 /** An appendix of the form. [provisional] means the numbering or content is unconfirmed: it goes to `verify` when used. */
@@ -52,7 +68,7 @@ data class FormModel(
         require(formVersion.isNotBlank()) { "form.yaml needs a formVersion" }
         require(parts.map { it.id }.toSet().size == parts.size) { "two parts with one id in form.yaml" }
         require(appendices.map { it.id }.toSet().size == appendices.size) { "two appendices with one id in form.yaml" }
-        val codes = allRows().map { it.code }
+        val codes = allRows().map { it.code } + parts.flatMap { p -> p.external.map { it.code } }
         require(codes.toSet().size == codes.size) {
             "two rows with one code in form.yaml: ${codes.groupBy { it }.filter { it.value.size > 1 }.keys}"
         }
@@ -72,6 +88,8 @@ data class FormModel(
             row.code.isNotBlank() && row.label.bg.isNotBlank() && row.label.en.isNotBlank(),
         ) { "row ${row.code} needs a code and both labels" }
         require(row.sign == null || row.sign in SIGNS) { "row ${row.code}: unknown sign '${row.sign}'" }
+        require(row.round == null || row.round in ROUNDS) { "row ${row.code}: unknown round '${row.round}'" }
+        require(row.round == null || row.repeat == null) { "row ${row.code}: round is for single rows of the main form" }
         require(row.repeat == null || !row.total) { "row ${row.code} cannot be both repeat and total" }
         require((row.repeat != null) == row.code.contains(REPEAT_MARK)) {
             "row ${row.code}: the code has $REPEAT_MARK exactly when the row repeats"
@@ -127,6 +145,8 @@ data class FormModel(
         const val REPEAT_MARK = "[]"
         const val DERIVED_APPENDICES = "appendices"
         val SIGNS = setOf("to_pay", "to_refund")
+        const val ROUND_WHOLE_DOWN = "whole_down"
+        val ROUNDS = setOf(ROUND_WHOLE_DOWN)
         private val mapper = ObjectMapper().registerKotlinModule()
 
         /** Reads `rulepacks/<taxYear>/form.yaml`, checks structure and paths, and fails with the reason when anything is wrong. */

@@ -25,7 +25,8 @@ class TaxStep2026(
         val credits = cashlessCredit(due)
         val withheld = Money.round(incomes.sumOf { it.taxWithheld })
         val advance = Money.round(incomes.sumOf { it.advancePaid })
-        val result = Money.round(due - credits - withheld - advance)
+        val afterDeductions = Money.round(due - credits - withheld)
+        val result = Money.round(afterDeductions - advance)
         run.steps +=
             Step(
                 "tax.result",
@@ -41,6 +42,7 @@ class TaxStep2026(
             withheld = withheld,
             advancePaid = advance,
             credits = credits,
+            afterDeductions = afterDeductions,
             result = result,
             discount = discount(result),
         )
