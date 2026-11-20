@@ -14,6 +14,8 @@ costs one count; nobody retries it from a database.
 | --- | --- | --- | --- | --- |
 | `IDENTITY` (`user.>`, 7 days) | `user.registered` | identity-service | `userId` | an account is created |
 | `IDENTITY` | `user.verified` | identity-service | `userId` | the email link is used the first time |
+| `IDENTITY` | `user.deleted` | identity-service | `userId` | the owner deleted the account (`DELETE /users/me`); outbox. An erasure command, not counted by admin-service |
+| `IDENTITY` | `user.erasure_completed` | filing-, submission-, notification-, document-service | `userId`, `service` | that service erased everything of the user (M14); Kotlin services through their outbox, once per user. Not counted by admin-service |
 | `FILING` (`case.>`, 7 days) | `case.created` | filing-service | `caseId`, `taxYear` | a case is created (written to the outbox in the same transaction, then relayed) |
 | `FILING` | `case.answered` | filing-service | `caseId`, `taxYear` | the **first** answer of a case is saved (once per case) |
 | `FILING` | `case.documents_started` | filing-service | `caseId`, `taxYear` | the **first** document proposal of a case is confirmed or typed by hand (once per case) |
@@ -31,7 +33,7 @@ costs one count; nobody retries it from a database.
 `occurredAt`: admin-service derives the event id from the `Nats-Msg-Id` header and counts on the
 Sofia day the message is received.
 
-Ids in payloads are there for other consumers (document-service already uses `user.deleted`).
+Ids in payloads are there for other consumers (the erasure events of M14 are consumed by the services that hold user data and by identity-service).
 admin-service must drop them on receipt.
 
 Constants and payload classes for Kotlin live in `libs/messaging` (`IdentityEvents`, `CaseEvents`,

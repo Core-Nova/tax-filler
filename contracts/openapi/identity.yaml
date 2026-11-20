@@ -118,6 +118,66 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+    delete:
+      tags: [accounts]
+      operationId: deleteMe
+      summary: Delete the account and erase its data everywhere (M14)
+      description: |
+        The account owner in person only, with the current password typed again (there is no
+        `auth_time` claim in the access tokens, so a recent sign-in cannot be checked instead). Wrong
+        passwords count like failed sign-ins: five lock the confirmation for 15 minutes (429).
+
+        In one transaction the account becomes a tombstone: only the id and the deletion time stay;
+        the e-mail is replaced by `deleted:<id>`, the password hash by an unusable value; one-time
+        links, consents, second factor, recovery codes and roles are deleted; `user.deleted
+        {eventId, occurredAt, userId}` is written to the outbox. Then every session (refresh token)
+        of the account is ended. Access tokens already issued stay valid until they expire (at most
+        10 minutes) but no longer find the account here. Services erase their data on `user.deleted`
+        and confirm with `user.erasure_completed`; `GET /users/{id}/erasure` shows the progress.
+        Signing in afterwards fails like an unknown account; the address can be registered again.
+      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `delegated_token_refused`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, maxLength: 128, description: The current password }
+      responses:
+        '202':
+          description: Account deleted; erasure in the other services has started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, deletedAt]
+                properties:
+                  status: { type: string, enum: [erasure_started] }
+                  deletedAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: "`delegated_token_refused` or `wrong_password`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`user_not_found`: the token names no account"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`already_deleted`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: "`too_many_attempts`: too many wrong passwords, try again later"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /users/me/mfa:
     get:
       tags: [mfa]
@@ -367,6 +427,31 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /users/{id}/erasure:
+    get:
+      tags: [admin]
+      operationId: getUserErasure
+      summary: Which services confirmed the erasure of a deleted account
+      description: |
+        One entry per expected service (`taxfiller.identity.erasure.expected-services`, by default
+        filing-service, submission-service, document-service, notification-service), with the time its
+        `user.erasure_completed` arrived or null. `complete` is true when every service confirmed.
+        Audited like the other admin calls (action `user.erasure_status`).
+      x-roles: [SUPPORT, ADMIN]
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '200':
+          description: Erasure progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErasureStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`erasure_not_found`: no deleted account with this id"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /login:
     get:
       tags: [login]
@@ -706,6 +791,21 @@ components:
         createdAt: { type: string, format: date-time }
         lastSignInAt: { type: [string, 'null'], format: date-time }
         mfaEnabled: { type: boolean }
+    ErasureStatus:
+      type: object
+      required: [userId, deletedAt, complete, services]
+      properties:
+        userId: { type: string, format: uuid }
+        deletedAt: { type: string, format: date-time }
+        complete: { type: boolean }
+        services:
+          type: array
+          items:
+            type: object
+            required: [service, confirmedAt]
+            properties:
+              service: { type: string }
+              confirmedAt: { type: [string, 'null'], format: date-time }
     Session:
       type: object
       required: [id, createdAt, lastSeenAt]

@@ -3,7 +3,8 @@
 Durable JetStream consumers:
   * ``document.scan``  - fetch the original, run the pipeline, store the result, publish
     ``document.extracted`` / ``document.failed``, ack after the commit.
-  * ``user.deleted``   - delete every document of that user (retention).
+  * ``user.deleted``   - delete every document of that user (originals, page images, rows), then
+    publish ``user.erasure_completed`` and ack; a failure naks and the whole step repeats.
 plus a periodic cleanup of ``awaiting_upload`` rows older than one hour.
 
 Idempotent on (documentId, template set version): a redelivered job whose document is already
@@ -17,7 +18,9 @@ import asyncio
 import json
 import logging
 import signal
+import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from anyio import to_thread
@@ -44,6 +47,7 @@ STATUS_FROM_SCAN = {
     "rejected": "rejected",
 }
 EVENT_FIELD_KEYS = ("key", "type", "value", "confidence", "page", "bbox", "checks")
+ERASURE_SERVICE = "document-service"
 FAIL_REASON = {"unknown": "unknown_document", "rejected": "rejected_by_checks"}
 
 
@@ -331,7 +335,30 @@ class Worker:
             await msg.nak(delay=5)
             return
         log.info("documents of deleted user removed", extra=ctx(count=n))
+        try:
+            await self._confirm_erasure(user_id)
+        except Exception as exc:
+            # the deletion is repeatable: the redelivery deletes nothing more and confirms again
+            log.error("erasure confirmation not published", extra=ctx(error=type(exc).__name__))
+            await msg.nak(delay=5)
+            return
         await msg.ack()
+
+    async def _confirm_erasure(self, user_id: str) -> None:
+        """Publish ``user.erasure_completed``. The de-duplication id is the same for every repeat,
+        so a redelivery within the stream's window is dropped; identity-service records a
+        confirmation once."""
+        event = {
+            "eventId": str(uuid.uuid4()),
+            "occurredAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            "userId": user_id,
+            "service": ERASURE_SERVICE,
+        }
+        await self.bus.publish(
+            self.s.erasure_completed_subject,
+            event,
+            msg_id=f"erasure:{ERASURE_SERVICE}:{user_id}",
+        )
 
 
 async def amain() -> None:

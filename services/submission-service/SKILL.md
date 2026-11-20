@@ -78,6 +78,15 @@ The first slice is the `/preparations` API in the contract (built). The routes b
 Publishes `filing.pack_generated`, `filing.recorded`, `filing.outcome_reported`.
 Consumes `case.approved`.
 
+**Erasure (M14).** Consumes `user.deleted {userId}` (durable `submission-user-deleted` on stream
+IDENTITY) and deletes every preparation whose `taxpayer_sub` is that user. Preparations stay immutable
+otherwise: the trigger refuses every update and truncate, and a delete unless the transaction set
+`submission.erase = 'on'` (`set_config(..., true)`, transaction-local), which only
+`JdbcErasureRepository` does. Preparations this user made for a client (`prepared_by`) stay: they are
+the client's. `erased_user(user_id, erased_at)` makes it idempotent; `user.erasure_completed {userId,
+service: "submission-service"}` goes to the outbox (`libs/messaging` `JdbcOutboxStore`, relayed every
+2 s to stream IDENTITY) the first time only. Needs `NATS_URL` (default `nats://localhost:4222`).
+
 ## Rules
 
 - This service never calculates or alters a value. It lays out what tax-engine

@@ -92,3 +92,11 @@ Templates in place: `verify_email` (used by identity-service), `welcome`, `passw
 Publishes `notify.email.sent` (provider accepted) and `notify.email.failed` (queue gave up after the last
 delivery) on stream `NOTIFY`, payload `template` only, never the address (`DeliveryEventPublisher`).
 Refused messages publish nothing. Contract: `contracts/events/usage.md`.
+
+## Account erasure (M14)
+
+Consumes `user.deleted {userId}` (durable `notification-service-user-deleted` on stream IDENTITY) and
+deletes every `message_log` row of that user in one transaction; `erased_user(user_id, erased_at)` makes
+it idempotent and `user.erasure_completed {userId, service: "notification-service"}` is written to the
+outbox (`libs/messaging` `JdbcOutboxStore`, relayed every 2 s) the first time only. Switched off with
+`taxfiller.notification.erasure.enabled=false` (tests).

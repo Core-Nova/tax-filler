@@ -63,5 +63,11 @@ taxfiller:
           - http://localhost:8082/auth/callback
     mfa:
       encryption-key: ${IDENTITY_MFA_KEY:dev-mfa-encryption-key}
+    # M14: services that must confirm (user.erasure_completed) before an erasure counts as complete
+    erasure:
+      expected-services: ${ERASURE_EXPECTED_SERVICES:filing-service,submission-service,document-service,notification-service}
+    outbox:
+      relay-enabled: true
+      interval-ms: 2000
     dev-seed:
       file: ${DEV_ADMINS_FILE:dev-admins.env}

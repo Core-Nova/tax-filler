@@ -84,6 +84,7 @@ def settings() -> Settings:
         subject_prefix=f"t{u}.document",
         identity_stream=f"ID_{u}",
         user_deleted_subject=f"t{u}.user.deleted",
+        erasure_completed_subject=f"t{u}.user.erasure_completed",
         identity_stream_subjects=f"t{u}.user.>",
         consumer_prefix=f"c{u}",
         issuer=ISSUER,

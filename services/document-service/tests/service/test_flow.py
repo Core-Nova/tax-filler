@@ -355,6 +355,37 @@ async def test_user_deleted_event_removes_all_documents(client, comps, worker, t
     )["KeyCount"] == 0
 
 
+async def erasure_confirmations(comps) -> list[dict]:
+    sub = await comps.bus.js.pull_subscribe(
+        comps.settings.erasure_completed_subject, stream=comps.settings.identity_stream
+    )
+    try:
+        msgs = await sub.fetch(5, timeout=2.0)
+    except Exception:
+        return []
+    return [json.loads(m.data) for m in msgs]
+
+
+async def test_user_deleted_is_confirmed_once_with_ids_only(client, comps, worker, token, sample):
+    await upload(client, token("carol"), sample.pdf)
+    for _ in range(2):  # a repeated command deletes nothing more and is confirmed once
+        await comps.bus.js.publish(
+            comps.settings.user_deleted_subject, json.dumps({"userId": "carol"}).encode()
+        )
+    handled = 0
+    for _ in range(20):
+        handled += await worker.poll_user_deleted(timeout=0.5)
+        if handled >= 2:
+            break
+    assert handled == 2
+    confirmations = await erasure_confirmations(comps)
+    assert len(confirmations) == 1
+    assert set(confirmations[0]) == {"eventId", "occurredAt", "userId", "service"}
+    assert confirmations[0]["userId"] == "carol"
+    assert confirmations[0]["service"] == "document-service"
+    assert comps.db.documents_of_owner("carol") == []
+
+
 async def test_stale_awaiting_upload_rows_are_cleaned(client, comps, token, sample):
     from docscan.retention import cleanup_stale_uploads
 

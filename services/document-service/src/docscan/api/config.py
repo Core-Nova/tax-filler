@@ -35,6 +35,9 @@ class Settings:
     user_deleted_subject: str = field(
         default_factory=lambda: _env("USER_DELETED_SUBJECT", "user.deleted")
     )
+    erasure_completed_subject: str = field(
+        default_factory=lambda: _env("ERASURE_COMPLETED_SUBJECT", "user.erasure_completed")
+    )
     identity_stream_subjects: str = field(
         default_factory=lambda: _env("IDENTITY_STREAM_SUBJECTS", "user.>")
     )

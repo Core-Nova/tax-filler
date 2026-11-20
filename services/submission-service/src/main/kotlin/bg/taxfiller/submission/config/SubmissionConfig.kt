@@ -23,6 +23,12 @@ data class SubmissionProperties(
     val filingUrl: String,
     val connectTimeoutMs: Long = 2000,
     val readTimeoutMs: Long = 15000,
+    /** NATS for the `user.deleted` consumer and the erasure confirmation. */
+    val natsUrl: String = "nats://localhost:4222",
+    /** Off in tests: they call the listener themselves. */
+    val consumerEnabled: Boolean = true,
+    /** Prefix of the durable consumer names; tests use their own so they never compete with a running service. */
+    val consumerPrefix: String = "submission",
 )
 
 /** Wires interfaces to their implementations; services and controllers only know the interfaces. */

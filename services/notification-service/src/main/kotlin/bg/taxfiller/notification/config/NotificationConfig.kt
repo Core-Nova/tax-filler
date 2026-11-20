@@ -25,6 +25,7 @@ import bg.taxfiller.notification.service.ParamValidator
 import bg.taxfiller.notification.service.TemplatePreviewService
 import bg.taxfiller.notification.service.TemplateRenderer
 import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -100,7 +101,7 @@ class NotificationConfig {
     @Bean
     fun deliveryEventPublisher(
         props: NotificationProperties,
-        connection: JetStreamCommandPublisher,
+        @Qualifier("deliveryEventsConnection") connection: JetStreamCommandPublisher,
         json: ObjectMapper,
         clock: Clock,
     ): DeliveryEventPublisher = if (props.nats.enabled) NatsDeliveryEventPublisher(connection, json, clock) else NoDeliveryEvents()

@@ -37,6 +37,10 @@ taxfiller:
       stream: NOTIFY
       subject: notify.email.requested
       durable: notification-service
+    # M14: erase the message log of a deleted account and confirm it (user.erasure_completed)
+    erasure:
+      enabled: ${NOTIFICATION_ERASURE_ENABLED:true}
+      durable: notification-service-user-deleted
     retry:
       attempts: 3
       first-delay-millis: 500

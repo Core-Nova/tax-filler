@@ -11,6 +11,7 @@ data class NotificationProperties(
     val allowedLinkHosts: List<String> = emptyList(),
     val nats: Nats,
     val retry: Retry = Retry(),
+    val erasure: Erasure = Erasure(),
 ) {
     data class Nats(
         val enabled: Boolean = true,
@@ -19,6 +20,12 @@ data class NotificationProperties(
         val streamSubjects: List<String> = listOf("notify.>"),
         val subject: String = "notify.email.requested",
         val durable: String = "notification-service",
+    )
+
+    /** M14: the `user.deleted` consumer and the outbox relay of `user.erasure_completed` (tests switch both off). */
+    data class Erasure(
+        val enabled: Boolean = true,
+        val durable: String = "notification-service-user-deleted",
     )
 
     data class Retry(

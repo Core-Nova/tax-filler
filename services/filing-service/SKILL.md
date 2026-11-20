@@ -127,7 +127,17 @@ the accountant may have the same case open.
 
 Consumes: `document.extracted`, `filing.recorded`, `delegation.revoked`,
 `user.deleted`.
-Publishes (outbox, I15): `case.created`, `case.status_changed`, `case.data_accessed` (for audit); planned: `case.approved`.
+Publishes (outbox, I15): `case.created`, `case.status_changed`, `case.data_accessed` (for audit),
+`user.erasure_completed`; planned: `case.approved`.
+
+**Erasure (I16, M14).** `user.deleted {userId}` (durable `filing-user-deleted` on stream IDENTITY,
+`UserDeletedConsumer` → `UserErasureService`) deletes every case of that taxpayer in one transaction;
+answers, proposals, items, details (encrypted fields) and computations go with them (`on delete
+cascade`). `erased_user(user_id, erased_at)` records it and makes it idempotent: a redelivery deletes
+again (anything written since) but writes `user.erasure_completed {userId, service: "filing-service"}`
+to the outbox only the first time. Outbox rows of the erased cases stay until the relay's 7-day
+retention purges them: they hold ids, statuses and counts only. Acknowledged after commit; no
+idempotency store (the erasure itself is idempotent).
 
 ## Rules
 

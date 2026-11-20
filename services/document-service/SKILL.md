@@ -90,6 +90,10 @@ Adding a layout:
 
 Publishes `document.uploaded`, `document.extracted`, `document.failed`,
 `document.deleted`. Consumes `user.deleted`, `case.closed` (retention clock).
+On `user.deleted {userId}` the worker deletes the user's originals and page images in S3, then the
+rows (extractions cascade), then publishes `user.erasure_completed {eventId, occurredAt, userId,
+service: "document-service"}` (`Nats-Msg-Id` `erasure:document-service:<userId>`) and acknowledges.
+A failure in any step naks; the step is repeatable (M14).
 
 ## Quality targets (measured on the golden set, per doc type)
 

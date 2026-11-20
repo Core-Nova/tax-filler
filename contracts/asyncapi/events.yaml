@@ -19,7 +19,7 @@ info:
     | Stream | Subjects | Retention | Owner |
     | --- | --- | --- | --- |
     | `DOCUMENT` | `document.>` | 7 days | document-service |
-    | `IDENTITY` | `user.>` | 7 days | identity-service |
+    | `IDENTITY` | `user.>` | 7 days | identity-service (every service that erases data publishes `user.erasure_completed` here) |
     | `FILING` | `case.>` | 7 days | filing-service |
     | `NOTIFY` | `notify.>` | 24 hours | notification-service |
     | `FLAGS` | `flags.>` | 24 hours | admin-service |
@@ -74,10 +74,23 @@ channels:
   userDeleted:
     address: user.deleted
     description: |
-      Retention command: delete everything of that user. **No service publishes it yet**; document-service
-      already consumes it (payload `{userId}`; it also accepts `user_id`, `subject` or `sub`).
+      Erasure command (M14): the account owner deleted the account (`DELETE /users/me`); every service that
+      holds data of that user erases it and confirms with `user.erasure_completed`. identity-service writes it
+      to its outbox in the deleting transaction; the relay publishes with the row id as `Nats-Msg-Id`.
+      Consumers: filing-service, submission-service, notification-service (durable `<prefix>-user-deleted`)
+      and document-service (durable `document-user-deleted`; it also accepts `user_id`, `subject` or `sub`).
     messages:
       deleted: { $ref: '#/components/messages/UserDeleted' }
+  userErasureCompleted:
+    address: user.erasure_completed
+    description: |
+      A service confirms that it holds nothing of a deleted account any more (M14). Kotlin services write it
+      to their outbox in the erasing transaction, once per user (a redelivered `user.deleted` erases again but
+      does not confirm again); document-service publishes it before acknowledging the command, with
+      `Nats-Msg-Id` `erasure:document-service:<userId>`. identity-service records one confirmation per
+      (user, service) and shows them at `GET /users/{id}/erasure`. Ids and timestamps only.
+    messages:
+      completed: { $ref: '#/components/messages/ErasureCompleted' }
   caseCreated:
     address: case.created
     messages:
@@ -163,6 +176,42 @@ operations:
     action: receive
     channel: { $ref: '#/channels/userDeleted' }
     title: document-service worker deletes all documents of the user (durable `document-user-deleted`)
+  identityService_publishUserDeleted:
+    action: send
+    channel: { $ref: '#/channels/userDeleted' }
+    title: identity-service, an account was deleted by its owner (outbox, Nats-Msg-Id = eventId)
+  filingService_receiveUserDeleted:
+    action: receive
+    channel: { $ref: '#/channels/userDeleted' }
+    title: filing-service erases the taxpayer's cases with answers, proposals, items, details and computations (durable `filing-user-deleted`)
+  submissionService_receiveUserDeleted:
+    action: receive
+    channel: { $ref: '#/channels/userDeleted' }
+    title: submission-service erases the taxpayer's preparations (durable `submission-user-deleted`)
+  notificationService_receiveUserDeleted:
+    action: receive
+    channel: { $ref: '#/channels/userDeleted' }
+    title: notification-service erases the message log rows of that user (durable `notification-service-user-deleted`)
+  filingService_publishErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/userErasureCompleted' }
+    title: filing-service confirms the erasure (outbox, once per user)
+  submissionService_publishErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/userErasureCompleted' }
+    title: submission-service confirms the erasure (outbox, once per user)
+  notificationService_publishErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/userErasureCompleted' }
+    title: notification-service confirms the erasure (outbox, once per user)
+  documentService_publishErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/userErasureCompleted' }
+    title: document-service confirms the erasure after deleting objects and rows (Nats-Msg-Id `erasure:document-service:<userId>`)
+  identityService_receiveErasureCompleted:
+    action: receive
+    channel: { $ref: '#/channels/userErasureCompleted' }
+    title: identity-service records the confirmation per service (durable `identity-erasure-completed`)
   filingService_receiveExtracted:
     action: receive
     channel: { $ref: '#/channels/documentExtracted' }
@@ -280,6 +329,9 @@ components:
     UserDeleted:
       name: user.deleted
       payload: { $ref: '#/components/schemas/UserDeleted' }
+    ErasureCompleted:
+      name: user.erasure_completed
+      payload: { $ref: '#/components/schemas/ErasureCompleted' }
     CaseEvent:
       name: case.created / case.answered / case.documents_started / case.review_opened / case.prepared
       payload: { $ref: '#/components/schemas/CaseEvent' }
@@ -371,9 +423,21 @@ components:
         userId: { type: string, format: uuid }
     UserDeleted:
       type: object
-      required: [userId]
+      required: [eventId, occurredAt, userId]
       properties:
-        userId: { type: string }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header (the outbox row id) }
+        occurredAt: { type: string, format: date-time, description: When the account was deleted }
+        userId: { type: string, format: uuid, description: Token `sub` of the deleted account }
+    ErasureCompleted:
+      type: object
+      required: [eventId, occurredAt, userId, service]
+      properties:
+        eventId: { type: string, format: uuid }
+        occurredAt: { type: string, format: date-time, description: When the service erased the data }
+        userId: { type: string, format: uuid }
+        service:
+          type: string
+          enum: [filing-service, submission-service, document-service, notification-service]
     CaseEvent:
       type: object
       required: [eventId, occurredAt, caseId, taxYear]

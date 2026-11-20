@@ -24,3 +24,9 @@ taxfiller:
     filing-url: ${FILING_URL:http://localhost:8084}
     connect-timeout-ms: 2000
     read-timeout-ms: 15000
+    # M14: user.deleted consumer and the outbox that confirms the erasure (user.erasure_completed)
+    nats-url: ${NATS_URL:nats://localhost:4222}
+    consumer-enabled: true
+    outbox:
+      relay-enabled: true
+      interval-ms: 2000

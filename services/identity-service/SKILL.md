@@ -22,7 +22,7 @@ description: Contract and rules for the user service — accounts, authenticatio
 - Roles and accountant verification.
 - The accountant network: invitations, grants, revocation.
 - Consents (terms, privacy, marketing) with version and timestamp.
-- GDPR: export and erasure requests fan out from here as events.
+- GDPR: export and erasure requests fan out from here as events (erasure: M14, below).
 
 ## Model
 
@@ -146,3 +146,22 @@ Publishes `user.registered` (account created) and `user.verified` (first success
 link) on stream `IDENTITY`, payload `userId` only, after the transaction commits
 (`UsageEventPublisher`). Contract: `contracts/events/usage.md`. A failed publish is logged without
 personal data and never fails the request.
+
+## Account deletion and erasure (M14)
+
+- `DELETE /users/me {password}`: the owner in person only (a token with `act` gets 403
+  `delegated_token_refused`); the current password is typed again because access tokens carry no
+  `auth_time`. Wrong passwords count like failed sign-ins (five lock it for 15 minutes, 429).
+  Answers 202 `{status: "erasure_started", deletedAt}`; 409 `already_deleted` on a repeat.
+- One transaction: `app_user` becomes a tombstone (status `deleted`, `deleted_at`, email
+  `deleted:<id>`, unusable password hash); one-time links, consents, TOTP secret, recovery codes and
+  roles are deleted; `user.deleted {eventId, occurredAt, userId}` goes to the outbox (`outbox_event`,
+  `libs/messaging` `JdbcOutboxStore` + `OutboxRelay`, every 2 s). Then all sessions (refresh tokens)
+  are revoked. Already issued access tokens live out their 10 minutes. No hash of the address is kept:
+  the address can be registered again at once.
+- Confirmations: durable `identity-erasure-completed` reads `user.erasure_completed {userId, service}`
+  into `user_erasure(user_id, service, confirmed_at)`, once per service, only for deleted accounts and
+  for services in `taxfiller.identity.erasure.expected-services` (`ERASURE_EXPECTED_SERVICES`).
+- `GET /users/{id}/erasure` (SUPPORT, ADMIN; audited) lists each expected service with its
+  confirmation time and `complete`.
+- Tests switch the relay and the consumer off (`src/test/resources/application.properties`).
