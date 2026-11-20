@@ -11,6 +11,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Repository README](../README.md): first start, containers, Kubernetes, end-to-end tests
 - [CLAUDE.md](../CLAUDE.md): working rules for agents and the scheduled routine
 - [Code guidelines](engineering/code-guidelines.md): layers, function shape, SOLID, feature flags, docs
+- [Form 2001 check, November 2026](legal/form-2001-check-2026-11.md): our form model and rules against the official form
 
 ## Main folders
 
