@@ -39,6 +39,15 @@ export class OidcError extends Error {
   }
 }
 
+/**
+ * True when a failed token call says nothing about the grant: no answer (network error, timeout)
+ * or a 5xx. An OAuth error answer (4xx: `invalid_grant` and the like) is final, not transient.
+ */
+export function isTransientOidcError(error: unknown): boolean {
+  if (error instanceof OidcError) return error.status !== undefined && error.status >= 500;
+  return true;
+}
+
 /** Which OIDC client an `HttpOidcClient` acts as: the taxpayer one or the admin panel's. */
 export interface OidcClientSettings {
   clientId: string;

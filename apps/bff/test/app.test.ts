@@ -1,9 +1,9 @@
-import type { FastifyInstance } from 'fastify';
+﻿import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { type Config, loadConfig, sessionCookieName } from '../src/config.js';
-import type { Identity, OidcClient, TokenSet } from '../src/oidc.js';
+import { type Identity, type OidcClient, OidcError, type TokenSet } from '../src/oidc.js';
 import { MemorySessionStore, RedisSessionStore, type Session } from '../src/session.js';
 import type {
   AnswerOptions,
@@ -27,7 +27,7 @@ class FakeOidc implements OidcClient {
   }
   async refresh(): Promise<TokenSet> {
     this.refreshes += 1;
-    if (this.failRefresh) throw new Error('invalid_grant');
+    if (this.failRefresh) throw new OidcError('invalid_grant', 400);
     return {
       accessToken: `access-refreshed-${this.refreshes}`,
       refreshToken: `refresh-${this.refreshes + 1}`,
@@ -635,8 +635,8 @@ describe('BFF session and sign-in', () => {
 
     it('passes the guide lines of the question and the blocks through unchanged', async () => {
       const step = {
-        question: { key: 'S1', guide: { bg: 'Здравей', en: 'Hello' } },
-        blocks: [{ key: 'situation', state: 'current', guide: { bg: 'Първо', en: 'First' } }],
+        question: { key: 'S1', guide: { bg: 'Ð—Ð´Ñ€Ð°Ð²ÐµÐ¹', en: 'Hello' } },
+        blocks: [{ key: 'situation', state: 'current', guide: { bg: 'ÐŸÑŠÑ€Ð²Ð¾', en: 'First' } }],
       };
       filing.next = { status: 200, body: { step } };
       const res = await app.inject({
@@ -654,8 +654,8 @@ describe('BFF session and sign-in', () => {
         outcome: {
           key: 'no_return_student',
           needsReturn: false,
-          title: { bg: 'Т', en: 'T' },
-          text: { bg: 'Т', en: 'T' },
+          title: { bg: 'Ð¢', en: 'T' },
+          text: { bg: 'Ð¢', en: 'T' },
           verify: true,
         },
       };

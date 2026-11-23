@@ -128,6 +128,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ClientFlags' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
   /api/v1/estimate:
     post:
@@ -210,6 +211,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/HomeView' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/auth/login:
@@ -265,6 +267,7 @@ paths:
       responses:
         '204': { description: Signed out; the cookie is cleared }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
   /api/v1/auth/register:
     post:
@@ -335,6 +338,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
   /api/v1/cases:
     post:
       tags: [cases]
@@ -359,6 +363,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -376,6 +381,7 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Case' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}:
     get:
@@ -390,6 +396,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Case' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/interview:
@@ -415,6 +422,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InterviewResponse' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/answers/{key}:
@@ -455,6 +463,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
@@ -481,6 +490,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DocumentsPage' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -512,6 +522,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -534,6 +545,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/RequiredDocument' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/documents/{documentId}:
@@ -552,6 +564,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Document' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
     delete:
@@ -565,6 +578,7 @@ paths:
       responses:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -589,6 +603,7 @@ paths:
                   documentId: { type: string, format: uuid }
                   status: { $ref: '#/components/schemas/DocumentStatus' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
@@ -624,6 +639,7 @@ paths:
             image/png:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404':
           description: "`page_not_found` (name not `<n>.png`) or the service's `document_not_found` / `page_not_found`"
           content:
@@ -645,6 +661,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Proposal' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/proposals/{documentId}/confirm:
@@ -681,6 +698,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
@@ -723,6 +741,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
@@ -754,6 +773,7 @@ paths:
             application/json:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -782,6 +802,7 @@ paths:
               schema: { type: object }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
@@ -807,7 +828,11 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/Problem' }
+        '503':
+          description: "`session_refresh_busy` (the session is kept, retry shortly) or the service is unavailable"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /api/v1/cases/{id}/review:
     get:
       tags: [finish]
@@ -843,7 +868,11 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/Problem' }
+        '503':
+          description: "`session_refresh_busy` (the session is kept, retry shortly) or the service is unavailable"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /api/v1/cases/{id}/prepare:
     post:
       tags: [finish]
@@ -894,6 +923,7 @@ paths:
               schema: { $ref: '#/components/schemas/PrepareResult' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
@@ -930,6 +960,7 @@ paths:
             application/pdf:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -989,6 +1020,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AdminMe' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
   /api/admin/auth/logout:
     post:
@@ -1001,6 +1033,7 @@ paths:
       responses:
         '204': { description: Signed out; the cookie is cleared }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
   /api/admin/flags:
@@ -1021,6 +1054,7 @@ paths:
               schema: { $ref: '#/components/schemas/AdminFlagList' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1046,6 +1080,7 @@ paths:
         '204': { description: Updated }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404':
           description: "`flag_not_found` (or the admin gate's `not_found`)"
@@ -1074,6 +1109,7 @@ paths:
                 items: { $ref: '#/components/schemas/FlagChange' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1110,6 +1146,7 @@ paths:
                   value: { $ref: '#/components/schemas/FlagValue' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1141,6 +1178,7 @@ paths:
                     items: { $ref: '#/components/schemas/AdminUser' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1173,6 +1211,7 @@ paths:
                         lastSeenAt: { type: string, format: date-time }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1208,6 +1247,7 @@ paths:
               schema: { $ref: '#/components/schemas/AdminUser' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
@@ -1238,6 +1278,7 @@ paths:
         '204': { description: Done }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
@@ -1261,6 +1302,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/UsageSummary' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1284,6 +1326,7 @@ paths:
               schema: { $ref: '#/components/schemas/UsageDaily' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1307,6 +1350,7 @@ paths:
               schema: { $ref: '#/components/schemas/UsageFunnel' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1410,6 +1454,13 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    SessionRefreshBusy:
+      description: "`session_refresh_busy`: the session is alive but its access token could not be renewed right now (another replica is renewing it, or identity-service is unavailable); the session is kept, retry shortly"
+      headers:
+        Retry-After: { schema: { type: integer }, description: Seconds }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
   schemas:
     Problem:
       type: object
@@ -1424,7 +1475,7 @@ components:
             Stable. BFF's own: unauthenticated, invalid_token, csrf_token_invalid, validation_failed,
             malformed_request, login_state_invalid, login_failed, weak_password, invalid_or_expired_link,
             case_not_found, document_not_found, page_not_found, not_found, forbidden, upstream_error,
-            upstream_unavailable (admin routes), request_failed (a service error without a code),
+            upstream_unavailable (admin routes), session_refresh_busy (503), request_failed (a service error without a code),
             internal_error. Relayed from services unchanged: the codes of filing.yaml, document.yaml,
             identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
             admin_role_required, analyst_role_required, missing_from, missing_to, invalid_date,

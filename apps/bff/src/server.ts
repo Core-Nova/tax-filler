@@ -17,6 +17,7 @@ import { HomeService } from './services/home.js';
 import { PrepareService } from './services/prepare.js';
 import { RedisRateLimiter } from './rateLimit.js';
 import { RedisSessionStore } from './session.js';
+import { RedisRefreshLock, SingleFlightSessionRefresher } from './sessionRefresh.js';
 import { HttpDocumentClient, HttpFilingClient } from './upstream.js';
 
 const config = loadConfig();
@@ -24,9 +25,15 @@ const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2, enableReady
 const flags = await buildClientFlagService(config, (message) => console.warn(message));
 const finishFiling = new HttpFinishFilingClient(config.FILING_URL);
 const submission = new HttpSubmissionClient(config.SUBMISSION_URL);
+const refreshLock = new RedisRefreshLock(redis);
+const adminStore = new RedisSessionStore(redis, 'bffadmin:');
 const app = await buildApp({
   config,
   store: new RedisSessionStore(redis),
+  refresher: new SingleFlightSessionRefresher(new RedisSessionStore(redis), {
+    idleSeconds: config.SESSION_IDLE_MINUTES * 60,
+    lock: refreshLock,
+  }),
   oidc: new HttpOidcClient(config),
   filing: new HttpFilingClient(config.FILING_URL),
   documents: new HttpDocumentClient(config.DOCUMENT_URL),
@@ -44,10 +51,15 @@ const app = await buildApp({
   admin: {
     sessions: new AdminSessionService(
       new HttpOidcClient(config, adminOidcSettings(config)),
-      new RedisSessionStore(redis, 'bffadmin:'),
+      adminStore,
       {
         idleSeconds: config.ADMIN_SESSION_IDLE_MINUTES * 60,
         maxMs: config.ADMIN_SESSION_MAX_HOURS * 3600 * 1000,
+        refresher: new SingleFlightSessionRefresher(adminStore, {
+          idleSeconds: config.ADMIN_SESSION_IDLE_MINUTES * 60,
+          namespace: 'admin',
+          lock: refreshLock,
+        }),
       },
     ),
     proxy: new AdminProxyService(

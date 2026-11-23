@@ -92,6 +92,23 @@ POST /api/v1/network/invitations · POST /api/v1/network/grants · DELETE /api/v
 POST /api/v1/estimate
 ```
 
+## Token refresh
+
+identity-service revokes a session when a rotated refresh token is presented again, so the BFF
+renews an access token (within 60 s of expiry) exactly once per session, through
+`SessionRefresher` (`src/sessionRefresh.ts`), used by `app.ts` (user sessions) and
+`services/adminSession.ts` (admin sessions); never call `oidc.refresh` anywhere else.
+
+- In process: one in-flight promise per session id; concurrent requests await it.
+- Across replicas: a Redis lock per session (`SET NX PX 10 s`, compare-and-delete release; prod wiring
+  in `server.ts`). The holder re-reads the session from the store first (someone may have refreshed
+  already), renews, saves the new tokens and releases. Others poll the store (100 ms, cap 5 s) and use
+  the stored session once its token is fresh; after the cap they try the lock once, else answer 503
+  `session_refresh_busy` (the session stays).
+- Only the lock holder decides a session is dead (it deletes the entry); waiters then read nothing and
+  answer 401. Callers must continue with the session the refresher returns, not the one they read.
+- Without Redis (tests, dev) only the in-process part runs. No token is logged.
+
 ## Conventions
 
 - Errors: RFC 9457 problem details with a stable `code`; the client maps codes

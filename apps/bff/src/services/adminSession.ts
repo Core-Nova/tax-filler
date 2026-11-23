@@ -1,5 +1,11 @@
 import { type OidcClient, newPkce } from '../oidc.js';
 import { type Session, type SessionStore, randomId } from '../session.js';
+import {
+  type RenewSession,
+  type SessionRefresher,
+  SingleFlightSessionRefresher,
+  refreshFailure,
+} from '../sessionRefresh.js';
 import { isAdminUser } from './adminAccess.js';
 
 export const ADMIN_LOGIN_TTL_SECONDS = 600;
@@ -11,11 +17,14 @@ export interface AdminSessionOptions {
   idleSeconds: number;
   maxMs: number;
   now?: () => number;
+  /** Defaults to in-process single flight; production passes one with the Redis lock. */
+  refresher?: SessionRefresher;
 }
 
 /** The admin panel's sign-in and session: a second OIDC client, its own store prefix, shorter lifetimes. */
 export class AdminSessionService {
   private now: () => number;
+  private refresher: SessionRefresher;
 
   constructor(
     private oidc: OidcClient,
@@ -23,6 +32,13 @@ export class AdminSessionService {
     private options: AdminSessionOptions,
   ) {
     this.now = options.now ?? Date.now;
+    this.refresher =
+      options.refresher ??
+      new SingleFlightSessionRefresher(store, {
+        idleSeconds: options.idleSeconds,
+        namespace: 'admin',
+        now: this.now,
+      });
   }
 
   /** Starts a sign-in: remembers the PKCE verifier under a fresh state and returns where to send the browser. */
@@ -61,15 +77,18 @@ export class AdminSessionService {
 
   /** The live session for a cookie value, renewed and touched; undefined (and deleted) when it is dead. */
   async authenticate(id: string): Promise<Session | undefined> {
-    const session = await this.store.get(id);
-    if (!session) return undefined;
-    const tooOld = this.now() - session.createdAt > this.options.maxMs;
-    if (tooOld || !(await this.refreshIfNeeded(session))) {
+    const stored = await this.store.get(id);
+    if (!stored) return undefined;
+    const tooOld = this.now() - stored.createdAt > this.options.maxMs;
+    // continue with the refresher's session: the one read above may carry a rotated-away token
+    const session = tooOld ? undefined : await this.refresher.ensureFresh(stored, this.renew);
+    if (!session) {
       await this.store.delete(id);
       return undefined;
     }
     session.lastSeenAt = this.now();
-    await this.store.set(session, this.options.idleSeconds);
+    // activity only: tokens are written by the refresher alone (a stale copy must never be saved)
+    await this.store.touch(session.id, session.lastSeenAt, this.options.idleSeconds);
     return session;
   }
 
@@ -77,14 +96,21 @@ export class AdminSessionService {
     if (id) await this.store.delete(id);
   }
 
-  private async refreshIfNeeded(session: Session): Promise<boolean> {
-    if (session.accessExpiresAt - this.now() > 60_000) return true;
+  /** The renewal the refresher runs (once per session): new tokens, then roles re-read from them. */
+  private renew: RenewSession = (session) => this.renewTokens(session);
+
+  private async renewTokens(session: Session): Promise<boolean> {
     if (!session.refreshToken) return false;
+    let tokens;
     try {
-      const tokens = await this.oidc.refresh(session.refreshToken);
-      session.accessToken = tokens.accessToken;
-      session.refreshToken = tokens.refreshToken ?? session.refreshToken;
-      session.accessExpiresAt = this.now() + tokens.expiresInSeconds * 1000;
+      tokens = await this.oidc.refresh(session.refreshToken);
+    } catch (e) {
+      return refreshFailure(e);
+    }
+    session.accessToken = tokens.accessToken;
+    session.refreshToken = tokens.refreshToken ?? session.refreshToken;
+    session.accessExpiresAt = this.now() + tokens.expiresInSeconds * 1000;
+    try {
       // roles are re-read from the new token, so a revoked role ends the access at the next renewal
       const identity = await this.oidc.verifyAccessToken(tokens.accessToken);
       session.roles = identity.roles;

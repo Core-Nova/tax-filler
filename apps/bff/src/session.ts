@@ -23,6 +23,12 @@ export interface LoginAttempt {
 export interface SessionStore {
   get(id: string): Promise<Session | undefined>;
   set(session: Session, ttlSeconds: number): Promise<void>;
+  /**
+   * Records activity: sets `lastSeenAt` and restarts the idle expiry, atomically, and never writes
+   * anything else. Tokens are written only by `set`, which only the refresher's lock holder calls,
+   * so a stale copy can never bring back a rotated-away refresh token. A missing session stays missing.
+   */
+  touch(id: string, lastSeenAt: number, ttlSeconds: number): Promise<void>;
   delete(id: string): Promise<void>;
   putLogin(state: string, attempt: LoginAttempt, ttlSeconds: number): Promise<void>;
   /** Returns the attempt and removes it: a state value works once. */
@@ -53,6 +59,12 @@ export class MemorySessionStore implements SessionStore {
       expires: this.now() + ttlSeconds * 1000,
     });
   }
+  async touch(id: string, lastSeenAt: number, ttlSeconds: number) {
+    const e = this.sessions.get(id);
+    if (!e || e.expires <= this.now()) return;
+    e.value.lastSeenAt = lastSeenAt;
+    e.expires = this.now() + ttlSeconds * 1000;
+  }
   async delete(id: string) {
     this.sessions.delete(id);
   }
@@ -70,6 +82,20 @@ export class MemorySessionStore implements SessionStore {
   }
 }
 
+/**
+ * Read-modify-write in Redis, atomic: replaces only the `lastSeenAt` number inside the stored JSON
+ * text and restarts the expiry. It edits the text instead of decoding it, so nothing else (token
+ * strings, empty role lists) can change. Does nothing when the key is gone.
+ */
+const TOUCH_SCRIPT = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local updated, n = string.gsub(raw, '"lastSeenAt":%-?%d+', '"lastSeenAt":' .. ARGV[1], 1)
+if n == 0 then return 0 end
+redis.call('SET', KEYS[1], updated, 'EX', tonumber(ARGV[2]))
+return 1
+`;
+
 export class RedisSessionStore implements SessionStore {
   constructor(
     private redis: Redis,
@@ -86,6 +112,15 @@ export class RedisSessionStore implements SessionStore {
       JSON.stringify(session),
       'EX',
       Math.max(1, Math.floor(ttlSeconds)),
+    );
+  }
+  async touch(id: string, lastSeenAt: number, ttlSeconds: number) {
+    await this.redis.eval(
+      TOUCH_SCRIPT,
+      1,
+      `${this.prefix}sess:${id}`,
+      String(Math.trunc(lastSeenAt)),
+      String(Math.max(1, Math.floor(ttlSeconds))),
     );
   }
   async delete(id: string) {

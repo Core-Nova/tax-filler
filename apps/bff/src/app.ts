@@ -5,6 +5,12 @@ import { z } from 'zod';
 import { type Config, sessionCookieName } from './config.js';
 import { type OidcClient, newPkce } from './oidc.js';
 import { type Session, type SessionStore, randomId } from './session.js';
+import {
+  type SessionRefresher,
+  SessionRefreshBusyError,
+  SingleFlightSessionRefresher,
+  oidcRenewer,
+} from './sessionRefresh.js';
 import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
 import { isAdminPath } from './routes/adminGate.js';
 import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
@@ -44,6 +50,8 @@ export interface Deps {
   estimate?: EstimateService;
   /** Where the logger writes (tests capture it); standard output when absent. */
   logStream?: NodeJS.WritableStream;
+  /** Keeps access tokens fresh; defaults to in-process single flight (production adds the Redis lock). */
+  refresher?: SessionRefresher;
   now?: () => number;
   /** Limit for the filing-service lookup when listing documents (default 2000 ms). */
   proposalTimeoutMs?: number;
@@ -157,20 +165,9 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     reply.clearCookie(cookieName, cookieOptions);
   }
 
-  /** Renews the access token shortly before it expires. Returns false when the session is dead. */
-  async function ensureFreshToken(session: Session): Promise<boolean> {
-    if (session.accessExpiresAt - now() > 60_000) return true;
-    if (!session.refreshToken) return false;
-    try {
-      const tokens = await oidc.refresh(session.refreshToken);
-      session.accessToken = tokens.accessToken;
-      session.refreshToken = tokens.refreshToken ?? session.refreshToken;
-      session.accessExpiresAt = now() + tokens.expiresInSeconds * 1000;
-      return true;
-    } catch {
-      return false;
-    }
-  }
+  // one refresh per session at a time (here and across replicas), see sessionRefresh.ts
+  const refresher = deps.refresher ?? new SingleFlightSessionRefresher(store, { idleSeconds, now });
+  const renewTokens = oidcRenewer(oidc, now);
 
   // Authenticate: a bearer token (mobile app) or the session cookie (browser).
   app.addHook('preHandler', async (req, reply) => {
@@ -190,17 +187,23 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
 
     const id = req.cookies[cookieName];
     if (!id) return;
-    const session = await store.get(id);
-    if (!session) {
+    const stored = await store.get(id);
+    if (!stored) {
       reply.clearCookie(cookieName, cookieOptions);
       return;
     }
-    if (now() - session.createdAt > maxMs || !(await ensureFreshToken(session))) {
+    // continue with the refresher's session: the one read above may carry a rotated-away token
+    const session =
+      now() - stored.createdAt > maxMs
+        ? undefined
+        : await refresher.ensureFresh(stored, renewTokens);
+    if (!session) {
       await destroySession(reply, id);
       return;
     }
     session.lastSeenAt = now();
-    await store.set(session, idleSeconds);
+    // activity only: tokens are written by the refresher alone (a stale copy must never be saved)
+    await store.touch(session.id, session.lastSeenAt, idleSeconds);
     req.auth = {
       userId: session.userId,
       roles: session.roles,
@@ -680,6 +683,11 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
 
   app.setNotFoundHandler((req, reply) => problem(req, reply, 404, 'not_found', 'Not found'));
   app.setErrorHandler((err, req, reply) => {
+    if (err instanceof SessionRefreshBusyError) {
+      // the session is alive, another replica is renewing it: the client may simply retry
+      reply.header('retry-after', '1');
+      return problem(req, reply, 503, 'session_refresh_busy', 'Please try again');
+    }
     const status = (err as { statusCode?: number }).statusCode;
     if (status && status >= 400 && status < 500) {
       return problem(req, reply, status, 'malformed_request', 'The request could not be read');
