@@ -70,6 +70,12 @@ class RotatingOidc implements OidcClient {
   async verifyEmail() {
     return { status: 500, body: undefined };
   }
+  async requestPasswordReset() {
+    return { status: 500, body: undefined };
+  }
+  async confirmPasswordReset() {
+    return { status: 500, body: undefined };
+  }
 }
 
 /** Upstream clients answer 200 to anything and record the token they were given. */

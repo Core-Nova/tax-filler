@@ -48,7 +48,7 @@ GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sig
 
 GET  /api/v1/health · GET /api/v1/flags      → flags for the caller (anonymous allowed)
 POST /api/v1/auth/login|callback|logout      → web sign-in (OIDC code flow)
-POST /api/v1/auth/register · /api/v1/auth/verify-email   (anonymous)
+POST /api/v1/auth/register · /api/v1/auth/verify-email · /api/v1/auth/password-reset/requests|confirm   (anonymous)
 GET  /api/v1/me
 POST /api/v1/cases · GET /api/v1/cases · GET /api/v1/cases/{id}
 GET  /api/v1/cases/{id}/interview            → next question(s) + progress; ?view=block for desktop pages

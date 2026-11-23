@@ -26,7 +26,7 @@ info:
     - *CSRF.* Every non-safe request (anything but GET, HEAD, OPTIONS) made with a **cookie** session must
       send the per-session token in the `X-CSRF-Token` header (the value comes from `GET /api/v1/me` or
       `GET /api/admin/me`, field `csrfToken`), else 403 `csrf_token_invalid`. Bearer requests are not
-      subject to it. `POST /api/v1/auth/register`, `/verify-email` and `/api/v1/estimate` need no session and no token.
+      subject to it. `POST /api/v1/auth/register`, `/verify-email`, `/password-reset/requests`, `/password-reset/confirm` and `/api/v1/estimate` need no session and no token.
     - *Bearer.* `Authorization: Bearer <access token>`; verified against identity's keys. An invalid token is
       401 `invalid_token`. No token and no session on a route that needs one is 401 `unauthenticated`.
 
@@ -319,6 +319,70 @@ paths:
         '204': { description: Verified }
         '400':
           description: "`validation_failed` or `invalid_or_expired_link`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/auth/password-reset/requests:
+    post:
+      tags: [auth]
+      operationId: requestPasswordReset
+      summary: Ask for a password-reset link by e-mail
+      description: |
+        Passes identity-service's `POST /password-reset/requests`. Public: no session, no CSRF token. Answers 202
+        with the same body for every well-formed address and every outcome (unknown address, unverified account,
+        identity's own limits, identity not reachable), so it cannot be used to find out who has an account. Only a
+        malformed address is refused (400, format only). The browser's address (`req.ip`, which follows
+        `TRUST_PROXY`) goes to identity in `X-Client-Ip` for its per-address limit; an `X-Client-Ip` header sent by
+        the browser is ignored. The link in the mail is valid once, for 30 minutes. Address and token are never logged.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202':
+          description: Accepted (the same for every address)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: reset_requested }
+        '400':
+          description: "`validation_failed`: not an e-mail address"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/v1/auth/password-reset/confirm:
+    post:
+      tags: [auth]
+      operationId: confirmPasswordReset
+      summary: Set a new password with the token from the reset link
+      description: |
+        Passes identity-service's `POST /password-reset/confirm`. Public: no session, no CSRF token. On success every
+        session of the account is ended (the person signs in again). A weak password does not spend the link.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 200 }
+                newPassword: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '204': { description: Password changed; all sessions ended }
+        '400':
+          description: "`validation_failed`, `invalid_token` (unknown, used or expired link) or `weak_password`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }

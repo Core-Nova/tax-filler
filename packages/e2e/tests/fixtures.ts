@@ -16,22 +16,34 @@ export function randomEmail(): string {
   return `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
 }
 
-/** Reads the verification token out of the mail Mailpit caught for this address. */
-export async function tokenFromMail(email: string): Promise<string> {
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Reads the token out of the newest mail Mailpit caught for this address whose text holds the
+ * link `<path>?token=...` (the address can have several mails: verification, then reset).
+ */
+export async function linkTokenFromMail(email: string, path: string): Promise<string> {
+  const pattern = new RegExp(`${escapeRegExp(path)}\\?token=([A-Za-z0-9_-]+)`);
   for (let i = 0; i < 40; i += 1) {
     const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
     const list = (await res.json()) as { messages?: { ID: string }[] };
-    const id = list.messages?.[0]?.ID;
-    if (id) {
-      const msg = (await fetch(`${MAILPIT}/api/v1/message/${id}`).then((r) => r.json())) as {
+    for (const { ID } of list.messages ?? []) {
+      const msg = (await fetch(`${MAILPIT}/api/v1/message/${ID}`).then((r) => r.json())) as {
         Text?: string;
       };
-      const token = /verify-email\?token=([A-Za-z0-9_-]+)/.exec(msg.Text ?? '')?.[1];
+      const token = pattern.exec(msg.Text ?? '')?.[1];
       if (token) return token;
     }
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error(`no verification mail for ${email}`);
+  throw new Error(`no mail with ${path} for ${email}`);
+}
+
+/** Reads the verification token out of the mail Mailpit caught for this address. */
+export function tokenFromMail(email: string): Promise<string> {
+  return linkTokenFromMail(email, 'verify-email');
 }
 
 const LOGIN_BUDGET = 5; // Kong: 5 requests per minute per IP on /login (form GET + POST each count)
@@ -54,7 +66,11 @@ async function waitForLoginBudget(): Promise<void> {
  * Signs in through the real identity form so the browser context holds the session cookie.
  * In the cluster it paces itself under the login rate limit and retries on 429.
  */
-export async function signIn(page: Page, email: string): Promise<void> {
+export async function signIn(
+  page: Page,
+  email: string,
+  password: string = PASSWORD,
+): Promise<void> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     await waitForLoginBudget();
     loginHits.push(Date.now());
@@ -64,7 +80,7 @@ export async function signIn(page: Page, email: string): Promise<void> {
       continue;
     }
     await page.locator('input[name="username"]').fill(email);
-    await page.locator('input[name="password"]').fill(PASSWORD);
+    await page.locator('input[name="password"]').fill(password);
     loginHits.push(Date.now());
     const [submit] = await Promise.all([
       page.waitForResponse(

@@ -109,6 +109,8 @@ const oidc: OidcClient = {
   },
   register: async () => ({ status: 202, body: {} }),
   verifyEmail: async () => ({ status: 204, body: undefined }),
+  requestPasswordReset: async () => ({ status: 202, body: {} }),
+  confirmPasswordReset: async () => ({ status: 204, body: undefined }),
 };
 
 const CASE = '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90';

@@ -101,6 +101,8 @@ export const oidc: OidcClient = {
   },
   register: async () => ({ status: 202, body: {} }),
   verifyEmail: async () => ({ status: 204, body: undefined }),
+  requestPasswordReset: async () => ({ status: 202, body: {} }),
+  confirmPasswordReset: async () => ({ status: 204, body: undefined }),
 };
 export const unusedFiling = {} as FilingClient;
 export const unusedDocs = {} as DocumentClient;

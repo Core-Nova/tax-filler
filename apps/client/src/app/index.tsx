@@ -42,6 +42,11 @@ export default function Index() {
             label={t('welcome.signUp')}
             onPress={() => router.push('/sign-up')}
           />
+          <LinkButton
+            testID="go-forgot-password"
+            label={t('welcome.forgot')}
+            onPress={() => router.push('/forgot-password')}
+          />
         </>
       }
     >

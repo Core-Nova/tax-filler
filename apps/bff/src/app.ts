@@ -16,6 +16,7 @@ import { isAdminPath } from './routes/adminGate.js';
 import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerFlagRoutes } from './routes/flags.js';
+import { registerPasswordResetRoutes } from './routes/passwordReset.js';
 import type { EstimateService } from './services/estimate.js';
 import type { ClientFlagService } from './services/flags.js';
 import type { DocumentClient, FilingClient, UpstreamResponse } from './upstream.js';
@@ -64,6 +65,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const ANONYMOUS_POSTS = new Set([
   '/api/v1/auth/register',
   '/api/v1/auth/verify-email',
+  '/api/v1/auth/password-reset/requests',
+  '/api/v1/auth/password-reset/confirm',
   '/api/v1/estimate',
 ]);
 
@@ -228,6 +231,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);
   if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
+  registerPasswordResetRoutes(app, oidc);
 
   // ---- sign-in -----------------------------------------------------------------------------
 

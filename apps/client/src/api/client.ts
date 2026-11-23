@@ -86,6 +86,15 @@ export class Api {
     return this.request('POST', '/api/v1/auth/verify-email', { token });
   }
 
+  /** Always resolves for a well-formed address: the answer never says whether an account exists. */
+  requestPasswordReset(email: string): Promise<void> {
+    return this.request('POST', '/api/v1/auth/password-reset/requests', { email });
+  }
+
+  resetPassword(token: string, newPassword: string): Promise<void> {
+    return this.request('POST', '/api/v1/auth/password-reset/confirm', { token, newPassword });
+  }
+
   async signOut(): Promise<void> {
     await this.request('POST', '/api/v1/auth/logout');
     this.csrfToken = undefined;

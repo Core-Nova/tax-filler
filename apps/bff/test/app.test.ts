@@ -45,6 +45,20 @@ class FakeOidc implements OidcClient {
   async verifyEmail(token: string) {
     return token === 'good' ? { status: 204, body: undefined } : { status: 400, body: {} };
   }
+  resetRequests: { email: string; ip: string }[] = [];
+  failResetRequest = false;
+  async requestPasswordReset(email: string, ip: string) {
+    this.resetRequests.push({ email, ip });
+    if (this.failResetRequest) throw new Error('connection refused');
+    return { status: 202, body: { status: 'reset_requested' } };
+  }
+  async confirmPasswordReset(token: string, newPassword: string) {
+    if (token === 'good' && newPassword.length >= 10) return { status: 204, body: undefined };
+    if (token === 'good') return { status: 400, body: { code: 'weak_password' } };
+    if (token === 'odd') return { status: 400, body: {} };
+    if (token === 'down') return { status: 503, body: undefined };
+    return { status: 400, body: { code: 'invalid_token' } };
+  }
 }
 
 /** Stands in for filing-service and records what the BFF sent it. */
@@ -111,6 +125,23 @@ function cookieHeader(jar: Record<string, string>) {
     .map(([k, v]) => `${k}=${v}`)
     .join('; ');
 }
+
+function postJson(
+  app: FastifyInstance,
+  url: string,
+  payload: object,
+  headers: Record<string, string> = {},
+) {
+  return app.inject({
+    method: 'POST',
+    url,
+    payload,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
+}
+
+const REQUESTS = '/api/v1/auth/password-reset/requests';
+const CONFIRM = '/api/v1/auth/password-reset/confirm';
 
 describe('BFF session and sign-in', () => {
   let config: Config;
@@ -412,6 +443,53 @@ describe('BFF session and sign-in', () => {
     expect((await post('/api/v1/auth/verify-email', { token: 'good' })).statusCode).toBe(204);
     expect((await post('/api/v1/auth/verify-email', { token: 'used' })).json().code).toBe(
       'invalid_or_expired_link',
+    );
+  });
+
+  it('password reset request answers 202 with one neutral body, whatever happens upstream', async () => {
+    const known = await postJson(app, REQUESTS, { email: 'a@example.test' });
+    expect(known.statusCode).toBe(202);
+    expect(known.json()).toEqual({ status: 'reset_requested' });
+    oidc.failResetRequest = true;
+    const down = await postJson(app, REQUESTS, { email: 'nobody@example.test' });
+    expect(down.statusCode).toBe(202);
+    expect(down.json()).toEqual({ status: 'reset_requested' });
+    const bad = await postJson(app, REQUESTS, { email: 'not an address' });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().code).toBe('validation_failed');
+  });
+
+  it('password reset request sends the browser address, never a client-supplied one', async () => {
+    await make({ TRUST_PROXY: 'true' });
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/password-reset/requests',
+      payload: { email: 'a@example.test' },
+      headers: {
+        'content-type': 'application/json',
+        'x-forwarded-for': '203.0.113.7',
+        'x-client-ip': '198.51.100.1',
+      },
+    });
+    expect(oidc.resetRequests).toEqual([{ email: 'a@example.test', ip: '203.0.113.7' }]);
+  });
+
+  it('password reset confirm maps identity answers to stable codes and needs no CSRF token', async () => {
+    expect(
+      (await postJson(app, CONFIRM, { token: 'good', newPassword: 'long enough pw' })).statusCode,
+    ).toBe(204);
+    const weak = await postJson(app, CONFIRM, { token: 'good', newPassword: 'short' });
+    expect([weak.statusCode, weak.json().code]).toEqual([400, 'weak_password']);
+    const used = await postJson(app, CONFIRM, { token: 'used', newPassword: 'long enough pw' });
+    expect([used.statusCode, used.json().code]).toEqual([400, 'invalid_token']);
+    expect(
+      (await postJson(app, CONFIRM, { token: 'odd', newPassword: 'long enough pw' })).json().code,
+    ).toBe('validation_failed');
+    expect(
+      (await postJson(app, CONFIRM, { token: 'down', newPassword: 'long enough pw' })).json().code,
+    ).toBe('upstream_error');
+    expect((await postJson(app, CONFIRM, { token: '', newPassword: 'x' })).json().code).toBe(
+      'validation_failed',
     );
   });
 

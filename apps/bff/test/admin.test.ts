@@ -39,6 +39,12 @@ class FakeAdminOidc implements OidcClient {
   async verifyEmail(): Promise<{ status: number; body: unknown }> {
     return { status: 500, body: undefined };
   }
+  async requestPasswordReset(): Promise<{ status: number; body: unknown }> {
+    return { status: 500, body: undefined };
+  }
+  async confirmPasswordReset(): Promise<{ status: number; body: unknown }> {
+    return { status: 500, body: undefined };
+  }
 }
 
 interface Call {

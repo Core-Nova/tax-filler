@@ -22,6 +22,12 @@ export interface OidcClient {
   verifyAccessToken(token: string): Promise<Identity>;
   register(email: string, password: string): Promise<{ status: number; body: unknown }>;
   verifyEmail(token: string): Promise<{ status: number; body: unknown }>;
+  /** `clientIp` is the browser's address; identity uses it for its per-address limit only. */
+  requestPasswordReset(email: string, clientIp: string): Promise<{ status: number; body: unknown }>;
+  confirmPasswordReset(
+    token: string,
+    newPassword: string,
+  ): Promise<{ status: number; body: unknown }>;
 }
 
 export function newPkce(): { verifier: string; challenge: string } {
@@ -135,10 +141,18 @@ export class HttpOidcClient implements OidcClient {
     return this.json('/users/verify', { token });
   }
 
-  private async json(path: string, body: unknown) {
+  requestPasswordReset(email: string, clientIp: string) {
+    return this.json('/password-reset/requests', { email }, { 'x-client-ip': clientIp });
+  }
+
+  confirmPasswordReset(token: string, newPassword: string) {
+    return this.json('/password-reset/confirm', { token, newPassword });
+  }
+
+  private async json(path: string, body: unknown, extraHeaders: Record<string, string> = {}) {
     const res = await fetch(new URL(path, this.config.IDENTITY_INTERNAL_URL), {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...extraHeaders },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
     });
