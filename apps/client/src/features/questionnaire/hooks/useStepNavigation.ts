@@ -35,18 +35,23 @@ export function useStepNavigation(d: StepNavigationDeps) {
     [routeKey, router, show],
   );
 
-  /** Back is server-driven: ask for the previous question, so it also works after a reload. */
-  const goBack = useCallback(async () => {
-    const at = data ? backTarget(data.step) : undefined;
-    if (!data || !at || busy) return;
-    setBusy(true);
-    setServerError(undefined);
-    try {
-      go(await api.interview(data.case.id, at));
-    } catch (e) {
-      await recover(e, data.case.id);
-    }
-  }, [api, data, busy, go, recover, setBusy, setServerError]);
+  /** Opens an answered question by key (the server's `?at=`), so it also works after a reload. */
+  const goTo = useCallback(
+    async (at: string | undefined) => {
+      if (!data || !at || busy) return;
+      setBusy(true);
+      setServerError(undefined);
+      try {
+        go(await api.interview(data.case.id, at));
+      } catch (e) {
+        await recover(e, data.case.id);
+      }
+    },
+    [api, data, busy, go, recover, setBusy, setServerError],
+  );
 
-  return { go, goBack };
+  /** Back is server-driven: ask for the previous question. */
+  const goBack = useCallback(() => goTo(data ? backTarget(data.step) : undefined), [data, goTo]);
+
+  return { go, goBack, goTo };
 }

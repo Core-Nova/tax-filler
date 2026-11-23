@@ -5,6 +5,7 @@ import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
 import bg.taxfiller.filing.model.EngineCaseInput
+import bg.taxfiller.filing.model.SavedOutcome
 import bg.taxfiller.web.ConflictException
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -51,6 +52,8 @@ data class TaxCase(
     val version: Int,
     val createdAt: Instant,
     val updatedAt: Instant,
+    /** Where the interview ended in a stop screen; null while questions are open. */
+    val outcome: SavedOutcome? = null,
 )
 
 /** The once-per-case usage events and the column that remembers each was handed out. */
@@ -232,6 +235,34 @@ class CaseRepository(
             .update()
     }
 
+    /**
+     * Saves where the interview ended (or clears it with null). The case version is not bumped: it is derived
+     * from the answers. Nothing is written when the stored value already is [outcome].
+     */
+    fun setOutcome(
+        caseId: UUID,
+        outcome: SavedOutcome?,
+    ) {
+        jdbc
+            .sql(
+                """
+                update tax_case set outcome_key = ?, outcome_reason = ?, outcome_question = ?, outcome_pack_version = ?
+                where id = ? and (outcome_key, outcome_reason, outcome_question, outcome_pack_version)
+                    is distinct from (?::text, ?::text, ?::text, ?::text)
+                """.trimIndent(),
+            ).params(
+                outcome?.key,
+                outcome?.reason,
+                outcome?.questionKey,
+                outcome?.packVersion,
+                caseId,
+                outcome?.key,
+                outcome?.reason,
+                outcome?.questionKey,
+                outcome?.packVersion,
+            ).update()
+    }
+
     fun deleteAnswers(
         caseId: UUID,
         keys: Collection<String>,
@@ -252,6 +283,10 @@ class CaseRepository(
         version = rs.getInt("version"),
         createdAt = rs.getTimestamp("created_at").toInstant(),
         updatedAt = rs.getTimestamp("updated_at").toInstant(),
+        outcome =
+            rs.getString("outcome_key")?.let {
+                SavedOutcome(it, rs.getString("outcome_reason"), rs.getString("outcome_question"), rs.getString("outcome_pack_version"))
+            },
     )
 }
 

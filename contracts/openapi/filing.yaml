@@ -611,6 +611,22 @@ components:
           enum: [in_progress, ready_for_review, prepared, awaiting_client_approval, approved, filing, filed, correcting, closed, abandoned]
           description: Today only in_progress, ready_for_review, prepared and abandoned are reachable; the rest belong to the filing phase (SKILL.md "Status machine").
         version: { type: integer, description: "Bumped by every change of the case data (answers, items, details); a status transition does not bump it. Send it in If-Match" }
+        outcome:
+          oneOf:
+            - { $ref: '#/components/schemas/SavedOutcome' }
+            - { type: 'null' }
+          description: |
+            The stop screen the case's interview ended in (J20), else null. Saved when an interview step ends in a
+            rule pack outcome, cleared when an answer change leaves a question open again; revisiting an earlier
+            question with `?at=` leaves it as it is. Keys only; the title and text come from `step.outcome`.
+    SavedOutcome:
+      type: object
+      required: [key, reason]
+      properties:
+        key: { type: string, description: The outcome's key in the rule pack }
+        reason: { type: string, enum: [noReturn, notCovered, handoff] }
+        questionKey: { type: [string, 'null'], description: The question that decided it (`step.outcomeQuestion`) }
+        packVersion: { type: [string, 'null'], description: The rule pack version that produced it }
     TransitionRequest:
       type: object
       required: [to]
@@ -631,7 +647,7 @@ components:
         case: { $ref: '#/components/schemas/Case' }
         step:
           type: object
-          description: tax-engine `InterviewStep`, unchanged (see tax-engine.yaml)
+          description: tax-engine `InterviewStep`, unchanged (see tax-engine.yaml); `outcome.reason` and `outcomeQuestion` come through
           additionalProperties: true
         currentValue:
           description: Stored answer to the question being asked, when the user revisits it; else null

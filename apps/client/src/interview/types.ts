@@ -46,6 +46,11 @@ export interface Outcome {
   key: string;
   /** False: no return is needed; true: a return is needed and the text says why. */
   needsReturn: boolean;
+  /**
+   * Why the interview stops: `noReturn`, `notCovered` or `handoff` (closed set, J20). Typed as a string
+   * because a newer server may send another one; the app then draws the generic stop screen.
+   */
+  reason?: string;
   title: LocalText;
   text: LocalText;
   /** The rule is marked [verify]: the app adds the "not legal advice" line. */
@@ -74,6 +79,8 @@ export interface Step {
   packVersion?: string;
   /** Set only when no question is left and a rule pack outcome holds. */
   outcome?: Outcome | null;
+  /** Only with `outcome`: the question that decided it; "Change my answer" opens it. */
+  outcomeQuestion?: string;
   /** Only with `view=block` while a question is shown. */
   page?: BlockPage;
 }

@@ -83,6 +83,16 @@ export interface Preparation {
   createdAt: string;
 }
 
+/** Something the answers led to that this return does not contain (a handoff stop screen). */
+export interface NotIncluded {
+  outcomeKey: string;
+  reason: 'handoff';
+  /** The outcome's title when the server could name it, else null: the screen has a generic line. */
+  title: LocalText | null;
+  /** The deciding question, so "Change my answer" opens it. */
+  edit: EditTarget | null;
+}
+
 export interface Review {
   case: CaseInfo;
   result: {
@@ -93,6 +103,8 @@ export interface Review {
   cards: ReviewCard[];
   warnings: ReviewWarning[];
   verify: string[];
+  /** Absent from an older BFF. */
+  notIncluded?: NotIncluded[];
   missingCount: number;
   canPrepare: boolean;
   preparation: Preparation | null;

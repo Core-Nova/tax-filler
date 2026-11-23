@@ -57,7 +57,7 @@ class EngineApiTest {
                 jsonPath("$.question.text.en") { exists() }
                 jsonPath("$.question.options[5].exclusive") { value(true) }
                 jsonPath("$.done") { value(false) }
-                jsonPath("$.packVersion") { value("2026.0.5") }
+                jsonPath("$.packVersion") { value("2026.0.6") }
             }
     }
 
@@ -74,6 +74,8 @@ class EngineApiTest {
                 jsonPath("$.question") { value(null) }
                 jsonPath("$.outcome.key") { value("abroad_pension") }
                 jsonPath("$.outcome.needsReturn") { value(true) }
+                jsonPath("$.outcome.reason") { value("handoff") }
+                jsonPath("$.outcomeQuestion") { value("S6") }
                 jsonPath("$.outcome.verify") { value(true) }
                 jsonPath("$.outcome.title.bg") { exists() }
                 jsonPath("$.outcome.text.en") { exists() }

@@ -18,6 +18,14 @@ export interface CaseSummary {
   version: number;
 }
 
+/** The stop screen a case's interview ended in, as filing-service saves it (keys only). */
+export interface SavedOutcome {
+  key: string;
+  reason: 'noReturn' | 'notCovered' | 'handoff';
+  questionKey: string | null;
+  packVersion: string | null;
+}
+
 export interface MissingEntry {
   kind: 'QUESTION' | 'DOCUMENT' | 'DETAIL';
   key: string;

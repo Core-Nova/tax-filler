@@ -624,11 +624,20 @@ components:
         guide: { $ref: '#/components/schemas/Text' }
     Outcome:
       type: object
-      required: [key, needsReturn, title, text]
+      required: [key, needsReturn, reason, title, text]
       properties:
         key: { type: string }
         when: { $ref: '#/components/schemas/Condition' }
         needsReturn: { type: boolean }
+        reason:
+          type: string
+          enum: [noReturn, notCovered, handoff]
+          description: |
+            Why the interview stops here; the client draws one stop screen per reason (UI 4, screens 9 to 12).
+            `noReturn`: the person need not file (then `needsReturn` is false). `notCovered`: the situation is
+            outside what the product supports. `handoff`: supported only with an accountant. The loader refuses
+            any other value, and a `noReturn` with `needsReturn: true` or another reason with `needsReturn: false`.
+            A client that meets a value it does not know shows the generic stop screen.
         title: { $ref: '#/components/schemas/Text' }
         text: { $ref: '#/components/schemas/Text' }
         verify:
@@ -729,6 +738,11 @@ components:
             - { $ref: '#/components/schemas/Outcome' }
             - { type: 'null' }
           description: End-of-interview screen. Null while a question is shown. Serialized as null, not omitted.
+        outcomeQuestion:
+          type: string
+          description: |
+            Only with `outcome`: key of the question that decided it, the last answered question (in pack order)
+            that the outcome's `when` reads. "Change my answer" goes back to it (`?at=<key>`). Omitted without an outcome.
     BlockPage:
       type: object
       description: Every applicable question of one block, in pack order

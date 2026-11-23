@@ -14,7 +14,7 @@ tests). No database. Rule packs are versioned artifacts bundled in the image.
 
 Given a case's answers and items, for a tax year:
 
-- `interview/next` — which questions are still needed, in what order. Questions and blocks may carry an optional bilingual `guide` line; the step has `blockStart`; `at` is honoured only for answered or current questions. The rule pack may list `outcomes` (QX09): end screens such as "you do not need to file". Evaluated only when no question is shown; a `needsReturn: true` outcome wins, then file order; `step.outcome` is null when none holds. Unknown keys in an outcome's `when` fail at load.
+- `interview/next` — which questions are still needed, in what order. Questions and blocks may carry an optional bilingual `guide` line; the step has `blockStart`; `at` is honoured only for answered or current questions. The rule pack may list `outcomes` (QX09): end screens such as "you do not need to file". Evaluated only when no question is shown; a `needsReturn: true` outcome wins, then file order; `step.outcome` is null when none holds. Unknown keys in an outcome's `when` fail at load. Every outcome has a `reason` (`noReturn`, `notCovered`, `handoff`; closed set checked at load, and it must fit `needsReturn`), and the step carries `outcomeQuestion`, the last answered question the outcome's `when` reads (J20).
 - `appendices` — which appendices the return must contain.
 - `compute` — every form row, tax due or refundable, reliefs allowed vs claimed.
 - `validate` — errors (cannot file) and warnings (probably wrong).
@@ -94,7 +94,7 @@ All calls are internal (bearer JWT, no ownership to check: every call carries wh
   `compute`; `form.yaml` is read and checked at start (`FormModel`).
 - `POST /v1/estimate` - anonymous quick estimate (H23): **the only call without a token** (listed in
   `taxfiller.security.public-paths` in `application.yml`; the BFF rate-limits it). Body `{ taxYear, employmentTaxable?,
-  employmentTaxWithheld?, freelanceGross?, rentGross?, rentTaxPaid?, children?, otherReliefs? }`, answer
+employmentTaxWithheld?, freelanceGross?, rentGross?, rentTaxPaid?, children?, otherReliefs? }`, answer
   `{ currency, result, low, high, verify }`; low and high are `result` minus and plus `estimate.band_percent` of the tax
   due. No case, nothing stored or logged, errors never echo an amount. See the "Quick estimate" section of the contract.
 

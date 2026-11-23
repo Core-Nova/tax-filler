@@ -41,6 +41,12 @@ data class InterviewStep(
     val blockStart: Boolean = false,
     /** The end-of-interview screen when no question is shown (the interview is complete) and a rule pack outcome holds; null otherwise. */
     val outcome: Outcome? = null,
+    /**
+     * Only with [outcome]: the key of the question that decided it, the last answered question the outcome's
+     * `when` reads. "Change my answer" on the stop screen goes back to it.
+     */
+    @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    val outcomeQuestion: String? = null,
     /** Only with `view=block` while a question is shown: all applicable questions of that question's block, in pack order. */
     @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     val page: BlockPage? = null,
@@ -97,6 +103,7 @@ class Interview(
                     BlockState(b.key, b.title, state, b.guide)
                 }
 
+        val outcome = if (next == null) outcomeFor(effective) else null
         return InterviewStep(
             question = next,
             done = firstUnanswered == null,
@@ -106,7 +113,8 @@ class Interview(
             obsolete = obsolete,
             packVersion = pack.version,
             packChecksum = packChecksum,
-            outcome = if (next == null) outcomeFor(effective) else null,
+            outcome = outcome,
+            outcomeQuestion = outcome?.let { decidingQuestion(it, effective) },
             page = if (next != null && view == VIEW_BLOCK) BlockPage(next.block, applicable.filter { it.block == next.block }) else null,
             blockStart = next != null && applicable.first { it.block == next.block }.key == next.key,
         )
@@ -142,6 +150,15 @@ class Interview(
     private fun outcomeFor(effective: Map<String, Any?>): Outcome? {
         val holding = pack.outcomes.filter { Conditions.holds(it.`when`, effective) }
         return holding.firstOrNull { it.needsReturn } ?: holding.firstOrNull()
+    }
+
+    /** The last question, in pack order, that the outcome's condition reads and that has a counting answer. */
+    private fun decidingQuestion(
+        outcome: Outcome,
+        effective: Map<String, Any?>,
+    ): String? {
+        val read = Conditions.referencedKeys(outcome.`when`).toSet()
+        return pack.questions.lastOrNull { it.key in read && it.key in effective }?.key
     }
 
     private fun isReachable(

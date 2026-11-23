@@ -29,6 +29,7 @@ interface RulePack {
   version: string;
   currency: string;
   questions: PackQuestion[];
+  outcomes: { key: string; reason: string; needsReturn: boolean }[];
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -217,5 +218,15 @@ describe('a pack that uses the IDENTIFIER type is accepted', () => {
 
   it('a wrong number comes back as an error code, never as a value', () => {
     expect(toAnswerValue(identifier, '1234567890')).toHaveProperty('error');
+  });
+});
+
+describe('outcomes', () => {
+  it('every outcome has a reason the client has a screen for, and it fits needsReturn', () => {
+    expect(pack.outcomes.length).toBeGreaterThan(0);
+    for (const o of pack.outcomes) {
+      expect(['noReturn', 'notCovered', 'handoff'], o.key).toContain(o.reason);
+      expect(o.reason === 'noReturn', o.key).toBe(!o.needsReturn);
+    }
   });
 });

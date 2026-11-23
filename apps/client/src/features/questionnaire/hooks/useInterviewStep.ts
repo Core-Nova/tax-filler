@@ -98,7 +98,7 @@ export function useInterviewStep(routeKey: string | undefined) {
     [reloadAfterConflict, fail],
   );
 
-  const { go, goBack } = useStepNavigation({
+  const { go, ...navigate } = useStepNavigation({
     api,
     data,
     busy,
@@ -131,7 +131,7 @@ export function useInterviewStep(routeKey: string | undefined) {
     serverError,
     reload: open,
     submit: answering.submit,
-    goBack,
+    ...navigate,
     saveState: answering.saveState,
     pendingValue: answering.pendingValue,
     retrySave: answering.retrySave,

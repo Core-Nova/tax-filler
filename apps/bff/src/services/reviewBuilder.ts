@@ -3,9 +3,17 @@ import type {
   Computation,
   Issue,
   MissingEntry,
+  Localized,
   Preparation,
+  SavedOutcome,
 } from '../models/finish.js';
-import type { ReviewCard, ReviewLine, ReviewResult, ReviewWarning } from '../models/review.js';
+import type {
+  NotIncluded,
+  ReviewCard,
+  ReviewLine,
+  ReviewResult,
+  ReviewWarning,
+} from '../models/review.js';
 import { type RefContext, targetOfRefs } from './editTargets.js';
 
 /** Statuses in which the return can still be prepared (again). */
@@ -25,6 +33,26 @@ export interface ReviewInput {
   missing: MissingEntry[];
   preparations: Preparation[];
   docTypeById: Map<string, string>;
+  /** The stop screen the interview ended in, when it did. */
+  outcome?: SavedOutcome | null;
+  /** Title of that outcome when the engine still returns it (best effort). */
+  outcomeTitle?: Localized | null;
+}
+
+/** A handoff outcome is "not included in this return"; the other reasons end the return before the review. */
+export function notIncludedOf(
+  outcome: SavedOutcome | null | undefined,
+  title: Localized | null | undefined,
+): NotIncluded[] {
+  if (outcome?.reason !== 'handoff') return [];
+  return [
+    {
+      outcomeKey: outcome.key,
+      reason: 'handoff',
+      title: title ?? null,
+      edit: outcome.questionKey ? { screen: 'interview', key: outcome.questionKey } : null,
+    },
+  ];
 }
 
 /**
@@ -117,6 +145,7 @@ export function buildReview(input: ReviewInput) {
     cards: cardsOf(input.computation, ctx),
     warnings: warningsOf(issues, ctx),
     verify: input.computation.verify ?? [],
+    notIncluded: notIncludedOf(input.outcome, input.outcomeTitle),
     missingCount: input.missing.length,
     canPrepare:
       input.missing.length === 0 &&

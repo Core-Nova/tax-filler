@@ -1,56 +1,56 @@
-import { View } from 'react-native';
-import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
-import { backTarget, localText } from '../../../interview/logic';
+import { backTarget } from '../../../interview/logic';
 import type { Outcome, Step } from '../../../interview/types';
-import { useColors, useI18n } from '../../../providers';
-import { space } from '../../../theme/tokens';
+import {
+  GenericStopScreen,
+  HandoffScreen,
+  NoReturnScreen,
+  NotCoveredScreen,
+  type StopScreenProps,
+} from './StopScreens';
+
+/** The key "Change my answer" opens: the question that decided the outcome, else the one before. */
+export function changeTarget(step: Pick<Step, 'previous' | 'outcomeQuestion'>): string | undefined {
+  return step.outcomeQuestion ? step.outcomeQuestion : backTarget(step);
+}
 
 /**
  * End of the interview with a message instead of more questions ("you do not need to file").
- * The title and text come from the server's outcome; the client only draws them and never
- * decides which outcome applies.
+ * The title and text come from the server's outcome; its `reason` picks one of four screens
+ * (noReturn, notCovered, handoff, and a generic one for anything else). The client only draws them and
+ * never decides which outcome applies. "Change my answer" opens the deciding question.
  */
 export function OutcomeScreen({
   step,
   outcome,
-  onGoBack,
+  onChangeAnswer,
   onHome,
+  onFindAccountant,
+  onNotifyMe,
 }: {
-  step: Pick<Step, 'previous'>;
+  step: Pick<Step, 'previous' | 'outcomeQuestion'>;
   outcome: Outcome;
-  onGoBack: () => void;
+  /** Called with the key to open (`/interview/<key>`, the server's `?at=`). */
+  onChangeAnswer: (key: string) => void;
   onHome: () => void;
+  onFindAccountant?: () => void;
+  onNotifyMe?: () => void;
 }) {
-  const colors = useColors();
-  const { t, lang } = useI18n();
-  return (
-    <Screen
-      footer={
-        <>
-          <PrimaryButton testID="outcome-home" label={t('interview.home')} onPress={onHome} />
-          {backTarget(step) !== undefined ? (
-            <LinkButton
-              testID="back"
-              label={`‹ ${t('common.back')}`}
-              accessibilityLabel={t('common.back')}
-              color={colors.textSecondary}
-              onPress={onGoBack}
-            />
-          ) : null}
-        </>
-      }
-    >
-      <View style={{ gap: space.lg }}>
-        <Text variant="question" accessibilityRole="header" testID="outcome-title">
-          {localText(outcome.title, lang)}
-        </Text>
-        <Text testID="outcome-text">{localText(outcome.text, lang)}</Text>
-        {outcome.verify ? (
-          <Text variant="body" color={colors.textSecondary} testID="outcome-verify">
-            {t('interview.outcomeNotAdvice')}
-          </Text>
-        ) : null}
-      </View>
-    </Screen>
-  );
+  const target = changeTarget(step);
+  const props: StopScreenProps = {
+    outcome,
+    onHome,
+    onChangeAnswer: target === undefined ? undefined : () => onChangeAnswer(target),
+    onFindAccountant,
+    onNotifyMe,
+  };
+  switch (outcome.reason) {
+    case 'noReturn':
+      return <NoReturnScreen {...props} />;
+    case 'notCovered':
+      return <NotCoveredScreen {...props} />;
+    case 'handoff':
+      return <HandoffScreen {...props} />;
+    default:
+      return <GenericStopScreen {...props} />;
+  }
 }

@@ -39,7 +39,7 @@ export function InterviewScreen({ routeKey }: { routeKey: string | undefined }) 
 function QuestionPerScreen({ routeKey }: { routeKey: string | undefined }) {
   const router = useRouter();
   const step = useInterviewStep(routeKey);
-  const { load, data, busy, serverError, reload, submit, goBack } = step;
+  const { load, data, busy, serverError, reload, submit, goBack, goTo } = step;
   const home = useCallback(() => router.replace('/'), [router]);
 
   if (load.status === 'loading') return <Loading />;
@@ -53,7 +53,7 @@ function QuestionPerScreen({ routeKey }: { routeKey: string | undefined }) {
       <OutcomeScreen
         step={data.step}
         outcome={data.step.outcome}
-        onGoBack={() => void goBack()}
+        onChangeAnswer={(key) => void goTo(key)}
         onHome={home}
       />
     );

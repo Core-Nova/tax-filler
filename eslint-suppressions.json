@@ -86,10 +86,5 @@
     "no-restricted-syntax": {
       "count": 2
     }
-  },
-  "scripts/smoke-cluster.mjs": {
-    "max-depth": {
-      "count": 1
-    }
   }
 }

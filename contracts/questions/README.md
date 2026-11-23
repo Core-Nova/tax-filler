@@ -132,19 +132,38 @@ it sees `done: true` and shows its normal end of the interview.
   "outcome": {
     "key": "no_return_pension_only",
     "needsReturn": false,                 // false: no return is needed; true: a return is needed, the text says why
+    "reason": "noReturn",                 // noReturn | notCovered | handoff: which stop screen the client draws
     "title": { "bg": "…", "en": "…" },
     "text":  { "bg": "…", "en": "…" },    // two or three short sentences; may name what would change the answer
     "verify": true                        // optional: the rule is marked [verify]; the app adds "this is not legal advice"
   },
+  "outcomeQuestion": "S7",                // the question that decided it: "Change my answer" goes there (?at=S7)
   …
 }
 ```
 
-Rule pack shape: `outcomes: [{ key, when, needsReturn, title, text, verify? }]`, `when` in the same
+Rule pack shape: `outcomes: [{ key, when, needsReturn, reason, title, text, verify? }]`, `when` in the same
 condition language as questions. tax-engine evaluates outcomes only when no applicable question is
 left unanswered; among the outcomes whose `when` holds, one with `needsReturn: true` wins, then the
 first in file order. `outcome` is `null` when none holds, and always `null` while a question is shown (also when `?at=` revisits one). The client shows the outcome screen (UI 4
 "Stop screens") with Back to `previous`, and Home; it never decides an outcome itself.
+
+**Reason (J20).** Every outcome has a `reason` from a closed set; tax-engine refuses a pack with another value (and a
+`noReturn` with `needsReturn: true`, or another reason with `needsReturn: false`). The client draws one screen per reason
+(UI 4, screens 9 to 12), always with "Change my answer":
+
+| `reason`     | Meaning                                                                      | Client screen                                                                                         |
+| ------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `noReturn`   | The person need not file (only income the employer or bank already settled)  | 9 "You don't need to file": the why, what to keep                                                     |
+| `notCovered` | The situation is outside what the product supports (not built yet)           | 10 "We can't prepare this one yet": what is not covered; "tell me when it is" when the app can send it |
+| `handoff`    | Supported only with an accountant                                            | 11 "This needs an accountant": the accountant-mode entry behind flag `accountant.network`, else contact text |
+| anything else | A reason a newer pack added                                                 | 12 generic: title and text from the server                                                            |
+
+`outcomeQuestion` is the last answered question, in pack order, that the outcome's `when` reads. "Change my answer"
+opens `/interview/<outcomeQuestion>` (the server's `?at=`), not just one step back; when it is absent the screen uses
+`previous`. filing-service saves `{key, reason, questionKey, packVersion}` on the case when a step ends in an outcome
+and clears it when an answer change leaves a question open (`Case.outcome` in filing.yaml; `?at=` revisits leave it).
+The review lists a saved `handoff` as "not included in this return" (`Review.notIncluded` in bff.yaml).
 
 ## Block pages (desktop) (QX05)
 

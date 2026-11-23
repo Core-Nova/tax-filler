@@ -5,8 +5,10 @@ import {
   type CaseSummary,
   type Computation,
   type MissingEntry,
+  type Localized,
   type Outcome,
   type Preparation,
+  type SavedOutcome,
   ok,
 } from '../models/finish.js';
 import { targetOfMissing } from './editTargets.js';
@@ -38,6 +40,26 @@ export function toPreparation(raw: unknown): Preparation | null {
     return null;
   }
   return { id: p.id, caseId: p.caseId, caseVersion: p.caseVersion, createdAt: p.createdAt };
+}
+
+const OUTCOME_REASONS = ['noReturn', 'notCovered', 'handoff'];
+
+/** The saved stop screen of a case body (`case.outcome`), or null when absent or not in the shape. */
+export function toSavedOutcome(raw: unknown): SavedOutcome | null {
+  const o = asObject(asObject(raw).outcome);
+  if (typeof o.key !== 'string' || typeof o.reason !== 'string') return null;
+  if (!OUTCOME_REASONS.includes(o.reason)) return null;
+  return {
+    key: o.key,
+    reason: o.reason as SavedOutcome['reason'],
+    questionKey: typeof o.questionKey === 'string' ? o.questionKey : null,
+    packVersion: typeof o.packVersion === 'string' ? o.packVersion : null,
+  };
+}
+
+function localizedOf(raw: unknown): Localized | null {
+  const t = asObject(raw);
+  return typeof t.bg === 'string' && typeof t.en === 'string' ? { bg: t.bg, en: t.en } : null;
 }
 
 export function toCase(raw: unknown): CaseSummary | null {
@@ -129,6 +151,7 @@ export class FinishService {
     const preparations = isSuccess(listRes)
       ? preparationList(asObject(listRes.body).preparations)
       : [];
+    const outcome = toSavedOutcome(caseRes.body);
     return ok(
       buildReview({
         case: theCase,
@@ -136,8 +159,19 @@ export class FinishService {
         missing: missingEntries(missBody.missing),
         preparations,
         docTypeById: docTypes,
+        outcome,
+        outcomeTitle:
+          outcome?.reason === 'handoff' ? await this.outcomeTitle(p, caseId, outcome) : null,
       }),
     );
+  }
+
+  /** The title of a handoff outcome from the live interview step; a failure only means a generic line. */
+  private async outcomeTitle(p: Principal, caseId: string, saved: SavedOutcome) {
+    const res = await attempt(() => this.filing.interview(p.token, caseId));
+    if (!isSuccess(res)) return null;
+    const outcome = asObject(asObject(asObject(res.body).step).outcome);
+    return outcome.key === saved.key ? localizedOf(outcome.title) : null;
   }
 
   /** The prepared PDF, after checking that the preparation belongs to this case. */

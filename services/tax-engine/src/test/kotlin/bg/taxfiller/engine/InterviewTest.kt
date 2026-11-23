@@ -505,7 +505,7 @@ class InterviewTest {
             .options
             .first { it.value == "none" }
             .exclusive shouldBe true
-        pack.version shouldBe "2026.0.5"
+        pack.version shouldBe "2026.0.6"
     }
 
     @Test
@@ -631,6 +631,71 @@ class InterviewTest {
     fun `an outcome with an unknown operator fails at load`() {
         val bad = pack.outcomes.first().copy(`when` = json.readTree("""{"bogus":["S1","x"]}"""))
         shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad)) }
+    }
+
+    @Test
+    fun `every outcome has a reason from the closed set that fits needsReturn`() {
+        pack.outcomes.forEach { o ->
+            (o.reason in OUTCOME_REASONS) shouldBe true
+            (o.reason == "noReturn") shouldBe !o.needsReturn
+        }
+        pack.outcomes.map { it.reason }.toSet() shouldBe OUTCOME_REASONS
+    }
+
+    @Test
+    fun `an outcome with an unknown reason fails at load`() {
+        val bad = pack.outcomes.first().copy(reason = "somethingElse")
+        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad)) }
+    }
+
+    @Test
+    fun `an outcome whose reason contradicts needsReturn fails at load`() {
+        val bad = pack.outcomes.first { it.reason == "noReturn" }.copy(needsReturn = true)
+        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad)) }
+        val bad2 = pack.outcomes.first { it.reason == "handoff" }.copy(needsReturn = false)
+        shouldThrow<IllegalArgumentException> { pack.copy(outcomes = listOf(bad2)) }
+    }
+
+    @Test
+    fun `a rule pack file with an outcome without a reason is refused`() {
+        val yaml =
+            """
+            taxYear: 2026
+            version: '9.9.9'
+            currency: EUR
+            blocks: [{ key: b, title: { bg: 'б', en: 'b' } }]
+            questions:
+              - { key: Q1, block: b, type: TEXT, text: { bg: 'в', en: 'q' } }
+            outcomes:
+              - { key: x, when: { answered: Q1 }, needsReturn: false, title: { bg: 'а', en: 'a' }, text: { bg: 'а', en: 'a' } }
+            """.trimIndent()
+        shouldThrow<Exception> { RulePack.parse(yaml.byteInputStream()) }
+        val fixed = yaml.replace("needsReturn: false", "needsReturn: false, reason: noReturn")
+        RulePack
+            .parse(fixed.byteInputStream())
+            .outcomes
+            .single()
+            .reason shouldBe "noReturn"
+    }
+
+    @Test
+    fun `golden stop path per reason`() {
+        // noReturn: only a scholarship
+        nonePath(listOf("student")).outcome!!.reason shouldBe "noReturn"
+        // notCovered: a large loan
+        nonePath(listOf("student"), s7 = listOf("large_loan")).outcome!!.reason shouldBe "notCovered"
+        // handoff: a pension from abroad
+        nonePath(listOf("pension"), "yes").outcome!!.reason shouldBe "handoff"
+    }
+
+    @Test
+    fun `the step names the question that decided the outcome`() {
+        nonePath(listOf("pension"), "yes").outcomeQuestion shouldBe "S6"
+        nonePath(listOf("student"), s7 = listOf("large_loan")).outcomeQuestion shouldBe "S7"
+        nonePath(listOf("student")).outcomeQuestion shouldBe "S7"
+        // not set without an outcome
+        nonePath(listOf("other")).outcomeQuestion shouldBe null
+        interview.next(emptyMap()).outcomeQuestion shouldBe null
     }
 
     @Test

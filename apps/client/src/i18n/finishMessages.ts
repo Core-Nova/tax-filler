@@ -36,6 +36,8 @@ export const finishMessages = {
     'review.ack': 'Видях това',
     'review.prepare': 'Подготви декларацията',
     'review.change': 'Промени',
+    'review.notIncluded': 'Не е включено в тази декларация',
+    'review.notIncludedLine': 'Тази част иска счетоводител и не влиза в декларацията тук.',
     'review.warnings': 'За внимание',
     'review.blocking': 'Това трябва да се оправи, преди да подготвим декларацията.',
     'review.notAdvice': 'Това не е правен съвет. Някои стойности още се проверяват.',
@@ -98,6 +100,9 @@ export const finishMessages = {
     'review.ack': 'I have seen this',
     'review.prepare': 'Prepare my return',
     'review.change': 'Change',
+    'review.notIncluded': 'Not included in this return',
+    'review.notIncludedLine':
+      'This part needs an accountant and is not in the return prepared here.',
     'review.warnings': 'Please look at',
     'review.blocking': 'This must be fixed before we can prepare your return.',
     'review.notAdvice': 'This is not legal advice. Some values are still being checked.',

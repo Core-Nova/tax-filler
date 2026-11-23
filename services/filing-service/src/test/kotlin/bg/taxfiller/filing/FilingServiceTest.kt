@@ -62,6 +62,9 @@ class FakeEngine : EngineClient {
     /** The pack version this stand-in reports; a test moves it to simulate a new pack going live. */
     @Volatile var packVersion = "test"
 
+    /** The reason of the stand-in's outcome. */
+    @Volatile var outcomeReason = "handoff"
+
     override fun next(
         taxYear: Int,
         answers: Map<String, Any?>,
@@ -96,11 +99,13 @@ class FakeEngine : EngineClient {
                 "progress" to mapOf("answered" to applicable.count { answers[it] != null }, "total" to applicable.size),
                 "obsolete" to obsolete,
                 "packVersion" to packVersion,
+                "outcomeQuestion" to if (first == null) "Q3" else null,
                 "outcome" to
                     if (first == null) {
                         mapOf(
                             "key" to "o1",
                             "needsReturn" to false,
+                            "reason" to outcomeReason,
                             "title" to mapOf("bg" to "т", "en" to "t"),
                             "text" to mapOf("bg" to "т", "en" to "t"),
                             "verify" to true,
@@ -168,6 +173,7 @@ class FakeEngine : EngineClient {
         down = false
         taxResult = "-100.00"
         packVersion = "test"
+        outcomeReason = "handoff"
         computeCalls.set(0)
         missingCalls.set(0)
         lastInput = null
@@ -459,6 +465,70 @@ class FilingServiceTest {
             jsonPath("$.answers.Q1") { value("a") }
             jsonPath("$.answers.Q3") { value("y") }
         }
+    }
+
+    @Test
+    fun `an interview that ends in an outcome saves it on the case and returns it`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        engine.outcomeReason = "notCovered"
+        answer(auth, id, "Q1", "\"b\"")
+        mvc.get("/cases/$id") { header("Authorization", auth) }.andExpect { jsonPath("$.outcome") { value(null) } }
+        answer(auth, id, "Q3", "\"y\"").andExpect {
+            jsonPath("$.case.outcome.key") { value("o1") }
+            jsonPath("$.case.outcome.reason") { value("notCovered") }
+            jsonPath("$.case.outcome.questionKey") { value("Q3") }
+            jsonPath("$.case.outcome.packVersion") { value("test") }
+            jsonPath("$.step.outcome.reason") { value("notCovered") }
+            jsonPath("$.step.outcomeQuestion") { value("Q3") }
+        }
+        mvc.get("/cases/$id") { header("Authorization", auth) }.andExpect {
+            jsonPath("$.outcome.key") { value("o1") }
+            jsonPath("$.outcome.reason") { value("notCovered") }
+        }
+        jdbc
+            .sql("select outcome_reason from tax_case where id = ?")
+            .param(UUID.fromString(id))
+            .query(String::class.java)
+            .single() shouldBe "notCovered"
+        // revisiting an earlier question keeps the saved outcome: the answers did not change
+        mvc.get("/cases/$id/interview?at=Q1") { header("Authorization", auth) }.andExpect {
+            jsonPath("$.step.question.key") { value("Q1") }
+            jsonPath("$.case.outcome.key") { value("o1") }
+        }
+        engine.outcomeReason = "handoff"
+    }
+
+    @Test
+    fun `an answer change that removes the outcome clears it`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        answer(auth, id, "Q1", "\"b\"")
+        answer(auth, id, "Q3", "\"y\"").andExpect { jsonPath("$.case.outcome.reason") { value("handoff") } }
+        // Q1 = a brings Q2 back, unanswered: the interview is open again
+        answer(auth, id, "Q1", "\"a\"").andExpect {
+            jsonPath("$.step.question.key") { value("Q2") }
+            jsonPath("$.case.outcome") { value(null) }
+        }
+        mvc.get("/cases/$id") { header("Authorization", auth) }.andExpect { jsonPath("$.outcome") { value(null) } }
+        jdbc
+            .sql(
+                "select outcome_key is null and outcome_reason is null and outcome_question is null and outcome_pack_version is null from tax_case where id = ?",
+            ).param(UUID.fromString(id))
+            .query(Boolean::class.java)
+            .single() shouldBe true
+    }
+
+    @Test
+    fun `the database refuses an outcome with an unknown reason`() {
+        val auth = bearer(user())
+        val id = createCase(auth)["id"].asText()
+        runCatching {
+            jdbc
+                .sql("update tax_case set outcome_key = 'x', outcome_reason = 'bogus' where id = ?")
+                .param(UUID.fromString(id))
+                .update()
+        }.isFailure shouldBe true
     }
 
     @Test

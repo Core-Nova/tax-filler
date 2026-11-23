@@ -23,7 +23,7 @@ description: Contract and rules for the tax-case service — cases per taxpayer 
 - Store interview answers and typed income/relief items with provenance.
 - Hold taxpayer tax identity (names, ЕГН/ЛНЧ, address, IBAN), field-encrypted.
 - Drive the interview by asking tax-engine "what next?" and persisting answers.
-- Accept extracted document fields from document-service as *proposals*; they
+- Accept extracted document fields from document-service as _proposals_; they
   become case data only when the user (or accountant) confirms them.
 - Case status machine, including client approval of accountant-prepared returns.
 - Store each computed result as an immutable snapshot with the rule-pack version.
@@ -148,6 +148,7 @@ idempotency store (the erasure itself is idempotent).
 - Answers are keyed by stable question keys defined in the rule pack; never by
   screen position.
 - Opening a past year's case uses that year's rule pack and currency, always.
+- Stop screen (J20, migration V9): when an interview step ends in a rule pack outcome, `CaseController.step` saves `{key, reason, questionKey, packVersion}` on `tax_case` (`outcome_*` columns, keys only, no version bump) and returns it as `Case.outcome` in every case response; it is cleared when an answer change leaves a question unanswered, and a `?at=` revisit leaves it as it is.
 - Pack versions (QX04): on every interview step the case's stored `rule_pack_version` is replaced by the `packVersion` the engine returns (no case-version bump). Answers are never dropped for a version change; only the engine's `obsolete` list deletes answers, and answers to keys the pack no longer declares stay stored and are ignored.
 - Deleting a user erases identity and answers but keeps a minimal filing record
   where the law requires retention (see `skills/design/design-considerations`).

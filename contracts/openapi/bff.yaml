@@ -1552,6 +1552,19 @@ components:
         currency: { type: string, enum: [BGN, EUR] }
         status: { type: string, enum: [in_progress, ready_for_review, prepared, abandoned] }
         version: { type: integer }
+        outcome:
+          oneOf:
+            - { $ref: '#/components/schemas/SavedOutcome' }
+            - { type: 'null' }
+          description: Interview and case reads only (filing-service `Case.outcome`, passed through); the stop screen the interview ended in, else null
+    SavedOutcome:
+      type: object
+      required: [key, reason]
+      properties:
+        key: { type: string }
+        reason: { type: string, enum: [noReturn, notCovered, handoff] }
+        questionKey: { type: [string, 'null'], description: The question that decided it; "Change my answer" goes there }
+        packVersion: { type: [string, 'null'] }
     Localized:
       type: object
       required: [bg, en]
@@ -1660,7 +1673,7 @@ components:
         createdAt: { type: string, format: date-time }
     Review:
       type: object
-      required: [case, result, cards, warnings, verify, missingCount, canPrepare, preparation, previousPreparations]
+      required: [case, result, cards, warnings, verify, notIncluded, missingCount, canPrepare, preparation, previousPreparations]
       properties:
         case: { $ref: '#/components/schemas/Case' }
         result:
@@ -1704,6 +1717,27 @@ components:
         verify:
           type: array
           items: { type: string }
+        notIncluded:
+          type: array
+          description: |
+            What the person's answers led to that this return does not contain: the interview ended in a `handoff`
+            stop screen. The review lists it as "not included in this return". Empty when the interview did not end in one.
+          items:
+            type: object
+            required: [outcomeKey, reason, title, edit]
+            properties:
+              outcomeKey: { type: string }
+              reason: { type: string, enum: [handoff] }
+              title:
+                description: The outcome's title when the engine still returns the same outcome (best effort), else null
+                oneOf:
+                  - { $ref: '#/components/schemas/Localized' }
+                  - { type: 'null' }
+              edit:
+                description: The deciding question, so "Change my answer" opens it; null when none was saved
+                oneOf:
+                  - { $ref: '#/components/schemas/EditTarget' }
+                  - { type: 'null' }
         missingCount: { type: integer, minimum: 0 }
         canPrepare: { type: boolean }
         preparation:
@@ -1726,7 +1760,10 @@ components:
         case: { $ref: '#/components/schemas/Case' }
         step:
           type: object
-          description: tax-engine `InterviewStep` unchanged; schema in tax-engine.yaml, rules in contracts/questions/README.md
+          description: |
+            tax-engine `InterviewStep` unchanged; schema in tax-engine.yaml, rules in contracts/questions/README.md.
+            At the end of an interview `step.outcome` carries `reason` (`noReturn`, `notCovered`, `handoff`) and
+            `step.outcomeQuestion` names the question that decided it; the BFF passes both through untouched.
           additionalProperties: true
         currentValue: { description: "Stored answer of the question being revisited, else null" }
         answers:

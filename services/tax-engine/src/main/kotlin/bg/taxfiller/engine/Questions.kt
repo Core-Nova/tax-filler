@@ -80,11 +80,20 @@ data class Outcome(
     val `when`: JsonNode,
     /** True: a return is needed and the text says why; false: no return is needed. */
     val needsReturn: Boolean,
+    /** Why the interview stops here; one of [OUTCOME_REASONS]. The client draws a screen per reason. */
+    val reason: String,
     val title: Text,
     val text: Text,
     /** The rule is marked [verify]: the app adds "this is not legal advice". */
     val verify: Boolean? = null,
 )
+
+/**
+ * The closed set of outcome reasons (contracts/questions/README.md "Outcome"):
+ * `noReturn` the person need not file; `notCovered` the situation is outside what the product supports;
+ * `handoff` supported only with an accountant.
+ */
+val OUTCOME_REASONS = setOf("noReturn", "notCovered", "handoff")
 
 // yesNo and yesNoUnsure are YAML anchors for shared option lists, not data
 @com.fasterxml.jackson.annotation.JsonIgnoreProperties("yesNo", "yesNoUnsure")
@@ -124,6 +133,10 @@ data class RulePack(
         }
         require(outcomes.map { it.key }.toSet().size == outcomes.size) { "duplicate outcome keys in rule pack $taxYear" }
         outcomes.forEach { o ->
+            require(o.reason in OUTCOME_REASONS) { "outcome ${o.key} has unknown reason ${o.reason}" }
+            // "noReturn" says nothing is to be filed, every other reason says a return is needed
+            val consistent = (o.reason == "noReturn") != o.needsReturn
+            require(consistent) { "outcome ${o.key}: reason ${o.reason} does not fit needsReturn=${o.needsReturn}" }
             Conditions.referencedKeys(o.`when`).forEach { ref ->
                 require(ref in byKey) { "outcome ${o.key} depends on unknown question $ref" }
             }

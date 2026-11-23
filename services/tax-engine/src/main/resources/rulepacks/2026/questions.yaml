@@ -1,7 +1,7 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: '2026.0.5'
+version: '2026.0.6'
 currency: EUR
 
 blocks:
@@ -790,6 +790,7 @@ outcomes:
   - key: loans_not_covered
     when: { includes: [S7, large_loan] }
     needsReturn: true
+    reason: notCovered
     title: { bg: 'Заемите още не се поддържат', en: 'Loans are not covered yet' }
     text:
       {
@@ -799,6 +800,7 @@ outcomes:
   - key: abroad_pension
     when: { all: [{ includes: [S1, none] }, { includes: [S5, pension] }, { eq: [S6, 'yes'] }] }
     needsReturn: true
+    reason: handoff
     verify: true
     title: { bg: 'Пенсия от чужбина', en: 'Pension from abroad' }
     text:
@@ -809,6 +811,7 @@ outcomes:
   - key: no_return_pension
     when: { all: [{ includes: [S1, none] }, { includes: [S5, pension] }, { not: { eq: [S6, 'yes'] } }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
     needsReturn: false
+    reason: noReturn
     title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
     text:
       {
@@ -818,6 +821,7 @@ outcomes:
   - key: no_return_student
     when: { all: [{ includes: [S1, none] }, { includes: [S5, student] }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
     needsReturn: false
+    reason: noReturn
     title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
     text:
       {
@@ -827,6 +831,7 @@ outcomes:
   - key: no_return_maternity
     when: { all: [{ includes: [S1, none] }, { includes: [S5, parental_leave] }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
     needsReturn: false
+    reason: noReturn
     title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
     text:
       {
@@ -836,6 +841,7 @@ outcomes:
   - key: no_return_unemployed
     when: { all: [{ includes: [S1, none] }, { includes: [S5, unemployed] }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
     needsReturn: false
+    reason: noReturn
     verify: true
     title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
     text:
@@ -846,6 +852,7 @@ outcomes:
   - key: no_return_dividends
     when: { all: [{ includes: [S1, none] }, { includes: [S5, dividends_interest] }, { not: { eq: [S6, 'yes'] } }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
     needsReturn: false
+    reason: noReturn
     title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
     text:
       {

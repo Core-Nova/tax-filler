@@ -66,7 +66,7 @@ POST /api/v1/cases/{id}/documents/{docId}/manual          → fields typed by ha
 GET  /api/v1/cases/{id}/details              → filing details relayed; ?reveal=egn (owner only), no-store
 PUT  /api/v1/cases/{id}/details              → save (If-Match); 400 relays errors[{field, code}], never values
 GET  /api/v1/cases/{id}/missing              → what is still needed, each with a target {screen, key}
-GET  /api/v1/cases/{id}/review               → result, cards, warnings (ack), verify, canPrepare, preparation
+GET  /api/v1/cases/{id}/review               → result, cards, warnings (ack), verify, notIncluded (saved handoff outcome, J20), canPrepare, preparation
 POST /api/v1/cases/{id}/prepare              → {acknowledged[]} + If-Match: transitions and submission, in order
 GET  /api/v1/cases/{id}/preparations/{preparationId}/form.pdf   → streamed PDF; ?inline=1
 ```

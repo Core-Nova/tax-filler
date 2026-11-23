@@ -337,3 +337,34 @@ describe('review view on desktop (M11)', () => {
     }
   });
 });
+
+describe('review: not included in this return', () => {
+  const item = {
+    outcomeKey: 'abroad_pension',
+    reason: 'handoff',
+    title: { bg: 'Пенсия от чужбина', en: 'Pension from abroad' },
+    edit: { screen: 'interview', key: 'S6' },
+  } as const;
+
+  it('lists a handoff as not included, with Change my answer for its deciding question', () => {
+    const out = html(<ReviewView {...reviewProps(reviewOf({ notIncluded: [item] }))} />);
+    expect(out).toContain('Не е включено в тази декларация');
+    expect(out).toContain('data-testid="not-included-abroad_pension"');
+    expect(out).toContain('Пенсия от чужбина');
+    expect(out).toContain('data-testid="edit-not-included-abroad_pension"');
+  });
+
+  it('shows a generic line without a title and no change link without a target', () => {
+    const bare = { ...item, title: null, edit: null };
+    const out = html(<ReviewView {...reviewProps(reviewOf({ notIncluded: [bare] }))} />);
+    expect(out).toContain('Тази част иска счетоводител');
+    expect(out).not.toContain('edit-not-included');
+  });
+
+  it('shows nothing when the list is empty or an older BFF sends none', () => {
+    expect(html(<ReviewView {...reviewProps(reviewOf({ notIncluded: [] }))} />)).not.toContain(
+      'Не е включено',
+    );
+    expect(html(<ReviewView {...reviewProps(reviewOf())} />)).not.toContain('Не е включено');
+  });
+});

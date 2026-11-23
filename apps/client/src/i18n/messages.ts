@@ -61,6 +61,23 @@ export const messages = {
     'interview.updateBody': 'Въпросите са в по-нова версия, която това приложение още не познава.',
     'interview.outcomeNotAdvice':
       'Това не е правна консултация. Провери с НАП или със счетоводител.',
+    'interview.outcomeChange': 'Промени отговора си',
+    'interview.outcomeChangeHint': 'Връща те към въпроса, който доведе дотук.',
+    'interview.stop.noReturnKeepTitle': 'Какво да запазиш',
+    'interview.stop.noReturnKeep':
+      'Запази документите, които показват доходите ти за годината: фишове, извлечения и бележки от банката или фирмата. Ако нещо се промени, върни се и го добави.',
+    'interview.stop.notCoveredTitle': 'Това още не можем да подготвим',
+    'interview.stop.notCoveredBody':
+      'Отговорите ти са запазени. Когато поддържаме тази ситуация, ще можеш да продължиш от същото място.',
+    'interview.stop.notifyMe': 'Кажи ми, когато стане',
+    'interview.stop.handoffTitle': 'Това иска счетоводител',
+    'interview.stop.handoffBody':
+      'Тази част от декларацията не влиза в подготовката тук. Нужен е счетоводител, който да я довърши с теб.',
+    'interview.stop.handoffFind': 'Намери счетоводител',
+    'interview.stop.handoffContact':
+      'Свържи се със счетоводител по твой избор или с поддръжката. Останалата част от декларацията можеш да довършиш тук.',
+    'interview.stop.genericTitle': 'Спираме дотук',
+    'interview.stop.genericBody': 'Не можем да продължим с тези отговори. Можеш да ги промениш.',
     'interview.selected': 'избрано',
     'interview.next': 'Напред',
     'interview.nextWhy': 'Бутонът е неактивен: отговори на всички въпроси на страницата.',
@@ -225,6 +242,23 @@ export const messages = {
     'interview.updateBody': 'The questions are in a newer version that this app does not know yet.',
     'interview.outcomeNotAdvice':
       'This is not legal advice. Check with the tax authority (NRA) or an accountant.',
+    'interview.outcomeChange': 'Change my answer',
+    'interview.outcomeChangeHint': 'Takes you back to the question that led here.',
+    'interview.stop.noReturnKeepTitle': 'What to keep',
+    'interview.stop.noReturnKeep':
+      'Keep the documents that show your income for the year: payslips, statements and slips from the bank or the company. If something changes, come back and add it.',
+    'interview.stop.notCoveredTitle': "We can't prepare this one yet",
+    'interview.stop.notCoveredBody':
+      'Your answers are saved. When we support this situation, you will be able to continue from the same place.',
+    'interview.stop.notifyMe': 'Tell me when it is ready',
+    'interview.stop.handoffTitle': 'This needs an accountant',
+    'interview.stop.handoffBody':
+      'This part of the return is not prepared here. An accountant needs to finish it with you.',
+    'interview.stop.handoffFind': 'Find an accountant',
+    'interview.stop.handoffContact':
+      'Contact an accountant of your choice or support. You can finish the rest of the return here.',
+    'interview.stop.genericTitle': 'We stop here',
+    'interview.stop.genericBody': 'We cannot continue with these answers. You can change them.',
     'interview.selected': 'selected',
     'interview.next': 'Next',
     'interview.nextWhy': 'The button is disabled: answer every question on this page.',

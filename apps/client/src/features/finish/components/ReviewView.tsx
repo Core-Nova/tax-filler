@@ -7,7 +7,14 @@ import { useColors, useI18n } from '../../../providers';
 import { breakpoints, radius, space } from '../../../theme/tokens';
 import { formatMoney } from '../model/money';
 import { canSubmit } from '../model/review';
-import type { EditTarget, Review, ReviewCard, ReviewLine, ReviewWarning } from '../model/types';
+import type {
+  EditTarget,
+  NotIncluded,
+  Review,
+  ReviewCard,
+  ReviewLine,
+  ReviewWarning,
+} from '../model/types';
 import { AckCheckbox } from './AckCheckbox';
 
 export interface ReviewViewProps {
@@ -205,12 +212,71 @@ function Notices({ props }: { props: ReviewViewProps }) {
   );
 }
 
+/** A part of the situation that needs an accountant and is left out of this return. */
+function NotIncludedView({
+  item,
+  onEdit,
+}: {
+  item: NotIncluded;
+  onEdit: (target: EditTarget) => void;
+}) {
+  const colors = useColors();
+  const { t, lang } = useI18n();
+  const title = item.title ? localText(item.title, lang) : t('review.notIncludedLine');
+  const edit = item.edit;
+  return (
+    <View
+      testID={`not-included-${item.outcomeKey}`}
+      style={{
+        backgroundColor: colors.surface,
+        borderRadius: radius.card,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        padding: space.lg,
+        gap: space.xs,
+      }}
+    >
+      <Text accessibilityRole="header" aria-level={2}>
+        {title}
+      </Text>
+      {item.title ? <Text variant="caption">{t('review.notIncludedLine')}</Text> : null}
+      {edit ? (
+        <LinkButton
+          testID={`edit-not-included-${item.outcomeKey}`}
+          align="flex-start"
+          label={t('interview.outcomeChange')}
+          accessibilityLabel={`${t('interview.outcomeChange')}: ${title}`}
+          onPress={() => onEdit(edit)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function NotIncludedList({ props }: { props: ReviewViewProps }) {
+  const colors = useColors();
+  const { t } = useI18n();
+  const items = props.review.notIncluded ?? [];
+  if (items.length === 0) return null;
+  return (
+    <>
+      <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
+        {t('review.notIncluded')}
+      </Text>
+      {items.map((item) => (
+        <NotIncludedView key={item.outcomeKey} item={item} onEdit={props.onEdit} />
+      ))}
+    </>
+  );
+}
+
 function WarningList({ props }: { props: ReviewViewProps }) {
   const colors = useColors();
   const { t } = useI18n();
   const { review, ticked } = props;
   return (
     <>
+      <NotIncludedList props={props} />
       {review.warnings.length > 0 ? (
         <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
           {t('review.warnings')}

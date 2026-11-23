@@ -334,7 +334,7 @@ class DocumentController(
 
     private fun HttpServletRequest.bearer(): String = getHeader("Authorization").substring(7).trim()
 
-    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version)
+    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version, outcome)
 
     private companion object {
         const val SOURCE_TYPED = "typed"

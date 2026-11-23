@@ -587,6 +587,29 @@ describe('BFF session and sign-in', () => {
       ]);
     });
 
+    it('passes the outcome reason, the deciding question and the saved outcome through unchanged', async () => {
+      const body = {
+        case: {
+          id: CASE,
+          outcome: { key: 'abroad_pension', reason: 'handoff', questionKey: 'S6' },
+        },
+        step: {
+          question: null,
+          done: true,
+          outcome: { key: 'abroad_pension', reason: 'handoff', needsReturn: true },
+          outcomeQuestion: 'S6',
+        },
+        answers: {},
+      };
+      filing.next = { status: 200, body };
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/cases/${CASE}/interview`,
+        headers: { authorization: 'Bearer access-mobile' },
+      });
+      expect(res.json()).toEqual(body);
+    });
+
     it('forwards view=block on the interview and on an answer, and drops other values', async () => {
       const headers = { authorization: 'Bearer access-mobile' };
       await app.inject({

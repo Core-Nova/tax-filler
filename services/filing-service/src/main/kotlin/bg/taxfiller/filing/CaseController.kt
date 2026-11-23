@@ -2,6 +2,7 @@ package bg.taxfiller.filing
 
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.model.SavedOutcome
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.web.ConflictException
@@ -34,6 +35,8 @@ data class CaseResponse(
     val currency: String,
     val status: String,
     val version: Int,
+    /** Where the interview ended in a stop screen (reason, deciding question, pack version); null while questions are open. */
+    val outcome: SavedOutcome? = null,
 )
 
 data class AnswerRequest(
@@ -150,9 +153,40 @@ class CaseController(
             cases.setRulePackVersion(case.id, packVersion)
             case = case.copy(rulePackVersion = packVersion)
         }
+        case = withSavedOutcome(case, step)
         withPageValues(step, answers)
         val currentKey = step["question"]?.takeIf { !it.isNull }?.get("key")?.asText()
         return InterviewResponse(case.toResponse(), step, currentKey?.let { answers[it] }, answers)
+    }
+
+    /**
+     * Keeps the case's saved outcome in line with the step. The engine evaluates outcomes only when no question is
+     * shown: then the step's outcome (or none) is the truth. While a question is shown the interview is over only
+     * when it was reached by `at` after the last answer (done), and the saved outcome stays; if a question is
+     * still unanswered the outcome is gone and is cleared.
+     */
+    private fun withSavedOutcome(
+        case: TaxCase,
+        step: JsonNode,
+    ): TaxCase {
+        val shown = step["question"]?.takeIf { !it.isNull }
+        val done = step["done"]?.asBoolean() ?: false
+        if (shown != null && done) return case
+        val saved = if (shown == null) savedOutcomeOf(step) else null
+        if (saved == case.outcome) return case
+        cases.setOutcome(case.id, saved)
+        return case.copy(outcome = saved)
+    }
+
+    private fun savedOutcomeOf(step: JsonNode): SavedOutcome? {
+        val outcome = step["outcome"]?.takeIf { !it.isNull } ?: return null
+        val text = { n: JsonNode?, field: String -> n?.get(field)?.takeIf { !it.isNull }?.asText() }
+        return SavedOutcome(
+            key = outcome["key"].asText(),
+            reason = text(outcome, "reason") ?: return null,
+            questionKey = text(step, "outcomeQuestion"),
+            packVersion = text(step, "packVersion"),
+        )
     }
 
     /** With `view=block` the engine sends the page's questions; the stored answer of each goes next to them as `values`. */
@@ -184,7 +218,7 @@ class CaseController(
 
     private fun HttpServletRequest.bearer(): String = getHeader("Authorization").substring(7).trim()
 
-    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version)
+    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version, outcome)
 
     companion object {
         private const val VIEW_BLOCK = "block"

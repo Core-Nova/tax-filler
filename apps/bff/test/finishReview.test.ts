@@ -279,3 +279,62 @@ describe('review versions and failures', () => {
     expect(log.some((c) => c.op === 'transition')).toBe(false);
   });
 });
+
+const saved = (reason: string) => ({
+  key: 'abroad_pension',
+  reason,
+  questionKey: 'S6',
+  packVersion: '2026.0.6',
+});
+
+describe('review: what a handoff left out', () => {
+  it('lists a saved handoff as not included, with its title and the deciding question', async () => {
+    filing.by.getCase = { status: 200, body: caseBody({ outcome: saved('handoff') }) };
+    filing.by.interview = {
+      status: 200,
+      body: {
+        step: {
+          outcome: {
+            key: 'abroad_pension',
+            title: label('Пенсия от чужбина', 'Pension from abroad'),
+          },
+        },
+      },
+    };
+    const r = await review();
+    expect(r.notIncluded).toEqual([
+      {
+        outcomeKey: 'abroad_pension',
+        reason: 'handoff',
+        title: { bg: 'Пенсия от чужбина', en: 'Pension from abroad' },
+        edit: { screen: 'interview', key: 'S6' },
+      },
+    ]);
+  });
+
+  it('still lists it, without a title, when the interview read fails or names another outcome', async () => {
+    filing.by.getCase = { status: 200, body: caseBody({ outcome: saved('handoff') }) };
+    filing.by.interview = 'throw';
+    expect((await review()).notIncluded[0]).toMatchObject({
+      outcomeKey: 'abroad_pension',
+      title: null,
+    });
+    filing.by.interview = {
+      status: 200,
+      body: { step: { outcome: { key: 'other', title: label('Друго', 'Other') } } },
+    };
+    expect((await review()).notIncluded[0].title).toBeNull();
+  });
+
+  it('lists nothing for other reasons, no outcome, or an outcome in a shape it does not know', async () => {
+    for (const outcome of [saved('noReturn'), saved('notCovered'), null, saved('weird'), 'x']) {
+      filing.by.getCase = { status: 200, body: caseBody({ outcome }) };
+      expect((await review()).notIncluded).toEqual([]);
+    }
+  });
+
+  it('does not read the interview when there is no handoff', async () => {
+    await review();
+    expect(log.some((c) => c.op === 'interview')).toBe(false);
+  });
+});

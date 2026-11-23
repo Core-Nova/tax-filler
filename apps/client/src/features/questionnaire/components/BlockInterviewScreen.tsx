@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { type Href, useRouter } from 'expo-router';
-import { backTarget, isSupportedSchema } from '../../../interview/logic';
+import { isSupportedSchema } from '../../../interview/logic';
 import { useBlockPage } from '../hooks/useBlockPage';
 import { interviewPath } from '../model/routing';
 import { BlockPageScreen } from './BlockPageScreen';
@@ -9,7 +9,7 @@ import { OutcomeScreen } from './OutcomeScreen';
 import { SectionBreakGate } from './SectionBreakGate';
 import { SectionDoneScreen } from './SectionDoneScreen';
 
-/** Back from an end screen: to the block page of the question before it. */
+/** From an end screen: to the block page of the question named (the one before it, or the one that decided it). */
 function goBackTo(router: ReturnType<typeof useRouter>, at: string | undefined): void {
   if (at) router.push(interviewPath(at) as Href);
 }
@@ -37,7 +37,7 @@ export function BlockInterviewScreen({ routeKey }: { routeKey: string | undefine
       <OutcomeScreen
         step={step}
         outcome={step.outcome}
-        onGoBack={() => goBackTo(router, backTarget(step))}
+        onChangeAnswer={(key) => goBackTo(router, key)}
         onHome={home}
       />
     );

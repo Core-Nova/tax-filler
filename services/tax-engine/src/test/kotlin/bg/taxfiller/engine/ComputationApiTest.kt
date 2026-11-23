@@ -20,7 +20,7 @@ class ComputationApiTest {
 
     private val employeeWithChild =
         """
-        {"packVersion":"2026.0.5",
+        {"packVersion":"2026.0.6",
          "answers":{"S1":["employed"],"S2":"yes","E1":"1","S3":"yes","S4":"no","L1":"no","L2":"no",
                     "L3":"no","L4":"no","L5":"no","L6":"no","L7":"no","L8":"no","L9":"no","L10":"no"},
          "items":[{"id":"item-1","docType":"sb_45_1","source":"TYPED",
@@ -51,7 +51,7 @@ class ComputationApiTest {
             status { isOk() }
             jsonPath("$.taxYear") { value(2026) }
             jsonPath("$.currency") { value("EUR") }
-            jsonPath("$.packVersion") { value("2026.0.5") }
+            jsonPath("$.packVersion") { value("2026.0.6") }
             jsonPath("$.incomes[0].gross") { value("18000.00") }
             jsonPath("$.incomes[0].refs[0]") { value("item:item-1") }
             jsonPath("$.totalBase") { value("18000.00") }

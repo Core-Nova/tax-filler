@@ -30,5 +30,5 @@ class CaseTransitionController(
         return statuses.transition(id, body.to, ifMatch?.trim('"')?.toIntOrNull(), principal, bearer).toResponse()
     }
 
-    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version)
+    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version, outcome)
 }
