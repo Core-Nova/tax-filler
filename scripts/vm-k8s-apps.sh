@@ -21,6 +21,9 @@ for f in secrets.env app-secrets.env; do
     key="${line%%=*}"
     case "$line" in ''|'#'*) continue;; esac
     grep -q "^$key=" "$OVERLAY/$f" && continue
+    # a 32-byte AES key in base64 (filing field encryption); replaced before the plain CHANGE_ME, as in
+    # vm-k8s-env-secrets.sh (else the key would be hex plus "_B64_32" and filing-service would not start)
+    if [[ "$line" == *CHANGE_ME_B64_32* ]]; then line="${line//CHANGE_ME_B64_32/$(openssl rand -base64 32)}"; fi
     if [[ "$line" == *CHANGE_ME* ]]; then line="${line//CHANGE_ME/$(openssl rand -hex 16)}"; fi
     printf '%s\n' "$line" >> "$OVERLAY/$f"
     echo "added $key to $f"
@@ -28,6 +31,13 @@ for f in secrets.env app-secrets.env; do
 done
 
 kubectl apply -k "$OVERLAY"
+
+# the init script of postgres runs only on an empty volume: run it again (it is idempotent) so a service
+# added later gets its role and database. Read from the ConfigMap just applied, not the mounted copy, which
+# the kubelet refreshes only after a while.
+kubectl -n taxfiller-data rollout status statefulset/postgres --timeout=300s
+kubectl -n taxfiller-data get configmap postgres-init -o jsonpath='{.data.01-service-databases\.sh}' \
+  | kubectl -n taxfiller-data exec -i postgres-0 -- sh
 
 if [ "${1:-}" = "--restart" ]; then
   for a in $APPS; do kubectl -n taxfiller rollout restart deploy/$a; done

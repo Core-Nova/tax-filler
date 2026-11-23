@@ -6,15 +6,19 @@ metadata:
 data:
   01-service-databases.sh: |
     #!/bin/sh
-    # Runs once, on first start of an empty data volume (mirrors infra/postgres/init/01-service-databases.sh).
+    # Runs on first start of an empty data volume (mirrors infra/postgres/init/01-service-databases.sh).
+    # Idempotent: scripts/vm-k8s-apps.sh runs it again on every apply, so a service added later gets its
+    # role and database on a volume that already exists (existing roles keep their password).
     set -eu
 
     PASS="${SERVICE_DB_PASSWORD:-dev-service}"
 
     for svc in identity filing document submission audit notification admin; do
       psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<SQL
-    CREATE ROLE ${svc}_svc LOGIN PASSWORD '${PASS}';
-    CREATE DATABASE ${svc} OWNER ${svc}_svc;
+    SELECT 'CREATE ROLE ${svc}_svc LOGIN PASSWORD ''${PASS}'''
+      WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${svc}_svc')\gexec
+    SELECT 'CREATE DATABASE ${svc} OWNER ${svc}_svc'
+      WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '${svc}')\gexec
     REVOKE ALL ON DATABASE ${svc} FROM PUBLIC;
     GRANT CONNECT ON DATABASE ${svc} TO ${svc}_svc;
     SQL

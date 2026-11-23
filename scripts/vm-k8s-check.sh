@@ -6,21 +6,32 @@ export KUBECONFIG="$HOME/.kube/config"
 REPO=/mnt/c/Users/fiher/coding/tax-filler
 CA="$REPO/deploy/k8s/local-ca.crt"
 FAIL=0
+WARNED=0
 ok() { echo "PASS  $*"; }
 bad() { echo "FAIL  $*"; FAIL=1; }
+# a warning never fails the check: for parts the app does not depend on
+warn() { echo "WARN  $*"; WARNED=1; }
 
 echo "== node"; kubectl get nodes -o wide
 echo "== pods"; kubectl get pods -A
-echo "== top"; kubectl top nodes 2>&1 || true
 
-NOT_READY="$(kubectl get pods -A --no-headers | grep -vE 'Completed' | awk '{split($3,a,"/"); if (a[1]!=a[2] || $4!="Running") print $1"/"$2}')"
-[ -z "$NOT_READY" ] && ok "all pods Running/Ready" || bad "pods not ready: $NOT_READY"
+# metrics-server only feeds kubectl top and the HPAs; it can stay unready for a while after a k3s restart
+# (kubelet answers /metrics/resource slowly, see deploy/README.md "metrics-server (Y03)"), so it warns
+NOT_READY="$(kubectl get pods -A --no-headers | grep -vE 'Completed' | grep -v ' metrics-server-' | awk '{split($3,a,"/"); if (a[1]!=a[2] || $4!="Running") print $1"/"$2}')"
+[ -z "$NOT_READY" ] && ok "all pods Running/Ready (metrics-server checked below)" || bad "pods not ready: $NOT_READY"
+
+echo "== metrics"
+if kubectl top nodes >/dev/null 2>&1; then
+  kubectl top nodes; ok "metrics-server serves metrics"
+else
+  warn "metrics-server has no metrics yet ($(kubectl top nodes 2>&1 | head -1)); HPAs keep their replicas until it does. Wait a few minutes after a restart; if it stays, see deploy/README.md section metrics-server (Y03)"
+fi
 
 echo "== postgres databases"
 DBS="$(kubectl -n taxfiller-data exec postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -tAc "select datname from pg_database order by 1"' 2>&1)"
 MISSING=""
 for d in identity filing document submission audit notification admin; do echo "$DBS" | grep -qx "$d" || MISSING="$MISSING $d"; done
-[ -z "$MISSING" ] && ok "six service databases present" || bad "missing databases:$MISSING"
+[ -z "$MISSING" ] && ok "all service databases present" || bad "missing databases:$MISSING"
 
 echo "== network policy"
 probe() { # namespace, host, port
@@ -42,5 +53,7 @@ echo "== registry"
 CAT="$(curl -sS -m 10 http://localhost:5000/v2/_catalog 2>&1)"; echo "$CAT"
 echo "$CAT" | grep -q repositories && ok "registry answers" || bad "registry"
 
-[ "$FAIL" = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"
+if [ "$FAIL" != 0 ]; then echo "SOME CHECKS FAILED"
+elif [ "$WARNED" != 0 ]; then echo "ALL CHECKS PASSED (with warnings)"
+else echo "ALL CHECKS PASSED"; fi
 exit $FAIL
