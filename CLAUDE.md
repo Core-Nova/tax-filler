@@ -79,7 +79,7 @@ Each app and service folder has a `SKILL.md` with its contract and rules.
 | Prioritisation or trade-offs              | `skills/design/business-impact/SKILL.md`                                 |
 | Any test                                  | `skills/design/testing/SKILL.md`                                         |
 | Any code                                  | `docs/engineering/code-guidelines.md` (binding)                          |
-| API or event shapes | the file under `contracts/` (index in contracts/README.md) |
+| API or event shapes                       | the file under `contracts/` (index in contracts/README.md)               |
 
 All documentation is indexed in `docs/README.md`; link every new README or SKILL.md there.
 
@@ -107,3 +107,6 @@ All documentation is indexed in `docs/README.md`; link every new README or SKILL
 - Services depend on libs, never on each other (enforced by the build: `verifyModuleBoundaries` runs in `check`).
 - Each service builds, tests and ships alone: `.\gradlew.bat :services:<name>:build`, one Dockerfile and one Kubernetes Deployment per service.
 - Services talk only over HTTP and events, never through each other's database.
+- CI is path-filtered (`.github/workflows/ci.yml`, README section "Continuous integration"): `scripts/ci-affected.mjs`
+  derives the jobs from the real graphs (Gradle `project()` edges, pnpm `workspace:*`), so a lib change rebuilds its
+  dependents and a new service needs no workflow edit. Never hand-list services in CI; never deploy or push from it.

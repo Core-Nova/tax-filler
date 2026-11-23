@@ -1,0 +1,223 @@
+# CI with path filters. The `changes` job runs scripts/ci-affected.mjs, which reads the real dependency
+# graphs (Gradle project() edges, pnpm workspace:* edges, pyproject folders) and prints the jobs to run;
+# every other job fans out over that output. Nothing here deploys, pushes an image or needs a secret:
+# deployment is GitOps (deploy/README.md). Design: scripts/README.md, section "CI".
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      kotlin: ${{ steps.affected.outputs.kotlin }}
+      ts: ${{ steps.affected.outputs.ts }}
+      python: ${{ steps.affected.outputs.python }}
+      contracts: ${{ steps.affected.outputs.contracts }}
+      flags: ${{ steps.affected.outputs.flags }}
+      scripts: ${{ steps.affected.outputs.scripts }}
+      docs: ${{ steps.affected.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: affected
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) args=(--base "origin/$BASE_REF") ;;
+            push) args=(--base "$BEFORE") ;;
+            *) args=(--all) ;;
+          esac
+          json=$(node scripts/ci-affected.mjs "${args[@]}")
+          echo "$json"
+          for key in kotlin ts python contracts flags scripts docs; do
+            echo "$key=$(echo "$json" | jq -c ".$key")" >> "$GITHUB_OUTPUT"
+          done
+
+  kotlin:
+    name: kotlin ${{ matrix.name }}
+    needs: changes
+    if: needs.changes.outputs.kotlin != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.kotlin) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      # The tests read localhost ports with the development defaults of docker-compose.yml
+      # (databases and roles come from infra/postgres/init). matrix.needs is detected from the
+      # project's tests and config by scripts/ci-affected.mjs, e.g. "postgres nats".
+      - name: Start the containers the tests need
+        if: matrix.needs != ''
+        env:
+          NEEDS: ${{ matrix.needs }}
+        run: docker compose up -d --wait $NEEDS
+      - name: Check ${{ matrix.project }} (compile, ktlint, detekt, tests, module boundaries)
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          chmod +x gradlew
+          ./gradlew "$PROJECT:check" --stacktrace
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-kotlin-${{ strategy.job-index }}
+          path: |
+            **/build/reports/tests
+            **/build/reports/detekt
+          if-no-files-found: ignore
+
+  typescript:
+    name: ts ${{ matrix.name }}
+    needs: changes
+    if: needs.changes.outputs.ts != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.ts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        env:
+          DIR: ${{ matrix.dir }}
+        run: |
+          pnpm exec eslint "$DIR"
+          pnpm exec prettier --check "$DIR/**/*.{ts,tsx,js,mjs,json,yml,yaml}"
+      - name: Type check
+        if: matrix.typecheck
+        run: pnpm --filter "${{ matrix.name }}" run typecheck
+      - name: Test
+        if: matrix.test
+        run: pnpm --filter "${{ matrix.name }}" run test
+
+  python:
+    name: python ${{ matrix.name }}
+    needs: changes
+    if: needs.changes.outputs.python != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.python) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.dir }}/uv.lock
+      - name: Tesseract (the Bulgarian data is in the repository)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
+      - name: Start the containers the tests need
+        if: matrix.needs != ''
+        working-directory: ${{ github.workspace }}
+        env:
+          NEEDS: ${{ matrix.needs }}
+        run: |
+          docker compose up -d --wait $NEEDS
+          case " $NEEDS " in *" s3 "*) docker compose run --rm s3-init ;; esac
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run python ../../scripts/check-code-shape.py
+      - run: uv run --with import-linter lint-imports
+      - run: uv run pytest -q
+
+  contracts:
+    name: contracts lint
+    needs: changes
+    if: needs.changes.outputs.contracts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm contracts:lint
+
+  flags:
+    name: flags registry
+    needs: changes
+    if: needs.changes.outputs.flags == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm flags:check
+
+  scripts:
+    name: scripts
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec eslint scripts
+      - run: pnpm exec prettier --check "scripts/**/*.{js,mjs,json,yml,yaml}"
+      - run: node --test scripts/*.test.mjs
+
+  docs:
+    name: docs check
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm docs:check

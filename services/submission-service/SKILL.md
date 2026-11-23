@@ -7,6 +7,8 @@ description: Contract and rules for the submission service — rendering form 20
 
 **Stack:** Kotlin, Spring Boot, Apache PDFBox, PostgreSQL, object storage.
 
+**Builds alone:** `.\gradlew.bat :services:submission-service:check`; it depends on `libs/*` only, never on another service, and CI runs it only when it or a lib it uses changes.
+
 Read `skills/tax-law/bg-nra-filing-channels` first: there is no known public
 NRA API for third-party submission, so this service prepares and records;
 a human files.

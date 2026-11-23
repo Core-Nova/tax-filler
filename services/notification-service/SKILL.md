@@ -10,6 +10,8 @@ behind interfaces: transactional email (EU region), Expo Push API for mobile,
 SMS aggregator for one-time codes. Starts life as a module; split when volume
 or release cadence demands.
 
+**Builds alone:** `.\gradlew.bat :services:notification-service:check`; it depends on `libs/*` only, never on another service, and CI runs it only when it or a lib it uses changes.
+
 ## Contracts
 
 - [events/notify.md](../../contracts/events/notify.md): the `notify.email.requested` command

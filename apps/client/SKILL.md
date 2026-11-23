@@ -10,6 +10,8 @@ Expo Router, React Native for Web, TanStack Query, react-hook-form + zod,
 i18next (bg, en), expo-secure-store, expo-local-authentication,
 react-native-vision-camera with a document-edge detector.
 
+**Builds alone:** `pnpm --filter @taxfiller/client typecheck` and `pnpm --filter @taxfiller/client test`; it uses only the `workspace:*` packages it declares. CI also runs it when `contracts/`, `flags/` or the tax-engine rule packs change (its contract tests read them).
+
 One codebase, three targets. No separate Android and iOS apps; no separate web
 app. Platform differences live in `*.native.tsx` / `*.web.tsx` files, kept few.
 

@@ -8,6 +8,8 @@ description: Contract and rules for the audit trail — append-only record of wh
 **Stack:** Kotlin, Spring Boot, PostgreSQL (append-only, partitioned by month).
 Consumes events from NATS JetStream. Starts as a module.
 
+**Builds alone (once created):** `.\gradlew.bat :services:audit-service:check`; `libs/*` only, never another service; CI picks it up from `settings.gradle.kts` without a workflow edit.
+
 ## Responsibilities
 
 - Persist an immutable record for every access to or change of personal tax data.

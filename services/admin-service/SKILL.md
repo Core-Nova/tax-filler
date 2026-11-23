@@ -8,6 +8,8 @@ description: Contract and rules for admin-service, the feature flag store and ad
 **Stack:** Kotlin, Spring Boot, PostgreSQL (own database `admin`), Flyway, NATS JetStream.
 Layers as in the code guidelines; evaluation code comes from `libs/flags` and is never copied.
 
+**Builds alone:** `.\gradlew.bat :services:admin-service:check`; it depends on `libs/*` only, never on another service, and CI runs it only when it or a lib it uses changes.
+
 ## Contracts
 
 - [events/usage.md](../../contracts/events/usage.md): the usage events it counts

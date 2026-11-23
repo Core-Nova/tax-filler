@@ -9,6 +9,8 @@ description: Contract and rules for billing — plans, checkout, payment webhook
 (card payments through a PSP that supports Bulgarian cards and Apple/Google Pay).
 Starts as a module.
 
+**Builds alone (once created):** `.\gradlew.bat :services:billing-service:check`; `libs/*` only, never another service; CI picks it up from `settings.gradle.kts` without a workflow edit.
+
 ## Responsibilities
 
 - Product catalogue and prices per season, in EUR.

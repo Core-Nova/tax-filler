@@ -9,6 +9,8 @@ description: Contract and rules for the backend-for-frontend — the only API th
 for each downstream service, Redis for web sessions. Shares a workspace with
 `apps/client` so request/response types are one source.
 
+**Builds alone:** `pnpm --filter @taxfiller/bff typecheck` and `pnpm --filter @taxfiller/bff test`; it uses only the `workspace:*` packages it declares, and CI runs it when it, one of those packages or the root lint and lock files change.
+
 ## Contracts
 
 - [openapi/bff.yaml](../../contracts/openapi/bff.yaml): the client-facing API, built routes, error codes, concurrency

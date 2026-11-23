@@ -9,6 +9,8 @@ description: Contract and rules for the edge — Kong DB-less gateway doing rout
 rate-limit counters. No custom code; if a plugin seems needed, the logic probably
 belongs in the BFF.
 
+**Builds alone (once created):** its own `kong.yml` and container image, no code from other folders; CI has no job for it until it has a build file.
+
 ## Responsibilities
 
 - Terminate TLS (1.2+), HSTS, security headers.

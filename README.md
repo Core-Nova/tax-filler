@@ -255,3 +255,40 @@ cluster run uses one worker and the sign-in fixture paces itself (and retries on
 run take several minutes; the cluster rate limit is not weakened.
 
 The HTML report lands in `packages/e2e/playwright-report/` (git-ignored).
+
+## Continuous integration
+
+GitHub Actions, `.github/workflows/ci.yml`, on pull requests and pushes to `main` (it runs once the
+repository is on GitHub; Gitea has no workflow yet). CI never deploys and needs no secrets: delivery is
+GitOps (see `deploy/README.md`).
+
+A `changes` job runs `scripts/ci-affected.mjs` on `git diff --name-only <base>...HEAD` and prints the jobs to
+run as JSON; the other jobs fan out over it, so a change builds only what it can affect:
+
+| Changed                                                                               | Runs                                                                                                                                         |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services/<name>` (Kotlin)                                                            | `:services:<name>:check` (compile, ktlint, detekt, tests, `verifyModuleBoundaries`)                                                          |
+| `libs/<x>`                                                                            | that lib and every project that depends on it, also through another lib (read from `project(...)` in the build files and `buildSrc` plugins) |
+| `buildSrc/`, `gradle/`, `settings.gradle.kts`, `config/detekt/`, `tools/detekt-rules` | every Kotlin project                                                                                                                         |
+| `apps/*`, `packages/*`                                                                | the package and its `workspace:*` dependents: eslint, prettier, `typecheck`, `test` (Playwright e2e is only type-checked)                    |
+| root `package.json`, `pnpm-lock.yaml`, eslint, prettier or tsconfig config            | every TypeScript package                                                                                                                     |
+| `services/document-service`                                                           | ruff, code shape, import-linter, pytest (uv, Tesseract)                                                                                      |
+| `contracts/`                                                                          | contract lint, the tax-engine contract test, the client rule-pack test                                                                       |
+| `flags/`                                                                              | `pnpm flags:check`, `libs/flags` and its dependents, `packages/flags` and the client                                                         |
+| `scripts/`                                                                            | eslint and the script tests                                                                                                                  |
+| any `*.md`, `docs/`                                                                   | `pnpm docs:check` (a docs-only change runs nothing else)                                                                                     |
+| `docker-compose.yml`, `infra/`                                                        | every project whose tests use a container                                                                                                    |
+| the workflow or `scripts/ci-affected*`                                                | everything                                                                                                                                   |
+
+Projects whose tests need PostgreSQL, NATS, Redis, S3 or Mailpit get exactly those containers: the script
+finds the ports and URLs in the project's tests and config (5432, 4222, 6379, 8333, 1025/8025) and the job
+runs `docker compose up -d --wait <names>` from the repository's own `docker-compose.yml`, so the databases,
+roles and development passwords are the local ones. Preview the plan locally:
+
+```
+pnpm ci:affected --base origin/main        # or --all, or file names; add nothing to a hand-kept list
+pnpm ci:test                               # the script's tests
+```
+
+The one hand-kept table in the script is `CROSS_LINKS` (files that a test of another language reads, such as
+`contracts/openapi/tax-engine.yaml`); a test fails when a link no longer matches the test that reads it.

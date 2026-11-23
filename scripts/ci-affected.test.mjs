@@ -1,0 +1,308 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
+import { CROSS_LINKS, computeAffected, linkProblems } from './ci-affected.mjs';
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+const SETTINGS = `include(
+    "libs:common",
+    "libs:messaging",
+    "libs:flags",
+    "libs:web",
+    "tools:detekt-rules",
+    "services:svc-a",
+    "services:svc-b",
+    "services:svc-c",
+    "services:tax-engine",
+)`;
+const PLUGIN_LIB =
+  'plugins { kotlin("jvm") }\ndependencies { "detektPlugins"(project(":tools:detekt-rules")) }\n';
+const PLUGIN_SERVICE = `plugins { id("taxfiller.kotlin-library") }
+dependencies { "implementation"(project(":libs:common")) }
+`;
+const service = (...libs) =>
+  `plugins { id("taxfiller.spring-service") }\ndependencies {\n${libs.map((l) => `    implementation(project(":libs:${l}"))`).join('\n')}\n}\n`;
+
+/** A small monorepo with the same shapes as the real one: two services on one lib, one on another. */
+const TREE = {
+  'settings.gradle.kts': SETTINGS,
+  'build.gradle.kts': '// root\n',
+  'buildSrc/src/main/kotlin/taxfiller.kotlin-library.gradle.kts': PLUGIN_LIB,
+  'buildSrc/src/main/kotlin/taxfiller.spring-service.gradle.kts': PLUGIN_SERVICE,
+  'libs/common/build.gradle.kts': 'plugins { id("taxfiller.kotlin-library") }\n',
+  'libs/messaging/build.gradle.kts': 'plugins { id("taxfiller.kotlin-library") }\n',
+  'libs/messaging/src/test/kotlin/MessagingTest.kt': 'val url = "nats://localhost:4222"\n',
+  'libs/flags/build.gradle.kts': `plugins { id("taxfiller.kotlin-library") }\ndependencies { api(project(":libs:messaging")) }\n`,
+  'libs/web/build.gradle.kts': 'plugins { id("taxfiller.kotlin-library") }\n',
+  'tools/detekt-rules/build.gradle.kts': 'plugins { kotlin("jvm") }\n',
+  'services/svc-a/build.gradle.kts': service('web'),
+  'services/svc-a/src/test/kotlin/DbTest.kt': 'val url = "jdbc:postgresql://localhost:5432/a"\n',
+  'services/svc-b/build.gradle.kts': service('web'),
+  'services/svc-b/src/main/resources/application.yml': 'nats: nats://localhost:4222\n',
+  'services/svc-c/build.gradle.kts': service('flags'),
+  'services/tax-engine/build.gradle.kts': service(),
+  'services/document-service/pyproject.toml': '[project]\nname = "docscan"\n',
+  'services/document-service/tests/conftest.py': 'S3 = "http://localhost:8333"\nPG = "port=5432"\n',
+  'pnpm-workspace.yaml': "packages:\n  - 'apps/*'\n  - 'packages/*'\n",
+  'package.json': '{"name":"root"}',
+  'apps/client/package.json': pkg('@taxfiller/client', ['@taxfiller/test-data']),
+  'apps/bff/package.json': pkg('@taxfiller/bff', ['@taxfiller/flags', '@taxfiller/test-data']),
+  'packages/flags/package.json': pkg('@taxfiller/flags', []),
+  'packages/test-data/package.json': pkg('@taxfiller/test-data', []),
+  'packages/e2e/package.json': JSON.stringify({
+    name: '@taxfiller/e2e',
+    scripts: { test: 'playwright test', typecheck: 'tsc --noEmit' },
+  }),
+};
+
+function pkg(name, workspaceDeps) {
+  const dependencies = Object.fromEntries(workspaceDeps.map((dep) => [dep, 'workspace:*']));
+  return JSON.stringify({
+    name,
+    scripts: { typecheck: 'tsc --noEmit', test: 'vitest run' },
+    dependencies,
+  });
+}
+
+const fixtureRoot = mkdtempSync(join(tmpdir(), 'ci-affected-'));
+for (const [file, content] of Object.entries(TREE)) {
+  mkdirSync(dirname(join(fixtureRoot, file)), { recursive: true });
+  writeFileSync(join(fixtureRoot, file), content);
+}
+after(() => rmSync(fixtureRoot, { recursive: true, force: true }));
+
+const kotlinNames = (result) => result.kotlin.map((p) => p.name).sort();
+const tsNames = (result) => result.ts.map((p) => p.name).sort();
+const affected = (...files) => computeAffected(fixtureRoot, files);
+
+test('a change in one service builds only that service, with the containers its tests use', () => {
+  const result = affected('services/svc-a/src/main/kotlin/A.kt');
+  assert.deepEqual(result.kotlin, [
+    { name: 'services/svc-a', project: ':services:svc-a', needs: 'postgres' },
+  ]);
+  assert.deepEqual(result.ts, []);
+  assert.deepEqual(result.python, []);
+  assert.deepEqual(
+    [result.contracts, result.flags, result.scripts, result.docs],
+    [false, false, false, false],
+  );
+});
+
+test('a change in a lib used by two services builds the lib and both services, not the third', () => {
+  const result = affected('libs/web/src/main/kotlin/W.kt');
+  assert.deepEqual(kotlinNames(result), ['libs/web', 'services/svc-a', 'services/svc-b']);
+});
+
+test('a lib used through another lib reaches the services of that lib', () => {
+  const result = affected('libs/messaging/src/main/kotlin/M.kt');
+  assert.deepEqual(kotlinNames(result), ['libs/flags', 'libs/messaging', 'services/svc-c']);
+  assert.equal(result.kotlin.find((p) => p.name === 'libs/messaging').needs, 'nats');
+});
+
+test('a buildSrc change builds every Kotlin project and nothing else', () => {
+  const result = affected('buildSrc/src/main/kotlin/taxfiller.kotlin-library.gradle.kts');
+  assert.equal(result.kotlin.length, 9);
+  assert.deepEqual(tsNames(result), []);
+  assert.deepEqual(result.python, []);
+  const needs = Object.fromEntries(result.kotlin.map((p) => [p.name, p.needs]));
+  assert.equal(needs['services/svc-b'], 'nats');
+  assert.equal(needs['services/tax-engine'], '');
+});
+
+test('the detekt rules project and the detekt config reach every Kotlin project', () => {
+  assert.equal(affected('tools/detekt-rules/src/main/kotlin/R.kt').kotlin.length, 9);
+  assert.equal(affected('config/detekt/detekt.yml').kotlin.length, 9);
+  assert.equal(affected('gradle/libs.versions.toml').kotlin.length, 9);
+});
+
+test('a client-only change runs the client alone', () => {
+  const result = affected('apps/client/src/app/index.tsx');
+  assert.deepEqual(result.ts, [
+    { name: '@taxfiller/client', dir: 'apps/client', typecheck: true, test: true },
+  ]);
+  assert.deepEqual(result.kotlin, []);
+  assert.equal(result.docs, false);
+});
+
+test('a change in packages/flags runs it, its dependent the BFF, the flags check, and the registry readers', () => {
+  const result = affected('packages/flags/src/index.ts');
+  assert.deepEqual(tsNames(result), ['@taxfiller/bff', '@taxfiller/flags']);
+  assert.deepEqual(result.kotlin, []);
+});
+
+test('a change in a shared TypeScript package reaches every package that depends on it', () => {
+  const result = affected('packages/test-data/src/index.ts');
+  assert.deepEqual(tsNames(result), [
+    '@taxfiller/bff',
+    '@taxfiller/client',
+    '@taxfiller/test-data',
+  ]);
+});
+
+test('the end-to-end package is type-checked but its Playwright tests are not run in CI', () => {
+  const result = affected('packages/e2e/tests/a.spec.ts');
+  assert.deepEqual(result.ts, [
+    { name: '@taxfiller/e2e', dir: 'packages/e2e', typecheck: true, test: false },
+  ]);
+});
+
+test('the flag registry runs the flags check, libs/flags and its services, packages/flags and the client', () => {
+  const result = affected('flags/registry.yaml');
+  assert.equal(result.flags, true);
+  assert.deepEqual(kotlinNames(result), ['libs/flags', 'services/svc-c']);
+  assert.deepEqual(tsNames(result), ['@taxfiller/bff', '@taxfiller/client', '@taxfiller/flags']);
+});
+
+test('a contracts change runs the contract lint, the tax-engine contract test and the client rule pack test', () => {
+  const result = affected('contracts/openapi/tax-engine.yaml');
+  assert.equal(result.contracts, true);
+  assert.deepEqual(kotlinNames(result), ['services/tax-engine']);
+  assert.deepEqual(tsNames(result), ['@taxfiller/client']);
+  assert.equal(result.docs, false);
+});
+
+test('the rule packs of the tax engine also run the client contract test', () => {
+  const result = affected('services/tax-engine/src/main/resources/rulepacks/2026/questions.yaml');
+  assert.deepEqual(kotlinNames(result), ['services/tax-engine']);
+  assert.deepEqual(tsNames(result), ['@taxfiller/client']);
+  assert.equal(result.contracts, false);
+});
+
+test('a docs-only change runs only the docs check', () => {
+  const result = affected('docs/README.md', 'services/svc-a/README.md', 'contracts/README.md');
+  assert.deepEqual(result, {
+    kotlin: [],
+    ts: [],
+    python: [],
+    contracts: false,
+    flags: false,
+    scripts: false,
+    docs: true,
+  });
+});
+
+test('the root package.json, lock file and lint config reach every TypeScript package', () => {
+  for (const file of ['package.json', 'pnpm-lock.yaml', 'eslint.config.mjs', '.prettierrc.json']) {
+    assert.equal(affected(file).ts.length, 5, file);
+    assert.deepEqual(affected(file).kotlin, [], file);
+  }
+});
+
+test('document-service is the only Python job and takes its containers from its tests', () => {
+  const result = affected('services/document-service/src/docscan/x.py');
+  assert.deepEqual(result.python, [
+    { name: 'document-service', dir: 'services/document-service', needs: 'postgres s3' },
+  ]);
+  assert.deepEqual(result.kotlin, []);
+});
+
+test('a change to the compose file or infra reruns every project that needs a container', () => {
+  const result = affected('docker-compose.yml');
+  assert.deepEqual(kotlinNames(result), [
+    'libs/flags',
+    'libs/messaging',
+    'services/svc-a',
+    'services/svc-b',
+    'services/svc-c',
+  ]);
+  assert.deepEqual(
+    result.python.map((p) => p.name),
+    ['document-service'],
+  );
+});
+
+test('scripts changes run the script tests; the CI script and workflow run everything', () => {
+  assert.equal(affected('scripts/check-flags.mjs').scripts, true);
+  assert.equal(affected('scripts/check-flags.mjs').flags, true);
+  const all = affected('.github/workflows/ci.yml');
+  assert.equal(all.kotlin.length, 9);
+  assert.equal(all.ts.length, 5);
+  assert.equal(all.python.length, 1);
+  assert.deepEqual([all.contracts, all.flags, all.scripts, all.docs], [true, true, true, true]);
+  assert.equal(affected('scripts/ci-affected.mjs').kotlin.length, 9);
+});
+
+test('files that no job cares about produce an empty matrix', () => {
+  const result = affected('deploy/k8s/base/app.yaml', 'LICENSE');
+  assert.deepEqual(result, {
+    kotlin: [],
+    ts: [],
+    python: [],
+    contracts: false,
+    flags: false,
+    scripts: false,
+    docs: false,
+  });
+});
+
+test('Windows separators and blank lines are tolerated', () => {
+  assert.deepEqual(kotlinNames(affected('services\\svc-a\\src\\A.kt')), ['services/svc-a']);
+});
+
+test('the real repository: every cross link still points at a project and a test that names the file', () => {
+  assert.ok(CROSS_LINKS.length > 0);
+  assert.deepEqual(linkProblems(repoRoot), []);
+});
+
+test('the real repository: libs/messaging reaches every service that depends on it', () => {
+  const result = computeAffected(repoRoot, ['libs/messaging/src/main/kotlin/x.kt']);
+  const names = kotlinNames(result);
+  assert.ok(names.includes('libs/messaging'));
+  assert.ok(names.includes('libs/flags'), 'libs/flags depends on messaging through api()');
+  assert.ok(
+    names.includes('services/admin-service'),
+    'admin-service reaches messaging through libs/flags too',
+  );
+  assert.ok(!names.includes('services/tax-engine'), 'tax-engine does not use messaging');
+});
+
+test('the real repository: every service with a Gradle build is covered by a buildSrc change', () => {
+  const services = readdirSync(join(repoRoot, 'services')).filter((dir) => {
+    try {
+      readFileSync(join(repoRoot, 'services', dir, 'build.gradle.kts'));
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const names = kotlinNames(computeAffected(repoRoot, ['buildSrc/build.gradle.kts']));
+  for (const dir of services) assert.ok(names.includes(`services/${dir}`), dir);
+});
+
+test('the CI workflow is valid YAML and consumes every key the script prints', () => {
+  const workflow = parse(readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8'));
+  assert.deepEqual(Object.keys(workflow.on).sort(), ['pull_request', 'push', 'workflow_dispatch']);
+  const jobs = Object.keys(workflow.jobs);
+  for (const job of [
+    'changes',
+    'kotlin',
+    'typescript',
+    'python',
+    'contracts',
+    'flags',
+    'scripts',
+    'docs',
+  ]) {
+    assert.ok(jobs.includes(job), `job ${job}`);
+  }
+  const outputs = Object.keys(workflow.jobs.changes.outputs);
+  for (const key of Object.keys(computeAffected(repoRoot, [])))
+    assert.ok(outputs.includes(key), `output ${key}`);
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    if (name !== 'changes')
+      assert.deepEqual([name, job.needs].flat().includes('changes'), true, `${name} needs changes`);
+  }
+});
+
+test('the CI workflow never deploys and uses no secrets', () => {
+  const text = readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+  assert.ok(!/secrets\./.test(text), 'no secrets.* reference');
+  assert.ok(!/(kubectl|argocd|docker push|helm )/.test(text), 'no deploy command');
+  const workflow = parse(text);
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+});

@@ -7,6 +7,8 @@ description: Contract and rules for the tax-case service — cases per taxpayer 
 
 **Stack:** Kotlin, Spring Boot, PostgreSQL (relational core + JSONB answers).
 
+**Builds alone:** `.\gradlew.bat :services:filing-service:check`; it depends on `libs/*` only, never on another service, and CI runs it only when it or a lib it uses changes.
+
 ## Contracts
 
 - [openapi/filing.yaml](../../contracts/openapi/filing.yaml): cases, answers, documents and proposals

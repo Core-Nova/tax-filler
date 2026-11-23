@@ -9,6 +9,8 @@ description: Contract and rules for the admin panel web app (apps/admin) - secti
 development. Deployed as its own image `admin-web` (`apps/admin/Dockerfile`, nginx-unprivileged on 8080,
 static files, `nginx.conf` + `security-headers.conf`) and Deployment `deploy/k8s/base/apps/admin-web`.
 
+**Builds alone:** `pnpm --filter @taxfiller/admin typecheck` and `pnpm --filter @taxfiller/admin test`; it uses only the `workspace:*` packages it declares, and CI runs it when it, one of those packages or the root lint and lock files change.
+
 ## Contracts
 
 - [openapi/bff.yaml](../../contracts/openapi/bff.yaml): the `/api/admin/*` routes the app calls

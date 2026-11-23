@@ -7,6 +7,8 @@ description: Contract and rules for the user service — accounts, authenticatio
 
 **Stack:** Kotlin, Spring Boot, Spring Authorization Server (OIDC), PostgreSQL.
 
+**Builds alone:** `.\gradlew.bat :services:identity-service:check`; it depends on `libs/*` only, never on another service, and CI runs it only when it or a lib it uses changes.
+
 ## Contracts
 
 - [openapi/identity.yaml](../../contracts/openapi/identity.yaml): the HTTP API (registration, sign-in steps, `/users/me`, admin API; standard OIDC endpoints listed)

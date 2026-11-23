@@ -1,0 +1,419 @@
+// Affected-set computation for CI (.github/workflows/ci.yml, job `changes`).
+// Reads the changed files and prints the jobs to run as JSON. The dependency graphs are read from
+// the repository itself, so nothing here is a hand-kept list of services:
+//   Kotlin      settings.gradle.kts (projects), build.gradle.kts and buildSrc convention plugins (project(":x") edges)
+//   TypeScript  pnpm-workspace.yaml and every package.json ("workspace:*" edges)
+//   Python      services/<name>/pyproject.toml
+//   Containers  ports and URLs found in a project's tests and config (5432 -> postgres, 4222 -> nats, ...)
+// The only table is CROSS_LINKS: files that a test of another language reads. A test guards it.
+// No dependencies: it runs before `pnpm install`.
+// Usage: node scripts/ci-affected.mjs --base origin/main     (git diff --name-only <base>...HEAD)
+//        node scripts/ci-affected.mjs --all | --stdin | <file> <file> ...      (pnpm ci:affected)
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ALL_SENTINEL = '.github/workflows/ci.yml';
+const SKIP_DIRS = new Set([
+  'node_modules',
+  '.venv',
+  'build',
+  '.gradle',
+  '.kotlin',
+  'dist',
+  '.expo',
+  'tessdata',
+  'fixtures',
+  '__pycache__',
+  '.pytest_cache',
+  '.ruff_cache',
+]);
+const SCAN_EXTENSIONS = /\.(kt|kts|yml|yaml|properties|py|toml)$/;
+
+/** Ports and URLs that tell which container of docker-compose.yml a project's tests need. */
+const CONTAINER_HINTS = [
+  { container: 'postgres', re: /\b5432\b|jdbc:postgresql/ },
+  { container: 'nats', re: /\b4222\b|nats:\/\//i },
+  { container: 'redis', re: /\b6379\b|redis:\/\//i },
+  { container: 's3', re: /\b8333\b|S3_ENDPOINT/ },
+  { container: 'mailpit', re: /\b(1025|8025)\b|mailpit/i },
+];
+
+/** Files that affect a whole class of projects or one kind of job. Flag names are set on the state. */
+const FILE_RULES = [
+  { re: /^\.github\/workflows\/ci\.yml$|^scripts\/ci-affected/, set: ['all'] },
+  {
+    re: /^(buildSrc|gradle)\/|^(settings|build)\.gradle\.kts$|^gradle\.properties$|^gradlew(\.bat)?$|^config\/detekt\/|^\.editorconfig$/,
+    set: ['allKotlin'],
+  },
+  {
+    re: /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.mjs|eslint-suppressions\.json|\.prettierrc\.json|\.prettierignore|tsconfig\.base\.json|\.editorconfig)$/,
+    set: ['allTs'],
+  },
+  { re: /^(docker-compose\.yml|infra\/)/, set: ['infra'] },
+  { re: /^flags\//, set: ['flags'] },
+  { re: /^contracts\//, set: ['contracts'] },
+  { re: /^scripts\/(?!ci-affected)/, set: ['scripts'] },
+  { re: /^scripts\/check-docs/, set: ['docs'] },
+  { re: /^scripts\/check-flags/, set: ['flags'] },
+  { re: /^scripts\/check-code-shape\.py$/, set: ['allPython'] },
+  { re: /^docs\//, set: ['docs'] },
+];
+
+/**
+ * Files read by a test of another project (a different language or folder), so the graph cannot see them.
+ * `guards` name the test file and the text it must still contain: `linkProblems` fails when a link rots.
+ */
+export const CROSS_LINKS = [
+  {
+    re: /^contracts\//,
+    kotlin: ['services/tax-engine'],
+    guards: [
+      {
+        file: 'services/tax-engine/src/test/kotlin/bg/taxfiller/engine/ContractTest.kt',
+        needle: 'contracts/openapi/tax-engine.yaml',
+      },
+    ],
+  },
+  {
+    re: /^(contracts\/|services\/tax-engine\/src\/main\/resources\/rulepacks\/)/,
+    ts: ['@taxfiller/client'],
+    guards: [
+      {
+        file: 'apps/client/test/rulepack-contract.test.ts',
+        needle: 'rulepacks/2026/questions.yaml',
+      },
+    ],
+  },
+  {
+    re: /^flags\//,
+    kotlin: ['libs/flags'],
+    ts: ['@taxfiller/flags', '@taxfiller/client'],
+    guards: [
+      { file: 'libs/flags/build.gradle.kts', needle: 'flags/registry.yaml' },
+      { file: 'packages/flags/src/registry.ts', needle: 'flags/registry.yaml' },
+      { file: 'apps/client/test/flags.test.ts', needle: 'flags/registry.yaml' },
+    ],
+  },
+];
+
+function readText(root, rel) {
+  return readFileSync(join(root, rel), 'utf8');
+}
+
+function listDirs(root, rel) {
+  const dir = join(root, rel);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !SKIP_DIRS.has(entry.name))
+    .map((entry) => `${rel}/${entry.name}`)
+    .sort();
+}
+
+/** Text files below rel (a folder or a file), without build output and virtual environments. */
+function scanFiles(root, rel, found) {
+  const full = join(root, rel);
+  if (!existsSync(full)) return;
+  for (const entry of readdirSync(full, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(entry.name)) continue;
+    const child = `${rel}/${entry.name}`;
+    if (entry.isDirectory()) scanFiles(root, child, found);
+    else if (SCAN_EXTENSIONS.test(entry.name)) found.push(child);
+  }
+}
+
+/** The containers (names in docker-compose.yml) a project's tests and config point at. */
+export function detectContainers(root, dir, scanDirs) {
+  const files = [];
+  for (const sub of scanDirs) scanFiles(root, `${dir}/${sub}`, files);
+  const text = files.map((file) => readText(root, file)).join('\n');
+  return CONTAINER_HINTS.filter((hint) => hint.re.test(text)).map((hint) => hint.container);
+}
+
+/** Gradle project paths from the include(...) calls of settings.gradle.kts, e.g. ":libs:flags". */
+export function kotlinProjectPaths(root) {
+  const text = readText(root, 'settings.gradle.kts');
+  const paths = [];
+  for (const block of text.matchAll(/include\(([\s\S]*?)\)/g)) {
+    for (const name of block[1].matchAll(/"([^"]+)"/g)) paths.push(`:${name[1]}`);
+  }
+  return paths;
+}
+
+/** Adds the project(":x") references of a build script and of the convention plugins it applies. */
+function scanBuildScript(root, rel, refs, seenPlugins) {
+  if (!existsSync(join(root, rel))) return;
+  const text = readText(root, rel);
+  for (const match of text.matchAll(/project\("(:[^"]+)"\)/g)) refs.add(match[1]);
+  for (const match of text.matchAll(/id\("(taxfiller\.[\w.-]+)"\)/g)) {
+    if (seenPlugins.has(match[1])) continue;
+    seenPlugins.add(match[1]);
+    scanBuildScript(root, `buildSrc/src/main/kotlin/${match[1]}.gradle.kts`, refs, seenPlugins);
+  }
+}
+
+function kotlinProject(root, path) {
+  const dir = path.slice(1).replaceAll(':', '/');
+  const refs = new Set();
+  scanBuildScript(root, `${dir}/build.gradle.kts`, refs, new Set());
+  refs.delete(path);
+  const needs = detectContainers(root, dir, ['src/test', 'src/main/resources']);
+  return { name: dir, key: path, dir, deps: refs, needs };
+}
+
+export function kotlinProjects(root) {
+  const projects = kotlinProjectPaths(root)
+    .filter((path) =>
+      existsSync(join(root, path.slice(1).replaceAll(':', '/'), 'build.gradle.kts')),
+    )
+    .map((path) => kotlinProject(root, path));
+  const known = new Set(projects.map((project) => project.key));
+  for (const project of projects)
+    project.deps = new Set([...project.deps].filter((d) => known.has(d)));
+  return projects;
+}
+
+function workspaceDeps(json) {
+  const deps = new Set();
+  for (const field of [
+    'dependencies',
+    'devDependencies',
+    'peerDependencies',
+    'optionalDependencies',
+  ]) {
+    for (const [name, range] of Object.entries(json[field] ?? {})) {
+      if (String(range).startsWith('workspace:')) deps.add(name);
+    }
+  }
+  return deps;
+}
+
+function tsPackage(root, dir) {
+  const file = `${dir}/package.json`;
+  if (!existsSync(join(root, file))) return null;
+  const json = JSON.parse(readText(root, file));
+  const scripts = json.scripts ?? {};
+  return {
+    name: json.name,
+    key: json.name,
+    dir,
+    deps: workspaceDeps(json),
+    typecheck: Boolean(scripts.typecheck),
+    test: Boolean(scripts.test) && !/playwright/.test(scripts.test),
+  };
+}
+
+/** The `packages:` list of pnpm-workspace.yaml (read without a YAML parser: CI runs this before any install). */
+function workspacePatterns(root) {
+  const lines = readText(root, 'pnpm-workspace.yaml').split(/\r?\n/);
+  const start = lines.findIndex((line) => /^packages:/.test(line));
+  const patterns = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line)) break; // next top-level key
+    const item = /^\s+-\s*["']?([^"'\s#]+)/.exec(line);
+    if (item) patterns.push(item[1]);
+  }
+  return start < 0 ? [] : patterns;
+}
+
+/** Workspace packages of pnpm-workspace.yaml (patterns of the form `folder/*`) with their workspace deps. */
+export function tsPackages(root) {
+  const patterns = workspacePatterns(root);
+  const dirs = patterns.flatMap((pattern) => {
+    if (!pattern.endsWith('/*')) throw new Error(`unsupported workspace pattern: ${pattern}`);
+    return listDirs(root, pattern.slice(0, -2));
+  });
+  return dirs.map((dir) => tsPackage(root, dir)).filter(Boolean);
+}
+
+/** Python services: every folder under services/ with a pyproject.toml. */
+export function pythonProjects(root) {
+  return listDirs(root, 'services')
+    .filter((dir) => existsSync(join(root, dir, 'pyproject.toml')))
+    .map((dir) => ({
+      name: dir.split('/').pop(),
+      key: dir,
+      dir,
+      deps: new Set(),
+      needs: detectContainers(root, dir, ['tests', 'src']),
+    }));
+}
+
+export function loadModel(root) {
+  return { kotlin: kotlinProjects(root), ts: tsPackages(root), python: pythonProjects(root) };
+}
+
+/** The node whose folder is the longest prefix of the file, or undefined. */
+function ownerOf(file, nodes) {
+  let best;
+  for (const node of nodes) {
+    const inside = file.startsWith(`${node.dir}/`);
+    if (inside && (!best || node.dir.length > best.dir.length)) best = node;
+  }
+  return best;
+}
+
+/** The seeds plus everything that depends on them, directly or through other nodes. */
+export function withDependents(seeds, nodes) {
+  const result = new Set(seeds);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const node of nodes) {
+      if (result.has(node.key) || ![...node.deps].some((dep) => result.has(dep))) continue;
+      result.add(node.key);
+      grew = true;
+    }
+  }
+  return result;
+}
+
+function newState() {
+  return {
+    all: false,
+    allKotlin: false,
+    allTs: false,
+    allPython: false,
+    infra: false,
+    flags: false,
+    contracts: false,
+    docs: false,
+    scripts: false,
+    kotlin: new Set(),
+    ts: new Set(),
+    python: new Set(),
+  };
+}
+
+function applyLinks(file, state) {
+  for (const link of CROSS_LINKS) {
+    if (!link.re.test(file)) continue;
+    for (const dir of link.kotlin ?? []) state.kotlin.add(dir);
+    for (const name of link.ts ?? []) state.ts.add(name);
+  }
+}
+
+function attribute(file, model, state) {
+  const kotlin = ownerOf(file, model.kotlin);
+  if (kotlin) state.kotlin.add(kotlin.key);
+  const ts = ownerOf(file, model.ts);
+  if (ts) state.ts.add(ts.key);
+  const python = ownerOf(file, model.python);
+  if (python) state.python.add(python.key);
+}
+
+function applyFile(file, model, state) {
+  if (/\.md$/.test(file)) {
+    state.docs = true; // prose never builds anything
+    return;
+  }
+  for (const rule of FILE_RULES) {
+    if (rule.re.test(file)) for (const flag of rule.set) state[flag] = true;
+  }
+  applyLinks(file, state);
+  attribute(file, model, state);
+}
+
+/** Link targets are given as folders (Kotlin) or package names (TS); Gradle paths are the node keys. */
+function resolveKotlinTargets(state, model) {
+  const byDir = new Map(model.kotlin.map((project) => [project.dir, project.key]));
+  const keys = new Set();
+  for (const entry of state.kotlin) keys.add(byDir.get(entry) ?? entry);
+  return keys;
+}
+
+function selectKotlin(state, model) {
+  const everything = state.all || state.allKotlin;
+  const seeds = resolveKotlinTargets(state, model);
+  if (state.infra) model.kotlin.filter((p) => p.needs.length > 0).forEach((p) => seeds.add(p.key));
+  const keys = everything
+    ? new Set(model.kotlin.map((p) => p.key))
+    : withDependents(seeds, model.kotlin);
+  return model.kotlin
+    .filter((p) => keys.has(p.key))
+    .map((p) => ({ name: p.name, project: p.key, needs: p.needs.join(' ') }));
+}
+
+function selectTs(state, model) {
+  const keys =
+    state.all || state.allTs
+      ? new Set(model.ts.map((p) => p.key))
+      : withDependents(state.ts, model.ts);
+  return model.ts
+    .filter((p) => keys.has(p.key))
+    .map((p) => ({ name: p.name, dir: p.dir, typecheck: p.typecheck, test: p.test }));
+}
+
+function selectPython(state, model) {
+  const everything = state.all || state.allPython;
+  return model.python
+    .filter((p) => everything || state.python.has(p.key) || (state.infra && p.needs.length > 0))
+    .map((p) => ({ name: p.name, dir: p.dir, needs: p.needs.join(' ') }));
+}
+
+/** The jobs to run for a list of changed files (repository-relative, `/` separators). */
+export function computeAffected(root, files) {
+  const model = loadModel(root);
+  const state = newState();
+  for (const file of files) applyFile(file.replaceAll('\\', '/').trim(), model, state);
+  const everything = state.all;
+  return {
+    kotlin: selectKotlin(state, model),
+    ts: selectTs(state, model),
+    python: selectPython(state, model),
+    contracts: everything || state.contracts,
+    flags: everything || state.flags,
+    scripts: everything || state.scripts,
+    docs: everything || state.docs,
+  };
+}
+
+/** Rotten CROSS_LINKS: a missing target project, a missing test file or a test that no longer names the file. */
+export function linkProblems(root) {
+  const model = loadModel(root);
+  const problems = [];
+  for (const link of CROSS_LINKS) {
+    for (const dir of link.kotlin ?? []) {
+      if (!model.kotlin.some((p) => p.dir === dir)) problems.push(`no Kotlin project in ${dir}`);
+    }
+    for (const name of link.ts ?? []) {
+      if (!model.ts.some((p) => p.name === name)) problems.push(`no TypeScript package ${name}`);
+    }
+    for (const guard of link.guards) {
+      const exists = existsSync(join(root, guard.file));
+      if (!exists) problems.push(`${guard.file} is missing`);
+      else if (!readText(root, guard.file).includes(guard.needle))
+        problems.push(`${guard.file} no longer mentions ${guard.needle}`);
+    }
+  }
+  return problems;
+}
+
+function changedFiles(root, argv) {
+  const baseAt = argv.indexOf('--base');
+  if (argv.includes('--all')) return [ALL_SENTINEL];
+  if (argv.includes('--stdin')) return readFileSync(0, 'utf8').split(/\r?\n/);
+  if (baseAt < 0) return argv;
+  const base = argv[baseAt + 1];
+  if (!base || /^0+$/.test(base)) return [ALL_SENTINEL]; // a new branch has no base: run everything
+  try {
+    const out = execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    return out.split(/\r?\n/);
+  } catch {
+    return [ALL_SENTINEL]; // base not reachable (shallow clone, force push): run everything
+  }
+}
+
+function main(argv) {
+  const root = resolve(fileURLToPath(import.meta.url), '..', '..');
+  const files = changedFiles(root, argv).filter((file) => file.trim() !== '');
+  process.stdout.write(`${JSON.stringify(computeAffected(root, files))}\n`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2));
+}

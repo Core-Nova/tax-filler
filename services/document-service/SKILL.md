@@ -10,6 +10,8 @@ Tesseract 5 (`bul` + `eng` traineddata), pdfplumber / pypdfium2 for text layers,
 zxing-cpp for barcodes, PostgreSQL (metadata + extraction JSONB), S3-compatible
 object storage (originals), NATS JetStream (jobs and events), ClamAV.
 
+**Builds alone:** in `services/document-service`: `uv sync --frozen` then `uv run pytest -q` (own `pyproject.toml` and `uv.lock`); CI runs it only when this folder, `docker-compose.yml` or `infra/` changes.
+
 **Hard constraint:** no LLM, no cloud OCR, no model trained on user documents.
 Everything is deterministic: the same file and template version give the same
 output. Note: Tesseract's default LSTM recogniser is a small local neural
