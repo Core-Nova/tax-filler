@@ -9,10 +9,13 @@ data:
   MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
   NOTIFICATION_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/notification
   NATS_URL: nats://nats.taxfiller-data.svc:4222
+  # SMTP: Mailpit (taxfiller-data) in local-vm and dev. Staging and prod use Mailpit too until a mail provider
+  # is chosen (scripts/k8s-gen-overlays.mjs, MAIL_PLACEHOLDER): then set MAIL_HOST/MAIL_PORT, add the
+  # credentials secret and open the egress policy for the provider's address.
   MAIL_HOST: mailpit.taxfiller-data.svc
   MAIL_PORT: '1025'
   MAIL_FROM: Tax Filler <no-reply@taxfiller.localhost>
-  NOTIFICATION_LINK_HOSTS: taxfiller.localhost
+  NOTIFICATION_LINK_HOSTS: taxfiller.localhost,admin.taxfiller.localhost
 ---
 apiVersion: apps/v1
 kind: Deployment

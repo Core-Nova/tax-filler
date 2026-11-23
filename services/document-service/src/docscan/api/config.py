@@ -23,6 +23,9 @@ class Settings:
     )
     db_schema: str = field(default_factory=lambda: _env("DOCUMENT_DB_SCHEMA", "public"))
     s3_endpoint: str = field(default_factory=lambda: _env("S3_ENDPOINT", "http://localhost:8333"))
+    # Address the BROWSER can reach, used only to sign upload URLs; unset = s3_endpoint. Server-side
+    # reads and writes always use s3_endpoint.
+    s3_public_endpoint: str = field(default_factory=lambda: _env("S3_PUBLIC_ENDPOINT", ""))
     s3_access_key: str = field(default_factory=lambda: _env("S3_ACCESS_KEY", "dev-s3-access"))
     s3_secret_key: str = field(default_factory=lambda: _env("S3_SECRET_KEY", "dev-s3-secret"))
     s3_bucket: str = field(default_factory=lambda: _env("S3_BUCKET", "documents"))
@@ -56,6 +59,11 @@ class Settings:
     max_scan_attempts: int = 3
     sweep_interval_seconds: int = 60
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
+
+    @property
+    def signing_endpoint(self) -> str:
+        """Endpoint the pre-signed URLs are signed for (SigV4 signs the host)."""
+        return self.s3_public_endpoint.strip() or self.s3_endpoint
 
     @property
     def scan_subject(self) -> str:

@@ -13,6 +13,8 @@ data:
   SUBMISSION_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/submission
   SUBMISSION_DB_USER: submission_svc
   FILING_URL: http://filing-service.taxfiller.svc:8084
+  # user.deleted consumer and the outbox that confirms an account erasure (user.erasure_completed)
+  NATS_URL: nats://nats.taxfiller-data.svc:4222
 ---
 apiVersion: apps/v1
 kind: Deployment

@@ -13,15 +13,36 @@
 // there too. Only synthetic data: a generated address and a made-up personal number.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
+import { forwardPorts, trustLocalCa } from './cluster-access.mjs';
+
+// ERASURE_TARGET=cluster runs the same checks against the k3s cluster: every service and Mailpit is reached
+// through `kubectl port-forward` started in the VM, tokens come from the public https address, and the
+// databases are read with psql inside the postgres pod (taxfiller-data).
+const cluster = process.env.ERASURE_TARGET === 'cluster';
+if (cluster) {
+  trustLocalCa(import.meta.url);
+  await forwardPorts(
+    [
+      ['taxfiller', 'identity-service', 18081, 8081],
+      ['taxfiller', 'tax-engine', 18083, 8083],
+      ['taxfiller', 'filing-service', 18084, 8084],
+      ['taxfiller', 'document-service', 18085, 8085],
+      ['taxfiller', 'notification-service', 18086, 8086],
+      ['taxfiller', 'submission-service', 18089, 8089],
+      ['taxfiller-data', 'mailpit', 18025, 8025],
+    ].map(([ns, svc, local, remote]) => ({ ns, svc, local, remote })),
+  );
+}
+const local = (dev, port) => (cluster ? `http://127.0.0.1:${port}` : dev);
 
 const url = {
-  identity: process.env.IDENTITY_URL ?? 'http://localhost:8081',
-  engine: process.env.TAX_ENGINE_URL ?? 'http://localhost:8083',
-  filing: process.env.FILING_URL ?? 'http://localhost:8084',
-  document: process.env.DOCUMENT_URL ?? 'http://localhost:8085',
-  notification: process.env.NOTIFICATION_URL ?? 'http://localhost:8086',
-  submission: process.env.SUBMISSION_URL ?? 'http://localhost:8089',
-  mailpit: process.env.MAILPIT_URL ?? 'http://localhost:8025',
+  identity: process.env.IDENTITY_URL ?? local('http://localhost:8081', 18081),
+  engine: process.env.TAX_ENGINE_URL ?? local('http://localhost:8083', 18083),
+  filing: process.env.FILING_URL ?? local('http://localhost:8084', 18084),
+  document: process.env.DOCUMENT_URL ?? local('http://localhost:8085', 18085),
+  notification: process.env.NOTIFICATION_URL ?? local('http://localhost:8086', 18086),
+  submission: process.env.SUBMISSION_URL ?? local('http://localhost:8089', 18089),
+  mailpit: process.env.MAILPIT_URL ?? local('http://localhost:8025', 18025),
 };
 const vm = process.env.VM ?? 'Ubuntu-24.04';
 const pgContainer = process.env.PG_CONTAINER ?? 'taxfiller-postgres-1';
@@ -49,6 +70,13 @@ async function up(base, path) {
 }
 
 function sql(db, user, query) {
+  if (cluster) {
+    // superuser over the local socket inside the pod (no password); the query goes in on stdin
+    const run = `export KUBECONFIG=$HOME/.kube/config; kubectl -n taxfiller-data exec -i postgres-0 -- psql -U postgres -d ${db} -tA`;
+    return execFileSync('wsl', ['-d', vm, '--', 'bash', '-c', run], { input: query })
+      .toString()
+      .trim();
+  }
   const args = ['-d', vm, '-e', 'docker', 'exec', '-e', 'PGPASSWORD=dev-service', pgContainer];
   args.push('psql', '-h', 'localhost', '-U', user, '-d', db, '-tAc', query);
   return execFileSync('wsl', args).toString().trim();

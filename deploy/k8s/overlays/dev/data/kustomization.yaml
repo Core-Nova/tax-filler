@@ -28,3 +28,42 @@ patches:
   - target: { kind: Job, name: seaweedfs-buckets }
     patch: |-
       {"apiVersion":"v1","kind":"Job","metadata":{"name":"seaweedfs-buckets","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Ingress, name: seaweedfs-s3 }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/spec/tls/0/hosts/0",
+          "value": "s3.dev.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/spec/rules/0/host",
+          "value": "s3.dev.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/metadata/annotations/nginx.ingress.kubernetes.io~1cors-allow-origin",
+          "value": "https://dev.taxfiller.localhost"
+        }
+      ]
+  - target: { kind: Certificate, name: taxfiller-s3-tls }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/spec/commonName",
+          "value": "s3.dev.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/spec/dnsNames/0",
+          "value": "s3.dev.taxfiller.localhost"
+        }
+      ]
+  - target: { kind: Certificate, name: taxfiller-s3-tls }
+    patch: |-
+      {"apiVersion":"v1","kind":"Certificate","metadata":{"name":"taxfiller-s3-tls","annotations":{"argocd.argoproj.io/sync-wave":"-1"}}}
+  - target: { kind: Ingress, name: seaweedfs-s3 }
+    patch: |-
+      {"apiVersion":"v1","kind":"Ingress","metadata":{"name":"seaweedfs-s3","annotations":{"argocd.argoproj.io/sync-wave":"4"}}}

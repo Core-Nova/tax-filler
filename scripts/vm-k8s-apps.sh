@@ -8,7 +8,7 @@ set -euo pipefail
 export KUBECONFIG="$HOME/.kube/config"
 REPO=/mnt/c/Users/fiher/coding/tax-filler
 OVERLAY="$REPO/deploy/k8s/overlays/local-vm"
-APPS="identity-service tax-engine filing-service submission-service document-service document-worker bff client admin-web kong"
+APPS="identity-service tax-engine filing-service submission-service document-service document-worker notification-service bff client admin-web kong"
 
 for f in secrets.env app-secrets.env; do
   if [ ! -f "$OVERLAY/$f" ]; then

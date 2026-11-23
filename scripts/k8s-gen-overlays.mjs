@@ -22,6 +22,7 @@ const DEPLOYMENTS = {
   'submission-service': 1,
   'document-service': 1,
   'document-worker': 1,
+  'notification-service': 1,
   bff: 2,
   client: 2,
   'admin-web': 2,
@@ -35,6 +36,8 @@ const DEPLOYMENTS = {
 // (office or VPN ranges). Only environments with `adminAllow` get the annotation.
 const ADMIN_ALLOW = ['127.0.0.0/8', '10.42.0.0/16', '172.16.0.0/12'];
 const adminHost = (env) => `admin.${env.host}`;
+// Browser uploads: SeaweedFS S3 behind ingress-nginx on this host (base/data/s3-ingress.yaml).
+const s3Host = (env) => `s3.${env.host}`;
 const ENVS = {
   dev: {
     host: 'dev.taxfiller.localhost',
@@ -126,11 +129,13 @@ function configPatches(env, app, data) {
       jwks,
       replaceOp('/data/SUBMISSION_DB_URL', jdbcUrl(data, 'submission')),
       replaceOp('/data/FILING_URL', `http://filing-service.${app}.svc:8084`),
+      replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
     ]),
     jsonPatch({ kind: 'ConfigMap', name: 'document-service-config' }, [
       issuer,
       jwks,
       replaceOp('/data/S3_ENDPOINT', `http://seaweedfs.${data}.svc:8333`),
+      replaceOp('/data/S3_PUBLIC_ENDPOINT', `https://${s3Host(env)}`),
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
     ]),
     ...['document-service', 'document-worker'].map((n) =>
@@ -141,6 +146,16 @@ function configPatches(env, app, data) {
         ),
       ]),
     ),
+    // MAIL_PLACEHOLDER: no real mail provider is chosen yet, so every environment sends through the Mailpit of its
+    // data namespace (as identity does). When one is chosen: set MAIL_HOST and MAIL_PORT here, add its
+    // credentials, and open the notification-service-egress policy for the provider's address.
+    jsonPatch({ kind: 'ConfigMap', name: 'notification-service-config' }, [
+      replaceOp('/data/NOTIFICATION_DB_URL', jdbcUrl(data, 'notification')),
+      replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
+      replaceOp('/data/MAIL_HOST', `mailpit.${data}.svc`),
+      replaceOp('/data/MAIL_FROM', `Tax Filler <no-reply@${env.host}>`),
+      replaceOp('/data/NOTIFICATION_LINK_HOSTS', `${env.host},${adminHost(env)}`),
+    ]),
     jsonPatch({ kind: 'ConfigMap', name: 'identity-service-config' }, [
       issuer,
       replaceOp('/data/PUBLIC_BASE_URL', url),
@@ -311,6 +326,23 @@ function dataKustomization(env, app, data) {
     app,
   );
   const jobWave = annotate('Job', 'seaweedfs-buckets', 1);
+  const s3 = s3Host(env);
+  const s3Patches = [
+    jsonPatch({ kind: 'Ingress', name: 'seaweedfs-s3' }, [
+      replaceOp('/spec/tls/0/hosts/0', s3),
+      replaceOp('/spec/rules/0/host', s3),
+      replaceOp(
+        '/metadata/annotations/nginx.ingress.kubernetes.io~1cors-allow-origin',
+        `https://${env.host}`,
+      ),
+    ]),
+    jsonPatch({ kind: 'Certificate', name: 'taxfiller-s3-tls' }, [
+      replaceOp('/spec/commonName', s3),
+      replaceOp('/spec/dnsNames/0', s3),
+    ]),
+  ].join('');
+  const s3Waves =
+    annotate('Certificate', 'taxfiller-s3-tls', -1) + annotate('Ingress', 'seaweedfs-s3', 4);
   return `${header(env.name)}apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: ${data}
@@ -322,7 +354,7 @@ resources:
 labels:
   - pairs: { taxfiller.io/env: ${env.name} }
 patches:
-${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-from-taxfiller' }, [ns])}${priority}${jobWave}`;
+${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-from-taxfiller' }, [ns])}${priority}${jobWave}${s3Patches}${s3Waves}`;
 }
 
 function files(name, env) {

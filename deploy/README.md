@@ -106,6 +106,16 @@ into the VM by the `taxfiller-port-holder` service (see `scripts/vm-k8s-install.
 serves every host from one address, so no new forwarding is needed per host. With curl on Windows add
 `--ssl-no-revoke --cacert deploy/k8s/local-ca.crt`.
 
+## Browser uploads: S3 host (K823)
+
+`s3.<env host>` (`s3.taxfiller.localhost`, `s3.prod.`, `s3.staging.`, `s3.dev.`) is SeaweedFS S3 behind
+ingress-nginx, for the pre-signed upload URLs of document-service. Ingress `seaweedfs-s3` and certificate
+`taxfiller-s3-tls` live in the data namespace (Ingress and backend Service share a namespace; a TLS secret cannot
+cross namespaces); only the path `/documents` (bucket `documents`) is routed, body limit 20m (document-service's
+maximum), CORS for the web origin answered by ingress-nginx, NetworkPolicy `allow-ingress-nginx-to-s3`
+(ingress-nginx to seaweedfs:8333). A host, not a path prefix, because SigV4 signs the Host and the path: a
+prefix would need a rewrite and break the signature. `S3_PUBLIC_ENDPOINT` in `document-service-config` names it.
+
 ## Admin host (X19)
 
 `admin.<env host>` (`admin.taxfiller.localhost`, `admin.prod.taxfiller.localhost`, `admin.staging.`, `admin.dev.`)

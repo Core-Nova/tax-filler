@@ -26,6 +26,7 @@ if (uninstall) {
     'filing-service',
     'submission-service',
     'document-service',
+    'notification-service',
     'bff',
     'client',
     'kong',

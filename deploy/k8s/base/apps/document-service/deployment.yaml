@@ -12,6 +12,8 @@ data:
   IDENTITY_ISSUER: https://taxfiller.localhost
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
   S3_ENDPOINT: http://seaweedfs.taxfiller-data.svc:8333
+  # What the BROWSER reaches (ingress-nginx host s3.<host>, see data/s3-ingress.yaml): upload URLs are signed for it.
+  S3_PUBLIC_ENDPOINT: https://s3.taxfiller.localhost
   S3_BUCKET: documents
   NATS_URL: nats://nats.taxfiller-data.svc:4222
   # DOCUMENT_DB_URL is set in the Deployments because it carries the password

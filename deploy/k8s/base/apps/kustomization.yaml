@@ -8,6 +8,7 @@ resources:
   - filing-service
   - submission-service
   - document-service
+  - notification-service
   - bff
   - client
   - admin-web

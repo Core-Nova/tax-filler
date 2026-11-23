@@ -5,9 +5,16 @@
 // Needs: pnpm infra:up; identity 8081, BFF 8080, tax-engine 8083, filing 8084, document API 8085
 // and the document worker running; a sample PDF path as the first argument.
 import { readFileSync } from 'node:fs';
+import { forwardMailpit, trustLocalCa } from './cluster-access.mjs';
 
+// Against the k3s cluster: BFF_URL=https://taxfiller.localhost (the local CA is trusted and Mailpit is reached
+// through a port-forward the script starts, unless MAILPIT_URL is set); the sample must be uploadable through
+// the public S3 host (https://s3.taxfiller.localhost), as the browser does.
 const bff = process.env.BFF_URL ?? 'http://localhost:8080';
-const mailpit = process.env.MAILPIT_URL ?? 'http://localhost:8025';
+const cluster = bff.startsWith('https://');
+if (cluster) trustLocalCa(import.meta.url);
+const mailpit =
+  process.env.MAILPIT_URL ?? (cluster ? await forwardMailpit() : 'http://localhost:8025');
 const samplePath = process.argv[2];
 if (!samplePath) {
   console.error('usage: node scripts/smoke-documents.mjs <sample.pdf>');

@@ -20,8 +20,10 @@ Helper scripts, run from the repository root. Scripts named `vm-*.sh` run inside
 | `k8s-up.mjs`             | `pnpm k8s:up`: installs k3s, builds, deploys and checks everything end to end                                                                           |
 | `run.mjs`                | Launcher for non-Node toolchains: `gradle`, `python-test`, `python-lint`, `python-shape`                                                                |
 | `smoke-bff.mjs`          | Live sign-in through the BFF against the real identity-service                                                                                          |
+| `cluster-access.mjs`     | Helpers of the smoke scripts that target the cluster: trust the local CA, `kubectl port-forward` through the VM (Mailpit, services)                     |
 | `smoke-cluster.mjs`      | `pnpm k8s:smoke`: live sign-in over HTTPS against the k3s cluster                                                                                       |
-| `smoke-documents.mjs`    | Live check of the documents chain: upload, scan, proposal, confirm                                                                                      |
+| `smoke-documents.mjs`    | Live check of the documents chain: upload, scan, proposal, confirm (`BFF_URL=https://taxfiller.localhost` runs it against the cluster)                  |
+| `smoke-erasure.mjs`      | Live check of account deletion across services (`ERASURE_TARGET=cluster` runs it against the k3s cluster)                                               |
 | `smoke-identity.mjs`     | Live check of a running identity-service: register, read the mail, verify                                                                               |
 | `vm-check.sh`            | Checks the tools inside the VM                                                                                                                          |
 | `vm-gradle-wrapper.sh`   | Generates the Gradle wrapper with a Gradle container                                                                                                    |

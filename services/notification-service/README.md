@@ -51,6 +51,16 @@ Mail lands in Mailpit at http://localhost:8025. Settings (environment): `NOTIFIC
 `NOTIFICATION_DB_USER`, `NOTIFICATION_DB_PASSWORD`, `NATS_URL`, `MAIL_HOST`, `MAIL_PORT`,
 `MAIL_FROM`, `NOTIFICATION_LINK_HOSTS` (comma separated), `NOTIFICATION_SENDER` (`smtp` or `log`).
 
+## Container and cluster
+
+`Dockerfile` (build context: the repository root; Temurin 21, uid 10001). Build and push in the VM:
+`scripts/docker-build-all.sh --push notification-service`. Manifests:
+[deploy/k8s/base/apps/notification-service](../../deploy/k8s/base/apps/README.md): Deployment on 8086 with
+actuator probes, database `notification`, NATS and SMTP from the ConfigMap. SMTP is the Mailpit of the data
+namespace in every environment until a mail provider is chosen (`MAIL_PLACEHOLDER` in
+`scripts/k8s-gen-overlays.mjs`). Nothing may reach the pod (NetworkPolicy); its egress is DNS, PostgreSQL, NATS and
+Mailpit only. `/dev/templates` needs the `dev` Spring profile, which no manifest sets.
+
 ## Behaviour worth knowing
 
 - Idempotent by `messageId`: the `message_log` row is the guard; a redelivery of a sent, refused or

@@ -8,12 +8,14 @@ resources:
   - data/nats.yaml
   - data/seaweedfs.yaml
   - data/mailpit.yaml
+  - data/s3-ingress.yaml
   - data/networkpolicy.yaml
   - apps/identity-service
   - apps/tax-engine
   - apps/filing-service
   - apps/submission-service
   - apps/document-service
+  - apps/notification-service
   - apps/bff
   - apps/client
   - apps/admin-web

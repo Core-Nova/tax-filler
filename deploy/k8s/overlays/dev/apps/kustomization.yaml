@@ -17,6 +17,7 @@ replicas:
   - { name: submission-service, count: 1 }
   - { name: document-service, count: 1 }
   - { name: document-worker, count: 1 }
+  - { name: notification-service, count: 1 }
   - { name: bff, count: 1 }
   - { name: client, count: 1 }
   - { name: admin-web, count: 1 }
@@ -130,6 +131,11 @@ patches:
           "op": "replace",
           "path": "/data/FILING_URL",
           "value": "http://filing-service.taxfiller-dev.svc:8084"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-dev-data.svc:4222"
         }
       ]
   - target: { kind: ConfigMap, name: document-service-config }
@@ -149,6 +155,11 @@ patches:
           "op": "replace",
           "path": "/data/S3_ENDPOINT",
           "value": "http://seaweedfs.taxfiller-dev-data.svc:8333"
+        },
+        {
+          "op": "replace",
+          "path": "/data/S3_PUBLIC_ENDPOINT",
+          "value": "https://s3.dev.taxfiller.localhost"
         },
         {
           "op": "replace",
@@ -172,6 +183,35 @@ patches:
           "op": "replace",
           "path": "/spec/template/spec/containers/0/env/1/value",
           "value": "host=postgres.taxfiller-dev-data.svc port=5432 dbname=document user=document_svc password=$(DB_PASSWORD)"
+        }
+      ]
+  - target: { kind: ConfigMap, name: notification-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/NOTIFICATION_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-dev-data.svc:5432/notification"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-dev-data.svc:4222"
+        },
+        {
+          "op": "replace",
+          "path": "/data/MAIL_HOST",
+          "value": "mailpit.taxfiller-dev-data.svc"
+        },
+        {
+          "op": "replace",
+          "path": "/data/MAIL_FROM",
+          "value": "Tax Filler <no-reply@dev.taxfiller.localhost>"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NOTIFICATION_LINK_HOSTS",
+          "value": "dev.taxfiller.localhost,admin.dev.taxfiller.localhost"
         }
       ]
   - target: { kind: ConfigMap, name: identity-service-config }
@@ -276,6 +316,9 @@ patches:
   - target: { kind: Deployment, name: document-worker }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"document-worker","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: notification-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"notification-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
   - target: { kind: Deployment, name: bff }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"bff","annotations":{"argocd.argoproj.io/sync-wave":"2"}}}

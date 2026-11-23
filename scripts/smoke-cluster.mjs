@@ -5,48 +5,12 @@
 // IP; wait a minute after scripts/vm-k8s-apps-check.sh before running this.
 // Mailpit is reached through `kubectl port-forward` started inside the VM (nothing is exposed
 // publicly); set MAILPIT_URL to use another address and skip the port-forward.
-import { spawn, spawnSync } from 'node:child_process';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { forwardMailpit, trustLocalCa } from './cluster-access.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const caFile = path.resolve(here, '../deploy/k8s/local-ca.crt');
-if (!process.env.NODE_EXTRA_CA_CERTS) {
-  const re = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
-    stdio: 'inherit',
-    env: { ...process.env, NODE_EXTRA_CA_CERTS: caFile },
-  });
-  process.exit(re.status ?? 1);
-}
+trustLocalCa(import.meta.url);
 
 const base = process.env.BASE_URL ?? 'https://taxfiller.localhost';
-let mailpit = process.env.MAILPIT_URL;
-let forward;
-if (!mailpit) {
-  mailpit = 'http://127.0.0.1:18025';
-  forward = spawn(
-    'wsl',
-    [
-      '-d',
-      'Ubuntu-24.04',
-      '--',
-      'bash',
-      '-c',
-      'KUBECONFIG=$HOME/.kube/config exec kubectl -n taxfiller-data port-forward svc/mailpit 18025:8025',
-    ],
-    { stdio: 'ignore' },
-  );
-  for (let i = 0; i < 40; i += 1) {
-    try {
-      if ((await fetch(`${mailpit}/api/v1/info`)).ok) break;
-    } catch {
-      // not ready yet
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-}
-const cleanup = () => forward?.kill();
-process.on('exit', cleanup);
+const mailpit = process.env.MAILPIT_URL ?? (await forwardMailpit());
 
 const email = `smoke-${Date.now()}@example.test`;
 const password = 'correct horse battery';
@@ -214,5 +178,5 @@ try {
   step('sign-out with the CSRF token works', out.status === 204);
   step('/me is refused after sign-out', (await browse(`${base}/api/v1/me`)).status === 401);
 } finally {
-  cleanup();
+  // the Mailpit port-forward stops when the process exits (cluster-access.mjs)
 }

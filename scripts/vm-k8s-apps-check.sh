@@ -15,7 +15,7 @@ c() { curl -sS -m 15 --cacert "$CA" --resolve taxfiller.localhost:443:127.0.0.1 
 echo "== pods"
 kubectl -n taxfiller get pods
 NOT_READY="$(kubectl -n taxfiller get pods --no-headers | awk '{split($2,a,"/"); if (a[1]!=a[2] || $3!="Running") print $1}')"
-for a in identity-service tax-engine filing-service submission-service document-service document-worker bff client kong; do
+for a in identity-service tax-engine filing-service submission-service document-service document-worker notification-service bff client kong; do
   kubectl -n taxfiller get pods -l app=$a --no-headers | grep -q Running || NOT_READY="$NOT_READY $a(missing)"
 done
 [ -z "$NOT_READY" ] && ok "all app pods Ready" || bad "not ready: $NOT_READY"
@@ -74,6 +74,24 @@ r="$(probe taxfiller seaweedfs.taxfiller-data.svc 8333 app=document-worker)"; [ 
 r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=document-worker)"; [ "$r" = CLOSED ] && ok "document-worker -> redis blocked" || bad "document-worker -> redis got '$r'"
 r="$(probe taxfiller identity-service.taxfiller.svc 8081 app=document-worker)"; [ "$r" = CLOSED ] && ok "document-worker -> identity blocked" || bad "document-worker -> identity got '$r'"
 r="$(probe taxfiller bff.taxfiller.svc 8080 app=document-worker)"; [ "$r" = CLOSED ] && ok "document-worker -> bff blocked" || bad "document-worker -> bff got '$r'"
+
+r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=notification-service)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "notification-service -> postgres allowed" || bad "notification-service -> postgres got '$r'"
+r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=notification-service)"; [ "$r" = OPEN ] && ok "notification-service -> nats allowed" || bad "notification-service -> nats got '$r'"
+r="$(probe taxfiller mailpit.taxfiller-data.svc 1025 app=notification-service)"; [ "$r" = OPEN ] && ok "notification-service -> smtp allowed" || bad "notification-service -> smtp got '$r'"
+# a fresh pod can reach anything for an instant until the policy is programmed: a block counts once it shows
+r=OPEN; for try in 1 2 3; do r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=notification-service)"; [ "$r" = CLOSED ] && break; done; [ "$r" = CLOSED ] && ok "notification-service -> redis blocked" || bad "notification-service -> redis got '$r'"
+r="$(probe taxfiller notification-service.taxfiller.svc 8086 app=bff)"; [ "$r" = CLOSED ] && ok "bff -> notification-service blocked (no ingress rule)" || bad "bff -> notification-service got '$r'"
+r="$(probe default seaweedfs.taxfiller-data.svc 8333)"; [ "$r" = CLOSED ] && ok "default -> seaweedfs:8333 blocked" || bad "default -> seaweedfs:8333 got '$r'"
+
+echo "== browser uploads (S3 host)"
+S3=https://s3.taxfiller.localhost
+c3() { curl -sS -m 15 --cacert "$CA" --resolve s3.taxfiller.localhost:443:127.0.0.1 "$@"; }
+OUT="$(c3 -o /dev/null -w '%{http_code}' -X PUT --data-binary x $S3/documents/check/unsigned)"
+[ "$OUT" = 403 ] && ok "unsigned PUT to the documents bucket is refused ($OUT)" || bad "unsigned PUT -> $OUT"
+OUT="$(c3 -o /dev/null -w '%{http_code}' $S3/returns/x)"
+[ "$OUT" = 404 ] && ok "other buckets are not routed ($OUT)" || bad "/returns/x -> $OUT"
+H="$(c3 -D - -o /dev/null -X OPTIONS -H 'Origin: https://taxfiller.localhost' -H 'Access-Control-Request-Method: PUT' $S3/documents/x | tr -d '' | grep -i '^access-control-allow-origin')"
+echo "$H" | grep -q 'https://taxfiller.localhost' && ok "CORS preflight allows the web origin" || bad "CORS preflight: '$H'"
 
 echo "== rate limit on /login (5 per minute per IP)"
 CODES=""; for i in 1 2 3 4 5 6 7 8; do CODES="$CODES $(c -o /dev/null -w '%{http_code}' $BASE/login)"; done

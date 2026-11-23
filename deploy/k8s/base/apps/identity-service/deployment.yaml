@@ -14,6 +14,8 @@ data:
   IDENTITY_COOKIE_SECURE: 'true'
   IDENTITY_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/identity
   NATS_URL: nats://nats.taxfiller-data.svc:4222
+  # services that must confirm an account erasure (user.erasure_completed); same as the code default, explicit
+  ERASURE_EXPECTED_SERVICES: filing-service,submission-service,document-service,notification-service
   TAXFILLER_IDENTITY_CLIENTS_BFF_REDIRECTURIS_0: https://taxfiller.localhost/api/v1/auth/callback
   ADMIN_REDIRECT_URI: https://admin.taxfiller.localhost/api/admin/auth/callback
 ---

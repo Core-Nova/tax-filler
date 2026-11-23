@@ -1,0 +1,50 @@
+# Browser uploads: https://s3.taxfiller.localhost/documents/... reaches SeaweedFS S3 (port 8333). The pre-signed
+# upload URLs of document-service are signed for this host (S3_PUBLIC_ENDPOINT), because SigV4 signs the Host
+# header: a host (not a path prefix) keeps the signed path identical to the one SeaweedFS sees, so no rewrite.
+# Path-style addressing: bucket "documents" is the first path element. Only that bucket is routed ("returns"
+# and the bucket list are not reachable). A URL still needs a valid signature, so the route grants nothing
+# by itself. The Ingress must live in this namespace (its backend Service is here), hence its own certificate.
+# Methods cannot be restricted without a snippet (disabled in ingress-nginx); the signature binds one method.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: seaweedfs-s3
+  namespace: taxfiller-data
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+    # document-service accepts 20 MB at most (Settings.max_bytes); stream the body, do not buffer it to disk
+    nginx.ingress.kubernetes.io/proxy-body-size: 20m
+    nginx.ingress.kubernetes.io/proxy-request-buffering: 'off'
+    # the web app (origin https://taxfiller.localhost) PUTs from the browser: answer the preflight here
+    nginx.ingress.kubernetes.io/enable-cors: 'true'
+    nginx.ingress.kubernetes.io/cors-allow-origin: https://taxfiller.localhost
+    nginx.ingress.kubernetes.io/cors-allow-methods: PUT, GET, HEAD, OPTIONS
+    nginx.ingress.kubernetes.io/cors-allow-headers: Content-Type,Content-Length,Content-MD5,Authorization,x-amz-content-sha256,x-amz-date,x-amz-user-agent
+    nginx.ingress.kubernetes.io/cors-expose-headers: ETag
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [s3.taxfiller.localhost]
+      secretName: taxfiller-s3-tls
+  rules:
+    - host: s3.taxfiller.localhost
+      http:
+        paths:
+          - {
+              path: /documents,
+              pathType: Prefix,
+              backend: { service: { name: seaweedfs, port: { number: 8333 } } },
+            }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: taxfiller-s3-tls
+  namespace: taxfiller-data
+spec:
+  secretName: taxfiller-s3-tls
+  commonName: s3.taxfiller.localhost
+  dnsNames: [s3.taxfiller.localhost]
+  duration: 8760h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: taxfiller-ca, kind: ClusterIssuer }

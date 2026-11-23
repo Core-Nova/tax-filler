@@ -30,13 +30,16 @@ data is needed for OCR tests; the host copy is in `services/document-service/tes
 `python -m docscan.worker`. Build and push in the VM: `scripts/docker-build-all.sh --push document-service`.
 Manifests: [deploy/k8s/base/apps/document-service](../../deploy/k8s/base/apps/README.md) (Deployments
 `document-service` and `document-worker`, Service on 8085, readiness `/health/ready`, worker egress limited to
-DNS, PostgreSQL, NATS and S3 by NetworkPolicy). The browser uploads to the pre-signed URL, so `S3_ENDPOINT`
-must be an address the browser can reach; in the cluster it is the in-cluster SeaweedFS (open point K822).
+DNS, PostgreSQL, NATS and S3 by NetworkPolicy). The browser uploads to the pre-signed URL, so that URL must
+name an address the browser can reach: `S3_PUBLIC_ENDPOINT` (optional; unset = `S3_ENDPOINT`) is used only to
+sign upload URLs, with its own boto client because SigV4 signs the Host header; server-side reads and writes keep
+`S3_ENDPOINT`. In the cluster it is `https://s3.<host>` (ingress-nginx to SeaweedFS, bucket `documents` only, see
+`deploy/k8s/base/data/s3-ingress.yaml`).
 
 ## Configuration
 
 Environment variables read in `src/docscan/api/config.py` (defaults are for local development):
-`PORT` (8085), `DOCUMENT_DB_URL`, `DOCUMENT_DB_SCHEMA`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
+`PORT` (8085), `DOCUMENT_DB_URL`, `DOCUMENT_DB_SCHEMA`, `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
 `S3_BUCKET` (`documents`), `S3_REGION`, `S3_PREFIX`, `NATS_URL`, `DOCUMENT_STREAM`,
 `DOCUMENT_SUBJECT_PREFIX`, `IDENTITY_STREAM`, `USER_DELETED_SUBJECT`, `CONSUMER_PREFIX`,
 `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `IDENTITY_AUDIENCE`, `LOG_LEVEL`. Limits (20 MB, 30 pages,

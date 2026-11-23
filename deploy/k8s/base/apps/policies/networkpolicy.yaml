@@ -192,3 +192,32 @@ spec:
         - { protocol: TCP, port: 5432 }
         - { protocol: TCP, port: 4222 }
         - { protocol: TCP, port: 8333 }
+---
+# notification-service has no ingress rule (default-deny-ingress applies: it consumes NATS commands and calls
+# out only) and its egress is limited to DNS, PostgreSQL, NATS and the SMTP server (Mailpit until a provider is
+# chosen). The data namespace is matched by its tier label, which every environment's data namespace carries.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: notification-service-egress
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: notification-service }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - namespaceSelector: { matchLabels: { taxfiller.io/tier: data } }
+          podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [postgres, nats, mailpit] }
+      ports:
+        - { protocol: TCP, port: 5432 }
+        - { protocol: TCP, port: 4222 }
+        - { protocol: TCP, port: 1025 }

@@ -43,3 +43,19 @@ spec:
     - from:
         - podSelector:
             matchLabels: { app: seaweedfs-buckets }
+---
+# Browser uploads: ingress-nginx forwards https://s3.<host>/documents/... to SeaweedFS S3, nothing else of it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-nginx-to-s3
+  namespace: taxfiller-data
+spec:
+  podSelector:
+    matchLabels: { app: seaweedfs }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+      ports:
+        - { protocol: TCP, port: 8333 }

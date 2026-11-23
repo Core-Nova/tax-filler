@@ -22,9 +22,19 @@ class Storage:
         self.bucket = settings.s3_bucket
         self.prefix = settings.s3_prefix
         self._ttl = settings.upload_url_ttl
-        self.client = boto3.client(
+        self.client = self._make_client(settings, settings.s3_endpoint)
+        # SigV4 signs the Host header, a browser URL needs a client for the public host.
+        self._signer = (
+            self.client
+            if settings.signing_endpoint == settings.s3_endpoint
+            else self._make_client(settings, settings.signing_endpoint)
+        )
+
+    @staticmethod
+    def _make_client(settings: Settings, endpoint: str):
+        return boto3.client(
             "s3",
-            endpoint_url=settings.s3_endpoint,
+            endpoint_url=endpoint,
             aws_access_key_id=settings.s3_access_key,
             aws_secret_access_key=settings.s3_secret_key,
             region_name=settings.s3_region,
@@ -49,7 +59,7 @@ class Storage:
 
     # operations --------------------------------------------------------------------
     def presign_put(self, key: str, content_type: str, size: int) -> str:
-        return self.client.generate_presigned_url(
+        return self._signer.generate_presigned_url(
             "put_object",
             Params={
                 "Bucket": self.bucket,

@@ -7,12 +7,21 @@ One folder per component, all in namespace `taxfiller`, each applicable alone (`
   (`document-worker`, same image, command `python -m docscan.worker`, no port, no Service); ConfigMap
   `document-service-config`. The worker's egress is limited by `policies` to DNS, PostgreSQL, NATS and S3; nothing
   may reach it. Image: `scripts/docker-build-all.sh --push document-service`
-- `notification-service/`: Deployment, Service, ConfigMap; not yet listed in `base/kustomization.yaml` (add it, with `policies/` unchanged, once the image is built and the first publisher is deployed)
+- `notification-service/`: Deployment (port 8086, actuator probes), Service, ConfigMap; consumes `notify.email.requested`
+  from NATS and sends over SMTP (Mailpit in the data namespace until a mail provider is chosen). Nothing may reach
+  it (no ingress rule); egress is limited to DNS, PostgreSQL, NATS and Mailpit by `policies`. `/dev/templates`
+  exists only under the `dev` Spring profile, which no manifest sets. Image:
+  `scripts/docker-build-all.sh --push notification-service`
 - `admin-web/`: Deployment, Service for the admin panel (static files, nginx); its Ingress is `ingress/admin-ingress.yaml`
 - `admin-service/`: Deployment, Service, ConfigMap; not yet listed in `base/kustomization.yaml` (add it once the image is built and the first service reads flags from it)
 - `kong/`: DB-less Kong, declarative config in `kong.yml` (ConfigMap generated with a hash suffix)
 - `ingress/`: Ingress for `taxfiller.localhost` (TLS secret `taxfiller-tls`, class `nginx`)
 - `policies/`: NetworkPolicies (default deny ingress plus the allowed hops)
+
+Browser uploads: `../data/s3-ingress.yaml` exposes SeaweedFS S3 for the bucket `documents` only, at
+`https://s3.<host>/documents/...` (own certificate `taxfiller-s3-tls` in the data namespace, NetworkPolicy
+ingress-nginx -> seaweedfs:8333). `document-service-config` sets `S3_PUBLIC_ENDPOINT` to that host; upload URLs are
+signed for it, server-side S3 calls keep `S3_ENDPOINT`.
 
 Secrets come from the overlay: `data-credentials` and `app-credentials` (see the root README, section
 "Kubernetes (k3s in the VM)").
