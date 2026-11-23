@@ -67,6 +67,9 @@ issues:
   relief_answer_unsure:
     bg: 'Облекчението не е приложено, докато отговорът е „не съм сигурен“.'
     en: 'The relief was not applied while the answer is ''not sure''.'
+  relief_contractor_condition:
+    bg: 'Облекчението за ремонт не е приложено: изпълнителят трябва да не е търговец и да не е свързано лице (отговорът е „не“ или „не съм сигурен“).'
+    en: 'The home repair relief was not applied: the contractor must not be a trader or a related person (the answer is "no" or "not sure").'
   relief_blocked_public_debts:
     bg: 'Облекчението не е приложено заради публични задължения.'
     en: 'The relief was not applied because of public debts.'

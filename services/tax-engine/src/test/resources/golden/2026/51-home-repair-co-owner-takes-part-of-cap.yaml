@@ -1,0 +1,44 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Home repair relief (чл. 22е): the cap of 1022.58 is per home and shared by its co-owners. The home is co-owned (L9A),
+# another co-owner claims too (L9B) and this person takes 400.00 of the cap (L9C); the contractor is confirmed (L9D).
+# Expected values worked by hand from the 2026 parameters (rate 10%%, rounding half up at the row), not copied from the engine.
+#   home repair      min(paid 1500.00, own part 400.00, cap 1022.58, base 15000.00) = 400.00
+#   taxable base     15000.00 - 400.00                                              = 14600.00
+#   tax due          14600.00 x 10%%                                                 = 1460.00
+#   result           1460.00 - 1500.00 withheld                                     = -40.00
+name: Home repair relief with a co-owner taking part of the cap
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'yes'
+    L9A: 'yes'
+    L9B: 'yes'
+    L9C: '400.00'
+    L9D: 'yes'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '15000.00', tax_withheld: '1500.00' },
+      }
+  details: { relief.home_repair: '1500.00' }
+expected:
+  /reliefs/0/key: home_repair
+  /reliefs/0/claimed: '1500.00'
+  /reliefs/0/allowed: '400.00'
+  /taxableBase: '14600.00'
+  /tax/due: '1460.00'
+  /tax/result: '-40.00'
+issueCodes: []

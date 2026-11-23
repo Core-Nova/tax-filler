@@ -1,7 +1,7 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: '2026.0.4'
+version: '2026.0.5'
 currency: EUR
 
 blocks:
@@ -706,6 +706,72 @@ questions:
         en: 'Did you pay for repairs to your home with invoices?',
       }
     options: *yesNo
+
+  # Home repair relief (чл. 22е): the cap is per home and shared by its co-owners, so we ask about co-ownership
+  # and about the contractor. L9A to L9D are asked only when L9 is yes.
+  - key: L9A
+    block: reliefs
+    when: { eq: [L9, 'yes'] }
+    type: SINGLE
+    text:
+      {
+        bg: 'Жилището, което ремонтира, в съсобственост ли е?',
+        en: 'Is the home you repaired co-owned?',
+      }
+    help:
+      {
+        bg: 'Облекчението за ремонт има таван за цялото жилище, а не за всеки собственик поотделно. Затова питаме за съсобствениците.',
+        en: 'The repair relief has one cap for the whole home, not one per owner. That is why we ask about co-owners.',
+      }
+    options: *yesNo
+
+  - key: L9B
+    block: reliefs
+    when: { all: [{ eq: [L9, 'yes'] }, { eq: [L9A, 'yes'] }] }
+    type: SINGLE
+    text:
+      {
+        bg: 'Ползва ли друг съсобственик същото облекчение за това жилище през тази година?',
+        en: 'Does another co-owner claim this relief for the same home this year?',
+      }
+    help:
+      {
+        bg: 'Общото облекчение на всички съсобственици не може да надвиши тавана за жилището. Ако друг също го ползва, трябва да си поделите тавана.',
+        en: 'The reliefs of all co-owners together cannot exceed the cap for the home. If another co-owner claims it too, you have to share the cap.',
+      }
+    options: *yesNo
+
+  - key: L9C
+    block: reliefs
+    when: { all: [{ eq: [L9, 'yes'] }, { eq: [L9A, 'yes'] }, { eq: [L9B, 'yes'] }] }
+    type: MONEY
+    min: 0
+    text:
+      {
+        bg: 'Каква част от тавана за жилището ползваш ти (в евро)?',
+        en: 'How much of the cap for the home do you take (in euro)?',
+      }
+    help:
+      {
+        bg: 'Договорете се със съсобствениците коя част от тавана ползва всеки. Сборът от частите не бива да е над тавана; ако въведеш повече от тавана, ще ползваме тавана.',
+        en: 'Agree with the co-owners how much of the cap each takes. The parts together must not exceed the cap; if you enter more than the cap, we use the cap.',
+      }
+
+  - key: L9D
+    block: reliefs
+    when: { eq: [L9, 'yes'] }
+    type: SINGLE
+    text:
+      {
+        bg: 'Потвърждаваш ли, че изпълнителят на ремонта не е търговец и не ти е свързано лице?',
+        en: 'Do you confirm that the contractor is not a trader and not a related person?',
+      }
+    help:
+      {
+        bg: 'Облекчението важи само ако ремонтът е извършен от лице, което не е търговец по Търговския закон, и което не е свързано с теб (напр. роднина по права линия или съпруг). При „не“ или „не съм сигурен“ облекчението не се прилага.',
+        en: 'The relief applies only if the work was done by someone who is not a trader under the Commercial Act and who is not related to you (for example a direct relative or spouse). With "no" or "not sure" the relief is not applied.',
+      }
+    options: *yesNoUnsure
 
   - key: L10
     block: reliefs

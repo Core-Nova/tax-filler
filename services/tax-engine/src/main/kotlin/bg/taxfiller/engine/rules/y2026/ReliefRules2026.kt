@@ -227,6 +227,77 @@ class ChildrenDisabledRelief : ReliefRule {
     }
 }
 
+/**
+ * Labour paid for repairing a home (чл. 22е, questionnaire L9, L9A to L9D). The cap is per home and shared by its
+ * co-owners, so a person whose co-owner claims too takes only the part named in L9C, never above the cap. The relief
+ * is not applied unless the contractor is confirmed to be neither a trader nor a related person (L9D).
+ */
+class HomeRepairRelief : ReliefRule {
+    override val key = "home_repair"
+    override val articleKey = "relief.home_repair.cap"
+
+    override fun applies(run: Run2026): Boolean {
+        if (!run.eq("L9", "yes")) return false
+        return when (run.answer("L9D")?.toString()) {
+            "yes" -> true
+            null -> {
+                run.error("answer_missing", "answer:L9D")
+                false
+            }
+            else -> {
+                run.warning("relief_contractor_condition", "answer:L9D")
+                false
+            }
+        }
+    }
+
+    override fun claim(
+        run: Run2026,
+        totalBase: BigDecimal,
+    ): ReliefClaim? {
+        val paid = run.detail(DETAIL)
+        if (paid == null) {
+            missingDetail(run, DETAIL, "answer:L9")
+            return null
+        }
+        val cap = capForPerson(run) ?: return null
+        return ReliefClaim(paid, cap, listOf("answer:L9", "answer:L9D", "detail:$DETAIL"))
+    }
+
+    /** The whole cap, or the person's part of it when a co-owner of the same home claims too; null when an answer is missing. */
+    private fun capForPerson(run: Run2026): BigDecimal? {
+        val cap = run.params.number(articleKey)
+        val shared = coOwnerClaims(run) ?: return null
+        if (!shared) return cap
+        val part = run.amountAnswer("L9C")
+        if (part == null) {
+            run.error("answer_missing", "answer:L9C")
+            return null
+        }
+        return Money.min(part, cap)
+    }
+
+    /** True when the home is co-owned and another co-owner claims; null (with an error recorded) when an answer is missing. */
+    private fun coOwnerClaims(run: Run2026): Boolean? {
+        if (run.answer("L9A") == null) return missingAnswer(run, "L9A")
+        if (!run.eq("L9A", "yes")) return false
+        if (run.answer("L9B") == null) return missingAnswer(run, "L9B")
+        return run.eq("L9B", "yes")
+    }
+
+    private fun missingAnswer(
+        run: Run2026,
+        key: String,
+    ): Boolean? {
+        run.error("answer_missing", "answer:$key")
+        return null
+    }
+
+    companion object {
+        private const val DETAIL = "relief.home_repair"
+    }
+}
+
 /** The relief rules of 2026, wired once; the order they run in comes from the parameters. */
 object ReliefRules2026 {
     fun all(): List<ReliefRule> =
@@ -253,8 +324,6 @@ object ReliefRules2026 {
             MortgageInterestRelief(),
             ChildrenRelief(),
             ChildrenDisabledRelief(),
-            PaidAmountRelief("home_repair", "relief.home_repair.cap", "L9", "relief.home_repair") { run, _ ->
-                run.params.number("relief.home_repair.cap")
-            },
+            HomeRepairRelief(),
         )
 }

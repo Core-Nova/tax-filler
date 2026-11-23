@@ -138,7 +138,7 @@ The order follows the form instructions for the year (`verify` against the 2026 
    due for the year feed step 3 (they come off the freelance incomes). See "Decisions during build".
 3. **Contributions** paid by the person reduce the base of the category they belong to.
 4. **Total annual base** = sum of `taxable` of all non-final incomes.
-5. **Reliefs** (H19) in the order of the parameter `relief.order` (чл. 21 fixes the first five: чл. 18, 19, 20, 22в, 22г; donations, mortgage interest and home repair follow, provisional); each one computes
+5. **Reliefs** (H19) in the order of the parameter `relief.order` (чл. 21 fixes the first five: чл. 18, 19, 20, 22в, 22г; donations, mortgage interest and home repair follow, provisional; the home repair cap is per home and shared by co-owners: the person takes the whole cap, or the part named in answer L9C when another co-owner claims, and the relief is left out when L9D is "no" or "unsure"; FX11); each one computes
    `claimed` from answers and items, `allowed` after its cap (fixed amount, % of the base,
    65% overall cap for donations); the running base never goes below 0; unused relief is lost.
 6. **Tax due** = taxable base × rate (10%), rounded to 2 places.
@@ -318,7 +318,7 @@ reading was taken; change them here first, then in code.
   held up to a year, or "something else" sold; H18 computes the rest), ERROR `sale_item_missing`, ERROR
   `sale_currency_not_converted`, WARNING `selfinsured_unsure` (F3 "not sure"), WARNING `selfinsured_months_assumed`,
   ERROR `selfinsured_months_invalid`, ERROR `non_resident_not_supported` (S2 "no"), WARNING `resident_unsure`. ERROR `answer_missing`
-  when an answer the computation needs is absent.
+  when an answer the computation needs is absent (for home repair: L9A, L9B, L9C when it applies, and L9D), WARNING `relief_contractor_condition` (L9D "no" or "not sure": home repair not applied).
 - **Pack version** is not bumped: `parameters.yaml` and `messages.yaml` are new files of 2026.0.4, which has not
   opened yet. Texts are in `messages.yaml`, appendix numbers are `reference` parameters (the form model of H21
   will replace them).
@@ -334,7 +334,7 @@ reading was taken; change them here first, then in code.
 ### Decisions during build: self-insured balance and sales (H16, H18)
 
 The skills are short on both; the simplest reading was taken and every number is a `provisional` parameter (see
-`verify`). The rule pack questions are unchanged (version 2026.0.4); `form.yaml` was 2026.0.2 (2026.1.0 since FX05 to FX07) and `documents.yaml` gained
+`verify`). The rule pack questions are unchanged here (version 2026.0.4; 2026.0.5 since FX11 added the home repair follow-ups L9A to L9D); `form.yaml` was 2026.0.2 (2026.1.0 since FX05 to FX07) and `documents.yaml` gained
 two document types.
 
 - **Self-insured balance (H16)** runs when F3 is "yes" and F6 (chosen monthly insurable income) and F7 (months) are

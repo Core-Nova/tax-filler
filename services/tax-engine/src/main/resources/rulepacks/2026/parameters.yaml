@@ -52,6 +52,8 @@ parameters:
   - { key: relief.children.tier_max, value: '3', unit: count, article: 'ЗДДФЛ чл. 22в', provisional: true }
   # per child with a disability of 50% or more; verify against the 2026 State Budget Act (NRA handbook 2026, fiche II.II.8)
   - { key: relief.children_disabled.amount, value: '6135.50', unit: EUR, article: 'ЗДДФЛ чл. 22г', provisional: true }
+  # the cap is per home (not per person) and shared by all co-owners of that home: their reliefs together cannot exceed it
+  # (NRA handbook 2026, fiche II.II.10); a co-owner who shares it names his part in answer L9C
   - { key: relief.home_repair.cap, value: '1022.58', unit: EUR, article: 'ЗДДФЛ чл. 22е', provisional: true } # 2 000 лв
   - { key: relief.mortgage.principal_cap, value: '51129.19', unit: EUR, article: 'ЗДДФЛ чл. 22а', provisional: true } # 100 000 лв
 

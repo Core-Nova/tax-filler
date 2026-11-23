@@ -97,6 +97,19 @@ class InterviewTest {
     }
 
     @Test
+    fun `home repair follow-ups are asked only when it is claimed, and the shared amount only when a co-owner claims`() {
+        val base = mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs
+        val none = walk(base + mapOf("L9" to "no"))
+        none.none { it.startsWith("L9") && it != "L9" } shouldBe true
+        val own = walk(base + mapOf("L9" to "yes", "L9A" to "no", "L9D" to "yes"))
+        own.filter { it.startsWith("L9") } shouldContainExactly listOf("L9", "L9A", "L9D")
+        val shared = walk(base + mapOf("L9" to "yes", "L9A" to "yes", "L9B" to "yes", "L9C" to "300.00", "L9D" to "yes"))
+        shared.filter { it.startsWith("L9") } shouldContainExactly listOf("L9", "L9A", "L9B", "L9C", "L9D")
+        val alone = walk(base + mapOf("L9" to "yes", "L9A" to "yes", "L9B" to "no", "L9D" to "yes"))
+        alone.filter { it.startsWith("L9") } shouldContainExactly listOf("L9", "L9A", "L9B", "L9D")
+    }
+
+    @Test
     fun `the children question is a yes-no question in reliefs, asked right after S4`() {
         val s3 = pack.question("S3")!!
         s3.block shouldBe "reliefs"
@@ -211,6 +224,10 @@ class InterviewTest {
                 "L7A" to "unsure",
                 "L8" to "yes",
                 "L9" to "yes",
+                "L9A" to "yes",
+                "L9B" to "yes",
+                "L9C" to "300.00",
+                "L9D" to "yes",
                 "L10" to "no",
             )
         for (mask in 1 until (1 shl types.size)) {
@@ -488,7 +505,7 @@ class InterviewTest {
             .options
             .first { it.value == "none" }
             .exclusive shouldBe true
-        pack.version shouldBe "2026.0.4"
+        pack.version shouldBe "2026.0.5"
     }
 
     @Test

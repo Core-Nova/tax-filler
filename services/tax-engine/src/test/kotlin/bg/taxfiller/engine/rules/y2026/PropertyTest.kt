@@ -43,6 +43,7 @@ class PropertyTest {
         val details = mutableMapOf<String, String?>()
         if (reliefs) {
             extra += listOf("L3" to "yes", "L4" to "yes", "L5" to "yes", "L9" to "yes", "L10" to "yes", "L8" to "yes")
+            extra += listOf("L9A" to "no", "L9D" to "yes")
             details += mapOf("relief.voluntary_pension" to euros(rnd, 3000), "relief.voluntary_insurance" to euros(rnd, 3000))
             details += mapOf("relief.home_repair" to euros(rnd, 2000), "relief.pension_service" to euros(rnd, 3000))
         }

@@ -8,6 +8,8 @@ description: Contract and rules for the stateless tax engine — per-year rule p
 **Stack:** Kotlin, stateless HTTP service (also consumable as a library in
 tests). No database. Rule packs are versioned artifacts bundled in the image.
 
+**Builds alone:** `.\gradlew.bat :services:tax-engine:check`; it depends on `libs/*` only, never on another service, and CI runs it only when it or a lib it uses changes (also on `contracts/` changes, for its contract test).
+
 ## Responsibilities
 
 Given a case's answers and items, for a tax year:
@@ -107,7 +109,7 @@ what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `
 
 - `rules/TaxYearCalculator` is the interface; `rules/y2026/Calculator2026` implements 2026 in the order of the
   contract: incomes (`IncomeBuilder2026`), total base, reliefs (`ReliefApplier2026` with one `ReliefRule` per relief
-  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`; a public debt, S4, blocks every relief and the cashless credit through `PublicDebts2026`; percentage caps use the total base; the discount is 5% of the whole tax to pay and `discount.toPayAfter` is form row 11 with cents; the form row cuts it down; `relief.order` follows чл. 21: 18, 19, 20, 22в, 22г, then donations, mortgage interest, home repair), the self-insured yearly balance
+  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`; a public debt, S4, blocks every relief and the cashless credit through `PublicDebts2026`; percentage caps use the total base; the discount is 5% of the whole tax to pay and `discount.toPayAfter` is form row 11 with cents; the form row cuts it down; `relief.order` follows чл. 21: 18, 19, 20, 22в, 22г, then donations, mortgage interest, home repair; `HomeRepairRelief` (чл. 22е, FX11): the cap is per home and shared by co-owners, so questions L9A to L9D ask about co-ownership, whether another co-owner claims and the person's part (L9C, never above the cap), and the relief is not applied, with warning `relief_contractor_condition`, unless the contractor is confirmed not a trader and not related, L9D), the self-insured yearly balance
   (`Equalisation2026`, H16: contributions due on the insurable income held between the date-ranged monthly minima and
   maxima, against advance paid; result in `equalisation`, contributions of the year taken off the freelance incomes),
   sales (`SalesBuilder2026`, H18: `transfers` for appendix 5 plus TRANSFER incomes; property from `notary_deed` items,

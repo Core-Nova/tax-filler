@@ -1,0 +1,37 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Home repair relief (чл. 22е): the contractor is a related person (L9D no), so the relief is not applied and a warning says so.
+# Expected values worked by hand from the 2026 parameters (rate 10%%, rounding half up at the row), not copied from the engine.
+#   taxable base     15000.00 (no relief)
+#   tax due          15000.00 x 10%%                                                 = 1500.00
+#   result           1500.00 - 1200.00 withheld                                     = 300.00
+name: Home repair relief not applied when the contractor is a related person
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'yes'
+    L9A: 'no'
+    L9D: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '15000.00', tax_withheld: '1200.00' },
+      }
+  details: { relief.home_repair: '1500.00' }
+expected:
+  /taxableBase: '15000.00'
+  /tax/due: '1500.00'
+  /tax/result: '300.00'
+issueCodes: [relief_contractor_condition]

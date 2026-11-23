@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test
 
 private fun Computation.allowed(key: String) = reliefs.single { it.key == key }.allowed.toPlainString()
 
+private val REPAIR = mapOf("L9" to "yes", "L9D" to "yes")
 private val CHILDREN = mapOf("S3" to "yes", "L1" to "no", "L2" to "no")
 
 class ReliefStepsTest {
@@ -69,7 +70,8 @@ class ReliefStepsTest {
     @Test
     fun `public debts block every relief, not only the children ones`() {
         val answers =
-            CHILDREN + mapOf("S4" to "yes", "L3" to "yes", "L4" to "yes", "L5" to "yes", "L6" to "yes", "L9" to "yes", "L10" to "yes")
+            CHILDREN + REPAIR + mapOf("S4" to "yes", "L3" to "yes", "L4" to "yes", "L5" to "yes", "L6" to "yes") +
+                mapOf("L9A" to "no", "L10" to "yes")
         val details =
             mapOf(
                 "children.count" to "1",
@@ -192,8 +194,59 @@ class ReliefStepsTest {
 
     @Test
     fun `home repair labour is capped`() {
-        val c = compute(employee("20000.00", "2000.00", mapOf("L9" to "yes"), mapOf("relief.home_repair" to "3000.00")))
+        val c = compute(employee("20000.00", "2000.00", REPAIR + mapOf("L9A" to "no"), mapOf("relief.home_repair" to "3000.00")))
         c.allowed("home_repair") shouldBe "1022.58"
+        c.codes().shouldBeEmpty()
+    }
+
+    @Test
+    fun `a co-owner who does not share the cap with another claimant gets all of it`() {
+        val answers = REPAIR + mapOf("L9A" to "yes", "L9B" to "no")
+        val c = compute(employee("20000.00", "2000.00", answers, mapOf("relief.home_repair" to "3000.00")))
+        c.allowed("home_repair") shouldBe "1022.58"
+    }
+
+    @Test
+    fun `a co-owner who shares the cap takes only the named part, never above the cap`() {
+        val answers = REPAIR + mapOf("L9A" to "yes", "L9B" to "yes")
+        val details = mapOf("relief.home_repair" to "3000.00")
+        compute(employee("20000.00", "2000.00", answers + mapOf("L9C" to "300.00"), details)).allowed("home_repair") shouldBe "300.00"
+        compute(employee("20000.00", "2000.00", answers + mapOf("L9C" to "5000.00"), details)).allowed("home_repair") shouldBe "1022.58"
+        // what was paid is still the limit
+        val small = mapOf("relief.home_repair" to "100.00")
+        compute(employee("20000.00", "2000.00", answers + mapOf("L9C" to "300.00"), small)).allowed("home_repair") shouldBe "100.00"
+    }
+
+    @Test
+    fun `a shared cap without the person's part is an error and the relief is left out`() {
+        val answers = REPAIR + mapOf("L9A" to "yes", "L9B" to "yes")
+        val c = compute(employee("20000.00", "2000.00", answers, mapOf("relief.home_repair" to "3000.00")))
+        c.reliefs.shouldBeEmpty()
+        c.issues.single { it.code == "answer_missing" }.refs shouldBe listOf("answer:L9C")
+    }
+
+    @Test
+    fun `a missing co-ownership answer is an error and the relief is left out`() {
+        val c = compute(employee("20000.00", "2000.00", mapOf("L9" to "yes", "L9D" to "yes"), mapOf("relief.home_repair" to "300.00")))
+        c.reliefs.shouldBeEmpty()
+        c.issues.single { it.code == "answer_missing" }.refs shouldBe listOf("answer:L9A")
+    }
+
+    @Test
+    fun `a contractor who is a trader or a related person, or not known, leaves the relief out with a warning`() {
+        listOf("no", "unsure").forEach { answer ->
+            val answers = mapOf("L9" to "yes", "L9A" to "no", "L9D" to answer)
+            val c = compute(employee("20000.00", "2000.00", answers, mapOf("relief.home_repair" to "500.00")))
+            c.reliefs.shouldBeEmpty()
+            c.issues.single { it.code == "relief_contractor_condition" }.refs shouldBe listOf("answer:L9D")
+        }
+    }
+
+    @Test
+    fun `a missing contractor answer is an error and the relief is left out`() {
+        val c = compute(employee("20000.00", "2000.00", mapOf("L9" to "yes", "L9A" to "no"), mapOf("relief.home_repair" to "500.00")))
+        c.reliefs.shouldBeEmpty()
+        c.issues.single { it.code == "answer_missing" }.refs shouldBe listOf("answer:L9D")
     }
 
     @Test
