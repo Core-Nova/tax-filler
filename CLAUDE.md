@@ -12,7 +12,9 @@ The task list is the "UI · To-do" tab of the design document: phases A to R in
 dependency order, first unticked item is next. Choices made without asking are
 in the "Assumptions" tab; follow the user's edits there. A scheduled routine
 ("Tax filler: continue design and build") works through the list every 6 hours.
-Build items include their tests and end with a local commit; never push.
+Build items include their tests and end with a local commit; never push: not to GitHub and not to
+the local Gitea (`pnpm git:sync` is off until the owner says otherwise). The owner will set up one
+GitHub monorepo (all services and the UI in their folders) when they judge it ready.
 Tick each item in the same run as its commit, and at the end of every run update
 the "Progress & blockers" tab (counts per phase, milestones, running now, blockers).
 
