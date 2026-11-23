@@ -49,8 +49,8 @@ Services never send email themselves and never hold SMTP settings. They publish
 - Preview: `GET /dev/templates` and `/dev/templates/{name}/{locale}` exist only in profiles
   `dev` and `local`.
 
-Templates in place: `verify_email` (used by identity-service), `welcome`, `password_reset`,
-`password_changed` (the last three are templates only until their flows exist).
+Templates in place: `verify_email` and `password_reset` (both used by identity-service; reset link valid 30 minutes, param
+`link`), `welcome` and `password_changed` (templates only until their flows exist).
 
 ## Triggers
 

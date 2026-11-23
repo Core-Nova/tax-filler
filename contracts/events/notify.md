@@ -50,7 +50,7 @@ in a template or in `reason`.
 | --- | --- | --- |
 | `verify_email` | `link` | identity-service, registration and resend |
 | `welcome` | `first_name`, `link` | not wired yet |
-| `password_reset` | `link` | not wired yet |
+| `password_reset` | `link` | identity-service, `POST /password-reset/requests` (link to `<web app>/reset-password?token=...`, valid 30 minutes, single use; `reason` `password_reset.requested`) |
 | `password_changed` | `date`, `link` | not wired yet |
 
 ## Outcomes

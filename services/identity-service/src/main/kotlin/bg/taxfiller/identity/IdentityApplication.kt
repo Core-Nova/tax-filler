@@ -23,6 +23,7 @@ data class IdentityProperties(
     val clients: Clients,
     val mfa: Mfa = Mfa(),
     val devSeed: DevSeed = DevSeed(),
+    val passwordReset: PasswordReset = PasswordReset(),
 ) {
     data class Clients(
         val bff: Client,
@@ -45,6 +46,14 @@ data class IdentityProperties(
         val issuerLabel: String = "TaxFiller",
         val maxFailedAttempts: Int = 5,
         val lockMinutes: Long = 5,
+    )
+
+    /** Password reset (D12): how long a link lives and how many requests one address and one client address may make per window. */
+    data class PasswordReset(
+        val tokenMinutes: Long = 30,
+        val perAddressLimit: Int = 3,
+        val perIpLimit: Int = 10,
+        val windowMinutes: Long = 60,
     )
 
     /** Development-only staff accounts, see DevSeedRunner. Active only with profile dev or local. */

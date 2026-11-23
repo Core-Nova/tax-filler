@@ -4,4 +4,4 @@ we got a request to reset the password of your account. Open the link to choose 
 
 {{link}}
 
-The link is valid for one hour. If you did not ask for a new password, ignore this message and your current password stays in place.
+The link is valid for 30 minutes and works once. If you did not ask for a new password, ignore this message and your current password stays in place.

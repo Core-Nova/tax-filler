@@ -67,6 +67,33 @@ class CapturingNotifier : VerificationNotifier {
             .substringAfter("token=")
 }
 
+/** Captures the password-reset emails identity-service would have asked notification-service to send. */
+class CapturingResetNotifier : PasswordResetNotifier {
+    data class Sent(
+        val userId: UUID,
+        val email: String,
+        val link: String,
+    )
+
+    val sent = CopyOnWriteArrayList<Sent>()
+
+    override fun requestReset(
+        userId: UUID,
+        email: String,
+        link: String,
+    ) {
+        sent.add(Sent(userId, email, link))
+    }
+
+    fun sentTo(email: String): List<Sent> = sent.filter { it.email == email }
+
+    fun tokenFor(email: String): String =
+        sentTo(email)
+            .last()
+            .link
+            .substringAfter("token=")
+}
+
 /** A clock the tests move by hand, so the resend limits can be checked without waiting. */
 class MutableClock(
     private var now: Instant = Instant.now(),
@@ -80,6 +107,11 @@ class MutableClock(
     fun advance(by: Duration) {
         now = now.plus(by)
     }
+
+    /** Puts the clock back, for tests that move a clock shared with other tests. */
+    fun set(instant: Instant) {
+        now = instant
+    }
 }
 
 @TestConfiguration
@@ -87,6 +119,10 @@ class TestBeans {
     @Bean
     @Primary
     fun capturingNotifier(): CapturingNotifier = CapturingNotifier()
+
+    @Bean
+    @Primary
+    fun capturingResetNotifier(): CapturingResetNotifier = CapturingResetNotifier()
 
     @Bean
     @Primary

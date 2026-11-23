@@ -116,6 +116,84 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /password-reset/requests:
+    post:
+      tags: [accounts]
+      operationId: requestPasswordReset
+      summary: Ask for a password-reset link by e-mail
+      description: |
+        Public, called by the BFF; exempt from CSRF. Always answers 202 with the same body, whether or not the
+        address has an account, whether or not the account is verified and whether or not a rate limit was hit,
+        so it cannot be used to find out who has an account. For an existing, verified, not deleted account within
+        the limits a single-use token is created (32 random bytes, only its SHA-256 stored, valid 30 minutes; older
+        open tokens of the account are ended) and `notify.email.requested` is published with the template
+        `password_reset` and the param `link` (`<public base URL>/reset-password?token=...`). Limits (window of
+        60 minutes, counted in the database): 3 requests per address and 10 per client address; over a limit
+        nothing is sent and the answer is unchanged. The client address is taken from the `X-Client-Ip` header
+        (set by the BFF), else the caller's own address. Publishes no user event.
+      security: []
+      parameters:
+        - name: X-Client-Ip
+          in: header
+          required: false
+          description: Address of the browser that asked, set by the BFF; used for the per-client-address limit only.
+          schema: { type: string, maxLength: 45 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202':
+          description: Accepted (the same for every address)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: reset_requested }
+        '400':
+          description: "`validation_failed`: the value is not an e-mail address (format only, says nothing about accounts)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /password-reset/confirm:
+    post:
+      tags: [accounts]
+      operationId: confirmPasswordReset
+      summary: Set a new password with the token from the reset link
+      description: |
+        Public, called by the BFF; exempt from CSRF. The token must exist, be unused and not expired
+        (otherwise `invalid_token`, checked before the password). The new password follows the registration
+        rules (10 to 128 characters, not the address, not an obvious choice, at least 5 different characters);
+        a weak password is refused with `weak_password` and the token is NOT spent, so the person can try again.
+        On success: the new Argon2id hash is stored, the token is marked used (it works once) and every other
+        open reset token of the account is ended, the failed-login counter and its lock are cleared, and every
+        session of the account is revoked (refresh tokens; access tokens already issued live out their
+        10 minutes). An account with a second factor still needs it at the next sign-in. Publishes no user event.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string, maxLength: 200 }
+                newPassword: { type: string, maxLength: 1000 }
+      responses:
+        '204': { description: Password changed; all sessions ended }
+        '400':
+          description: "`invalid_token` (unknown, used, expired or empty token) or `weak_password`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /users/me:
     get:
       tags: [accounts]

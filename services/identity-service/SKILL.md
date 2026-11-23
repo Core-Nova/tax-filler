@@ -78,6 +78,7 @@ publishes `delegation.revoked` so services can drop open sessions.
 
 - Public OIDC: `/auth/authorize`, `/auth/token`, `/auth/userinfo`, `/.well-known/*`
 - `POST /users`, `GET /users/me`, `DELETE /users/me`
+- `POST /password-reset/requests`, `POST /password-reset/confirm`: public, password reset (D12)
 - `GET /users/me/sessions`, `DELETE /users/me/sessions/{id}`, `POST /users/me/sessions/sign-out-everywhere` — own sessions (D11)
 - `POST /accountants/verification`, `GET /accountants/me/clients`
 - `POST /invitations`, `POST /invitations/{code}/accept`
@@ -100,6 +101,32 @@ the mail is lost and the user asks for a new link. Resend limits per account: 1 
 day (counted from `one_time_token.created_at`); over the limit the endpoint answers as usual and
 sends nothing. Contract: `contracts/events/notify.md`. Needs notification-service running to
 deliver (see `scripts/smoke-identity.mjs`).
+
+## Password reset (D12)
+
+`PasswordResetController` -> `PasswordResetService` -> `PasswordResetRepository` (+ `PasswordResetRateLimiter`). Contract:
+`contracts/openapi/identity.yaml`.
+
+- `POST /password-reset/requests {email}`: always 202 `{"status":"reset_requested"}` for every address, verified or not, deleted or
+  not, over a limit or not (no account enumeration). The service generates and hashes a token and runs the limiter and the account
+  lookup for every address, so the work is the same; the only extra work for a real account is two small writes and the after-commit
+  publish (timing is "constant-ish", not constant).
+- Token: 32 random bytes (`OneTimeTokens`, base64url, 43 characters), stored as SHA-256 in `one_time_token` with purpose
+  `reset_password`, expiry 30 minutes (`taxfiller.identity.password-reset.token-minutes`), single use (`used_at`), checked against
+  the injected `Clock`. A new request marks every older open reset token of that account as used.
+- Email: `notify.email.requested`, template `password_reset`, param `link` = `PUBLIC_BASE_URL/reset-password?token=...` (the base URL
+  of the verification mail), reason `password_reset.requested`, locale `taxfiller.identity.default-locale`. Same after-commit,
+  no-outbox publisher as the verification mail (`EmailCommandSender`): a lost publish means the person asks again.
+- Limits (`rate_limit_hit` table, hashed keys, window `window-minutes` = 60): `per-address-limit` 3 and `per-ip-limit` 10; over a limit
+  nothing is sent and the answer is the same. Unknown addresses count too. The IP comes from `X-Client-Ip` (the BFF sets it), else the
+  socket address. Known weakness: someone who keeps asking for a victim's address uses up that address's three requests per hour (the
+  victim still gets those mails, so a reset works, but a fourth is held until the window moves on).
+- `POST /password-reset/confirm {token, newPassword}`: 204 or 400 `invalid_token` / `weak_password`. Token first, then the registration
+  password rules (`UserService.isAcceptablePassword`); a weak password rolls back, so the link survives a typing mistake. Success: new
+  Argon2id hash, token used, other open reset tokens ended, `failed_logins` and `locked_until` cleared (an admin lock, status
+  `locked`, stays), `UserSessions.revokeAll` (refresh tokens; access tokens live out their 10 minutes). The second factor is untouched,
+  so a staff account still needs it at the next sign-in. No user event is published (none is designed in `usage.md`).
+- Never logged: token, address, password. Log lines carry the user id only.
 
 ## Staff roles, second factor and the admin API (X10, X11, D06)
 

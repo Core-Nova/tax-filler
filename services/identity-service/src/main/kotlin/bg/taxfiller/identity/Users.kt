@@ -1,6 +1,7 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.event.UserEventRecorder
+import bg.taxfiller.identity.model.OneTimeTokens
 import bg.taxfiller.security.Role
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DuplicateKeyException
@@ -9,14 +10,11 @@ import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Repository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.security.MessageDigest
-import java.security.SecureRandom
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
-import java.util.Base64
 import java.util.UUID
 
 /** When a one-time link was issued and when it stops working. */
@@ -115,6 +113,14 @@ class UserRepository(
         jdbc.sql("update app_user set failed_logins = 0, locked_until = null where id = ? and failed_logins <> 0").param(id).update()
     }
 
+    /** Replaces the password hash; used by the password reset. */
+    fun updatePasswordHash(
+        id: UUID,
+        passwordHash: String,
+    ) {
+        jdbc.sql("update app_user set password_hash = ?, updated_at = now() where id = ?").params(passwordHash, id).update()
+    }
+
     fun saveToken(
         tokenHash: String,
         userId: UUID,
@@ -187,7 +193,6 @@ class UserService(
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(UserService::class.java)
-    private val random = SecureRandom()
 
     /**
      * Creates an account and sends the verification link. Returns nothing on purpose: the caller
@@ -245,16 +250,10 @@ class UserService(
         email: String,
         reason: String,
     ) {
-        val token = newToken()
+        val token = OneTimeTokens.generate()
         val now = clock.instant()
         users.saveToken(sha256(token), userId, PURPOSE_VERIFY, TokenTimes(now, now.plus(Duration.ofHours(24))))
         notifier.requestVerification(userId, email, "${props.publicBaseUrl}/verify-email?token=$token", reason)
-    }
-
-    private fun newToken(): String {
-        val bytes = ByteArray(32)
-        random.nextBytes(bytes)
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     }
 
     companion object {
@@ -279,7 +278,6 @@ class UserService(
             return true
         }
 
-        fun sha256(value: String): String =
-            MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
+        fun sha256(value: String): String = OneTimeTokens.hash(value)
     }
 }

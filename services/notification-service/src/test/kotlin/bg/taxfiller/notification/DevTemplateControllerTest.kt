@@ -33,7 +33,7 @@ class DevTemplateControllerTest {
     fun `lists the templates`() {
         mvc.get("/dev/templates").andExpect {
             status { isOk() }
-            jsonPath("$[*].name") { value(org.hamcrest.Matchers.hasItem("verify_email")) }
+            jsonPath("$[*].name") { value(org.hamcrest.Matchers.hasItems("verify_email", "password_reset")) }
             jsonPath("$[0].name") { value("password_changed") }
             jsonPath("$[0].locales[0]") { value("bg") }
             jsonPath("$[0].locales[1]") { value("en") }
@@ -53,6 +53,18 @@ class DevTemplateControllerTest {
             status { isOk() }
             content { contentTypeCompatibleWith("text/plain") }
             content { string(org.hamcrest.Matchers.containsString("Confirm your email")) }
+        }
+    }
+
+    @Test
+    fun `the password reset template is previewed in both languages`() {
+        mvc.get("/dev/templates/password_reset/bg").andExpect {
+            status { isOk() }
+            content { string(org.hamcrest.Matchers.containsString("30 минути")) }
+        }
+        mvc.get("/dev/templates/password_reset/en?format=txt").andExpect {
+            status { isOk() }
+            content { string(org.hamcrest.Matchers.containsString("reset-password?token=")) }
         }
     }
 

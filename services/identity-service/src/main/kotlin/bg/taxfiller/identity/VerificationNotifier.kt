@@ -1,17 +1,12 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.messaging.CommandPublisher
-import bg.taxfiller.messaging.EmailRecipient
-import bg.taxfiller.messaging.EmailRequested
 import bg.taxfiller.messaging.JetStreamCommandPublisher
 import bg.taxfiller.messaging.NotifyContract
 import com.fasterxml.jackson.databind.ObjectMapper
-import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.transaction.support.TransactionSynchronization
-import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Clock
 import java.util.UUID
 
@@ -35,56 +30,52 @@ interface VerificationNotifier {
  * minute and 5 a day), which is acceptable for this message.
  */
 class NotifyVerificationNotifier(
-    private val publisher: CommandPublisher,
-    private val json: ObjectMapper,
-    private val props: IdentityProperties,
+    publisher: CommandPublisher,
+    json: ObjectMapper,
+    props: IdentityProperties,
 ) : VerificationNotifier {
-    private val log = LoggerFactory.getLogger(NotifyVerificationNotifier::class.java)
+    private val sender = EmailCommandSender(publisher, json, props, "verification email")
 
     override fun requestVerification(
         userId: UUID,
         email: String,
         link: String,
         reason: String,
-    ) {
-        val command =
-            EmailRequested(
-                messageId = UUID.randomUUID().toString(),
-                template = TEMPLATE,
-                locale = props.defaultLocale,
-                recipient = EmailRecipient(userId, email),
-                params = mapOf("link" to link),
-                reason = reason,
-            )
-        afterCommit { publish(userId, command) }
-    }
-
-    private fun afterCommit(action: () -> Unit) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            action()
-            return
-        }
-        TransactionSynchronizationManager.registerSynchronization(
-            object : TransactionSynchronization {
-                override fun afterCommit() = action()
-            },
-        )
-    }
-
-    private fun publish(
-        userId: UUID,
-        command: EmailRequested,
-    ) {
-        try {
-            publisher.publish(NotifyContract.EMAIL_REQUESTED, command.messageId, json.writeValueAsBytes(command))
-        } catch (e: Exception) {
-            // no address, no link, no exception text: only who is affected and what kind of failure
-            log.warn("verification email not published user={} error={}", userId, e.javaClass.simpleName)
-        }
-    }
+    ) = sender.requestAfterCommit(TEMPLATE, userId, email, mapOf("link" to link), reason)
 
     private companion object {
         const val TEMPLATE = "verify_email"
+    }
+}
+
+/**
+ * Asks for the password-reset email (template `password_reset`, param `link`) through the same after-commit
+ * command publisher as the verification email.
+ */
+interface PasswordResetNotifier {
+    fun requestReset(
+        userId: UUID,
+        email: String,
+        link: String,
+    )
+}
+
+class NotifyPasswordResetNotifier(
+    publisher: CommandPublisher,
+    json: ObjectMapper,
+    props: IdentityProperties,
+) : PasswordResetNotifier {
+    private val sender = EmailCommandSender(publisher, json, props, "password reset email")
+
+    override fun requestReset(
+        userId: UUID,
+        email: String,
+        link: String,
+    ) = sender.requestAfterCommit(TEMPLATE, userId, email, mapOf("link" to link), REASON)
+
+    companion object {
+        const val TEMPLATE = "password_reset"
+        const val REASON = "password_reset.requested"
     }
 }
 
@@ -104,4 +95,11 @@ class NotifyConfig {
         json: ObjectMapper,
         props: IdentityProperties,
     ): VerificationNotifier = NotifyVerificationNotifier(publisher, json, props)
+
+    @Bean
+    fun passwordResetNotifier(
+        @Qualifier("notifyPublisher") publisher: JetStreamCommandPublisher,
+        json: ObjectMapper,
+        props: IdentityProperties,
+    ): PasswordResetNotifier = NotifyPasswordResetNotifier(publisher, json, props)
 }
