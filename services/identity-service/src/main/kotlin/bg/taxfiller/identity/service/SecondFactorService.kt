@@ -2,12 +2,14 @@ package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.entity.TotpEntity
+import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.identity.model.ActivationResult
 import bg.taxfiller.identity.model.Base32
 import bg.taxfiller.identity.model.CodeOutcome
 import bg.taxfiller.identity.model.MfaStatus
 import bg.taxfiller.identity.model.Totp
 import bg.taxfiller.identity.repository.TotpRepository
+import bg.taxfiller.messaging.LoginFailureReason
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -52,17 +54,24 @@ class SecondFactorService(
     private val cipher: SecretCipher,
     private val checker: TotpCodeChecker,
     private val recovery: RecoveryCodes,
+    private val events: UserEventRecorder,
     private val props: IdentityProperties,
     private val clock: Clock,
 ) {
-    /** Checks a code at sign-in against the confirmed second factor. */
+    /** Checks a code at sign-in against the confirmed second factor; a refused code is announced as `user.login_failed`. */
     @Transactional
     fun verify(
         userId: UUID,
         rawCode: String,
     ): CodeOutcome {
-        val row = totp.find(userId)?.takeIf { it.confirmed } ?: return CodeOutcome.INVALID
-        return attempt(row) { acceptsTotpOrRecovery(row, rawCode) }
+        val row = totp.find(userId)?.takeIf { it.confirmed }
+        val outcome = if (row == null) CodeOutcome.INVALID else attempt(row) { acceptsTotpOrRecovery(row, rawCode) }
+        when (outcome) {
+            CodeOutcome.OK -> Unit
+            CodeOutcome.INVALID -> events.loginFailed(userId, LoginFailureReason.MFA_FAILED)
+            CodeOutcome.LOCKED -> events.loginFailed(userId, LoginFailureReason.LOCKED)
+        }
+        return outcome
     }
 
     /** Checks the first code of a new enrolment; on success the second factor is switched on and recovery codes are issued. */

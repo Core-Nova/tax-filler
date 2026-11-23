@@ -29,7 +29,8 @@ info:
     acknowledgement. Kotlin consumers (`libs/messaging` `ConsumerSettings`): five deliveries, backoff
     1 s, 5 s, 30 s, 2 min. document-service's Python consumers (`api/bus.py`) have their own settings
     (scan job: ack wait 300 s, `max_deliveries + 2` deliveries). Consumers must be idempotent. Publishers of usage events publish after their
-    database transaction commits; a lost event costs one count and nobody retries it.
+    database transaction commits; a lost event costs one count and nobody retries it (identity-service's account events
+    are the exception: since D17 they go through its outbox and are published at least once).
 
     **No personal or tax data in events** unless a consumer needs it to act: counters carry counts only;
     document events carry field values for filing-service (proposals) and no page text or OCR output;
@@ -71,6 +72,15 @@ channels:
     address: user.verified
     messages:
       verified: { $ref: '#/components/messages/UserEvent' }
+  userLoginFailed:
+    address: user.login_failed
+    description: |
+      A sign-in failed (D17); the event is called `login.failed` in the design documents, the subject sits under
+      `user.>` so it travels on the existing IDENTITY stream. Outbox event of identity-service (written when the
+      failure happens, relayed with the row id as `Nats-Msg-Id`). Payload: ids and a reason code only, never the typed
+      address or password. Meant for abuse detection; no consumer yet (admin-service does not count it).
+    messages:
+      failed: { $ref: '#/components/messages/LoginFailed' }
   userDeleted:
     address: user.deleted
     description: |
@@ -176,6 +186,18 @@ operations:
     action: receive
     channel: { $ref: '#/channels/userDeleted' }
     title: document-service worker deletes all documents of the user (durable `document-user-deleted`)
+  identityService_publishUserRegistered:
+    action: send
+    channel: { $ref: '#/channels/userRegistered' }
+    title: identity-service, an account was created (outbox since D17, written in the registering transaction; Nats-Msg-Id = eventId)
+  identityService_publishUserVerified:
+    action: send
+    channel: { $ref: '#/channels/userVerified' }
+    title: identity-service, the e-mail link was used for the first time (outbox since D17; Nats-Msg-Id = eventId)
+  identityService_publishLoginFailed:
+    action: send
+    channel: { $ref: '#/channels/userLoginFailed' }
+    title: identity-service, a sign-in failed (outbox; reason bad_credentials, unverified, locked or mfa_failed; Nats-Msg-Id = eventId)
   identityService_publishUserDeleted:
     action: send
     channel: { $ref: '#/channels/userDeleted' }
@@ -326,6 +348,9 @@ components:
     UserEvent:
       name: user.registered / user.verified
       payload: { $ref: '#/components/schemas/UserEvent' }
+    LoginFailed:
+      name: user.login_failed
+      payload: { $ref: '#/components/schemas/LoginFailed' }
     UserDeleted:
       name: user.deleted
       payload: { $ref: '#/components/schemas/UserDeleted' }
@@ -421,6 +446,19 @@ components:
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
         occurredAt: { type: string, format: date-time }
         userId: { type: string, format: uuid }
+    LoginFailed:
+      type: object
+      required: [eventId, occurredAt, userId, reason]
+      properties:
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header (the outbox row id) }
+        occurredAt: { type: string, format: date-time }
+        userId: { type: [string, 'null'], format: uuid, description: The account when the typed address matched one, else null }
+        reason:
+          type: string
+          enum: [bad_credentials, unverified, locked, mfa_failed]
+          description: |
+            bad_credentials (wrong password or unknown address; the two are not told apart), unverified (e-mail not
+            verified yet), locked (account locked, or second-factor checks locked), mfa_failed (wrong second-factor code)
     UserDeleted:
       type: object
       required: [eventId, occurredAt, userId]

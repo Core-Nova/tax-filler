@@ -21,7 +21,10 @@ class MfaConfig {
 
     /** One bean is both the authorization store Spring Authorization Server uses and the `UserSessions` view the admin API reads. */
     @Bean
-    fun trackingAuthorizationService(clock: Clock): TrackingAuthorizationService = TrackingAuthorizationService(clock)
+    fun trackingAuthorizationService(
+        clock: Clock,
+        props: IdentityProperties,
+    ): TrackingAuthorizationService = TrackingAuthorizationService(clock, props.refreshReuseGrace)
 
     companion object {
         const val DEV_KEY = "dev-mfa-encryption-key"

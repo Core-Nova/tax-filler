@@ -8,12 +8,15 @@ database and it stores **counts only**: no user ids, case ids, emails, amounts o
 
 Every payload carries `eventId` (UUID, also the `Nats-Msg-Id` header for de-duplication) and
 `occurredAt` (ISO-8601 instant). Publishers publish after their transaction commits. A lost event
-costs one count; nobody retries it from a database.
+costs one count; nobody retries it from a database. Exception: events marked "outbox" are written to
+the publisher's outbox table in the transaction of the change and relayed at least once (the subjects
+and payloads are the same; admin-service de-duplicates on `eventId`).
 
 | Stream (subjects, retention) | Subject | Publisher | Payload beyond `eventId`, `occurredAt` | When |
 | --- | --- | --- | --- | --- |
-| `IDENTITY` (`user.>`, 7 days) | `user.registered` | identity-service | `userId` | an account is created |
-| `IDENTITY` | `user.verified` | identity-service | `userId` | the email link is used the first time |
+| `IDENTITY` (`user.>`, 7 days) | `user.registered` | identity-service | `userId` | an account is created; outbox, written in the registering transaction (D17) |
+| `IDENTITY` | `user.verified` | identity-service | `userId` | the email link is used the first time; outbox (D17) |
+| `IDENTITY` | `user.login_failed` | identity-service | `userId` (null when no account matched), `reason` (`bad_credentials`, `unverified`, `locked`, `mfa_failed`) | a sign-in failed (design name `login.failed`; the subject sits under `user.>`); outbox, never the typed address or password; not counted by admin-service |
 | `IDENTITY` | `user.deleted` | identity-service | `userId` | the owner deleted the account (`DELETE /users/me`); outbox. An erasure command, not counted by admin-service |
 | `IDENTITY` | `user.erasure_completed` | filing-, submission-, notification-, document-service | `userId`, `service` | that service erased everything of the user (M14); Kotlin services through their outbox, once per user. Not counted by admin-service |
 | `FILING` (`case.>`, 7 days) | `case.created` | filing-service | `caseId`, `taxYear` | a case is created (written to the outbox in the same transaction, then relayed) |

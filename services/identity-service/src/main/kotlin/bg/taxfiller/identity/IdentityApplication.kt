@@ -10,12 +10,16 @@ data class IdentityProperties(
     val issuer: String,
     val audience: String,
     val publicBaseUrl: String,
+    /** Secure flag of the session cookie; null (the default) means: on exactly when [issuer] is https. */
+    val cookieSecure: Boolean? = null,
     /** NATS server the email command is published to. */
     val natsUrl: String = "nats://localhost:4222",
     /** Language of the emails identity-service asks for; accounts have no language setting yet. */
     val defaultLocale: String = "bg",
     val accessTokenMinutes: Long = 10,
     val refreshTokenHours: Long = 12,
+    /** A rotated refresh token presented again within this time is refused without ending the session (refresh race). */
+    val refreshReuseGrace: java.time.Duration = java.time.Duration.ofSeconds(10),
     val clients: Clients,
     val mfa: Mfa = Mfa(),
     val devSeed: DevSeed = DevSeed(),

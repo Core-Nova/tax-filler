@@ -9,6 +9,9 @@ object IdentityEvents {
     const val STREAM = "IDENTITY"
     const val REGISTERED = "user.registered"
     const val VERIFIED = "user.verified"
+
+    /** A sign-in failed. The contract name is login.failed; the subject sits under `user.>` so it travels on this stream. */
+    const val LOGIN_FAILED = "user.login_failed"
     val RETENTION: Duration = Duration.ofDays(7)
 
     val streamSpec = StreamSpec(STREAM, listOf("user.>"), RETENTION)
@@ -39,6 +42,24 @@ data class UserEvent(
     val eventId: UUID,
     val occurredAt: Instant,
     val userId: UUID,
+)
+
+/** Reason codes of [LoginFailed]. */
+object LoginFailureReason {
+    const val BAD_CREDENTIALS = "bad_credentials"
+    const val LOCKED = "locked"
+    const val MFA_FAILED = "mfa_failed"
+
+    /** The account's email address is not verified yet (checked before the password). */
+    const val UNVERIFIED = "unverified"
+}
+
+/** Payload of `user.login_failed`: [userId] is null when no account matched; never the typed address or password. */
+data class LoginFailed(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val userId: UUID?,
+    val reason: String,
 )
 
 /** Payload of `case.created`, `case.answered`, `case.documents_started`, `case.review_opened`, `case.prepared`. */

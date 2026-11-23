@@ -22,6 +22,12 @@ import java.util.UUID
 interface UserSessions {
     fun list(userId: UUID): List<SessionInfo>
 
+    /** Ends one session of the user; false when the user has no such session. */
+    fun revoke(
+        userId: UUID,
+        sessionId: String,
+    ): Boolean
+
     /** Revokes every refresh token of the user; returns how many sessions ended. */
     fun revokeAll(userId: UUID): Int
 }

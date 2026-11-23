@@ -71,7 +71,8 @@ class ErasureConfig {
     fun userEventRecorder(
         @Qualifier("identityOutboxStore") outbox: OutboxStore,
         json: ObjectMapper,
-    ): UserEventRecorder = OutboxUserEventRecorder(outbox, json)
+        clock: Clock,
+    ): UserEventRecorder = OutboxUserEventRecorder(outbox, json, clock)
 
     @Bean
     fun expectedErasureServices(props: ErasureProperties): ExpectedErasureServices = ExpectedErasureServices(props.expectedServices)

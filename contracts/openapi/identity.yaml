@@ -23,7 +23,21 @@ info:
     Authorization rule everywhere: authorize on the token `sub`, audit on `act.sub` when present.
     Admin operations here take the audit actor from `act.sub`, else `sub`, and read the staff roles
     from the `roles` claim. Credentials (second factor) are managed by the account owner in
-    person only: a token with `act` gets 403 `owner_in_person_required`.
+    person only: a token with `act` gets 403 `owner_in_person_required`; so does the owner's own
+    session list (`/users/me/sessions`).
+
+    **Refresh tokens** rotate on every use. A refresh token that was already rotated, presented
+    again, is answered `invalid_grant` and revokes the whole authorization (every token of that
+    session), so a copied token ends the session of the person it was copied from as well (D10).
+    Exception: within a grace window after the rotation (`taxfiller.identity.refresh-reuse-grace`, default
+    10 s) the old token is only refused with `invalid_grant` and the session is kept, so two callers
+    refreshing at the same moment do not sign the user out.
+
+    **Browsers** only navigate to this service (authorize endpoint, sign-in pages); the BFF calls
+    it server to server. There is therefore no CORS: no `Access-Control-*` header is ever sent.
+    Every response carries CSP (`frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`,
+    `Referrer-Policy: no-referrer` and a closed `Permissions-Policy`; HSTS when the issuer is https.
+    The session cookie is HttpOnly, SameSite=Lax, and Secure when the issuer is https.
 
     Errors are problem details (`application/problem+json`, RFC 9457) with a stable `code`, from
     `libs/web` `ProblemHandler`. Exception: a request to a bearer-protected endpoint with a missing
@@ -37,6 +51,8 @@ tags:
     description: Registration, verification and the signed-in account
   - name: mfa
     description: Second-factor self-service (JSON, bearer token)
+  - name: sessions
+    description: The signed-in user's own sessions (JSON, bearer token, owner in person)
   - name: login
     description: Server-rendered second step of the browser sign-in (HTML, session cookie, CSRF form field)
   - name: admin
@@ -271,6 +287,62 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /users/me/sessions:
+    get:
+      tags: [sessions]
+      operationId: listMySessions
+      summary: My signed-in clients (D11)
+      description: |
+        One entry per refresh-token session of the token's account: when it began, when it was last
+        used (each refresh counts) and a coarse device label ("Chrome on Windows") taken from the
+        User-Agent when the sign-in began. No IP address and no raw User-Agent are kept or returned.
+        `current` marks the session the presented access token belongs to (its `sid` claim).
+        Sessions live in memory: a restart of identity-service ends them all.
+      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      responses:
+        '200':
+          description: Sessions, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items: { $ref: '#/components/schemas/MySession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /users/me/sessions/{sessionId}:
+    delete:
+      tags: [sessions]
+      operationId: signOutMySession
+      summary: Sign one of my sessions out
+      description: |
+        Revokes the session's refresh tokens. Access tokens already issued stay valid until they expire
+        (at most 10 minutes). A session id of another account is "not found" like an unknown one.
+      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Ended }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`session_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /users/me/sessions/sign-out-everywhere:
+    post:
+      tags: [sessions]
+      operationId: signOutMyEverywhere
+      summary: Sign out everywhere, the current session included
+      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      responses:
+        '204': { description: All sessions ended }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
   /admin/users:
     get:
       tags: [admin]
@@ -749,7 +821,7 @@ components:
             invalid_or_expired_link, user_not_found, email_required, unknown_role,
             owner_in_person_required, forbidden, support_or_admin_required, admin_required,
             admin_account_protected, cannot_lock_self, cannot_remove_own_admin, already_verified,
-            mfa_already_enabled, invalid_code, too_many_attempts, not_found, method_not_allowed,
+            mfa_already_enabled, session_not_found, invalid_code, too_many_attempts, not_found, method_not_allowed,
             internal_error.
         detail: { type: string }
         requestId: { type: string }
@@ -808,11 +880,19 @@ components:
               confirmedAt: { type: [string, 'null'], format: date-time }
     Session:
       type: object
-      required: [id, createdAt, lastSeenAt]
+      required: [id, createdAt, lastSeenAt, device]
       properties:
         id: { type: string }
         createdAt: { type: string, format: date-time }
         lastSeenAt: { type: string, format: date-time }
+        device: { type: [string, 'null'], description: 'Coarse "Browser on System" label; null when the sign-in carried no User-Agent' }
+    MySession:
+      allOf:
+        - { $ref: '#/components/schemas/Session' }
+        - type: object
+          required: [current]
+          properties:
+            current: { type: boolean, description: This is the session of the presented access token }
     MfaStatus:
       type: object
       required: [enabled, recoveryCodesLeft]

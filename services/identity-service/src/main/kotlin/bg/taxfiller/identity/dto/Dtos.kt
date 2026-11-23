@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.dto
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
@@ -28,6 +29,9 @@ data class SessionDto(
     val id: String,
     val createdAt: Instant,
     val lastSeenAt: Instant,
+    val device: String?,
+    /** Only in the owner's own list: the session the request's token belongs to. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val current: Boolean? = null,
 )
 
 data class SessionListDto(

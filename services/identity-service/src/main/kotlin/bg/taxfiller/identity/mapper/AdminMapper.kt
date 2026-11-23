@@ -66,7 +66,12 @@ class AdminMapper {
             mfaEnabled = user.mfaEnabled,
         )
 
-    fun toDto(session: SessionInfo) = SessionDto(session.id, session.createdAt, session.lastSeenAt)
+    fun toDto(session: SessionInfo) = SessionDto(session.id, session.createdAt, session.lastSeenAt, session.device)
+
+    fun toDto(
+        session: SessionInfo,
+        currentId: String?,
+    ) = SessionDto(session.id, session.createdAt, session.lastSeenAt, session.device, session.id == currentId)
 
     fun toDto(enrolment: TotpEnrolment) = MfaEnrolmentDto(enrolment.secret, enrolment.otpauthUri)
 

@@ -4,11 +4,15 @@ import bg.taxfiller.identity.config.AdminClientGuardFilter
 import bg.taxfiller.identity.config.MfaAuthenticationSuccessHandler
 import bg.taxfiller.identity.config.MfaGateFilter
 import bg.taxfiller.identity.config.MfaLoginSession
+import bg.taxfiller.identity.config.SecurityHeaders
+import bg.taxfiller.identity.event.UserEventRecorder
+import bg.taxfiller.messaging.LoginFailureReason
 import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet
 import com.nimbusds.jose.jwk.source.JWKSource
 import com.nimbusds.jose.proc.SecurityContext
+import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.event.EventListener
@@ -16,6 +20,8 @@ import org.springframework.core.annotation.Order
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.security.authentication.event.AuthenticationFailureBadCredentialsEvent
+import org.springframework.security.authentication.event.AuthenticationFailureDisabledEvent
+import org.springframework.security.authentication.event.AuthenticationFailureLockedEvent
 import org.springframework.security.authentication.event.AuthenticationSuccessEvent
 import org.springframework.security.config.Customizer
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -48,6 +54,7 @@ import java.util.UUID
 class SecurityConfig(
     private val props: IdentityProperties,
 ) {
+    private val https = props.issuer.startsWith("https://")
     private val bearerRequests = RequestMatcher { it.getHeader("Authorization")?.startsWith("Bearer ", ignoreCase = true) == true }
 
     /** OpenID Connect endpoints: authorize, token, keys, discovery, userinfo. */
@@ -67,6 +74,8 @@ class SecurityConfig(
                     MediaTypeRequestMatcher(MediaType.TEXT_HTML),
                 )
             }.oauth2ResourceServer { it.jwt(Customizer.withDefaults()) }
+            .headers { SecurityHeaders.apply(it, https) }
+            .cors { it.disable() }
             // a session that still owes its second factor, and people without a staff role asking for the admin client, stop here
             // the authorize endpoint filter sits right after AbstractPreAuthenticatedProcessingFilter and answers before
             // AuthorizationFilter runs, so both checks go in front of it
@@ -97,18 +106,9 @@ class SecurityConfig(
             .oauth2ResourceServer { it.jwt(Customizer.withDefaults()) }
             // the two public JSON endpoints and calls with a bearer token carry no session cookie, so there is nothing for CSRF to protect
             .csrf { it.ignoringRequestMatchers("/users", "/users/verify").ignoringRequestMatchers(bearerRequests) }
-            .headers { h ->
-                h.contentSecurityPolicy {
-                    it.policyDirectives(
-                        "default-src 'self'; frame-ancestors 'none'; form-action 'self' http://localhost:*",
-                    )
-                }
-                h.referrerPolicy {
-                    it.policy(
-                        org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER,
-                    )
-                }
-            }
+            .headers { SecurityHeaders.apply(it, https) }
+            // no CORS at all: browsers only navigate here, the BFF calls identity server to server (see SKILL.md)
+            .cors { it.disable() }
         return http.build()
     }
 
@@ -159,22 +159,61 @@ class DatabaseUserDetailsService(
     }
 }
 
-/** Counts failed sign-ins per account and locks it for a while after too many. */
+/**
+ * Counts failed sign-ins per account and locks it for a while after too many, and announces each failure
+ * (`user.login_failed`, outbox) with the account id when there is one and a reason code, never the typed address.
+ */
 @Component
 class LoginAttemptListener(
     private val users: UserRepository,
+    private val events: UserEventRecorder,
 ) {
+    private val log = LoggerFactory.getLogger(LoginAttemptListener::class.java)
+
     @EventListener
     fun onFailure(event: AuthenticationFailureBadCredentialsEvent) {
         val typed = event.authentication.name ?: return
-        val user = users.findByEmail(typed.trim()) ?: return
-        users.recordFailedLogin(user.id, MAX_FAILURES, LOCK_FOR)
+        val user = users.findByEmail(typed.trim())
+        if (user != null) users.recordFailedLogin(user.id, MAX_FAILURES, LOCK_FOR)
+        announce(user?.id, LoginFailureReason.BAD_CREDENTIALS)
+    }
+
+    @EventListener
+    fun onLocked(event: AuthenticationFailureLockedEvent) {
+        announce(
+            event.authentication.name
+                ?.let { users.findByEmail(it.trim()) }
+                ?.id,
+            LoginFailureReason.LOCKED,
+        )
+    }
+
+    @EventListener
+    fun onUnverified(event: AuthenticationFailureDisabledEvent) {
+        announce(
+            event.authentication.name
+                ?.let { users.findByEmail(it.trim()) }
+                ?.id,
+            LoginFailureReason.UNVERIFIED,
+        )
     }
 
     @EventListener
     fun onSuccess(event: AuthenticationSuccessEvent) {
         val id = runCatching { UUID.fromString(event.authentication.name) }.getOrNull() ?: return
         users.resetFailedLogins(id)
+    }
+
+    /** A lost announcement must not turn a failed sign-in into a server error. */
+    private fun announce(
+        userId: UUID?,
+        reason: String,
+    ) {
+        try {
+            events.loginFailed(userId, reason)
+        } catch (e: Exception) {
+            log.warn("login.failed not recorded reason={} error={}", reason, e.javaClass.simpleName)
+        }
     }
 
     companion object {

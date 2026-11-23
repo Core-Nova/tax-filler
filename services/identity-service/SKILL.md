@@ -78,6 +78,7 @@ publishes `delegation.revoked` so services can drop open sessions.
 
 - Public OIDC: `/auth/authorize`, `/auth/token`, `/auth/userinfo`, `/.well-known/*`
 - `POST /users`, `GET /users/me`, `DELETE /users/me`
+- `GET /users/me/sessions`, `DELETE /users/me/sessions/{id}`, `POST /users/me/sessions/sign-out-everywhere` — own sessions (D11)
 - `POST /accountants/verification`, `GET /accountants/me/clients`
 - `POST /invitations`, `POST /invitations/{code}/accept`
 - `GET/POST/DELETE /delegations` — taxpayer creates and revokes; accountant reads
@@ -86,8 +87,9 @@ publishes `delegation.revoked` so services can drop open sessions.
 
 ## Events published
 
-`user.registered`, `user.deleted`, `accountant.verified`, `delegation.granted`,
-`delegation.revoked`, `login.failed` (for abuse detection).
+`user.registered`, `user.verified`, `user.deleted`, `user.login_failed` (the design name is `login.failed`, for abuse
+detection), `accountant.verified`, `delegation.granted`, `delegation.revoked`. The first four are outbox events (see "Account
+events: the outbox").
 
 ## Email
 
@@ -121,7 +123,7 @@ deliver (see `scripts/smoke-identity.mjs`).
   (TAX_USER is always kept, an admin cannot drop their own ADMIN, removing a role ends the sessions).
   SUPPORT cannot act on an ADMIN account; ANALYST gets none of it. Every call, allowed or refused,
   writes one `audit.admin` log line with actor, action, target id and outcome, never the email.
-- Sessions are the in-memory authorization store indexed by user; they are lost on restart (D11).
+- Sessions are the in-memory authorization store indexed by user; they are lost on restart (see "Sessions and refresh tokens").
 - Development: with profile `dev` or `local`, `DevSeedRunner` makes admin@, support@ and
   analyst@example.test with random passwords in the git-ignored `dev-admins.env`.
 
@@ -142,12 +144,22 @@ deliver (see `scripts/smoke-identity.mjs`).
 - OIDC conformance suite against the provider.
 - See `skills/design/testing` for the cross-tenant access suite.
 
-## Usage events
+## Account events: the outbox (D17)
 
-Publishes `user.registered` (account created) and `user.verified` (first successful use of the email
-link) on stream `IDENTITY`, payload `userId` only, after the transaction commits
-(`UsageEventPublisher`). Contract: `contracts/events/usage.md`. A failed publish is logged without
-personal data and never fails the request.
+`user.registered` (account created), `user.verified` (first successful use of the email link) and `user.login_failed` go through
+the same transactional outbox as `user.deleted` (`UserEventRecorder` → `outbox_event` → `OutboxRelay`, subjects and payload classes
+in `libs/messaging`: `IdentityEvents`, `UserEvent`, `LoginFailed`). Subjects and `UserEvent` payloads are unchanged, so
+admin-service's durable consumers keep working; only the delivery changed: the row is written in the transaction of the change
+(a rolled-back registration announces nothing) and is relayed at least once, with the row id as `Nats-Msg-Id`. Contract:
+`contracts/events/usage.md`, `contracts/asyncapi/events.yaml`.
+
+- `user.login_failed {eventId, occurredAt, userId, reason}`: `userId` is null when the typed address matched no account; `reason` is
+  `bad_credentials` (wrong password or unknown address, not told apart), `unverified`, `locked` (account locked or second-factor checks
+  locked) or `mfa_failed` (wrong code at the second step). Never the typed address or password. Written by `LoginAttemptListener`
+  (password step) and `SecondFactorService.verify` (second step); a failure to write it is logged and never fails the sign-in.
+  Name: the design documents say `login.failed`; the subject is `user.login_failed` because the IDENTITY stream only takes `user.>`
+  and a deployed stream is not changed by the publisher (`ensureStream` leaves an existing stream alone).
+- The previous after-commit publisher (`UsageEventPublisher`) is gone. A failed publish no longer loses the event: the relay retries.
 
 ## Account deletion and erasure (M14)
 
@@ -167,3 +179,49 @@ personal data and never fails the request.
 - `GET /users/{id}/erasure` (SUPPORT, ADMIN; audited) lists each expected service with its
   confirmation time and `complete`.
 - Tests switch the relay and the consumer off (`src/test/resources/application.properties`).
+
+## Sessions and refresh tokens (D10, D11)
+
+The authorization store is `TrackingAuthorizationService`: Spring Authorization Server's in-memory store plus an index by user.
+Both are lost on restart, which signs everybody out (the persistent store is still open; access tokens already issued live out
+their 10 minutes).
+
+- **Rotation and reuse detection (D10).** `reuseRefreshTokens(false)`: every refresh returns a new refresh token. When a token is
+  rotated away, `RetiredRefreshTokens` remembers its SHA-256, the authorization (session family) it belonged to and its expiry.
+  If a retired token is presented again, `findByToken` finds nothing (so the token endpoint answers `invalid_grant`) and the whole
+  authorization is removed: every token of that session, the newest included, stops working and the legitimate holder signs in
+  again. Logged once as a warning with the session id (no token, no email). An unknown token only gets `invalid_grant`; nothing is
+  revoked. Other sessions of the same user and other users are untouched. Trade-off: a client that retries a refresh whose
+  response it lost, long after, presents the old token and loses its session.
+  **Grace window** (`taxfiller.identity.refresh-reuse-grace`, default `10s`): a retired token presented within that time of its
+  rotation is a refresh race (two browser requests, two BFF replicas), not a theft: it is answered `invalid_grant` but the session
+  is kept and the newest token keeps working. After the window the whole session is revoked as above. A thief who replays within
+  the window is refused too, but is not detected; the window is the price of tolerating races, so keep it short. The BFF still
+  should single-flight its refreshes.
+- **Own sessions (D11)** `GET /users/me/sessions`, `DELETE /users/me/sessions/{id}`, `POST /users/me/sessions/sign-out-everywhere`
+  (`OwnSessionController` → `OwnSessionService` → `UserSessions`, the same code as the admin endpoints). Owner in person: a token
+  with `act` gets 403 `owner_in_person_required` (as the second-factor endpoints do), and a session id of another account is
+  404 `session_not_found`. An entry has `id`, `createdAt`, `lastSeenAt` (each refresh moves it), `device` and, in the owner's own
+  list only, `current` (the token's `sid`). `device` is a coarse "Chrome on Windows" label computed from the User-Agent of the
+  request that created the authorization (the authorize endpoint, so the browser's, not the BFF's); the raw header and the IP
+  address are never stored or returned. The admin list shows the same `device`.
+
+## Web hardening: headers, CORS, cookie (D19)
+
+- **Headers** on every response of both filter chains (`SecurityHeaders`): `Content-Security-Policy: default-src 'self'; frame-ancestors
+  'none'; form-action 'self' http://localhost:*` (the `localhost` form-action is for the development redirect), `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` with camera, microphone, geolocation,
+  payment, usb and interest-cohort all empty, no-store cache headers. `Strict-Transport-Security` (one year, includeSubDomains)
+  only when the issuer is https; a plain-http development issuer never sends it.
+- **CORS: off, nothing is allowed.** The login pages are top-level navigations; the BFF calls identity server to server (token
+  endpoint, JWKS, admin API; `apps/bff/src/oidc.ts`), and no code in `apps/` calls it from a browser (no `fetch` of
+  `/.well-known` or the keys). So no `CorsConfigurationSource` exists, `cors` is disabled in both chains and no
+  `Access-Control-*` header is ever sent. If a browser client ever needs discovery or the keys, add a narrow allow-list for those
+  GET paths only (no credentials), never a wildcard on the API.
+- **Session cookie** (`SessionCookieCustomizer`): `HttpOnly`; `SameSite=Lax`; `Secure` when the issuer is https (or as
+  `IDENTITY_COOKIE_SECURE` says, a real override either way); name `IDENTITY_COOKIE_NAME` (`__Host-` prefix only together with
+  Secure). Lax is what the redirect flow needs: the BFF sends the browser to `/oauth2/authorize` with a top-level GET, which a Lax
+  cookie accompanies, so an existing sign-in is recognised; the sign-in form posts to the same site; the redirect back to the BFF
+  needs no identity cookie. `Strict` would drop the cookie on that first cross-site navigation and break single sign-on;
+  `None` would send it on cross-site subrequests for no benefit. CSRF protection (form token) stays on for the session pages.
+

@@ -8,7 +8,7 @@ server:
         # behind TLS: set IDENTITY_COOKIE_NAME=__Host-identity together with IDENTITY_COOKIE_SECURE=true.
         name: ${IDENTITY_COOKIE_NAME:identity_session}
         http-only: true
-        secure: ${IDENTITY_COOKIE_SECURE:false} # true behind TLS; false only for plain-http local development
+        # Secure follows the issuer: on when it is https (SessionCookieCustomizer); IDENTITY_COOKIE_SECURE overrides it
         same-site: lax
 
 spring:
@@ -35,11 +35,13 @@ taxfiller:
   identity:
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
+    cookie-secure: ${IDENTITY_COOKIE_SECURE:}
     public-base-url: ${PUBLIC_BASE_URL:http://localhost:8082}
     nats-url: ${NATS_URL:nats://localhost:4222}
     default-locale: bg
     access-token-minutes: 10
     refresh-token-hours: 12
+    refresh-reuse-grace: 10s
     clients:
       bff:
         id: taxfiller-bff

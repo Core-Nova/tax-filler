@@ -1,5 +1,6 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.security.Role
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DuplicateKeyException
@@ -181,7 +182,7 @@ class UserService(
     private val users: UserRepository,
     private val encoder: PasswordEncoder,
     private val notifier: VerificationNotifier,
-    private val usage: UsageEventPublisher,
+    private val events: UserEventRecorder,
     private val props: IdentityProperties,
     private val clock: Clock,
 ) {
@@ -213,14 +214,14 @@ class UserService(
             return // lost a race with the same address: same silent outcome
         }
         sendVerification(id, email, REASON_REGISTERED)
-        usage.userRegistered(id)
+        events.userRegistered(id)
         log.info("account created {}", id)
     }
 
     @Transactional
     fun verifyEmail(token: String): Boolean {
         val userId = users.consumeToken(sha256(token), PURPOSE_VERIFY) ?: return false
-        if (users.markVerified(userId)) usage.userVerified(userId)
+        if (users.markVerified(userId)) events.userVerified(userId)
         return true
     }
 

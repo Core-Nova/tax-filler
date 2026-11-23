@@ -19,7 +19,9 @@ the repository root). Database migrations: `src/main/resources/db/migration`.
 
 `src/main/resources/application.yml`, overridable by environment: `IDENTITY_DB_URL`, `IDENTITY_DB_USER`,
 `IDENTITY_DB_PASSWORD`, `IDENTITY_ISSUER`, `PUBLIC_BASE_URL`, `BFF_CLIENT_SECRET`, `MAIL_HOST`, `MAIL_PORT`,
-`IDENTITY_COOKIE_NAME`, `IDENTITY_COOKIE_SECURE` (set both behind TLS). Defaults are development-only.
+`IDENTITY_COOKIE_NAME`, `IDENTITY_COOKIE_SECURE` (optional: the session cookie is Secure whenever `IDENTITY_ISSUER` is https; set
+this only to override; a `__Host-` cookie name needs TLS). Defaults are development-only. Headers, CORS and cookie rules: see
+"Web hardening" in [SKILL.md](SKILL.md).
 
 ## Quality gates
 

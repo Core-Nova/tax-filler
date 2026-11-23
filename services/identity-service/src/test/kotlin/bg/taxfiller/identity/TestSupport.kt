@@ -82,26 +82,8 @@ class MutableClock(
     }
 }
 
-/** Captures the usage events instead of publishing them. */
-class CapturingUsageEvents : UsageEventPublisher {
-    val registered = CopyOnWriteArrayList<UUID>()
-    val verified = CopyOnWriteArrayList<UUID>()
-
-    override fun userRegistered(userId: UUID) {
-        registered.add(userId)
-    }
-
-    override fun userVerified(userId: UUID) {
-        verified.add(userId)
-    }
-}
-
 @TestConfiguration
 class TestBeans {
-    @Bean
-    @Primary
-    fun capturingUsageEvents(): CapturingUsageEvents = CapturingUsageEvents()
-
     @Bean
     @Primary
     fun capturingNotifier(): CapturingNotifier = CapturingNotifier()

@@ -40,10 +40,12 @@ data class AdminUser(
     val mfaEnabled: Boolean,
 )
 
+/** A signed-in client of an account. [device] is a coarse "Browser on System" label taken when the session began, never an address. */
 data class SessionInfo(
     val id: String,
     val createdAt: Instant,
     val lastSeenAt: Instant,
+    val device: String? = null,
 )
 
 /** A fresh TOTP secret and the URI an authenticator app reads from a QR code. */

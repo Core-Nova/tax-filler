@@ -32,7 +32,6 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.util.UriComponentsBuilder
 import java.security.MessageDigest
-import java.time.Clock
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -238,14 +237,14 @@ class AccountDeletionTest : IdentityTestBase() {
                 publisher,
                 bg.taxfiller.identity.config
                     .SpringTransactionRunner(tx),
-                Clock.systemUTC(),
+                clock,
             )
-        relay.runOnce()
-        val mine = sent.filter { it.third.contains(id.toString()) }
+        repeat(40) { relay.runOnce() } // rows of other tests share the schema
+        val mine = sent.filter { it.first == "user.deleted" && it.third.contains(id.toString()) }
         mine shouldHaveSize 1
         mine.single().first shouldBe "user.deleted"
         relay.runOnce()
-        sent.filter { it.third.contains(id.toString()) } shouldHaveSize 1
+        sent.filter { it.first == "user.deleted" && it.third.contains(id.toString()) } shouldHaveSize 1
     }
 
     @Test
