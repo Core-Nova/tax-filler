@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { Synthetic } from '@taxfiller/test-data';
 import { parse } from 'yaml';
 import { rendererFor, toAnswerValue } from '../src/interview/logic';
 import type { LocalText, Question } from '../src/interview/types';
@@ -39,7 +40,17 @@ const pack = parse(readFileSync(packPath, 'utf8')) as RulePack;
 const questions = pack.questions;
 
 const KEY_PATTERN = /^[A-Za-z0-9_]{1,40}$/;
-const NATIVE_TYPES = ['SINGLE', 'MULTI', 'MONEY', 'NUMBER', 'PERCENT', 'COUNTRY', 'TEXT', 'DATE'];
+const NATIVE_TYPES = [
+  'SINGLE',
+  'MULTI',
+  'MONEY',
+  'NUMBER',
+  'PERCENT',
+  'COUNTRY',
+  'TEXT',
+  'DATE',
+  'IDENTIFIER',
+];
 
 function isFilled(t: LocalText | undefined): boolean {
   return Boolean(t && typeof t.bg === 'string' && t.bg.trim() !== '' && t.en?.trim());
@@ -60,6 +71,8 @@ function typicalInput(q: PackQuestion): unknown {
       return '50';
     case 'COUNTRY':
       return 'DE';
+    case 'IDENTIFIER':
+      return new Synthetic(1).egn();
     case 'DATE':
       return { day: '5', month: '3', year: '2026' };
     default:
@@ -166,6 +179,10 @@ describe('rulepack contract', () => {
           if (typeof v !== 'string' || !/^[A-Z]{2}$/.test(v))
             violations.push(`${q.key}: COUNTRY not ISO alpha-2`);
           break;
+        case 'IDENTIFIER':
+          if (typeof v !== 'string' || !/^\d{9,13}$/.test(v))
+            violations.push(`${q.key}: IDENTIFIER not a digit string`);
+          break;
         case 'DATE':
           if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v))
             violations.push(`${q.key}: DATE not YYYY-MM-DD`);
@@ -178,5 +195,27 @@ describe('rulepack contract', () => {
       }
     }
     expect(violations).toEqual([]);
+  });
+});
+
+describe('a pack that uses the IDENTIFIER type is accepted', () => {
+  const identifier: PackQuestion = {
+    key: 'I1',
+    block: 'person',
+    type: 'IDENTIFIER',
+    kinds: ['EGN', 'LNCH', 'EIK'],
+    text: { bg: 'Номер?', en: 'Number?' },
+  };
+
+  it('is rendered natively and its typical input converts to a digit string', () => {
+    expect(NATIVE_TYPES).toContain(identifier.type);
+    expect(rendererFor(identifier.type)).toBe('identifier');
+    expect(toAnswerValue(identifier, typicalInput(identifier) as never)).toEqual({
+      ok: new Synthetic(1).egn(),
+    });
+  });
+
+  it('a wrong number comes back as an error code, never as a value', () => {
+    expect(toAnswerValue(identifier, '1234567890')).toHaveProperty('error');
   });
 });

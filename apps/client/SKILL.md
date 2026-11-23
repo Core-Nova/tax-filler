@@ -42,7 +42,7 @@ src/
 2. **Server-driven interview.** A question arrives as
    `{key, type, label, help, options?, validation, value?}`. Adding a question
    must not need an app release. New question _types_ do, so keep the set small:
-   yes/no, single choice, multi choice, money, percent, date, text, identifier,
+   yes/no, single choice, multi choice, money, number, percent, date, text, identifier (type `IDENTIFIER`, `kinds` EGN/LNCH/EIK, checks in `interview/identifiers.ts`),
    search-and-pick (country), field group (up to four fields), repeater.
 3. **One question per screen** on phones. From 1024 px a whole block of questions is one
    page, from the same question definitions: the client asks the BFF with `view=block`, behind

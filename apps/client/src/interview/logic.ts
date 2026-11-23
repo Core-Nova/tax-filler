@@ -1,10 +1,11 @@
 /** Pure interview logic: no React, no I/O, so it is fully unit-tested. */
+import { allowedKinds, checkIdentifier } from './identifiers';
 import type { AnswerValue, LocalText, Option, Question, Step } from './types';
 
 export const SUPPORTED_SCHEMA_VERSION = 1;
 
 export type RendererKind =
-  'single' | 'multi' | 'money' | 'number' | 'percent' | 'date' | 'country' | 'text';
+  'single' | 'multi' | 'money' | 'number' | 'percent' | 'date' | 'country' | 'identifier' | 'text';
 
 const RENDERERS: Record<string, RendererKind> = {
   SINGLE: 'single',
@@ -14,6 +15,7 @@ const RENDERERS: Record<string, RendererKind> = {
   PERCENT: 'percent',
   DATE: 'date',
   COUNTRY: 'country',
+  IDENTIFIER: 'identifier',
   TEXT: 'text',
 };
 
@@ -158,6 +160,10 @@ function country(raw: string): Converted {
   return { ok: value };
 }
 
+function identifier(raw: string, q: Question): Converted {
+  return checkIdentifier(raw, allowedKinds(q.kinds));
+}
+
 /** The value to send for the user's input, or the error code to show. */
 export function toAnswerValue(question: Question, raw: RawInput): Converted {
   const kind = rendererFor(question.type);
@@ -180,6 +186,8 @@ export function toAnswerValue(question: Question, raw: RawInput): Converted {
       return percent(raw, question);
     case 'country':
       return country(raw);
+    case 'identifier':
+      return identifier(raw, question);
     default:
       return text(raw, question);
   }

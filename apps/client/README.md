@@ -44,5 +44,6 @@ Tests that need real click and key events start with `// @vitest-environment jsd
   works. The gate wraps both the one-question screen and the desktop block page.
 - **"Why do we ask?"** (`HelpSheet`): bottom sheet on phones, side panel from 1024 px; Close, backdrop and
   Escape close it. A "Not sure" option is shown last and quieter.
+- **Identifier questions** (`IDENTIFIER`, `kinds` of EGN, LNCH, EIK): `IdentifierField` takes digits only, as long as the longest allowed kind; `interview/identifiers.ts` checks length and checksum (same rules as `libs/validation` and `packages/test-data`) before sending, and never logs the value. Error codes: `identifier_digits_only`, `identifier_length`, `identifier_checksum`.
 - **Keyboard on web** (`interview/keyboard.ts`): digits 1 to 9 pick an answer, Enter continues; Enter in an
   input or on another button keeps its own meaning.

@@ -9,6 +9,7 @@ import {
   AmountField,
   CountryField,
   DateField,
+  IdentifierField,
   NumberField,
   PercentField,
   TextField,
@@ -144,6 +145,9 @@ export function QuestionRenderer({
           onChange={(v: DateParts) => change(v)}
         />
       );
+      break;
+    case 'identifier':
+      field = <IdentifierField {...common} value={text} onChange={(v) => change(v)} />;
       break;
     case 'country':
       field = (

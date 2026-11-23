@@ -1,6 +1,6 @@
 /** Shapes of the question contract (contracts/questions/README.md). */
 export type KnownQuestionType =
-  'SINGLE' | 'MULTI' | 'MONEY' | 'NUMBER' | 'PERCENT' | 'COUNTRY' | 'TEXT' | 'DATE';
+  'SINGLE' | 'MULTI' | 'MONEY' | 'NUMBER' | 'PERCENT' | 'COUNTRY' | 'TEXT' | 'DATE' | 'IDENTIFIER';
 
 /** Unknown strings are allowed on purpose: the renderer falls back to a text field. */
 export type QuestionType = KnownQuestionType | (string & {});
@@ -27,6 +27,8 @@ export interface Question {
   min?: number;
   max?: number;
   maxLength?: number;
+  /** Only for IDENTIFIER: which of EGN, LNCH, EIK are accepted (all three when absent). */
+  kinds?: string[];
   /** The guide's own line above the question (additive in the contract). */
   guide?: LocalText;
 }

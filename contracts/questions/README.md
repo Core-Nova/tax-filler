@@ -2,27 +2,40 @@
 
 Questions live in tax-engine rule packs (`services/tax-engine/src/main/resources/rulepacks/<year>/questions.yaml`)
 and reach the client unchanged through filing-service and the BFF. **Changing, adding or rewording a
-question never needs an app release.** Adding a new question *type* needs one, but older apps keep
+question never needs an app release.** Adding a new question _type_ needs one, but older apps keep
 working because of the fallback rule below.
 
 ## Interview step (`GET /api/v1/cases/{id}/interview`, and the body of every answer response)
 
 ```jsonc
 {
-  "case":   { "id": "uuid", "taxYear": 2026, "currency": "EUR", "status": "in_progress", "version": 7 },
+  "case": {
+    "id": "uuid",
+    "taxYear": 2026,
+    "currency": "EUR",
+    "status": "in_progress",
+    "version": 7,
+  },
   "step": {
     "schemaVersion": 1,
-    "question": { /* Question, or null when done */ },
+    "question": {/* Question, or null when done */},
     "done": false,
-    "previous": "S2",             // key of the question Back goes to; null on the first question
-    "blockStart": false,          // true on the first question of a block: show the block's guide line
+    "previous": "S2", // key of the question Back goes to; null on the first question
+    "blockStart": false, // true on the first question of a block: show the block's guide line
     "progress": { "answered": 6, "total": 17 },
-    "blocks": [ { "key": "situation", "title": { "bg": "…", "en": "…" }, "state": "done|current|todo", "guide": { "bg": "…", "en": "…" } /* guide optional */ } ],
+    "blocks": [
+      {
+        "key": "situation",
+        "title": { "bg": "…", "en": "…" },
+        "state": "done|current|todo",
+        "guide": { "bg": "…", "en": "…" } /* guide optional */,
+      },
+    ],
     "obsolete": [],
-    "packVersion": "2026.0.2"
+    "packVersion": "2026.0.2",
   },
-  "currentValue": null,          // stored answer to this question when revisiting it
-  "answers": { "S1": ["employed"], "S2": "yes" }
+  "currentValue": null, // stored answer to this question when revisiting it
+  "answers": { "S1": ["employed"], "S2": "yes" },
 }
 ```
 
@@ -42,33 +55,54 @@ continues; the client keeps no history of its own.
 
 ## Question
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `key` | string | Stable id; answers are stored under it |
-| `block` | string | Section the question belongs to |
-| `type` | string | One of the types below; unknown values must be handled (fallback) |
-| `text` | `{bg, en}` | The question |
-| `help` | `{bg, en}`? | "Why do we ask?" text |
-| `placeholder` | `{bg, en}`? | Hint inside an empty field |
-| `options` | `[{value, label:{bg,en}, exclusive?}]` | Only for SINGLE and MULTI |
-| `min`, `max` | number? | Bounds for MONEY, NUMBER, PERCENT |
-| `maxLength` | number? | For TEXT, default 500 |
-| `guide` | `{bg, en}`? | The guide's own line above the question; additive, the app shows nothing when absent |
+| Field         | Type                                   | Notes                                                                                |
+| ------------- | -------------------------------------- | ------------------------------------------------------------------------------------ |
+| `key`         | string                                 | Stable id; answers are stored under it                                               |
+| `block`       | string                                 | Section the question belongs to                                                      |
+| `type`        | string                                 | One of the types below; unknown values must be handled (fallback)                    |
+| `text`        | `{bg, en}`                             | The question                                                                         |
+| `help`        | `{bg, en}`?                            | "Why do we ask?" text                                                                |
+| `placeholder` | `{bg, en}`?                            | Hint inside an empty field                                                           |
+| `options`     | `[{value, label:{bg,en}, exclusive?}]` | Only for SINGLE and MULTI                                                            |
+| `min`, `max`  | number?                                | Bounds for MONEY, NUMBER, PERCENT                                                    |
+| `kinds`       | `["EGN"\|"LNCH"\|"EIK"]`?          | Only for IDENTIFIER: the accepted kinds, all three when absent |
+| `maxLength`   | number?                                | For TEXT, default 500                                                                |
+| `guide`       | `{bg, en}`?                            | The guide's own line above the question; additive, the app shows nothing when absent |
 
 ## Types and the answer value each sends
 
-| Type | UI | Answer `value` |
-| --- | --- | --- |
-| `SINGLE` | Answer buttons; tapping one sends it and moves on | the option `value`, a string |
-| `MULTI` | Answer buttons with checkboxes and a Continue button; an `exclusive` option clears the others | array of option values |
-| `MONEY` | Amount field, numeric keypad, currency from the case | decimal **string** with a dot, max 2 decimals (`"1234.50"`) |
-| `NUMBER` | Whole-number field | integer |
-| `PERCENT` | Number field with `%` | integer or decimal string |
-| `COUNTRY` | Search-and-pick list of countries | ISO 3166-1 alpha-2 code (`"DE"`) |
-| `TEXT` | Multi-line text field | string |
-| `DATE` | Three short fields: day, month, year | `"YYYY-MM-DD"` |
+| Type      | UI                                                                                            | Answer `value`                                              |
+| --------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `SINGLE`  | Answer buttons; tapping one sends it and moves on                                             | the option `value`, a string                                |
+| `MULTI`   | Answer buttons with checkboxes and a Continue button; an `exclusive` option clears the others | array of option values                                      |
+| `MONEY`   | Amount field, numeric keypad, currency from the case                                          | decimal **string** with a dot, max 2 decimals (`"1234.50"`) |
+| `NUMBER`  | Whole-number field                                                                            | integer                                                     |
+| `PERCENT` | Number field with `%`                                                                         | integer or decimal string                                   |
+| `COUNTRY` | Search-and-pick list of countries                                                             | ISO 3166-1 alpha-2 code (`"DE"`)                            |
+| `TEXT`    | Multi-line text field                                                                         | string                                                      |
+| `DATE`    | Three short fields: day, month, year                                                          | `"YYYY-MM-DD"`                                              |
+| `IDENTIFIER` | Digits-only field for a Bulgarian personal or company number (see below)                   | digit **string** (`"7523169263"`), no spaces                |
 
 Amounts are strings so no precision is lost; binary floating point is refused by the server.
+
+### IDENTIFIER
+
+`{ "type": "IDENTIFIER", "kinds": ["EGN", "LNCH", "EIK"] }`. The user types digits only (the field drops
+everything else); the answer is the digit string without spaces. The kind is not sent: a value is
+accepted when it is valid for **any** of the question's `kinds`, so a question that accepts both EGN
+and LNCH takes either (both are ten digits). Checksums (skills/tax-law/bg-identifiers-and-validation,
+same as libs/validation):
+
+| Kind   | Length | Rule |
+| ------ | ------ | ---- |
+| `EGN`  | 10     | encoded birth date is real (month +20 for 1800s, +40 for 2000s); check digit = (sum of digits 1-9 times 2,4,8,5,10,9,7,3,6) mod 11, 10 becomes 0 |
+| `LNCH` | 10     | check digit = (sum of digits 1-9 times 21,19,17,13,11,9,7,3,1) mod 10 |
+| `EIK`  | 9 or 13 | 9th digit: weights 1..8 mod 11, if 10 then weights 3..10 mod 11, if 10 then 0; a 13-digit branch number also needs its 13th digit right (weights 2,7,3,5, then 4,9,5,7 on digits 9-12) |
+
+The client checks length and checksum before sending (error codes `required`, `identifier_digits_only`,
+`identifier_length`, `identifier_checksum`); the server checks the same again and answers
+`not_an_identifier` when it refuses. Neither side logs or stores the value anywhere but the answer.
+An old app that does not know `IDENTIFIER` falls back to a TEXT field (rule 2) and the server validates.
 
 ## Pack versions (QX04)
 

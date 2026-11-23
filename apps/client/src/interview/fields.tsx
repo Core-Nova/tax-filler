@@ -3,6 +3,7 @@ import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 import { Text } from '../components/ui';
 import { useColors, useI18n } from '../providers';
 import { radius, size, space, type } from '../theme/tokens';
+import { allowedKinds, maxIdentifierLength } from './identifiers';
 import { COUNTRIES, countryName, searchCountries } from './countries';
 import { currencyLabel, localText } from './logic';
 import type { DateParts } from './logic';
@@ -169,6 +170,43 @@ export function PercentField({
       placeholder={question.placeholder ? localText(question.placeholder, lang) : undefined}
       keyboardType="decimal-pad"
     />
+  );
+}
+
+/** A personal or company number: digits only, as long as the longest allowed kind. */
+export function IdentifierField({
+  question,
+  value,
+  onChange,
+  hasError,
+  onSubmit,
+  onBlur,
+}: BaseProps & { value: string; onChange: (v: string) => void }) {
+  const { t, lang } = useI18n();
+  const colors = useColors();
+  const style = useInputStyle(hasError);
+  const maxLength = maxIdentifierLength(allowedKinds(question.kinds));
+  const label = t('field.identifier');
+  return (
+    <Labeled label={label}>
+      <TextInput
+        testID="field-identifier"
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={(v) => onChange(v.replace(/\D/g, '').slice(0, maxLength))}
+        keyboardType="number-pad"
+        inputMode="numeric"
+        maxLength={maxLength}
+        autoComplete="off"
+        autoCorrect={false}
+        placeholder={question.placeholder ? localText(question.placeholder, lang) : undefined}
+        placeholderTextColor={colors.textSecondary}
+        onSubmitEditing={onSubmit}
+        onBlur={onBlur}
+        returnKeyType="done"
+        style={style}
+      />
+    </Labeled>
   );
 }
 
