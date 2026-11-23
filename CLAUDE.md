@@ -1,8 +1,8 @@
 # tax-filler
 
 Guided tax-return platform for Bulgarian individuals (form 2001, чл. 50 ЗДДФЛ)
-with an accountant mode. Design phase: this repository currently holds the
-structure and the skills; no service code yet.
+with an accountant mode: Kotlin services, a TypeScript BFF, an Expo client (phone and web),
+a Python document scanner and an admin panel, in one monorepo.
 
 Design document: https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 
@@ -49,11 +49,31 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
   `pnpm k8s:mem`, `pnpm k8s:gen` + `pnpm k8s:render` (overlays are generated: edit
   `scripts/k8s-gen-overlays.mjs`, not the files). Credentials are in git-ignored `*.env` files
   under `deploy/` (see `deploy/README.md`). `k9s` and `kubeconform` are in the VM.
-  **Drive C: holds the VM disk and is nearly full: check `(Get-PSDrive C).Free/1GB` before pulling
-  images and stop under 3 GB free.** Docker build cache in the VM is large and prunable.
+  Drive C: holds the VM disk (about 260 GB free since 2026-11-23).
+- The VM shuts down about a minute after the last WSL command ends, taking the containers and k3s
+  with it. Before long test runs keep one idle WSL process open in the background:
+  `wsl -d Ubuntu-24.04 -- sleep infinity`.
+
+## Commands (from the repository root)
+
+| What                                                               | Command                                                                                                                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Containers for local work (PostgreSQL, Redis, NATS, Mailpit, S3)   | `pnpm infra:up` / `infra:down` / `infra:status`                                                                                                   |
+| Everything: lint and all tests                                     | `pnpm lint`, then `pnpm test` (= `test:ts`, `test:kotlin`, `test:python`)                                                                         |
+| One Kotlin service or lib (build, tests, ktlint, detekt, ArchUnit) | `.\gradlew.bat :services:<name>:check` (`:libs:<name>:check`)                                                                                     |
+| Run a Kotlin service locally                                       | `.\gradlew.bat :services:<name>:bootRun`                                                                                                          |
+| BFF, client, admin app                                             | `pnpm --filter @taxfiller/bff start` · `pnpm --filter @taxfiller/client web` · `pnpm --filter @taxfiller/admin dev`                               |
+| TypeScript tests of one package                                    | `pnpm --filter @taxfiller/<pkg> test`                                                                                                             |
+| document-service                                                   | in `services/document-service`: `uv run pytest`, API `uv run python -m docscan.api`, worker `uv run python -m docscan.worker`; `pnpm lint:python` |
+| End-to-end (needs the local stack running)                         | `pnpm e2e`                                                                                                                                        |
+| Contracts, docs, flags, secrets                                    | `pnpm contracts:lint` · `pnpm docs:check` · `pnpm flags:check` · `pnpm check:secrets`                                                             |
+| Jobs CI would run for the current changes                          | `pnpm ci:affected`                                                                                                                                |
+| Cluster in the VM                                                  | `pnpm k8s:up`, `pnpm k8s:check`, `pnpm k8s:smoke`; local-vm apps: `scripts/vm-k8s-apps.sh` (run in the VM)                                        |
+| Images                                                             | `scripts/docker-build-all.sh --push <service>` (run in the VM)                                                                                    |
+
 - Not installed: Android SDK and emulator, Maestro, GitHub CLI, Kong (will run
-  as a container), Prometheus/Loki/CloudNativePG/Kyverno/Tempo (waiting for disk, values in
-  `deploy/platform/monitoring`). iOS builds are not possible on Windows.
+  as a container), Prometheus/Loki/CloudNativePG/Kyverno/Tempo (not installed yet; values in
+  `deploy/platform/monitoring`, items Y09–Y13). iOS builds are not possible on Windows.
 
 ## Layout
 
