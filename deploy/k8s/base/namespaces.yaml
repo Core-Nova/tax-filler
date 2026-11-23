@@ -10,4 +10,5 @@ kind: Namespace
 metadata:
   name: taxfiller-data
   labels:
+    taxfiller.io/tier: data
     kubernetes.io/metadata.name: taxfiller-data

@@ -7,6 +7,7 @@ resources:
   - tax-engine
   - filing-service
   - submission-service
+  - document-service
   - bff
   - client
   - admin-web

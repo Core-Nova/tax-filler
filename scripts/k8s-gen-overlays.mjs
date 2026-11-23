@@ -20,6 +20,8 @@ const DEPLOYMENTS = {
   'tax-engine': 0,
   'filing-service': 1,
   'submission-service': 1,
+  'document-service': 1,
+  'document-worker': 1,
   bff: 2,
   client: 2,
   'admin-web': 2,
@@ -39,14 +41,14 @@ const ENVS = {
     replicas: 1,
     priority: 'taxfiller-dev',
     psa: { enforce: 'baseline', warn: 'restricted', audit: 'restricted' },
-    quota: { cpu: '2', memory: '2Gi', limitMemory: '5Gi', pods: 20 },
+    quota: { cpu: '2', memory: '3Gi', limitMemory: '8Gi', pods: 20 },
   },
   staging: {
     host: 'staging.taxfiller.localhost',
     replicas: 1,
     priority: 'taxfiller-staging',
     psa: { enforce: 'restricted', warn: 'restricted', audit: 'restricted' },
-    quota: { cpu: '2', memory: '2Gi', limitMemory: '5Gi', pods: 20 },
+    quota: { cpu: '2', memory: '3Gi', limitMemory: '8Gi', pods: 20 },
   },
   prod: {
     // taxfiller.localhost is still served by overlays/local-vm; prod takes it over when that is retired.
@@ -54,7 +56,7 @@ const ENVS = {
     replicas: 2,
     priority: 'taxfiller-prod',
     psa: { enforce: 'restricted', warn: 'restricted', audit: 'restricted' },
-    quota: { cpu: '4', memory: '4Gi', limitMemory: '10Gi', pods: 30 },
+    quota: { cpu: '4', memory: '5Gi', limitMemory: '14Gi', pods: 30 },
     ha: true,
     adminAllow: ADMIN_ALLOW,
   },
@@ -103,6 +105,7 @@ function configPatches(env, app, data) {
       replaceOp('/data/IDENTITY_INTERNAL_URL', identity),
       replaceOp('/data/FILING_URL', `http://filing-service.${app}.svc:8084`),
       replaceOp('/data/SUBMISSION_URL', `http://submission-service.${app}.svc:8089`),
+      replaceOp('/data/DOCUMENT_URL', `http://document-service.${app}.svc:8085`),
       replaceOp('/data/ADMIN_APP_ORIGIN', `https://${adminHost(env)}`),
     ]),
     jsonPatch({ kind: 'Deployment', name: 'bff' }, [
@@ -116,6 +119,7 @@ function configPatches(env, app, data) {
       jwks,
       replaceOp('/data/FILING_DB_URL', jdbcUrl(data, 'filing')),
       replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
+      replaceOp('/data/TAXFILLER_FILING_NATSURL', `nats://nats.${data}.svc:4222`),
     ]),
     jsonPatch({ kind: 'ConfigMap', name: 'submission-service-config' }, [
       issuer,
@@ -123,6 +127,20 @@ function configPatches(env, app, data) {
       replaceOp('/data/SUBMISSION_DB_URL', jdbcUrl(data, 'submission')),
       replaceOp('/data/FILING_URL', `http://filing-service.${app}.svc:8084`),
     ]),
+    jsonPatch({ kind: 'ConfigMap', name: 'document-service-config' }, [
+      issuer,
+      jwks,
+      replaceOp('/data/S3_ENDPOINT', `http://seaweedfs.${data}.svc:8333`),
+      replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
+    ]),
+    ...['document-service', 'document-worker'].map((n) =>
+      jsonPatch({ kind: 'Deployment', name: n }, [
+        replaceOp(
+          '/spec/template/spec/containers/0/env/1/value',
+          `host=postgres.${data}.svc port=5432 dbname=document user=document_svc password=$(DB_PASSWORD)`,
+        ),
+      ]),
+    ),
     jsonPatch({ kind: 'ConfigMap', name: 'identity-service-config' }, [
       issuer,
       replaceOp('/data/PUBLIC_BASE_URL', url),
@@ -216,9 +234,13 @@ spec:
 `;
 
 const names = Object.keys(DEPLOYMENTS);
+// The scan worker is scaled by queue depth, not by replica count of the environment: one replica, and no
+// PDB (minAvailable 1 would block a node drain) or HPA (CPU is not its load signal).
+const SINGLE = new Set(['document-worker']);
+const scaled = names.filter((n) => !SINGLE.has(n));
 
 const pdbYaml = () =>
-  names
+  scaled
     .map(
       (n) => `apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -234,7 +256,7 @@ spec:
     .join('---\n');
 
 const hpaYaml = () =>
-  names
+  scaled
     .map(
       (n) => `apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
@@ -269,7 +291,7 @@ ${files.map((f) => `  - ${f}`).join('\n')}
 labels:
   - pairs: { taxfiller.io/env: ${env.name} }
 replicas:
-${names.map((n) => `  - { name: ${n}, count: ${env.replicas} }`).join('\n')}
+${names.map((n) => `  - { name: ${n}, count: ${SINGLE.has(n) ? 1 : env.replicas} }`).join('\n')}
 configMapGenerator:
   - name: kong-declarative-config
     behavior: replace

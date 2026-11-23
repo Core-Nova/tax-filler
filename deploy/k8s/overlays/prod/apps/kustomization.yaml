@@ -17,6 +17,8 @@ replicas:
   - { name: tax-engine, count: 2 }
   - { name: filing-service, count: 2 }
   - { name: submission-service, count: 2 }
+  - { name: document-service, count: 2 }
+  - { name: document-worker, count: 1 }
   - { name: bff, count: 2 }
   - { name: client, count: 2 }
   - { name: admin-web, count: 2 }
@@ -61,6 +63,11 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/DOCUMENT_URL",
+          "value": "http://document-service.taxfiller-prod.svc:8085"
+        },
+        {
+          "op": "replace",
           "path": "/data/ADMIN_APP_ORIGIN",
           "value": "https://admin.prod.taxfiller.localhost"
         }
@@ -96,6 +103,11 @@ patches:
           "op": "replace",
           "path": "/data/TAX_ENGINE_URL",
           "value": "http://tax-engine.taxfiller-prod.svc:8083"
+        },
+        {
+          "op": "replace",
+          "path": "/data/TAXFILLER_FILING_NATSURL",
+          "value": "nats://nats.taxfiller-prod-data.svc:4222"
         }
       ]
   - target: { kind: ConfigMap, name: submission-service-config }
@@ -120,6 +132,48 @@ patches:
           "op": "replace",
           "path": "/data/FILING_URL",
           "value": "http://filing-service.taxfiller-prod.svc:8084"
+        }
+      ]
+  - target: { kind: ConfigMap, name: document-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://prod.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/S3_ENDPOINT",
+          "value": "http://seaweedfs.taxfiller-prod-data.svc:8333"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-prod-data.svc:4222"
+        }
+      ]
+  - target: { kind: Deployment, name: document-service }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/spec/template/spec/containers/0/env/1/value",
+          "value": "host=postgres.taxfiller-prod-data.svc port=5432 dbname=document user=document_svc password=$(DB_PASSWORD)"
+        }
+      ]
+  - target: { kind: Deployment, name: document-worker }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/spec/template/spec/containers/0/env/1/value",
+          "value": "host=postgres.taxfiller-prod-data.svc port=5432 dbname=document user=document_svc password=$(DB_PASSWORD)"
         }
       ]
   - target: { kind: ConfigMap, name: identity-service-config }
@@ -223,6 +277,12 @@ patches:
   - target: { kind: Deployment, name: submission-service }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"submission-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: document-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"document-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: document-worker }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"document-worker","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
   - target: { kind: Deployment, name: bff }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"bff","annotations":{"argocd.argoproj.io/sync-wave":"2"}}}

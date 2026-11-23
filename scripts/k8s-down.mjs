@@ -25,6 +25,7 @@ if (uninstall) {
     'tax-engine',
     'filing-service',
     'submission-service',
+    'document-service',
     'bff',
     'client',
     'kong',

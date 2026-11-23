@@ -1,0 +1,62 @@
+# The scan worker (python -m docscan.worker): NATS consumers, OCR, erasure. No port and no Service: nothing
+# calls it. Config comes from document-service-config (deployment.yaml); the identity variables there are
+# read by the API only. Scale it by queue depth when the load needs it; one replica is enough for now.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: document-worker
+  namespace: taxfiller
+  labels: { app: document-worker }
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: document-worker }
+  template:
+    metadata:
+      labels: { app: document-worker }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60 # a running scan finishes before the pod stops
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: document-worker
+          image: localhost:5000/taxfiller/document-service:dev
+          imagePullPolicy: Always
+          command: [python, -m, docscan.worker]
+          envFrom:
+            - configMapRef: { name: document-service-config }
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            - name: DOCUMENT_DB_URL # $(DB_PASSWORD) is expanded by Kubernetes
+              value: host=postgres.taxfiller-data.svc port=5432 dbname=document user=document_svc password=$(DB_PASSWORD)
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: data-credentials, key: S3_ACCESS_KEY } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: data-credentials, key: S3_SECRET_KEY } }
+          resources: # OCR of a 30 page scan is memory hungry; 1Gi is the LimitRange maximum
+            requests: { cpu: 200m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          # No HTTP endpoint. The kubelet restarts the process when it exits; this probe only checks that
+          # the interpreter and the package still load.
+          livenessProbe:
+            exec: { command: [python, -c, import docscan] }
+            periodSeconds: 60
+            timeoutSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }

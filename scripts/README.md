@@ -12,7 +12,7 @@ Helper scripts, run from the repository root. Scripts named `vm-*.sh` run inside
 | `check-docs.test.mjs`    | Node tests for `check-docs.mjs`                                                                                                                         |
 | `check-secrets.mjs`      | `pnpm check:secrets`: refuses staged changes that look like real secrets                                                                                |
 | `check-secrets.test.mjs` | Node tests for `check-secrets.mjs`                                                                                                                      |
-| `docker-build-all.sh`    | Builds the five container images in the VM, optionally pushes to `localhost:5000`                                                                       |
+| `docker-build-all.sh`    | Builds the container images (services, BFF, client, admin, document-service) in the VM, optionally pushes to `localhost:5000`                           |
 | `docker-smoke.sh`        | Runs the five images on alternate ports in the VM and checks their health                                                                               |
 | `infra.mjs`              | `pnpm infra:up/down/reset/status/test`: local infrastructure through Docker Engine in the VM                                                            |
 | `k8s-check.mjs`          | `pnpm k8s:check`: runs `vm-k8s-check.sh`, then checks port 443 from Windows                                                                             |

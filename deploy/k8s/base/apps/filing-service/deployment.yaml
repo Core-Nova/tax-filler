@@ -12,6 +12,8 @@ data:
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
   FILING_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/filing
   TAX_ENGINE_URL: http://tax-engine.taxfiller.svc:8083
+  # document.extracted / document.failed events (taxfiller.filing.natsUrl; the default is localhost)
+  TAXFILLER_FILING_NATSURL: nats://nats.taxfiller-data.svc:4222
 ---
 apiVersion: apps/v1
 kind: Deployment

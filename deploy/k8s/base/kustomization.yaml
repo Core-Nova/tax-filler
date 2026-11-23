@@ -13,6 +13,7 @@ resources:
   - apps/tax-engine
   - apps/filing-service
   - apps/submission-service
+  - apps/document-service
   - apps/bff
   - apps/client
   - apps/admin-web

@@ -23,6 +23,16 @@ From the repository root: `pnpm lint:python` runs ruff and the code-shape check.
 data is needed for OCR tests; the host copy is in `services/document-service/tessdata` (pass
 `--tessdata-dir`), see CLAUDE.md.
 
+## Container and cluster
+
+`Dockerfile` (build context: the repository root; Python 3.12, Tesseract 5 from apt, language data from
+`tessdata/`, non-root uid 10001): one image, two commands, `python -m docscan.api` (default) and
+`python -m docscan.worker`. Build and push in the VM: `scripts/docker-build-all.sh --push document-service`.
+Manifests: [deploy/k8s/base/apps/document-service](../../deploy/k8s/base/apps/README.md) (Deployments
+`document-service` and `document-worker`, Service on 8085, readiness `/health/ready`, worker egress limited to
+DNS, PostgreSQL, NATS and S3 by NetworkPolicy). The browser uploads to the pre-signed URL, so `S3_ENDPOINT`
+must be an address the browser can reach; in the cluster it is the in-cluster SeaweedFS (open point K822).
+
 ## Configuration
 
 Environment variables read in `src/docscan/api/config.py` (defaults are for local development):

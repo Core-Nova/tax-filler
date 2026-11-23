@@ -41,6 +41,16 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
+  name: document-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: document-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
   name: bff
   annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:

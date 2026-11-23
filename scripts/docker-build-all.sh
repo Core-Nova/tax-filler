@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Builds the container images inside the WSL VM.
 #   docker-build-all.sh [--push] [name ...]
-# names: identity-service tax-engine filing-service submission-service bff client admin-web (default: all)
+# names: identity-service tax-engine filing-service submission-service document-service bff client admin-web (default: all)
 # --push tags as localhost:5000/taxfiller/<name>:dev and pushes, only if a registry answers there.
 # Env: EXPO_PUBLIC_BFF_URL (client build arg, default empty = same origin), SRC (repo path).
 set -euo pipefail
 SRC="${SRC:-/mnt/c/Users/fiher/coding/tax-filler}"
 WORK="${WORK:-$HOME/build/tax-filler}"
-ALL="identity-service tax-engine filing-service submission-service bff client admin-web"
+ALL="identity-service tax-engine filing-service submission-service document-service bff client admin-web"
 PUSH=0; NAMES=()
 for a in "$@"; do case "$a" in --push) PUSH=1;; *) NAMES+=("$a");; esac; done
 [ ${#NAMES[@]} -eq 0 ] && NAMES=($ALL)
@@ -20,7 +20,7 @@ cd "$WORK"
 
 dockerfile() { case "$1" in
   bff) echo apps/bff/Dockerfile;; client) echo apps/client/Dockerfile;; admin-web) echo apps/admin/Dockerfile;;
-  identity-service|tax-engine|filing-service|submission-service) echo "services/$1/Dockerfile";;
+  identity-service|tax-engine|filing-service|submission-service|document-service) echo "services/$1/Dockerfile";;
   *) echo "unknown image: $1" >&2; return 1;; esac; }
 
 export DOCKER_BUILDKIT=1

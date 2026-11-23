@@ -15,7 +15,7 @@ c() { curl -sS -m 15 --cacert "$CA" --resolve taxfiller.localhost:443:127.0.0.1 
 echo "== pods"
 kubectl -n taxfiller get pods
 NOT_READY="$(kubectl -n taxfiller get pods --no-headers | awk '{split($2,a,"/"); if (a[1]!=a[2] || $3!="Running") print $1}')"
-for a in identity-service tax-engine filing-service submission-service bff client kong; do
+for a in identity-service tax-engine filing-service submission-service document-service document-worker bff client kong; do
   kubectl -n taxfiller get pods -l app=$a --no-headers | grep -q Running || NOT_READY="$NOT_READY $a(missing)"
 done
 [ -z "$NOT_READY" ] && ok "all app pods Ready" || bad "not ready: $NOT_READY"
@@ -64,6 +64,16 @@ r="$(probe default submission-service.taxfiller.svc 8089)"; [ "$r" = CLOSED ] &&
 r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller submission-service.taxfiller.svc 8089 app=bff)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "bff -> submission allowed" || bad "bff -> submission got '$r'"
 r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller filing-service.taxfiller.svc 8084 app=submission-service)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "submission -> filing allowed" || bad "submission -> filing got '$r'"
 r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=submission-service)"; [ "$r" = CLOSED ] && ok "submission -> tax-engine blocked" || bad "submission -> tax-engine got '$r'"
+r="$(probe default document-service.taxfiller.svc 8085)"; [ "$r" = CLOSED ] && ok "default -> document-service:8085 blocked" || bad "default -> document-service got '$r'"
+r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller document-service.taxfiller.svc 8085 app=bff)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "bff -> document-service allowed" || bad "bff -> document-service got '$r'"
+r="$(probe taxfiller document-service.taxfiller.svc 8085 app=filing-service)"; [ "$r" = CLOSED ] && ok "filing -> document-service blocked" || bad "filing -> document-service got '$r'"
+# the worker pod: only PostgreSQL, NATS and S3 are open to it; other pods cannot reach it (it listens on nothing)
+r=CLOSED; for try in 1 2 3; do r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=document-worker)"; [ "$r" = OPEN ] && break; done; [ "$r" = OPEN ] && ok "document-worker -> postgres allowed" || bad "document-worker -> postgres got '$r'"
+r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=document-worker)"; [ "$r" = OPEN ] && ok "document-worker -> nats allowed" || bad "document-worker -> nats got '$r'"
+r="$(probe taxfiller seaweedfs.taxfiller-data.svc 8333 app=document-worker)"; [ "$r" = OPEN ] && ok "document-worker -> s3 allowed" || bad "document-worker -> s3 got '$r'"
+r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=document-worker)"; [ "$r" = CLOSED ] && ok "document-worker -> redis blocked" || bad "document-worker -> redis got '$r'"
+r="$(probe taxfiller identity-service.taxfiller.svc 8081 app=document-worker)"; [ "$r" = CLOSED ] && ok "document-worker -> identity blocked" || bad "document-worker -> identity got '$r'"
+r="$(probe taxfiller bff.taxfiller.svc 8080 app=document-worker)"; [ "$r" = CLOSED ] && ok "document-worker -> bff blocked" || bad "document-worker -> bff got '$r'"
 
 echo "== rate limit on /login (5 per minute per IP)"
 CODES=""; for i in 1 2 3 4 5 6 7 8; do CODES="$CODES $(c -o /dev/null -w '%{http_code}' $BASE/login)"; done
