@@ -70,6 +70,29 @@ src/
   images, but good capture is the cheapest accuracy gain available.
 - Background upload with resume; the confirm screen appears on `document.extracted`.
 
+## Offline answers and the "Saved" indicator
+
+Decision (J13): **the person stays on the question until the server has the answer.** The next
+question is the server's choice (the save response carries the next step, and branching rules
+live in the rule pack), so the client cannot know it and must not guess: no tax logic in the
+client. Moving on "as if saved" is therefore not done.
+
+- A save that fails with no connection, a timeout (15 s) or 408/502/503/504 is **queued**
+  (`features/questionnaire/model/answerQueue.ts`). 4xx validation errors and 409 are never queued.
+- The typed value stays on screen; the indicator near the progress shows "Не е запазено, опитваме
+  пак" with a "Опитай сега" link. The queue retries on the `online` event (web) or NetInfo
+  (native), every 15 s, and on that link. When it succeeds the screen moves to the next question.
+- Stored on the device: user id, case id, question key, value, case version, nothing else
+  (localStorage on web, AsyncStorage on native, one `KeyValueStore` interface, `*.native.ts`
+  files for the native side). The value is tax data: never logged, removed once saved and on
+  sign-out. After an app restart the stored value is shown again and sent.
+- Replay is in order; each answer uses the case version the previous one produced. A 409 on
+  replay drops the queued answers of that case, reloads the step and says so
+  (`error.case_changed_queued`).
+- Indicator (`SaveIndicator`): "Запазваме" in flight, "Запазено" after success (fades), the queued
+  text above; a polite live region (`aria-live` on web, `accessibilityLiveRegion` on native).
+- Not covered yet: the desktop block page (`useBlockPage`) keeps its own online-only saving.
+
 ## Accessibility and copy
 
 - WCAG 2.2 AA on web; platform accessibility labels on native. Many filers are

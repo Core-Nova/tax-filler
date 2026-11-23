@@ -14,6 +14,7 @@ import type {
 } from '../features/finish/model/types';
 import type { HomeData } from '../features/home/model/home';
 import type { AnswerValue, CaseInfo, InterviewResponse } from '../interview/types';
+import { SAVE_TIMEOUT_MS } from '../features/questionnaire/model/saveStatus';
 
 /** The tax year the app works on for now; the case is created for it on first use. */
 export const TAX_YEAR = 2026;
@@ -126,7 +127,7 @@ export class Api {
       'PUT',
       `/api/v1/cases/${encodeURIComponent(caseId)}/answers/${encodeURIComponent(key)}${query}`,
       { value },
-      { ifMatch: `"${version}"` },
+      { ifMatch: `"${version}"`, timeoutMs: SAVE_TIMEOUT_MS },
     );
   }
 
@@ -253,7 +254,7 @@ export class Api {
     method: string,
     path: string,
     body?: unknown,
-    extra?: { ifMatch?: string },
+    extra?: { ifMatch?: string; timeoutMs?: number },
   ): Promise<T> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (extra?.ifMatch) headers['if-match'] = extra.ifMatch;
@@ -261,15 +262,20 @@ export class Api {
     if (method !== 'GET' && this.csrfToken) headers['x-csrf-token'] = this.csrfToken;
 
     let res: Response;
+    const abort = extra?.timeoutMs ? new AbortController() : undefined;
+    const timer = abort ? setTimeout(() => abort.abort(), extra?.timeoutMs) : undefined;
     try {
       res = await this.fetchImpl(`${this.options.baseUrl}${path}`, {
         method,
         headers,
         credentials: 'include',
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(abort ? { signal: abort.signal } : {}),
       });
     } catch {
       throw new ApiError(0, 'network');
+    } finally {
+      clearTimeout(timer);
     }
 
     if (res.ok) {

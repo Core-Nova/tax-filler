@@ -71,6 +71,10 @@ export const messages = {
     'interview.helpTopBody':
       'Отговорите ви се записват след всяка стъпка. Можете да спрете и да продължите по-късно.',
     'interview.helpTopClose': 'Затвори помощта',
+    'save.saving': 'Запазваме',
+    'save.saved': 'Запазено',
+    'save.queued': 'Не е запазено, опитваме пак',
+    'save.retry': 'Опитай сега',
     'guide.name': 'Мара',
     'guide.greeting': 'Здравейте, аз съм Мара.',
     'guide.greetingLine': 'Ще минем заедно през декларацията, стъпка по стъпка.',
@@ -105,6 +109,8 @@ export const messages = {
     'error.out_of_range': 'Стойността е извън допустимото.',
     'error.exclusive_option': 'Този отговор не може да се избере заедно с другите.',
     'error.case_changed': 'Данните са променени отвън. Показваме най-новото.',
+    'error.case_changed_queued':
+      'Отговорът ти не се запази, защото данните са променени отвън. Показваме най-новото.',
     'error.case_not_found': 'Не намерихме декларацията.',
     'error.upstream_error': 'Услугата временно не отговаря. Опитай отново.',
     'home.documents': 'Документи',
@@ -229,6 +235,10 @@ export const messages = {
     'interview.helpTopBody':
       'Your answers are saved after every step. You can stop and carry on later.',
     'interview.helpTopClose': 'Close help',
+    'save.saving': 'Saving',
+    'save.saved': 'Saved',
+    'save.queued': 'Not saved, trying again',
+    'save.retry': 'Try now',
     'guide.name': 'Mara',
     'guide.greeting': 'Hello, I am Mara.',
     'guide.greetingLine': 'We will go through the return together, step by step.',
@@ -263,6 +273,8 @@ export const messages = {
     'error.out_of_range': 'The value is outside the allowed range.',
     'error.exclusive_option': 'This answer cannot be chosen together with the others.',
     'error.case_changed': 'The data changed elsewhere. Showing the latest.',
+    'error.case_changed_queued':
+      'Your answer was not saved because the data changed elsewhere. Showing the latest.',
     'error.case_not_found': 'We could not find the return.',
     'error.upstream_error': 'The service is not responding right now. Try again.',
     'home.documents': 'Documents',

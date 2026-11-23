@@ -1,0 +1,81 @@
+import { useCallback } from 'react';
+import type { RefObject } from 'react';
+import type { Api } from '../../../api/client';
+import type { AnswerValue, InterviewResponse } from '../../../interview/types';
+import { isRetryable } from '../model/answerQueue';
+import { useOfflineSave } from './useOfflineSave';
+
+export interface AnswerSubmitDeps {
+  api: Api;
+  userId: string | undefined;
+  data: InterviewResponse | null;
+  busy: boolean;
+  /** Key of the question on screen (a ref, so a fast replay never sees a stale one). */
+  shownKey: RefObject<string | undefined>;
+  setBusy: (busy: boolean) => void;
+  setServerError: (code: string | undefined) => void;
+  /** Moves to the screen of a fresh step. */
+  go: (res: InterviewResponse) => void;
+  recover: (e: unknown, caseId: string) => Promise<void>;
+  reload: () => Promise<void>;
+  reloadAfterConflict: (caseId: string, code: string) => Promise<void>;
+}
+
+/**
+ * Saving the answer of the question on screen. When the device is offline or the call times
+ * out, the person stays on the question (the server picks the next one, so the client cannot),
+ * the answer is queued on the device, and the screen moves on once a retry succeeds.
+ */
+export function useAnswerSubmit(d: AnswerSubmitDeps) {
+  const { api, userId, data, busy, go, recover, setBusy, setServerError } = d;
+  const offline = useOfflineSave(api, userId, {
+    onSaved: (key, res) => (key === d.shownKey.current ? go(res) : void d.reload()),
+    onConflict: (caseId) => void d.reloadAfterConflict(caseId, 'case_changed_queued'),
+    onRejected: (code) => setServerError(code),
+  });
+
+  const submit = useCallback(
+    async (value: AnswerValue) => {
+      const shown = data?.step.question;
+      if (!data || !shown || !userId || busy) return;
+      setBusy(true);
+      setServerError(undefined);
+      offline.begin();
+      const item = {
+        userId,
+        caseId: data.case.id,
+        key: shown.key,
+        value,
+        version: data.case.version,
+      };
+      try {
+        if (await offline.hasWaitingOthers(item.caseId, item.key)) {
+          await offline.park(item); // an earlier answer is still waiting: keep the order
+          await offline.retry();
+          setBusy(false);
+          return;
+        }
+        const res = await api.putAnswer(item.caseId, item.key, value, item.version);
+        await offline.saved(item.caseId, item.key);
+        go(res);
+      } catch (e) {
+        if (!isRetryable(e)) {
+          offline.stop();
+          await recover(e, item.caseId);
+          return;
+        }
+        await offline.park(item);
+        setBusy(false);
+      }
+    },
+    [api, data, userId, busy, go, recover, offline, setBusy, setServerError],
+  );
+
+  return {
+    submit,
+    restore: offline.restore,
+    saveState: offline.status,
+    pendingValue: offline.pendingValue,
+    retrySave: offline.retry,
+  };
+}

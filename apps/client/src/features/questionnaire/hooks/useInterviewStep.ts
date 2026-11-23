@@ -1,11 +1,14 @@
 import { type Href, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorCodeOf, fetchStep, isConflict } from '../api/interviewLoader';
-import { backTarget } from '../../../interview/logic';
-import type { AnswerValue, InterviewResponse } from '../../../interview/types';
+import type { InterviewResponse } from '../../../interview/types';
 import { useAuth } from '../../../providers';
-import { atFor, pathOf, redirectFor } from '../model/routing';
+import { atFor, redirectFor } from '../model/routing';
+import { useAnswerSubmit } from './useAnswerSubmit';
+import { useStepNavigation } from './useStepNavigation';
 import { forgetCase, putHandoff, takeHandoff } from '../model/stepMemory';
+
+type Restore = (caseId: string, key: string | undefined) => Promise<void>;
 
 export type Load = { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready' };
 
@@ -23,6 +26,8 @@ export function useInterviewStep(routeKey: string | undefined) {
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | undefined>(undefined);
   const latest = useRef(0);
+  const shownKey = useRef<string | undefined>(undefined);
+  const restoreRef = useRef<Restore>(async () => undefined);
 
   const fail = useCallback((e: unknown) => {
     const code = errorCodeOf(e);
@@ -38,6 +43,7 @@ export function useInterviewStep(routeKey: string | undefined) {
         router.replace(to as Href);
         return;
       }
+      shownKey.current = res.step.question?.key;
       setData(res);
       setBusy(false);
       setLoad({ status: 'ready' });
@@ -52,7 +58,9 @@ export function useInterviewStep(routeKey: string | undefined) {
     setServerError(undefined);
     try {
       const res = takeHandoff(routeKey) ?? (await fetchStep(api, userId, routeKey));
-      if (mine === latest.current) show(res);
+      if (mine !== latest.current) return;
+      show(res);
+      void restoreRef.current(res.case.id, res.step.question?.key);
     } catch (e) {
       if (mine === latest.current) fail(e);
     }
@@ -63,65 +71,69 @@ export function useInterviewStep(routeKey: string | undefined) {
     else if (state.status === 'signedOut') router.replace('/');
   }, [state.status, open, router]);
 
-  const recover = useCallback(
-    async (e: unknown, caseId: string) => {
-      if (isConflict(e)) {
-        // someone else changed the case: show what the server has now
-        try {
-          show(await api.interview(caseId, atFor(routeKey)));
-          setServerError('case_changed');
-        } catch (e2) {
-          fail(e2);
-        }
-      } else if (errorCodeOf(e) === 'case_not_found') fail(e);
-      else setServerError(errorCodeOf(e));
+  /** Someone else changed the case: show what the server has now, with the message `code`. */
+  const reloadAfterConflict = useCallback(
+    async (caseId: string, code: string) => {
+      try {
+        show(await api.interview(caseId, atFor(routeKey)));
+        setServerError(code);
+      } catch (e2) {
+        fail(e2);
+      }
       setBusy(false);
     },
     [api, routeKey, show, fail],
   );
 
-  /** Moves to the screen of a fresh step; stays and refreshes when it is this very screen. */
-  const go = useCallback(
-    (res: InterviewResponse) => {
-      if (redirectFor(res.step, routeKey) === null) {
-        show(res);
+  const recover = useCallback(
+    async (e: unknown, caseId: string) => {
+      if (isConflict(e)) {
+        await reloadAfterConflict(caseId, 'case_changed');
         return;
       }
-      putHandoff(res);
-      router.push(pathOf(res.step) as Href);
+      if (errorCodeOf(e) === 'case_not_found') fail(e);
+      else setServerError(errorCodeOf(e));
+      setBusy(false);
     },
-    [routeKey, router, show],
+    [reloadAfterConflict, fail],
   );
 
-  const submit = useCallback(
-    async (value: AnswerValue) => {
-      const shown = data?.step.question;
-      if (!data || !shown || busy) return;
-      setBusy(true);
-      setServerError(undefined);
-      try {
-        const res = await api.putAnswer(data.case.id, shown.key, value, data.case.version);
-        go(res);
-      } catch (e) {
-        await recover(e, data.case.id);
-      }
-    },
-    [api, data, busy, go, recover],
-  );
+  const { go, goBack } = useStepNavigation({
+    api,
+    data,
+    busy,
+    routeKey,
+    show,
+    recover,
+    setBusy,
+    setServerError,
+  });
 
-  /** Back is server-driven: ask for the previous question, so it also works after a reload. */
-  const goBack = useCallback(async () => {
-    const at = data ? backTarget(data.step) : undefined;
-    if (!data || !at || busy) return;
-    setBusy(true);
-    setServerError(undefined);
-    try {
-      const res = await api.interview(data.case.id, at);
-      go(res);
-    } catch (e) {
-      await recover(e, data.case.id);
-    }
-  }, [api, data, busy, go, recover]);
+  const answering = useAnswerSubmit({
+    api,
+    userId,
+    data,
+    busy,
+    shownKey,
+    setBusy,
+    setServerError,
+    go,
+    recover,
+    reload: open,
+    reloadAfterConflict,
+  });
+  restoreRef.current = answering.restore;
 
-  return { load, data, busy, serverError, reload: open, submit, goBack };
+  return {
+    load,
+    data,
+    busy,
+    serverError,
+    reload: open,
+    submit: answering.submit,
+    goBack,
+    saveState: answering.saveState,
+    pendingValue: answering.pendingValue,
+    retrySave: answering.retrySave,
+  };
 }

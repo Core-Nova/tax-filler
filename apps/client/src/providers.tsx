@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import { Api, type Me } from './api/client';
+import { getAnswerQueue } from './features/questionnaire/api/answerQueueInstance';
 import { loadFlags } from './features/flags/api/loadFlags';
 import { type Language, type MessageKey, errorText, translate } from './i18n/messages';
 import { type Colors, palette } from './theme/tokens';
@@ -101,6 +102,7 @@ export function Providers({ children }: { children: ReactNode }) {
       },
       signOut: async () => {
         await api.signOut();
+        await getAnswerQueue().clear(); // tax data must not stay on a shared device
         setState({ status: 'signedOut' });
       },
     }),

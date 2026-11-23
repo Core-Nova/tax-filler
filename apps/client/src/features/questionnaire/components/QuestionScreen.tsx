@@ -8,10 +8,12 @@ import type { AnswerValue, Question, Step } from '../../../interview/types';
 import { useColors, useI18n } from '../../../providers';
 import { size, space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
+import type { SaveState } from '../model/saveStatus';
 import { guideLineFor, isNewReturn, stageLine, stageOf } from '../model/stage';
 import { GreetingHeader } from './GreetingHeader';
 import { QuestionHeading } from './QuestionHeading';
 import { ReassuranceStrip } from './ReassuranceStrip';
+import { SaveIndicator } from './SaveIndicator';
 import { StageProgress } from './StageProgress';
 
 export interface QuestionScreenProps {
@@ -21,6 +23,9 @@ export interface QuestionScreenProps {
   stored: AnswerValue | null;
   busy: boolean;
   serverError?: string | undefined;
+  /** The offline queue's state; left out, no status is shown. */
+  saveState?: SaveState;
+  onRetrySave?: () => void;
   onSubmit: (value: AnswerValue) => void;
   onGoBack: () => void;
   onHome: () => void;
@@ -59,6 +64,7 @@ function headingFor(props: QuestionScreenProps, guideOn: boolean, lang: 'bg' | '
  */
 export function QuestionScreen(props: QuestionScreenProps) {
   const { step, question, currency, stored, busy, serverError, onSubmit, onGoBack, onHome } = props;
+  const { saveState = 'idle', onRetrySave } = props;
   const colors = useColors();
   const { t, lang } = useI18n();
   const guideOn = useFlag('questionnaire.guide');
@@ -86,6 +92,7 @@ export function QuestionScreen(props: QuestionScreenProps) {
           stageText={stage ? stageLine(stage, t('interview.optionCount')) : ''}
           showAvatar={guideOn}
         />
+        {onRetrySave ? <SaveIndicator state={saveState} onRetry={onRetrySave} /> : null}
         <View style={{ minHeight: size.touchTarget, justifyContent: 'center' }}>
           {backTarget(step) !== undefined ? (
             <LinkButton
