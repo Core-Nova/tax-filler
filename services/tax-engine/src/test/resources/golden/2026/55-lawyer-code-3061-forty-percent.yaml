@@ -1,0 +1,51 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# A lawyer (F1 lawyer: code 3061). The client's annual certificate (образец № 3) has the amount in its column "код 306 и
+# 307", but code 3061 takes 40% (Appendix 3 code table, 2025 edition) and goes to the 302-305 and 3061 column of Part II.
+#   expenses       20000.00 x 40%                                  = 8000.00
+#   taxable        20000.00 - 8000.00                              = 12000.00
+#   tax due        12000.00 x 10%                                  = 1200.00
+#   result         1200.00 - 1000.00 withheld (row 3)              = 200.00 to pay
+name: Lawyer, code 3061 at 40 percent
+status: engineering
+input:
+  answers:
+    S1: [freelance]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: lawyer
+    F2: [companies]
+    F3: 'no'
+    F4: withheld
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_5,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '000000000',
+            tax_year: '2026',
+            income_306_307: '20000.00',
+            tax_306_307: '1000.00',
+          },
+      }
+  details: {}
+expected:
+  /incomes/0/code: '3061'
+  /incomes/0/expenseRate: '40'
+  /incomes/0/statutoryExpenses: '8000.00'
+  /incomes/0/taxable: '12000.00'
+  /tax/due: '1200.00'
+  /tax/withheld: '1000.00'
+  /tax/result: '200.00'
+issueCodes: []

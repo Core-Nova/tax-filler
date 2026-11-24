@@ -1,7 +1,7 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: '2026.0.6'
+version: '2026.0.7'
 currency: EUR
 
 blocks:
@@ -227,20 +227,57 @@ questions:
     text: { bg: 'Каква беше работата?', en: 'What kind of work was it?' }
     help:
       {
-        bg: 'От вида работа зависи какъв процент разходи признава законът.',
-        en: 'The kind of work decides which share of expenses the law recognises.',
+        bg: 'От вида работа зависи какъв процент разходи признава законът. Ако си имал/а няколко вида, избери основния: за доходите с документ от фирма процентът идва от самия документ.',
+        en: 'The kind of work decides which share of expenses the law recognises. If you had several kinds, pick the main one: for income with a document from a company the share comes from the document itself.',
       }
+    # each option is an income code of Appendix 3 (parameters income.code.*): civil 307, profession 306, lawyer 3061,
+    # royalties 304, farming by F1A
     options:
       - { value: civil, label: { bg: 'Граждански договори', en: 'Civil contracts' } }
       - {
           value: profession,
           label: { bg: 'Регистрирана свободна професия', en: 'Registered freelance profession' },
         }
+      - { value: lawyer, label: { bg: 'Адвокат', en: 'Lawyer' } }
       - {
           value: royalties,
           label: { bg: 'Авторски или лицензионни възнаграждения', en: 'Author or licence fees' },
         }
       - { value: farming, label: { bg: 'Земеделие', en: 'Farming' } }
+
+  # Farming has three codes with two rates (301: 60%, 302 and 303: 40%); a payer's document tells them apart by its column
+  # or rate, typed income (F5) only by this answer
+  - key: F1A
+    block: freelance
+    type: SINGLE
+    when: { eq: [F1, farming] }
+    text: { bg: 'Какво земеделие?', en: 'What kind of farming?' }
+    help:
+      {
+        bg: 'Регистрираният земеделски стопанин с непреработена продукция има 60% признати разходи, останалите видове - 40%.',
+        en: 'A registered farmer selling unprocessed produce has 60% recognised expenses, the other kinds 40%.',
+      }
+    options:
+      - {
+          value: registered,
+          label:
+            {
+              bg: 'Регистриран земеделски стопанин, непреработена продукция',
+              en: 'Registered farmer, unprocessed produce',
+            },
+        }
+      - {
+          value: other,
+          label:
+            {
+              bg: 'Друго земеделие или преработена продукция',
+              en: 'Other farming or processed produce',
+            },
+        }
+      - {
+          value: forest,
+          label: { bg: 'Горско, ловно или рибно стопанство', en: 'Forestry, hunting or fishing' },
+        }
 
   - key: F2
     block: freelance
@@ -249,8 +286,8 @@ questions:
     text: { bg: 'Кой ти плащаше?', en: 'Who paid you?' }
     help:
       {
-        bg: 'Фирмите издават документи за платеното. Частните лица и клиентите от чужбина обикновено не.',
-        en: 'Companies issue documents for what they paid. Private people and clients abroad usually do not.',
+        bg: 'Фирмите издават сметка за изплатени суми при всяко плащане, а годишна служебна бележка - ако я поискаш. Частните лица и клиентите от чужбина не издават такива документи.',
+        en: 'Companies issue a payment slip at every payment, and an annual certificate if you ask for one. Private people and clients abroad do not issue these documents.',
       }
     options:
       - { value: companies, label: { bg: 'Български фирми', en: 'Bulgarian companies' } }
@@ -264,8 +301,8 @@ questions:
     text: { bg: 'Сам ли плащаш осигуровките си?', en: 'Do you pay your own social security?' }
     help:
       {
-        bg: 'Ако се осигуряваш сам, ще изчислим и годишното изравняване на осигуровките.',
-        en: 'If you insure yourself, we also work out the yearly contribution balance.',
+        bg: 'Ако се осигуряваш сам, ще изчислим и годишното изравняване на осигуровките. Ако си го декларирал/а пред фирмите, които ти плащат, те не издават сметки и бележки за дейността ти и сумите ще ни трябват от теб.',
+        en: 'If you insure yourself, we also work out the yearly contribution balance. If you told the companies that pay you, they issue no slips or certificates for your work and we will need the amounts from you.',
       }
     options:
       - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
@@ -351,8 +388,8 @@ questions:
     text: { bg: 'Кой е наемателят?', en: 'Who is the tenant?' }
     help:
       {
-        bg: 'Фирмата наемател удържа данъка и издава документ.',
-        en: 'A company tenant withholds the tax and issues a document.',
+        bg: 'Фирмата наемател удържа данъка и издава сметка за изплатени суми при всяко плащане, а годишна служебна бележка - ако я поискаш.',
+        en: 'A company tenant withholds the tax and issues a payment slip at every payment, and an annual certificate if you ask for one.',
       }
     options:
       - { value: individual, label: { bg: 'Частно лице', en: 'A private person' } }

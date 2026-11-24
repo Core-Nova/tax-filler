@@ -13,7 +13,7 @@ import yaml
 
 from .expr import Expr, ExprError, parse_expr
 
-REGIONS = ("right_of", "below", "same_line", "table_cell")
+REGIONS = ("right_of", "below", "same_line", "table_cell", "grid")
 TYPES = ("text", "money", "egn", "personal_id", "eik", "iban", "year", "date", "checkbox")
 NUMERIC_TYPES = ("money", "year")
 ZONES = ("top", "middle", "bottom")
@@ -29,6 +29,7 @@ _CLASSIFY_KEYS = {
 }  # fmt: skip
 _FIELD_KEYS = {
     "anchor", "region", "pattern", "type", "required", "ocr", "occurrence", "max_gap", "row",
+    "column",
 }  # fmt: skip
 _CHECK_KEYS = {"name", "expr", "tolerance", "on_fail", "when"}
 _KEY_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -78,6 +79,10 @@ class FieldSpec:
     occurrence: int = 1
     max_gap: float = 0.06
     row: int = 1
+    # region grid: the column header(s). The value is on the anchor's (row label's) line, in
+    # the words whose centre is within max_gap of the header's centre; the first header above
+    # the row in reading order is used.
+    column: tuple[str, ...] = ()
 
     @property
     def regex(self) -> re.Pattern[str] | None:
@@ -312,6 +317,7 @@ def _parse_fields(f: Any, problems: list[str]) -> dict[str, FieldSpec]:
         if isinstance(row, bool) or not isinstance(row, int) or row < 1:
             problems.append(f"{where}.row: must be an integer >= 1")
             row = 1
+        column = _parse_column(spec.get("column"), region, where, problems)
         out[key] = FieldSpec(
             key=key,
             anchors=tuple(anchors),
@@ -323,8 +329,29 @@ def _parse_fields(f: Any, problems: list[str]) -> dict[str, FieldSpec]:
             occurrence=occurrence,
             max_gap=max_gap,
             row=row,
+            column=column,
         )
     return out
+
+
+def _parse_column(c: Any, region: str, where: str, problems: list[str]) -> tuple[str, ...]:
+    """A grid field names its column header (a string or a list of strings); no other region has
+    one."""
+    if c is None:
+        if region == "grid":
+            problems.append(f"{where}.column: required for region grid")
+        return ()
+    if region != "grid":
+        problems.append(f"{where}.column: only a field with region grid has a column")
+        return ()
+    cols = (c,) if isinstance(c, str) else c
+    if not isinstance(cols, (list, tuple)) or not cols:
+        problems.append(f"{where}.column: must be a string or a list of strings")
+        return ()
+    if not all(isinstance(x, str) and x.strip() for x in cols):
+        problems.append(f"{where}.column: must be a string or a list of strings")
+        return ()
+    return tuple(cols)
 
 
 def _parse_ocr(o: Any, where: str, problems: list[str]) -> OcrHints | None:

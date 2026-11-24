@@ -13,8 +13,8 @@ the stable identifier used in templates, events and the form mapping.
 | doc_type | Bulgarian name | Issuer | Fields to extract | Feeds |
 | --- | --- | --- | --- | --- |
 | `sb_45_1` | Служебна бележка по чл. 45, ал. 1 ЗДДФЛ (образец № 1) | Employer | issuer ЕИК and name; main-employer box; person's names, ЕГН/ЛН/ЛНЧ; year; per row: code, paying employer's ЕИК, column 5 (before contributions), columns 6–8, column 9; rows 2, 5, 6; relief rows 7–14; rows 15–20 (row 20 = tax to deduct). See below | Appendix 1 (Part III row 1 = row 20), Appendix 10 |
-| `sb_45_4` | Служебна бележка по чл. 45, ал. 4 | Paying enterprise | payer name, ЕИК; recipient, ЕГН; income code; gross amount per quarter; statutory expenses; contributions withheld; tax withheld | Appendix 3, 4 or 6 by income code |
-| `smetka_izplateni_sumi` | Сметка за изплатени суми | Payer + recipient, at each payment | payer, ЕИК; recipient, ЕГН; date; gross amount; statutory expense %; taxable income; contributions; tax withheld; net paid; self-insured declaration tick boxes | Appendix 3 |
+| `sb_45_5` | Служебна бележка по чл. 45, ал. 5 ЗДДФЛ (образец № 3) | Paying enterprise or self-insured payer, **on request** within 14 days | payer name, ЕИК, NRA office; person's names, ЕГН/ЛНЧ; year; four columns "Доходи с код 301 / от 302 до 305 / 306 и 307 / от 401 до 403" × rows 1 gross (before expenses), 2 contributions withheld, 3 advance tax чл. 43, 4 advance tax чл. 44 (rent). No quarters, no expenses, no single code. See below | Appendix 3 (columns 1–3), Appendix 4 (column 4) |
+| `smetka_izplateni_sumi` | Сметка за изплатени суми по чл. 45, ал. 4 ЗДДФЛ (образец № 3а) | Paying enterprise or self-insured payer, **at each payment** | payer name, ЕИК, NRA office; person's names, ЕГН/ЛН/ЛНЧ; contract number and date; quarter boxes; rows 1 amount, 2 statutory expenses (**an amount**: 10, 25, 40 or 60% of row 1), 3 taxable, 4 taxable part, 5 insurable income, 6 contributions (6.1–6.3), 7 amount for advance tax, 8 advance tax, 9 amount received. No payment date, IBAN, income code or self-insured box. See below | Appendix 3 (25/40/60%) or 4 (10%) |
 | `nap_spravka_dohodi` | Справка за изплатени доходи (NRA portal export) | NRA | list of payers with ЕИК, income type code, amount, tax withheld | Cross-check for every appendix; best single document to ask for |
 | `rental_contract` | Договор за наем | Parties | landlord, tenant (ЕГН/ЕИК), property address, monthly rent, period | Appendix 4 |
 | `notary_deed` | Нотариален акт | Notary | property, price, date, parties, acquisition deed reference | Appendix 5 |
@@ -55,6 +55,27 @@ the full relief; used in full at the main employer → ticked in the first table
 an employer listed on the main employer's rows is counted once. Values are in leva and stotinki except row 17 (whole leva);
 for 2026 the currency is euro `[verify]` against the 2026 edition.
 
+## Payers' documents for business income and rent (образци № 3 and № 3а)
+
+Source: order ЗМФ-996 of 13 November 2019, ДВ 94/2019 (the 2024 and 2025 editions were not found as files: `[verify]`);
+docs/legal/documents-check-2026-11.md, Details 2 and 3. Engineering reading, not legal advice.
+
+- **Сметка за изплатени суми (№ 3а, чл. 45, ал. 4)** is issued at every payment of business income or rent by an
+  enterprise or a self-insured payer. It is **not** filled for business income when the recipient is self-insured and
+  declared it to the payer in writing (note on the form); a rent slip is issued anyway (rows 5 and 6 empty: no
+  contributions on rent). In the fourth quarter the payer withholds tax only if the person asked (note 2, чл. 65, ал. 13).
+  Row 3 = row 1 − row 2; row 7 = row 4 − row 6; row 8 = row 7 × 10%; row 9 = row 1 − row 6 − row 8. The rate of row 2
+  tells the code group: 10% rent (401–403), 25% (306, 307), 40% (302–305, 3061), 60% (301, 3011).
+- **Служебна бележка по чл. 45, ал. 5 (№ 3)** is the year's total from one payer, issued only on request, never in the
+  self-insured case above. Row 1 is gross **before** expenses (note 3); row 2 contributions; row 3 tax under чл. 43
+  (business columns; Appendix 3 Part III row 1 "ред 3 от Образец № 3"); row 4 tax under чл. 44 (rent column). A lawyer's
+  income (3061, 40%) is printed in the "306 и 307" column of the 2019 sample (3061 is newer than the sample): the column
+  alone does not give the rate.
+- In the product: the slip is expected from company payers (F2 companies with F3 not yes, R2 company or both); the
+  certificate is optional and replaces the slips of the same payer (same ЕИК). The code inside a group comes from the
+  item (`code_*`, `income_code`, typed) or the answers (F1, F1A); see `contracts/computation/README.md`.
+- `sb_45_4` was an invented document (its "ал. 4" is the slip); the type is retired and its old items still compute.
+
 ## Relief documents
 
 | doc_type | Bulgarian name | Fields | Relief |
@@ -68,7 +89,8 @@ for 2026 the currency is euro `[verify]` against the 2026 edition.
 
 ## Recognition cues (for rule-based classification)
 
-- Title strings: `СЛУЖЕБНА БЕЛЕЖКА`, `за облагаеми доходи от трудови правоотношения`, `чл. 45, ал. 1`, `чл. 45, ал. 4`,
+- Title strings: `СЛУЖЕБНА БЕЛЕЖКА`, `за облагаеми доходи от трудови правоотношения`, `чл. 45, ал. 1`, `чл. 45, ал. 4` (the slip),
+  `чл. 45, ал. 5` and `възмездно предоставяне за ползване на права или имущество` (the ал. 5 certificate),
   `СМЕТКА ЗА ИЗПЛАТЕНИ СУМИ`, `ГОДИШНА ДАНЪЧНА ДЕКЛАРАЦИЯ`, `Образец 2001`.
 - NRA official forms print an `Образец NNNN` number in a corner and, on barcoded
   variants, a 2D barcode that encodes the form identity and data.
@@ -83,9 +105,9 @@ arithmetic checks before accepting a document:
 
 - `sb_45_1`: on a main employer's certificate, column 5 − contributions = row 6 (one row of code 101) and row 20 ≤
   10% of row 6; on every certificate, column 9 ≤ 10% of column 5. Allow one unit: row 17 is cut to whole units.
-- `smetka_izplateni_sumi`: gross × (1 − expense%) = taxable income;
-  net = gross − contributions − tax.
-- `sb_45_4`: the four quarterly amounts sum to the annual total.
+- `smetka_izplateni_sumi`: row 3 = row 1 − row 2; row 7 = row 4 − row 6; row 8 ≤ 10% of row 7; row 9 = row 1 − row 6 −
+  row 8 (one unit of tolerance; a check over the empty rows 5 and 6 of a rent slip is skipped).
+- `sb_45_5`: in each column, the tax ≤ 10% of row 1 (one unit).
 
 A document that fails a check is never auto-accepted; it goes to user confirmation
 with the failing fields highlighted.

@@ -64,8 +64,8 @@ def test_documents_are_seeded_and_expected_values_are_consistent(doc_type, layou
             assert ids.is_valid_personal_id(value)
         if key.endswith("_eik"):
             assert ids.is_valid_eik(value)
-        if key == "payout_iban":
-            assert ids.is_bulgarian_iban(value)
+        if key == "contract_date":
+            assert value[:4].isdigit() and value[4] == "-"
 
 
 def test_arithmetic_in_expected_values_holds():
@@ -81,12 +81,19 @@ def test_arithmetic_in_expected_values_holds():
             assert D(e["tax_total"]) <= base * D("0.10") + 1
         else:
             assert "annual_tax_base" not in e and e["tax_total"] == e["advance_tax"]
-    e = make_document("sb_45_4", "standard", 9, 0).expected
-    assert D(e["gross_total"]) == sum(D(e[f"amount_q{i}"]) for i in range(1, 5))
-    e = make_document("smetka_izplateni_sumi", "standard", 9, 0).expected
-    assert D(e["net_amount"]) == D(e["gross_amount"]) - D(e["contributions_withheld"]) - D(
-        e["tax_withheld"]
-    )
+    for i in range(10):
+        e = make_document("sb_45_5", "standard", 9, i).expected
+        columns = [k.removeprefix("income_") for k in e if k.startswith("income_")]
+        assert 1 <= len(columns) <= 3
+        for c in columns:
+            assert D(e[f"tax_{c}"]) <= D(e[f"income_{c}"]) * D("0.10")
+            assert (f"contributions_{c}" in e) == (c != "401_403")
+        e = make_document("smetka_izplateni_sumi", "standard", 9, i).expected
+        gross, expenses = D(e["gross_amount"]), D(e["statutory_expenses"])
+        assert round(expenses / gross * 100) in {10, 25, 40, 60}
+        assert D(e["taxable_income"]) == gross - expenses
+        contributions = D(e.get("contributions_withheld", "0"))
+        assert D(e["net_amount"]) == gross - contributions - D(e["tax_withheld"])
 
 
 def test_names_are_obviously_fake():
@@ -95,7 +102,7 @@ def test_names_are_obviously_fake():
 
 
 def test_variants_decode_and_differ_from_the_clean_render():
-    base = render_image(make_document("sb_45_4", "standard", 1, 0).pdf)
+    base = render_image(make_document("sb_45_5", "standard", 1, 0).pdf)
     _, ext = make_variant(base, "clean", "k")
     assert ext == "png"
     decoded = {}
@@ -152,3 +159,16 @@ def test_employer_certificates_cover_main_and_other_employers_and_foreigners():
     pids = [d["employee_egn"] for d in docs]
     assert any(ids.is_valid_lnch(p) and not ids.is_valid_egn(p) for p in pids)
     assert all(not k.startswith("_") for d in docs for k in d)
+
+
+def test_payment_slips_cover_rent_and_business_rates():
+    from decimal import Decimal as D
+
+    rates = set()
+    for i in range(40):
+        e = make_document("smetka_izplateni_sumi", "standard", 4, i).expected
+        rate = round(D(e["statutory_expenses"]) / D(e["gross_amount"]) * 100)
+        rates.add(rate)
+        # note 2 of the form: rows 5 and 6 are not filled for rent
+        assert ("contributions_withheld" in e) == (rate != 10)
+    assert rates == {10, 25, 40, 60}

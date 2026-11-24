@@ -55,12 +55,15 @@ class ParameterSetTest {
                 "discount.cap",
                 "relief.order",
                 "relief.blocked_by_public_debts",
-                "expense.freelance.farming",
             )
         provisional.forEach { set.get(it).provisional shouldBe true }
         set.parameters.filter { it.provisional }.map { it.key } shouldContainAll provisional
         set.get("relief.children.one").value shouldBe BigDecimal("3067.75")
-        set.get("expense.freelance.general").provisional shouldBe false
+        // the expense rates per income code are the code table of Appendix 3 (2025 edition), not provisional
+        listOf("301", "3011", "302", "303", "304", "305", "3061", "306", "307", "401", "402", "403").forEach {
+            set.get("expense.code.$it").provisional shouldBe false
+        }
+        set.get("expense.code.3061").value shouldBe BigDecimal("40")
     }
 
     @Test

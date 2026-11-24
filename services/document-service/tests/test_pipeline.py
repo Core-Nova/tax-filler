@@ -35,7 +35,10 @@ def test_text_layer_pdfs_extract_every_field_exactly(path):
     for key, value in exp["fields"].items():
         assert result.fields[key].value == value, key
         assert result.fields[key].confidence >= 0.9 or result.fields[key].type == "checkbox"
-    assert all(c.status == "passed" for c in result.checks)
+    # a check over an empty column or row (a certificate column not used, rows 5 and 6 of a
+    # rent slip) is skipped
+    assert all(c.status in ("passed", "skipped") for c in result.checks)
+    assert any(c.status == "passed" for c in result.checks)
 
 
 @pytest.mark.parametrize("path", JPGS, ids=lambda p: p.name)
@@ -85,7 +88,7 @@ def test_same_input_gives_identical_output_image():
 
 
 def test_scanned_pdf_without_text_layer_uses_the_image_path():
-    doc = make_document("sb_45_4", "standard", 2, 0)
+    doc = make_document("sb_45_5", "standard", 2, 0)
     page = render_image(doc.pdf, dpi=150)
     _, jpg = cv2.imencode(".jpg", page)
     buf = io.BytesIO()
@@ -93,7 +96,7 @@ def test_scanned_pdf_without_text_layer_uses_the_image_path():
     c.drawImage(ImageReader(io.BytesIO(jpg.tobytes())), 0, 0, 595.3, 841.9)
     c.save()
     result = scan(buf.getvalue(), "scan.pdf")
-    assert result.source == "ocr" and result.doc_type == "sb_45_4"
+    assert result.source == "ocr" and result.doc_type == "sb_45_5"
     assert result.fields["payer_eik"].value == doc.expected["payer_eik"]
 
 

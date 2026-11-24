@@ -9,7 +9,7 @@ from docscan.samples import generate_set
 def test_set_has_every_group_and_type(golden_report):
     assert set(golden_report["by_group"]) == {"clean_pdf", "clean_image", "degraded_image"}
     assert set(golden_report["by_doc_type"]) == {
-        "sb_45_1", "sb_45_4", "smetka_izplateni_sumi", "unknown",
+        "sb_45_1", "sb_45_5", "smetka_izplateni_sumi", "unknown",
     }  # fmt: skip
     assert golden_report["overall"]["errors"] == 0
 
@@ -56,7 +56,7 @@ def test_unknown_documents_are_classified_unknown_everywhere(golden_report):
 def test_report_formatting(golden_report):
     out = golden.format_report(golden_report)
     assert "WRONG VALUE WITH HIGH CONFIDENCE: 0" in out and "degraded_image" in out
-    assert "sb_45_4" in out and "classification 100.0%" in out
+    assert "sb_45_5" in out and "classification 100.0%" in out
 
 
 def test_cli_text_and_json(tmp_path, capsys):

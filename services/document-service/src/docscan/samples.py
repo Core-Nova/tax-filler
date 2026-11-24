@@ -45,7 +45,7 @@ CENT = Decimal("0.01")
 LAYOUTS: tuple[tuple[str, str], ...] = (
     ("sb_45_1", "label_value"),
     ("sb_45_1", "stacked_table"),
-    ("sb_45_4", "standard"),
+    ("sb_45_5", "standard"),
     ("smetka_izplateni_sumi", "standard"),
 )
 VARIANTS = ("clean", "rot_p5", "rot_m5_photo", "blur", "shadow", "noisy_jpeg", "perspective")
@@ -191,10 +191,6 @@ class SampleDoc:
     pdf: bytes
 
 
-def _yes_no(marked: bool) -> str:
-    return ("[X] Да   [ ] Не") if marked else ("[ ] Да   [X] Не")
-
-
 def _box(marked: bool) -> str:
     return "[X]" if marked else "[ ]"
 
@@ -291,7 +287,12 @@ def _expected(values: dict[str, Any]) -> dict[str, Any]:
     for k, v in values.items():
         if k.startswith("_"):
             continue  # printed on the page, not extracted
-        out[k] = f"{v:.2f}" if isinstance(v, Decimal) else v
+        if isinstance(v, Decimal):
+            out[k] = f"{v:.2f}"
+        elif isinstance(v, date):
+            out[k] = v.isoformat()
+        else:
+            out[k] = v
     return out
 
 
@@ -381,135 +382,276 @@ def _draw_sb_45_1_stacked_table(v: dict[str, Any]) -> Sheet:
     return s
 
 
-def _sb_45_4_values(rng: random.Random) -> dict[str, Any]:
+# Payer box of образци № 3 and № 3а (order ЗМФ-996, ДВ 94/2019): the same three lines on both forms.
+PAYER_NAME = "НАИМЕНОВАНИЕ/ИМЕ НА ПРЕДПРИЯТИЕТО ИЛИ НА САМООСИГУРЯВАЩОТО СЕ ЛИЦЕ"
+PAYER_EIK = "ЕИК/Служебен № от регистъра на НАП"
+PAYER_TD = "Териториална дирекция на НАП по регистрация"
+_TD = ("София", "Пловдив", "Варна", "Бургас", "Велико Търново")
+
+# Certificate under чл. 45, ал. 5 (образец № 3): the four column headers (two lines each) and rows
+# 1 to 4. Templates anchor on these texts. A column's field suffix is the key part after
+# "income_".
+SB455_COLUMNS = (
+    ("301", "301"),
+    ("от 302 до 305", "302_305"),
+    ("306 и 307", "306_307"),
+    ("от 401 до 403", "401_403"),
+)
+SB455_ROWS = (
+    ("1", ("Размер на изплатения доход",), "income"),
+    (
+        "2",
+        ("Удържани задължителни осигурителни", "вноски за сметка на лицето по КСО и ЗЗО"),
+        "contributions",
+    ),
+    ("3", ("Авансово удържан данък по чл. 43 от ЗДДФЛ",), "tax"),
+    ("4", ("Авансово удържан данък по чл. 44 от ЗДДФЛ",), "tax"),
+)
+SB455_X = (97.0, 125.0, 153.0, 181.0)  # column centres in mm
+
+
+def _payer(rng: random.Random) -> dict[str, Any]:
     name, female = make_person(rng)
-    quarters = [_amount(rng, 800, 6_000) for _ in range(4)]
-    gross = sum(quarters, Decimal(0))
-    expenses = _q(gross * Decimal("0.25"))
-    contrib = _q((gross - expenses) * Decimal("0.1378"))
-    tax = _q((gross - expenses - contrib) * Decimal("0.10"))
     return {
         "payer_name": make_company(rng),
         "payer_eik": make_eik(rng),
         "recipient_name": name,
-        "recipient_egn": make_egn(rng, female=female),
-        "income_code": rng.choice(("601", "602", "603", "604")),
-        "tax_year": str(rng.randint(2022, 2025)),
-        "amount_q1": quarters[0],
-        "amount_q2": quarters[1],
-        "amount_q3": quarters[2],
-        "amount_q4": quarters[3],
-        "gross_total": gross,
-        "statutory_expenses": expenses,
-        "contributions_withheld": contrib,
-        "tax_withheld": tax,
+        "recipient_egn": make_lnch(rng) if rng.random() < 0.15 else make_egn(rng, female=female),
     }
 
 
-def _draw_sb_45_4(v: dict[str, Any]) -> Sheet:
+def _sb_45_5_values(rng: random.Random) -> dict[str, Any]:
+    """One to three filled columns; business columns carry contributions (row 2) and tax under чл.
+    43 (row 3), the rent column only the tax under чл. 44 (row 4)."""
+    values = _payer(rng)
+    values["tax_year"] = str(rng.randint(2022, 2025))
+    values["_td"] = rng.choice(_TD)
+    picked = rng.sample(range(4), rng.randint(1, 3))
+    for i in sorted(picked):
+        suffix = SB455_COLUMNS[i][1]
+        gross = _amount(rng, 800, 40_000)
+        if suffix == "401_403":
+            values[f"income_{suffix}"] = gross
+            values[f"tax_{suffix}"] = _q(gross * Decimal("0.90") * Decimal("0.10"))
+            continue
+        rate = {"301": Decimal("0.60"), "302_305": Decimal("0.40"), "306_307": Decimal("0.25")}[
+            suffix
+        ]
+        taxable = gross - _q(gross * rate)
+        contrib = _q(taxable * Decimal("0.1378")) if rng.random() < 0.7 else Decimal("0.00")
+        values[f"income_{suffix}"] = gross
+        values[f"contributions_{suffix}"] = contrib
+        values[f"tax_{suffix}"] = _q((taxable - contrib) * Decimal("0.10"))
+    return values
+
+
+def _payer_box(s: Sheet, v: dict[str, Any], y: float) -> float:
+    """The payer box: the name under its caption (the caption fills the width), then EIK and the NRA
+    office."""
+    s.text(20, y, PAYER_NAME, 8)
+    s.text(20, y + 5.5, v["payer_name"], 10)
+    s.text(20, y + 12, PAYER_EIK + ":", 8.5)
+    s.text(112, y + 12, v["payer_eik"], 10)
+    s.text(20, y + 18, PAYER_TD + ":", 8.5)
+    s.text(112, y + 18, v["_td"], 10)
+    return y + 18
+
+
+def _sb_45_5_cell(v: dict[str, Any], row: str, suffix: str) -> str:
+    rent = suffix == "401_403"
+    if (row == "4") != rent and row in ("3", "4"):
+        return ""
+    if row == "2" and rent:
+        return ""
+    key = {"1": "income", "2": "contributions", "3": "tax", "4": "tax"}[row] + "_" + suffix
+    return _amount_text(v, key)
+
+
+def _draw_sb_45_5(v: dict[str, Any]) -> Sheet:
+    """образец № 3: payer box, title, person, then the 4 x 4 table (rows 1 to 4, one column per code
+    group)."""
     s = Sheet()
-    s.text(105, 25, "СЛУЖЕБНА БЕЛЕЖКА", 16, True, "c")
-    s.text(105, 33, "по чл. 45, ал. 4 от Закона за данъците върху доходите на физическите лица",
-           10, False, "c")  # fmt: skip
-    s.text(105, 40, "за изплатени доходи извън трудово правоотношение", 10, False, "c")
-    head = [
-        ("Предприятие, изплатило дохода:", v["payer_name"]),
-        ("ЕИК на предприятието:", v["payer_eik"]),
-        ("Получател на дохода:", v["recipient_name"]),
-        ("ЕГН на получателя:", v["recipient_egn"]),
-        ("Код на вида доход:", v["income_code"]),
-        ("За година:", v["tax_year"]),
-    ]
-    y = 54
-    for label, value in head:
-        s.text(20, y, label)
-        s.text(125, y, value)
-        y += 8
-    s.text(20, y + 6, "Брутен доход по тримесечия", 10.5, True)
-    y += 15
-    for label, key in (
-        ("Първо тримесечие:", "amount_q1"),
-        ("Второ тримесечие:", "amount_q2"),
-        ("Трето тримесечие:", "amount_q3"),
-        ("Четвърто тримесечие:", "amount_q4"),
-    ):
-        s.text(20, y, label)
-        s.text(125, y, fmt_money(v[key]) + " лв.")
-        y += 8
-    y += 4
-    s.hline(20, 190, y - 5)
-    for label, key in (("Общо брутен доход за годината:", "gross_total"),
-                       ("Нормативно признати разходи:", "statutory_expenses"),
-                       ("Удържани осигурителни вноски:", "contributions_withheld"),
-                       ("Удържан данък:", "tax_withheld")):  # fmt: skip
-        s.text(20, y, label)
-        s.text(125, y, fmt_money(v[key]) + " лв.")
-        y += 8
-    s.text(20, y + 14, "Дата на издаване: 25.01.2026 г.", 9.5)
-    s.text(140, y + 14, "Подпис и печат", 9.5)
+    _payer_box(s, v, 22)
+    s.text(105, 56, "СЛУЖЕБНА БЕЛЕЖКА", 15, True, "c")
+    s.text(
+        105, 63, "за доходи от друга стопанска дейност и/или от наем или от друго", 10, False, "c"
+    )
+    s.text(105, 69, "възмездно предоставяне за ползване на права или имущество", 10, False, "c")
+    s.text(105, 75, "(по чл. 45, ал. 5 от ЗДДФЛ)", 10, False, "c")
+    s.text(20, 88, "Настоящата служебна бележка се издава на:", 9.5)
+    s.text(20, 96, "Собствено име, презиме и фамилно име:", 9.5)
+    s.text(112, 96, v["recipient_name"])
+    s.text(20, 104, "ЕГН/ЛНЧ/Сл. № от регистъра на НАП:", 9.5)
+    s.text(112, 104, v["recipient_egn"])
+    s.text(
+        20,
+        114,
+        f"в уверение на това, че през {v['tax_year']} година е придобил/а облагаем доход,",
+        9.5,
+    )
+    s.text(20, 120, "както следва:", 9.5)
+    s.hline(15, 195, 126)
+    s.text(16, 132, "№", 8, True)
+    s.text(22, 132, "Вид на дохода", 8, True)
+    for (label, _), x in zip(SB455_COLUMNS, SB455_X, strict=True):
+        s.text(x, 132, "Доходи с код", 8, True, "c")
+        s.text(x, 137, label, 8, True, "c")
+    s.hline(15, 195, 140)
+    y = 147.0
+    for row, lines, _ in SB455_ROWS:
+        s.text(16, y, row, 8.5)
+        for k, text in enumerate(lines):
+            s.text(22, y + 5 * k, text, 8)
+        for (_, suffix), x in zip(SB455_COLUMNS, SB455_X, strict=True):
+            s.text(x, y, _sb_45_5_cell(v, row, suffix), 8.5, False, "c")
+        y += 5 * len(lines) + 4
+        s.hline(15, 195, y - 3)
+    s.text(
+        20,
+        y + 6,
+        "Забележки: 1. Служебната бележка се издава при поискване от лицето, в 14-дневен срок.",
+        7.5,
+    )
+    s.text(
+        20,
+        y + 11,
+        "3. На ред 1 се посочва брутният размер на изплатения доход от съответния код.",
+        7.5,
+    )
+    s.text(20, y + 22, f"Дата на предоставяне: 20.01.{int(v['tax_year']) + 1} г.", 9)
+    s.text(120, y + 22, "Подпис на представляващия", 9)
     return s
 
 
+# Сметка за изплатени суми (образец № 3а): rows 1 to 9 (row 6 with 6.1 to 6.3). The first text is
+# the row label on the value's line, the second (optional) the explanation printed under it.
+SMETKA_ROWS = (
+    ("1", "Сума по тази сметка", "", "gross_amount"),
+    (
+        "2",
+        "Нормативно признати разходи за дейността",
+        "(10%, 25%, 40% или 60% от ред 1)",
+        "statutory_expenses",
+    ),
+    ("3", "Облагаем доход по тази сметка", "(ред 1 – ред 2)", "taxable_income"),
+    ("4", "Облагаема част от сумата на ред 3", "(попълва се от физическото лице)", "taxable_part"),
+    (
+        "5",
+        "Осигурителен доход от сумата по тази сметка",
+        "(попълва се от физическото лице)",
+        "insurable_income",
+    ),
+    (
+        "6",
+        "Задължителни осигурителни вноски върху осигурителния доход",
+        "от ред 5 за сметка на осигуреното лице",
+        "contributions_withheld",
+    ),
+    ("7", "Сума, подлежаща на авансово облагане", "(ред 4 – ред 6)", "advance_base"),
+    ("8", "Удържан авансов данък", "(ред 7 х 10%)", "tax_withheld"),
+    ("9", "Сума за получаване", "(ред 1 – ред 6 – ред 8)", "net_amount"),
+)
+_QUARTERS = ("І-во тр.", "ІІ-ро тр.", "ІІІ-то тр.", "ІV-то тр.")
+
+
 def _smetka_values(rng: random.Random) -> dict[str, Any]:
-    name, female = make_person(rng)
+    """One payment: the rate of row 2 is 10% (rent: rows 5 and 6 empty) or 25, 40, 60% (business); a
+    payment in the fourth quarter has no tax unless the person asked (here: half of them)."""
+    values = _payer(rng)
+    year = rng.randint(2022, 2025)
+    quarter = rng.randint(1, 4)
+    pct = rng.choice((10, 25, 40, 60))
     gross = _amount(rng, 300, 9_000)
-    pct = rng.choice((0, 25, 40, 60))
-    taxable = _q(gross * (100 - pct) / 100)
-    self_insured = rng.random() < 0.3
-    contrib = Decimal("0.00") if self_insured else _q(taxable * Decimal("0.1378"))
-    tax = _q((taxable - contrib) * Decimal("0.10"))
-    return {
-        "payer_name": make_company(rng),
-        "payer_eik": make_eik(rng),
-        "recipient_name": name,
-        "recipient_egn": make_egn(rng, female=female),
-        "payment_date": date(rng.randint(2022, 2025), rng.randint(1, 12), rng.randint(1, 28)),
-        "gross_amount": gross,
-        "expense_percent": Decimal(pct),
-        "taxable_income": taxable,
-        "contributions_withheld": contrib,
-        "tax_withheld": tax,
-        "net_amount": gross - contrib - tax,
-        "payout_iban": make_iban(rng),
-        "self_insured": self_insured,
-    }
+    expenses = _q(gross * pct / 100)
+    taxable = gross - expenses
+    contrib = Decimal("0.00") if pct == 10 else _q(taxable * Decimal("0.1378"))
+    base = taxable - contrib
+    tax = Decimal("0.00") if quarter == 4 and rng.random() < 0.5 else _q(base * Decimal("0.10"))
+    values.update(
+        {
+            "contract_number": f"{rng.randint(1, 250)}/{year}",
+            "contract_date": date(year, rng.randint(1, 12), rng.randint(1, 28)),
+            "_td": rng.choice(_TD),
+            "_quarter": quarter,
+            "gross_amount": gross,
+            "statutory_expenses": expenses,
+            "taxable_income": taxable,
+            "taxable_part": taxable,
+            "advance_base": base,
+            "tax_withheld": tax,
+            "net_amount": gross - contrib - tax,
+        }
+    )
+    if pct != 10:  # note 2 of the form: rows 5 and 6 are not filled for rent
+        values["insurable_income"] = taxable
+        values["contributions_withheld"] = contrib
+    return values
 
 
 def _draw_smetka(v: dict[str, Any]) -> Sheet:
+    """образец № 3а: payer box, title, the self-insured note, person, contract, quarter boxes, rows
+    1 to 9."""
     s = Sheet()
-    s.text(105, 25, "СМЕТКА ЗА ИЗПЛАТЕНИ СУМИ", 16, True, "c")
-    s.text(105, 33, "(съставя се при всяко изплащане на сума)", 10, False, "c")
-    d: date = v["payment_date"]
-    iban = v["payout_iban"]
-    rows = [
-        ("Платец (предприятие):", v["payer_name"]),
-        ("ЕИК на платеца:", v["payer_eik"]),
-        ("Получател на сумата:", v["recipient_name"]),
-        ("ЕГН на получателя:", v["recipient_egn"]),
-        ("Дата на плащане:", f"{d.day:02d}.{d.month:02d}.{d.year} г."),
-        ("Брутна сума:", fmt_money(v["gross_amount"]) + " лв."),
-        ("Процент нормативно признати разходи:", str(int(v["expense_percent"]))),
-        ("Облагаем доход:", fmt_money(v["taxable_income"]) + " лв."),
-        ("Осигурителни вноски:", fmt_money(v["contributions_withheld"]) + " лв."),
-        ("Удържан данък:", fmt_money(v["tax_withheld"]) + " лв."),
-        ("Нетна сума за изплащане:", fmt_money(v["net_amount"]) + " лв."),
-        ("IBAN на получателя:", " ".join(iban[i : i + 4] for i in range(0, len(iban), 4))),
-    ]
-    y = 50
-    for label, value in rows:
-        s.text(20, y, label)
-        s.text(125, y, value)
-        y += 8
-    s.text(20, y + 6, "Лицето е самоосигуряващо се: " + _yes_no(v["self_insured"]))
-    s.text(20, y + 30, "Получил сумата: ______________", 9.5)
-    s.text(120, y + 30, "Платец: ______________", 9.5)
+    _payer_box(s, v, 20)
+    s.text(105, 50, "СМЕТКА ЗА ИЗПЛАТЕНИ СУМИ", 15, True, "c")
+    s.text(105, 56, "по чл. 45, ал. 4 от ЗДДФЛ", 10, False, "c")
+    s.text(
+        20,
+        63,
+        "Този образец не се попълва, когато получателят на дохода е самоосигуряващо се лице",
+        7.5,
+    )
+    s.text(
+        20,
+        67,
+        "и е декларирало това обстоятелство с писмена декларация пред платеца на дохода",
+        7.5,
+    )
+    s.text(20, 75, "Настоящата сметка се издава на:", 9)
+    s.text(20, 82, "Собствено име, презиме и фамилно име:", 9)
+    s.text(112, 82, v["recipient_name"])
+    s.text(20, 89, "ЕГН/ЛН/ЛНЧ/Сл. № от регистъра на НАП:", 9)
+    s.text(112, 89, v["recipient_egn"])
+    s.text(20, 96, "Съгласно договор №", 9)
+    s.text(112, 96, v["contract_number"])
+    d: date = v["contract_date"]
+    s.text(20, 103, "Дата на договора:", 9)
+    s.text(112, 103, f"{d.day:02d}.{d.month:02d}.{d.year}")
+    boxes = "   ".join(f"{_box(i + 1 == v['_quarter'])} {q}" for i, q in enumerate(_QUARTERS))
+    s.text(20, 110, "през периода: " + boxes, 9)
+    s.text(
+        20,
+        115,
+        "(отбележете тримесечието, през което е изплатена сумата по тази сметка) е изплатена:",
+        7.5,
+    )
+    s.hline(15, 195, 119)
+    y = 126.0
+    for row, label, note, key in SMETKA_ROWS:
+        s.text(16, y, row, 9)
+        s.text(24, y, label, 9)
+        s.text(192, y, _amount_text(v, key), 9.5, False, "r")
+        if note:
+            s.text(24, y + 4.5, note, 7.5)
+        y += 11 if note else 8
+        if row == "5":
+            s.text(24, y, "ДОПЪЛНИТЕЛНИ ДАННИ, КОИТО СЕ ПОПЪЛВАТ ОТ ФИЗИЧЕСКОТО ЛИЦЕ", 7.5, True)
+            s.text(
+                24,
+                y + 4.5,
+                "Лице с намалена работоспособност: [ ] да  [X] не     Пенсионер съм: [ ] да",
+                7.5,
+            )
+            y += 12
+    s.text(20, y + 8, f"Дата на предоставяне: {d.day:02d}.{d.month:02d}.{d.year} г.", 9)
+    s.text(120, y + 8, "Подпис на представляващия", 9)
     return s
 
 
 _BUILDERS = {
     ("sb_45_1", "label_value"): (_sb_45_1_values, _draw_sb_45_1_label_value),
     ("sb_45_1", "stacked_table"): (_sb_45_1_values, _draw_sb_45_1_stacked_table),
-    ("sb_45_4", "standard"): (_sb_45_4_values, _draw_sb_45_4),
+    ("sb_45_5", "standard"): (_sb_45_5_values, _draw_sb_45_5),
     ("smetka_izplateni_sumi", "standard"): (_smetka_values, _draw_smetka),
 }
 
@@ -518,10 +660,7 @@ def make_document(doc_type: str, layout: str, seed: int, index: int) -> SampleDo
     rng = random.Random(f"{seed}:{doc_type}:{layout}:{index}")
     values_fn, draw_fn = _BUILDERS[(doc_type, layout)]
     values = values_fn(rng)
-    expected = _expected(values)
-    if "payment_date" in values:
-        expected["payment_date"] = values["payment_date"].isoformat()
-    return SampleDoc(doc_type, layout, expected, render_pdf(draw_fn(values)))
+    return SampleDoc(doc_type, layout, _expected(values), render_pdf(draw_fn(values)))
 
 
 _PROSE = [

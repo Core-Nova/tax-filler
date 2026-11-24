@@ -96,14 +96,14 @@ async def test_job_that_arrives_before_queued_is_committed_is_still_scanned(
 async def test_photo_flow_serves_the_straightened_page(client, comps, worker, token):
     from docscan.samples import make_document, make_variant, render_image
 
-    base = make_document("sb_45_4", "standard", seed=5, index=0)
+    base = make_document("sb_45_5", "standard", seed=5, index=0)
     data, ctype = make_variant(render_image(base.pdf), "rot_m5_photo", "t")
     tok = token("alice")
     doc_id = await upload(client, tok, data, content_type=MIME[ctype])
     await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
     await run_worker(worker)
     row = comps.db.get_document(doc_id)
-    assert row["status"] in {"done", "needs_review"} and row["doc_type"] == "sb_45_4"
+    assert row["status"] in {"done", "needs_review"} and row["doc_type"] == "sb_45_5"
     assert comps.storage.exists(comps.storage.page_key(row["storage_key"], 0))
     page = await client.get(f"/documents/{doc_id}/pages/0.png", headers=auth(tok))
     assert page.status_code == 200 and page.content[:4] == b"\x89PNG"
@@ -316,7 +316,7 @@ async def test_corrupt_file_fails_without_retry(client, comps, worker, token):
 async def test_delete_removes_object_pages_and_rows(client, comps, worker, token):
     from docscan.samples import make_document, make_variant, render_image
 
-    base = make_document("sb_45_4", "standard", seed=5, index=0)
+    base = make_document("sb_45_5", "standard", seed=5, index=0)
     data, ctype = make_variant(render_image(base.pdf), "blur", "t")
     tok = token("alice")
     doc_id = await upload(client, tok, data, content_type=MIME[ctype])

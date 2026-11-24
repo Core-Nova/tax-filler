@@ -101,7 +101,36 @@ def gap_filter(words: list[Word], max_gap: float) -> list[Word]:
     return out
 
 
-def region_words(spec: FieldSpec, lines: list[list[Word]], m: Match) -> list[Word]:
+def column_header(
+    spec: FieldSpec, lines: list[list[Word]], before: int, max_distance: int = 2
+) -> tuple[Word, ...] | None:
+    """The first header of a grid field's column (reading order) on the lines above ``before``."""
+    above = lines[:before]
+    found = [m for phrase in spec.column for m in find_in_lines(above, phrase, max_distance)]
+    if not found:
+        return None
+    return min(found, key=lambda m: (m.line, m.start)).words
+
+
+def grid_words(
+    spec: FieldSpec, lines: list[list[Word]], m: Match, max_distance: int = 2
+) -> list[Word]:
+    """The words of the row label's line under the column header (centre within max_gap)."""
+    header = column_header(spec, lines, m.line, max_distance)
+    if header is None:
+        return []
+    cx = sum(w.cx for w in header) / len(header)
+    line = lines[m.line]
+    return [
+        w for i, w in enumerate(line) if not m.start <= i < m.end and abs(w.cx - cx) <= spec.max_gap
+    ]
+
+
+def region_words(
+    spec: FieldSpec, lines: list[list[Word]], m: Match, max_distance: int = 2
+) -> list[Word]:
+    if spec.region == "grid":
+        return grid_words(spec, lines, m, max_distance)
     line = lines[m.line]
     if spec.region == "right_of":
         after = list(line[m.end :])
@@ -458,7 +487,7 @@ def _extract_field(
     if hit is None:
         return None
     pi, m = hit
-    words = region_words(spec, page_lines[pi], m)
+    words = region_words(spec, page_lines[pi], m, max_d)
     p = parse_value(spec, words)
     if p is None or not p.words:
         return None

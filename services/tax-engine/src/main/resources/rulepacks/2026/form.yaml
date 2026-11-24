@@ -35,7 +35,7 @@
 # Appendix 8 (foreign final taxes, which the earlier model wrongly kept in Part II) and Appendix 6 (other
 # sources) have no rows until those incomes are computed. Appendix 10 (reliefs, образец 2010) is confirmed by the
 # official form. A provisional appendix would go to `verify` when it is used; none is provisional now.
-formVersion: '2026.3.0'
+formVersion: '2026.4.0'
 taxYear: 2026
 
 parts:
@@ -108,10 +108,24 @@ appendices:
       - { code: app3.total.taxable, label: { bg: 'Годишна данъчна основа за доходите от друга стопанска дейност', en: 'Annual tax base of other business income' }, from: 'incomes[category=FREELANCE].taxable', total: true }
       - { code: app3.total.tax_withheld, label: { bg: 'Общо удържан данък', en: 'Total tax withheld' }, from: 'incomes[category=FREELANCE].taxWithheld', total: true }
       - { code: app3.total.advance_paid, label: { bg: 'Общо внесен авансов данък', en: 'Total advance tax paid' }, from: 'incomes[category=FREELANCE].advancePaid', total: true }
-      # Appendix 3 Part I rows 7 to 10 (numbers of the 2017 edition; the current main form names the annual base at row 10,
-      # so every number here is [verify] and no formRow is filled). The income rows 1 to 6 are not split by expense column
-      # (60 / 40 / 25 percent) because the computation carries no income code per item: it keeps one statutory-expense
-      # amount per income. Part III (payers of codes 304 and 307) needs that code and the payer's EIK too: not modelled.
+      # Part II by expense column (2025 edition: codes 301 and 3011 at 60%, 302 to 305 and 3061 at 40%, 306 and 307 at
+      # 25%; every income carries its code and rate, DX07): row 1 income, row 4 expenses, row 5 taxable income per column
+      - { code: app3.II.c60.income, label: { bg: 'Доходи с код 301 и 3011: придобит доход (ред 1)', en: 'Codes 301 and 3011: income (row 1)' }, from: 'incomes[expenseRate=60].gross', total: true }
+      - { code: app3.II.c60.expenses, label: { bg: 'Доходи с код 301 и 3011: разходи за дейността 60% (ред 4)', en: 'Codes 301 and 3011: expenses 60% (row 4)' }, from: 'incomes[expenseRate=60].statutoryExpenses', total: true }
+      - { code: app3.II.c40.income, label: { bg: 'Доходи с кодове от 302 до 305 и 3061: придобит доход (ред 1)', en: 'Codes 302 to 305 and 3061: income (row 1)' }, from: 'incomes[expenseRate=40].gross', total: true }
+      - { code: app3.II.c40.expenses, label: { bg: 'Доходи с кодове от 302 до 305 и 3061: разходи за дейността 40% (ред 4)', en: 'Codes 302 to 305 and 3061: expenses 40% (row 4)' }, from: 'incomes[expenseRate=40].statutoryExpenses', total: true }
+      - { code: app3.II.c25.income, label: { bg: 'Доходи с кодове 306 и 307: придобит доход (ред 1)', en: 'Codes 306 and 307: income (row 1)' }, from: 'incomes[expenseRate=25].gross', total: true }
+      - { code: app3.II.c25.expenses, label: { bg: 'Доходи с кодове 306 и 307: разходи за дейността 25% (ред 4)', en: 'Codes 306 and 307: expenses 25% (row 4)' }, from: 'incomes[expenseRate=25].statutoryExpenses', total: true }
+      # Part I: payers of codes 304 and 307 that gave a document (enterprise or self-insured payer, one row per payer and
+      # code; the EIK, name and code are `payerEik`, `payerName` and `code` of the incomes the row's refs name), and the
+      # totals of the same codes from other payers (typed income F5). A document whose code is not known (warning
+      # income_code_unknown) is in no Part I row.
+      - { code: 'app3.I.payer304[].amount', label: { bg: 'Платец на доходи с код 304: размер на дохода', en: 'Payer of code 304 income: amount' }, repeat: 'appendix3.payers[code=304]', from: gross }
+      - { code: 'app3.I.payer307[].amount', label: { bg: 'Платец на доходи с код 307: размер на дохода', en: 'Payer of code 307 income: amount' }, repeat: 'appendix3.payers[code=307]', from: gross }
+      - { code: app3.I.other304, label: { bg: 'Обща сума на доходите с код 304 от платци, които не са предприятия', en: 'Code 304 income from payers that are not enterprises, total' }, from: 'appendix3.others[code=304].gross', total: true }
+      - { code: app3.I.other307, label: { bg: 'Обща сума на доходите с код 307 от платци, които не са предприятия', en: 'Code 307 income from payers that are not enterprises, total' }, from: 'appendix3.others[code=307].gross', total: true }
+      # Rows 6 to 10 of Part II (numbers of the 2017 edition below, [verify]: the 2025 edition has 6 total taxable income,
+      # 7 contributions withheld or paid in advance, 8 final contributions, 9 abroad, 10 annual base; no formRow is filled).
       # row 7: income after statutory expenses, before contributions
       - { code: app3.total.income_before_contributions, label: { bg: 'Общ размер на облагаемия доход (ред 7)', en: 'Total taxable income (row 7)' }, from: appendix3.income }
       # row 8: contributions withheld by payers or paid in advance; row 9: final contributions of the year (the positive

@@ -115,7 +115,11 @@ none. Design: contracts/questions/README.md, "Repeaters".
 - `rules/TaxYearCalculator` is the interface; `rules/y2026/Calculator2026` implements 2026 in the order of the
   contract: incomes (`IncomeBuilder2026`; employer certificates through `EmploymentCertificates2026`: column 5 is before
   contributions, base = column 5 less columns 6 to 8 (code 103: 10% of it), tax = row 20 `tax_total`, other employers' rows
-  on a main employer's certificate counted once by EIK, relief rows 7 to 14 by type), total base, reliefs (`ReliefApplier2026` with one `ReliefRule` per relief
+  on a main employer's certificate counted once by EIK, relief rows 7 to 14 by type; payers' documents through
+  `PayerDocuments2026`: one income per column of the чл. 45, ал. 5 certificate `sb_45_5` and per payment slip, each with
+  its income code, rate and payer from `IncomeCodes2026` (the document decides the group, the item or F1/F1A the code
+  inside it; rates `expense.code.<code>` from the Appendix 3 code table; the retired `sb_45_4` items still compute),
+  typed F5 and rent from a person with the code of F1 or 401), total base, reliefs (`ReliefApplier2026` with one `ReliefRule` per relief
   in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`; a public debt, S4, blocks every relief and the cashless credit through `PublicDebts2026`; percentage caps use the total base; the discount is 5% of the whole tax to pay and `discount.toPayAfter` is form row 11 with cents; the form row cuts it down; `relief.order` follows чл. 21: 18, 19, 20, 22в, 22г, then donations, mortgage interest, home repair; `HomeRepairRelief` (чл. 22е, FX11): the cap is per home and shared by co-owners, so questions L9A to L9D ask about co-ownership, whether another co-owner claims and the person's part (L9C, never above the cap), and the relief is not applied, with warning `relief_contractor_condition`, unless the contractor is confirmed not a trader and not related, L9D), the self-insured yearly balance
   (`Equalisation2026`, H16: contributions due on the insurable income held between the date-ranged monthly minima and
   maxima, against advance paid; result in `equalisation`, contributions of the year taken off the freelance incomes),

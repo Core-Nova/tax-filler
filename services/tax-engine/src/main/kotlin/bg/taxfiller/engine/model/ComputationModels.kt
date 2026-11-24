@@ -2,6 +2,7 @@ package bg.taxfiller.engine.model
 
 import bg.taxfiller.engine.Text
 import bg.taxfiller.engine.rules.Money
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.core.JsonGenerator
 import com.fasterxml.jackson.databind.JsonSerializer
 import com.fasterxml.jackson.databind.SerializerProvider
@@ -19,6 +20,13 @@ class MoneySerializer : JsonSerializer<BigDecimal>() {
 
 enum class IncomeCategory { EMPLOYMENT, FREELANCE, RENT, TRANSFER }
 
+/**
+ * One income of the return. [code] is the income code of the Appendix 3 or 4 code table (304, 3061, 401...) when the
+ * engine knows it, [expenseRate] the statutory expense rate in percent as text ("25"; for Appendix 3 it names the column
+ * of Part II), [payerEik] and [payerName] the payer's document data (Appendix 3 Part I lists payers of codes 304 and 307).
+ * All four are null for employment and sales, and when a document does not tell them.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class Income(
     val id: String,
     val category: IncomeCategory,
@@ -30,6 +38,10 @@ data class Income(
     @get:JsonSerialize(using = MoneySerializer::class) val taxable: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val taxWithheld: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val advancePaid: BigDecimal,
+    val code: String? = null,
+    val expenseRate: String? = null,
+    val payerEik: String? = null,
+    val payerName: String? = null,
 )
 
 enum class TransferKind { REAL_ESTATE, SECURITIES }

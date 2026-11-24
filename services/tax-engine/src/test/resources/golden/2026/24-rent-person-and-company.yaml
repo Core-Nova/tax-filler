@@ -1,9 +1,11 @@
 # Synthetic case, no real person. Engineering case pending accountant sign-off.
 # Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
-# Two rented properties: one to a private person (no advance tax), one to a company that withheld.
+# Two rented properties: one to a private person (no advance tax), one to a company that withheld. The company's annual
+# certificate under чл. 45, ал. 5 (образец № 3) has the amount in its column "код от 401 до 403", the tax on row 4.
+# Payers' documents are read before the typed rent, so the company's income is the first.
+#   company: gross 12000.00, expenses 10% (code 401) = 1200.00, taxable 10800.00, withheld 1080.00
 #   person:  gross 6000.00, expenses 10% = 600.00, taxable 5400.00
-#   company: gross 12000.00, expenses 10% = 1200.00, taxable 10800.00, withheld 1080.00
-#   total base           5400.00 + 10800.00                       = 16200.00
+#   total base           10800.00 + 5400.00                       = 16200.00
 #   tax due              16200.00 x 10%                           = 1620.00
 #   result               1620.00 - 1080.00                        = 540.00 to pay
 #   discount             only the unwithheld income counts: min(540.00, 1620.00 x 5400/16200 = 540.00) = 540.00; 5% = 27.00
@@ -31,14 +33,21 @@ input:
   items:
     - {
         id: item-1,
-        docType: sb_45_4,
+        docType: sb_45_5,
         source: TYPED,
-        fields: { gross_total: '12000.00', tax_withheld: '1080.00' },
+        fields:
+          {
+            payer_eik: '000000000',
+            tax_year: '2026',
+            income_401_403: '12000.00',
+            tax_401_403: '1080.00',
+          },
       }
   details: {}
 expected:
-  /incomes/0/taxable: '5400.00'
-  /incomes/1/taxable: '10800.00'
+  /incomes/0/code: '401'
+  /incomes/0/taxable: '10800.00'
+  /incomes/1/taxable: '5400.00'
   /totalBase: '16200.00'
   /tax/due: '1620.00'
   /tax/withheld: '1080.00'

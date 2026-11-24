@@ -78,7 +78,7 @@ def test_shipped_templates_load_and_cover_the_supported_types():
     assert pairs == {
         ("sb_45_1", "label_value"),
         ("sb_45_1", "stacked_table"),
-        ("sb_45_4", "standard"),
+        ("sb_45_5", "standard"),
         ("smetka_izplateni_sumi", "standard"),
     }  # the *.example.yaml file is not loaded as a live template
 
@@ -108,6 +108,9 @@ def test_shipped_templates_load_and_cover_the_supported_types():
         ({"fields__a__ocr": {"mode": 7}}, "fields.a.ocr"),
         ({"fields__a__colour": "red"}, "fields.a.colour: unknown key"),
         ({"fields__a__occurrence": 0}, "occurrence"),
+        ({"fields__a__region": "grid"}, "fields.a.column: required for region grid"),
+        ({"fields__a__column": "301"}, "fields.a.column: only a field with region grid"),
+        ({"fields__a__region": "grid", "fields__a__column": [""]}, "fields.a.column: must be"),
         ({"fields__Bad-Key": {"anchor": "x"}}, "Bad-Key"),
         ({"checks": [{"name": "c1", "expr": "zzz == 1"}]}, "unknown field 'zzz'"),
         ({"checks": [{"name": "c1", "expr": "c == 1"}]}, "only money, year"),
@@ -164,3 +167,33 @@ def test_the_shipped_employer_certificate_templates_use_the_official_wording():
         )
         base = next(c for c in t.checks if c.name == "base_equals_income_minus_contributions")
         assert base.when == "main_employer" and base.tolerance == 1
+
+
+def test_the_payer_templates_follow_the_official_forms():
+    by_type = {t.doc_type: t for t in load_templates()}
+    cert = by_type["sb_45_5"]
+    # four code-group columns x rows 1 to 4, no quarters, no expenses, no single code
+    grid = {k: f for k, f in cert.fields.items() if f.region == "grid"}
+    assert set(grid) == {
+        "income_301", "contributions_301", "tax_301",
+        "income_302_305", "contributions_302_305", "tax_302_305",
+        "income_306_307", "contributions_306_307", "tax_306_307",
+        "income_401_403", "tax_401_403",
+    }  # fmt: skip
+    assert grid["tax_401_403"].anchors == ("Авансово удържан данък по чл. 44 от ЗДДФЛ",)
+    assert grid["tax_306_307"].column == ("306 и 307",)
+    assert not any(
+        k.startswith("amount_q") or k in ("income_code", "statutory_expenses") for k in cert.fields
+    )
+    assert "чл. 45, ал. 4" in cert.classify.negative_phrases
+    assert "чл. 45, ал. 4" not in cert.classify.title_phrases
+    slip = by_type["smetka_izplateni_sumi"]
+    assert {"payment_date", "payout_iban", "self_insured", "expense_percent"}.isdisjoint(
+        slip.fields
+    )
+    assert {"contract_number", "contract_date", "statutory_expenses", "advance_base"} <= set(
+        slip.fields
+    )
+    rows = next(c for c in slip.checks if c.name == "taxable_equals_gross_less_expenses")
+    assert rows.expr.names == ("taxable_income", "gross_amount", "statutory_expenses")
+    assert rows.tolerance == 1

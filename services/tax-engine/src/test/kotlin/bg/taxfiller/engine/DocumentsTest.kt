@@ -1,6 +1,7 @@
 package bg.taxfiller.engine
 
 import bg.taxfiller.security.TestTokens
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -25,7 +26,8 @@ class DocumentRulesTest {
         d.getValue("sb_45_1").required shouldBe true
         d.getValue("sb_45_1").count shouldBe 2
         d.getValue("sb_45_1").because shouldContainExactly listOf("S1")
-        d.containsKey("sb_45_4") shouldBe false
+        d.containsKey("sb_45_5") shouldBe false
+        d.containsKey("smetka_izplateni_sumi") shouldBe false
     }
 
     @Test
@@ -35,19 +37,40 @@ class DocumentRulesTest {
     }
 
     @Test
-    fun `a freelancer paid by companies needs the other-income certificate and may add payment slips`() {
-        val d = docs("S1" to listOf("freelance"), "F2" to listOf("companies", "individuals"))
-        d.getValue("sb_45_4").required shouldBe true
-        d.getValue("sb_45_4").because shouldContainExactly listOf("F2", "R2")
-        d.getValue("smetka_izplateni_sumi").required shouldBe false
-        d.getValue("smetka_izplateni_sumi").count shouldBe 1
+    fun `a freelancer paid by companies needs the payment slips, the annual certificate is optional`() {
+        val d = docs("S1" to listOf("freelance"), "F2" to listOf("companies", "individuals"), "F3" to "no")
+        val slips = d.getValue("smetka_izplateni_sumi")
+        slips.required shouldBe true
+        slips.count shouldBe null
+        slips.repeatable shouldBe true
+        slips.labelField shouldBe "payer_name"
+        slips.satisfiedBy shouldBe listOf("sb_45_5")
+        d.getValue("sb_45_5").required shouldBe false
+        d.getValue("sb_45_5").because shouldContainExactly listOf("F2", "R2")
         d.containsKey("sb_45_1") shouldBe false
     }
 
     @Test
-    fun `a company tenant needs the other-income certificate`() {
-        docs("S1" to listOf("rent"), "R2" to "company").getValue("sb_45_4").required shouldBe true
-        docs("S1" to listOf("rent"), "R2" to "individual").containsKey("sb_45_4") shouldBe false
+    fun `a self-insured freelancer is not required to have slips or a certificate, both stay listed`() {
+        val d = docs("S1" to listOf("freelance"), "F2" to listOf("companies"), "F3" to "yes")
+        d.getValue("smetka_izplateni_sumi").required shouldBe false
+        d.getValue("sb_45_5").required shouldBe false
+    }
+
+    @Test
+    fun `a company tenant needs the payment slips even when self-insured`() {
+        docs("S1" to listOf("rent"), "R2" to "company").getValue("smetka_izplateni_sumi").required shouldBe true
+        docs("S1" to listOf("rent"), "R2" to "both", "F3" to "yes").getValue("smetka_izplateni_sumi").required shouldBe true
+        docs("S1" to listOf("rent"), "R2" to "company").getValue("sb_45_5").required shouldBe false
+        docs("S1" to listOf("rent"), "R2" to "individual").containsKey("smetka_izplateni_sumi") shouldBe false
+    }
+
+    @Test
+    fun `the retired sb_45_4 is never listed but keeps its fields`() {
+        val everything = docs("S1" to listOf("freelance", "rent"), "F2" to listOf("companies"), "R2" to "both")
+        everything.containsKey("sb_45_4") shouldBe false
+        rules.fieldsOf("sb_45_4")!!.scanned shouldBe false
+        rules.fieldsOf("sb_45_4")!!.fields.map { it.key } shouldContain "gross_total"
     }
 
     @Test
@@ -142,22 +165,27 @@ class DocumentRulesTest {
                         "other_2_income",
                         "other_2_contributions",
                     ),
-                "sb_45_4" to
+                "sb_45_5" to
                     setOf(
                         "payer_name",
                         "payer_eik",
                         "recipient_name",
                         "recipient_egn",
-                        "income_code",
                         "tax_year",
-                        "amount_q1",
-                        "amount_q2",
-                        "amount_q3",
-                        "amount_q4",
-                        "gross_total",
-                        "statutory_expenses",
-                        "contributions_withheld",
-                        "tax_withheld",
+                        "income_301",
+                        "contributions_301",
+                        "tax_301",
+                        "income_302_305",
+                        "contributions_302_305",
+                        "tax_302_305",
+                        "code_302_305",
+                        "income_306_307",
+                        "contributions_306_307",
+                        "tax_306_307",
+                        "code_306_307",
+                        "income_401_403",
+                        "tax_401_403",
+                        "code_401_403",
                     ),
                 "smetka_izplateni_sumi" to
                     setOf(
@@ -165,15 +193,19 @@ class DocumentRulesTest {
                         "payer_eik",
                         "recipient_name",
                         "recipient_egn",
-                        "payment_date",
+                        "contract_number",
+                        "contract_date",
+                        "quarter",
                         "gross_amount",
-                        "expense_percent",
+                        "statutory_expenses",
                         "taxable_income",
+                        "taxable_part",
+                        "insurable_income",
                         "contributions_withheld",
+                        "advance_base",
                         "tax_withheld",
                         "net_amount",
-                        "payout_iban",
-                        "self_insured",
+                        "income_code",
                     ),
             )
         expected.forEach { (type, keys) ->
@@ -235,13 +267,13 @@ class DocumentsApiTest {
     @Test
     fun `field labels are served per document type`() {
         mvc
-            .get("/v1/2026/documents/fields/sb_45_4") {
+            .get("/v1/2026/documents/fields/sb_45_5") {
                 header("Authorization", bearer())
             }.andExpect {
                 status { isOk() }
-                jsonPath("$.docType") { value("sb_45_4") }
+                jsonPath("$.docType") { value("sb_45_5") }
                 jsonPath("$.scanned") { value(true) }
-                jsonPath("$.fields[10].key") { value("gross_total") }
+                jsonPath("$.fields[5].key") { value("income_301") }
             }
         mvc
             .get("/v1/2026/documents/fields/unknown") {

@@ -44,6 +44,10 @@ object ComputationTree {
             "taxable" to i.taxable,
             "taxWithheld" to i.taxWithheld,
             "advancePaid" to i.advancePaid,
+            "code" to i.code,
+            "expenseRate" to i.expenseRate,
+            "payerEik" to i.payerEik,
+            "payerName" to i.payerName,
         )
 
     private fun transfer(t: Transfer): Map<String, Any?> =
@@ -82,8 +86,41 @@ object ComputationTree {
         val income = freelance.fold(BigDecimal.ZERO) { acc, i -> acc + i.gross - i.statutoryExpenses }
         val deducted = freelance.fold(BigDecimal.ZERO) { acc, i -> acc + i.contributions }
         val final = (c.equalisation?.balance ?: BigDecimal.ZERO).max(BigDecimal.ZERO).min(deducted)
-        return mapOf("income" to income, "advanceContributions" to deducted - final, "finalContributions" to final)
+        return mapOf(
+            "income" to income,
+            "advanceContributions" to deducted - final,
+            "finalContributions" to final,
+            "payers" to payers(freelance),
+            "others" to others(freelance),
+        )
     }
+
+    /**
+     * Part I: the payers that gave a document (EIK known), one element per payer and income code, with the gross of all
+     * their incomes of that code. The form model picks the codes Part I lists (304 and 307 in 2026).
+     */
+    private fun payers(freelance: List<Income>): List<Map<String, Any?>> =
+        freelance
+            .filter { it.payerEik != null && it.code != null }
+            .groupBy { it.payerEik to it.code }
+            .map { (key, list) ->
+                mapOf(
+                    "eik" to key.first,
+                    "name" to list.firstNotNullOfOrNull { it.payerName },
+                    "code" to key.second,
+                    "gross" to list.fold(BigDecimal.ZERO) { acc, i -> acc + i.gross },
+                    "refs" to list.flatMap { it.refs }.distinct(),
+                )
+            }
+
+    /** Part I totals of the incomes with a code and no payer document (private people, clients abroad), per code. */
+    private fun others(freelance: List<Income>): List<Map<String, Any?>> =
+        freelance
+            .filter { it.payerEik == null && it.code != null }
+            .groupBy { it.code }
+            .map { (code, list) ->
+                mapOf("code" to code, "gross" to list.fold(BigDecimal.ZERO) { acc, i -> acc + i.gross }, "refs" to list.flatMap { it.refs })
+            }
 
     private fun relief(r: Relief): Map<String, Any?> =
         mapOf(
@@ -142,8 +179,37 @@ object ComputationTree {
         val zero = BigDecimal.ZERO
         val incomes =
             IncomeCategory.entries.map {
-                Income("proto-${it.name}", it, "0", listOf("income:proto"), zero, zero, zero, zero, zero, zero)
-            }
+                Income(
+                    "proto-${it.name}",
+                    it,
+                    "0",
+                    listOf("income:proto"),
+                    zero,
+                    zero,
+                    zero,
+                    zero,
+                    zero,
+                    zero,
+                    code = "0",
+                    expenseRate = "0",
+                )
+            } +
+                Income(
+                    "proto-payer",
+                    IncomeCategory.FREELANCE,
+                    "0",
+                    listOf("item:proto"),
+                    zero,
+                    zero,
+                    zero,
+                    zero,
+                    zero,
+                    zero,
+                    code = "0",
+                    expenseRate = "0",
+                    payerEik = "0",
+                    payerName = "proto",
+                )
         val computation =
             Computation(
                 taxYear = 0,

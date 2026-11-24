@@ -1,6 +1,5 @@
 package bg.taxfiller.engine.rules.y2026
 
-import bg.taxfiller.engine.model.CaseItem
 import bg.taxfiller.engine.model.Equalisation
 import bg.taxfiller.engine.model.Income
 import bg.taxfiller.engine.model.IncomeCategory
@@ -26,25 +25,30 @@ private data class Amounts(
     val basePercent: BigDecimal? = null,
 )
 
-private enum class CertificateKind { FREELANCE, RENT, AMBIGUOUS, NONE }
+/** What an income of business or rent carries besides amounts: its code and rate, and the payer of a document. */
+private data class Meta(
+    val coded: CodedRate? = null,
+    val payerEik: String? = null,
+    val payerName: String? = null,
+)
 
 /**
- * Steps 1 and 3 of the 2026 order: one income per source, statutory expenses from the category's
- * percentage, contributions paid by the person taken off the base of the category.
+ * Steps 1 and 3 of the 2026 order: one income per source, statutory expenses from the rate of the income code,
+ * contributions paid by the person taken off the base of the category. Business and rent income from payers comes from
+ * their documents ([PayerDocuments2026]): one income per certificate column or payment slip, each with its own code.
  */
 class IncomeBuilder2026(
     private val run: Run2026,
 ) {
     private val incomes = mutableListOf<Income>()
+    private val codes = IncomeCodes2026(run)
 
     fun build(): IncomeResult {
-        val kind = certificateKind()
-        val certificates = run.itemsOf(CERTIFICATE)
         val employerReliefs = employment()
-        freelance(certificates.takeIf { kind == CertificateKind.FREELANCE }.orEmpty())
-        rent(certificates.takeIf { kind == CertificateKind.RENT }.orEmpty())
+        payers()
+        typedFreelance()
+        rentFromPerson()
         val sales = sales()
-        certificateIssues(kind, certificates)
         return IncomeResult(incomes.toList(), employerReliefs, sales.transfers)
     }
 
@@ -55,35 +59,11 @@ class IncomeBuilder2026(
         return result
     }
 
-    /** Which income a company's certificate (sb_45_4) is for follows from the answers; when both fit, it cannot be told. */
-    private fun certificateKind(): CertificateKind {
-        val freelance = run.includes("S1", "freelance") && run.includes("F2", "companies")
-        val rent = run.includes("S1", "rent") && (run.eq("R2", "company") || run.eq("R2", "both"))
-        return when {
-            freelance && rent -> CertificateKind.AMBIGUOUS
-            freelance -> CertificateKind.FREELANCE
-            rent -> CertificateKind.RENT
-            else -> CertificateKind.NONE
-        }
-    }
-
-    private fun certificateIssues(
-        kind: CertificateKind,
-        certificates: List<CaseItem>,
-    ) {
-        val ref = certificates.map { "item:${it.id}" }
-        when (kind) {
-            CertificateKind.AMBIGUOUS -> ref.forEach { run.error("income_kind_ambiguous", it) }
-            CertificateKind.NONE -> ref.forEach { run.warning("income_item_unused", it) }
-            else -> Unit
-        }
-        if (kind != CertificateKind.NONE && certificates.isEmpty()) run.warning("company_income_missing", "answer:S1")
-    }
-
     private fun add(
         category: IncomeCategory,
         refs: List<String>,
         a: Amounts,
+        meta: Meta = Meta(),
     ) {
         val gross = Money.round(a.gross)
         val expenses = Money.round(a.expenses)
@@ -102,13 +82,21 @@ class IncomeBuilder2026(
                 taxable = taxable,
                 taxWithheld = Money.round(a.withheld),
                 advancePaid = Money.round(a.advance),
+                code = meta.coded?.code,
+                expenseRate =
+                    meta.coded
+                        ?.rate
+                        ?.stripTrailingZeros()
+                        ?.toPlainString(),
+                payerEik = meta.payerEik,
+                payerName = meta.payerName,
             )
     }
 
     private fun statutory(
         gross: BigDecimal,
-        percent: BigDecimal,
-    ): BigDecimal = Money.round(Money.percentOf(gross, percent))
+        coded: CodedRate,
+    ): BigDecimal = Money.round(Money.percentOf(gross, coded.rate))
 
     // ---- employment
 
@@ -135,96 +123,66 @@ class IncomeBuilder2026(
         return result.reliefs
     }
 
-    // ---- freelance and civil contracts
+    // ---- payers' documents: business (Appendix 3) and rent (Appendix 4)
 
-    private fun freelanceExpenseKey(): String? =
-        when (run.answer("F1")?.toString()) {
-            "civil", "profession" -> "expense.freelance.general"
-            "royalties" -> "expense.freelance.royalties"
-            "farming" -> "expense.freelance.farming"
-            else -> null
+    /**
+     * Business needs F1 and F2 answered (as before: without them no business income is computed). A document's income
+     * counts only when the answers include its kind (S1 freelance or rent); else it is unused, with a warning.
+     */
+    private fun payers() {
+        val documents = PayerDocuments2026(run, codes)
+        val freelance = run.includes("S1", "freelance")
+        val businessReady = freelance && businessAnswered()
+        val expected =
+            (freelance && run.includes("F2", "companies")) ||
+                (run.includes("S1", "rent") && (run.eq("R2", "company") || run.eq("R2", "both")))
+        if (expected && !documents.any()) run.warning("company_income_missing", "answer:S1")
+        documents.read().forEach { p ->
+            val category = if (p.coded.rent) IncomeCategory.RENT else IncomeCategory.FREELANCE
+            val counted = if (p.coded.rent) run.includes("S1", "rent") else freelance
+            if (!p.coded.rent && freelance && !businessReady) return@forEach
+            if (!counted) {
+                p.refs.forEach { run.warning("income_item_unused", it) }
+                return@forEach
+            }
+            val amounts =
+                Amounts(
+                    gross = p.gross,
+                    expenses = statutory(p.gross, p.coded),
+                    contributions = if (p.coded.rent) BigDecimal.ZERO else p.contributions,
+                    withheld = p.withheld,
+                )
+            add(category, p.refs, amounts, Meta(p.coded, p.payerEik, p.payerName))
         }
-
-    private fun freelance(certificates: List<CaseItem>) {
-        val slips = run.itemsOf(SLIP)
-        if (!run.includes("S1", "freelance")) {
-            slips.forEach { run.warning("income_item_unused", "item:${it.id}") }
-            return
-        }
-        val expenseKey = freelanceExpenseKey()
-        if (expenseKey == null || run.answer("F2") == null) {
-            run.error("answer_missing", if (expenseKey == null) "answer:F1" else "answer:F2")
-            return
-        }
-        val percent = run.params.number(expenseKey)
-        val fields = certificates.map { ItemFields(run, it) }
-        fields.forEach { certificate(it, percent, IncomeCategory.FREELANCE) }
-        val covered = fields.mapNotNull { it.text("payer_eik") }.toSet()
-        slips.forEach { slip(ItemFields(run, it), percent, covered) }
-        typedFreelance(percent)
     }
 
-    /** A certificate from a company: gross, tax withheld and contributions come from the document. */
-    private fun certificate(
-        f: ItemFields,
-        percent: BigDecimal,
-        category: IncomeCategory,
-    ) {
-        f.warnOtherYear()
-        if (!f.requireAmounts("gross_total", "tax_withheld")) return
-        val gross = f.amount("gross_total") ?: return
-        val withheld = f.amount("tax_withheld") ?: return
-        val contributions = if (category == IncomeCategory.RENT) null else f.amount("contributions_withheld")
-        add(
-            category,
-            listOf(f.ref),
-            Amounts(
-                gross = gross,
-                expenses = statutory(gross, percent),
-                contributions = contributions ?: BigDecimal.ZERO,
-                withheld = withheld,
-            ),
-        )
+    /** F1 (the kind of work) and F2 (who paid) are needed for business income; an error names the first missing. */
+    private fun businessAnswered(): Boolean {
+        val missing = listOf("F1", "F2").firstOrNull { run.answer(it) == null } ?: return true
+        run.error("answer_missing", "answer:$missing")
+        return false
     }
 
-    private fun slip(
-        f: ItemFields,
-        percent: BigDecimal,
-        covered: Set<String>,
-    ) {
-        val payer = f.text("payer_eik")
-        if (payer != null && payer in covered) {
-            run.warning("slip_covered_by_certificate", f.ref)
-            return
-        }
-        if (!f.requireAmounts("gross_amount")) return
-        val gross = f.amount("gross_amount") ?: return
-        add(
-            IncomeCategory.FREELANCE,
-            listOf(f.ref),
-            Amounts(
-                gross = gross,
-                expenses = statutory(gross, percent),
-                contributions = f.amount("contributions_withheld") ?: BigDecimal.ZERO,
-                withheld = f.amount("tax_withheld") ?: BigDecimal.ZERO,
-            ),
-        )
-    }
+    // ---- freelance income without a payer document
 
-    /** F5: money from private people and clients abroad, typed; the advance tax paid by the person goes on it. */
-    private fun typedFreelance(percent: BigDecimal) {
+    /** F5: money from private people and clients abroad, typed, with the code of F1; the person's advance tax goes on it. */
+    private fun typedFreelance() {
+        if (!run.includes("S1", "freelance") || run.answer("F1") == null || run.answer("F2") == null) return
         val advance = advanceTaxPaid()
         val asked = run.includes("F2", "individuals") || run.includes("F2", "abroad")
         val gross = if (asked) run.amountAnswer("F5") else null
         if (asked && gross == null) run.error("answer_missing", "answer:F5")
-        if (gross == null) {
+        val code = codes.fromAnswers()
+        if (gross == null || code == null) {
             attachAdvance(advance)
             return
         }
+        val coded = codes.of(code)
         add(
             IncomeCategory.FREELANCE,
             listOf("answer:F5"),
-            Amounts(gross = gross, expenses = statutory(gross, percent), advance = advance),
+            Amounts(gross = gross, expenses = statutory(gross, coded), advance = advance),
+            Meta(coded),
         )
     }
 
@@ -250,20 +208,18 @@ class IncomeBuilder2026(
         incomes[index] = incomes[index].copy(advancePaid = Money.round(incomes[index].advancePaid + advance))
     }
 
-    // ---- rent
+    // ---- rent from a private person
 
-    private fun rent(certificates: List<CaseItem>) {
+    private fun rentFromPerson() {
         if (!run.includes("S1", "rent")) return
-        val percent = run.params.number("expense.rent")
         when (run.answer("R2")?.toString()) {
             null -> run.error("answer_missing", "answer:R2")
-            "individual", "both" -> rentFromPerson(percent)
+            "individual", "both" -> rentTyped(codes.rentFromPerson())
             else -> Unit
         }
-        certificates.forEach { certificate(ItemFields(run, it), percent, IncomeCategory.RENT) }
     }
 
-    private fun rentFromPerson(percent: BigDecimal) {
+    private fun rentTyped(coded: CodedRate) {
         val gross = run.amountAnswer("R3")
         val share = ownershipShare()
         val advance = if (run.eq("R4", "none")) BigDecimal.ZERO else run.amountAnswer("R4A")
@@ -275,7 +231,7 @@ class IncomeBuilder2026(
                 val mine = Money.round(Money.percentOf(gross, share))
                 val refs =
                     listOfNotNull("answer:R3", "answer:R5A".takeIf { run.eq("R5", "yes") }, "answer:R4A".takeIf { advance.signum() > 0 })
-                add(IncomeCategory.RENT, refs, Amounts(gross = mine, expenses = statutory(mine, percent), advance = advance))
+                add(IncomeCategory.RENT, refs, Amounts(gross = mine, expenses = statutory(mine, coded), advance = advance), Meta(coded))
             }
         }
     }
@@ -285,8 +241,6 @@ class IncomeBuilder2026(
 
     companion object {
         private const val EMPLOYER_CERTIFICATE = "sb_45_1"
-        private const val CERTIFICATE = "sb_45_4"
-        private const val SLIP = "smetka_izplateni_sumi"
         private val FULL_SHARE = BigDecimal(100)
     }
 }

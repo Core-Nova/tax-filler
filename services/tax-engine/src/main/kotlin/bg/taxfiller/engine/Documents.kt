@@ -26,6 +26,10 @@ data class DocumentRule(
     val repeatable: Boolean = false,
     /** The text field whose value names one document of this type in a list ("Employer 1: Acme"). */
     val labelField: String? = null,
+    /** Document types that stand in for this one when counting what is missing (an annual certificate for its slips). */
+    val satisfiedBy: List<String> = emptyList(),
+    /** A type no longer offered: never listed; kept so items confirmed under it keep their fields. */
+    val retired: Boolean = false,
 )
 
 /** One choice of a `choice` field. */
@@ -58,6 +62,8 @@ data class RequiredDocument(
     val repeatable: Boolean = false,
     /** The text field that names one document in a list, when the type has one. */
     val labelField: String? = null,
+    /** Types that stand in for this one when counting what is missing; null when none. */
+    val satisfiedBy: List<String>? = null,
 )
 
 data class RequiredDocuments(
@@ -90,6 +96,14 @@ data class DocumentRules(
                     require(questions.question(ref) != null) { "${d.docType} depends on unknown question $ref" }
                 }
             }
+            require(!d.retired || (d.`when` == null && d.required == null && !d.scanned)) {
+                "${d.docType} is retired: it has no when, no required and no scanner"
+            }
+            d.satisfiedBy.forEach { other ->
+                require(other in byType && other != d.docType && byType.getValue(other).retired.not()) {
+                    "${d.docType} is satisfied by unknown or retired type $other"
+                }
+            }
             d.labelField?.let { f ->
                 val field = fields[d.docType]?.firstOrNull { it.key == f }
                 require(field != null && field.type == "text") { "${d.docType}: labelField $f must be a text field of the type" }
@@ -120,7 +134,7 @@ data class DocumentRules(
     }
 
     fun required(answers: Map<String, Any?>): List<RequiredDocument> =
-        documents.mapNotNull { d ->
+        documents.filterNot { it.retired }.mapNotNull { d ->
             val isRequired = d.required?.let { Conditions.holds(it, answers) } ?: false
             val listed =
                 when {
@@ -130,7 +144,17 @@ data class DocumentRules(
                 }
             if (!listed) return@mapNotNull null
             val reasons = listOfNotNull(d.`when`, d.required).flatMap { Conditions.referencedKeys(it) }.distinct()
-            RequiredDocument(d.docType, isRequired, countOf(d, answers), d.title, d.help, reasons, d.repeatable, d.labelField)
+            RequiredDocument(
+                d.docType,
+                isRequired,
+                countOf(d, answers),
+                d.title,
+                d.help,
+                reasons,
+                d.repeatable,
+                d.labelField,
+                d.satisfiedBy.ifEmpty { null },
+            )
         }
 
     private fun countOf(

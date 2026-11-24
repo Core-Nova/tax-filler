@@ -1,0 +1,73 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Two payers, two code groups. Payer A: annual certificate (образец № 3), column "код от 302 до 305", the person chose
+# code 304 on the item (F1 civil is not in that column). Payer B: one payment slip (образец № 3а), row 2 = 25% of row 1,
+# so 306 or 307; F1 civil gives 307.
+#   A (304, 40%):  10000.00 - 4000.00                              = 6000.00, withheld 600.00
+#   B (307, 25%):  4000.00 - 1000.00 - 300.00 contributions        = 2700.00, withheld 240.00
+#   total base     6000.00 + 2700.00                               = 8700.00
+#   tax due        8700.00 x 10%                                   = 870.00
+#   result         870.00 - 600.00 - 240.00                        = 30.00 to pay
+# Appendix 3 Part II: 40% column 10000.00 / 4000.00, 25% column 4000.00 / 1000.00; Part I: payer A (304), payer B (307).
+name: Two payers, codes 304 and 307
+status: engineering
+input:
+  answers:
+    S1: [freelance]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: civil
+    F2: [companies]
+    F3: 'no'
+    F4: withheld
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_5,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '000000000',
+            tax_year: '2026',
+            income_302_305: '10000.00',
+            tax_302_305: '600.00',
+            code_302_305: '304',
+          },
+      }
+    - {
+        id: item-2,
+        docType: smetka_izplateni_sumi,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '111111111',
+            gross_amount: '4000.00',
+            statutory_expenses: '1000.00',
+            taxable_income: '3000.00',
+            contributions_withheld: '300.00',
+            tax_withheld: '240.00',
+            net_amount: '3460.00',
+          },
+      }
+  details: {}
+expected:
+  /incomes/0/code: '304'
+  /incomes/0/statutoryExpenses: '4000.00'
+  /incomes/0/taxable: '6000.00'
+  /incomes/1/code: '307'
+  /incomes/1/statutoryExpenses: '1000.00'
+  /incomes/1/taxable: '2700.00'
+  /totalBase: '8700.00'
+  /tax/due: '870.00'
+  /tax/withheld: '840.00'
+  /tax/result: '30.00'
+issueCodes: []

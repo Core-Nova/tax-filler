@@ -1,4 +1,7 @@
-# Synthetic case, no real person. The company withheld the whole tax; the cashless credit of 1% of 1080.00 makes a small refund.
+# Synthetic case, no real person. The company tenant paid once, with a payment slip (образец № 3а): row 1 12000.00,
+# row 2 1200.00 = 10% of row 1, so code group 401 to 403 (rent, Appendix 4), row 8 tax 1080.00. The company withheld
+# the whole tax; the cashless credit of 1% of 1080.00 makes a small refund.
+#   expenses 1200.00 (10%), taxable 10800.00, tax due 1080.00, credit 10.80, result -10.80
 # Expected values worked out by hand from the 2026 parameters (rate 10%, rounding half up at the row).
 name: Rent from a company, tax withheld, cashless credit
 status: engineering
@@ -22,12 +25,21 @@ input:
   items:
     - {
         id: item-1,
-        docType: sb_45_4,
+        docType: smetka_izplateni_sumi,
         source: TYPED,
-        fields: { gross_total: '12000.00', tax_withheld: '1080.00' },
+        fields:
+          {
+            gross_amount: '12000.00',
+            statutory_expenses: '1200.00',
+            taxable_income: '10800.00',
+            tax_withheld: '1080.00',
+            net_amount: '10920.00',
+          },
       }
   details: {}
 expected:
+  /incomes/0/category: 'RENT'
+  /incomes/0/code: '401'
   /incomes/0/statutoryExpenses: '1200.00'
   /incomes/0/taxable: '10800.00'
   /tax/due: '1080.00'

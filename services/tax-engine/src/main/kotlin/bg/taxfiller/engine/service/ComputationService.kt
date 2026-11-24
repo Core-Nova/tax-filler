@@ -72,7 +72,7 @@ class ComputationService(
             .documents(year)
             .required(effective)
             .filter { it.required }
-            .filter { doc -> input.items.count { it.docType == doc.docType } < (doc.count ?: 1) }
+            .filter { doc -> input.items.count { it.docType == doc.docType || it.docType in doc.satisfiedBy.orEmpty() } < (doc.count ?: 1) }
             .map {
                 Missing(
                     MissingKind.DOCUMENT,

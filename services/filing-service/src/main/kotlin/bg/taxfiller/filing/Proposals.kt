@@ -305,7 +305,7 @@ class ProposalIntake(
         const val SUBJECT_EXTRACTED = "document.extracted"
         const val SUBJECT_FAILED = "document.failed"
 
-        /** Every scanner template that reads a year (sb_45_1, sb_45_4) calls the field this. */
+        /** Every scanner template that reads a year (sb_45_1, sb_45_5) calls the field this. */
         const val YEAR_FIELD = "tax_year"
     }
 }

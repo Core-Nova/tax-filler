@@ -52,6 +52,21 @@ object Cases {
         vararg more: Pair<String, String>,
     ) = CaseItem(id, "sb_45_1", "TYPED", mapOf("taxable_income" to taxable, "tax_total" to withheld) + more)
 
+    /** A certificate under чл. 45, ал. 5 (образец № 3) with the given column fields (income_301, tax_306_307, code_306_307...). */
+    fun annual(
+        id: String,
+        vararg fields: Pair<String, String>,
+    ) = CaseItem(id, "sb_45_5", "TYPED", mapOf("payer_eik" to "000000000", "tax_year" to "2026") + fields)
+
+    /** A payment slip (образец № 3а): row 1 and row 2 as amounts, plus [more]. */
+    fun slip(
+        id: String,
+        gross: String,
+        expenses: String,
+        vararg more: Pair<String, String>,
+    ) = CaseItem(id, "smetka_izplateni_sumi", "TYPED", mapOf("gross_amount" to gross, "statutory_expenses" to expenses) + more)
+
+    /** A certificate of the retired type sb_45_4, as confirmed before sb_45_5 existed. */
     fun certificate(
         id: String,
         gross: String,

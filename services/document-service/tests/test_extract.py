@@ -337,3 +337,52 @@ def test_cap_unverified_on_ocr_path_only():
     assert fields["m_free"].confidence == VERIFIED_CAP
     assert fields["egn_repaired"].confidence == VERIFIED_CAP
     assert fields["m_checked"].confidence == 0.99 and fields["egn_ok"].confidence == 0.99
+
+
+# --------------------------------------------------------------------------- grid (образец № 3)
+
+
+def _grid_page():
+    """A row label x column header table: two headers, two rows, and a footnote that repeats 301."""
+    header = [
+        word("Доходи", 0.45, 0.30, w=0.05),
+        word("301", 0.46, 0.33, w=0.02),
+        word("306", 0.70, 0.33, w=0.02),
+        word("и", 0.725, 0.33, w=0.01),
+        word("307", 0.74, 0.33, w=0.02),
+    ]
+    row1 = [
+        word("Размер", 0.1, 0.40, w=0.05),
+        word("на", 0.16, 0.40, w=0.02),
+        word("дохода", 0.19, 0.40, w=0.05),
+        word("1", 0.455, 0.40, w=0.01),
+        word("200,00", 0.47, 0.40, w=0.04),
+    ]
+    row2 = [word("Данък", 0.1, 0.45, w=0.05), word("120,00", 0.72, 0.45, w=0.04)]
+    footnote = [word("301", 0.1, 0.60, w=0.02), word("Доходи", 0.13, 0.60, w=0.05)]
+    return group_lines(header + row1 + row2 + footnote)
+
+def test_grid_takes_the_words_under_the_column_header_on_the_row_line():
+    lines = _grid_page()
+    income = spec(
+        anchors=("Размер на дохода",), region="grid", column=("301",), max_gap=0.05, type="money"
+    )
+    hit = find_anchor(income, [lines])
+    assert hit is not None
+    got = region_words(income, lines, hit[1])
+    assert [w.text for w in got] == ["1", "200,00"]
+    assert parse_value(income, got).value == "1200.00"
+
+
+def test_grid_cell_that_is_empty_gives_nothing_and_a_later_header_is_ignored():
+    lines = _grid_page()
+    tax_301 = spec(anchors=("Данък",), region="grid", column=("301",), max_gap=0.05, type="money")
+    hit = find_anchor(tax_301, [lines])
+    assert region_words(tax_301, lines, hit[1]) == []
+    tax_306 = spec(
+        anchors=("Данък",), region="grid", column=("306 и 307",), max_gap=0.05, type="money"
+    )
+    assert [w.text for w in region_words(tax_306, lines, hit[1])] == ["120,00"]
+    # no header above the row: nothing
+    missing = spec(anchors=("Данък",), region="grid", column=("401",), max_gap=0.05, type="money")
+    assert region_words(missing, lines, hit[1]) == []

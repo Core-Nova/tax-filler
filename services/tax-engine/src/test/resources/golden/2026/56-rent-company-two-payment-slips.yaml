@@ -1,0 +1,64 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Rent from a company, two payment slips (образец № 3а), no annual certificate. Row 2 is 10% of row 1, so rent (code 401,
+# Appendix 4). The payment in the fourth quarter had no tax withheld (the person did not ask for it, note 2 of the form).
+#   slip 1 (Q1):   3000.00 - 300.00                                = 2700.00, withheld 270.00
+#   slip 2 (Q4):   3000.00 - 300.00                                = 2700.00, withheld 0.00
+#   total base     5400.00; tax due 540.00
+#   result         540.00 - 270.00                                 = 270.00 to pay
+name: Rent from a company on two payment slips
+status: engineering
+input:
+  answers:
+    S1: [rent]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    R1: '1'
+    R2: company
+    R5: 'no'
+  items:
+    - {
+        id: item-1,
+        docType: smetka_izplateni_sumi,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '000000000',
+            quarter: '1',
+            gross_amount: '3000.00',
+            statutory_expenses: '300.00',
+            tax_withheld: '270.00',
+          },
+      }
+    - {
+        id: item-2,
+        docType: smetka_izplateni_sumi,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '000000000',
+            quarter: '4',
+            gross_amount: '3000.00',
+            statutory_expenses: '300.00',
+            tax_withheld: '0.00',
+          },
+      }
+  details: {}
+expected:
+  /incomes/0/category: RENT
+  /incomes/0/code: '401'
+  /incomes/1/code: '401'
+  /totalBase: '5400.00'
+  /tax/due: '540.00'
+  /tax/withheld: '270.00'
+  /tax/result: '270.00'
+issueCodes: []

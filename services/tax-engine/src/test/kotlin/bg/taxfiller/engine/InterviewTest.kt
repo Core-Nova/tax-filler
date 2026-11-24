@@ -187,7 +187,8 @@ class InterviewTest {
                 "S2" to "yes",
                 "S3" to "yes",
                 "E1" to "2",
-                "F1" to "civil",
+                "F1" to "farming",
+                "F1A" to "other",
                 "F2" to listOf("companies", "individuals", "abroad"),
                 "F3" to "yes",
                 "F4" to "both",
@@ -505,7 +506,7 @@ class InterviewTest {
             .options
             .first { it.value == "none" }
             .exclusive shouldBe true
-        pack.version shouldBe "2026.0.6"
+        pack.version shouldBe "2026.0.7"
     }
 
     @Test

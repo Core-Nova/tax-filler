@@ -28,6 +28,14 @@ the base check only when `main_employer` is ticked (`when:` in a check). Page de
 refuses a quad that is not page-shaped (long/short side outside 1.2–1.65): on a shaded photo of the new layout the
 bright half of the page was taken for the page and the text was cut away.
 
+The payers' templates (DX06, DX08) follow the 2019 samples: `sb_45_5/standard.yaml` (certificate under чл. 45, ал. 5,
+образец № 3) reads the 4 × 4 table with `grid` fields (row label × column header "301", "от 302 до 305", "306 и 307",
+"от 401 до 403"); `smetka_izplateni_sumi/standard.yaml` version 2 (образец № 3а) reads the contract, rows 1 to 9 with row
+2 as an amount, and no longer invents a payment date, IBAN or self-insured box. The synthetic samples draw the official
+payer box, titles, notes and rows (one to three filled columns; slips at 10, 25, 40 and 60%, rent slips without rows 5
+and 6). Golden set (seed 42): classification 100% in every group, fields 100% on clean PDFs, 0 wrong values with high
+confidence.
+
 ## Run, test (from `services/document-service`)
 
 ```bash

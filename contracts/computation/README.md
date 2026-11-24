@@ -65,7 +65,11 @@ No names or identifiers are needed for the computation; filing-service may leave
   "incomes": [
     { "id": "inc-1", "category": "EMPLOYMENT", "appendix": "1", "refs": ["item:uuid"],
       "gross": "18000.00", "statutoryExpenses": "0.00", "contributions": "0.00",
-      "taxable": "18000.00", "taxWithheld": "1800.00", "advancePaid": "0.00" }
+      "taxable": "18000.00", "taxWithheld": "1800.00", "advancePaid": "0.00" },
+    { "id": "inc-2", "category": "FREELANCE", "appendix": "3", "refs": ["item:uuid"],
+      "gross": "8000.00", "statutoryExpenses": "2000.00", "contributions": "0.00",
+      "taxable": "6000.00", "taxWithheld": "600.00", "advancePaid": "0.00",
+      "code": "307", "expenseRate": "25", "payerEik": "000000000", "payerName": "…" }
   ],
   "totalBase": "24000.00",
   "totalReliefs": "…",
@@ -119,10 +123,16 @@ The order follows the form instructions for the year (`verify` against the 2026 
      column 5 (`taxable_income`, **before** contributions), `contributions` = columns 6 to 8 (`contributions_withheld`),
      `taxable = gross - contributions` (certificate row 2; code 103: 10% of it, row 5), `taxWithheld` = row 20
      (`tax_total`). The relief rows 7 to 14 are reliefs the employer applied, by type (step 5).
-   - freelance and civil contracts (`sb_45_4`, `smetka_izplateni_sumi`, and typed F5/F6 answers):
-     `statutoryExpenses = gross × expense percent of the category` (25% general, 40% royalties
-     and authors' fees; percent from parameters), then `contributions` withheld or paid.
-   - rent (R3, R4A): `statutoryExpenses = 10%` of gross; R5A share applies first.
+   - business and rent from payers' documents (DX06 to DX08; `PayerDocuments2026`, `IncomeCodes2026`): the
+     certificate under чл. 45, ал. 5 (`sb_45_5`, образец № 3) gives one income per filled column (301 | 302 to 305 |
+     306 and 307 | 401 to 403: row 1 gross, row 2 contributions, row 3 tax under чл. 43, row 4 tax under чл. 44); a
+     payment slip (`smetka_izplateni_sumi`, образец № 3а) one income per slip, its code group from the rate of row 2
+     (10% rent, 25%, 40%, 60%; within one unit). Every income carries `code`, `expenseRate` and the payer's `payerEik`
+     and `payerName`; `statutoryExpenses = gross × expense.code.<code>` (60% 301/3011; 40% 302 to 305 and 3061; 25% 306,
+     307; 10% 401 to 403). Codes 401 to 403 are category `RENT` (Appendix 4, no contributions), the rest `FREELANCE`.
+   - typed freelance income (F5): the code of F1 (civil 307, profession 306, lawyer 3061, royalties 304, farming by F1A:
+     registered 301, other 302, forest 303).
+   - rent from a private person (R3, R4A): code 401, 10% of gross; R5A share applies first.
    - sales (P block, H18): every sale is a `transfers[]` entry for appendix 5, taxed or exempt (still reported). A
      property (`notary_deed` item: `sale_price`, `acquisition_cost`, optional `holding`, `home`, `land`, `currency`)
      is exempt for one home held over 3 years and up to two other properties held over 5 years (land: any number),
@@ -157,7 +167,7 @@ The order follows the form instructions for the year (`verify` against the 2026 
 The form is data, never code (bg-form-2001-and-appendices: row numbers change every year). Shape:
 
 ```yaml
-formVersion: '2026.3.0'
+formVersion: '2026.4.0'
 taxYear: 2026
 parts:                       # main form I to V
   - id: IV
@@ -196,7 +206,7 @@ appendices:
 - **Paths** are a small language of our own (`FormPath`), not a script: `name` (field), `name[]` (every element
   of a list), `name[field=VALUE]` (elements whose field equals VALUE), joined with dots. They read a plain tree of
   the computation (`ComputationTree`: `totalBase`, `taxableBase`, `incomes[]`, `transfers[]`, `equalisation[]` (none or one element, so
-  its rows are 0.00 for a person who is not self-insured), `reliefs[]` (also `inReturn` = allowed less what the employer already applied), `tax`, `appendix3` (sums of the freelance incomes: `income` = row 7, `advanceContributions` = row 8, `finalContributions` = row 9), with the income and relief fields named in
+  its rows are 0.00 for a person who is not self-insured), `reliefs[]` (also `inReturn` = allowed less what the employer already applied), `tax`, `appendix3` (sums of the freelance incomes: `income` = row 7, `advanceContributions` = row 8, `finalContributions` = row 9; `payers[]` = one element per payer EIK and code of the freelance incomes with a payer document (`eik`, `name`, `code`, `gross`, `refs`) and `others[]` = per code the incomes without one (`code`, `gross`, `refs`), for Part I), with the income and relief fields named in
   the contract above); nothing else is reachable and nothing is looked up by reflection.
 - **Check at start.** `RulePacks.validateAtStart` loads `form.yaml` with the other pack files. The load fails the
   service start (and a test) on: an unknown field or filter field, a filter value outside a closed set (`category`, `kind`),
@@ -222,6 +232,11 @@ appendices:
   the rows that reduce the base, see below); appendix 5 has a repeated block per sale (H18), totals
   and the taxed total; 6 and 8 (foreign final taxes, which belong there and not in a Part II) have no rows yet; **10 (образец
   2010) is confirmed** and no longer provisional. Numbers 2, 7, 9, 11, 12 and 13 are not modelled.
+  **Appendix 3 by income code (DX07, form 2026.4.0).** Part II per expense column: `app3.II.c60.*`, `app3.II.c40.*`,
+  `app3.II.c25.*` (`income` row 1, `expenses` row 4; filters `incomes[expenseRate=60|40|25]`). Part I: repeated
+  `app3.I.payer304[].amount` and `app3.I.payer307[].amount` over `appendix3.payers[code=304|307]` (the EIK, name and
+  code are on the incomes the row's refs name: `payerEik`, `payerName`, `code`), and `app3.I.other304`, `app3.I.other307`
+  (totals of incomes of those codes without a payer document, typed F5). An income without a code is in no Part I row.
   **Appendix 3 and form 2004 (FX09).** The yearly equalisation table (H16) is the statement образец 2004, an attachment with
   rows `att2004.*` (activity income, insurable income, pension and health due, contributions due, advance paid, balance), no
   longer rows of appendix 3. Appendix 3 keeps `app3.total.income_before_contributions` (row 7), `app3.contributions.advance_or_withheld`
@@ -305,11 +320,24 @@ reading was taken; change them here first, then in code.
     certificate from the same EIK (same year) is then not counted: WARNING `employer_income_on_main_certificate` when its
     column 5 agrees within one unit, WARNING `duplicate_employer_income` when it does not or when several certificates list
     it; the main employer's rows win. Two certificates of one EIK and year: the first counts, `duplicate_employer_income`.
-- **Freelance expense category** comes from F1 only (civil and profession 25%, royalties 40%, farming 60% provisional);
-  a document's own expense fields are not used. A payment slip from a payer whose `sb_45_4` is already counted
-  (same `payer_eik`) is not added again (WARNING `slip_covered_by_certificate`).
-- **Which income an `sb_45_4` is for** follows from the answers (freelance with F2 companies, or rent with R2 company
-  or both). When both fit it cannot be told: ERROR `income_kind_ambiguous`, the item is left out.
+- **Income code per document** (DX07). The document decides the code group and the rate; the code inside a group comes,
+  in this order, from the item (`code_302_305`, `code_306_307`, `code_401_403` of `sb_45_5`; `income_code` of a slip,
+  typed by the person, since neither form prints a code), from the column alone when its codes share one rate and none
+  is an Appendix 3 Part I code (301 column: 301; rent column: 401), or from F1 when F1's code is in the group (lawyer
+  3061 in the 306 and 307 column takes 40%). Otherwise the income keeps the group's rate (the first code of
+  `income.column.*` or of the slip rate) with no code: WARNING `income_code_unknown` (it is then in no Part I row). A
+  slip whose row 2 fits no rate and has no code: ERROR `slip_expense_rate_unknown`; a chosen code whose rate differs from
+  row 2: WARNING `slip_code_rate_mismatch`, the code's rate is used. F1 = farming without F1A: code 301, WARNING
+  `income_code_assumed`. A certificate with no column filled: ERROR `certificate_columns_empty`. A slip from a payer whose
+  annual certificate is there (same `payer_eik`) is not added again (WARNING `slip_covered_by_certificate`). A business
+  income needs S1 freelance and F1, F2 answered (else ERROR `answer_missing`, no business income); a rent income needs
+  S1 rent; otherwise WARNING `income_item_unused`. No payer document while F2 companies or R2 company/both: WARNING
+  `company_income_missing`. Payers' documents come before typed income in `incomes`.
+- **Migration of `sb_45_4`** (the invented "чл. 45, ал. 4 certificate", retired in documents.yaml: never listed, fields
+  kept). Its items still compute as before: one income of `gross_total`, `contributions_withheld` (not for rent),
+  `tax_withheld`; the code from `income_code` when it is a code of the table, else from the answers (F2 companies:
+  F1's code; R2 company or both: 401; both kinds: ERROR `income_kind_ambiguous`, left out). Slips confirmed before row 2
+  was an amount are read through `expense_percent`; their `payment_date`, `payout_iban`, `self_insured` are ignored.
 - **Rent share** (R5A) applies to the typed rent R3 only; certificates and R4A are taken as given. Expenses are 10% of
   the share-adjusted gross row.
 - **Employer-applied relief** (DX02). The certificate's relief rows are fields of the item, summed per relief over the

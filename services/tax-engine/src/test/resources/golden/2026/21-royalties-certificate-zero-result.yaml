@@ -1,6 +1,7 @@
 # Synthetic case, no real person. Engineering case pending accountant sign-off.
 # Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
-# Royalties from a company: 40% statutory expenses, the company withheld exactly the tax.
+# Royalties from a company: annual certificate (образец № 3), column "код от 302 до 305"; F1 royalties gives code 304 (40%),
+# the company withheld exactly the tax (row 3). Code 304 puts the payer in Appendix 3 Part I.
 #   expenses             10000.00 x 40%                           = 4000.00
 #   taxable              10000.00 - 4000.00                       = 6000.00
 #   tax due              6000.00 x 10%                            = 600.00
@@ -28,12 +29,19 @@ input:
   items:
     - {
         id: item-1,
-        docType: sb_45_4,
+        docType: sb_45_5,
         source: TYPED,
-        fields: { gross_total: '10000.00', tax_withheld: '600.00' },
+        fields:
+          {
+            payer_eik: '000000000',
+            tax_year: '2026',
+            income_302_305: '10000.00',
+            tax_302_305: '600.00',
+          },
       }
   details: {}
 expected:
+  /incomes/0/code: '304'
   /incomes/0/statutoryExpenses: '4000.00'
   /incomes/0/taxable: '6000.00'
   /tax/due: '600.00'

@@ -12,6 +12,7 @@ import bg.taxfiller.engine.rules.y2026.Cases.employee
 import bg.taxfiller.engine.rules.y2026.Cases.employer
 import bg.taxfiller.engine.rules.y2026.Cases.input
 import bg.taxfiller.engine.rules.y2026.Cases.issue
+import bg.taxfiller.engine.rules.y2026.Cases.slip
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
@@ -235,13 +236,21 @@ class IncomeStepsTest {
     }
 
     @Test
-    fun `farming uses a provisional percentage and says so in verify`() {
+    fun `farming without F1A is taken as a registered farmer with a warning`() {
         val c = compute(input(freelanceAnswers("farming"), listOf(certificate("c1", "10000.00", "0.00"))))
         c.incomes
             .single()
             .statutoryExpenses
             .toPlainString() shouldBe "6000.00"
-        c.verify shouldContain "expense.freelance.farming"
+        c.incomes.single().code shouldBe "301"
+        c.codes() shouldContain "income_code_assumed"
+        val other = compute(input(freelanceAnswers("farming", "F1A" to "other"), listOf(certificate("c1", "10000.00", "0.00"))))
+        other.incomes.single().code shouldBe "302"
+        other.incomes
+            .single()
+            .statutoryExpenses
+            .toPlainString() shouldBe "4000.00"
+        other.codes() shouldNotContain "income_code_assumed"
     }
 
     @Test

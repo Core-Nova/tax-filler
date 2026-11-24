@@ -402,6 +402,19 @@ components:
         taxable: { $ref: '#/components/schemas/Money' }
         taxWithheld: { $ref: '#/components/schemas/Money' }
         advancePaid: { $ref: '#/components/schemas/Money' }
+        code:
+          type: string
+          description: Income code of the Appendix 3 or 4 code table (304, 307, 3061, 401...); absent for employment and sales and when the documents and answers do not tell it
+          examples: ['307']
+        expenseRate:
+          type: string
+          description: Statutory expense rate in percent ("25"); for Appendix 3 it names the column of Part II (60, 40, 25)
+        payerEik:
+          type: string
+          description: EIK of the payer whose document gave the income (Appendix 3 Part I lists payers of codes 304 and 307)
+        payerName:
+          type: string
+          description: Name of that payer as on its document
     Relief:
       type: object
       required: [key, article, claimed, allowed, alreadyApplied, refs]
@@ -783,6 +796,10 @@ components:
         labelField:
           type: string
           description: The text field whose value names one document in a list; filing-service sends it back as `label`
+        satisfiedBy:
+          type: array
+          description: Document types that stand in for this one when counting what is missing (the payer's annual certificate sb_45_5 for its payment slips); absent when none
+          items: { type: string }
     DocumentFieldOption:
       type: object
       required: [value, label]

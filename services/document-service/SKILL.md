@@ -80,6 +80,15 @@ expected output in `golden/<doc_type>/<layout>/`. See
 - A check may carry `when: <checkbox field>`: it runs only when that box is ticked, otherwise it is `skipped`
   (the `sb_45_1` base check runs only on a main employer's certificate). Row values cut to whole units need a
   `tolerance: 1`.
+- Region `grid` (a table of row labels × column headers, as on образец № 3): `anchor` is the row label, `column` the
+  column header (a string or a list); the value is the words on the row label's line whose centre is within `max_gap`
+  of the header's centre, the first header above the row in reading order being used. An empty cell is simply missing.
+- Templates (doc types the scanner proposes): `sb_45_1` (label_value, stacked_table; образец № 1), `sb_45_5` (standard;
+  certificate under чл. 45, ал. 5, образец № 3: four code-group columns × rows 1 to 4, all `grid` fields) and
+  `smetka_izplateni_sumi` (standard, version 2; сметка за изплатени суми, образец № 3а: rows 1 to 9, row 2 an amount,
+  checks row 3 = 1 − 2, row 7 = 4 − 6, row 8 ≤ 10% of row 7, row 9 = 1 − 6 − 8). The three are told apart by their
+  titles and negative phrases (`чл. 45, ал. 1` / `ал. 4` / `ал. 5`, "СМЕТКА ЗА ИЗПЛАТЕНИ СУМИ", "СЛУЖЕБНА БЕЛЕЖКА").
+  The invented `sb_45_4` template is gone (DX06). Neither payer form prints an income code; the code fields are typed.
 
 Adding a layout:
 1. Collect ≥ 5 samples (synthetic or consented, anonymised).

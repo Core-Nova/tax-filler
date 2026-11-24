@@ -30,8 +30,9 @@ Rules live in the rule pack (`rulepacks/2026/documents.yaml`), never in code. In
 | docType | Required when | count |
 | --- | --- | --- |
 | `sb_45_1` employer certificate | S1 includes `employed` | E1 (`3+` → 3) |
-| `sb_45_4` certificate for other income | F2 includes `companies`, or R2 in (`company`, `both`) | 1 |
-| `smetka_izplateni_sumi` payment slips | F2 includes `companies` | 1, optional |
+| `smetka_izplateni_sumi` payment slips (образец № 3а) | F2 includes `companies` and F3 is not `yes`, or R2 in (`company`, `both`); listed (optional) also for F2 `companies` with F3 `yes`. An `sb_45_5` item counts for it (`satisfiedBy`) | any, repeatable |
+| `sb_45_5` annual certificate of the payer (чл. 45, ал. 5, образец № 3) | never (issued only on request); listed with F2 `companies` or R2 in (`company`, `both`) | any, repeatable, optional |
+| `sb_45_4` (retired) | never listed (`retired: true`): kept so items confirmed under it keep their fields and compute | — |
 | `nra_income_statement` | always | 1, optional |
 | `parent_declaration` | L1 = `no` | 1 |
 | `other` | always | optional, any number |
@@ -54,6 +55,25 @@ see `skills/tax-law/bg-source-documents`. The scalar amounts are the issuing emp
 filing-service; the scanner type is `personal_id`). Items confirmed before these fields may still carry `tax_withheld`
 and `reconciliation_done`; tax-engine reads them as `tax_total` and `main_employer`. The scanner reads the header, row 1.1
 (columns 5, 6, 9), row 6 and row 20; the relief rows and other employers' rows are typed.
+
+### Payers' documents: `sb_45_5` and `smetka_izplateni_sumi` (DX06 to DX09)
+
+Both follow the samples of order ЗМФ-996 (ДВ 94/2019; the 2024 and 2025 editions were not found as files, `[verify]`).
+`sb_45_5` (образец № 3, issued on request within 14 days): payer box (`payer_name`, `payer_eik`), person
+(`recipient_name`, `recipient_egn`: ЕГН/ЛНЧ), `tax_year`, then one column per code group with rows 1 gross before
+expenses, 2 contributions, 3 tax under чл. 43, 4 tax under чл. 44: `income_301`, `contributions_301`, `tax_301`;
+`income_302_305`, `contributions_302_305`, `tax_302_305`; `income_306_307`, `contributions_306_307`, `tax_306_307`;
+`income_401_403`, `tax_401_403`. The form prints no single code; `code_302_305`, `code_306_307`, `code_401_403` are
+`choice` fields the person fills where the column needs it (304 and 307 for Appendix 3 Part I, 3061 for a lawyer's 40%).
+`smetka_izplateni_sumi` (образец № 3а, one per payment, for business income and rent): payer and person as above,
+`contract_number`, `contract_date`, `quarter` (choice 1 to 4, typed: the scanner does not read the boxes), rows 1
+`gross_amount`, 2 `statutory_expenses` (an **amount**, 10, 25, 40 or 60% of row 1), 3 `taxable_income`, 4
+`taxable_part`, 5 `insurable_income`, 6 `contributions_withheld`, 7 `advance_base`, 8 `tax_withheld`, 9 `net_amount`, and
+`income_code` (choice, typed). Neither form is issued for business income to a self-insured person who declared it to
+the payer (the forms' notes; чл. 45, ал. 6 now `[verify]`), so with F3 = `yes` the slips are not required; rent slips are
+issued anyway. Older slip items may carry `expense_percent`, `payment_date`, `payout_iban`, `self_insured`: only
+`expense_percent` is still read (when row 2 is empty). `satisfiedBy` on a document rule names types that stand in for it
+when tax-engine counts missing documents (`/missing`).
 
 ### Repeatable documents and names (J08)
 

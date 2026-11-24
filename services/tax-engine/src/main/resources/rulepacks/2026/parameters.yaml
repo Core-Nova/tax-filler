@@ -18,12 +18,50 @@ currency: EUR
 parameters:
   - { key: rate.annual, value: '10', unit: percent, article: 'ЗДДФЛ чл. 48, ал. 1', provisional: false }
 
-  # Statutory expenses by category (skills/tax-law/bg-income-types-and-rates)
-  - { key: expense.freelance.general, value: '25', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2–3', provisional: false }
-  - { key: expense.freelance.royalties, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
-  # skill: 60% unprocessed, 40% processed [verify]; the questionnaire does not tell them apart
-  - { key: expense.freelance.farming, value: '60', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 1', provisional: true }
-  - { key: expense.rent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
+  # Statutory expenses by income code (skills/tax-law/bg-income-types-and-rates). Codes and rates are the code table of
+  # Appendix 3 (образец 2031, 2025 edition: "за доходи с код 301 и 3011 - 60 на сто; за доходи с код от 302 до 305 и 3061 -
+  # 40 на сто; за доходи с код 306 и 307 - 25 на сто") and of Appendix 4 (codes 401 to 403, чл. 31: 10%). The subsidy code
+  # of 302 is not in the copy we read and is not listed [verify]. 3061 is a lawyer's income: 40%, in the 302-305 column of
+  # Appendix 3 Part II although the certificate (образец № 3) puts it in its "306 и 307" column.
+  - { key: income.codes.business, list: ['301', '3011', '302', '303', '304', '305', '3061', '306', '307'], unit: list, article: 'ЗДДФЛ чл. 29; Приложение 3', provisional: false }
+  - { key: income.codes.rent, list: ['401', '402', '403'], unit: list, article: 'ЗДДФЛ чл. 31; Приложение 4', provisional: false }
+  - { key: expense.code.301, value: '60', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 1', provisional: false }
+  - { key: expense.code.3011, value: '60', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 1', provisional: false }
+  - { key: expense.code.302, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.303, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.304, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.305, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.3061, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.306, value: '25', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 3', provisional: false }
+  - { key: expense.code.307, value: '25', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 3', provisional: false }
+  - { key: expense.code.401, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
+  - { key: expense.code.402, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
+  - { key: expense.code.403, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
+  # The four columns of the certificate under чл. 45, ал. 5 (образец № 3, order ЗМФ-996, ДВ 94/2019; current edition
+  # [verify]): the codes each column holds. When neither the item nor the answers name the code, a column whose codes
+  # share one rate and hold no Part I code takes its first code; any other column keeps the rate of its first code and no
+  # code (warning income_code_unknown)
+  - { key: income.column.c301, list: ['301', '3011'], unit: list, article: 'Образец № 3 по чл. 45, ал. 5 ЗДДФЛ', provisional: false }
+  - { key: income.column.c302_305, list: ['302', '303', '304', '305'], unit: list, article: 'Образец № 3 по чл. 45, ал. 5 ЗДДФЛ', provisional: false }
+  - { key: income.column.c306_307, list: ['307', '306', '3061'], unit: list, article: 'Образец № 3 по чл. 45, ал. 5 ЗДДФЛ', provisional: false }
+  - { key: income.column.c401_403, list: ['401', '402', '403'], unit: list, article: 'Образец № 3 по чл. 45, ал. 5 ЗДДФЛ', provisional: false }
+  # Appendix 3 Part I lists the payers of these codes (an enterprise or self-insured payer one by one, others as a total)
+  - { key: appendix3.part1.codes, list: ['304', '307'], unit: list, article: 'Приложение 3, Част I', provisional: false }
+  # The code the answer F1 (the main kind of work) gives, and F1A for farming; used where a document does not name the
+  # code: typed income (F5), a column with several codes, a payment slip's expense rate shared by several codes
+  - { key: income.code.civil, unit: reference, text: '307', article: 'Приложение 3, код 307', provisional: false }
+  - { key: income.code.profession, unit: reference, text: '306', article: 'Приложение 3, код 306', provisional: false }
+  - { key: income.code.lawyer, unit: reference, text: '3061', article: 'Приложение 3, код 3061', provisional: false }
+  - { key: income.code.royalties, unit: reference, text: '304', article: 'Приложение 3, код 304', provisional: false }
+  - { key: income.code.farming.registered, unit: reference, text: '301', article: 'Приложение 3, код 301', provisional: false }
+  - { key: income.code.farming.other, unit: reference, text: '302', article: 'Приложение 3, код 302', provisional: false }
+  - { key: income.code.farming.forest, unit: reference, text: '303', article: 'Приложение 3, код 303', provisional: false }
+  # rent a private person pays (answers R3/R4): the questionnaire asks about a property, so immovable property
+  - { key: income.code.rent, unit: reference, text: '401', article: 'Приложение 4, код 401', provisional: false }
+  # A payment slip (СИС, образец № 3а) names no code: row 2 is 10, 25, 40 or 60% of row 1 and tells the group. Within one
+  # unit of rounding; the rates are the expense.code values above.
+  - { key: slip.expense_rates, list: ['10', '25', '40', '60'], unit: list, article: 'Образец № 3а по чл. 45, ал. 4 ЗДДФЛ, ред 2', provisional: false }
+  - { key: slip.rate_tolerance, value: '1', unit: EUR, article: 'Образец № 3а по чл. 45, ал. 4 ЗДДФЛ, ред 2', provisional: false }
 
   # Employment income of a seafarer (income code 103): the annual base is 10% of column 5 less the contributions
   # (certificate образец № 1 row 5; Appendix 1 Part II row 6, column 5). Article number [verify]

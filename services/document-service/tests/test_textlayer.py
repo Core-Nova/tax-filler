@@ -18,7 +18,7 @@ def test_extracts_words_with_normalised_boxes():
 
 
 def test_real_documents_have_a_usable_layer():
-    for doc in (make_document("sb_45_4", "standard", 1, 0), make_unknown("prose", 1, 0)):
+    for doc in (make_document("sb_45_5", "standard", 1, 0), make_unknown("prose", 1, 0)):
         assert textlayer.has_usable_text_layer(textlayer.extract_pages(doc.pdf))
 
 

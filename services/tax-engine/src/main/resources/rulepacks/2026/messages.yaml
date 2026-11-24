@@ -22,6 +22,21 @@ issues:
   income_kind_ambiguous:
     bg: 'Не става ясно дали документът е за свободна практика или за наем. Документът не е изчислен.'
     en: 'It is not clear whether this document is for freelance work or rent. It was not computed.'
+  income_code_unknown:
+    bg: 'Документът не казва точния код на дохода (например 304 или 307), а за приложение 3 той е нужен. Процентът разходи е според колоната или сметката; посочи кода в документа.'
+    en: 'The document does not give the exact income code (for example 304 or 307), which Appendix 3 needs. The expense share follows the column or the slip; give the code in the document.'
+  income_code_assumed:
+    bg: 'Не е посочено какво е земеделието: прието е, че си регистриран земеделски стопанин (код 301, 60% разходи).'
+    en: 'The kind of farming is not given: you are taken to be a registered farmer (code 301, 60% expenses).'
+  slip_expense_rate_unknown:
+    bg: 'Разходите на ред 2 от сметката не са 10%, 25%, 40% или 60% от ред 1, а кодът на дохода не е посочен. Сметката не е изчислена.'
+    en: 'The expenses on row 2 of the slip are not 10, 25, 40 or 60% of row 1, and no income code is given. The slip was not computed.'
+  slip_code_rate_mismatch:
+    bg: 'Процентът разходи в сметката не отговаря на посочения код на дохода. В декларацията разходите са по кода.'
+    en: 'The expense share on the slip does not match the income code given. The return uses the share of the code.'
+  certificate_columns_empty:
+    bg: 'В служебната бележка няма сума в нито една колона (ред 1). Бележката не е изчислена.'
+    en: 'The certificate has no amount in any column (row 1). It was not computed.'
   item_field_missing:
     bg: 'В документа липсва задължителна стойност. Документът не е изчислен.'
     en: 'A required value is missing in the document. It was not computed.'

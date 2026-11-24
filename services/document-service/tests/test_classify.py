@@ -20,12 +20,36 @@ def test_each_layout_is_identified_with_its_own_layout(doc_type, layout):
         assert c.score >= 0.95 and c.margin >= 0.15
 
 
+def _template(doc_type, layout="standard"):
+    return next(t for t in TEMPLATES if t.doc_type == doc_type and t.layout == layout)
+
+
 def test_sibling_forms_are_told_apart_by_the_article_paragraph():
     one = score_template(
-        next(t for t in TEMPLATES if t.layout == "label_value"),
-        pages_of(make_document("sb_45_4", "standard", 1, 0)),
+        _template("sb_45_1", "label_value"),
+        pages_of(make_document("sb_45_5", "standard", 1, 0)),
     )
-    assert one.negative == 1.0 and one.score < 0.3
+    # the shared payer box and wording reach the anchors; the title and the ал. 5 negative
+    # keep it far below the threshold
+    assert one.negative > 0 and one.score < 0.5
+
+
+@pytest.mark.parametrize("i", range(3))
+def test_the_payment_slip_and_the_two_certificates_are_told_apart(i):
+    """СИС (чл. 45, ал. 4), the ал. 5 certificate and the ал. 1 employer certificate share the payer
+    box and words."""
+    docs = {
+        "smetka_izplateni_sumi": make_document("smetka_izplateni_sumi", "standard", 11, i),
+        "sb_45_5": make_document("sb_45_5", "standard", 11, i),
+        "sb_45_1": make_document("sb_45_1", "label_value", 11, i),
+    }
+    for want, doc in docs.items():
+        c = classify(TEMPLATES, pages_of(doc))
+        assert c.doc_type == want and c.margin >= 0.5, (want, c.scores[:3])
+    slip_on_cert = score_template(_template("sb_45_5"), pages_of(docs["smetka_izplateni_sumi"]))
+    cert_on_slip = score_template(_template("smetka_izplateni_sumi"), pages_of(docs["sb_45_5"]))
+    assert slip_on_cert.negative > 0 and slip_on_cert.score < 0.5
+    assert cert_on_slip.negative > 0 and cert_on_slip.score < 0.5
 
 
 @pytest.mark.parametrize("kind", ["prose", "rental"])

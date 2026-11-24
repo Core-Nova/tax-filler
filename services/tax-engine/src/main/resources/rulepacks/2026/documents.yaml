@@ -12,6 +12,9 @@
 #   repeatable  true = the person may add more than `count` (a fourth employer, one more donation);
 #             the app offers "add another"
 #   labelField  a text field of the type whose value names one document in a list ("Employer 1: Acme")
+#   satisfiedBy  other document types that stand in for this one when counting what is missing (the payer's
+#             annual certificate stands in for its payment slips)
+#   retired   true = a type no longer offered: never listed, kept so items confirmed under it keep their fields
 documents:
   - docType: sb_45_1
     title: { bg: 'Служебна бележка от работодател', en: 'Employer certificate' }
@@ -26,30 +29,60 @@ documents:
     repeatable: true
     labelField: employer_name
 
-  - docType: sb_45_4
-    title: { bg: 'Документ за доход, различен от трудов', en: 'Certificate for other income' }
+  # The сметка за изплатени суми (образец № 3а, чл. 45, ал. 4) is issued at every payment by a company or a self-insured
+  # payer, for business income and for rent; it is not issued for business income to a self-insured person who declared
+  # it to the payer (the form's own note; чл. 43, ал. 5 in the 2019 text [verify]), so with F3 = yes it is not required.
+  # Rent slips are issued to a self-insured person too.
+  - docType: smetka_izplateni_sumi
+    title: { bg: 'Сметка за изплатени суми', en: 'Payment slips (smetka za izplateni sumi)' }
     help:
       {
-        bg: 'Документ по чл. 45, ал. 4 ЗДДФЛ от фирмата, която ти е плащала или е наемател.',
-        en: 'Certificate under art. 45(4) of the Personal Income Tax Act from the company that paid you or rented from you.',
+        bg: 'Фирмата издава сметка за изплатени суми при всяко плащане по граждански договор, хонорар или наем. Качи всички за 2026 г. Ако имаш годишна служебна бележка от същата фирма, сметките от нея не са нужни. Ако се осигуряваш сам и си го декларирал пред платеца, той не издава сметка за дейността ти.',
+        en: 'A company issues a payment slip at every payment under a civil contract, for a fee or for rent. Upload all of them for 2026. If you have the annual certificate from the same company, its slips are not needed. If you pay your own social security and told the payer so, it issues no slip for your work.',
       }
-    required:
+    when:
       any:
         - { includes: [F2, companies] }
         - { in: [R2, [company, both]] }
-    count: 1
+    required:
+      any:
+        - all: [{ includes: [F2, companies] }, { not: { eq: [F3, 'yes'] } }]
+        - { in: [R2, [company, both]] }
+    satisfiedBy: [sb_45_5]
     scanned: true
+    repeatable: true
+    labelField: payer_name
 
-  - docType: smetka_izplateni_sumi
-    title: { bg: 'Сметка за изплатени суми', en: 'Payment slips' }
+  # Служебна бележка по чл. 45, ал. 5 (образец № 3): issued only on request, within 14 days, for the year's income from
+  # one payer; never for business income to a self-insured person who declared it to the payer. Optional: the slips of
+  # the same payer give the same income.
+  - docType: sb_45_5
+    title: { bg: 'Годишна служебна бележка от платеца (чл. 45, ал. 5)', en: 'Annual certificate from the payer (art. 45(5))' }
     help:
       {
-        bg: 'Сметките за изплатени суми от фирмите, на които си издавал/а граждански договори. По желание.',
-        en: 'Payment slips from companies you worked for under civil contracts. Optional.',
+        bg: 'Служебна бележка по чл. 45, ал. 5 ЗДДФЛ за доходите от друга стопанска дейност и наем през 2026 г. Платецът я издава, само ако я поискаш. По желание: заменя сметките за изплатени суми от същия платец.',
+        en: 'Certificate under art. 45(5) of the Personal Income Tax Act for 2026 income from other business activity and rent. The payer issues it only if you ask. Optional: it replaces the payment slips of the same payer.',
       }
-    when: { includes: [F2, companies] }
-    count: 1
+    when:
+      any:
+        - { includes: [F2, companies] }
+        - { in: [R2, [company, both]] }
     scanned: true
+    repeatable: true
+    labelField: payer_name
+
+  # The earlier invented "certificate under чл. 45, ал. 4" (finding 4). Retired: never listed or scanned; kept so items
+  # confirmed under it still show their fields and compute (IncomeBuilder2026 reads them as before, the code taken from
+  # income_code or from the answers).
+  - docType: sb_45_4
+    title: { bg: 'Документ за доход, различен от трудов (стар запис)', en: 'Certificate for other income (old entry)' }
+    help:
+      {
+        bg: 'Стар вид запис, който вече не се добавя. Ако имаш годишна служебна бележка, добави я като „Годишна служебна бележка от платеца“.',
+        en: 'An old kind of entry that can no longer be added. If you have the annual certificate, add it as "Annual certificate from the payer".',
+      }
+    retired: true
+    scanned: false
 
   - docType: nra_income_statement
     title: { bg: 'Справка от НАП за доходите', en: 'Income statement from NRA' }
@@ -276,6 +309,109 @@ fields:
         label: { bg: 'Друг работодател 2: осигурителни вноски (колони 6–8)', en: 'Other employer 2: contributions (columns 6–8)' },
       }
 
+  # Служебна бележка по чл. 45, ал. 5 ЗДДФЛ (образец № 3, order ЗМФ-996, ДВ 94/2019; current edition [verify]). One column
+  # per code group (301 | 302 to 305 | 306 and 307 | 401 to 403), rows 1 gross before expenses (note 3 of the form), 2
+  # contributions withheld, 3 advance tax under чл. 43 (business), 4 advance tax under чл. 44 (rent). Row 2 and 3 are
+  # empty in the rent column, row 4 in the others. The form prints no single code: code_* are typed by the person
+  # where the column holds codes with different rates or Appendix 3 Part I needs it (304, 307, 3061).
+  sb_45_5:
+    - {
+        key: payer_name,
+        type: text,
+        required: true,
+        label: { bg: 'Наименование/име на предприятието или на самоосигуряващото се лице', en: 'Payer (company or self-insured person)' },
+      }
+    - { key: payer_eik, type: eik, required: true, label: { bg: 'ЕИК/Служебен № от регистъра на НАП', en: 'Payer company ID (EIK)' } }
+    - { key: recipient_name, type: text, label: { bg: 'Собствено име, презиме и фамилно име', en: 'Recipient name' } }
+    - { key: recipient_egn, type: egn, label: { bg: 'ЕГН/ЛНЧ/Сл. № от регистъра на НАП', en: 'Recipient personal ID (EGN or LNCh)' } }
+    - { key: tax_year, type: year, required: true, label: { bg: 'Година', en: 'Year' } }
+    - { key: income_301, type: money, label: { bg: 'Доходи с код 301: размер на изплатения доход (ред 1)', en: 'Code 301: gross income paid (row 1)' } }
+    - {
+        key: contributions_301,
+        type: money,
+        label: { bg: 'Доходи с код 301: удържани задължителни осигурителни вноски (ред 2)', en: 'Code 301: contributions withheld (row 2)' },
+      }
+    - {
+        key: tax_301,
+        type: money,
+        label: { bg: 'Доходи с код 301: авансово удържан данък по чл. 43 (ред 3)', en: 'Code 301: advance tax withheld under art. 43 (row 3)' },
+      }
+    - {
+        key: income_302_305,
+        type: money,
+        label: { bg: 'Доходи с код от 302 до 305: размер на изплатения доход (ред 1)', en: 'Codes 302 to 305: gross income paid (row 1)' },
+      }
+    - {
+        key: contributions_302_305,
+        type: money,
+        label: { bg: 'Доходи с код от 302 до 305: удържани задължителни осигурителни вноски (ред 2)', en: 'Codes 302 to 305: contributions withheld (row 2)' },
+      }
+    - {
+        key: tax_302_305,
+        type: money,
+        label: { bg: 'Доходи с код от 302 до 305: авансово удържан данък по чл. 43 (ред 3)', en: 'Codes 302 to 305: advance tax under art. 43 (row 3)' },
+      }
+    - {
+        key: code_302_305,
+        type: choice,
+        label: { bg: 'Код на дохода в колона „от 302 до 305“ (не е в бележката)', en: 'Income code in the column 302 to 305 (not on the certificate)' },
+        options:
+          [
+            { value: '302', label: { bg: '302 – земеделие извън код 301', en: '302 – farming other than code 301' } },
+            { value: '303', label: { bg: '303 – горско, ловно или рибно стопанство', en: '303 – forestry, hunting or fishing' } },
+            { value: '304', label: { bg: '304 – авторски и лицензионни възнаграждения', en: '304 – author and licence fees' } },
+            { value: '305', label: { bg: '305 – занаят без патентен данък', en: '305 – craft not under the patent tax' } },
+          ],
+      }
+    - {
+        key: income_306_307,
+        type: money,
+        label: { bg: 'Доходи с код 306 и 307: размер на изплатения доход (ред 1)', en: 'Codes 306 and 307: gross income paid (row 1)' },
+      }
+    - {
+        key: contributions_306_307,
+        type: money,
+        label: { bg: 'Доходи с код 306 и 307: удържани задължителни осигурителни вноски (ред 2)', en: 'Codes 306 and 307: contributions withheld (row 2)' },
+      }
+    - {
+        key: tax_306_307,
+        type: money,
+        label: { bg: 'Доходи с код 306 и 307: авансово удържан данък по чл. 43 (ред 3)', en: 'Codes 306 and 307: advance tax under art. 43 (row 3)' },
+      }
+    - {
+        key: code_306_307,
+        type: choice,
+        label: { bg: 'Код на дохода в колона „306 и 307“ (не е в бележката)', en: 'Income code in the column 306 and 307 (not on the certificate)' },
+        options:
+          [
+            { value: '307', label: { bg: '307 – граждански договор', en: '307 – civil contract' } },
+            { value: '306', label: { bg: '306 – свободна професия', en: '306 – liberal profession' } },
+            { value: '3061', label: { bg: '3061 – адвокат', en: '3061 – lawyer' } },
+          ],
+      }
+    - {
+        key: income_401_403,
+        type: money,
+        label: { bg: 'Доходи с код от 401 до 403: размер на изплатения доход (ред 1)', en: 'Codes 401 to 403 (rent): gross income paid (row 1)' },
+      }
+    - {
+        key: tax_401_403,
+        type: money,
+        label: { bg: 'Доходи с код от 401 до 403: авансово удържан данък по чл. 44 (ред 4)', en: 'Codes 401 to 403: advance tax withheld under art. 44 (row 4)' },
+      }
+    - {
+        key: code_401_403,
+        type: choice,
+        label: { bg: 'Код на дохода в колона „от 401 до 403“ (не е в бележката)', en: 'Income code in the column 401 to 403 (not on the certificate)' },
+        options:
+          [
+            { value: '401', label: { bg: '401 – наем на недвижим имот', en: '401 – rent of immovable property' } },
+            { value: '402', label: { bg: '402 – наем на движимо имущество', en: '402 – rent of movable property' } },
+            { value: '403', label: { bg: '403 – франчайз, факторинг и други права', en: '403 – franchise, factoring and other rights' } },
+          ],
+      }
+
+  # Retired (see the document list): the fields of items confirmed before sb_45_5 existed.
   sb_45_4:
     - { key: payer_name, type: text, label: { bg: 'Платец', en: 'Payer' } }
     - { key: payer_eik, type: eik, label: { bg: 'ЕИК на платеца', en: 'Payer company ID (EIK)' } }
@@ -330,40 +466,77 @@ fields:
         label: { bg: 'Удържан данък', en: 'Tax withheld' },
       }
 
+  # Сметка за изплатени суми по чл. 45, ал. 4 ЗДДФЛ (образец № 3а, order ЗМФ-996, ДВ 94/2019; current edition [verify]).
+  # One per payment. Row 2 is an AMOUNT (10, 25, 40 or 60% of row 1): its rate tells the code group; the form names no
+  # code, so income_code is typed by the person where the rate is shared by several codes (25%: 306 or 307; 40%: 302 to
+  # 305 or 3061). Items confirmed before this edition may carry expense_percent (read when row 2 is empty); their
+  # payment_date, payout_iban and self_insured are not on the form and are not read.
   smetka_izplateni_sumi:
-    - { key: payer_name, type: text, label: { bg: 'Платец', en: 'Payer' } }
-    - { key: payer_eik, type: eik, label: { bg: 'ЕИК на платеца', en: 'Payer company ID (EIK)' } }
-    - { key: recipient_name, type: text, label: { bg: 'Получател', en: 'Recipient' } }
     - {
-        key: recipient_egn,
-        type: egn,
-        label: { bg: 'ЕГН на получателя', en: 'Recipient personal ID (EGN)' },
+        key: payer_name,
+        type: text,
+        label: { bg: 'Наименование/име на предприятието или на самоосигуряващото се лице', en: 'Payer (company or self-insured person)' },
       }
-    - { key: payment_date, type: date, label: { bg: 'Дата на плащане', en: 'Payment date' } }
+    - { key: payer_eik, type: eik, label: { bg: 'ЕИК/Служебен № от регистъра на НАП', en: 'Payer company ID (EIK)' } }
+    - { key: recipient_name, type: text, label: { bg: 'Собствено име, презиме и фамилно име', en: 'Recipient name' } }
+    - { key: recipient_egn, type: egn, label: { bg: 'ЕГН/ЛН/ЛНЧ/Сл. № от регистъра на НАП', en: 'Recipient personal ID (EGN, LN or LNCh)' } }
+    - { key: contract_number, type: text, label: { bg: 'Съгласно договор №', en: 'Contract number' } }
+    - { key: contract_date, type: date, label: { bg: 'Дата на договора', en: 'Contract date' } }
     - {
-        key: gross_amount,
+        key: quarter,
+        type: choice,
+        label: { bg: 'Тримесечие, през което е изплатена сумата', en: 'Quarter in which the amount was paid' },
+        options:
+          [
+            { value: '1', label: { bg: 'І-во тримесечие', en: 'Quarter 1' } },
+            { value: '2', label: { bg: 'ІІ-ро тримесечие', en: 'Quarter 2' } },
+            { value: '3', label: { bg: 'ІІІ-то тримесечие', en: 'Quarter 3' } },
+            { value: '4', label: { bg: 'ІV-то тримесечие', en: 'Quarter 4' } },
+          ],
+      }
+    - { key: gross_amount, type: money, required: true, label: { bg: 'Сума по тази сметка (ред 1)', en: 'Amount of this slip (row 1)' } }
+    - {
+        key: statutory_expenses,
         type: money,
-        required: true,
-        label: { bg: 'Брутна сума', en: 'Gross amount' },
+        label:
+          {
+            bg: 'Нормативно признати разходи за дейността (ред 2: 10%, 25%, 40% или 60% от ред 1)',
+            en: 'Statutory expenses (row 2: 10, 25, 40 or 60% of row 1)',
+          },
       }
-    - {
-        key: expense_percent,
-        type: money,
-        label: { bg: 'Нормативни разходи, %', en: 'Statutory expenses, %' },
-      }
-    - { key: taxable_income, type: money, label: { bg: 'Облагаем доход', en: 'Taxable income' } }
+    - { key: taxable_income, type: money, label: { bg: 'Облагаем доход по тази сметка (ред 3)', en: 'Taxable income of this slip (row 3)' } }
+    - { key: taxable_part, type: money, label: { bg: 'Облагаема част от сумата на ред 3 (ред 4)', en: 'Taxable part of row 3 (row 4)' } }
+    - { key: insurable_income, type: money, label: { bg: 'Осигурителен доход от сумата по тази сметка (ред 5)', en: 'Insurable income of this slip (row 5)' } }
     - {
         key: contributions_withheld,
         type: money,
-        label: { bg: 'Удържани осигурителни вноски', en: 'Social security withheld' },
+        label:
+          {
+            bg: 'Задължителни осигурителни вноски за сметка на осигуреното лице (ред 6)',
+            en: 'Compulsory contributions paid by the person (row 6)',
+          },
       }
-    - { key: tax_withheld, type: money, label: { bg: 'Удържан данък', en: 'Tax withheld' } }
-    - { key: net_amount, type: money, label: { bg: 'Нетна сума', en: 'Net amount' } }
-    - { key: payout_iban, type: iban, label: { bg: 'IBAN за изплащане', en: 'Payout IBAN' } }
+    - { key: advance_base, type: money, label: { bg: 'Сума, подлежаща на авансово облагане (ред 7)', en: 'Amount subject to advance tax (row 7)' } }
+    - { key: tax_withheld, type: money, label: { bg: 'Удържан авансов данък (ред 8)', en: 'Advance tax withheld (row 8)' } }
+    - { key: net_amount, type: money, label: { bg: 'Сума за получаване (ред 9)', en: 'Amount received (row 9)' } }
     - {
-        key: self_insured,
-        type: checkbox,
-        label: { bg: 'Самоосигуряващо се лице', en: 'Self-insured person' },
+        key: income_code,
+        type: choice,
+        label: { bg: 'Код на дохода (не е в сметката; по процента на ред 2)', en: 'Income code (not on the slip; follows the rate of row 2)' },
+        options:
+          [
+            { value: '301', label: { bg: '301 – регистриран земеделски стопанин (60%)', en: '301 – registered farmer (60%)' } },
+            { value: '302', label: { bg: '302 – друго земеделие (40%)', en: '302 – other farming (40%)' } },
+            { value: '303', label: { bg: '303 – горско, ловно или рибно стопанство (40%)', en: '303 – forestry, hunting or fishing (40%)' } },
+            { value: '304', label: { bg: '304 – авторски и лицензионни възнаграждения (40%)', en: '304 – author and licence fees (40%)' } },
+            { value: '305', label: { bg: '305 – занаят (40%)', en: '305 – craft (40%)' } },
+            { value: '3061', label: { bg: '3061 – адвокат (40%)', en: '3061 – lawyer (40%)' } },
+            { value: '306', label: { bg: '306 – свободна професия (25%)', en: '306 – liberal profession (25%)' } },
+            { value: '307', label: { bg: '307 – граждански договор (25%)', en: '307 – civil contract (25%)' } },
+            { value: '401', label: { bg: '401 – наем на недвижим имот (10%)', en: '401 – rent of immovable property (10%)' } },
+            { value: '402', label: { bg: '402 – наем на движимо имущество (10%)', en: '402 – rent of movable property (10%)' } },
+            { value: '403', label: { bg: '403 – франчайз, факторинг и други права (10%)', en: '403 – franchise, factoring and other rights (10%)' } },
+          ],
       }
 
   # No scanner template yet: the user types these.

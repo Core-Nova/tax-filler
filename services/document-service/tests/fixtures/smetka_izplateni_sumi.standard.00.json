@@ -1,19 +1,21 @@
 {
   "doc_type": "smetka_izplateni_sumi",
   "fields": {
-    "contributions_withheld": "96.49",
-    "expense_percent": "0.00",
-    "gross_amount": "700.19",
-    "net_amount": "543.33",
-    "payer_eik": "896146254",
-    "payer_name": "Тестов Консулт ООД",
-    "payment_date": "2025-05-22",
-    "payout_iban": "BG18TEST40951071224403",
-    "recipient_egn": "6510017442",
+    "advance_base": "3731.56",
+    "contract_date": "2024-04-15",
+    "contract_number": "194/2024",
+    "contributions_withheld": "596.39",
+    "gross_amount": "7213.25",
+    "insurable_income": "4327.95",
+    "net_amount": "6243.70",
+    "payer_eik": "711030037",
+    "payer_name": "Фиктивна Компания ЕООД",
+    "recipient_egn": "9203200182",
     "recipient_name": "Стефан Тестов Условен",
-    "self_insured": false,
-    "tax_withheld": "60.37",
-    "taxable_income": "700.19"
+    "statutory_expenses": "2885.30",
+    "tax_withheld": "373.16",
+    "taxable_income": "4327.95",
+    "taxable_part": "4327.95"
   },
   "layout": "standard"
 }

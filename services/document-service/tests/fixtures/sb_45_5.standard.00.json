@@ -1,0 +1,19 @@
+{
+  "doc_type": "sb_45_5",
+  "fields": {
+    "contributions_301": "0.00",
+    "contributions_302_305": "0.00",
+    "income_301": "5431.85",
+    "income_302_305": "6442.81",
+    "income_401_403": "17764.89",
+    "payer_eik": "869121503",
+    "payer_name": "Примерен Софтуер ЕООД",
+    "recipient_egn": "6606120562",
+    "recipient_name": "Георги Пробен Фиктивен",
+    "tax_301": "217.27",
+    "tax_302_305": "386.57",
+    "tax_401_403": "1598.84",
+    "tax_year": "2025"
+  },
+  "layout": "standard"
+}

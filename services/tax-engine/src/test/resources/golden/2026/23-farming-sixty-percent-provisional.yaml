@@ -1,7 +1,8 @@
 # Synthetic case, no real person. Engineering case pending accountant sign-off.
 # Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
-# Registered farmer, 60% statutory expenses. The skill says 60% unprocessed / 40% processed [verify] and the
-# questionnaire does not tell them apart: the parameter is provisional (expense.freelance.farming is listed in verify).
+# Registered farmer (F1A registered: code 301), 60% statutory expenses: the rate of code 301 in the code table of
+# Appendix 3 (2025 edition). Before F1A existed the questionnaire could not tell 301 from 302/303 and the rate was
+# provisional; the case name is kept.
 #   expenses             10000.00 x 60%                           = 6000.00
 #   taxable              10000.00 - 6000.00                       = 4000.00
 #   tax due              4000.00 x 10%                            = 400.00
@@ -23,6 +24,7 @@ input:
     L9: 'no'
     L10: 'no'
     F1: farming
+    F1A: registered
     F2: [individuals]
     F3: 'no'
     F4: none
@@ -30,6 +32,8 @@ input:
   items: []
   details: {}
 expected:
+  /incomes/0/code: '301'
+  /incomes/0/expenseRate: '60'
   /incomes/0/statutoryExpenses: '6000.00'
   /incomes/0/taxable: '4000.00'
   /tax/due: '400.00'

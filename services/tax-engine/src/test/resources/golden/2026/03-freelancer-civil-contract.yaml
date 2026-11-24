@@ -1,4 +1,9 @@
-# Synthetic case, no real person. Certificate from one company: 25% statutory expenses, contributions withheld, tax withheld; refund.
+# Synthetic case, no real person. Annual certificate under чл. 45, ал. 5 (образец № 3) from one company, column "код 306 и
+# 307": F1 civil gives code 307 (25%); row 2 contributions, row 3 tax withheld; refund.
+#   expenses             20000.00 x 25%                           = 5000.00
+#   taxable              20000.00 - 5000.00 - 1000.00             = 14000.00
+#   tax due              14000.00 x 10%                           = 1400.00
+#   result               1400.00 - 1500.00                        = -100.00 (refund)
 # Expected values worked out by hand from the 2026 parameters (rate 10%, rounding half up at the row).
 name: Freelancer with a civil contract
 status: engineering
@@ -23,13 +28,22 @@ input:
   items:
     - {
         id: item-1,
-        docType: sb_45_4,
+        docType: sb_45_5,
         source: TYPED,
         fields:
-          { gross_total: '20000.00', contributions_withheld: '1000.00', tax_withheld: '1500.00' },
+          {
+            payer_eik: '000000000',
+            tax_year: '2026',
+            income_306_307: '20000.00',
+            contributions_306_307: '1000.00',
+            tax_306_307: '1500.00',
+          },
       }
   details: {}
 expected:
+  /incomes/0/code: '307'
+  /incomes/0/expenseRate: '25'
+  /incomes/0/payerEik: '000000000'
   /incomes/0/statutoryExpenses: '5000.00'
   /incomes/0/taxable: '14000.00'
   /totalBase: '14000.00'
