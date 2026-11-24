@@ -88,6 +88,10 @@ export interface Interview {
     done: boolean;
     previous: string | null;
     question: { key: string } | null;
+    /** Set when the interview ends in a rule-pack outcome (J20). */
+    outcome?: { key: string; reason: string } | null;
+    /** The question that decided the outcome. */
+    outcomeQuestion?: string | null;
     progress: { answered: number; total: number };
   };
   currentValue: unknown;
