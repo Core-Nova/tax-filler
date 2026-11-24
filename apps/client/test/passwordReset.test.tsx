@@ -107,8 +107,12 @@ describe('reset password', () => {
     type('repeat', 'a long new phrase');
     fireEvent.click(screen.getByTestId('submit-reset'));
     await waitFor(() => expect(screen.getByTestId('reset-failed')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('new-link'));
-    expect(router.replace).toHaveBeenCalledWith('/forgot-password');
+    // the link-failed screen can still re-render after it first appears (the submit's state settles),
+    // so press the link that is on screen now and wait for the navigation instead of expecting it at once
+    await waitFor(() => {
+      fireEvent.click(screen.getByTestId('new-link'));
+      expect(router.replace).toHaveBeenCalledWith('/forgot-password');
+    });
   });
 
   it('shows the link-failed screen at once when the address has no token', () => {

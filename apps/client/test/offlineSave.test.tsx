@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { setAnswerQueue } from '../src/features/questionnaire/api/answerQueueInstance';
 import { QuestionPerScreenProbe } from './offlineProbe';
 import { AnswerQueue } from '../src/features/questionnaire/model/answerQueue';
+import { RETRY_EVERY_MS } from '../src/features/questionnaire/model/saveStatus';
 import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
 import { forgetCase } from '../src/features/questionnaire/model/stepMemory';
 import type { InterviewResponse } from '../src/interview/types';
@@ -72,6 +73,22 @@ async function answer(value = '5000') {
   fireEvent.click(screen.getByTestId(`give-${value}`));
 }
 
+/**
+ * The hook starts listening in a passive effect, which React may run a moment after the "Not
+ * saved" text is on screen. A test that fires the trigger before that would be lost, so it waits
+ * for the listener to exist first.
+ */
+async function connectivityListenerAdded(added: MockInstance<typeof window.addEventListener>) {
+  await waitFor(() => expect(added).toHaveBeenCalledWith('online', expect.any(Function)));
+}
+
+async function retryTimerStarted(started: MockInstance<typeof setInterval>) {
+  // vi.waitFor, not waitFor: setInterval is faked in this test and starting a timer changes no DOM
+  await vi.waitFor(() =>
+    expect(started).toHaveBeenCalledWith(expect.any(Function), RETRY_EVERY_MS),
+  );
+}
+
 const store = createMemoryStore();
 
 describe('saving an answer while offline', () => {
@@ -82,6 +99,7 @@ describe('saving an answer while offline', () => {
     setAnswerQueue(new AnswerQueue(store));
   });
   afterEach(async () => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
     await new AnswerQueue(store).clear();
@@ -127,9 +145,11 @@ describe('saving an answer while offline', () => {
   it('sends the queued answer when the connection returns, then moves to the next question', async () => {
     const server = fakeServer(['network', 'ok']);
     vi.stubGlobal('fetch', server.fetchFn);
+    const added = vi.spyOn(window, 'addEventListener');
     await open();
     await answer();
     await waitFor(() => expect(screen.getByTestId('probe-status').textContent).toBe('queued'));
+    await connectivityListenerAdded(added);
     await act(async () => {
       window.dispatchEvent(new Event('online'));
     });
@@ -154,13 +174,15 @@ describe('saving an answer while offline', () => {
     const server = fakeServer(['network', 'ok']);
     vi.stubGlobal('fetch', server.fetchFn);
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const started = vi.spyOn(globalThis, 'setInterval');
     await open();
     await answer();
     await waitFor(() => expect(screen.getByTestId('probe-status').textContent).toBe('queued'));
+    await retryTimerStarted(started);
     await act(async () => {
-      vi.advanceTimersByTime(15000);
+      vi.advanceTimersByTime(RETRY_EVERY_MS);
     });
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/interview/Q2'));
+    await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith('/interview/Q2'));
   });
 
   it('a 409 on replay drops the answer and reloads the step with a clear message', async () => {
@@ -186,6 +208,7 @@ describe('answers left on the device by a closed app', () => {
     setAnswerQueue(new AnswerQueue(store));
   });
   afterEach(async () => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
     await new AnswerQueue(store).clear();
