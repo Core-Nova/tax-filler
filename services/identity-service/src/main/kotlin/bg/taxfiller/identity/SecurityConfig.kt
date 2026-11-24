@@ -7,9 +7,6 @@ import bg.taxfiller.identity.config.MfaLoginSession
 import bg.taxfiller.identity.config.SecurityHeaders
 import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.messaging.LoginFailureReason
-import com.nimbusds.jose.jwk.JWKSet
-import com.nimbusds.jose.jwk.RSAKey
-import com.nimbusds.jose.jwk.source.ImmutableJWKSet
 import com.nimbusds.jose.jwk.source.JWKSource
 import com.nimbusds.jose.proc.SecurityContext
 import org.slf4j.LoggerFactory
@@ -43,9 +40,6 @@ import org.springframework.security.web.authentication.preauth.AbstractPreAuthen
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.stereotype.Component
-import java.security.KeyPairGenerator
-import java.security.interfaces.RSAPrivateKey
-import java.security.interfaces.RSAPublicKey
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -118,21 +112,7 @@ class SecurityConfig(
     @Bean
     fun passwordEncoder(): PasswordEncoder = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()
 
-    /**
-     * Signing key. Generated at start for now, so tokens do not survive a restart;
-     * persisted keys with rotation are a later item (D08).
-     */
-    @Bean
-    fun jwkSource(): JWKSource<SecurityContext> {
-        val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
-        val key =
-            RSAKey
-                .Builder(pair.public as RSAPublicKey)
-                .privateKey(pair.private as RSAPrivateKey)
-                .keyID(UUID.randomUUID().toString())
-                .build()
-        return ImmutableJWKSet(JWKSet(key))
-    }
+    // the signing keys and the JWKS source live in SigningKeyConfig (persisted, rotated, D08)
 
     @Bean
     fun jwtDecoder(jwkSource: JWKSource<SecurityContext>): JwtDecoder = OAuth2AuthorizationServerConfiguration.jwtDecoder(jwkSource)

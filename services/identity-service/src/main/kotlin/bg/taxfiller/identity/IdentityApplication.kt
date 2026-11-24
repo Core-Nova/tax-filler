@@ -22,6 +22,8 @@ data class IdentityProperties(
     val refreshReuseGrace: java.time.Duration = java.time.Duration.ofSeconds(10),
     val clients: Clients,
     val mfa: Mfa = Mfa(),
+    val signing: Signing = Signing(),
+    val sessions: Sessions = Sessions(),
     val devSeed: DevSeed = DevSeed(),
     val passwordReset: PasswordReset = PasswordReset(),
 ) {
@@ -46,6 +48,34 @@ data class IdentityProperties(
         val issuerLabel: String = "TaxFiller",
         val maxFailedAttempts: Int = 5,
         val lockMinutes: Long = 5,
+    )
+
+    /**
+     * Token signing keys (D08). [kek] encrypts the private keys in the database: base64 of 32 bytes (`IDENTITY_SIGNING_KEK`);
+     * the default is public and refused behind https. Timings: a key signs for [rotationPeriod], its successor is published
+     * [activationDelay] before it signs, and the replaced key stays published for [retireAfter] (must exceed the access token
+     * lifetime, and the 30 minutes an id token lives). [checkInterval] is how often every replica looks at the table, [cacheTtl] how long it
+     * trusts what it read.
+     */
+    data class Signing(
+        val kek: String = DEV_SIGNING_KEK,
+        val rotationPeriod: java.time.Duration = java.time.Duration.ofDays(30),
+        val activationDelay: java.time.Duration = java.time.Duration.ofHours(1),
+        val retireAfter: java.time.Duration = java.time.Duration.ofHours(2),
+        val checkInterval: java.time.Duration = java.time.Duration.ofMinutes(5),
+        val cacheTtl: java.time.Duration = java.time.Duration.ofSeconds(60),
+        val schedulerEnabled: Boolean = true,
+    ) {
+        companion object {
+            /** Public development KEK (base64 of 32 bytes). */
+            const val DEV_SIGNING_KEK = "aWRlbnRpdHktZGV2LXNpZ25pbmcta2VrLUlOU0VDVVI="
+        }
+    }
+
+    /** Housekeeping of the authorization store: expired authorizations and rotated refresh tokens are deleted every [purgeInterval]. */
+    data class Sessions(
+        val purgeInterval: java.time.Duration = java.time.Duration.ofHours(1),
+        val purgeEnabled: Boolean = true,
     )
 
     /** Password reset (D12): how long a link lives and how many requests one address and one client address may make per window. */

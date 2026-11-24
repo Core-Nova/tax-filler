@@ -65,6 +65,16 @@ taxfiller:
           - http://localhost:8082/auth/callback
     mfa:
       encryption-key: ${IDENTITY_MFA_KEY:dev-mfa-encryption-key}
+    # D08: persisted token signing keys. KEK = base64 of 32 bytes (openssl rand -base64 32); the default is public and refused behind https
+    signing:
+      kek: ${IDENTITY_SIGNING_KEK:aWRlbnRpdHktZGV2LXNpZ25pbmcta2VrLUlOU0VDVVI=}
+      rotation-period: 30d
+      activation-delay: 1h
+      retire-after: 2h
+      check-interval: 5m
+      cache-ttl: 60s
+    sessions:
+      purge-interval: 1h
     # M14: services that must confirm (user.erasure_completed) before an erasure counts as complete
     erasure:
       expected-services: ${ERASURE_EXPECTED_SERVICES:filing-service,submission-service,document-service,notification-service}

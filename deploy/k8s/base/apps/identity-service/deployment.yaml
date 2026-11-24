@@ -62,6 +62,8 @@ spec:
               valueFrom: { secretKeyRef: { name: app-credentials, key: BFF_SERVICE_CLIENT_SECRET } }
             - name: IDENTITY_MFA_KEY # identity refuses to start with the development key behind https
               valueFrom: { secretKeyRef: { name: app-credentials, key: IDENTITY_MFA_KEY } }
+            - name: IDENTITY_SIGNING_KEK # base64 of 32 bytes; identity refuses to start with the development KEK behind https
+              valueFrom: { secretKeyRef: { name: app-credentials, key: IDENTITY_SIGNING_KEK } }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 768Mi }

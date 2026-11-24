@@ -138,7 +138,9 @@ address) replace the list with office or VPN ranges. Refused clients get 403 bef
 
 Secrets (keys of `app-credentials`, in `overlays/<env>/app-secrets.env`, git-ignored): `ADMIN_CLIENT_SECRET`,
 `BFF_SERVICE_CLIENT_SECRET` (the BFF reads it as `FLAGS_CLIENT_SECRET`), `IDENTITY_MFA_KEY` (identity refuses to
-start with the development key behind https). `scripts/vm-k8s-env-secrets.sh <env>` adds missing keys with random
+start with the development key behind https), `IDENTITY_SIGNING_KEK` (base64 of 32 bytes, encrypts identity's persisted
+token-signing keys; same refusal behind https; all identity replicas must share it, and it must not be lost or changed
+without a plan, see identity-service README). `scripts/vm-k8s-env-secrets.sh <env>` adds missing keys with random
 values and re-applies the Secret (it used to leave an existing Secret alone), `scripts/vm-k8s-apps.sh` does the
 same for local-vm. Run the first before Argo CD syncs a release that needs new keys, else identity and the BFF
 stop at CreateContainerConfigError. Image: `scripts/docker-build-all.sh --push admin-web`.
