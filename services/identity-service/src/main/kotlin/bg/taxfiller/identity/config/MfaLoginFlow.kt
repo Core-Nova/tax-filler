@@ -141,6 +141,6 @@ class MfaGateFilter(
     private fun isOpen(path: String): Boolean = OPEN_PREFIXES.any { path == it || path.startsWith("$it/") }
 
     private companion object {
-        val OPEN_PREFIXES = listOf("/login", "/logout", "/error", "/actuator")
+        val OPEN_PREFIXES = listOf("/login", "/logout", "/assets", "/error", "/actuator")
     }
 }

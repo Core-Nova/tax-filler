@@ -12,6 +12,17 @@ server:
         same-site: lax
 
 spring:
+  # D20: the stylesheet and font of the identity pages are the only static files, served under /assets/ from classpath:/assets/
+  mvc:
+    static-path-pattern: /assets/**
+  web:
+    resources:
+      static-locations: classpath:/assets/
+      cache:
+        cachecontrol:
+          max-age: 1h
+          cache-public: true
+          must-revalidate: true
   application:
     name: identity-service
   datasource:
@@ -71,10 +82,11 @@ taxfiller:
       rotation-period: 30d
       activation-delay: 1h
       retire-after: 2h
-      check-interval: 5m
+      # ISO-8601: also read by @Scheduled(fixedDelayString), which does not accept "5m"
+      check-interval: PT5M
       cache-ttl: 60s
     sessions:
-      purge-interval: 1h
+      purge-interval: PT1H # ISO-8601, read by @Scheduled too
     # M14: services that must confirm (user.erasure_completed) before an erasure counts as complete
     erasure:
       expected-services: ${ERASURE_EXPECTED_SERVICES:filing-service,submission-service,document-service,notification-service}

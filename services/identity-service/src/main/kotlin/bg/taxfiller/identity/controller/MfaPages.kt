@@ -1,81 +1,93 @@
 package bg.taxfiller.identity.controller
 
+import bg.taxfiller.identity.controller.PageLayout.alert
+import bg.taxfiller.identity.controller.PageLayout.csrfField
+import bg.taxfiller.identity.controller.PageLayout.esc
 import bg.taxfiller.identity.model.TotpEnrolment
 import org.springframework.security.web.csrf.CsrfToken
-import org.springframework.web.util.HtmlUtils
 
-/** The server-rendered pages of the second step of sign-in. Plain HTML: the sign-in form is server-rendered too. */
+/** The server-rendered pages of the second step of sign-in, in the shared frame of [PageLayout]. Element ids are relied on by tests. */
 object MfaPages {
     fun verify(
+        lang: PageLang,
         csrf: CsrfToken,
-        error: String?,
+        error: Msg?,
     ): String =
-        page(
-            "Two-step verification",
+        PageLayout.render(
+            lang,
+            Msg.MFA_TITLE.text(lang),
             """
-            <p>Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
-            ${errorLine(error)}
+            <p class="lead">${esc(Msg.MFA_LEAD.text(lang))}</p>
+            ${errorLine(lang, error)}
             <form method="post" action="/login/otp">
               ${csrfField(csrf)}
-              <p><input name="code" autocomplete="one-time-code" inputmode="text" autofocus required maxlength="32"></p>
-              <button type="submit">Verify</button>
+              ${codeField(lang, error, "text", "32")}
+              <button class="btn" type="submit">${esc(Msg.VERIFY.text(lang))}</button>
             </form>
             """.trimIndent(),
         )
 
     fun enrol(
+        lang: PageLang,
         csrf: CsrfToken,
         enrolment: TotpEnrolment,
-        error: String?,
+        error: Msg?,
     ): String =
-        page(
-            "Set up two-step verification",
+        PageLayout.render(
+            lang,
+            Msg.ENROL_TITLE.text(lang),
             """
-            <p>Accounts with administrative access need a second step. Add this account to an authenticator app
-            (scan the link below as a QR code or type the key), then enter the code the app shows.</p>
-            <p>Key: <code id="secret">${esc(enrolment.secret)}</code></p>
-            <p>Setup link: <code id="otpauth">${esc(enrolment.otpauthUri)}</code></p>
-            ${errorLine(error)}
+            <p class="lead">${esc(Msg.ENROL_LEAD.text(lang))}</p>
+            <div class="key"><span class="key-label">${esc(
+                Msg.KEY.text(lang),
+            )}</span><code id="secret">${esc(enrolment.secret)}</code></div>
+            <div class="key"><span class="key-label">${esc(
+                Msg.SETUP_LINK.text(lang),
+            )}</span><code id="otpauth">${esc(enrolment.otpauthUri)}</code></div>
+            ${errorLine(lang, error)}
             <form method="post" action="/login/otp/enrol">
               ${csrfField(csrf)}
-              <p><input name="code" autocomplete="one-time-code" inputmode="numeric" autofocus required maxlength="8"></p>
-              <button type="submit">Confirm</button>
+              ${codeField(lang, error, "numeric", "8")}
+              <button class="btn" type="submit">${esc(Msg.CONFIRM.text(lang))}</button>
             </form>
             """.trimIndent(),
         )
 
     fun recoveryCodes(
+        lang: PageLang,
         csrf: CsrfToken,
         codes: List<String>,
     ): String =
-        page(
-            "Recovery codes",
+        PageLayout.render(
+            lang,
+            Msg.RECOVERY_TITLE.text(lang),
             """
-            <p>Keep these recovery codes somewhere safe. Each works once if you lose your authenticator.
-            They are shown only now.</p>
-            <ul id="recovery-codes">${codes.joinToString("") { "<li><code>${esc(it)}</code></li>" }}</ul>
+            <p class="lead">${esc(Msg.RECOVERY_LEAD.text(lang))}</p>
+            <ul id="recovery-codes" class="codes">${codes.joinToString("") { "<li><code>${esc(it)}</code></li>" }}</ul>
             <form method="post" action="/login/otp/done">
               ${csrfField(csrf)}
-              <button type="submit">I saved them, continue</button>
+              <button class="btn" type="submit">${esc(Msg.RECOVERY_DONE.text(lang))}</button>
             </form>
             """.trimIndent(),
         )
 
-    fun locked(): String = page("Too many attempts", "<p>Too many wrong codes. Try again in a few minutes.</p>")
+    fun locked(lang: PageLang): String =
+        PageLayout.render(lang, Msg.LOCKED_TITLE.text(lang), """<p class="lead">${esc(Msg.LOCKED_LEAD.text(lang))}</p>""")
 
-    private fun errorLine(error: String?) = if (error == null) "" else """<p role="alert">${esc(error)}</p>"""
+    private fun errorLine(
+        lang: PageLang,
+        error: Msg?,
+    ) = error?.let { alert(lang, it.text(lang)) }.orEmpty()
 
-    private fun csrfField(csrf: CsrfToken) = """<input type="hidden" name="${esc(csrf.parameterName)}" value="${esc(csrf.token)}">"""
-
-    private fun esc(text: String) = HtmlUtils.htmlEscape(text)
-
-    private fun page(
-        title: String,
-        body: String,
-    ) = """<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title></head>
-<body><main><h1>${esc(title)}</h1>
-$body
-</main></body></html>"""
+    private fun codeField(
+        lang: PageLang,
+        error: Msg?,
+        inputMode: String,
+        maxLength: String,
+    ): String {
+        val invalid = if (error == null) "" else " aria-invalid=\"true\" aria-describedby=\"form-error\""
+        return """<div class="field"><label for="code">${esc(Msg.CODE.text(lang))}</label>
+              <input id="code" name="code" type="text" autocomplete="one-time-code" inputmode="$inputMode" autocapitalize="none"
+                spellcheck="false" autofocus required maxlength="$maxLength"$invalid></div>"""
+    }
 }

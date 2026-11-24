@@ -9,7 +9,6 @@ import bg.taxfiller.identity.service.TotpEnrolmentService
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
-import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.Authentication
 import org.springframework.security.web.csrf.CsrfToken
@@ -28,6 +27,7 @@ class MfaLoginController(
     private val session: MfaLoginSession,
     private val secondFactor: SecondFactorService,
     private val enrolment: TotpEnrolmentService,
+    private val languages: PageLanguages,
 ) {
     @GetMapping("/login/otp")
     fun verifyPage(
@@ -39,7 +39,7 @@ class MfaLoginController(
         if (step == PendingStep.ENROL) return redirectTo(request, PendingStep.ENROL)
         // a session that already saw its recovery codes asks for a fresh code, the first one is spent
         session.hold(request, PendingStep.VERIFY)
-        return html(HttpStatus.OK, MfaPages.verify(csrf, null))
+        return html(HttpStatus.OK, MfaPages.verify(languages.of(request), csrf, null))
     }
 
     @PostMapping("/login/otp")
@@ -53,8 +53,8 @@ class MfaLoginController(
         if (session.step(request) != PendingStep.VERIFY && session.step(request) != PendingStep.RECOVERY) return redirectAway(response)
         return when (secondFactor.verify(userId(authentication), code.orEmpty())) {
             CodeOutcome.OK -> finish(request, response, authentication)
-            CodeOutcome.INVALID -> html(HttpStatus.UNAUTHORIZED, MfaPages.verify(csrf, "That code is not valid."))
-            CodeOutcome.LOCKED -> html(HttpStatus.TOO_MANY_REQUESTS, MfaPages.locked())
+            CodeOutcome.INVALID -> html(HttpStatus.UNAUTHORIZED, MfaPages.verify(languages.of(request), csrf, Msg.CODE_INVALID))
+            CodeOutcome.LOCKED -> html(HttpStatus.TOO_MANY_REQUESTS, MfaPages.locked(languages.of(request)))
         }
     }
 
@@ -82,10 +82,10 @@ class MfaLoginController(
         return when (result.outcome) {
             CodeOutcome.OK -> {
                 session.hold(request, PendingStep.RECOVERY)
-                html(HttpStatus.OK, MfaPages.recoveryCodes(csrf, result.recoveryCodes))
+                html(HttpStatus.OK, MfaPages.recoveryCodes(languages.of(request), csrf, result.recoveryCodes))
             }
-            CodeOutcome.INVALID -> enrolForm(request, authentication, csrf, "That code is not valid.", HttpStatus.UNAUTHORIZED)
-            CodeOutcome.LOCKED -> html(HttpStatus.TOO_MANY_REQUESTS, MfaPages.locked())
+            CodeOutcome.INVALID -> enrolForm(request, authentication, csrf, Msg.CODE_INVALID, HttpStatus.UNAUTHORIZED)
+            CodeOutcome.LOCKED -> html(HttpStatus.TOO_MANY_REQUESTS, MfaPages.locked(languages.of(request)))
         }
     }
 
@@ -104,11 +104,11 @@ class MfaLoginController(
         request: HttpServletRequest,
         authentication: Authentication,
         csrf: CsrfToken,
-        error: String?,
+        error: Msg?,
         status: HttpStatus,
     ): ResponseEntity<String> =
         try {
-            html(status, MfaPages.enrol(csrf, enrolment.begin(userId(authentication)), error))
+            html(status, MfaPages.enrol(languages.of(request), csrf, enrolment.begin(userId(authentication)), error))
         } catch (_: MfaAlreadyEnabledException) {
             session.hold(request, PendingStep.VERIFY)
             redirectTo(request, PendingStep.VERIFY)
@@ -142,5 +142,5 @@ class MfaLoginController(
     private fun html(
         status: HttpStatus,
         body: String,
-    ): ResponseEntity<String> = ResponseEntity.status(status).contentType(MediaType.TEXT_HTML).body(body)
+    ): ResponseEntity<String> = PageLayout.response(status, body)
 }

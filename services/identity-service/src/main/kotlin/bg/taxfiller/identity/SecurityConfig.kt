@@ -1,6 +1,7 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.config.AdminClientGuardFilter
+import bg.taxfiller.identity.config.LoginFailureRedirect
 import bg.taxfiller.identity.config.MfaAuthenticationSuccessHandler
 import bg.taxfiller.identity.config.MfaGateFilter
 import bg.taxfiller.identity.config.MfaLoginSession
@@ -94,9 +95,12 @@ class SecurityConfig(
                     .permitAll()
                     .requestMatchers("/actuator/health/**", "/actuator/info", "/error")
                     .permitAll()
+                    // the identity-owned pages (D20): sign-in form, sign-out confirmation, their stylesheet and font
+                    .requestMatchers(HttpMethod.GET, "/login", "/logout", "/assets/**")
+                    .permitAll()
                     .anyRequest()
                     .authenticated()
-            }.formLogin { it.successHandler(onPasswordAccepted) }
+            }.formLogin { it.loginPage("/login").successHandler(onPasswordAccepted).failureHandler(LoginFailureRedirect()) }
             .oauth2ResourceServer { it.jwt(Customizer.withDefaults()) }
             // the public JSON endpoints and calls with a bearer token carry no session cookie, so there is nothing for CSRF to protect
             .csrf {

@@ -259,6 +259,24 @@ the grace window covers the replay.
   needs no identity cookie. `Strict` would drop the cookie on that first cross-site navigation and break single sign-on;
   `None` would send it on cross-site subrequests for no benefit. CSRF protection (form token) stays on for the session pages.
 
+## Sign-in, consent and second-step pages (D20)
+
+- **One renderer for every page**: `PageLayout` (frame, language links, escaping, UTF-8 html response), `Msg` (every sentence in `bg` and `en`),
+  `LoginPages` (sign-in, sign-out), `MfaPages` (code pages). `LoginPageController` draws `GET /login` and `GET /logout`; Spring Security still
+  handles `POST /login` and `POST /logout` (`formLogin().loginPage("/login")`). Field names `username` and `password` and the form submit
+  button are used by `packages/e2e`: do not rename them.
+- **Language**: `?lang=bg|en` (kept in the session), else Accept-Language, else `taxfiller.identity.default-locale` (`bg`). Tone: "ти".
+- **Failures**: `LoginFailureRedirect` sends to `/login?error` (wrong credentials or unknown address), `?error=locked` or `?error=unverified`.
+  The lock and unverified checks run before the password check, so their messages are worded to fit an unknown address too ("the email or
+  the password is not right, or ..."): no page confirms that an address has an account.
+- **Links**: "Забравена парола?" and "Създай акаунт" go to `${PUBLIC_BASE_URL}/forgot-password` and `/sign-up` (the setting the mails use).
+- **Styles and font under the CSP**: one stylesheet `/assets/identity.css` (classpath `assets/`, `spring.mvc.static-path-pattern=/assets/**`,
+  `Cache-Control: max-age=3600, public, must-revalidate` plus Last-Modified), allowed by `default-src self`; no inline style, script or
+  event handler anywhere (tested). Source Serif 4 Bold (SIL OFL, licence beside it) is self-hosted in `assets/fonts/` for headings; body text uses
+  the system sans stack (Inter if installed). `/assets` is open to the MFA gate so the code pages get their styles. Light and dark follow
+  prefers-color-scheme with the client tokens; no JavaScript is needed.
+- **Consent page**: not built. Every client is first party and `requireAuthorizationConsent(false)`; the consent record is item D15.
+
 ## Signing keys (D08)
 
 Access and id tokens are RS256. The keys live in `signing_key` (V6), not in memory, so every restart and every replica
