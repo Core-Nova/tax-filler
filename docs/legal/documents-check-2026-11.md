@@ -1,0 +1,400 @@
+# Documents check: what we ask for against the official documents (November 2026)
+
+Engineering review, not legal advice. The 2026 forms and certificates are published in late 2026 and
+January 2027; every finding below must be re-checked against them before the year opens.
+
+**What was checked:**
+
+- `services/tax-engine/src/main/resources/rulepacks/2026/documents.yaml` (documents and their fields) and
+  `questions.yaml` (pack 2026.0.6: the questions that trigger them);
+- the scanner templates in `services/document-service/templates/**` (anchors, fields, checks, `maps_to`).
+  Their layouts are synthetic (made by `docscan.samples`), so this review compares their wording and fields
+  with the official samples, not their geometry;
+- the flow of confirmed values: filing-service proposals, then `IncomeBuilder2026`, `SalesBuilder2026`,
+  `ReliefApplier2026` and `ReliefRules2026`, then `form.yaml`;
+- the skills `bg-source-documents`, `bg-form-2001-and-appendices`, `bg-income-types-and-rates`,
+  `bg-reliefs-and-deductions`.
+
+**Sources** (downloaded copies were read as untrusted data outside the repository; none contained a real
+person's data except document-author metadata, which is not repeated here):
+
+1. **State Gazette no. 94 of 29 November 2019, unofficial section, pp. 118–124.** Order ЗМФ-996 of
+   13 November 2019 with the samples of the сметка за изплатени суми and the чл. 45 certificates: образец № 1
+   (employment, чл. 45, ал. 1), образец № 3 (other business activity and rent, чл. 45, ал. 5), образец № 3а
+   (сметка за изплатени суми, чл. 45, ал. 4), образец № 4 (чл. 35 income, чл. 45, ал. 7), and order ЗМФ-995
+   (employer report under чл. 73, ал. 6). Read from the issue as republished by kik-info:
+   kik-info.com/forum/index.php?action=dlattach;topic=26016.0;attach=7531 (announced at
+   kik-info.com/novini/novini-i-akcenti/Aktualizatsiya-v-smetka-za-izplateni-sumi-i-sluzhebni.153316.php).
+   The rest of this report calls these "the 2019 samples".
+2. **NRA, employer certificate for 2025** ("Служебна бележка за облагаеми доходи от трудови правоотношения по
+   чл. 45, ал. 1 от ЗДДФЛ за 2025 г.", published 28 November 2025; образец № 1 of order ЗМФ-1099 of
+   28 November 2025, State Gazette no. 109 of 16 December 2025):
+   nra.bg/wps/portal/nra/documents/taxes/zddfl/2025/2d9c4aa1-c78a-47a3-8920-7854e2d17a2b (file
+   `служебна бележка_45_1 облагаеми.doc`). "The 2025 certificate" below.
+3. **NRA, declarations for 2025** (published 28 November 2025): образец 2005 (чл. 22в, ал. 8)
+   nra.bg/wps/portal/nra/documents/documents_priority/53a41081-4fe6-497e-8252-553ab9caef26 and образец 2006
+   (чл. 22г, ал. 7) nra.bg/wps/portal/nra/documents/documents_priority/7e48fdab-02ac-4aab-932d-9327c29b10ca.
+4. **NRA, appendices for 2025:** Appendix 1 (2011)
+   nra.bg/wps/portal/nra/documents/documents_priority/3ecd3b36-f066-44f2-b060-8f97a9bd51de; Appendix 3 (2031)
+   …/882ed3f6-c2e6-4db8-aaac-ee46832db8f0; Appendix 5 (2051) …/afb614c3-14f9-4f3d-b9a3-64cde4d347b6;
+   Appendix 10 (2010, published 29 December 2025) …/a132e8fa-d574-4821-81b0-ce371c0f9b58.
+5. **NRA pages:** prefilled return
+   nra.bg/wps/portal/nra/uslugi/predvaritelno-populnena-godishna-deklaracia-za-oblagane-na-dohodite-na-fl;
+   documents to attach
+   nra.bg/wps/portal/nra/taxes/godishen-danak-varhu-dohdite/dokumenti-koito-se-prilagat-kam-godishnata-danachna-deklaratsiya;
+   home repair notice nra.bg/wps/portal/nra/actualno/vuzstanovjavame_do_200_lv_danuk_sled_remont_vkusti.
+6. **NRA handbook on ЗДДФЛ, 2026 edition** (kik-info.com/danatsi/naruchnik-zddfl/v/2026/): fiches V.3
+   (annual tax on employment income, certificate orders), IV.2 (СИС and certificate, чл. 45, ал. 4–6),
+   II.II.10 (home repair).
+
+No filled-in real certificate, СИС or broker statement was found online. Every comparison is against the
+blank official samples and their instructions. The current editions of образци 3, 3а and 4 (orders of 2024 and 2025) were not found as files; their 2019 text is used and marked `[verify]`.
+
+## Summary
+
+| #   | Finding                                                                                                                                                                                                                                                                                  | Effect                                                                                                          | Severity |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------- |
+| 1   | The certificate's "Облагаем доход" (column 5) is **before** contributions; `IncomeBuilder2026` treats it as after them and never deducts the contributions                                                                                                                               | Employment base too high by the contributions; tax too high by 10% of them                                      | High     |
+| 2   | Employer-applied reliefs are derived as `taxable_income − annual_tax_base`; with finding 1 this "relief" is mostly the contributions, and the pool then absorbs the person's real reliefs                                                                                                | Reliefs lost or misreported in Appendix 10; result right only by accident                                       | High     |
+| 3   | The tax to deduct is the certificate's **last row** (row 20, total tax incl. the annual reconciliation), not column 9 (advance tax); our anchors would read either                                                                                                                       | Tax withheld wrong by the reconciliation amount                                                                 | High     |
+| 4   | Our `sb_45_4` is not a real document: чл. 45, ал. 4 is the **сметка за изплатени суми**; the certificate for other business and rent is **чл. 45, ал. 5, образец № 3**, with four code-group columns and no quarters, no expenses, no single code                                        | Real certificates fail extraction (required quarter fields); the "ал. 4" title phrase matches a СИС             | High     |
+| 5   | The engine ignores the document's income code and uses one answer (F1) for the expense rate of all freelance income, and the answers F2/R2 for freelance vs rent                                                                                                                         | Wrong expenses for mixed incomes and for lawyers (code 3061, 40%); certificates unusable when a person has both | High     |
+| 6   | `parent_declaration` is the wrong document: forms 2005/2006 are the **claimant's own** declaration (children, other parent, role, residence), signed by the claimant and attached to the return; form 2006 is not asked at all                                                           | Wrong instruction to the user; required attachments missing                                                     | High     |
+| 7   | Home repair: the "trader" condition is about the **home** (not part of a trader's enterprise), not the contractor; a firm may do the work. L9D refuses the relief when the contractor is a trader. Appendix 10 Part VIII needs the document's number, date, issuer and EIK/ЕГН, amount   | Relief wrongly refused in the commonest case; Part VIII cannot be filled                                        | High     |
+| 8   | A main employer's certificate can list **other employers' income** on extra rows (the employer included it in the reconciliation); we assume one employer per certificate. Codes 102 and 103 are not modelled                                                                            | Double counting if both certificates are uploaded; sailors' base (×10%) wrong                                   | Medium   |
+| 9   | Template anchors are not the official wording (table in Details 1, 3, 4); ЕГН fields reject ЛН/ЛНЧ which the forms allow                                                                                                                                                                 | Extraction misses fields on real documents; foreign residents blocked                                           | Medium   |
+| 10  | There is no "годишно изравняване" box: the sign is the "Работодател по основно трудово правоотношение към 31 декември" box plus rows 15–19. Appendix 1 has no reconciliation flag                                                                                                        | `reconciliation_done` never found; skill text wrong                                                             | Medium   |
+| 11  | СИС fields differ: no payment date or IBAN, no self-insured box (the СИС is not issued to a self-insured person who declared it), row 2 is an **amount**; one СИС per payment; also issued for rent (10%)                                                                                | Fields missing or invented; `count: 1` too low; rent СИС treated as freelance                                   | Medium   |
+| 12  | Required/optional reversed: the СИС is always issued, the ал. 5 certificate only on request, and **neither** for a self-insured person who declared it (чл. 45, ал. 6)                                                                                                                   | We require a document the person may not have                                                                   | Medium   |
+| 13  | Documents the return needs that we do not ask for: bank certificate for young families (attached), donation documents (attached; the engine already reads a `donation` item that documents.yaml does not declare), proof of foreign tax (attached, Appendix 9), образец 2004 (generated) | Return incomplete; donation items cannot be created                                                             | Medium   |
+| 14  | Appendix 5 Table 2 (shares, forex, crypto): 10% expenses on the net gain, and one row per code; we deduct no expenses and keep no asset kind                                                                                                                                             | Tax on securities too high by 1% of the net gain `[verify]`                                                     | Medium   |
+| 15  | The NRA prefilled data gives payer EIK, income code, amount, tax and the reliefs used at the employer; our `nra_income_statement` keeps only name, total and tax                                                                                                                         | The best single source cannot drive the computation                                                             | Medium   |
+| 16  | Appendix numbering in the 2025 editions differs from our labels and from the earlier form check (App. 3: payers in Part I, rows 6–10; App. 10: VIII home repair, IX totals, X cashless)                                                                                                  | Wrong row labels                                                                                                | Low      |
+| 17  | Payslips are not a tax document and no source lets them replace the certificate; the fallback is the NRA data                                                                                                                                                                            | Product decision; see Details 8                                                                                 | Low      |
+| 18  | Certificate for чл. 35 income (образец № 4, codes 601–606, Appendix 6) is never asked; `sb_45_4` maps to Appendix 6 wrongly. Образец № 1а (non-taxable employment income) is not needed for the tax                                                                                      | Appendix 6 income missed                                                                                        | Low      |
+| 19  | Notary deed lacks the share sold, the acquisition deed as a separate source (cost 0 when inherited or donated), payment in instalments (code 502), the income code                                                                                                                       | Wrong gain for co-owned or inherited property                                                                   | Low      |
+| 20  | Template checks: "tax ≤ 10% of base" can fail by under one unit (row 17 truncation on refunds); "base = income − contributions" holds only for rows 2/6 and only on a main employer's certificate                                                                                        | False flags                                                                                                     | Low      |
+
+## Details
+
+### 1. Employer certificate, чл. 45, ал. 1 (образец № 1) — findings 1, 2, 3, 8, 9, 10, 20
+
+**The official sample** (2025 certificate, same structure as the 2019 sample):
+
+- Box "Данни за работодателя": ЕИК/Служебен № от регистъра на НАП; НАИМЕНОВАНИЕ/ИМЕ; checkbox "Работодател по
+  основно трудово правоотношение към 31 декември на данъчната година".
+- Title "СЛУЖЕБНА БЕЛЕЖКА за облагаеми доходи от трудови правоотношения, изплатени през 2025 г. (по чл. 45,
+  ал. 1 от ЗДДФЛ)". Person: "Собствено име, презиме и фамилно име"; "ЕГН/ЛН/ЛНЧ/Сл. № от регистъра на НАП".
+- Income table, columns 1–9: № / код / employer that paid (3 EIK, 4 name) / **5 Облагаем доход** /
+  contributions for the person's account: **6 удържани по реда на КСО и ЗЗО**, 7 paid in advance through the
+  company of a self-insured person, 8 paid abroad / **9 Авансов данък по чл. 42**. Rows 1.1–1.3 code 101,
+  row 3 code 102, rows 4.1–4.2 code 103 — **one certificate may hold several employers** (instructions:
+  the main employer includes another employer's income when given that employer's certificate).
+- Row 2: annual base for code 101 = Σ column 5 − Σ columns 6 and/or 8. Row 5: same for code 103 × 10%.
+  Row 6: annual base by чл. 49, ал. 1 (row 2 + row 5).
+- Rows 7–14 reliefs: 7 чл. 18; 8 чл. 19 pension; 9 чл. 19 health/life; 10 чл. 20; 11.1–11.3 donations
+  withheld (non-main employer only); 12.1–12.3 donation relief by code 01/02/03; 13 children (чл. 22в);
+  14 children with disabilities (чл. 22г). A non-main employer fills 7–9, 13, 14 with reliefs used **in
+  advance** during the year.
+- Row 15: base after reliefs (6 − 7 − 8 − 9 − 10 − 12 − 13 − 14). Row 16: tax (15 × 10%). Row 17: difference
+  with column 9, cut to whole units. Rows 18/19: withheld/refunded by 31 January. **Row 20: "Общ размер на
+  удържания данък за доходите от трудови правоотношения" (col. 9 + row 18 − row 19).**
+- A non-main employer leaves rows 2, 5, 6, 10, 12, 15–19 empty.
+
+**Appendix 1 (2025):** Part I per employer (EIK, name, code, amount); Part II by code column 101/102/103:
+row 1 taxable income, row 2 contributions withheld, rows 3–4 self-insured (code 102), row 5 abroad, row 6
+base = row 1 − row 2 − row 5, then the total; Part III row 1 "the amount on the **last row** of the
+certificate". There is **no reconciliation flag** in Appendix 1; reliefs used in full at the main employer
+are ticked in Appendix 10 (first table) and their amounts go only to Appendix 10 Part IX.
+
+**What we do:**
+
+- `IncomeBuilder2026.employmentItem` sets `gross = taxable_income + contributions` and `add()` computes
+  `taxable = gross − contributions` = column 5. The comment says the certificate's taxable income "is
+  already after the contributions"; the official form and our own template check
+  (`annual_tax_base == taxable_income − contributions_withheld`) say it is before. The base is therefore
+  column 5, not row 6: **the contributions (about 13.8% of gross for 2026 rates) are never deducted.**
+- `noteEmployerRelief` takes `taxable_income − annual_tax_base` when `reconciliation_done`. If the scanner
+  reads row 6, that difference is exactly the contributions; if row 15, contributions plus reliefs. The
+  result goes to `employer_applied`, which `ReliefApplier2026.assemble` uses as a pool against the
+  person's own reliefs (`already = min(pool, allowed)`), so a person with children and a reconciled
+  certificate gets max(contributions, children) instead of both.
+- `tax_withheld` anchors: "Удържан данък" (label_value) and "Удържан авансов данък" (stacked_table). Neither
+  is official wording; the first is closest to row 20, the second to column 9.
+
+**Anchors against the official wording:**
+
+| Field                  | Our anchors                                                                         | Official wording                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| employer_eik           | ЕИК на работодателя / Идентификационен код                                          | ЕИК/Служебен № от регистъра на НАП (twice: issuer box and column 3)                                                             |
+| employer_name          | Наименование на работодателя / на дружеството                                       | НАИМЕНОВАНИЕ/ИМЕ                                                                                                                |
+| employee_name          | Имена на лицето / Три имена на лицето                                               | Собствено име, презиме и фамилно име                                                                                            |
+| employee_egn           | ЕГН на лицето / Единен граждански номер                                             | ЕГН/ЛН/ЛНЧ/Сл. № от регистъра на НАП                                                                                            |
+| tax_year               | за периода / правоотношения през                                                    | изплатени през 2025 г.; през 2025 година е придобил/а                                                                           |
+| taxable_income         | Облагаем доход ✓ / … по трудови правоотношения                                      | Облагаем доход (column 5, one value per code and employer)                                                                      |
+| contributions_withheld | Удържани задължителни осигурителни вноски / Осигурителни вноски за сметка на лицето | Задължителни осигурителни вноски за сметка на физическото лице → Удържани по реда на КСО и ЗЗО (column 6), plus columns 7 and 8 |
+| annual_tax_base        | Годишна данъчна основа / Данъчна основа за годишното облагане                       | four rows start with "Годишна данъчна основа": 2, 5, 6, 15                                                                      |
+| tax_withheld           | Удържан данък / Удържан авансов данък                                               | Авансов данък по чл. 42 (column 9); Общ размер на удържания данък … (row 20)                                                    |
+| reconciliation_done    | годишно изравняване                                                                 | not on the form; box "Работодател по основно трудово правоотношение към 31 декември…"                                           |
+
+**Checks on a real certificate:**
+
+- `base_equals_income_minus_contributions` holds for row 2 (and row 6 with code 101 only) on a main
+  employer's certificate. It cannot run on a non-main employer's certificate (row 6 empty) and fails if the
+  field is read from row 15.
+- `tax_not_above_ten_percent`: row 16 = 10% of row 15 ≤ 10% of row 6. Row 20 differs from row 16 by the
+  truncation of row 17; on a refund it can be up to one unit **above** row 16, beyond the 0.01 tolerance.
+  For a non-main employer, monthly advance tax is about 10% of income less contributions; it holds.
+
+**Fix (DX01–DX05):** extract the table, not single labels: per row code, employer EIK and name, column 5,
+columns 6–8, column 9; rows 6 and 15; reliefs rows 7–14 by type; rows 16–20; the main-employer box. In the
+engine: base = column 5 − columns 6 and 8 (code 103 × 10%); tax to deduct = row 20 when present, else Σ
+column 9; employer reliefs by type from rows 7–14 into Appendix 10 (tick "used in full" only when the
+whole allowed amount was used, else the part counts through row 20 and Appendix 10 recomputes the full
+relief, as the Appendix 10 Part VI/VII notes say). Rows for other employers on a main employer's
+certificate become separate Appendix 1 Part I rows and are matched by EIK against other uploaded
+certificates.
+
+### 2. Certificate for other business activity and rent — чл. 45, ал. 5, образец № 3 (our `sb_45_4`) — findings 4, 5, 12, 18
+
+**The official sample** (2019 text; current edition `[verify]`): issuer name, ЕИК/Служебен №, ТД на НАП;
+title "СЛУЖЕБНА БЕЛЕЖКА за доходи от друга стопанска дейност и/или от наем или от друго възмездно
+предоставяне за ползване на права или имущество (по чл. 45, ал. 5 от ЗДДФЛ)"; person name and
+ЕГН/ЛНЧ/Сл. №; year. Four columns: **"Доходи с код 301" | "код от 302 до 305" | "код 306 и 307" | "код
+от 401 до 403"**. Rows: **1 Размер на изплатения доход** (gross, before expenses: note 3), **2 Удържани
+задължителни осигурителни вноски за сметка на лицето по КСО и ЗЗО**, **3 Авансово удържан данък по чл. 43**,
+**4 Авансово удържан данък по чл. 44** (rent). Issued on request, within 14 days; **not issued** when the
+recipient is self-insured and declared it to the payer (now чл. 45, ал. 6, handbook IV.2).
+
+The Appendix 3 instructions (as quoted in the brief) take "ред 3 от Образец № 3" as the tax withheld, which
+matches row 3 above.
+
+**What we do:** the template looks for "чл. 45, ал. 4", "Код на вида доход" (one 3-digit code), four
+required quarterly amounts, "Общо брутен доход за годината" and "Нормативно признати разходи". None of these
+is on the form. The title phrase "чл. 45, ал. 4" is printed on the СИС ("СМЕТКА ЗА ИЗПЛАТЕНИ СУМИ по чл. 45,
+ал. 4"), so the two templates compete. `maps_to: [3, 4, 6]` includes Appendix 6, which has its own
+certificate (образец № 4).
+
+In the engine, `certificateKind()` decides freelance or rent for **all** certificates from the answers F2
+and R2 and raises `income_kind_ambiguous` when both apply; `income_code` and `statutory_expenses` are
+never read; the expense rate is one value from F1.
+
+**Official code table (Appendix 3, 2025 edition):** 301 and 3011 (subsidies for 301): 60%; 302–305, the
+subsidy code for 302, and **3061 lawyers**: 40%; 306 (other liberal professions) and 307 (civil contracts):
+25%. Rent codes 401 (immovable), 402 (movable), 403 (franchise, factoring, other use of rights), 10%,
+Appendix 4 `[verify App. 4 rows]`. Our F1 values map: civil → 307 ✓; profession → 306 ✓ except lawyers
+(3061, 40%) ✗; royalties → 304 ✓; farming → 301 (60%) or 302/303 (40%) — one answer cannot tell.
+
+**Fix (DX06–DX09):** rename the type to the real basis (`sb_45_5`, "Служебна бележка по чл. 45, ал. 5
+(образец № 3)"), rebuild the template as a 4 × 4 grid, one income per non-empty column (category and
+expense group from the column, rent tax from row 4). Ask the exact code only for the 302–305 and 306–307
+groups when it changes the rate (lawyer, farmer type). Make it optional ("ask the payer if you have no
+СИС"), and not expected at all when F3 = yes and the person declared it to the payer.
+
+### 3. Сметка за изплатени суми — чл. 45, ал. 4 (образец № 3а) — findings 11, 12
+
+**The official sample** (2019 text; current edition `[verify]`): issuer name, EIK, ТД на НАП; "Този образец
+не се попълва, когато получателят … е самоосигуряващо се лице и е декларирало това…"; person name and
+ЕГН/ЛН/ЛНЧ; "Съгласно договор №", "Дата на договора"; quarter boxes І–ІV ("отбележете тримесечието, през
+което е изплатена сумата"). Rows: **1 Сума по тази сметка**; **2 Нормативно признати разходи за дейността
+(10%, 25%, 40% или 60% от ред 1)** — an amount; **3 Облагаем доход по тази сметка (ред 1 – ред 2)**; 4
+taxable part (filled by the person, reduced-capacity case); 5 insurable income; **6 contributions**
+(6.1 pensions, 6.2 ДЗПО, 6.3 health); 7 amount subject to advance tax (4 − 6); **8 Удържан авансов данък
+(ред 7 × 10%)**; **9 Сума за получаване (ред 1 – ред 6 – ред 8)**. Additional data by the person: reduced
+capacity; wish to have tax withheld in Q4; insured on the maximum income; pensioner. "Дата на
+предоставяне", signature. No income code: the expense rate tells the group (10% rent; 25%, 40%, 60%
+business).
+
+**Against ours:**
+
+| Our field                         | Official                                                   |
+| --------------------------------- | ---------------------------------------------------------- |
+| payment_date (required)           | not on the form: quarter box, contract date, date of issue |
+| expense_percent (type money, "%") | row 2 is an amount; the rate is row 2 ÷ row 1              |
+| taxable_income                    | row 3 ✓                                                    |
+| contributions_withheld            | row 6 (sum of 6.1–6.3) ✓                                   |
+| tax_withheld                      | row 8 ✓ (zero in Q4 unless the person asked)               |
+| net_amount                        | row 9 ✓                                                    |
+| payout_iban                       | not on the form                                            |
+| self_insured                      | not on the form (the СИС is not issued in that case)       |
+| —                                 | missing: contract number and date, quarter, row 4, row 5   |
+
+**Checks:** `net_equals_gross_less_deductions` matches row 9 ✓. `taxable_equals_gross_less_expenses` is
+right in meaning but must use row 2 as an amount: row 3 = row 1 − row 2.
+
+**Documents.yaml:** `count: 1` but a СИС is issued **at each payment**; listed only under F2 companies,
+but a company tenant also issues one for rent (10%, no contributions: note 2 of the form).
+
+### 4. NRA data (справка / prefilled return) — finding 15
+
+The prefilled return loads employer data (чл. 73, ал. 6 report: same columns as the certificate, by
+code and employer) into Appendix 1 and the reliefs used in full at the main employer into Appendix 10;
+payer reports (чл. 73, ал. 1) into Appendices 3, 4, 5 and 6; advance tax the person paid and чл. 20
+contributions; self-insured insurable income; non-taxable income into Appendix 13. The person confirms,
+rejects or corrects each row; duplicate rows for one employer and code must be confirmed once. Partial
+reliefs are not loaded. The employer data is in the NRA after 1 March (Appendix 10 note).
+
+Our `nra_income_statement` keeps payer name, total income, tax withheld, and the engine does not read it.
+It needs per row: payer EIK, name, income code, amount, contributions, tax; and the reliefs used at the
+employer. The skill calls the same document `nap_spravka_dohodi`.
+
+### 5. Declarations for children, образци 2005 and 2006 — finding 6
+
+**Official 2005 (for 2025):** filled and **signed by the declarant** (the person claiming). Part I:
+declarant's ЕГН/ЛН/ЛНЧ and code, names, residence (Bulgaria / EU-EEA), the statement that the other parent
+will not claim, and (row 6, only when given to an employer) no enforceable public debts or "will file a
+return". Part II, one table per child (three, plus extra rows): declarant's role at 31 December (parent,
+foster parent, guardian, relative, parent without custody after divorce or without marriage), child's
+names, ЕГН/ЛН/ЛНЧ, birth date, residence, not placed in full state care; **other parent's names and
+ЕГН/ЛН/ЛНЧ**. Part III: documents attached (only for EU/EEA residents). Date, signature of the declarant
+or the proxy. **2006** has the same structure for a child with 50% or more disability, and needs a copy of the
+ТЕЛК/НЕЛК decision only when given to the employer. Both: when the relief was used in full at the main
+employer, the declaration is not attached again; a tick in Appendix 10 replaces it.
+
+**What we do:** `parent_declaration` "Декларация от другия родител", fields other parent's name, ЕГН and a
+date, required when L1 = "no". This tells the user to obtain a document from the other parent. 2006 is
+never listed (L2). The form check (finding 8) already requires submission-service to render 2005/2006.
+
+**Fix (DX10):** replace `parent_declaration` with two generated attachments (2005 when the children
+relief is claimed in the return, 2006 when the disability relief is), filled from "Your details" (children,
+other parent, role, residence) and confirmed by the user; drop the upload.
+
+### 6. Notary deed and broker statements — findings 14, 19
+
+**Appendix 5 (2025):** Table 1 per sale: code (501 real estate, 502 real estate paid in instalments, 503
+vehicles and other listed movables, 504 movables in instalments, 505 leasing with transfer, plus codes for
+чл. 27, ал. 5 and sale of a sole trader's business), sale price, acquisition price, positive difference,
+expenses 10% (501, 502, 505 only), part received in the year (502, 504), taxable income. Table 2 per code
+(shares and other financial assets; foreign currency trading; virtual currencies/crypto): total sale
+prices, total acquisition prices, **gains and losses per transaction**, net, **expenses 10% of the net
+(row 6)**, taxable income. The appendix has no date columns: dates only decide the чл. 13 exemption.
+Acquisition price is "documented", **zero** for property received as a gift or without documents, CPI
+updated to 1997 for property acquired before 1998.
+
+**Notary deed:** no official sample. For чл. 33 the facts are: price agreed (the sale deed), acquisition
+price (the **acquisition** deed or other document, a separate paper), dates of both, type (home, other
+real estate, agricultural or forest land), the **share** sold, payment schedule (instalments → code 502),
+co-sellers. Our fields lack the share, instalments, the acquisition basis (bought / inherited / gift) and
+the code.
+
+**Broker statements:** no official form. Foreign brokers give a yearly realised gain/loss report per
+trade (instrument, ISIN, trade dates, quantity, proceeds, cost basis, fees, currency), and often a
+dividend and withholding section. What we need per lot: asset kind (share or fund / currency / crypto
+for the Table 2 code), proceeds, cost, currency and trade date for conversion, and the trading venue
+(regulated EU/EEA market for the exemption; UK venues are not EU since 2021 `[verify]`). A statement rarely
+states "regulated market", so the user or a venue (MIC) list must decide. The engine nets
+Σ proceeds − Σ cost, equal to gains minus losses, but takes no 10% expenses `[verify on the 2026 form]`,
+and keeps one pool for all kinds.
+
+### 7. Documents we miss — findings 7, 13, 18
+
+| Document                                                                                                                 | Needed? (2025 sources)                                                                                                            | documents.yaml                      | Trigger     |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------- |
+| Bank certificate of mortgage interest (чл. 22а)                                                                          | **attached** (Appendix 10 Part V; also spouse data, principal, contract date)                                                     | no                                  | L7/L7A      |
+| Donation documents (чл. 22)                                                                                              | **attached**: proof the recipient is on the list and received the gift                                                            | no (engine reads a `donation` item) | L6          |
+| ТЕЛК/НЕЛК decision (чл. 18)                                                                                              | not attached ("other reliefs need no documents"); valid in the year                                                               | no                                  | L3          |
+| Voluntary insurance (чл. 19)                                                                                             | not attached; insurer's certificate useful for the amount; employer-withheld amounts are on the certificate rows 8–9              | no                                  | L4/L5       |
+| Home repair labour document (чл. 22е)                                                                                    | not attached, but Part VIII asks: document no. and date, issuer name and EIK/ЕГН, amount paid, address of the home, sole/co-owner | no                                  | L9          |
+| Образец 2004 (self-insured)                                                                                              | attached, generated by us                                                                                                         | no (form check FX)                  | F3 = yes    |
+| Proof of tax paid abroad, contributions abroad                                                                           | attached (Appendix 9)                                                                                                             | no                                  | A3 = yes    |
+| Certificate чл. 45, ал. 7, образец № 4 (чл. 35: compensation, interest, cooperative dividends, IP by inheritance, other) | not attached; feeds Appendix 6                                                                                                    | no                                  | no question |
+| Образец № 1а (non-taxable employment income)                                                                             | not needed for the tax; Appendix 13 is prefilled                                                                                  | no                                  | —           |
+
+**Home repair condition.** Appendix 10 Part VIII (2025) and handbook II.II.10: the work may be done by a
+Bulgarian or EU/EEA resident person or firm with a document carrying the accounting particulars and proof of
+payment; the **home must not be part of the enterprise of a trader**; the claimant and the contractor must
+not be related. Our L9D ("the contractor is not a trader and not related") and the FX11 rule
+(`relief_contractor_condition`) refuse the relief when a firm did the work. `[verify against чл. 22е]`
+
+### 8. Payslips — finding 17
+
+No source says a payslip (фиш за заплата) can replace the certificate. Appendix 1 Part III takes the last
+row of the certificate "ако такава е поискана", and the NRA preloads the employer's чл. 73, ал. 6 data:
+the certificate is not mandatory, and the alternative is the NRA data, not payslips. A payslip lacks the
+annual reconciliation (rows 15–20), the reliefs by type, the income code, the main-employer status, and is
+on the month earned while the certificate is on income **paid** in the year (a December salary paid in
+January belongs to the next year). Twelve payslips plus any bonus can give an estimate only.
+
+**Recommendation:** do not accept payslips as a source for the return. Offer the NRA statement as the
+fallback when the certificate is missing; allow payslips only for an estimate, marked as such.
+
+### 9. Questionnaire
+
+- **Employment:** add "was this employer your employer on 31 December, and did it do the annual
+  reconciliation?" and "did the employer apply a relief (children, ТЕЛК, insurance, donations)?"; these
+  decide whether a return is needed (form check 14) and how Appendix 10 is filled.
+- **Freelance:** F1 is single choice; a person can be both civil-contract and author. Make it multi, add
+  "lawyer" (3061) and split farming (301 vs 302/303); or read the code from the documents.
+- **Self-insured:** when F3 = yes, payers issue no СИС or certificate; ask for own records and the
+  образец 2004 data instead.
+- **Rent:** a company tenant issues a СИС (10%) and on request the ал. 5 certificate (column 401–403, tax
+  row 4).
+- **Other income (чл. 35):** S5 "other" leads nowhere; Appendix 6 and образец № 4 are not reachable.
+
+### 10. Appendix numbering seen in the 2025 editions — finding 16
+
+- Appendix 3 (2025): Part I payers of codes 304 and 307 (enterprise payers one by one; other payers as a
+  total per code); Part II row 1 income by group, 2 already taxed under чл. 26, 3 sum, 4 expenses, 5 taxable
+  per group, **6 total taxable income, 7 contributions withheld or paid in advance, 8 final contributions
+  (8.1 чл. 40, ал. 5 ЗЗО), 9 abroad, 10 annual base**; Part III row 1 tax withheld (чл. 43, ал. 4), 2 patent
+  tax, 3 чл. 37 tax. `form.yaml` labels say rows 7, 8, 9 (2017 numbering) and the form check put the payers
+  in Part III.
+- Appendix 1 (2025): Part I employers, Part II computation (rows 1–6 by code, then the total), Part III
+  taxes. The form check calls the feeding row "App. 1 Part I row 7"; it is in Part II `[verify on 2026]`.
+- Appendix 10 (2025): first table (reliefs used in full at the employer), I чл. 18, II чл. 19, III чл. 20,
+  IV donations, V young families, VI children, VII children with disabilities, **VIII home repair, IX totals
+  (row 10 col. 4 to main row 2), X cashless, XI farmers' subsidies (чл. 22з)**. The form check has VIII
+  totals and IX cashless.
+
+## Proposed to-do items
+
+DX01. Employment base: in `IncomeBuilder2026.employmentItem` treat `taxable_income` as column 5 (before contributions): gross = taxable_income, contributions deducted; add a golden case (files: `services/tax-engine/.../rules/y2026/IncomeBuilder2026.kt`, its tests).
+DX02. Employer reliefs: replace `noteEmployerRelief` with per-type fields from certificate rows 7–14 and the main-employer box; feed Appendix 10 (tick "used in full" or recompute) and stop pooling contributions (files: `IncomeBuilder2026.kt`, `ReliefApplier2026.kt`, `documents.yaml` fields, `form.yaml` app10).
+DX03. Tax withheld: add `tax_total` (row 20) and `advance_tax` (column 9) fields; Appendix 1 Part III uses row 20 when present (files: `documents.yaml`, `templates/sb_45_1/*.yaml`, `IncomeBuilder2026.kt`).
+DX04. Certificate as a table: rows per code and employer (EIK, name, col. 5–9), rows 6 and 15–20, the main-employer box; match other employers' rows by EIK against other certificates (files: `templates/sb_45_1/*.yaml`, filing-service proposal item model, `IncomeBuilder2026.kt`).
+DX05. Rewrite sb_45_1 anchors to the official wording, replace `reconciliation_done` by `main_employer` (box) plus "rows 16–19 filled", relax the 10% check tolerance to one unit, allow ЛН/ЛНЧ in identifier fields (files: `templates/sb_45_1/*.yaml`, `documents.yaml`, `skills/tax-law/bg-identifiers-and-validation`).
+DX06. Replace `sb_45_4` by `sb_45_5` (образец № 3, чл. 45, ал. 5): four code-group columns × rows 1–4, no quarters or expenses; title phrases that do not match the СИС (files: `templates/sb_45_4/standard.yaml`, `documents.yaml`, `IncomeBuilder2026.kt` constants, document-service classifier tests).
+DX07. Income by code: one income per non-empty column; expense rate and appendix from the code group; ask the exact code only where the group has two rates (3061 lawyer, 301 vs 302/303) (files: `IncomeBuilder2026.kt`, `parameters.yaml` with a code table, `questions.yaml` F1).
+DX08. СИС fields: drop `payment_date`, `payout_iban`, `self_insured`; add contract number and date, quarter, `statutory_expenses` amount (row 2), rows 4–5; fix the check to row 3 = row 1 − row 2; `count` any; also offer it for company rent (files: `documents.yaml`, `templates/smetka_izplateni_sumi/standard.yaml`, `IncomeBuilder2026.kt`).
+DX09. Required/optional: СИС expected for company payers, the ал. 5 certificate optional, neither when F3 = yes (files: `documents.yaml`, `questions.yaml` help texts).
+DX10. Children declarations: remove `parent_declaration`; generate образци 2005 and 2006 from "Your details" (children, other parent, role, residence) and confirm; 2006 triggered by L2 (files: `documents.yaml`, `questions.yaml`, submission-service renderer, `skills/tax-law/bg-reliefs-and-deductions` and `bg-source-documents`).
+DX11. Home repair: change L9D to "the home is not part of a trader's business" plus "the contractor is not related to you"; collect document no., date, issuer, issuer EIK/ЕГН, amount and the home address for Appendix 10 Part VIII `[verify чл. 22е]` (files: `questions.yaml` L9D, `ReliefRules2026.kt` HomeRepairRelief, `documents.yaml` new `repair_document`, `form.yaml` app10).
+DX12. Add relief documents: `mortgage_bank_certificate` (interest, principal, contract date, spouse data; attached), `donation` (recipient, EIK, code 01/02/03, amount, date; attached), `foreign_tax_proof` (Appendix 9); declare the `donation` type the engine already reads (files: `documents.yaml`, `ReliefRules2026.kt`, submission-service attachments).
+DX13. Securities: add `asset_kind` (shares/fx/crypto) to `broker_statement`, compute Appendix 5 Table 2 per code with 10% expenses on the net gain `[verify on 2026 form]`; add trade date and venue for conversion and the exemption (files: `documents.yaml`, `SalesBuilder2026.kt`, `parameters.yaml`, `form.yaml` app5).
+DX14. Notary deed: add `share` (%), `acquired_by` (purchase/inheritance/gift → cost 0), `instalments` with the part received in the year, the App. 5 code; say in help that the acquisition price comes from the acquisition deed (files: `documents.yaml`, `SalesBuilder2026.kt`).
+DX15. NRA statement as a source: rows of payer EIK, name, code, amount, contributions, tax, and reliefs used at the employer; let the engine use it when certificates are missing, with duplicate detection by EIK and code (files: `documents.yaml`, `IncomeBuilder2026.kt`, `skills/tax-law/bg-source-documents`).
+DX16. Questionnaire: employment questions on main employer and reliefs applied by the employer; F1 multi with lawyer and farm split; an "other income (чл. 35)" path to образец № 4 and Appendix 6; self-insured path without payer documents (files: `questions.yaml`, `IncomeBuilder2026.kt`).
+DX17. Row labels from the 2025 editions: Appendix 3 rows 6–10 and Part I payers; Appendix 10 Parts VIII–XI; correct the form check's App. 1 row reference; re-check on the 2026 forms (files: `form.yaml`, `docs/legal/form-2001-check-2026-11.md`, `skills/tax-law/bg-form-2001-and-appendices`).
+DX18. Skills: fix `bg-source-documents` (sb_45_5, СИС fields, NRA statement fields, 2005/2006 signed by the claimant, payslips not accepted) and `bg-reliefs-and-deductions` (proof column) (files: the two SKILL.md files).
+DX19. Payslips: do not add a payslip document type; point users without a certificate to the NRA statement (files: `documents.yaml` help of `sb_45_1`, client copy).
+
+## Confirmed as correct
+
+- The certificate under чл. 45, ал. 1 is the right document for Appendix 1; one per employer; issued on
+  request within 14 days; amounts in euro for income paid in 2026 (handbook V.3).
+- Our template check "annual base = taxable income − contributions" matches row 2 of the official
+  certificate: the meaning of "Облагаем доход" in the template is right; the engine is what differs.
+- The СИС checks: net = gross − contributions − tax (row 9) ✓; taxable = gross − expenses (row 3) ✓ in
+  meaning.
+- "Tax ≤ 10% of gross" on the ал. 5 certificate always holds (tax is 10% of an amount below gross).
+- Preferring a payer's annual certificate over its СИС for the same payer (`slip_covered_by_certificate`)
+  is sound: the certificate is the year's total.
+- Expense rates 60/40/25% by code group and 10% for rent; 10% of the positive difference for real estate
+  (codes 501, 502, 505 only); securities taxed on gains less losses of the year.
+- Certificates and СИС are **not** attached to the return (NRA page): the product keeps them only as
+  sources. Forms 2005 and 2006 are attached unless the relief was used in full at the employer (confirms
+  form check finding 8).
+- Appendix 1 Part III row 1 is the last row of the certificate; contributions abroad also reduce the base.
+
+## Not checked
+
+- The current editions of образци 3, 3а and 4 (2024 order ЗМФ-1532 and 2025 order ЗМФ-1099): not found as
+  files; the 2019 text was used. The 2025 образец № 1 was checked.
+- The 2026 editions of all forms (published from late 2026; Appendix 1–10 rows may move again).
+- Appendices 4, 6, 9 and 13 row by row (rent codes 401–403, чл. 35 codes 601–606, foreign tax, exempt
+  sales).
+- The full text of чл. 22е (contractor condition) and of чл. 45 in its 2026 wording.
+- Real filled certificates from payroll software, real СИС, Bulgarian and foreign broker statements: none
+  public; layouts and wording of vendor variants are unknown.
+- Whether Bulgarian investment intermediaries report sales to the NRA (prefill of Appendix 5).
+- ТЕЛК/НЕЛК decision layout and the insurer and bank certificate layouts (no official samples).

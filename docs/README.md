@@ -12,6 +12,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [CLAUDE.md](../CLAUDE.md): working rules for agents and the scheduled routine
 - [Code guidelines](engineering/code-guidelines.md): layers, function shape, SOLID, feature flags, docs
 - [Form 2001 check, November 2026](legal/form-2001-check-2026-11.md): our form model and rules against the official form
+- [Documents check, November 2026](legal/documents-check-2026-11.md): the documents we ask for, their fields and where they land, against the official samples
 
 ## Main folders
 

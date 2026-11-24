@@ -6,6 +6,20 @@ field extraction with no LLM and no cloud OCR. Package `docscan` in `src/docscan
 [contracts/openapi/document.yaml](../../contracts/openapi/document.yaml); flow:
 [documents contract](../../contracts/documents/README.md).
 
+## Real-world samples
+
+The templates in `templates/` use synthetic layouts. The official blank samples to compare wording and
+fields against (no files are kept in this repository; see
+[the documents check](../../docs/legal/documents-check-2026-11.md)):
+
+- employer certificate, чл. 45, ал. 1 (образец № 1), 2025: nra.bg, Формуляри, ЗДДФЛ 2025,
+  `nra.bg/wps/portal/nra/documents/taxes/zddfl/2025/2d9c4aa1-c78a-47a3-8920-7854e2d17a2b`;
+- certificate чл. 45, ал. 5 (образец № 3), сметка за изплатени суми чл. 45, ал. 4 (образец № 3а), certificate
+  чл. 45, ал. 7 (образец № 4): State Gazette no. 94 of 29 November 2019, pp. 120–124 (order ЗМФ-996); later
+  editions by orders of 2024 and 2025 not yet seen;
+- declarations образец 2005 and 2006 (2025): `nra.bg/wps/portal/nra/documents/documents_priority/53a41081-4fe6-497e-8252-553ab9caef26`
+  and `…/7e48fdab-02ac-4aab-932d-9327c29b10ca`.
+
 ## Run, test (from `services/document-service`)
 
 ```bash
