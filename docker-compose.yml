@@ -6,6 +6,9 @@ name: taxfiller
 services:
   postgres:
     image: postgres:16-alpine
+    # local development and tests: the running services and the parallel Gradle test contexts (a pool of 10
+    # each) exceed the default 100 connections and tests then fail with "remaining connection slots"
+    command: ['postgres', '-c', 'max_connections=400']
     environment:
       POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_SUPERPASS:-dev-postgres}
