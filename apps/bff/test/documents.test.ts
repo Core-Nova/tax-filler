@@ -685,6 +685,46 @@ describe('documents list merged with filing-service state (L21, L22)', () => {
     });
   });
 
+  it('passes the short label from filing-service (J08 tiles "Employer 1: <name>")', async () => {
+    await setup();
+    docs.by.list = { status: 200, body: { documents: [{ documentId: DOC, status: 'done' }] } };
+    filing.by.caseDocuments = {
+      status: 200,
+      body: {
+        documents: [
+          {
+            documentId: DOC,
+            docType: 'sb_45_1',
+            source: 'SCANNED',
+            status: 'confirmed',
+            warnings: [],
+            label: 'Employer A',
+          },
+          {
+            documentId: D2,
+            docType: 'sb_45_1',
+            source: 'TYPED',
+            status: 'confirmed',
+            warnings: [],
+            label: 'Employer B',
+          },
+          {
+            documentId: D3,
+            docType: 'other',
+            source: 'TYPED',
+            status: 'confirmed',
+            warnings: [],
+            label: null,
+          },
+        ],
+      },
+    };
+    const out = (await list()).json().documents;
+    expect(out[0].label).toBe('Employer A');
+    expect(out[1].label).toBe('Employer B');
+    expect(out[2]).not.toHaveProperty('label');
+  });
+
   it('does not invent entries for scanned documents document-service no longer lists', async () => {
     await setup();
     docs.by.list = { status: 200, body: { documents: [] } };

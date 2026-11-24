@@ -479,6 +479,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     status: string;
     warnings?: unknown[];
     at?: string;
+    /** Short name from the type's labelField (an employer or recipient name), when filled in (J08). */
+    label?: string | null;
   }
 
   /** One call to filing-service, with a limit; any problem returns nothing (the user sees no error). */
@@ -522,6 +524,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
         ...(e.source === 'TYPED' ? { typed: true } : {}),
         ...(e.source === 'SCANNED' && e.status === 'confirmed' ? { confirmed: true } : {}),
         ...(e.warnings && e.warnings.length > 0 ? { warnings: e.warnings } : {}),
+        ...(e.label ? { label: e.label } : {}),
       };
     });
     const typedOnly = entries
@@ -532,6 +535,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
         docType: e.docType ?? null,
         source: 'TYPED',
         typed: true,
+        ...(e.label ? { label: e.label } : {}),
         ...(e.at ? { createdAt: e.at, updatedAt: e.at } : {}),
       }));
     return [...merged, ...typedOnly];

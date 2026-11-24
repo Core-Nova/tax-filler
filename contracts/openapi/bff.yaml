@@ -541,8 +541,8 @@ paths:
         Calls filing-service for the required documents and for the case's documents by source, and
         document-service for the stored documents (the filing call has a 2 second limit; if it fails the list is
         shown as document-service reported it). Each stored document gets `source`, `proposalStatus`,
-        `confirmed: true` (scanned and confirmed), `typed: true` (typed by hand) and `warnings` when there are
-        any; typed documents document-service never saw are added as
+        `confirmed: true` (scanned and confirmed), `typed: true` (typed by hand), `label` (the short name from
+        filing-service, when filled in) and `warnings` when there are any; typed documents document-service never saw are added as
         `{documentId, status: "done", docType, source: "TYPED", typed: true, createdAt, updatedAt}`.
         The client builds tile state from this alone. When one half is missing the other is returned with
         `partial: true`. A 403 or 404 from either is never softened.
@@ -1901,6 +1901,7 @@ components:
         proposalStatus: { type: string, enum: [proposed, confirmed, failed], description: Only in the page list }
         confirmed: { type: boolean, description: Scanned and confirmed; only in the page list }
         typed: { type: boolean, description: Typed by hand; only in the page list }
+        label: { type: string, description: "Short name from the type's labelField (an employer or recipient name), when filled in; only in the page list (J08)" }
         warnings:
           type: array
           description: The proposal's warnings (e.g. year_mismatch); only in the page list, only when there are any
@@ -3232,6 +3233,7 @@ components:
         proposalStatus: { type: string, enum: [proposed, confirmed, failed], description: Only in the page list }
         confirmed: { type: boolean, description: Scanned and confirmed; only in the page list }
         typed: { type: boolean, description: Typed by hand; only in the page list }
+        label: { type: string, description: "Short name from the type's labelField (an employer or recipient name), when filled in; only in the page list (J08)" }
         warnings:
           type: array
           description: The proposal's warnings (e.g. year_mismatch); only in the page list, only when there are any
