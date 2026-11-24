@@ -22,7 +22,7 @@
     "k8s:unpark": "node scripts/k8s-park.mjs unpark",
     "k8s:mem": "node scripts/k8s-mem.mjs",
     "git:sync": "node scripts/git-sync.mjs",
-    "lint": "pnpm contracts:check && pnpm lint:ts && pnpm lint:format",
+    "lint": "pnpm contracts:check && pnpm --filter @taxfiller/api-types check && pnpm lint:ts && pnpm lint:format",
     "lint:ts": "eslint .",
     "lint:suppress-update": "eslint . --prune-suppressions",
     "lint:format": "prettier --check \"**/*.{ts,tsx,js,mjs,json,yml,yaml}\"",

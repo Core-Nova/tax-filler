@@ -7,6 +7,7 @@ WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/client/package.json apps/client/package.json
 COPY apps/bff/package.json apps/bff/package.json
+COPY packages/api-types/package.json packages/api-types/package.json
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @taxfiller/client...
 COPY tsconfig.base.json ./

@@ -3,6 +3,7 @@
  * attaches by itself; scripts never see a token. Changing requests carry the CSRF token that
  * `/me` returned.
  */
+import type { ClientFlags, CreateDocument, Me as ApiMe, Problem } from '@taxfiller/api-types';
 import type {
   DocumentFieldsResponse,
   DocumentValues,
@@ -27,13 +28,7 @@ import { SAVE_TIMEOUT_MS } from '../features/questionnaire/model/saveStatus';
 /** The tax year the app works on for now; the case is created for it on first use. */
 export const TAX_YEAR = 2026;
 
-export interface Me {
-  id: string;
-  roles: string[];
-  via: 'cookie' | 'bearer';
-  csrfToken?: string;
-  sessionExpiresAt?: string;
-}
+export type Me = ApiMe;
 
 export class ApiError extends Error {
   constructor(
@@ -85,7 +80,7 @@ export class Api {
   }
 
   /** The `client: true` feature flags evaluated for the caller (anonymous allowed). */
-  flags(): Promise<{ flags: Record<string, boolean | string>; revision: number }> {
+  flags(): Promise<ClientFlags> {
     return this.request('GET', '/api/v1/flags');
   }
 
@@ -192,10 +187,7 @@ export class Api {
     return this.request('GET', `${this.docBase(caseId)}`);
   }
 
-  createDocument(
-    caseId: string,
-    body: { docTypeHint?: string; contentType: string; size: number; filename: string },
-  ): Promise<UploadTicket> {
+  createDocument(caseId: string, body: CreateDocument): Promise<UploadTicket> {
     return this.request('POST', this.docBase(caseId), body);
   }
 
@@ -370,13 +362,10 @@ export class Api {
     let codes: string[] = [];
     let parts: string[] = [];
     try {
-      const problem = (await res.json()) as {
-        code?: string;
-        requestId?: string;
-        errors?: FieldError[];
-        codes?: string[];
-        parts?: string[];
-      };
+      // `errors` is narrowed: the BFF sends field and code together for a save
+      const problem = (await res.json()) as Partial<
+        Pick<Problem, 'code' | 'requestId' | 'codes' | 'parts'>
+      > & { errors?: FieldError[] };
       code = problem.code ?? code;
       requestId = problem.requestId;
       errors = Array.isArray(problem.errors) ? problem.errors : [];

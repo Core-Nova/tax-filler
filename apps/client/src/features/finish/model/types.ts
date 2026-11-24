@@ -1,5 +1,13 @@
 /** Shapes of the BFF `finish` routes (contracts/openapi/bff.yaml, tag finish). Money is a decimal string. */
-import type { CaseInfo, LocalText } from '../../../interview/types';
+import type {
+  EditTarget as ApiEditTarget,
+  MissingPage as ApiMissingPage,
+  Preparation as ApiPreparation,
+  PrepareResult as ApiPrepareResult,
+  Review as ApiReview,
+  ReviewLine as ApiReviewLine,
+} from '@taxfiller/api-types';
+import type { CaseInfo } from '../../../interview/types';
 
 export interface DetailsFields {
   firstName?: string | null;
@@ -37,81 +45,13 @@ export interface FieldError {
   code: string;
 }
 
-export interface EditTarget {
-  screen: 'interview' | 'documents' | 'details';
-  key: string;
-}
-
-export interface MissingItem {
-  kind: 'QUESTION' | 'DOCUMENT' | 'DETAIL';
-  key: string;
-  reason: LocalText;
-  target: EditTarget;
-}
-
-export interface MissingPage {
-  case: CaseInfo;
-  missing: MissingItem[];
-}
-
-export interface ReviewLine {
-  code: string;
-  label: LocalText;
-  value: string;
-  edit?: EditTarget | null;
-}
-
-export interface ReviewCard {
-  id: string;
-  title: LocalText;
-  lines: ReviewLine[];
-}
-
-export interface ReviewWarning {
-  code: string;
-  severity: 'WARNING' | 'ERROR';
-  text: LocalText;
-  ackRequired: boolean;
-  blocking: boolean;
-  edit?: EditTarget | null;
-}
-
-export interface Preparation {
-  id: string;
-  caseId: string;
-  caseVersion: number;
-  createdAt: string;
-}
-
-/** Something the answers led to that this return does not contain (a handoff stop screen). */
-export interface NotIncluded {
-  outcomeKey: string;
-  reason: 'handoff';
-  /** The outcome's title when the server could name it, else null: the screen has a generic line. */
-  title: LocalText | null;
-  /** The deciding question, so "Change my answer" opens it. */
-  edit: EditTarget | null;
-}
-
-export interface Review {
-  case: CaseInfo;
-  result: {
-    kind: 'refund' | 'pay' | 'zero';
-    amount: string;
-    discount: { eligible: boolean; amount: string };
-  };
-  cards: ReviewCard[];
-  warnings: ReviewWarning[];
-  verify: string[];
-  /** Absent from an older BFF. */
-  notIncluded?: NotIncluded[];
-  missingCount: number;
-  canPrepare: boolean;
-  preparation: Preparation | null;
-  previousPreparations: Preparation[];
-}
-
-export interface PrepareResult {
-  case: CaseInfo;
-  preparation: Preparation;
-}
+export type EditTarget = ApiEditTarget;
+export type MissingPage = ApiMissingPage;
+export type MissingItem = MissingPage['missing'][number];
+export type ReviewLine = ApiReviewLine;
+export type Preparation = ApiPreparation;
+export type Review = ApiReview;
+export type ReviewCard = Review['cards'][number];
+export type ReviewWarning = Review['warnings'][number];
+export type NotIncluded = Review['notIncluded'][number];
+export type PrepareResult = ApiPrepareResult;

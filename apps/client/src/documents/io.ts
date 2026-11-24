@@ -3,6 +3,7 @@
  * object storage. Kept apart from logic.ts so that stays pure.
  */
 import { Platform } from 'react-native';
+import type { CreateDocument } from '@taxfiller/api-types';
 import type { Api } from '../api/client';
 import type { UploadTicket } from './types';
 
@@ -87,7 +88,8 @@ export async function uploadDocument(
 ): Promise<string> {
   const ticket = await api.createDocument(caseId, {
     ...(docType && docType !== 'other' ? { docTypeHint: docType } : {}),
-    contentType: file.type,
+    // `fileProblem` (logic.ts) already refused every type outside ACCEPTED_TYPES, the contract's enum
+    contentType: file.type as CreateDocument['contentType'],
     size: file.size,
     filename: file.name,
   });

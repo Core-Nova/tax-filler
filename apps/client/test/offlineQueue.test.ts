@@ -19,7 +19,7 @@ const item = (key: string, value: PendingAnswer['value'], version = 4): PendingA
 
 function response(version: number): InterviewResponse {
   return {
-    case: { id: 'c1', taxYear: 2026, currency: 'EUR', status: 'DRAFT', version },
+    case: { id: 'c1', taxYear: 2026, currency: 'EUR', status: 'in_progress', version },
     step: {
       schemaVersion: 1,
       question: null,

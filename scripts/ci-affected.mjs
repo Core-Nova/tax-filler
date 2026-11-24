@@ -87,6 +87,13 @@ export const CROSS_LINKS = [
     ],
   },
   {
+    re: /^contracts\/openapi\/bff\.yaml$/,
+    ts: ['@taxfiller/api-types'],
+    guards: [
+      { file: 'packages/api-types/scripts/generate.mjs', needle: 'contracts/openapi/bff.yaml' },
+    ],
+  },
+  {
     re: /^flags\//,
     kotlin: ['libs/flags'],
     ts: ['@taxfiller/flags', '@taxfiller/client'],

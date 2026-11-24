@@ -1,4 +1,5 @@
 /** Shapes of the documents contract (contracts/documents/README.md, contracts/openapi/document.yaml). */
+import type { UploadTicket as ApiUploadTicket } from '@taxfiller/api-types';
 import type { LocalText } from '../interview/types';
 
 export type DocStatus =
@@ -56,13 +57,8 @@ export interface DocumentsResponse {
   partial?: boolean;
 }
 
-export interface UploadTicket {
-  documentId: string;
-  uploadUrl: string;
-  method: string;
-  headers: Record<string, string>;
-  expiresInSeconds?: number;
-}
+/** `UploadTicket` of contracts/openapi/bff.yaml. */
+export type UploadTicket = ApiUploadTicket;
 
 /** One choice of a `choice` field. */
 export interface FieldOption {

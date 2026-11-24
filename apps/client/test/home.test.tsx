@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { CaseInfo } from '../src/interview/types';
 import { HomeBody } from '../src/features/home/components/HomeBody';
 import { HomeStages } from '../src/features/home/components/HomeStages';
 import {
@@ -12,7 +13,13 @@ import {
 } from '../src/features/home/model/home';
 import { renderDom } from './dom';
 
-const CASE = { id: 'c1', taxYear: 2026, currency: 'EUR', status: 'in_progress', version: 1 };
+const CASE: CaseInfo = {
+  id: 'c1',
+  taxYear: 2026,
+  currency: 'EUR',
+  status: 'in_progress',
+  version: 1,
+};
 const IDS: StageId[] = ['questions', 'documents', 'details', 'review', 'prepared'];
 
 function homeOf(states: StageState[], next: HomeData['next'], hasCase = true): HomeData {

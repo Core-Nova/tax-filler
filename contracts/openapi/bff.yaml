@@ -1779,6 +1779,10 @@ components:
           type: array
           description: "`warnings_not_acknowledged`: the WARNING codes still to acknowledge"
           items: { type: string }
+        parts:
+          type: array
+          description: "`export_incomplete`: the services that did not answer (see `GET /api/v1/account/export`)"
+          items: { type: string }
     ClientFlags:
       type: object
       required: [flags, revision]

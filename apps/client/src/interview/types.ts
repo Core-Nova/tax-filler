@@ -1,3 +1,5 @@
+import type { Case, Localized } from '@taxfiller/api-types';
+
 /** Shapes of the question contract (contracts/questions/README.md). */
 export type KnownQuestionType =
   'SINGLE' | 'MULTI' | 'MONEY' | 'NUMBER' | 'PERCENT' | 'COUNTRY' | 'TEXT' | 'DATE' | 'IDENTIFIER';
@@ -5,10 +7,7 @@ export type KnownQuestionType =
 /** Unknown strings are allowed on purpose: the renderer falls back to a text field. */
 export type QuestionType = KnownQuestionType | (string & {});
 
-export interface LocalText {
-  bg: string;
-  en: string;
-}
+export type LocalText = Localized;
 
 export interface Option {
   value: string;
@@ -85,13 +84,8 @@ export interface Step {
   page?: BlockPage;
 }
 
-export interface CaseInfo {
-  id: string;
-  taxYear: number;
-  currency: string;
-  status: string;
-  version: number;
-}
+/** The case as the BFF sends it (`Case` in contracts/openapi/bff.yaml). */
+export type CaseInfo = Case;
 
 export type AnswerValue = string | number | string[];
 

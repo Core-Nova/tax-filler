@@ -1,0 +1,3589 @@
+/**
+ * GENERATED from contracts/openapi/bff.yaml by scripts/generate.mjs. Do not edit:
+ * change the contract and run `pnpm --filter @taxfiller/api-types generate`.
+ */
+
+export interface paths {
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liveness */
+        get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The client feature flags, evaluated for the caller
+         * @description Only flags marked `client: true` in the registry, evaluated for the signed-in user, or the values
+         *     everyone gets when nobody is signed in. Flags carry no data and decide no access, so no session is
+         *     required. The route exists only when the BFF runs with the flag service. A valid session or bearer
+         *     token personalizes the answer; an invalid bearer token is 401.
+         */
+        get: operations["getFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anonymous quick estimate from a few numbers
+         * @description Public: no session, no CSRF token (no cookie is used; a stale cookie does no harm). Passes tax-engine's
+         *     public `POST /v1/estimate` (no token). The body is validated here, passed on and the answer is passed back
+         *     unchanged: the BFF calculates nothing. `low` and `high` are the provisional band around `result`
+         *     (`verify` always names `estimate.band_percent`, so the screen says "about" and shows the
+         *     not-legal-advice line). Nothing is stored; the request body and the amounts are never logged.
+         *
+         *     **Rate limit** per client address (the client address Fastify resolves: `X-Forwarded-For` when
+         *     `TRUST_PROXY=true`, else the connection address), fixed window, default 10 per 60 seconds
+         *     (`ESTIMATE_RATE_LIMIT`, `ESTIMATE_RATE_WINDOW_SECONDS`), counted in Redis with the address hashed. Every
+         *     request counts, valid or not. Over the limit: 429 `rate_limited` with `Retry-After` in seconds. If the
+         *     counter store is down the call is let through (the landing page keeps working).
+         */
+        post: operations["estimate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The home screen - stages and where to continue (J11)
+         * @description Composed by the BFF from filing-service (`GET /cases`, then for the return of the **latest tax year**
+         *     `GET /cases/{id}/interview`, `/missing` and `/documents`). It calculates nothing and carries no amount or
+         *     personal data.
+         *
+         *     `stages` is always the five stages in order (`questions`, `documents`, `details`, `review`, `prepared`),
+         *     each `not_started`, `in_progress` or `done`:
+         *     - `questions`: `done` when the interview step is done; `in_progress` once something is answered.
+         *     - `documents`: `done` when the questions are done and no DOCUMENT is missing; `in_progress` once a document
+         *       was added or the questions are done; else `not_started`.
+         *     - `details`: `done` when the questions are done and no DETAIL is missing; `in_progress` when the questions
+         *       are done and a detail is missing.
+         *     - `review`: `done` from status `prepared` on; `in_progress` when the questions are done and nothing is
+         *       missing.
+         *     - `prepared`: `done` from status `prepared` on.
+         *
+         *     `next` is the one place "Continue" opens: the interview (where the person left off) while questions are
+         *     open, else the first `missing` entry (`documents`, `details` or `interview` with its `key`), else `review`,
+         *     or `prepared` once prepared. Without a case: `case` and `progress` are null, every stage `not_started`, `next`
+         *     is `interview`. The documents read is best effort; when it fails the home still opens.
+         */
+        get: operations["getHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start sign-in (redirect to identity-service, code flow with PKCE)
+         * @description Sets the short-lived `tf_login` cookie (10 minutes, path `/api/v1/auth`) that binds the attempt to this browser.
+         */
+        get: operations["login"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish sign-in (target of the identity redirect)
+         * @description Exchanges the code, creates a new session (a new id every time: an id planted earlier is useless),
+         *     sets the session cookie and redirects to the web app.
+         */
+        get: operations["loginCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the cookie session
+         * @description Answers 204 even when nobody is signed in. With a cookie session the CSRF header is required.
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account
+         * @description Passes identity-service's `POST /users`. The answer is the same whether or not the address existed.
+         *     Public: no session, no CSRF token.
+         */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an e-mail address with the token from the link
+         * @description Public: no session, no CSRF token.
+         */
+        post: operations["verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a password-reset link by e-mail
+         * @description Passes identity-service's `POST /password-reset/requests`. Public: no session, no CSRF token. Answers 202
+         *     with the same body for every well-formed address and every outcome (unknown address, unverified account,
+         *     identity's own limits, identity not reachable), so it cannot be used to find out who has an account. Only a
+         *     malformed address is refused (400, format only). The browser's address (`req.ip`, which follows
+         *     `TRUST_PROXY`) goes to identity in `X-Client-Ip` for its per-address limit; an `X-Client-Ip` header sent by
+         *     the browser is ignored. The link in the mail is valid once, for 30 minutes. Address and token are never logged.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with the token from the reset link
+         * @description Passes identity-service's `POST /password-reset/confirm`. Public: no session, no CSRF token. On success every
+         *     session of the account is ended (the person signs in again). A weak password does not spend the link.
+         */
+        post: operations["confirmPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is signed in
+         * @description `csrfToken` and `sessionExpiresAt` are present only for a cookie session (a bearer caller has no
+         *     session). The browser sends `csrfToken` back in `X-CSRF-Token` on changing requests.
+         */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's cases
+         * @description A bare array, as filing-service returns it.
+         */
+        get: operations["listCases"];
+        put?: never;
+        /**
+         * Start (or get) the case for a tax year
+         * @description filing-service `POST /cases`. One case per taxpayer and year; the answer is 200 either way. `taxYear` defaults to 2026.
+         */
+        post: operations["createCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One case */
+        get: operations["getCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/interview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The current interview step
+         * @description filing-service `GET /cases/{id}/interview`. The step is rendered by the client from data only
+         *     (`contracts/questions/README.md`; the schema is `InterviewStep` in `tax-engine.yaml`).
+         */
+        get: operations["getInterview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/answers/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the answer to a question; returns the next step */
+        put: operations["putAnswer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything the documents page needs, from three calls merged
+         * @description Calls filing-service for the required documents and for the case's documents by source, and
+         *     document-service for the stored documents (the filing call has a 2 second limit; if it fails the list is
+         *     shown as document-service reported it). Each stored document gets `source`, `proposalStatus`,
+         *     `confirmed: true` (scanned and confirmed), `typed: true` (typed by hand), `label` (the short name from
+         *     filing-service, when filled in) and `warnings` when there are any; typed documents document-service never saw are added as
+         *     `{documentId, status: "done", docType, source: "TYPED", typed: true, createdAt, updatedAt}`.
+         *     The client builds tile state from this alone. When one half is missing the other is returned with
+         *     `partial: true`. A 403 or 404 from either is never softened.
+         */
+        get: operations["getDocumentsPage"];
+        put?: never;
+        /**
+         * Register an upload and get the pre-signed URL
+         * @description Looks up the case (for its tax year), then document-service `POST /documents`. The client then `PUT`s the
+         *     bytes to `uploadUrl` directly (not through the BFF) and calls `complete`. The BFF does not rewrite
+         *     `uploadUrl`.
+         */
+        post: operations["createDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/documents/required": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Documents the case's answers make necessary */
+        get: operations["getRequiredDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status, document type and extracted fields (when done)
+         * @description document-service `GET /documents/{id}`; the case id in the path is validated for shape only, the service checks ownership.
+         */
+        get: operations["getDocument"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one document with what was stored for it (J08)
+         * @description Two steps. First filing-service removes the confirmed or typed values and any proposal (`If-Match` is passed on;
+         *     a stale version is 409 `case_changed` and nothing else happens). Then document-service deletes the original,
+         *     page images and extraction; its 404 is fine when filing-service removed something (a typed document never
+         *     reached it). When filing-service knows nothing of the document (a scan nobody confirmed) only document-service
+         *     is asked and the answer is 204. When document-service fails after filing-service removed the values the answer
+         *     is 502; trying again removes the file (filing-service then answers 404, which is fine).
+         */
+        delete: operations["deleteDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/documents/{documentId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check the uploaded object and queue the scan (idempotent) */
+        post: operations["completeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/documents/{documentId}/pages/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Page image for the confirm screen
+         * @description `file` is `<zero-based page>.png`. The page holds personal data, so the BFF answers
+         *     `Cache-Control: private, max-age=300` (this browser only, briefly), not document-service's `no-store`.
+         */
+        get: operations["getPageImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/proposals/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The scanner's proposed fields, with labels */
+        get: operations["getProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/proposals/{documentId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Store the values a person confirmed */
+        post: operations["confirmProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/documents/fields/{docType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The fields of a document type, to type one by hand (J08)
+         * @description filing-service `GET /cases/{id}/documents/fields/{docType}` relayed unchanged (labels, types, required, `choice` options).
+         */
+        get: operations["getDocumentFields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/documents/{documentId}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The values stored for one document, to edit them (J08)
+         * @description filing-service `GET /cases/{id}/documents/{documentId}/values` relayed unchanged; `Cache-Control: no-store`. 404 `document_not_found` when nothing is stored for it.
+         */
+        get: operations["getDocumentValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/documents/{documentId}/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Type the values of a document instead of scanning it
+         * @description The BFF does not forward `If-Match` on this call (the code passes only the body); filing-service therefore skips the version check.
+         */
+        post: operations["enterDocumentManually"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your details (M07)
+         * @description filing-service `GET /cases/{id}/details`, relayed unchanged (`DetailsResponse` in `filing.yaml`): `stored`
+         *     with the personal number masked, and `suggested` values from confirmed documents while nothing is
+         *     stored. `?reveal=egn` is passed on (owner in person only; a delegate gets 403 `reveal_owner_only`).
+         *     `Cache-Control: no-store`. The BFF never logs the body.
+         */
+        get: operations["getDetails"];
+        /**
+         * Save your details (M07)
+         * @description filing-service `PUT /cases/{id}/details` with `If-Match`. A 400 `validation_failed` is relayed with its
+         *     `errors[{field, code}]` so the screen can mark each field; values are never echoed. A save bumps the case
+         *     version (the returned `case.version` is the one to send next).
+         */
+        put: operations["putDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is still needed (the "to finish" screen, M08)
+         * @description filing-service `GET /cases/{id}/missing`, with a `target` added to each entry so the client opens the exact
+         *     place without knowing the rules: QUESTION → `{screen: "interview", key}` (route `/interview/<key>`),
+         *     DOCUMENT → `{screen: "documents", key}` (the tile of that document type), DETAIL → `{screen: "details",
+         *     key}` (the field). An empty `missing` means the review can open. filing's 503 `engine_unavailable` becomes
+         *     503 with the same code (the screen offers "try again").
+         */
+        get: operations["getMissing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The review screen (M09)
+         * @description Composed by the BFF from filing-service (`GET /cases/{id}`, `/computation`, `/missing`) and
+         *     submission-service (`GET /preparations?caseId=`, newest first). The BFF **calculates nothing**: every
+         *     amount is the engine's decimal string, passed through. It only groups:
+         *     - `result`: from `tax.result` (< 0 refund, > 0 to pay, 0 nothing), its absolute value as `amount`, and
+         *       `tax.discount`.
+         *     - `cards`: one per income category present, one for reliefs, one for tax; each line carries the
+         *       engine's label, value and an `edit` target (the question or document behind its first ref:
+         *       `answer:<key>` → interview, `item:<id>` → documents; none → no Edit link).
+         *     - `warnings`: the engine's `issues` with severity WARNING (each must be acknowledged before preparing,
+         *       `ackRequired: true`) and ERROR (block preparing; `blocking: true`).
+         *     - `verify`: not empty → the client shows the not-legal-advice line.
+         *     - `canPrepare`: no missing entries, no ERROR issues, status `in_progress`, `ready_for_review` or
+         *       `prepared`.
+         *     - `preparation`: the newest preparation for **this** case version, else null (an older version's
+         *       preparation is listed in `previousPreparations` only).
+         *     Viewing the review does not change the case status. As built: an `item:<id>` ref is turned into its
+         *     document type with one best-effort `GET /cases/{id}/documents` (2 s; on failure the key is the item id);
+         *     reads that disagree on the case version give 409 `case_changed`; submission-service down → the review
+         *     still opens with `preparation: null`.
+         */
+        get: operations["getReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare the return from the reviewed version (M06)
+         * @description Orchestrated by the BFF; each service authorizes for itself on the user's token.
+         *     1. Re-reads the computation of the current version; `If-Match` must equal it (else 409 `case_changed`).
+         *     2. Every WARNING issue code must be in `acknowledged` (else 409 `warnings_not_acknowledged` with the
+         *        missing codes in `codes`); ERROR issues → 422 `computation_has_errors`.
+         *     3. filing `POST /cases/{id}/transitions {to: ready_for_review}` with `If-Match` when the status is
+         *        `in_progress` (filing refuses with 409 `case_not_complete` while anything is missing).
+         *     4. submission `POST /preparations {caseId, caseVersion}` with an `Idempotency-Key` derived from case id
+         *        and version (a repeat returns the same preparation).
+         *     5. filing transition `to: prepared` when not already prepared.
+         *     A transition does not change the case version, so the preparation's `caseVersion` is the reviewed one.
+         *     Order of checks as built: missing or malformed `If-Match` → 400 `validation_failed`; ERROR issues (422)
+         *     before unacknowledged warnings (409).
+         *     If step 4 fails after step 3, the case stays `ready_for_review` (harmless; any edit drops it back to
+         *     `in_progress`) and the error is relayed.
+         */
+        post: operations["prepareReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/preparations/{preparationId}/form.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The prepared form 2001 as PDF (M10)
+         * @description Streamed from submission-service `GET /preparations/{id}/form.pdf`; the BFF first checks that the
+         *     preparation belongs to this case (else 404). `Cache-Control: private, no-store`,
+         *     `Content-Disposition: attachment; filename="form-2001-<year>.pdf"` (`?inline=1` → `inline`, for the
+         *     in-app viewer). The body is never logged or buffered to disk.
+         */
+        get: operations["downloadPreparedPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start admin sign-in (OIDC client `taxfiller-admin`)
+         * @description Answers only to the admin app origin (else 404). Identity refuses the admin client to anyone who is
+         *     not staff or did not use a second factor. Sets `tf_admin_login` (10 minutes, path `/api/admin/auth`).
+         */
+        get: operations["adminLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/auth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish admin sign-in
+         * @description On success sets the admin session cookie and redirects to the admin app. A refused sign-in redirects to
+         *     the admin app with `?signin_error=<reason>`.
+         */
+        get: operations["adminLoginCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in admin */
+        get: operations["adminMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End the admin session */
+        post: operations["adminLogout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every flag with its targeting for one environment
+         * @description admin-service `GET /admin/flags`.
+         */
+        get: operations["adminListFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/flags/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the rule of one flag in one environment
+         * @description The whole rule replaces the previous one. Unknown properties are rejected (400 `validation_failed`).
+         */
+        put: operations["adminUpdateFlag"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/flags/{key}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who changed a flag, when, from what to what */
+        get: operations["adminFlagHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/flags/{key}/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dry run, the value a subject would get now */
+        get: operations["adminEvaluateFlag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find an account by exact e-mail address
+         * @description identity `GET /admin/users?email=`. Exact match only. The address is a query parameter; the admin app keeps it out of its own URL.
+         */
+        get: operations["adminFindUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed-in clients of an account */
+        get: operations["adminUserSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the roles of an account
+         * @description Role names must match `^[A-Z][A-Z_]{1,39}$`; identity rejects unknown ones with `unknown_role`. `TAX_USER` is always kept.
+         */
+        put: operations["adminSetRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lock, unlock, resend verification, sign out everywhere
+         * @description `action` is one of `lock`, `unlock`, `resend-verification`, `sign-out-everywhere`; anything else is 400
+         *     `validation_failed`. SUPPORT may not act on an ADMIN account.
+         */
+        post: operations["adminUserAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/usage/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Totals per metric for today, 7 days and 30 days */
+        get: operations["adminUsageSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/usage/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counters per day, every day of the range present */
+        get: operations["adminUsageDaily"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/usage/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The six funnel steps in order */
+        get: operations["adminUsageFunnel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in devices of the account
+         * @description Passed on from identity-service `GET /users/me/sessions`; the device this request came from has `current: true`.
+         */
+        get: operations["listAccountSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign out one device
+         * @description The id is a session id from the list. 404 `session_not_found` when it is not one of the caller's.
+         */
+        delete: operations["signOutAccountSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/sessions/sign-out-everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out of every device, this one included
+         * @description When identity has ended all sessions the BFF session is destroyed too and the cookie cleared.
+         */
+        post: operations["signOutAccountEverywhere"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the account and its data everywhere
+         * @description Passed on to identity-service `DELETE /users/me` (owner in person, current password typed again).
+         *     On 202 the BFF session is destroyed and the cookie cleared; the services erase their data on
+         *     `user.deleted`. Errors keep identity's code: 403 `wrong_password`, 403 `delegated_token_refused`,
+         *     429 `too_many_attempts`, 409 `already_deleted`. The password is never logged. It is a POST with a
+         *     body, not a DELETE, because some proxies drop DELETE bodies.
+         */
+        post: operations["deleteAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download everything stored about the caller as one JSON file (GDPR art. 15 and 20)
+         * @description The BFF asks identity, filing, document, submission and notification services for their owner-only
+         *     `GET /users/me/export` with the caller's own token, all at once, and joins the answers (see
+         *     `contracts/events/export.md`). **All or nothing**: when any part cannot answer, there is no file; the
+         *     answer is 502 `export_incomplete` with `parts` naming the services that failed. A delegated token is
+         *     refused (403 `owner_in_person_required`). Limited to 3 per user and hour (429 `export_rate_limited`
+         *     with `Retry-After`). Audited by a log line with the user id; the file's content is never logged.
+         *     Prepared returns carry `pdfLink` (the BFF PDF route) instead of the service's path; document links
+         *     are pre-signed and expire in 15 minutes.
+         */
+        get: operations["exportMyData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        AccountSessions: {
+            sessions: {
+                id: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                lastSeenAt: string;
+                device: string | null;
+                current: boolean;
+            }[];
+        };
+        AccountExportFile: {
+            /** @enum {integer} */
+            exportVersion: 1;
+            /** Format: date-time */
+            generatedAt: string;
+            userId: string;
+            /** @description identity-service `GET /users/me/export` */
+            identity: Record<string, never>;
+            /** @description filing-service `GET /users/me/export` */
+            filing: Record<string, never>;
+            /** @description document-service `GET /users/me/export` */
+            documents: Record<string, never>;
+            /** @description submission-service `GET /users/me/export`, with `pdfLink` instead of `pdfPath` */
+            submission: Record<string, never>;
+            /** @description notification-service `GET /users/me/export` */
+            notifications: Record<string, never>;
+        };
+        Problem: {
+            type: string;
+            title: string;
+            status: number;
+            /**
+             * @description Stable. BFF's own: unauthenticated, invalid_token, csrf_token_invalid, validation_failed,
+             *     malformed_request, login_state_invalid, login_failed, weak_password, invalid_or_expired_link,
+             *     case_not_found, document_not_found, page_not_found, not_found, forbidden, upstream_error,
+             *     upstream_unavailable (admin routes), session_refresh_busy (503), request_failed (a service error without a code),
+             *     internal_error. Relayed from services unchanged: the codes of filing.yaml, document.yaml,
+             *     identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
+             *     admin_role_required, analyst_role_required, missing_from, missing_to, invalid_date,
+             *     invalid_range, range_too_long, invalid_tax_year, ...). Finish routes (phase M): warnings_not_acknowledged
+             *     (BFF), and relayed case_not_complete, computation_has_errors, engine_unavailable, illegal_transition,
+             *     case_not_editable, render_failed, preparation_not_found, idempotency_key_reused.
+             */
+            code: string;
+            detail?: string;
+            requestId?: string;
+            /** @description `validation_failed` (field problems, values never echoed) and `computation_has_errors` (issue codes) */
+            errors?: {
+                field?: string;
+                code?: string;
+            }[];
+            /** @description `warnings_not_acknowledged`: the WARNING codes still to acknowledge */
+            codes?: string[];
+            /** @description `export_incomplete`: the services that did not answer (see `GET /api/v1/account/export`) */
+            parts?: string[];
+        };
+        ClientFlags: {
+            flags: {
+                [key: string]: components["schemas"]["FlagValue"];
+            };
+            revision: number;
+        };
+        FlagValue: boolean | string;
+        RegisterRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+        };
+        Me: {
+            /** Format: uuid */
+            id: string;
+            roles: string[];
+            /** @enum {string} */
+            via: "cookie" | "bearer";
+            /** @description Cookie sessions only */
+            csrfToken?: string;
+            /**
+             * Format: date-time
+             * @description Cookie sessions only (absolute maximum)
+             */
+            sessionExpiresAt?: string;
+        };
+        AdminMe: {
+            user: {
+                id: string;
+            };
+            roles: string[];
+            csrfToken: string;
+            /** Format: date-time */
+            sessionExpiresAt: string;
+        };
+        CreateCaseRequest: {
+            /** @default 2026 */
+            taxYear: number;
+        };
+        Case: {
+            /** Format: uuid */
+            id: string;
+            taxYear: number;
+            /** @enum {string} */
+            currency: "BGN" | "EUR";
+            /** @enum {string} */
+            status: "in_progress" | "ready_for_review" | "prepared" | "abandoned";
+            version: number;
+            /** @description Interview and case reads only (filing-service `Case.outcome`, passed through); the stop screen the interview ended in, else null */
+            outcome?: components["schemas"]["SavedOutcome"] | null;
+        };
+        SavedOutcome: {
+            key: string;
+            /** @enum {string} */
+            reason: "noReturn" | "notCovered" | "handoff";
+            /** @description The question that decided it; "Change my answer" goes there */
+            questionKey?: string | null;
+            packVersion?: string | null;
+        };
+        Localized: {
+            bg: string;
+            en: string;
+        };
+        EditTarget: {
+            /** @enum {string} */
+            screen: "interview" | "documents" | "details";
+            /** @description Question key, document type or details field */
+            key: string;
+        };
+        /** @description Every amount is optional, a string with at most 2 decimals (no number, no minus). Unknown fields are refused. */
+        EstimateRequest: {
+            taxYear: number;
+            /** @example 18000.00 */
+            employmentTaxable?: string;
+            employmentTaxWithheld?: string;
+            freelanceGross?: string;
+            rentGross?: string;
+            rentTaxPaid?: string;
+            children?: number;
+            /** @description Counted as a voluntary pension contribution */
+            otherReliefs?: string;
+        };
+        EstimateResponse: {
+            currency: string;
+            result: components["schemas"]["Money"];
+            low: components["schemas"]["Money"];
+            high: components["schemas"]["Money"];
+            verify: string[];
+        };
+        HomeView: {
+            case: components["schemas"]["Case"] | null;
+            stages: {
+                /** @enum {string} */
+                id: "questions" | "documents" | "details" | "review" | "prepared";
+                /** @enum {string} */
+                state: "not_started" | "in_progress" | "done";
+            }[];
+            progress: {
+                answered: number;
+                total: number;
+            } | null;
+            missingCount: number;
+            next: {
+                /** @enum {string} */
+                screen: "interview" | "documents" | "details" | "review" | "prepared";
+                /** @description The question, document type or detail to open; absent means where the person left off */
+                key?: string;
+            };
+        };
+        MissingPage: {
+            case: components["schemas"]["Case"];
+            missing: {
+                /** @enum {string} */
+                kind: "QUESTION" | "DOCUMENT" | "DETAIL";
+                key: string;
+                reason: components["schemas"]["Localized"];
+                target: components["schemas"]["EditTarget"];
+            }[];
+        };
+        /** @description Decimal string with two places, in the case currency */
+        Money: string;
+        ReviewLine: {
+            /** @description Form row code or step id from the engine */
+            code: string;
+            label: components["schemas"]["Localized"];
+            value: components["schemas"]["Money"];
+            edit?: components["schemas"]["EditTarget"] | null;
+        };
+        Preparation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            caseVersion: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Review: {
+            case: components["schemas"]["Case"];
+            result: {
+                /** @enum {string} */
+                kind: "refund" | "pay" | "zero";
+                amount: components["schemas"]["Money"];
+                discount: {
+                    eligible: boolean;
+                    amount: components["schemas"]["Money"];
+                };
+            };
+            cards: {
+                /** @description `income.EMPLOYMENT`, … , `reliefs`, `tax` */
+                id: string;
+                title: components["schemas"]["Localized"];
+                lines: components["schemas"]["ReviewLine"][];
+            }[];
+            warnings: {
+                code: string;
+                /** @enum {string} */
+                severity: "WARNING" | "ERROR";
+                text: components["schemas"]["Localized"];
+                ackRequired: boolean;
+                blocking: boolean;
+                edit?: components["schemas"]["EditTarget"] | null;
+            }[];
+            verify: string[];
+            /**
+             * @description What the person's answers led to that this return does not contain: the interview ended in a `handoff`
+             *     stop screen. The review lists it as "not included in this return". Empty when the interview did not end in one.
+             */
+            notIncluded: {
+                outcomeKey: string;
+                /** @enum {string} */
+                reason: "handoff";
+                /** @description The outcome's title when the engine still returns the same outcome (best effort), else null */
+                title: components["schemas"]["Localized"] | null;
+                /** @description The deciding question, so "Change my answer" opens it; null when none was saved */
+                edit: components["schemas"]["EditTarget"] | null;
+            }[];
+            missingCount: number;
+            canPrepare: boolean;
+            preparation: components["schemas"]["Preparation"] | null;
+            previousPreparations: components["schemas"]["Preparation"][];
+        };
+        PrepareResult: {
+            case: components["schemas"]["Case"];
+            preparation: components["schemas"]["Preparation"];
+        };
+        InterviewResponse: {
+            case: components["schemas"]["Case"];
+            /**
+             * @description tax-engine `InterviewStep` unchanged; schema in tax-engine.yaml, rules in contracts/questions/README.md.
+             *     At the end of an interview `step.outcome` carries `reason` (`noReturn`, `notCovered`, `handoff`) and
+             *     `step.outcomeQuestion` names the question that decided it; the BFF passes both through untouched.
+             */
+            step: {
+                [key: string]: unknown;
+            };
+            /** @description Stored answer of the question being revisited, else null */
+            currentValue?: unknown;
+            answers: {
+                [key: string]: unknown;
+            };
+        };
+        RequiredDocument: {
+            docType: string;
+            required: boolean;
+            count?: number | null;
+            title?: {
+                [key: string]: string;
+            };
+            help?: {
+                [key: string]: string;
+            };
+            because: string[];
+            /** @description More than `count` may be added (employers, sold properties, donations) */
+            repeatable?: boolean;
+            labelField?: string;
+        };
+        /** @enum {string} */
+        DocumentStatus: "awaiting_upload" | "uploaded" | "queued" | "reading" | "done" | "needs_review" | "unknown" | "failed" | "rejected";
+        /**
+         * @description document-service `Document` (document.yaml), with the extra keys the page merge adds for this case.
+         *     Fields only when `status` is `done` or `needs_review`.
+         */
+        Document: {
+            /** Format: uuid */
+            documentId: string;
+            caseId?: string;
+            taxYear?: number;
+            status: components["schemas"]["DocumentStatus"];
+            docType?: string | null;
+            typeHint?: string | null;
+            pageCount?: number | null;
+            failureReason?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            attempts?: number;
+            layout?: string | null;
+            fields?: {
+                [key: string]: unknown;
+            }[];
+            missingRequired?: string[];
+            checks?: Record<string, never>[];
+            /**
+             * @description Only in the page list
+             * @enum {string}
+             */
+            source?: "SCANNED" | "TYPED";
+            /**
+             * @description Only in the page list
+             * @enum {string}
+             */
+            proposalStatus?: "proposed" | "confirmed" | "failed";
+            /** @description Scanned and confirmed; only in the page list */
+            confirmed?: boolean;
+            /** @description Typed by hand; only in the page list */
+            typed?: boolean;
+            /** @description Short name from the type's labelField (an employer or recipient name), when filled in; only in the page list (J08) */
+            label?: string;
+            /** @description The proposal's warnings (e.g. year_mismatch); only in the page list, only when there are any */
+            warnings?: {
+                [key: string]: unknown;
+            }[];
+        };
+        DocumentsPage: {
+            required: components["schemas"]["RequiredDocument"][];
+            documents: components["schemas"]["Document"][];
+            /** @description One of the two services did not answer; the other half is shown */
+            partial?: boolean;
+        };
+        CreateDocument: {
+            /** @description Sent to document-service as `typeHint` */
+            docTypeHint?: string;
+            /** @enum {string} */
+            contentType: "application/pdf" | "image/jpeg" | "image/png";
+            size: number;
+            filename: string;
+        };
+        UploadTicket: {
+            /** Format: uuid */
+            documentId: string;
+            /**
+             * Format: uri
+             * @description Pre-signed PUT URL to the object store
+             */
+            uploadUrl: string;
+            /** @constant */
+            method: "PUT";
+            /** @description Headers the PUT must send exactly */
+            headers: {
+                [key: string]: string;
+            };
+            /** @constant */
+            expiresInSeconds: 600;
+        };
+        /** @description filing-service `Proposal` (filing.yaml), unchanged */
+        Proposal: {
+            /** Format: uuid */
+            documentId: string;
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "discarded" | "failed";
+            docType?: string;
+            reason?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            fields: {
+                key: string;
+                label: {
+                    [key: string]: string;
+                };
+                type: string;
+                required: boolean;
+                value?: unknown;
+                confidence: number;
+                page?: number;
+                bbox?: number[];
+                checks?: Record<string, never>[];
+            }[];
+            warnings: {
+                [key: string]: unknown;
+            }[];
+        };
+        Items: {
+            case: components["schemas"]["Case"];
+            /** Format: uuid */
+            documentId: string;
+            docType: string;
+            /** @description The document id, or `typed` */
+            source: string;
+            items: {
+                key: string;
+                value?: unknown;
+            }[];
+        };
+        FlagRule: {
+            everyone: boolean;
+            percentage: number | null;
+            allowList: string[];
+            roles: string[];
+            variant: string | null;
+        };
+        FlagState: {
+            key: string;
+            description: string;
+            owner: string;
+            type: string;
+            default: components["schemas"]["FlagValue"];
+            client: boolean;
+            removeBy: string;
+            variants: string[];
+            rule?: components["schemas"]["FlagRule"] | null;
+        };
+        AdminFlagList: {
+            environment: string;
+            flags: {
+                flag: components["schemas"]["FlagState"];
+                effective: components["schemas"]["FlagValue"];
+                updatedBy?: string | null;
+                /** Format: date-time */
+                updatedAt?: string | null;
+            }[];
+        };
+        FlagChange: {
+            id: number;
+            changedBy: string;
+            /** Format: date-time */
+            changedAt: string;
+            oldRule?: components["schemas"]["FlagRule"] | null;
+            newRule?: components["schemas"]["FlagRule"] | null;
+        };
+        AdminUser: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            /** @enum {string} */
+            status: "active" | "unverified" | "locked" | "deletion_requested";
+            roles: ("TAX_USER" | "ACCOUNTANT" | "SUPPORT" | "ADMIN" | "ANALYST")[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSignInAt: string | null;
+            mfaEnabled: boolean;
+        };
+        UsageSummary: {
+            /** @description Keys today, 7d, 30d; each maps metric name to count */
+            periods: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+        };
+        UsageDaily: {
+            days: {
+                /** Format: date */
+                day: string;
+                metrics: {
+                    [key: string]: number;
+                };
+            }[];
+        };
+        UsageFunnel: {
+            steps: {
+                /** @enum {string} */
+                step: "signups" | "verified" | "first_answers" | "documents_started" | "review_opened" | "prepared";
+                count: number;
+            }[];
+        };
+    };
+    responses: {
+        /** @description Error (problem details with a stable `code` and `requestId`) */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `case_changed`: someone else changed this return; reload the step */
+        CaseChanged: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `session_refresh_busy`: the session is alive but its access token could not be renewed right now (another replica is renewing it, or identity-service is unavailable); the session is kept, retry shortly */
+        SessionRefreshBusy: {
+            headers: {
+                /** @description Seconds */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: {
+        /**
+         * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+         *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+         */
+        CsrfToken: string;
+        /** @description `block` adds `step.page` (every applicable question of the current question's block, with the stored answer of each in `page.values`) for clients that show a block per page. Any other value is ignored. */
+        View: "block";
+        /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+        IfMatch: string;
+        /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+        CaseId: string;
+        DocumentId: string;
+        Environment: "dev" | "staging" | "prod";
+        /** @description Flag key, `area.name` */
+        FlagKey: string;
+        UserId: string;
+        /** @description First calendar day (inclusive), `YYYY-MM-DD` */
+        From: string;
+        /** @description Last calendar day (inclusive); the range is at most 366 days */
+        To: string;
+        /** @description Limits metrics that have a tax year to it */
+        TaxYear: number;
+    };
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "UP";
+                    };
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    getFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Flag values and the snapshot revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientFlags"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    estimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateRequest"];
+            };
+        };
+        responses: {
+            /** @description The estimate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateResponse"];
+                };
+            };
+            /** @description `validation_failed` here, or an engine refusal such as `invalid_amount` or `tax_year_required` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `year_not_supported` (no rule pack for the year) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` */
+            429: {
+                headers: {
+                    /** @description Seconds until the next window */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+        };
+    };
+    getHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The home view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the authorize endpoint */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    loginCallback: {
+        parameters: {
+            query: {
+                code: string;
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed in; redirect to the web app. Sets the session cookie. */
+            302: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `login_state_invalid` (missing, mismatched or used state) or `login_failed` (code exchange failed) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out; the cookie is cleared */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Verification link sent */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "verification_sent";
+                    };
+                };
+            };
+            /** @description `validation_failed` or `weak_password` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+        };
+    };
+    verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Verified */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `validation_failed` or `invalid_or_expired_link` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted (the same for every address) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "reset_requested";
+                    };
+                };
+            };
+            /** @description `validation_failed`: not an e-mail address */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirmPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    newPassword: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Password changed; all sessions ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `validation_failed`, `invalid_token` (unknown, used or expired link) or `weak_password` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    listCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    createCase: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateCaseRequest"];
+            };
+        };
+        responses: {
+            /** @description The case */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description `validation_failed` (year outside 2020-2100) or `tax_year_not_supported` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getInterview: {
+        parameters: {
+            query?: {
+                /** @description Question key to revisit (Back). A value that is not a plausible key is dropped, not an error. */
+                at?: string;
+                /** @description `block` adds `step.page` (every applicable question of the current question's block, with the stored answer of each in `page.values`) for clients that show a block per page. Any other value is ignored. */
+                view?: components["parameters"]["View"];
+            };
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Case, step and stored answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    putAnswer: {
+        parameters: {
+            query?: {
+                /** @description `block` adds `step.page` (every applicable question of the current question's block, with the stored answer of each in `page.values`) for clients that show a block per page. Any other value is ignored. */
+                view?: components["parameters"]["View"];
+            };
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The answer; JSON type follows the question type (money as decimal string) */
+                    value: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Case with its new version, the next step and stored answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewResponse"];
+                };
+            };
+            /**
+             * @description `validation_failed` (body shape), or the refusal code from tax-engine through filing-service
+             *     (`unknown_question`, `required`, `not_an_option`, `too_large`, `not_a_date`, ...). The client keeps the
+             *     user on the question and maps the code to text.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["CaseChanged"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getDocumentsPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Required documents and the documents of the case */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentsPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    createDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDocument"];
+            };
+        };
+        responses: {
+            /** @description Upload ticket (valid 10 minutes) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadTicket"];
+                };
+            };
+            /** @description `validation_failed`, or document-service's `unsupported_content_type` / `file_too_large` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getRequiredDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description tax-engine's `RequiredDocument` list (see tax-engine.yaml) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        documents: components["schemas"]["RequiredDocument"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document (see document.yaml `Document`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    deleteDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values were removed; the case with its new version (filing.yaml `Case`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Deleted (nothing was stored in filing-service) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `case_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    completeUpload: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued, or already past that */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        documentId: string;
+                        status: components["schemas"]["DocumentStatus"];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `upload_missing`: nothing was uploaded yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object was rejected and deleted: `size_mismatch`, `unsupported_file_type`, `unreadable_file`, `too_many_pages` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getPageImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PNG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `page_not_found` (name not `<n>.png`) or the service's `document_not_found` / `page_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description filing-service `Proposal` (see filing.yaml) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    confirmProposal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Field key (A-Z a-z 0-9 _ . -, up to 60) to the confirmed value */
+                    fields: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Stored items and the case with its new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Items"];
+                };
+            };
+            /** @description `validation_failed`, or a field problem from filing-service (`invalid_money`, `invalid_iban`, `required`, ...; `detail` is the field key) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `proposal_already_confirmed`, `proposal_not_confirmable` or `case_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getDocumentFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                docType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See tax-engine.yaml `DocumentFields` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `document_type_unknown` (also for a malformed type or case id) or `case_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getDocumentValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored values (filing.yaml `DocumentValues`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    enterDocumentManually: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    docType: string;
+                    fields: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Stored items and the case with its new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Items"];
+                };
+            };
+            /** @description `validation_failed` or a field problem from filing-service */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `proposal_already_confirmed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getDetails: {
+        parameters: {
+            query?: {
+                reveal?: "egn";
+            };
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The details (shape `DetailsResponse` in filing.yaml) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    putDetails: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The saved details and the case */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["CaseChanged"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getMissing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Missing entries in the engine's order, then filing's own */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            /** @description `session_refresh_busy` (the session is kept, retry shortly) or the service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            /** @description `session_refresh_busy` (the session is kept, retry shortly) or the service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    prepareReturn: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Codes of the WARNING issues the user has read and accepted on the review screen */
+                    acknowledged: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description This version was already prepared; returned unchanged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepareResult"];
+                };
+            };
+            /** @description Prepared (or the existing preparation of this version, 200) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepareResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `case_changed`, `case_not_complete`, `warnings_not_acknowledged`, `illegal_transition` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    downloadPreparedPdf: {
+        parameters: {
+            query?: {
+                inline?: "1";
+            };
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                preparationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the authorize endpoint */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    adminLoginCallback: {
+        parameters: {
+            query: {
+                code: string;
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the admin app (signed in, or with `signin_error`) */
+            302: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `login_state_invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    adminMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The admin session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMe"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminLogout: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out; the cookie is cleared */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminListFlags: {
+        parameters: {
+            query?: {
+                environment?: components["parameters"]["Environment"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Flags */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminFlagList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminUpdateFlag: {
+        parameters: {
+            query?: {
+                environment?: components["parameters"]["Environment"];
+            };
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Flag key, `area.name` */
+                key: components["parameters"]["FlagKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlagRule"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            /** @description `flag_not_found` (or the admin gate's `not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminFlagHistory: {
+        parameters: {
+            query?: {
+                environment?: components["parameters"]["Environment"];
+            };
+            header?: never;
+            path: {
+                /** @description Flag key, `area.name` */
+                key: components["parameters"]["FlagKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagChange"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminEvaluateFlag: {
+        parameters: {
+            query?: {
+                subject?: string;
+                /** @description Comma-separated role names */
+                roles?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Flag key, `area.name` */
+                key: components["parameters"]["FlagKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The value */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        key: string;
+                        environment: string;
+                        value: components["schemas"]["FlagValue"];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminFindUser: {
+        parameters: {
+            query: {
+                email: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zero or one account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        users: components["schemas"]["AdminUser"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminUserSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sessions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sessions: {
+                            id: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            lastSeenAt: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminSetRoles: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    roles: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The account with its new roles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `cannot_remove_own_admin` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminUserAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["UserId"];
+                action: "lock" | "unlock" | "resend-verification" | "sign-out-everywhere";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `cannot_lock_self` or `already_verified` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminUsageSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageSummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminUsageDaily: {
+        parameters: {
+            query: {
+                /** @description First calendar day (inclusive), `YYYY-MM-DD` */
+                from: components["parameters"]["From"];
+                /** @description Last calendar day (inclusive); the range is at most 366 days */
+                to: components["parameters"]["To"];
+                /** @description Limits metrics that have a tax year to it */
+                taxYear?: components["parameters"]["TaxYear"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Days */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageDaily"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminUsageFunnel: {
+        parameters: {
+            query: {
+                /** @description First calendar day (inclusive), `YYYY-MM-DD` */
+                from: components["parameters"]["From"];
+                /** @description Last calendar day (inclusive); the range is at most 366 days */
+                to: components["parameters"]["To"];
+                /** @description Limits metrics that have a tax year to it */
+                taxYear?: components["parameters"]["TaxYear"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Steps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageFunnel"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    listAccountSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sessions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSessions"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    signOutAccountSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    signOutAccountEverywhere: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All sessions ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Erasure started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status?: "erasure_started";
+                        /** Format: date-time */
+                        deletedAt?: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    exportMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, as an attachment named `taxfiller-export-<date>.json` */
+            200: {
+                headers: {
+                    /** @description attachment; filename="taxfiller-export-2026-11-24.json" */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountExportFile"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            /** @description A part could not be read; no file */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        parts?: ("identity" | "filing" | "documents" | "submission" | "notifications")[];
+                    };
+                };
+            };
+        };
+    };
+}

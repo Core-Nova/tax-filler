@@ -1,23 +1,12 @@
 /** Shapes and helpers of `GET /api/v1/home` (contracts/openapi/bff.yaml, tag finish). */
-import type { CaseInfo } from '../../../interview/types';
+import type { HomeView } from '@taxfiller/api-types';
 import { hrefFor } from '../../finish/model/targets';
 
-export type StageId = 'questions' | 'documents' | 'details' | 'review' | 'prepared';
-export type StageState = 'not_started' | 'in_progress' | 'done';
-
-export interface HomeNext {
-  screen: 'interview' | 'documents' | 'details' | 'review' | 'prepared';
-  /** The question, document or detail to open; absent means where the person left off. */
-  key?: string;
-}
-
-export interface HomeData {
-  case: CaseInfo | null;
-  stages: { id: StageId; state: StageState }[];
-  progress: { answered: number; total: number } | null;
-  missingCount: number;
-  next: HomeNext;
-}
+export type HomeData = HomeView;
+export type StageId = HomeData['stages'][number]['id'];
+export type StageState = HomeData['stages'][number]['state'];
+/** Where "Continue" goes; `key` (question, document or detail) absent means where the person left off. */
+export type HomeNext = HomeData['next'];
 
 /** The route "Continue" opens. The server picked the place; the client only maps it to an address. */
 export function hrefForNext(next: HomeNext): string {

@@ -14,7 +14,7 @@ vi.mock('expo-router', () => ({ useRouter: () => router }));
 
 function reply(key: string | null, version: number): InterviewResponse {
   return {
-    case: { id: 'c1', taxYear: 2026, currency: 'EUR', status: 'DRAFT', version },
+    case: { id: 'c1', taxYear: 2026, currency: 'EUR', status: 'in_progress', version },
     step: {
       schemaVersion: 1,
       question: key ? { key, block: 'b', type: 'TEXT', text: { bg: key, en: key } } : null,

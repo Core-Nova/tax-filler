@@ -1,16 +1,8 @@
-/** One signed-in device as identity-service reports it. `device` is a coarse "Browser on System" label. */
-export interface SessionRow {
-  id: string;
-  device: string | null;
-  createdAt: string;
-  lastSeenAt: string;
-  /** True for the device this request came from. */
-  current: boolean;
-}
+import type { AccountSessions } from '@taxfiller/api-types';
 
-export interface SessionList {
-  sessions: SessionRow[];
-}
+/** The signed-in devices; `device` is a coarse "Browser on System" label, `current` marks the asking device. */
+export type SessionList = AccountSessions;
+export type SessionRow = SessionList['sessions'][number];
 
 /** The finished export: the text of the JSON file and the name to save it under. */
 export interface ExportDownload {

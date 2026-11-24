@@ -12,6 +12,8 @@ react-native-vision-camera with a document-edge detector.
 
 **Builds alone:** `pnpm --filter @taxfiller/client typecheck` and `pnpm --filter @taxfiller/client test`; it uses only the `workspace:*` packages it declares. CI also runs it when `contracts/`, `flags/` or the tax-engine rule packs change (its contract tests read them).
 
+**API types:** request and response shapes of the BFF come from [@taxfiller/api-types](../../packages/api-types/README.md) (generated from `contracts/openapi/bff.yaml`); do not hand-write a type that mirrors a schema there. The question step (`Step`, opaque in the contract) and the screen-only shapes stay in `src/interview/types.ts` and `src/documents/types.ts`.
+
 One codebase, three targets. No separate Android and iOS apps; no separate web
 app. Platform differences live in `*.native.tsx` / `*.web.tsx` files, kept few.
 
