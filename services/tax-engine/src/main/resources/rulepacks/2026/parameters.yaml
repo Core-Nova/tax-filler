@@ -25,6 +25,14 @@ parameters:
   - { key: expense.freelance.farming, value: '60', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 1', provisional: true }
   - { key: expense.rent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
 
+  # Employment income of a seafarer (income code 103): the annual base is 10% of column 5 less the contributions
+  # (certificate образец № 1 row 5; Appendix 1 Part II row 6, column 5). Article number [verify]
+  - { key: employment.seafarer_base_percent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 25', provisional: true }
+  # income codes of the certificate (column 2): employment, a partner's personal work, a seafarer's work. The first is the
+  # code of a row that names none
+  - { key: employment.codes, list: ['101', '102', '103'], unit: list, article: 'Образец № 1 по чл. 45, ал. 1 ЗДДФЛ', provisional: false }
+  - { key: employment.code.seafarer, unit: reference, text: '103', article: 'Образец № 1 по чл. 45, ал. 1 ЗДДФЛ', provisional: false }
+
   # Order the reliefs reduce the base. чл. 21 fixes only the first five, in this order: чл. 18 working_capacity,
   # чл. 19 voluntary_pension and voluntary_insurance, чл. 20 pension_service, чл. 22в children, чл. 22г
   # children_disabled. The law gives no place to donations (чл. 22), mortgage interest (чл. 22а) or home repair
@@ -36,8 +44,8 @@ parameters:
     article: 'ЗДДФЛ чл. 18–22е'
     provisional: true
   # Reliefs a public debt subject to enforced collection blocks (чл. 23, ал. 2: every relief, the cashless relief and, in
-  # TaxStep2026, the discount). Lists every key of relief.order plus cashless_credit. The relief the employer already
-  # applied during the year is not claimed by the return and is not on this list.
+  # TaxStep2026, the discount). Lists every key of relief.order plus cashless_credit. A relief an employer already
+  # applied (certificate rows 7 to 14) is kept at the employer's amount even when blocked [verify].
   - key: relief.blocked_by_public_debts
     list: [working_capacity, voluntary_pension, voluntary_insurance, pension_service, donations, mortgage_interest, children, children_disabled, home_repair, cashless_credit]
     unit: list

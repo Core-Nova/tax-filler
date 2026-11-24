@@ -61,7 +61,7 @@ def test_documents_are_seeded_and_expected_values_are_consistent(doc_type, layou
     e = a.expected
     for key, value in e.items():
         if key.endswith("_egn"):
-            assert ids.is_valid_egn(value)
+            assert ids.is_valid_personal_id(value)
         if key.endswith("_eik"):
             assert ids.is_valid_eik(value)
         if key == "payout_iban":
@@ -71,8 +71,16 @@ def test_documents_are_seeded_and_expected_values_are_consistent(doc_type, layou
 def test_arithmetic_in_expected_values_holds():
     from decimal import Decimal as D
 
-    e = make_document("sb_45_1", "label_value", 9, 0).expected
-    assert D(e["annual_tax_base"]) == D(e["taxable_income"]) - D(e["contributions_withheld"])
+    for i in range(10):
+        e = make_document("sb_45_1", "label_value", 9, i).expected
+        base = D(e["taxable_income"]) - D(e["contributions_withheld"])
+        assert D(e["advance_tax"]) <= D(e["taxable_income"]) * D("0.10")
+        if e["main_employer"]:
+            assert D(e["annual_tax_base"]) == base
+            # row 20 differs from row 16 (10% of row 15 <= 10% of row 6) only by the cut of row 17
+            assert D(e["tax_total"]) <= base * D("0.10") + 1
+        else:
+            assert "annual_tax_base" not in e and e["tax_total"] == e["advance_tax"]
     e = make_document("sb_45_4", "standard", 9, 0).expected
     assert D(e["gross_total"]) == sum(D(e[f"amount_q{i}"]) for i in range(1, 5))
     e = make_document("smetka_izplateni_sumi", "standard", 9, 0).expected
@@ -136,3 +144,11 @@ def test_cli(tmp_path, capsys):
 def test_font_lookup_can_be_overridden(monkeypatch):
     monkeypatch.setenv("DOCSCAN_FONT", "/x/font.ttf")
     assert samples.find_fonts() == ("/x/font.ttf", "/x/font.ttf")
+
+
+def test_employer_certificates_cover_main_and_other_employers_and_foreigners():
+    docs = [make_document("sb_45_1", "label_value", 4, i).expected for i in range(30)]
+    assert {d["main_employer"] for d in docs} == {True, False}
+    pids = [d["employee_egn"] for d in docs]
+    assert any(ids.is_valid_lnch(p) and not ids.is_valid_egn(p) for p in pids)
+    assert all(not k.startswith("_") for d in docs for k in d)

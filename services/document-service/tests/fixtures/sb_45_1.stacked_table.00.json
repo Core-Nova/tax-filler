@@ -1,16 +1,17 @@
 {
   "doc_type": "sb_45_1",
   "fields": {
-    "annual_tax_base": "46688.18",
-    "contributions_withheld": "7461.88",
-    "employee_egn": "8207205350",
-    "employee_name": "Мария Образцова Измислна",
-    "employer_eik": "518059048",
-    "employer_name": "Условна Индустрия ЕООД",
-    "reconciliation_done": true,
-    "tax_withheld": "4668.82",
-    "tax_year": "2022",
-    "taxable_income": "54150.06"
+    "advance_tax": "5112.14",
+    "annual_tax_base": "51221.41",
+    "contributions_withheld": "8186.39",
+    "employee_egn": "9612203050",
+    "employee_name": "Десислава Тестова Фиктивна",
+    "employer_eik": "243190931",
+    "employer_name": "Пробна Логистика АД",
+    "main_employer": true,
+    "tax_total": "5122.14",
+    "tax_year": "2024",
+    "taxable_income": "59407.80"
   },
   "layout": "stacked_table"
 }

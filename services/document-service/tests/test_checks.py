@@ -66,3 +66,30 @@ def test_decimal_values_roundtrip():
     fields = {"a": fr("a", "0.30"), "b": fr("b", "-0.70")}
     assert run_checks(template(), fields)[0].status == "passed"
     assert Decimal(fields["a"].value) == Decimal("0.30")
+
+
+def _conditional(when_value):
+    data = {
+        **GOOD,
+        "fields": {**GOOD["fields"], "main": {"anchor": "Основен", "type": "checkbox"}},
+        "checks": [{"name": "chk", "expr": "a == b + 1", "tolerance": 1, "when": "main"}],
+    }
+    fields = {"a": fr("a", "10.00"), "b": fr("b", "5.00")}
+    if when_value is not None:
+        fields["main"] = fr("main", when_value, typ="checkbox")
+    return run_checks(parse_template(data), fields), fields
+
+
+def test_a_check_with_when_runs_only_when_the_box_is_ticked():
+    out, fields = _conditional(True)
+    assert out[0].status == "failed" and fields["a"].confidence < 0.9
+    for value in (False, None):
+        out, fields = _conditional(value)
+        assert out[0].status == "skipped" and "main" in out[0].message
+        assert fields["a"].confidence == 0.99 and fields["a"].checks == []
+
+
+def test_one_unit_of_tolerance_absorbs_the_cut_of_row_17():
+    fields = {"a": fr("a", "1245.60"), "b": fr("b", "1244.83")}
+    data = {**GOOD, "checks": [{"name": "t", "expr": "a <= b", "tolerance": 1}]}
+    assert run_checks(parse_template(data), fields)[0].status == "passed"

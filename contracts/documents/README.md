@@ -39,6 +39,22 @@ Rules live in the rule pack (`rulepacks/2026/documents.yaml`), never in code. In
 Types without a scanner template yet (`nra_income_statement`, `parent_declaration`, `other`) are
 stored and shown with "type the values" instead of extracted fields.
 
+### Employer certificate `sb_45_1` (DX01 to DX05)
+
+The fields follow the official certificate (образец № 1 по чл. 45, ал. 1 ЗДДФЛ; 2025 edition: order ЗМФ-1099, ДВ 109/2025),
+see `skills/tax-law/bg-source-documents`. The scalar amounts are the issuing employer's own row of the income table:
+`taxable_income` = column 5 (before contributions), `contributions_withheld` = columns 6 to 8, `advance_tax` = column 9,
+`income_code` = column 2 (101, 102, 103; empty = 101). `main_employer` is the box "Работодател по основно трудово
+правоотношение към 31 декември на данъчната година"; a main employer fills the reconciliation rows: `annual_tax_base`
+(row 6) and the reliefs it applied (`relief_working_capacity` row 7, `relief_voluntary_pension` 8,
+`relief_voluntary_insurance` 9, `relief_pension_service` 10, `relief_donations` 12, `relief_children` 13,
+`relief_children_disabled` 14; an employer that is not the main one fills 7 to 9, 13 and 14 with reliefs used in advance).
+`tax_total` (required) is row 20, the tax to deduct. Rows a main employer lists for other employers go in `other_1_*` and
+`other_2_*` (EIK, code, column 5, contributions). `employee_egn` takes an ЕГН or an ЛНЧ (field type `egn` accepts both in
+filing-service; the scanner type is `personal_id`). Items confirmed before these fields may still carry `tax_withheld`
+and `reconciliation_done`; tax-engine reads them as `tax_total` and `main_employer`. The scanner reads the header, row 1.1
+(columns 5, 6, 9), row 6 and row 20; the relief rows and other employers' rows are typed.
+
 ### Repeatable documents and names (J08)
 
 A type with `repeatable: true` (employer certificates, notary deeds, broker statements, donations) may get more documents

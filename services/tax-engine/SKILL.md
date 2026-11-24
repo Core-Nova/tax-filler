@@ -113,7 +113,9 @@ none. Design: contracts/questions/README.md, "Repeaters".
 ## Computation code
 
 - `rules/TaxYearCalculator` is the interface; `rules/y2026/Calculator2026` implements 2026 in the order of the
-  contract: incomes (`IncomeBuilder2026`), total base, reliefs (`ReliefApplier2026` with one `ReliefRule` per relief
+  contract: incomes (`IncomeBuilder2026`; employer certificates through `EmploymentCertificates2026`: column 5 is before
+  contributions, base = column 5 less columns 6 to 8 (code 103: 10% of it), tax = row 20 `tax_total`, other employers' rows
+  on a main employer's certificate counted once by EIK, relief rows 7 to 14 by type), total base, reliefs (`ReliefApplier2026` with one `ReliefRule` per relief
   in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`; a public debt, S4, blocks every relief and the cashless credit through `PublicDebts2026`; percentage caps use the total base; the discount is 5% of the whole tax to pay and `discount.toPayAfter` is form row 11 with cents; the form row cuts it down; `relief.order` follows чл. 21: 18, 19, 20, 22в, 22г, then donations, mortgage interest, home repair; `HomeRepairRelief` (чл. 22е, FX11): the cap is per home and shared by co-owners, so questions L9A to L9D ask about co-ownership, whether another co-owner claims and the person's part (L9C, never above the cap), and the relief is not applied, with warning `relief_contractor_condition`, unless the contractor is confirmed not a trader and not related, L9D), the self-insured yearly balance
   (`Equalisation2026`, H16: contributions due on the insurable income held between the date-ranged monthly minima and
   maxima, against advance paid; result in `equalisation`, contributions of the year taken off the freelance incomes),
@@ -134,7 +136,7 @@ none. Design: contracts/questions/README.md, "Repeaters".
   advance only, `to_pay` 9, `discount` 10, `to_pay_after_discount` 11, `to_refund` 12; 11 and 12 are cut down with `Money.wholeDown`,
   the computation keeps cents). Rows 12.1 to 12.4 are `external`: the person's choices, filled by filing and submission. The
   `formRow` numbers come from the BGN edition and must be re-checked against the 2026 form in January 2027; appendix rows have none.
-  The reliefs live in Appendix 10 (confirmed, образец 2010: per relief, the employer-applied amount, the total, and Part IX
+  The reliefs live in Appendix 10 (confirmed, образец 2010: per relief, the part an employer applied (`app10.<relief>.employer` = `alreadyApplied`, inside the allowed amount, never added to it), the total, and Part IX
   `app10.cashless.credit`). Foreign final taxes belong to Appendix 8 (no rows yet).
   Attachments (FX08, FX09): `attachments:` in form.yaml lists the documents of Part III rows 14.1 (образец 2004: the self-insured
   equalisation rows `att2004.*`, moved out of Appendix 3), 15 (form 2005, children relief) and 16 (form 2006, disabled children);

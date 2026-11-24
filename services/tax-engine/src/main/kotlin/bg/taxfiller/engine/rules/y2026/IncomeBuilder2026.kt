@@ -8,21 +8,22 @@ import bg.taxfiller.engine.model.Transfer
 import bg.taxfiller.engine.rules.Money
 import java.math.BigDecimal
 
-/** The incomes of a case and the relief the employers already applied (see [ReliefApplier2026]). */
+/** The incomes of a case and the reliefs the employers already applied, by relief key (see [ReliefApplier2026]). */
 data class IncomeResult(
     val incomes: List<Income>,
-    val employerApplied: BigDecimal,
-    val employerRefs: List<String>,
+    val employerReliefs: Map<String, EmployerRelief> = emptyMap(),
     val transfers: List<Transfer> = emptyList(),
     val equalisation: Equalisation? = null,
 )
 
+/** [basePercent]: the share of what is left after expenses and contributions that is taxable; null = all of it. */
 private data class Amounts(
     val gross: BigDecimal,
     val expenses: BigDecimal = BigDecimal.ZERO,
     val contributions: BigDecimal = BigDecimal.ZERO,
     val withheld: BigDecimal = BigDecimal.ZERO,
     val advance: BigDecimal = BigDecimal.ZERO,
+    val basePercent: BigDecimal? = null,
 )
 
 private enum class CertificateKind { FREELANCE, RENT, AMBIGUOUS, NONE }
@@ -35,18 +36,16 @@ class IncomeBuilder2026(
     private val run: Run2026,
 ) {
     private val incomes = mutableListOf<Income>()
-    private var employerApplied = BigDecimal.ZERO
-    private val employerRefs = mutableListOf<String>()
 
     fun build(): IncomeResult {
         val kind = certificateKind()
         val certificates = run.itemsOf(CERTIFICATE)
-        employment()
+        val employerReliefs = employment()
         freelance(certificates.takeIf { kind == CertificateKind.FREELANCE }.orEmpty())
         rent(certificates.takeIf { kind == CertificateKind.RENT }.orEmpty())
         val sales = sales()
         certificateIssues(kind, certificates)
-        return IncomeResult(incomes.toList(), employerApplied, employerRefs.toList(), sales.transfers)
+        return IncomeResult(incomes.toList(), employerReliefs, sales.transfers)
     }
 
     /** Sales (H18): every taxed part becomes an income of category TRANSFER (appendix 5). */
@@ -89,7 +88,8 @@ class IncomeBuilder2026(
         val gross = Money.round(a.gross)
         val expenses = Money.round(a.expenses)
         val contributions = Money.round(a.contributions)
-        val taxable = (gross - expenses - contributions).max(Money.zero())
+        val net = (gross - expenses - contributions).max(Money.zero())
+        val taxable = a.basePercent?.let { Money.round(Money.percentOf(net, it)) } ?: net
         incomes +=
             Income(
                 id = "inc-${incomes.size + 1}",
@@ -110,50 +110,29 @@ class IncomeBuilder2026(
         percent: BigDecimal,
     ): BigDecimal = Money.round(Money.percentOf(gross, percent))
 
-    private fun checkYear(f: ItemFields) {
-        val year = f.text("tax_year") ?: return
-        if (year != run.taxYear.toString()) run.warning("item_year_mismatch", f.ref)
-    }
-
     // ---- employment
 
-    private fun employment() {
+    /**
+     * One income per certificate row ([EmploymentCertificates2026]): gross is column 5 (before contributions), the
+     * contributions are columns 6 to 8, so the base is column 5 less them, as row 2 of the certificate and row 6 of
+     * Appendix 1 say. Returns the reliefs the employers applied, by relief key.
+     */
+    private fun employment(): Map<String, EmployerRelief> {
         val items = run.itemsOf(EMPLOYER_CERTIFICATE)
         if (!run.includes("S1", "employed")) {
             items.forEach { run.warning("income_item_unused", "item:${it.id}") }
-            return
+            return emptyMap()
         }
         if (items.isEmpty()) run.warning("employment_income_missing", "answer:S1")
-        items.forEach { employmentItem(ItemFields(run, it)) }
-    }
-
-    private fun employmentItem(f: ItemFields) {
-        checkYear(f)
-        if (!f.requireAmounts("taxable_income", "tax_withheld")) return
-        val taxable = f.amount("taxable_income") ?: return
-        val withheld = f.amount("tax_withheld") ?: return
-        val contributions = f.amount("contributions_withheld") ?: BigDecimal.ZERO
-        // the certificate's taxable income is already after the contributions: gross adds them back
-        add(
-            IncomeCategory.EMPLOYMENT,
-            listOf(f.ref),
-            Amounts(gross = taxable + contributions, contributions = contributions, withheld = withheld),
-        )
-        noteEmployerRelief(f, taxable)
-    }
-
-    /** With an annual reconciliation the employer has already taken reliefs off: taxable income minus annual base. */
-    private fun noteEmployerRelief(
-        f: ItemFields,
-        taxable: BigDecimal,
-    ) {
-        val annualBase = f.amount("annual_tax_base") ?: return
-        if (!f.flag("reconciliation_done")) return
-        val applied = (taxable - annualBase).max(BigDecimal.ZERO)
-        if (applied.signum() > 0) {
-            employerApplied += applied
-            employerRefs += f.ref
+        val result = EmploymentCertificates2026(run).build(items)
+        result.rows.forEach {
+            add(
+                IncomeCategory.EMPLOYMENT,
+                it.refs,
+                Amounts(gross = it.gross, contributions = it.contributions, withheld = it.withheld, basePercent = it.basePercent),
+            )
         }
+        return result.reliefs
     }
 
     // ---- freelance and civil contracts
@@ -191,7 +170,7 @@ class IncomeBuilder2026(
         percent: BigDecimal,
         category: IncomeCategory,
     ) {
-        checkYear(f)
+        f.warnOtherYear()
         if (!f.requireAmounts("gross_total", "tax_withheld")) return
         val gross = f.amount("gross_total") ?: return
         val withheld = f.amount("tax_withheld") ?: return

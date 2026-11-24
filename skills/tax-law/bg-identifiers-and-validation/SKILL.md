@@ -21,6 +21,13 @@ misread of one digit almost always breaks a checksum.
 
 - Weights for digits 1–9: `21, 19, 17, 13, 11, 9, 7, 3, 1`; check = `sum mod 10`.
 
+## ЕГН/ЛН/ЛНЧ boxes on NRA forms
+
+The forms print one box "ЕГН/ЛН/ЛНЧ/Сл. № от регистъра на НАП". Accept a value valid as an ЕГН or as an ЛНЧ there
+(document-service field type `personal_id`, filing-service field type `egn`). ЛН (личен номер) is assumed to follow one of
+the two checksums `[verify]`; a service number of the NRA register has no published checksum and is never accepted from
+a scan with high confidence.
+
 ## ЕИК / БУЛСТАТ (company number, 9 or 13 digits)
 
 - 9 digits: weights `1..8` on digits 1–8, `sum mod 11`. If the remainder is 10,

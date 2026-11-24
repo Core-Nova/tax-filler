@@ -78,3 +78,10 @@ def test_repair_never_invents_a_value():
     # a wrong digit (not a lookalike) must stay invalid
     r = ids.repair_digits("8001010007", ids.is_valid_egn)
     assert not r.valid and not r.repaired
+
+
+def test_personal_id_accepts_egn_and_lnch_only():
+    assert ids.is_valid_personal_id("8001010008")
+    assert ids.is_valid_personal_id("1000000001")
+    assert not ids.is_valid_personal_id("1000000002")
+    assert not ids.is_valid_personal_id("12345")

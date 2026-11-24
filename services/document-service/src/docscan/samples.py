@@ -195,101 +195,189 @@ def _yes_no(marked: bool) -> str:
     return ("[X] Да   [ ] Не") if marked else ("[ ] Да   [X] Не")
 
 
+def _box(marked: bool) -> str:
+    return "[X]" if marked else "[ ]"
+
+
+def make_lnch(rng: random.Random) -> str:
+    """A ten-digit foreigner's number (ЛНЧ) with a valid check digit."""
+    nine = f"{rng.randint(100_000_000, 999_999_999)}"
+    for d in range(10):
+        if ids.is_valid_lnch(nine + str(d)):
+            return nine + str(d)
+    raise AssertionError("an ЛНЧ check digit always exists")
+
+
+# Wording of the official certificate (образец № 1 по чл. 45, ал. 1 ЗДДФЛ, order ЗМФ-1099,
+# ДВ 109/2025). Templates anchor on these texts, so they are kept in one place. Rows are the
+# certificate's row numbers.
+SB451_EMPLOYER_BOX = (
+    "ДАННИ ЗА РАБОТОДАТЕЛЯ (посочват се данните на работодателя, който издава служебната бележка)"
+)
+SB451_EIK = "ЕИК/Служебен № от регистъра на НАП"
+SB451_NAME = "НАИМЕНОВАНИЕ/ИМЕ"
+SB451_MAIN = "Работодател по основно трудово правоотношение към 31 декември на данъчната година"
+SB451_PERSON = "Собствено име, презиме и фамилно име"
+SB451_PID = "ЕГН/ЛН/ЛНЧ/Сл. № от регистъра на НАП"
+SB451_PAYER = "Данни за работодателя – изплатил дохода"
+SB451_CONTRIB = "Задължителни осигурителни вноски за сметка на физическото лице"
+SB451_COLUMNS = (
+    ("5", "Облагаем доход", "taxable_income"),
+    ("6", "Удържани по реда на КСО и ЗЗО", "contributions_withheld"),
+    ("9", "Авансов данък по чл. 42 от ЗДДФЛ", "advance_tax"),
+)
+SB451_ROWS = (
+    ("2", "Годишна данъчна основа за доходите с код 101", "_row2"),
+    ("6", "Годишна данъчна основа по чл. 49, ал. 1 от ЗДДФЛ (ред 2 + ред 5)", "annual_tax_base"),
+    ("13", "Данъчно облекчение за деца по чл. 22в от ЗДДФЛ", "_row13"),
+    ("15", "Годишна данъчна основа по чл. 49, ал. 1 от ЗДДФЛ след намаленията", "_row15"),
+    ("16", "Дължим годишен данък, определен по реда на чл. 49 от ЗДДФЛ", "_row16"),
+    ("17", "Разлика между ред 16 и сбора от сумите в колона 9", "_row17"),
+    ("18", "Сума по ред 17, удържана от лицето до 31 януари", "_row18"),
+    ("19", "Сума по ред 17, възстановена на лицето до 31 януари", "_row19"),
+    ("20", "Общ размер на удържания данък за доходите от трудови правоотношения", "tax_total"),
+)
+
+
+def _reconciliation(base: Decimal, advance: Decimal, children: Decimal) -> dict[str, Any]:
+    """Rows 2 and 13 to 20 of a main employer's certificate; row 17 is cut to whole units."""
+    after = base - children
+    due = _q(after * Decimal("0.10"))
+    diff = due - advance
+    whole = Decimal(int(abs(diff)))
+    withheld, refunded = (whole, Decimal(0)) if diff > 0 else (Decimal(0), whole)
+    return {
+        "annual_tax_base": base,
+        "tax_total": advance + withheld - refunded,
+        "_row2": base,
+        "_row13": children,
+        "_row15": after,
+        "_row16": due,
+        "_row17": whole if diff > 0 else -whole,
+        "_row18": withheld,
+        "_row19": refunded,
+    }
+
+
 def _sb_45_1_values(rng: random.Random) -> dict[str, Any]:
     name, female = make_person(rng)
     income = _amount(rng, 12_000, 78_000)
     contrib = _q(income * Decimal("0.1378"))
     base = income - contrib
-    return {
+    main = rng.random() < 0.7
+    foreigner = rng.random() < 0.2
+    advance = _q(base * Decimal("0.10")) - Decimal(rng.randint(0, 40))
+    values: dict[str, Any] = {
         "employer_name": make_company(rng),
         "employer_eik": make_eik(rng),
+        "main_employer": main,
         "employee_name": name,
-        "employee_egn": make_egn(rng, female=female),
+        "employee_egn": make_lnch(rng) if foreigner else make_egn(rng, female=female),
         "tax_year": str(rng.randint(2022, 2025)),
         "taxable_income": income,
         "contributions_withheld": contrib,
-        "annual_tax_base": base,
-        "tax_withheld": _q(base * Decimal("0.10")),
-        "reconciliation_done": rng.random() < 0.7,
+        "advance_tax": advance,
     }
+    if main:
+        values.update(_reconciliation(base, advance, Decimal(rng.choice((0, 0, 6000)))))
+    else:
+        # rows 2, 5, 6, 10, 12 and 15 to 19 stay empty (instruction 4 of the form)
+        values["tax_total"] = advance
+    return values
 
 
 def _expected(values: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for k, v in values.items():
+        if k.startswith("_"):
+            continue  # printed on the page, not extracted
         out[k] = f"{v:.2f}" if isinstance(v, Decimal) else v
     return out
 
 
+def _amount_text(v: dict[str, Any], key: str) -> str:
+    return fmt_money(v[key]) if key in v else ""
+
+
+def _sb_45_1_title(s: Sheet, y: float, year: str) -> None:
+    s.text(105, y, "СЛУЖЕБНА БЕЛЕЖКА", 15, True, "c")
+    title = f"за облагаеми доходи от трудови правоотношения, изплатени през {year} г."
+    s.text(105, y + 7, title, 10, False, "c")
+    s.text(105, y + 13, "(по чл. 45, ал. 1 от ЗДДФЛ)", 10, False, "c")
+
+
 def _draw_sb_45_1_label_value(v: dict[str, Any]) -> Sheet:
-    s, y = Sheet(), 25
-    s.text(105, y, "СЛУЖЕБНА БЕЛЕЖКА", 16, True, "c")
-    s.text(105, y + 8, "по чл. 45, ал. 1 от Закона за данъците върху доходите на физическите лица",
-           10, False, "c")  # fmt: skip
-    rows = [
-        ("Наименование на работодателя:", v["employer_name"]),
-        ("ЕИК на работодателя:", v["employer_eik"]),
-        ("Имена на лицето:", v["employee_name"]),
-        ("ЕГН на лицето:", v["employee_egn"]),
-    ]
-    y = 52
-    for label, value in rows:
-        s.text(20, y, label)
-        s.text(125, y, value)
-        y += 8
-    s.text(20, y + 6, f"Доходи за периода: 01.01.{v['tax_year']} - 31.12.{v['tax_year']}")
-    y += 22
-    money = [
-        ("Облагаем доход:", "taxable_income"),
-        ("Удържани задължителни осигурителни вноски:", "contributions_withheld"),
-        ("Годишна данъчна основа:", "annual_tax_base"),
-        ("Удържан данък:", "tax_withheld"),
-    ]
-    for label, key in money:
-        s.text(20, y, label)
-        s.text(125, y, fmt_money(v[key]) + " лв.")
-        y += 8
-    s.text(20, y + 8, "Извършено годишно изравняване: " + _yes_no(v["reconciliation_done"]))
-    s.text(20, 175, f"Дата на издаване: 15.01.{int(v['tax_year']) + 1} г.", 9.5)
-    s.text(20, 195, "Съставител: Тест Тестов", 9.5)
-    s.text(140, 195, "Подпис и печат", 9.5)
+    """Labels left, values right; the income table printed one column per line. Starts 26 mm
+    from the top: page detection on shaded photos needs a clear top margin."""
+    s = Sheet()
+    s.text(20, 26, "ДАННИ ЗА РАБОТОДАТЕЛЯ", 10, True)
+    s.text(20, 33, SB451_EIK + ":", 9.5)
+    s.text(125, 33, v["employer_eik"])
+    s.text(20, 40, SB451_NAME + ":", 9.5)
+    s.text(125, 40, v["employer_name"])
+    s.text(20, 48, f"{_box(v['main_employer'])} {SB451_MAIN}", 9.5)
+    _sb_45_1_title(s, 62, v["tax_year"])
+    s.text(20, 88, "Настоящата служебна бележка се издава на:", 9.5)
+    s.text(20, 96, SB451_PERSON + ":", 9.5)
+    s.text(125, 96, v["employee_name"])
+    s.text(20, 104, SB451_PID + ":", 9.5)
+    s.text(125, 104, v["employee_egn"])
+    year = v["tax_year"]
+    s.text(20, 114, f"в уверение на това, че през {year} година е придобил/а облагаеми доходи", 9.5)
+    s.text(20, 120, "от трудови правоотношения, както следва:", 9.5)
+    s.text(20, 130, "Ред 1.1, код 101", 10, True)
+    y = 138.0
+    for _, label, key in SB451_COLUMNS:
+        s.text(20, y, label + ":", 9.5)
+        s.text(150, y, _amount_text(v, key))
+        y += 7
+    y += 5
+    for row, label, key in SB451_ROWS:
+        s.text(20, y, f"{row}. {label}", 9)
+        s.text(160, y, _amount_text(v, key), 9.5)
+        y += 7
+    s.text(20, y + 8, f"Дата на предоставяне: 15.01.{int(v['tax_year']) + 1} г.", 9)
+    s.text(120, y + 8, "Подпис на представляващия", 9)
     return s
 
 
 def _draw_sb_45_1_stacked_table(v: dict[str, Any]) -> Sheet:
+    """Captions above values in the header; the amounts as a two-column table."""
     s = Sheet()
-    s.text(105, 22, "СЛУЖЕБНА БЕЛЕЖКА", 15, True, "c")
-    s.text(105, 29, "по чл. 45, ал. 1 от ЗДДФЛ", 10, False, "c")
-    s.text(105, 36, f"за доходи от трудови правоотношения през {v['tax_year']} г.", 10, False, "c")
-    s.text(20, 48, "I. Данни за работодателя", 10.5, True)
-    s.text(20, 56, "Наименование на дружеството", 8.5)
-    s.text(20, 62, v["employer_name"], 11)
-    s.text(20, 70, "Идентификационен код (ЕИК по Булстат)", 8.5)
-    s.text(20, 76, v["employer_eik"], 11)
-    s.text(20, 88, "II. Данни за лицето", 10.5, True)
-    s.text(20, 96, "Три имена на лицето", 8.5)
+    s.text(20, 24, SB451_EMPLOYER_BOX, 8.5, True)
+    s.text(20, 32, SB451_EIK, 8.5)
+    s.text(20, 38, v["employer_eik"], 11)
+    s.text(20, 46, SB451_NAME, 8.5)
+    s.text(20, 52, v["employer_name"], 11)
+    s.text(20, 60, f"{_box(v['main_employer'])} {SB451_MAIN}", 9)
+    _sb_45_1_title(s, 72, v["tax_year"])
+    s.text(20, 96, SB451_PERSON, 8.5)
     s.text(20, 102, v["employee_name"], 11)
-    s.text(20, 110, "Единен граждански номер", 8.5)
+    s.text(20, 110, SB451_PID, 8.5)
     s.text(20, 116, v["employee_egn"], 11)
-    s.text(20, 128, "III. Доходи и удръжки", 10.5, True)
-    s.text(20, 136, "Показател", 10, True)
-    s.text(185, 136, "Сума в лева", 10, True, "r")
-    s.hline(20, 190, 139)
-    rows = [
-        ("Облагаем доход по трудови правоотношения", "taxable_income"),
-        ("Осигурителни вноски за сметка на лицето", "contributions_withheld"),
-        ("Данъчна основа за годишното облагане", "annual_tax_base"),
-        ("Удържан авансов данък", "tax_withheld"),
-    ]
-    y = 147
-    for label, key in rows:
-        s.text(20, y, label, 10)
-        s.text(185, y, fmt_money(v[key]), 10, False, "r")
+    s.text(20, 128, f"{SB451_PAYER}: ред 1.1, код 101", 10, True)
+    s.text(20, 136, "Колона/ред", 9, True)
+    s.text(45, 136, "Показател", 9, True)
+    s.text(190, 136, "Сума", 9, True, "r")
+    s.hline(20, 190, 138.5)
+    y = 145.0
+    for col, label, key in SB451_COLUMNS:
+        if col == "6":
+            s.text(45, y, SB451_CONTRIB + ":", 8.5, True)
+            y += 6
+        s.text(20, y, col, 9)
+        s.text(45, y, label, 9)
+        s.text(190, y, _amount_text(v, key), 9, False, "r")
         s.hline(20, 190, y + 2.5)
-        y += 9
-    s.text(20, y + 10, "Годишно изравняване на дохода: " + _yes_no(v["reconciliation_done"]), 10)
-    s.text(20, 250, f"Дата на издаване: 20.01.{int(v['tax_year']) + 1} г.", 9)
-    s.text(140, 262, "Подпис и печат", 9)
+        y += 7.5
+    for row, label, key in SB451_ROWS:
+        s.text(20, y, f"ред {row}", 9)
+        s.text(45, y, label, 9)
+        s.text(190, y, _amount_text(v, key), 9, False, "r")
+        s.hline(20, 190, y + 2.5)
+        y += 7.5
+    s.text(20, y + 10, f"Дата на предоставяне: 20.01.{int(v['tax_year']) + 1} г.", 9)
+    s.text(130, y + 10, "Подпис на представляващия", 9)
     return s
 
 

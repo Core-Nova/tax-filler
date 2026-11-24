@@ -10,6 +10,7 @@ A4_WIDTH_MM = 210.0
 TARGET_DPI = 300
 MIN_PAGE_AREA = 0.20  # a page quad must cover this share of the frame
 FULL_FRAME_AREA = 0.97  # above this the page already fills the frame: no warp needed
+PAGE_RATIO = (1.2, 1.65)  # long side / short side of a page quad (A4 is 1.414)
 
 
 def to_gray(img: np.ndarray) -> np.ndarray:
@@ -52,8 +53,20 @@ def find_page_quad(img: np.ndarray) -> np.ndarray | None:
     quad = order_corners(quad)
     if cv2.contourArea(quad) > FULL_FRAME_AREA * frame_area:
         return None
+    if not _page_shaped(quad):
+        return None  # e.g. the bright half of a shaded page: not a page, keep the whole frame
     # A quad touching the frame on all sides is just the frame.
     return quad / scale
+
+
+def _page_shaped(quad: np.ndarray) -> bool:
+    """True when the quad's long side is about √2 times its short side (A4, allowing for the
+    perspective of a photo)."""
+    tl, tr, br, bl = quad
+    width = (np.linalg.norm(tr - tl) + np.linalg.norm(br - bl)) / 2
+    height = (np.linalg.norm(bl - tl) + np.linalg.norm(br - tr)) / 2
+    short, long_ = sorted((float(width), float(height)))
+    return short > 0 and PAGE_RATIO[0] <= long_ / short <= PAGE_RATIO[1]
 
 
 def warp_to_page(img: np.ndarray, quad: np.ndarray) -> np.ndarray:

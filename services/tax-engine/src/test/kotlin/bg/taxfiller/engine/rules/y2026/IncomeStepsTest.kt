@@ -11,8 +11,10 @@ import bg.taxfiller.engine.rules.y2026.Cases.compute
 import bg.taxfiller.engine.rules.y2026.Cases.employee
 import bg.taxfiller.engine.rules.y2026.Cases.employer
 import bg.taxfiller.engine.rules.y2026.Cases.input
+import bg.taxfiller.engine.rules.y2026.Cases.issue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
@@ -37,13 +39,104 @@ class IncomeStepsTest {
     }
 
     @Test
-    fun `contributions withheld are added back to gross and taken off again`() {
+    fun `column 5 is before contributions, so the contributions come off it`() {
         val items = listOf(employer("e1", "17000.00", "1700.00", "contributions_withheld" to "1000.00"))
         val c = compute(input(answers(listOf("employed"), "E1" to "1"), items))
         val i = c.incomes.single()
-        i.gross.toPlainString() shouldBe "18000.00"
+        i.gross.toPlainString() shouldBe "17000.00"
         i.contributions.toPlainString() shouldBe "1000.00"
-        i.taxable.toPlainString() shouldBe "17000.00"
+        i.taxable.toPlainString() shouldBe "16000.00"
+    }
+
+    @Test
+    fun `the tax to deduct is row 20, not the advance tax of column 9`() {
+        val item = employer("e1", "20000.00", "1650.00", "main_employer" to "true", "advance_tax" to "1720.00")
+        compute(input(answers(listOf("employed"), "E1" to "1"), listOf(item))).tax.withheld.toPlainString() shouldBe "1650.00"
+    }
+
+    @Test
+    fun `an item confirmed before row 20 existed is read through tax_withheld`() {
+        val item = CaseItem("e1", "sb_45_1", "TYPED", mapOf("taxable_income" to "20000.00", "tax_withheld" to "1800.00"))
+        val c = compute(input(answers(listOf("employed"), "E1" to "1"), listOf(item)))
+        c.tax.withheld.toPlainString() shouldBe "1800.00"
+        c.codes().shouldBeEmpty()
+    }
+
+    @Test
+    fun `without row 20 a certificate from an employer that is not the main one uses column 9, a main one does not`() {
+        val other = CaseItem("e1", "sb_45_1", "TYPED", mapOf("taxable_income" to "20000.00", "advance_tax" to "1724.40"))
+        compute(input(answers(listOf("employed"), "E1" to "1"), listOf(other))).tax.withheld.toPlainString() shouldBe "1724.40"
+        val main = CaseItem("e1", "sb_45_1", "TYPED", other.fields + ("main_employer" to "true"))
+        val c = compute(input(answers(listOf("employed"), "E1" to "1"), listOf(main)))
+        c.incomes.shouldBeEmpty()
+        c.codes() shouldContain "item_field_missing"
+    }
+
+    @Test
+    fun `a seafarer's base (code 103) is 10 percent of column 5 less contributions`() {
+        val item = employer("e1", "50000.00", "1000.00", "contributions_withheld" to "6890.00", "income_code" to "103")
+        val i = compute(input(answers(listOf("employed"), "E1" to "1"), listOf(item))).incomes.single()
+        i.gross.toPlainString() shouldBe "50000.00"
+        // (50000.00 - 6890.00) x 10% = 4311.00
+        i.taxable.toPlainString() shouldBe "4311.00"
+    }
+
+    @Test
+    fun `an unknown income code is not computed`() {
+        val item = employer("e1", "50000.00", "1000.00", "income_code" to "104")
+        val c = compute(input(answers(listOf("employed"), "E1" to "1"), listOf(item)))
+        c.incomes.shouldBeEmpty()
+        c.codes() shouldContain "item_field_missing"
+    }
+
+    @Test
+    fun `another employer's row on the main employer's certificate becomes its own income`() {
+        val main =
+            employer(
+                "e1",
+                "20000.00",
+                "2600.00",
+                "main_employer" to "true",
+                "contributions_withheld" to "2756.00",
+                "other_1_eik" to "000000019",
+                "other_1_income" to "6000.00",
+                "other_1_contributions" to "826.80",
+            )
+        val c = compute(input(answers(listOf("employed"), "E1" to "2"), listOf(main)))
+        c.incomes.map { it.taxable.toPlainString() } shouldBe listOf("17244.00", "5173.20")
+        c.incomes.map { it.taxWithheld.toPlainString() } shouldBe listOf("2600.00", "0.00")
+        c.incomes[1].refs shouldBe listOf("item:e1")
+    }
+
+    @Test
+    fun `the other employer's own certificate is not counted again`() {
+        val main =
+            employer("e1", "20000.00", "2600.00", "main_employer" to "true", "other_1_eik" to "000000019", "other_1_income" to "6000.00")
+        val same = employer("e2", "6000.00", "600.00", "employer_eik" to "000000019")
+        val c = compute(input(answers(listOf("employed"), "E1" to "2"), listOf(main, same)))
+        c.totalBase.toPlainString() shouldBe "26000.00"
+        c.tax.withheld.toPlainString() shouldBe "2600.00"
+        c.issue("employer_income_on_main_certificate")!!.refs shouldBe listOf("item:e2", "item:e1")
+        c.codes() shouldNotContain "duplicate_employer_income"
+    }
+
+    @Test
+    fun `different amounts for the same employer are counted once from the main certificate and flagged`() {
+        val main =
+            employer("e1", "20000.00", "2600.00", "main_employer" to "true", "other_1_eik" to "000000019", "other_1_income" to "6000.00")
+        val differs = employer("e2", "6500.00", "650.00", "employer_eik" to "000000019")
+        val c = compute(input(answers(listOf("employed"), "E1" to "2"), listOf(main, differs)))
+        c.totalBase.toPlainString() shouldBe "26000.00"
+        c.codes() shouldContain "duplicate_employer_income"
+    }
+
+    @Test
+    fun `two certificates from one employer for one year count once`() {
+        val a = employer("e1", "6000.00", "600.00", "employer_eik" to "000000019", "tax_year" to "2026")
+        val b = employer("e2", "6000.00", "600.00", "employer_eik" to "000000019", "tax_year" to "2026")
+        val c = compute(input(answers(listOf("employed"), "E1" to "2"), listOf(a, b)))
+        c.totalBase.toPlainString() shouldBe "6000.00"
+        c.issue("duplicate_employer_income")!!.refs shouldBe listOf("item:e1", "item:e2")
     }
 
     @Test
@@ -65,7 +158,7 @@ class IncomeStepsTest {
             .severity shouldBe Severity.ERROR
         val gap = calc.missingDetails.single()
         gap.kind shouldBe MissingKind.DETAIL
-        gap.key shouldBe "sb_45_1.tax_withheld"
+        gap.key shouldBe "sb_45_1.tax_total"
         gap.refs shouldBe listOf("item:e1")
     }
 
@@ -97,18 +190,20 @@ class IncomeStepsTest {
     }
 
     @Test
-    fun `the employer's annual reconciliation is noted as relief already applied`() {
-        val item = employer("e1", "18000.00", "1500.00", "reconciliation_done" to "true", "annual_tax_base" to "15000.00")
+    fun `relief rows of the certificate are kept per type as already applied`() {
+        val item = employer("e1", "18000.00", "1500.00", "main_employer" to "true", "relief_working_capacity" to "4049.43")
         val c = compute(input(answers(listOf("employed"), "E1" to "1"), listOf(item)))
         val applied = c.reliefs.single()
-        applied.key shouldBe "employer_applied"
-        applied.allowed.toPlainString() shouldBe "3000.00"
-        c.taxableBase.toPlainString() shouldBe "15000.00"
+        applied.key shouldBe "working_capacity"
+        applied.allowed.toPlainString() shouldBe "4049.43"
+        applied.alreadyApplied.toPlainString() shouldBe "4049.43"
+        applied.refs shouldBe listOf("item:e1")
+        c.taxableBase.toPlainString() shouldBe "13950.57"
     }
 
     @Test
-    fun `a base without reconciliation is not reduced by the annual base field`() {
-        val item = employer("e1", "18000.00", "1500.00", "annual_tax_base" to "15000.00")
+    fun `the annual base and the main employer box alone apply no relief`() {
+        val item = employer("e1", "18000.00", "1500.00", "annual_tax_base" to "15000.00", "main_employer" to "true")
         val c = compute(input(answers(listOf("employed"), "E1" to "1"), listOf(item)))
         c.reliefs.shouldBeEmpty()
         c.taxableBase.toPlainString() shouldBe "18000.00"

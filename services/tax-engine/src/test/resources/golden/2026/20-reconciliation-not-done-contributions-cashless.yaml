@@ -1,14 +1,16 @@
 # Synthetic case, no real person. Engineering case pending accountant sign-off.
-# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
-# The certificate carries an annual base but the employer did not reconcile (reconciliation_done false): nothing is treated as applied.
-#   gross                income after contributions 20000.00 + contributions 2400.00 = 22400.00
-#   taxable              22400.00 - 2400.00                       = 20000.00 (no statutory expenses for employment)
-#   taxable base         20000.00 (no relief)
-#   tax due              20000.00 x 10%                           = 2000.00
-#   cashless credit      1% of 2000.00 = 20.00 (cap 255.65 not reached)
-#   result               2000.00 - 20.00 - 1700.00                = 280.00 to pay
-#   discount             5% x 280.00                              = 14.00; row 11 = 266.00
-name: Employer did not reconcile, contributions withheld, cashless credit
+# Expected values worked by hand from the certificate's meaning (образец № 1, 2025 edition) and the 2026 parameters
+# (rate 10%, rounding half up at the row), not copied from the engine.
+# A certificate from an employer that is not the main one (no reconciliation rows), confirmed before row 20 had its own
+# field: the deprecated tax_withheld is read as row 20.
+#   gross                column 5 (before contributions)          = 20000.00
+#   taxable              20000.00 - 2400.00                       = 17600.00 (no statutory expenses for employment)
+#   taxable base         17600.00 (no relief)
+#   tax due              17600.00 x 10%                           = 1760.00
+#   cashless credit      1% of 1760.00 = 17.60 (cap 255.65 not reached)
+#   result               1760.00 - 17.60 - 1700.00                = 42.40 to pay
+#   discount             5% x 42.40                               = 2.12; row 11 = 40.28
+name: Employer that is not the main one, contributions withheld, cashless credit
 status: engineering
 input:
   answers:
@@ -34,21 +36,20 @@ input:
           {
             taxable_income: '20000.00',
             contributions_withheld: '2400.00',
-            annual_tax_base: '17000.00',
-            reconciliation_done: 'false',
+            main_employer: 'false',
             tax_withheld: '1700.00',
           },
       }
   details: {}
 expected:
-  /incomes/0/gross: '22400.00'
+  /incomes/0/gross: '20000.00'
   /incomes/0/contributions: '2400.00'
-  /incomes/0/taxable: '20000.00'
-  /taxableBase: '20000.00'
-  /tax/due: '2000.00'
-  /tax/credits: '20.00'
-  /tax/result: '280.00'
+  /incomes/0/taxable: '17600.00'
+  /taxableBase: '17600.00'
+  /tax/due: '1760.00'
+  /tax/credits: '17.60'
+  /tax/result: '42.40'
   /tax/discount/eligible: 'true'
-  /tax/discount/amount: '14.00'
-  /tax/discount/toPayAfter: '266.00'
+  /tax/discount/amount: '2.12'
+  /tax/discount/toPayAfter: '40.28'
 issueCodes: []

@@ -15,16 +15,24 @@ data class ReliefResult(
 
 private class Applied(
     val rule: ReliefRule,
-    val claim: ReliefClaim,
+    val claimed: BigDecimal,
     val allowed: BigDecimal,
+    val already: BigDecimal,
+    val refs: List<String>,
 )
 
 /**
  * Step 5 of the 2026 order: reliefs in the order of the parameter `relief.order`. Each is cut to its
  * cap and to what is left of the base, so the running base never goes below zero; what is unused is lost.
  * Percentage caps are shares of the total base (form row 1); the allowed amount is cut to the running base.
- * A public debt blocks every relief ([PublicDebts2026]). Relief the employer already applied (annual
- * reconciliation) is not a relief this return claims: it is kept once, never added again, and never blocked.
+ * A public debt blocks every relief ([PublicDebts2026]).
+ *
+ * Reliefs an employer applied (certificate rows 7 to 14, by type) are part of the same relief, never a second
+ * one: the return recomputes the full relief (Appendix 10 Part VI and VII notes) and the employer's share shows
+ * only through the lower tax withheld (row 20). So a relief's allowed amount is the larger of the person's claim
+ * and the employer's amount, cut to the claim's cap (employer part + return part <= the cap), and `alreadyApplied`
+ * is the employer's part of it. Without a claim (not asked, not answered, or blocked by public debts [verify]) the
+ * employer's amount is kept as it is.
  */
 class ReliefApplier2026(
     private val run: Run2026,
@@ -45,13 +53,31 @@ class ReliefApplier2026(
         var running = totalBase
         val applied = mutableListOf<Applied>()
         for (key in order) {
-            val rule = byKey.getValue(key)
-            val claim = claimOf(rule, totalBase) ?: continue
-            val allowed = Money.round(Money.min(Money.min(claim.claimed, claim.cap), running)).max(Money.zero())
-            running -= allowed
-            applied += Applied(rule, claim, allowed)
+            val a = applyOne(byKey.getValue(key), totalBase, running, employer.employerReliefs[key]) ?: continue
+            running -= a.allowed
+            applied += a
         }
-        return assemble(totalBase, applied, employer)
+        return assemble(totalBase, applied)
+    }
+
+    private fun applyOne(
+        rule: ReliefRule,
+        totalBase: BigDecimal,
+        running: BigDecimal,
+        employer: EmployerRelief?,
+    ): Applied? {
+        val claim = claimOf(rule, totalBase)
+        val fromEmployer = Money.round(employer?.amount ?: BigDecimal.ZERO)
+        if (claim == null && fromEmployer.signum() == 0) return null
+        val wanted = if (claim == null) fromEmployer else Money.min(claim.claimed.max(fromEmployer), claim.cap)
+        val allowed = Money.round(Money.min(wanted, running)).max(Money.zero())
+        if (claim != null && employer != null && fromEmployer > claim.cap) {
+            // the employer applied more than this return allows: the difference comes back as tax to pay
+            run.warning("employer_relief_above_allowed", *employer.refs.toTypedArray())
+        }
+        val claimed = Money.round(claim?.claimed?.max(fromEmployer) ?: fromEmployer)
+        val refs = claim?.refs.orEmpty() + employer?.refs.orEmpty()
+        return Applied(rule, claimed, allowed, Money.min(fromEmployer, allowed), refs)
     }
 
     private fun claimOf(
@@ -66,40 +92,14 @@ class ReliefApplier2026(
     private fun assemble(
         totalBase: BigDecimal,
         applied: List<Applied>,
-        employer: IncomeResult,
     ): ReliefResult {
-        val employerPart = Money.min(Money.round(employer.employerApplied), totalBase)
-        var pool = employerPart
-        var reduction = employerPart
         val reliefs = mutableListOf<Relief>()
-        if (employerPart.signum() > 0) {
-            reliefs +=
-                Relief(
-                    "employer_applied",
-                    EMPLOYER_ARTICLE,
-                    Money.round(employer.employerApplied),
-                    employerPart,
-                    Money.zero(),
-                    employer.employerRefs,
-                )
-            run.steps +=
-                step(
-                    "relief.employer_applied",
-                    Messages2026.step("relief.employer_applied"),
-                    employerPart,
-                    EMPLOYER_ARTICLE,
-                    employer.employerRefs,
-                )
-        }
         for (a in applied) {
-            val already = Money.min(pool, a.allowed)
-            pool -= already
-            reduction += a.allowed - already
             val article = run.params.article(a.rule.articleKey)
-            reliefs += Relief(a.rule.key, article, Money.round(a.claim.claimed), a.allowed, already, a.claim.refs)
-            run.steps += step("relief.${a.rule.key}", Messages2026.stepRelief(a.rule.key), a.allowed, article, a.claim.refs)
+            reliefs += Relief(a.rule.key, article, a.claimed, a.allowed, a.already, a.refs)
+            run.steps += step("relief.${a.rule.key}", Messages2026.stepRelief(a.rule.key), a.allowed, article, a.refs)
         }
-        val taxable = (totalBase - reduction).max(Money.zero())
+        val taxable = (totalBase - applied.sumOf { it.allowed }).max(Money.zero())
         run.steps +=
             Step(
                 "base.taxable",
@@ -122,6 +122,5 @@ class ReliefApplier2026(
 
     companion object {
         private const val BASE_TOTAL = "base.total"
-        private const val EMPLOYER_ARTICLE = "ЗДДФЛ чл. 45, ал. 1"
     }
 }

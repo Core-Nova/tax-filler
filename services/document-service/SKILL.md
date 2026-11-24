@@ -74,6 +74,13 @@ Templates live in `templates/<doc_type>/<layout>.yaml` with sample pages and
 expected output in `golden/<doc_type>/<layout>/`. See
 `templates/sb_45_1/generic.example.yaml`.
 
+- Field types: `text`, `money`, `egn`, `personal_id` (the "ЕГН/ЛН/ЛНЧ" box of the NRA forms: valid as an ЕГН or an
+  ЛНЧ; a service number has no checksum and is left to the person), `eik`, `iban`, `year`, `date`, `checkbox`.
+- Anchors use the official wording of the form (for `sb_45_1` the 2025 edition of образец № 1).
+- A check may carry `when: <checkbox field>`: it runs only when that box is ticked, otherwise it is `skipped`
+  (the `sb_45_1` base check runs only on a main employer's certificate). Row values cut to whole units need a
+  `tolerance: 1`.
+
 Adding a layout:
 1. Collect ≥ 5 samples (synthetic or consented, anonymised).
 2. Write the YAML; run `make golden doc_type=... layout=...`.
@@ -125,3 +132,13 @@ A failure in any step naks; the step is repeatable (M14).
   folded — generated synthetically from clean pages.
 - Fuzzing of the upload validator with malformed PDFs and polyglot files.
 - Determinism test: same input twice → byte-identical output.
+
+## Data export (M14)
+
+`GET /users/me/export` (`docscan/api/export.py`) lists the caller's documents: ids, case, year, status, type,
+pages, size, content type, times and a **pre-signed GET link** to the stored original (`Storage.presign_get`,
+`export_url_ttl` 900 s, one object, saved as an attachment). Rows without a stored object (`awaiting_upload`,
+`rejected`) have `null` links. No bytes inline, no extracted value, no OCR text. Owner in person only
+(403 `owner_in_person_required`), `no-store`, one log line with a count. This is the one place an original is
+reachable by a signed URL; the other rule (originals only through this service's authorization check) holds
+everywhere else. Test `tests/service/test_export.py`. Flow and file: [contracts/events/export.md](../../contracts/events/export.md).

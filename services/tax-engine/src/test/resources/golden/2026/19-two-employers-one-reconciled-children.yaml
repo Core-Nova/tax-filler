@@ -1,15 +1,17 @@
 # Synthetic case, no real person. Engineering case pending accountant sign-off.
-# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
-# Employer A did the annual reconciliation and applied 12000 - 10000 = 2000.00 of relief; employer B did not.
-#   total base           12000.00 + 6000.00                       = 18000.00
-#   employer relief      2000.00 (kept once, never applied again)
-#   children (1 child)   3067.75; 2000.00 of it already applied -> the base falls by 3067.75 in all
-#   taxable base         18000.00 - 3067.75                       = 14932.25
-#   tax due              14932.25 x 10% = 1493.225                = 1493.23 (half up)
-#   withheld             800.00 + 600.00                          = 1400.00
-#   result               1493.23 - 1400.00                        = 93.23 to pay
-#   discount             5% x 93.23 = 4.6615                      = 4.66; row 11 = 93.23 - 4.66 = 88.57
-name: Two employers, one reconciled, children relief kept once
+# Expected values worked by hand from the certificate's meaning (образец № 1, 2025 edition) and the 2026 parameters
+# (rate 10%, rounding half up at the row), not copied from the engine.
+# Employer A is the main employer and used 2000.00 of the children relief in its reconciliation; employer B is not.
+#   A                    column 5 12000.00, column 6 1656.00 -> row 6 = 10344.00; row 13 = 2000.00; row 15 = 8344.00
+#                        row 16 = 834.40; column 9 = 1034.40; row 17 = -200.00 -> 200 refunded; row 20 = 834.40
+#   B                    column 5 6000.00, column 6 828.00 -> base 5172.00; column 9 = row 20 = 517.20
+#   total base           10344.00 + 5172.00                       = 15516.00
+#   children (1 child)   3067.75 in full in the return (Appendix 10 Part VI is recomputed); 2000.00 of it at the employer
+#   taxable base         15516.00 - 3067.75                       = 12448.25
+#   tax due              12448.25 x 10% = 1244.825                = 1244.83
+#   withheld             row 20 of A + row 20 of B: 834.40 + 517.20 = 1351.60
+#   result               1244.83 - 1351.60                        = -106.77 to refund
+name: Two employers, the main one reconciled with part of the children relief
 status: engineering
 input:
   answers:
@@ -35,31 +37,37 @@ input:
         source: TYPED,
         fields:
           {
+            main_employer: 'true',
             taxable_income: '12000.00',
-            annual_tax_base: '10000.00',
-            reconciliation_done: 'true',
-            tax_withheld: '800.00',
+            contributions_withheld: '1656.00',
+            advance_tax: '1034.40',
+            annual_tax_base: '10344.00',
+            relief_children: '2000.00',
+            tax_total: '834.40',
           },
       }
     - {
         id: item-2,
         docType: sb_45_1,
         source: TYPED,
-        fields: { taxable_income: '6000.00', tax_withheld: '600.00' },
+        fields:
+          {
+            main_employer: 'false',
+            taxable_income: '6000.00',
+            contributions_withheld: '828.00',
+            advance_tax: '517.20',
+            tax_total: '517.20',
+          },
       }
   details: { children.count: '1' }
 expected:
-  /totalBase: '18000.00'
-  /reliefs/0/key: 'employer_applied'
-  /reliefs/0/allowed: '2000.00'
-  /reliefs/1/key: 'children'
-  /reliefs/1/allowed: '3067.75'
-  /reliefs/1/alreadyApplied: '2000.00'
-  /taxableBase: '14932.25'
-  /tax/due: '1493.23'
-  /tax/withheld: '1400.00'
-  /tax/result: '93.23'
-  /tax/discount/eligible: 'true'
-  /tax/discount/amount: '4.66'
-  /tax/discount/toPayAfter: '88.57'
+  /totalBase: '15516.00'
+  /reliefs/0/key: 'children'
+  /reliefs/0/allowed: '3067.75'
+  /reliefs/0/alreadyApplied: '2000.00'
+  /totalReliefs: '3067.75'
+  /taxableBase: '12448.25'
+  /tax/due: '1244.83'
+  /tax/withheld: '1351.60'
+  /tax/result: '-106.77'
 issueCodes: []

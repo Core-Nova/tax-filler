@@ -26,6 +26,7 @@ MONEY_RE = re.compile(r"-?\d{1,3}(?:[  ]\d{3})+(?:[.,]\d{1,2})?(?!\d)|-?\d+(?:[
 DEFAULT_PATTERNS: dict[str, re.Pattern[str]] = {
     "money": MONEY_RE,
     "egn": re.compile(r"\b\d{10}\b"),
+    "personal_id": re.compile(r"\b\d{10}\b"),
     "eik": re.compile(r"\b\d{13}\b|\b\d{9}\b"),
     "iban": re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{2,4}){3,8}\b"),
     "year": re.compile(r"\b(?:19|20)\d{2}\b"),
@@ -33,8 +34,13 @@ DEFAULT_PATTERNS: dict[str, re.Pattern[str]] = {
 }
 _BOX_RE = re.compile(r"[\[\(I|l]\s*([XxХх×✓✔☑]?)\s*[\]\)I|l]")
 _NUMERIC_TOKEN_CHARS = set("0123456789,.-/") | set(ids._DIGIT_LOOKALIKES)
-_ID_LENGTHS = {"egn": (10,), "eik": (9, 13)}
-_ID_VALIDATORS = {"egn": ids.is_valid_egn, "eik": ids.is_valid_eik}
+_ID_LENGTHS = {"egn": (10,), "personal_id": (10,), "eik": (9, 13)}
+# personal_id: the "ЕГН/ЛН/ЛНЧ" box of the NRA forms, valid as either checksum
+_ID_VALIDATORS = {
+    "egn": ids.is_valid_egn,
+    "personal_id": ids.is_valid_personal_id,
+    "eik": ids.is_valid_eik,
+}
 
 Reread = Callable[[int, tuple[float, float, float, float], OcrHints], list[Word]]
 
@@ -220,7 +226,7 @@ def parse_value(spec: FieldSpec, words: list[Word]) -> _Parsed | None:
         return _parse_text(spec, text, spans)
     if t == "checkbox":
         return _parse_checkbox(text, words)
-    if t in ("egn", "eik"):
+    if t in _ID_VALIDATORS:
         return _parse_id(spec, text, spans)
     if t == "iban":
         return _parse_iban(spec, text, spans)
@@ -485,7 +491,7 @@ def cap_unverified(
     if not ocr_path:
         return
     for f in fields.values():
-        if f.type in ("egn", "eik", "iban"):
+        if f.type in ("egn", "personal_id", "eik", "iban"):
             ok = any(
                 c["name"] in ("checksum", "iban_mod97") and c["status"] == "passed"
                 for c in f.checks

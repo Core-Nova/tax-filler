@@ -102,6 +102,35 @@ class PropertyTest {
     }
 
     @Test
+    fun `a relief the employer applied within the cap is never applied twice`() {
+        val rnd = Random(45)
+        val kids = arrayOf<Pair<String, Any?>>("E1" to "1", "S3" to "yes", "L1" to "no", "L2" to "no")
+        repeat(rounds) {
+            val taxable = euros(rnd, 30000)
+            val used = "${rnd.nextInt(3067)}.${rnd.nextInt(10)}0"
+            val plain = employer("e1", taxable, "500.00")
+            val reconciled = employer("e1", taxable, "500.00", "main_employer" to "true", "relief_children" to used)
+            val details = mapOf("children.count" to "1")
+            val without = compute(input(answers(listOf("employed"), *kids), listOf(plain), details))
+            val with = compute(input(answers(listOf("employed"), *kids), listOf(reconciled), details))
+            with.taxableBase shouldBe without.taxableBase
+            with.totalReliefs shouldBe without.totalReliefs
+            with.reliefs.all { it.alreadyApplied <= it.allowed } shouldBe true
+        }
+    }
+
+    @Test
+    fun `contributions on a certificate lower the base by exactly them`() {
+        val rnd = Random(46)
+        repeat(rounds) {
+            val gross = (rnd.nextInt(40000) + 1000) * 2
+            val contributions = rnd.nextInt(gross / 10) * 2
+            val c = compute(employed(listOf(employer("e1", "$gross.00", "0.00", "contributions_withheld" to "$contributions.00"))))
+            c.totalBase shouldBe BigDecimal("${gross - contributions}.00")
+        }
+    }
+
+    @Test
     fun `splitting a sale into two lots of the same security changes nothing`() {
         val rnd = Random(11)
         repeat(rounds) {

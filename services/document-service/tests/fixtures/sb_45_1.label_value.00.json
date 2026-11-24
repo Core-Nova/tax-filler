@@ -1,16 +1,17 @@
 {
   "doc_type": "sb_45_1",
   "fields": {
-    "annual_tax_base": "64877.64",
-    "contributions_withheld": "10368.98",
-    "employee_egn": "6703229872",
-    "employee_name": "Елена Пробена Условна",
-    "employer_eik": "748444819",
-    "employer_name": "Тестов Консулт ЕООД",
-    "reconciliation_done": false,
-    "tax_withheld": "6487.76",
-    "tax_year": "2025",
-    "taxable_income": "75246.62"
+    "advance_tax": "6058.31",
+    "annual_tax_base": "60723.06",
+    "contributions_withheld": "9704.99",
+    "employee_egn": "9604050250",
+    "employee_name": "Десислава Образцова Макетна",
+    "employer_eik": "386843766",
+    "employer_name": "Условна Индустрия ЕООД",
+    "main_employer": true,
+    "tax_total": "5472.31",
+    "tax_year": "2023",
+    "taxable_income": "70428.05"
   },
   "layout": "label_value"
 }

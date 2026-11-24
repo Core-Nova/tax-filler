@@ -210,11 +210,15 @@ class FormRowsTest {
     }
 
     @Test
-    fun `a relief the employer already applied is not attached again as form 2005`() {
-        val item = Cases.employer("item-1", "18000.00", "1500.00", "annual_tax_base" to "15000.00", "reconciliation_done" to "true")
+    fun `a relief the employer used in part is still attached as form 2005, one used in full is not`() {
         val answers = Cases.answers(listOf("employed"), "E1" to "1", "S3" to "yes", "L1" to "no", "L2" to "no")
-        // the employer applied 3000.00, the children relief of 3067.75 adds 67.75 in the return: still claimed here
-        Cases.compute(Cases.input(answers, listOf(item), mapOf("children.count" to "1"))).attachments.map { it.id } shouldBe listOf("2005")
+        val details = mapOf("children.count" to "1")
+        // the employer applied 3000.00 of the 3067.75: the return recomputes the full relief, so form 2005 goes with it
+        val part = Cases.employer("item-1", "18000.00", "1500.00", "main_employer" to "true", "relief_children" to "3000.00")
+        Cases.compute(Cases.input(answers, listOf(part), details)).attachments.map { it.id } shouldBe listOf("2005")
+        // used in full at the employer: ticked in Appendix 10, no declaration attached
+        val full = Cases.employer("item-1", "18000.00", "1500.00", "main_employer" to "true", "relief_children" to "3067.75")
+        Cases.compute(Cases.input(answers, listOf(full), details)).attachments shouldBe emptyList()
     }
 
     @Test
@@ -357,13 +361,25 @@ class FormRowsTest {
     }
 
     @Test
-    fun `the relief the employer applied is in the total of the reliefs once`() {
-        val item = Cases.employer("item-1", "18000.00", "1500.00", "annual_tax_base" to "15000.00", "reconciliation_done" to "true")
+    fun `the relief the employer applied is shown per type and is in the total of the reliefs once`() {
+        val item = Cases.employer("item-1", "18000.00", "1500.00", "main_employer" to "true", "relief_children" to "3000.00")
         val answers = Cases.answers(listOf("employed"), "E1" to "1", "S3" to "yes", "L1" to "no", "L2" to "no")
         val c = Cases.compute(Cases.input(answers, listOf(item), mapOf("children.count" to "1")))
-        c.value("app10.employer_applied.allowed") shouldBe "3000.00"
+        c.value("app10.children.employer") shouldBe "3000.00"
+        c.value("app10.children.allowed") shouldBe "3067.75"
         c.value("main.IV.reliefs_total") shouldBe "3067.75"
         c.value("main.IV.taxable_base") shouldBe "14932.25"
+    }
+
+    @Test
+    fun `appendix 1 shows column 5 before contributions and the base after them`() {
+        val item = Cases.employer("item-1", "20000.00", "1700.00", "contributions_withheld" to "2756.00")
+        val c = Cases.compute(Cases.input(Cases.answers(listOf("employed"), "E1" to "1"), listOf(item)))
+        c.value("app1.employer[1].taxable_income") shouldBe "20000.00"
+        c.value("app1.employer[1].contributions") shouldBe "2756.00"
+        c.value("app1.employer[1].base") shouldBe "17244.00"
+        c.value("app1.total.base") shouldBe "17244.00"
+        c.value("main.IV.total_base") shouldBe "17244.00"
     }
 
     @Test

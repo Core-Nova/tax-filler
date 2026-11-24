@@ -61,6 +61,16 @@ def is_valid_lnch(value: str) -> bool:
     return sum(int(value[i]) * _LNCH_WEIGHTS[i] for i in range(9)) % 10 == int(value[9])
 
 
+def is_valid_personal_id(value: str) -> bool:
+    """A person's number as the NRA forms print it ("ЕГН/ЛН/ЛНЧ"): valid as an ЕГН or as an ЛНЧ.
+
+    ЛН (личен номер) is assumed to follow one of the two checksums [verify]; a service number of
+    the NRA register (Сл. №) has no published checksum and is never accepted here, so it stays for
+    the person to type.
+    """
+    return is_valid_egn(value) or is_valid_lnch(value)
+
+
 def _eik_check9(v: str) -> int:
     rem = sum(int(v[i]) * (i + 1) for i in range(8)) % 11
     if rem == 10:

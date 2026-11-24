@@ -14,7 +14,7 @@ import yaml
 from .expr import Expr, ExprError, parse_expr
 
 REGIONS = ("right_of", "below", "same_line", "table_cell")
-TYPES = ("text", "money", "egn", "eik", "iban", "year", "date", "checkbox")
+TYPES = ("text", "money", "egn", "personal_id", "eik", "iban", "year", "date", "checkbox")
 NUMERIC_TYPES = ("money", "year")
 ZONES = ("top", "middle", "bottom")
 ON_FAIL = ("flag", "reject")
@@ -30,7 +30,7 @@ _CLASSIFY_KEYS = {
 _FIELD_KEYS = {
     "anchor", "region", "pattern", "type", "required", "ocr", "occurrence", "max_gap", "row",
 }  # fmt: skip
-_CHECK_KEYS = {"name", "expr", "tolerance", "on_fail"}
+_CHECK_KEYS = {"name", "expr", "tolerance", "on_fail", "when"}
 _KEY_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -90,6 +90,7 @@ class CheckSpec:
     expr: Expr
     tolerance: Decimal
     on_fail: str
+    when: str | None = None  # a checkbox field: the check runs only when it is ticked
 
 
 @dataclass(frozen=True)
@@ -384,5 +385,17 @@ def _parse_checks(c: Any, fields: dict[str, FieldSpec], problems: list[str]) -> 
         on_fail = chk.get("on_fail", "flag")
         if on_fail not in ON_FAIL:
             problems.append(f"{where}.on_fail: {on_fail!r} not one of {', '.join(ON_FAIL)}")
-        out.append(CheckSpec(name, expr, tol, on_fail))
+        when = _check_when(chk.get("when"), fields, where, problems)
+        out.append(CheckSpec(name, expr, tol, on_fail, when))
     return out
+
+
+def _check_when(
+    when: Any, fields: dict[str, FieldSpec], where: str, problems: list[str]
+) -> str | None:
+    if when is None:
+        return None
+    if not isinstance(when, str) or when not in fields or fields[when].type != "checkbox":
+        problems.append(f"{where}.when: must name a checkbox field of the template")
+        return None
+    return when

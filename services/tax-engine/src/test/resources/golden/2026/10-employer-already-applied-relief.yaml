@@ -1,6 +1,17 @@
-# Synthetic case, no real person. The children relief (3067.75) is kept once: only the 67.75 above the employer relief lowers the base further.
-# Expected values worked out by hand from the 2026 parameters (rate 10%, rounding half up at the row).
-name: Employer did the annual reconciliation and applied 3000.00 of relief
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the certificate's meaning (образец № 1, 2025 edition) and the 2026 parameters
+# (rate 10%, rounding half up at the row), not copied from the engine.
+# The main employer used the children relief in full in the annual reconciliation (row 13 = 3067.75).
+#   column 5             18000.00 (before contributions)
+#   contributions        column 6: 2484.00 -> row 6 base 18000.00 - 2484.00 = 15516.00
+#   certificate          row 15 = 15516.00 - 3067.75 = 12448.25; row 16 = 1244.825 = 1244.83; column 9 = 1551.60
+#                        row 17 = 1244.83 - 1551.60 = -306.77, cut to whole units: 306 refunded (row 19)
+#                        row 20 = 1551.60 - 306.00 = 1245.60 (the tax to deduct, not column 9)
+#   return               total base 15516.00; children 3067.75, all of it already applied at the employer (not twice)
+#   taxable base         15516.00 - 3067.75                       = 12448.25
+#   tax due              12448.25 x 10% = 1244.825                = 1244.83
+#   result               1244.83 - 1245.60                        = -0.77 (the cut of row 17 comes back)
+name: Main employer used the children relief in full in the annual reconciliation
 status: engineering
 input:
   answers:
@@ -26,21 +37,28 @@ input:
         source: TYPED,
         fields:
           {
+            main_employer: 'true',
             taxable_income: '18000.00',
-            annual_tax_base: '15000.00',
-            reconciliation_done: 'true',
-            tax_withheld: '1500.00',
+            contributions_withheld: '2484.00',
+            advance_tax: '1551.60',
+            annual_tax_base: '15516.00',
+            relief_children: '3067.75',
+            tax_total: '1245.60',
           },
       }
   details: { children.count: '1' }
 expected:
-  /reliefs/0/key: 'employer_applied'
-  /reliefs/0/allowed: '3000.00'
-  /reliefs/1/key: 'children'
-  /reliefs/1/alreadyApplied: '3000.00'
+  /incomes/0/gross: '18000.00'
+  /incomes/0/contributions: '2484.00'
+  /incomes/0/taxable: '15516.00'
+  /incomes/0/taxWithheld: '1245.60'
+  /reliefs/0/key: 'children'
+  /reliefs/0/allowed: '3067.75'
+  /reliefs/0/alreadyApplied: '3067.75'
   /totalReliefs: '3067.75'
-  /taxableBase: '14932.25'
-  /tax/due: '1493.23'
-  /tax/afterDeductions: '-6.77'
-  /tax/result: '-6.77'
+  /taxableBase: '12448.25'
+  /tax/due: '1244.83'
+  /tax/withheld: '1245.60'
+  /tax/afterDeductions: '-0.77'
+  /tax/result: '-0.77'
 issueCodes: []

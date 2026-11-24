@@ -100,12 +100,19 @@ def test_scanned_pdf_without_text_layer_uses_the_image_path():
 def test_layout_choice_falls_back_to_the_layout_that_extracts_cleanly():
     r = scan(make_document("sb_45_1", "stacked_table", 6, 0).pdf)
     assert (r.doc_type, r.layout, r.status) == ("sb_45_1", "stacked_table", "ok")
-    assert r.template_version == 1
+    assert r.template_version == 2
+
+
+def _main_employer_values(seed: int) -> dict:
+    values = samples._sb_45_1_values(random.Random(seed))
+    base = values["taxable_income"] - values["contributions_withheld"]
+    values["main_employer"] = True
+    values.update(samples._reconciliation(base, values["advance_tax"], Decimal(0)))
+    return values
 
 
 def test_a_failed_arithmetic_check_means_review_and_lower_confidence():
-    rng = random.Random(8)
-    values = samples._sb_45_1_values(rng)
+    values = _main_employer_values(8)
     values["annual_tax_base"] += Decimal("100.00")  # no longer income - contributions
     pdf = samples.render_pdf(samples._draw_sb_45_1_label_value(values))
     r = scan(pdf)
@@ -123,8 +130,7 @@ def test_a_reject_check_rejects_the_document():
         template,
         checks=tuple(replace(c, on_fail="reject") for c in template.checks),
     )
-    rng = random.Random(8)
-    values = samples._sb_45_1_values(rng)
+    values = _main_employer_values(8)
     values["annual_tax_base"] += Decimal("100.00")
     r = scan(samples.render_pdf(samples._draw_sb_45_1_label_value(values)), templates=[strict])
     assert r.status == "rejected"
@@ -172,3 +178,27 @@ def test_upside_down_photo_is_turned_upright():
     r = scan(png.tobytes())
     assert r.doc_type == "sb_45_1"
     assert r.fields["employer_eik"].value == doc.expected["employer_eik"]
+
+
+def test_a_certificate_from_an_employer_that_is_not_the_main_one_skips_the_base_check():
+    values = samples._sb_45_1_values(random.Random(8))
+    values["main_employer"] = False
+    for key in [k for k in values if k.startswith("_") or k == "annual_tax_base"]:
+        del values[key]
+    values["tax_total"] = values["advance_tax"]
+    r = scan(samples.render_pdf(samples._draw_sb_45_1_label_value(values)))
+    assert r.doc_type == "sb_45_1" and r.status == "ok"
+    assert r.fields["main_employer"].value is False and "annual_tax_base" not in r.fields
+    assert r.fields["tax_total"].value == f"{values['advance_tax']:.2f}"
+    by_name = {c.name: c.status for c in r.checks}
+    assert by_name["base_equals_income_minus_contributions"] == "skipped"
+    assert by_name["advance_not_above_ten_percent"] == "passed"
+
+
+def test_row_20_is_read_as_the_tax_and_column_9_as_the_advance_tax():
+    values = _main_employer_values(11)
+    r = scan(samples.render_pdf(samples._draw_sb_45_1_stacked_table(values)))
+    assert (r.doc_type, r.layout) == ("sb_45_1", "stacked_table")
+    assert r.fields["tax_total"].value == f"{values['tax_total']:.2f}"
+    assert r.fields["advance_tax"].value == f"{values['advance_tax']:.2f}"
+    assert all(c.status == "passed" for c in r.checks)

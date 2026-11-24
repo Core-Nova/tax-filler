@@ -123,53 +123,157 @@ documents:
 # (services/document-service/templates), so a scan maps to labels one to one. Types are the
 # template field types: text, money, date, year, eik, egn, iban, checkbox.
 fields:
+  # Служебна бележка по чл. 45, ал. 1 ЗДДФЛ (образец № 1; the 2025 edition is order ЗМФ-1099, ДВ 109/2025). Column 5 is
+  # the income BEFORE contributions; the base is column 5 less columns 6 to 8 (row 2; code 103: x 10%, row 5). The scalar
+  # amounts are the issuing employer's own row; a main employer's rows for other employers (that it took into the annual
+  # reconciliation) go in other_1_* and other_2_*. Rows 7 to 14 are reliefs the employer applied, by type. Row 20 is the
+  # tax to deduct (Appendix 1 Part III row 1: "the last row of the certificate"). Items confirmed before this edition
+  # may still carry tax_withheld (read as tax_total) and reconciliation_done (read as main_employer).
   sb_45_1:
-    - {
-        key: employer_name,
-        type: text,
-        required: true,
-        label: { bg: 'Работодател', en: 'Employer' },
-      }
+    - { key: employer_name, type: text, required: true, label: { bg: 'Работодател (наименование/име)', en: 'Employer (name)' } }
     - {
         key: employer_eik,
         type: eik,
         required: true,
-        label: { bg: 'ЕИК на работодателя', en: 'Employer company ID (EIK)' },
+        label: { bg: 'ЕИК/Служебен № от регистъра на НАП на работодателя', en: 'Employer company ID (EIK)' },
       }
-    - { key: employee_name, type: text, label: { bg: 'Име на служителя', en: 'Employee name' } }
+    - {
+        key: main_employer,
+        type: checkbox,
+        label:
+          {
+            bg: 'Работодател по основно трудово правоотношение към 31 декември на данъчната година',
+            en: 'Main employer on 31 December of the tax year',
+          },
+      }
+    - { key: employee_name, type: text, label: { bg: 'Собствено име, презиме и фамилно име', en: 'Employee name' } }
     - {
         key: employee_egn,
         type: egn,
         required: true,
-        label: { bg: 'ЕГН', en: 'Personal ID (EGN)' },
+        label: { bg: 'ЕГН/ЛН/ЛНЧ', en: 'Personal ID (EGN, LN or LNCh)' },
       }
     - { key: tax_year, type: year, required: true, label: { bg: 'Година', en: 'Year' } }
+    - {
+        key: income_code,
+        type: choice,
+        label: { bg: 'Код на дохода (колона 2; празно = 101)', en: 'Income code (column 2; empty = 101)' },
+        options:
+          [
+            { value: '101', label: { bg: '101 – трудово или служебно правоотношение', en: '101 – employment' } },
+            { value: '102', label: { bg: '102 – личен труд на съдружник или член-кооператор', en: '102 – personal work of a partner' } },
+            { value: '103', label: { bg: '103 – морско лице', en: '103 – seafarer' } },
+          ],
+      }
     - {
         key: taxable_income,
         type: money,
         required: true,
-        label: { bg: 'Облагаем доход', en: 'Taxable income' },
+        label: { bg: 'Облагаем доход (колона 5)', en: 'Taxable income, before contributions (column 5)' },
       }
     - {
         key: contributions_withheld,
         type: money,
-        label: { bg: 'Удържани осигурителни вноски', en: 'Social security withheld' },
+        label:
+          {
+            bg: 'Задължителни осигурителни вноски за сметка на физическото лице (колони 6, 7 и 8)',
+            en: 'Compulsory contributions paid by the person (columns 6, 7 and 8)',
+          },
+      }
+    - {
+        key: advance_tax,
+        type: money,
+        label: { bg: 'Авансов данък по чл. 42 от ЗДДФЛ (колона 9)', en: 'Advance tax under art. 42 (column 9)' },
       }
     - {
         key: annual_tax_base,
         type: money,
-        label: { bg: 'Годишна данъчна основа', en: 'Annual tax base' },
+        label: { bg: 'Годишна данъчна основа по чл. 49, ал. 1 от ЗДДФЛ (ред 6)', en: 'Annual tax base under art. 49(1) (row 6)' },
       }
     - {
-        key: tax_withheld,
+        key: relief_working_capacity,
+        type: money,
+        label: { bg: 'Данъчно облекчение за лица с намалена работоспособност (ред 7)', en: 'Relief for reduced working capacity (row 7)' },
+      }
+    - {
+        key: relief_voluntary_pension,
+        type: money,
+        label: { bg: 'Данъчно облекчение за лични вноски за доброволно осигуряване (ред 8)', en: 'Relief for voluntary pension contributions (row 8)' },
+      }
+    - {
+        key: relief_voluntary_insurance,
+        type: money,
+        label:
+          {
+            bg: 'Данъчно облекчение за вноски за доброволно здравно осигуряване и застраховки „Живот“ (ред 9)',
+            en: 'Relief for voluntary health and life insurance (row 9)',
+          },
+      }
+    - {
+        key: relief_pension_service,
+        type: money,
+        label: { bg: 'Данъчно облекчение за вноски за осигурителен стаж при пенсиониране (ред 10)', en: 'Relief for bought-back pension service (row 10)' },
+      }
+    - {
+        key: relief_donations,
+        type: money,
+        label: { bg: 'Данъчно облекчение за дарения по чл. 22 от ЗДДФЛ (ред 12)', en: 'Relief for donations (row 12)' },
+      }
+    - {
+        key: relief_children,
+        type: money,
+        label: { bg: 'Данъчно облекчение за деца по чл. 22в от ЗДДФЛ (ред 13)', en: 'Relief for children (row 13)' },
+      }
+    - {
+        key: relief_children_disabled,
+        type: money,
+        label: { bg: 'Данъчно облекчение за деца с увреждания по чл. 22г от ЗДДФЛ (ред 14)', en: 'Relief for children with disabilities (row 14)' },
+      }
+    - {
+        key: tax_total,
         type: money,
         required: true,
-        label: { bg: 'Удържан данък', en: 'Tax withheld' },
+        label:
+          {
+            bg: 'Общ размер на удържания данък за доходите от трудови правоотношения (ред 20)',
+            en: 'Total tax withheld on employment income (row 20)',
+          },
       }
+    - { key: other_1_eik, type: eik, label: { bg: 'Друг работодател 1 в бележката: ЕИК (колона 3)', en: 'Other employer 1 on the certificate: EIK (column 3)' } }
     - {
-        key: reconciliation_done,
-        type: checkbox,
-        label: { bg: 'Направено годишно изравняване', en: 'Annual reconciliation done' },
+        key: other_1_code,
+        type: choice,
+        label: { bg: 'Друг работодател 1: код на дохода (празно = 101)', en: 'Other employer 1: income code (empty = 101)' },
+        options:
+          [
+            { value: '101', label: { bg: '101', en: '101' } },
+            { value: '102', label: { bg: '102', en: '102' } },
+            { value: '103', label: { bg: '103', en: '103' } },
+          ],
+      }
+    - { key: other_1_income, type: money, label: { bg: 'Друг работодател 1: облагаем доход (колона 5)', en: 'Other employer 1: taxable income (column 5)' } }
+    - {
+        key: other_1_contributions,
+        type: money,
+        label: { bg: 'Друг работодател 1: осигурителни вноски (колони 6–8)', en: 'Other employer 1: contributions (columns 6–8)' },
+      }
+    - { key: other_2_eik, type: eik, label: { bg: 'Друг работодател 2 в бележката: ЕИК (колона 3)', en: 'Other employer 2 on the certificate: EIK (column 3)' } }
+    - {
+        key: other_2_code,
+        type: choice,
+        label: { bg: 'Друг работодател 2: код на дохода (празно = 101)', en: 'Other employer 2: income code (empty = 101)' },
+        options:
+          [
+            { value: '101', label: { bg: '101', en: '101' } },
+            { value: '102', label: { bg: '102', en: '102' } },
+            { value: '103', label: { bg: '103', en: '103' } },
+          ],
+      }
+    - { key: other_2_income, type: money, label: { bg: 'Друг работодател 2: облагаем доход (колона 5)', en: 'Other employer 2: taxable income (column 5)' } }
+    - {
+        key: other_2_contributions,
+        type: money,
+        label: { bg: 'Друг работодател 2: осигурителни вноски (колони 6–8)', en: 'Other employer 2: contributions (columns 6–8)' },
       }
 
   sb_45_4:

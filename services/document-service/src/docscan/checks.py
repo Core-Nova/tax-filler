@@ -42,6 +42,14 @@ def run_checks(template: Template, fields: dict[str, FieldResult]) -> list[Check
     for chk in template.checks:
         names = chk.expr.names
         corroborating = chk.expr.op == "=="
+        if chk.when is not None and not _ticked(fields.get(chk.when)):
+            outcomes.append(
+                CheckOutcome(
+                    chk.name, "skipped", names, chk.on_fail, corroborating,
+                    message=f"applies only when {chk.when} is ticked",
+                )
+            )  # fmt: skip
+            continue
         values: dict[str, Decimal] = {}
         for n in names:
             f = fields.get(n)
@@ -81,6 +89,10 @@ def run_checks(template: Template, fields: dict[str, FieldResult]) -> list[Check
             if not ok:
                 f.confidence = round(f.confidence * F_CHECK_FAILED, 4)
     return outcomes
+
+
+def _ticked(f: FieldResult | None) -> bool:
+    return f is not None and f.value is True
 
 
 def corroborated_fields(outcomes: list[CheckOutcome]) -> set[str]:

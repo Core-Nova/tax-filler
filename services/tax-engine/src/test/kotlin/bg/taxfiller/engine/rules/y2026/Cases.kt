@@ -50,7 +50,7 @@ object Cases {
         taxable: String,
         withheld: String,
         vararg more: Pair<String, String>,
-    ) = CaseItem(id, "sb_45_1", "TYPED", mapOf("taxable_income" to taxable, "tax_withheld" to withheld) + more)
+    ) = CaseItem(id, "sb_45_1", "TYPED", mapOf("taxable_income" to taxable, "tax_total" to withheld) + more)
 
     fun certificate(
         id: String,

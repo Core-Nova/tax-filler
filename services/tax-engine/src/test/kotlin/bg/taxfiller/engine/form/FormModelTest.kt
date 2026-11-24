@@ -178,7 +178,7 @@ class FormModelTest {
 
     @Test
     fun `the relief keys the 2026 form reads are real relief keys`() {
-        val known = ReliefRules2026.all().map { it.key } + "employer_applied"
+        val known = ReliefRules2026.all().map { it.key }
         val paths =
             FormModel
                 .load(2026)

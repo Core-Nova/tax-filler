@@ -48,7 +48,7 @@ The parameters file is part of the pack version: changing a number is a new pack
   "packVersion": "2026.0.4",
   "answers": { "S1": ["employed", "rent"], "R3": "6000.00" },
   "items": [
-    { "id": "uuid", "docType": "sb_45_1", "source": "SCANNED", "fields": { "taxable_income": "18000.00", "tax_withheld": "1800.00", "employer_eik": "…" } }
+    { "id": "uuid", "docType": "sb_45_1", "source": "SCANNED", "fields": { "taxable_income": "18000.00", "tax_total": "1800.00", "employer_eik": "…" } }
   ]
 }
 ```
@@ -115,9 +115,10 @@ The client opens the exact place: a question by `/interview/<key>`, a document t
 The order follows the form instructions for the year (`verify` against the 2026 указания).
 
 1. **Income items.** One `Income` per source:
-   - employment (`sb_45_1`, one per employer): `taxable = taxable_income` from the certificate,
-     `taxWithheld = tax_withheld`. If the employer did the annual reconciliation
-     (`reconciliation_done`) the reliefs it applied are not applied again (H19).
+   - employment (`sb_45_1`, образец № 1 по чл. 45, ал. 1; DX01 to DX04): one income per certificate row, `gross` =
+     column 5 (`taxable_income`, **before** contributions), `contributions` = columns 6 to 8 (`contributions_withheld`),
+     `taxable = gross - contributions` (certificate row 2; code 103: 10% of it, row 5), `taxWithheld` = row 20
+     (`tax_total`). The relief rows 7 to 14 are reliefs the employer applied, by type (step 5).
    - freelance and civil contracts (`sb_45_4`, `smetka_izplateni_sumi`, and typed F5/F6 answers):
      `statutoryExpenses = gross × expense percent of the category` (25% general, 40% royalties
      and authors' fees; percent from parameters), then `contributions` withheld or paid.
@@ -156,7 +157,7 @@ The order follows the form instructions for the year (`verify` against the 2026 
 The form is data, never code (bg-form-2001-and-appendices: row numbers change every year). Shape:
 
 ```yaml
-formVersion: '2026.2.0'
+formVersion: '2026.3.0'
 taxYear: 2026
 parts:                       # main form I to V
   - id: IV
@@ -179,8 +180,8 @@ appendices:
     title: { bg: ..., en: ... }
     provisional: false       # true = numbering unconfirmed: the id goes to `verify` as form.appendix.<id> when used
     rows:
-      - { code: 'app1.employer[].taxable_income', label: ..., repeat: 'incomes[category=EMPLOYMENT]', from: taxable }
-      - { code: app1.total.taxable_income, label: ..., from: 'incomes[category=EMPLOYMENT].taxable', total: true }
+      - { code: 'app1.employer[].taxable_income', label: ..., repeat: 'incomes[category=EMPLOYMENT]', from: gross }
+      - { code: app1.total.base, label: ..., from: 'incomes[category=EMPLOYMENT].taxable', total: true }
 ```
 
 - **Row fields.** `code` is stable (`main.<part>.<name>`, `app<id>.<name>`) and never an official row number;
@@ -215,7 +216,7 @@ appendices:
   = Appendix 10 Part VIII total, no cashless relief), `taxable_base` (3), `tax_due` (4), `cashless_relief` (5),
   `tax_withheld` (6), `tax_after_deductions` (7), `advance_paid` (8), `to_pay` (9), `discount` (10),
   `to_pay_after_discount` (11, whole units down), `to_refund` (12, whole units down); 12.1 to 12.4 are `external`. The relief
-  rows left Part IV for appendix 10 (claimed and allowed per relief, `app10.employer_applied.allowed`, the total
+  rows left Part IV for appendix 10 (claimed and allowed per relief, `app10.<relief>.employer` = the part an employer applied, the total
   `app10.total.allowed` and Part IX `app10.cashless.credit`, the amount of the relief: non-zero exactly when it is granted).
   Appendices 1 (employment), 3 (freelance), 4 (rent) with a repeated block per income and totals (appendix 3 also carries
   the rows that reduce the base, see below); appendix 5 has a repeated block per sale (H18), totals
@@ -286,9 +287,24 @@ reading was taken; change them here first, then in code.
   all: `relief_detail_missing`, and the required `donation` document is listed as missing (no DETAIL entry). Refs: `item:<id>`.
 - **Only answers that still apply count** (`Interview.effective`): a stored answer whose question no longer applies
   after an earlier answer changed is ignored. Money answers must be strings or integers; floats are refused.
-- **Employment**: `gross = taxable_income + contributions_withheld`, `taxable = gross - contributions`, so the row
-  equals the certificate's `taxable_income` (the certificate's taxable income is taken as already after the
-  contributions `[verify]`).
+- **Employment** (the certificate is the source of truth, docs/legal/documents-check-2026-11.md findings 1, 3, 8):
+  - `gross` = column 5 "Облагаем доход" (before contributions), `contributions` = columns 6 to 8, `taxable = gross -
+    contributions`: certificate row 2 and Appendix 1 Part II row 6. Appendix 1 shows `gross` as the taxable income (row 1)
+    and `taxable` as the base (`app1.employer[].base`, `app1.total.base`).
+  - Income code (`income_code`, column 2, empty = 101; parameter `employment.codes`): 101 and 102 as above (102, a
+    partner's personal work, is not in the employer's reconciliation, rows 2 and 6 leave it out; the final contributions
+    of образец 2004 for it, Appendix 1 row 4, are not modelled); 103 (seafarer): the base is
+    `employment.seafarer_base_percent` (10%, provisional) of column 5 less contributions (certificate row 5, Appendix 1
+    Part II column 5 row 6). Another code: ERROR `item_field_missing`, the item is left out.
+  - Tax withheld = row 20 `tax_total` ("Общ размер на удържания данък", column 9 + row 18 - row 19; Appendix 1 Part III
+    row 1 takes "the last row of the certificate"), never column 9 `advance_tax` alone, except on a certificate from an
+    employer that is not the main one with no row 20 (row 20 equals column 9 there). Items confirmed earlier may carry the
+    deprecated `tax_withheld` (read as `tax_total`) and `reconciliation_done` (read as `main_employer`).
+  - Other employers on a main employer's certificate (`other_1_*`, `other_2_*`: EIK, code, column 5, columns 6 to 8) become
+    incomes of their own with the main certificate's ref and no tax (their column 9 is inside its row 20). A separate
+    certificate from the same EIK (same year) is then not counted: WARNING `employer_income_on_main_certificate` when its
+    column 5 agrees within one unit, WARNING `duplicate_employer_income` when it does not or when several certificates list
+    it; the main employer's rows win. Two certificates of one EIK and year: the first counts, `duplicate_employer_income`.
 - **Freelance expense category** comes from F1 only (civil and profession 25%, royalties 40%, farming 60% provisional);
   a document's own expense fields are not used. A payment slip from a payer whose `sb_45_4` is already counted
   (same `payer_eik`) is not added again (WARNING `slip_covered_by_certificate`).
@@ -296,16 +312,22 @@ reading was taken; change them here first, then in code.
   or both). When both fit it cannot be told: ERROR `income_kind_ambiguous`, the item is left out.
 - **Rent share** (R5A) applies to the typed rent R3 only; certificates and R4A are taken as given. Expenses are 10% of
   the share-adjusted gross row.
-- **Employer-applied relief.** With `reconciliation_done` and `annual_tax_base`, the employer's relief is
-  `taxable_income - annual_tax_base`, summed over certificates. The computation starts from the pre-relief income,
-  records a relief row `employer_applied`, and gives each relief an `alreadyApplied` part (in `reliefOrder`), so the
-  base falls by `max(employer relief, reliefs claimed)` and nothing is applied twice. `Relief` has the extra field
-  `alreadyApplied`.
+- **Employer-applied relief** (DX02). The certificate's relief rows are fields of the item, summed per relief over the
+  certificates: row 7 `relief_working_capacity`, 8 `relief_voluntary_pension`, 9 `relief_voluntary_insurance`, 10
+  `relief_pension_service`, 12 `relief_donations` (12.1 to 12.3 together), 13 `relief_children`, 14
+  `relief_children_disabled` (row 11, donations withheld by an employer that is not the main one, is not read). They are
+  part of the same relief, never a relief of their own: the return recomputes the full relief (Appendix 10 Part VI and VII
+  notes) and the employer's share shows only through the lower tax of row 20. So a relief's `allowed` is the larger of
+  the person's claim and the employer's amount, cut to the claim's cap and to the base (employer part + return part <= cap);
+  `alreadyApplied` is the employer's part of it; `inReturn` = `allowed - alreadyApplied` (forms 2005 and 2006 are attached
+  only when it is above zero: a relief used in full at the employer needs no declaration). Without a claim the employer's
+  amount is kept as it is. An employer amount above the cap: WARNING `employer_relief_above_allowed` (the difference is
+  taxed). A relief of one type never absorbs another type. Nothing is derived from `annual_tax_base`.
 - **Percentage caps** (10% pension and insurance, 5/15/50% and 65% donations) are shares of the sum of the annual tax bases
   (form row 1, `totalBase`, before any relief; чл. 19 and чл. 22); the allowed amount is still cut to what is left of the base. Donation recipient classes are named `low`, `mid`, `high` after their cap.
 - **Public debts.** Parameter `relief.blocked_by_public_debts` (provisional) lists the blocked reliefs: every key of
   `relief.order` plus `cashless_credit` (чл. 23, ал. 2). S4 "yes" blocks (WARNING `relief_blocked_public_debts`), "not sure"
-  blocks until clear (WARNING `public_debts_unsure`). Relief the employer already applied is not claimed by the return and is not blocked.
+  blocks until clear (WARNING `public_debts_unsure`). The part of a relief an employer already applied is kept when the claim is blocked `[verify]`.
 - **Children with disabilities** (чл. 22г): EUR 6 135.50 per child (`provisional`, NRA handbook 2026 fiche II.II.8). A parameter
   with `value: null` stays possible for an unknown amount (the loader allows it with `provisional: true`).
 - **Cashless credit** (L8 "yes") = 1% of the tax due, capped, never above the tax due; "not sure" is not applied;

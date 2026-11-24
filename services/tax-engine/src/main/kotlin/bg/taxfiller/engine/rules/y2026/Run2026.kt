@@ -113,6 +113,12 @@ class ItemFields(
 
     fun flag(key: String): Boolean = item.fields[key]?.trim()?.lowercase() in TRUE_VALUES
 
+    /** Warns when the item's `tax_year` is not the year of the computation. */
+    fun warnOtherYear() {
+        val year = text("tax_year") ?: return
+        if (year != run.taxYear.toString()) run.warning("item_year_mismatch", ref)
+    }
+
     /** True when every key has an amount; otherwise records an error and a missing detail per gap. */
     fun requireAmounts(vararg keys: String): Boolean {
         val gaps = keys.filter { amount(it) == null }

@@ -361,25 +361,48 @@ class ReliefStepsTest {
     }
 
     @Test
-    fun `relief the employer applied is kept once and not added again`() {
-        val item =
-            Cases.employer("e1", "18000.00", "1500.00", "reconciliation_done" to "true", "annual_tax_base" to "15000.00")
+    fun `relief the employer applied is part of the same relief, never a second one`() {
+        val item = Cases.employer("e1", "18000.00", "1500.00", "main_employer" to "true", "relief_children" to "3000.00")
         val a = Cases.answers(listOf("employed"), "E1" to "1", "S3" to "yes", "L1" to "no", "L2" to "no")
         val c = compute(Cases.input(a, listOf(item), mapOf("children.count" to "1")))
-        c.allowed("employer_applied") shouldBe "3000.00"
-        val children = c.reliefs.single { it.key == "children" }
+        c.reliefs.map { it.key } shouldBe listOf("children")
+        val children = c.reliefs.single()
         children.allowed.toPlainString() shouldBe "3067.75"
         children.alreadyApplied.toPlainString() shouldBe "3000.00"
-        // 3 000 by the employer plus the 67.75 that is left of the children relief
+        // the base falls by the full relief once: 18000.00 - 3067.75
         c.taxableBase.toPlainString() shouldBe "14932.25"
     }
 
     @Test
-    fun `a relief above the employer relief only takes the difference`() {
-        val item =
-            Cases.employer("e1", "18000.00", "1500.00", "reconciliation_done" to "true", "annual_tax_base" to "15000.00")
-        val c = compute(Cases.input(Cases.answers(listOf("employed"), "E1" to "1", "L3" to "yes"), listOf(item)))
-        // working capacity 4049.43 is above the 3000 applied: base falls by 4049.43 in total
-        c.taxableBase.toPlainString() shouldBe "13950.57"
+    fun `the employer's relief of one type does not absorb the person's relief of another type`() {
+        val item = Cases.employer("e1", "18000.00", "1500.00", "main_employer" to "true", "relief_children" to "3067.75")
+        val a = Cases.answers(listOf("employed"), "E1" to "1", "L3" to "yes")
+        val c = compute(Cases.input(a, listOf(item)))
+        // children 3067.75 from the employer and working capacity 4049.43 from the return: both, in full
+        c.allowed("children") shouldBe "3067.75"
+        c.allowed("working_capacity") shouldBe "4049.43"
+        c.taxableBase.toPlainString() shouldBe "10882.82"
+    }
+
+    @Test
+    fun `an employer relief above the cap of the return is cut to it and flagged`() {
+        val item = Cases.employer("e1", "18000.00", "1500.00", "main_employer" to "true", "relief_children" to "6135.50")
+        val a = Cases.answers(listOf("employed"), "E1" to "1", "S3" to "yes", "L1" to "no", "L2" to "no")
+        val c = compute(Cases.input(a, listOf(item), mapOf("children.count" to "1")))
+        c.allowed("children") shouldBe "3067.75"
+        c.reliefs
+            .single()
+            .alreadyApplied
+            .toPlainString() shouldBe "3067.75"
+        c.issues.map { it.code } shouldContain "employer_relief_above_allowed"
+    }
+
+    @Test
+    fun `employer reliefs of two certificates add up per type`() {
+        val a = Cases.employer("e1", "9000.00", "700.00", "relief_voluntary_pension" to "300.00")
+        val b = Cases.employer("e2", "9000.00", "700.00", "relief_voluntary_pension" to "200.00")
+        val c = compute(Cases.input(Cases.answers(listOf("employed"), "E1" to "2"), listOf(a, b)))
+        c.allowed("voluntary_pension") shouldBe "500.00"
+        c.reliefs.single().refs shouldBe listOf("item:e1", "item:e2")
     }
 }

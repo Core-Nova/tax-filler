@@ -20,6 +20,14 @@ fields against (no files are kept in this repository; see
 - declarations образец 2005 and 2006 (2025): `nra.bg/wps/portal/nra/documents/documents_priority/53a41081-4fe6-497e-8252-553ab9caef26`
   and `…/7e48fdab-02ac-4aab-932d-9327c29b10ca`.
 
+The `sb_45_1` templates (version 2) and their synthetic samples (`docscan.samples`) follow the 2025 certificate: the
+official anchors ("ЕИК/Служебен № от регистъра на НАП", "Облагаем доход", "Удържани по реда на КСО и ЗЗО", "Авансов
+данък по чл. 42 от ЗДДФЛ", rows 6 and 20), the main-employer box as `main_employer`, `tax_total` (row 20) apart from
+`advance_tax` (column 9), the person's number as type `personal_id` (ЕГН or ЛНЧ), and checks with one unit of tolerance,
+the base check only when `main_employer` is ticked (`when:` in a check). Page detection (`imaging.find_page_quad`) now
+refuses a quad that is not page-shaped (long/short side outside 1.2–1.65): on a shaded photo of the new layout the
+bright half of the page was taken for the page and the text was cut away.
+
 ## Run, test (from `services/document-service`)
 
 ```bash

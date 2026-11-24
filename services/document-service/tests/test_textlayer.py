@@ -14,7 +14,7 @@ def test_extracts_words_with_normalised_boxes():
     for w in pages[0].words:
         assert 0 <= w.x0 < w.x1 <= 1 and 0 <= w.y0 < w.y1 <= 1 and w.conf == 1.0
     title = next(w for w in pages[0].words if w.text == "СЛУЖЕБНА")
-    assert title.y0 < 0.15  # near the top of the page
+    assert title.y0 < 0.25  # upper part of the page, below the employer box as on the official form
 
 
 def test_real_documents_have_a_usable_layer():

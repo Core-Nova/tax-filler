@@ -35,7 +35,7 @@
 # Appendix 8 (foreign final taxes, which the earlier model wrongly kept in Part II) and Appendix 6 (other
 # sources) have no rows until those incomes are computed. Appendix 10 (reliefs, образец 2010) is confirmed by the
 # official form. A provisional appendix would go to `verify` when it is used; none is provisional now.
-formVersion: '2026.2.0'
+formVersion: '2026.3.0'
 taxYear: 2026
 
 parts:
@@ -86,10 +86,14 @@ appendices:
   - id: '1'
     title: { bg: 'Приложение 1. Доходи от трудови правоотношения', en: 'Appendix 1. Employment income' }
     rows:
-      - { code: 'app1.employer[].taxable_income', label: { bg: 'Облагаем доход от работодател', en: 'Taxable income from an employer' }, repeat: 'incomes[category=EMPLOYMENT]', from: taxable }
+      # Part II row 1 per employer: column 5 of the certificate, before contributions; row 6 is the base after them
+      - { code: 'app1.employer[].taxable_income', label: { bg: 'Облагаем доход от работодател', en: 'Taxable income from an employer' }, repeat: 'incomes[category=EMPLOYMENT]', from: gross }
       - { code: 'app1.employer[].contributions', label: { bg: 'Удържани осигурителни вноски', en: 'Contributions withheld' }, repeat: 'incomes[category=EMPLOYMENT]', from: contributions }
+      - { code: 'app1.employer[].base', label: { bg: 'Годишна данъчна основа', en: 'Annual tax base' }, repeat: 'incomes[category=EMPLOYMENT]', from: taxable }
+      # the tax of the main employer's certificate is its row 20 (Part III row 1), so it covers the other employers' rows it lists
       - { code: 'app1.employer[].tax_withheld', label: { bg: 'Удържан данък', en: 'Tax withheld' }, repeat: 'incomes[category=EMPLOYMENT]', from: taxWithheld }
-      - { code: app1.total.taxable_income, label: { bg: 'Общо облагаем доход', en: 'Total taxable income' }, from: 'incomes[category=EMPLOYMENT].taxable', total: true }
+      - { code: app1.total.taxable_income, label: { bg: 'Общо облагаем доход', en: 'Total taxable income' }, from: 'incomes[category=EMPLOYMENT].gross', total: true }
+      - { code: app1.total.base, label: { bg: 'Годишна данъчна основа', en: 'Annual tax base' }, from: 'incomes[category=EMPLOYMENT].taxable', total: true }
       - { code: app1.total.tax_withheld, label: { bg: 'Общо удържан данък', en: 'Total tax withheld' }, from: 'incomes[category=EMPLOYMENT].taxWithheld', total: true }
 
   - id: '3'
@@ -166,9 +170,17 @@ appendices:
       - { code: app10.children_disabled.allowed, label: { bg: 'Деца с увреждания: признато', en: 'Children with disabilities: allowed' }, from: 'reliefs[key=children_disabled].allowed' }
       - { code: app10.home_repair.claimed, label: { bg: 'Ремонт на жилище: заявено', en: 'Home repair: claimed' }, from: 'reliefs[key=home_repair].claimed' }
       - { code: app10.home_repair.allowed, label: { bg: 'Ремонт на жилище: признато', en: 'Home repair: allowed' }, from: 'reliefs[key=home_repair].allowed' }
-      # relief the employer already applied (annual reconciliation): it lowers the base, so it is in the total below [verify]
-      # against Part VIII of the official appendix
-      - { code: app10.employer_applied.allowed, label: { bg: 'Приложено от работодателя: признато', en: 'Applied by the employer: allowed' }, from: 'reliefs[key=employer_applied].allowed' }
+      # the part of each relief an employer already applied (certificate rows 7 to 14). It is inside the allowed amount
+      # above, never added to it: the return recomputes the full relief and the employer's share shows only through the
+      # tax withheld (row 20). Equal to the allowed amount = the relief was used in full at the employer (first table of
+      # the appendix, documents not attached).
+      - { code: app10.working_capacity.employer, label: { bg: 'Намалена работоспособност: ползвано при работодателя', en: 'Reduced working capacity: used at the employer' }, from: 'reliefs[key=working_capacity].alreadyApplied' }
+      - { code: app10.voluntary_pension.employer, label: { bg: 'Доброволни пенсионни вноски: ползвано при работодателя', en: 'Voluntary pension: used at the employer' }, from: 'reliefs[key=voluntary_pension].alreadyApplied' }
+      - { code: app10.voluntary_insurance.employer, label: { bg: 'Доброволно осигуряване: ползвано при работодателя', en: 'Voluntary insurance: used at the employer' }, from: 'reliefs[key=voluntary_insurance].alreadyApplied' }
+      - { code: app10.pension_service.employer, label: { bg: 'Изкупен осигурителен стаж: ползвано при работодателя', en: 'Bought-back pension service: used at the employer' }, from: 'reliefs[key=pension_service].alreadyApplied' }
+      - { code: app10.donations.employer, label: { bg: 'Дарения: ползвано при работодателя', en: 'Donations: used at the employer' }, from: 'reliefs[key=donations].alreadyApplied' }
+      - { code: app10.children.employer, label: { bg: 'Деца: ползвано при работодателя', en: 'Children: used at the employer' }, from: 'reliefs[key=children].alreadyApplied' }
+      - { code: app10.children_disabled.employer, label: { bg: 'Деца с увреждания: ползвано при работодателя', en: 'Children with disabilities: used at the employer' }, from: 'reliefs[key=children_disabled].alreadyApplied' }
       # Part VIII row 10 column 4: the same amount as Part IV row 2 (no cashless relief in it)
       - { code: app10.total.allowed, label: { bg: 'Общ размер на данъчните облекчения', en: 'Total tax reliefs' }, from: totalReliefs }
       # Part IX: the cashless relief is claimed. The row holds the relief amount (Part IV row 5), not a 1/0 marker: it is

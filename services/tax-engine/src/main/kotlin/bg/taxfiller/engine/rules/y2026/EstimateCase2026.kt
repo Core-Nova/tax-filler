@@ -46,7 +46,7 @@ object EstimateCase2026 {
         val fields =
             mapOf(
                 "taxable_income" to (input.employmentTaxable ?: ZERO_AMOUNT),
-                "tax_withheld" to (input.employmentTaxWithheld ?: ZERO_AMOUNT),
+                "tax_total" to (input.employmentTaxWithheld ?: ZERO_AMOUNT),
             )
         items += CaseItem("estimate-employer", "sb_45_1", "TYPED", fields)
     }
