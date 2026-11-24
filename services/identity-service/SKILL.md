@@ -310,3 +310,12 @@ signs and verifies with the same keys.
   unreadable and identity stops at start. If it was lost or changed: `delete from signing_key` (all tokens invalid, everybody signs
   in again; refresh tokens survive because they are opaque) and restart. A planned KEK rotation needs a re-wrap job (read with
   the old KEK, write with the new) first.
+
+## Data export (M14)
+
+`GET /users/me/export` returns the owner's account data: account (id, email, verified, status, roles, times),
+consents, a summary of the signed-in devices (label and times; no session id) and `mfa.enrolled` as yes or no.
+Never the password hash, the second-factor secret, recovery codes or tokens. Owner in person only (`act` gives
+403 `owner_in_person_required`), `Cache-Control: no-store`, one log line with counts. Controller
+`AccountExportController`, service `AccountExportService`, `ConsentRepository`, mapper `ExportMapper`; test
+`AccountExportTest`. The BFF joins it with the other services' exports: [contracts/events/export.md](../../contracts/events/export.md).

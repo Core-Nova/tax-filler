@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
+import { HttpExportClient, HttpIdentityAccountClient } from './clients/account.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpEstimateClient } from './clients/estimate.js';
@@ -8,6 +9,8 @@ import { HttpFinishFilingClient } from './clients/finishFiling.js';
 import { HttpSubmissionClient } from './clients/submission.js';
 import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
 import { HttpOidcClient, adminOidcSettings } from './oidc.js';
+import { AccountService } from './services/account.js';
+import { AccountExportService } from './services/accountExport.js';
 import { AdminProxyService } from './services/adminProxy.js';
 import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
@@ -26,6 +29,7 @@ const flags = await buildClientFlagService(config, (message) => console.warn(mes
 const finishFiling = new HttpFinishFilingClient(config.FILING_URL);
 const submission = new HttpSubmissionClient(config.SUBMISSION_URL);
 const refreshLock = new RedisRefreshLock(redis);
+const limiter = new RedisRateLimiter(redis);
 const adminStore = new RedisSessionStore(redis, 'bffadmin:');
 const app = await buildApp({
   config,
@@ -43,11 +47,24 @@ const app = await buildApp({
     prepare: new PrepareService(finishFiling, submission),
     home: new HomeService(finishFiling),
   },
-  estimate: new EstimateService(
-    new HttpEstimateClient(config.TAX_ENGINE_URL),
-    new RedisRateLimiter(redis),
-    { limit: config.ESTIMATE_RATE_LIMIT, windowSeconds: config.ESTIMATE_RATE_WINDOW_SECONDS },
-  ),
+  account: {
+    account: new AccountService(new HttpIdentityAccountClient(config.IDENTITY_INTERNAL_URL)),
+    export: new AccountExportService(
+      new HttpExportClient({
+        identity: config.IDENTITY_INTERNAL_URL,
+        filing: config.FILING_URL,
+        documents: config.DOCUMENT_URL,
+        submission: config.SUBMISSION_URL,
+        notifications: config.NOTIFICATION_URL,
+      }),
+      limiter,
+      { limit: config.EXPORT_RATE_LIMIT, windowSeconds: config.EXPORT_RATE_WINDOW_SECONDS },
+    ),
+  },
+  estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {
+    limit: config.ESTIMATE_RATE_LIMIT,
+    windowSeconds: config.ESTIMATE_RATE_WINDOW_SECONDS,
+  }),
   admin: {
     sessions: new AdminSessionService(
       new HttpOidcClient(config, adminOidcSettings(config)),

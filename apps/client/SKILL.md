@@ -246,3 +246,14 @@ focused question).
   paths web cannot cover (camera, biometrics, push, deep links).
 - Visual regression on the design system (Playwright screenshots, web build).
 - See `skills/design/testing`.
+
+## Account and privacy screen (M13)
+
+Route `/account` (`features/account`), linked from the home screen ("Профил и поверителност"): the signed-in
+devices (this one marked; "Излез" on the others; "Излез от всички устройства", which also signs out here), "Свали
+моите данни" and "Изтрий профила ми". The export calls `GET /api/v1/account/export` and saves the file: on the web
+through a temporary link (`api/saveFile.ts`), on a phone through the system share sheet (`api/saveFile.native.ts`,
+the text of the JSON; a phone cannot call the BFF with a session until native sign-in sends tokens). A failure
+names the missing parts and saves nothing. Deletion says what goes and that it cannot be undone, asks for the
+password in a second step (a wrong one shows "Паролата не е вярна."), then signs out and shows `/account-deleted`.
+Copy in `i18n/accountMessages.ts`. Test `test/account.test.tsx`; end to end `packages/e2e/tests/account.spec.ts`.

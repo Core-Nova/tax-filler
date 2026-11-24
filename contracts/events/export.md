@@ -1,0 +1,114 @@
+# Data export ("Download my data", M14)
+
+The right of access and portability (GDPR art. 15 and 20) as a screen button: the account owner downloads
+everything the platform stores about them as one JSON file. This page is the contract of that flow: who asks
+whom, what each part holds, what never goes in, and how it fails.
+
+It is not an event flow. The export is a **synchronous fan-out by the BFF**, chosen because it is the simplest
+design that is robust: no new queue, table or job; the person waits a few seconds and either gets a complete
+file or a clear failure. (The deletion half of M14 is event-driven, because it must survive a service being
+down; an export that cannot be built right now can simply be asked for again.)
+
+## Flow
+
+```
+client  --GET /api/v1/account/export-->  BFF
+                                          |  (same user token, all at once, 15 s each)
+        identity-service      GET /users/me/export
+        filing-service        GET /users/me/export
+        document-service      GET /users/me/export
+        submission-service    GET /users/me/export
+        notification-service  GET /users/me/export
+                                          |  every part 200 and a JSON object?
+                                          +--yes--> one JSON file, attachment taxfiller-export-<date>.json
+                                          +--no---> 502 export_incomplete {parts:[...]}, no file
+```
+
+1. The client calls `GET /api/v1/account/export` (session cookie or bearer). The BFF refuses without a session
+   (401), and after **3 exports per user and hour** answers 429 `export_rate_limited` with `Retry-After`
+   (fixed window, the BFF's rate limiter, keyed by the user id; a failed export uses up one try).
+2. The BFF calls every service's `GET /users/me/export` with the **user's own access token**, not a service
+   token: each service authorizes on the token `sub` and returns only that person's rows. No service can be
+   asked for another person's data through this endpoint, and the BFF holds no copy.
+3. **Owner only.** A delegated token (an accountant acting for a client, `act` claim) is refused by every
+   service with 403 `owner_in_person_required`; the BFF then answers 403 with the same code and no file. A
+   person's data is exported by the person.
+4. **All or nothing.** A part that is unreachable, times out, answers non-200 or answers something that is not
+   a JSON object makes the whole export fail: 502 `export_incomplete` with `parts` naming the services (from
+   `identity`, `filing`, `documents`, `submission`, `notifications`). Never a partial file that looks complete.
+5. The BFF joins the five bodies unchanged into one document and sends it with
+   `Content-Disposition: attachment; filename="taxfiller-export-YYYY-MM-DD.json"` and `Cache-Control: no-store`.
+
+## The file
+
+```json
+{
+  "exportVersion": 1,
+  "generatedAt": "2026-11-24T10:00:00.000Z",
+  "userId": "<token sub>",
+  "identity": { "account": {}, "consents": [], "sessions": [], "mfa": { "enrolled": false } },
+  "filing": { "cases": [] },
+  "documents": { "documents": [] },
+  "submission": { "preparations": [] },
+  "notifications": { "messages": [] }
+}
+```
+
+Additive within `exportVersion` 1: new fields may appear; a removed or renamed field raises the version.
+
+| Section | Service | Holds | Never holds |
+| --- | --- | --- | --- |
+| `identity` | identity-service | account (id, email, verified, status, roles, created, last sign-in), consents, signed-in devices (label and times only), `mfa.enrolled` yes or no | password hash, second-factor secret, recovery codes, tokens, session ids, addresses |
+| `filing` | filing-service | every case: year, currency, status, outcome, **answers**, **details opened for the owner** (names, personal number, IBAN, address, phone, email, computation inputs), confirmed document values by document, the last stored computation | other people's cases; ciphertext or key ids |
+| `documents` | document-service | one entry per document: ids, case, year, status, type, pages, size, content type, times, and a **pre-signed GET link** to the original (valid 15 minutes, `downloadExpiresInSeconds`) | the file bytes inline; extracted values or OCR text (the confirmed values are in `filing`) |
+| `submission` | submission-service | every preparation: ids, year, currency, version, rule pack, status, time, channels, and `pdfLink` | the stored snapshot (the PDF holds the figures) |
+| `notifications` | notification-service | the message log of the person: template, language, status, reason, times | the address, the body, provider ids, failure text, anyone else's rows |
+
+Links in the file:
+
+- `submission.preparations[].pdfLink` is a path on the BFF (`/api/v1/cases/<case>/preparations/<id>/form.pdf`)
+  and works while the person is signed in. submission-service's own `pdfPath` is replaced and never reaches the
+  file.
+- `documents.documents[].downloadUrl` works for `downloadExpiresInSeconds` (15 minutes) from the moment the file
+  was made, then a new export is needed. The link is bound to one object, GET only, saved as an attachment.
+  (This is the one place an original is reachable by a signed URL instead of through document-service's
+  authorization check: the URL is the authorization, it is short-lived and it is only issued to the owner.)
+
+## Audit and logs
+
+- The BFF logs one line per request: `account data export requested` with the user id (the request id and the
+  time are on every line), and `account data export failed` with the failing part names. Each service logs
+  `data exported user=<id>` with counts. **No answer, name, amount, address or link is ever logged**; tests
+  assert it for the BFF.
+- The usage counters do not count exports.
+
+## Where it is built
+
+| Piece | Where |
+| --- | --- |
+| BFF route, rate limit, orchestration | `apps/bff/src/routes/account.ts`, `services/accountExport.ts`, `services/accountExportShape.ts`, `clients/account.ts` |
+| identity | `AccountExportController`, `AccountExportService`, `ConsentRepository` |
+| filing | `AccountExportController`, `AccountExportService` (opens details with the field cipher), `ComputationRepository.latest` |
+| document | `docscan/api/export.py` (router, `ExportService`), `Storage.presign_get` |
+| submission | `AccountExportController`, `PreparationExportService`, `PreparationExportRepository` |
+| notification | `AccountExportController`, `MessageLogExportService`, `MessageLogExportRepository`; the service now verifies bearer tokens (`taxfiller.security.*`), the template preview under `/dev` stays open and exists only in the `dev` and `local` profiles |
+| client | `apps/client/src/features/account` (account and privacy screen, route `/account`) |
+| HTTP shapes | `contracts/openapi/{bff,identity,filing,document,submission}.yaml`, path `/users/me/export` and `/api/v1/account/*` |
+| Tests | each service's `AccountExportTest` (`test_export.py` for document-service), `apps/bff/test/account.test.ts`, `apps/client/test/account.test.tsx`, `packages/e2e/tests/account.spec.ts` |
+
+## Settings
+
+| Setting | Default | Where |
+| --- | --- | --- |
+| `EXPORT_RATE_LIMIT` | 3 | BFF |
+| `EXPORT_RATE_WINDOW_SECONDS` | 3600 | BFF |
+| `NOTIFICATION_URL` | `http://localhost:8086` | BFF |
+| `export_url_ttl` (document-service `Settings`) | 900 seconds | document-service |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER` | as in the other services | notification-service (new) |
+
+## Not done
+
+- Native phones: the file is handed to the share sheet, but a phone cannot reach the BFF with a session cookie
+  until native sign-in sends tokens (see the note in `apps/client/src/providers.tsx`).
+- Size: the file is built in memory; it holds text only (documents are links), so a person's export is small.
+  If a case ever grows large, stream it or move to an asynchronous export with a download link by e-mail.

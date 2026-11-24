@@ -7,6 +7,8 @@ import bg.taxfiller.notification.model.OutgoingEmail
 import bg.taxfiller.notification.repository.ClasspathTemplateRepository
 import bg.taxfiller.notification.service.ParamValidator
 import bg.taxfiller.notification.service.TemplateRenderer
+import bg.taxfiller.security.TestTokens
+import bg.taxfiller.security.TokenVerifier
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
@@ -86,4 +88,11 @@ class TestBeans {
     @Bean
     @Primary
     fun capturingEmailSender(): CapturingEmailSender = CapturingEmailSender()
+
+    /** Tokens signed with a key the test owns; the service verifies them like the identity service's. */
+    @Bean
+    fun testTokens(): TestTokens = TestTokens()
+
+    @Bean
+    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
 }

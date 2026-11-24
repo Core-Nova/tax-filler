@@ -109,6 +109,7 @@ function configPatches(env, app, data) {
       replaceOp('/data/FILING_URL', `http://filing-service.${app}.svc:8084`),
       replaceOp('/data/SUBMISSION_URL', `http://submission-service.${app}.svc:8089`),
       replaceOp('/data/DOCUMENT_URL', `http://document-service.${app}.svc:8085`),
+      replaceOp('/data/NOTIFICATION_URL', `http://notification-service.${app}.svc:8086`),
       replaceOp('/data/ADMIN_APP_ORIGIN', `https://${adminHost(env)}`),
     ]),
     jsonPatch({ kind: 'Deployment', name: 'bff' }, [
@@ -150,6 +151,8 @@ function configPatches(env, app, data) {
     // data namespace (as identity does). When one is chosen: set MAIL_HOST and MAIL_PORT here, add its
     // credentials, and open the notification-service-egress policy for the provider's address.
     jsonPatch({ kind: 'ConfigMap', name: 'notification-service-config' }, [
+      issuer,
+      jwks,
       replaceOp('/data/NOTIFICATION_DB_URL', jdbcUrl(data, 'notification')),
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
       replaceOp('/data/MAIL_HOST', `mailpit.${data}.svc`),

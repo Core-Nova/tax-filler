@@ -25,6 +25,13 @@ management:
         enabled: true
 
 taxfiller:
+  # M14: `GET /users/me/export` needs the caller's token (the owner's own message log). Nothing else is served
+  # over HTTP except the health probes and, in the dev and local profiles only, the template preview.
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+    public-paths: /actuator/health/**,/actuator/info,/dev/**
   notification:
     # smtp: real delivery (Mailpit in development); log: records nothing but a log line, for tests
     sender: ${NOTIFICATION_SENDER:smtp}

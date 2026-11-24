@@ -67,6 +67,11 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/NOTIFICATION_URL",
+          "value": "http://notification-service.taxfiller-staging.svc:8086"
+        },
+        {
+          "op": "replace",
           "path": "/data/ADMIN_APP_ORIGIN",
           "value": "https://admin.staging.taxfiller.localhost"
         }
@@ -188,6 +193,16 @@ patches:
   - target: { kind: ConfigMap, name: notification-service-config }
     patch: |-
       [
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://staging.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-staging.svc:8081/oauth2/jwks"
+        },
         {
           "op": "replace",
           "path": "/data/NOTIFICATION_DB_URL",

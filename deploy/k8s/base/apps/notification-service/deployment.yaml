@@ -16,6 +16,9 @@ data:
   MAIL_PORT: '1025'
   MAIL_FROM: Tax Filler <no-reply@taxfiller.localhost>
   NOTIFICATION_LINK_HOSTS: taxfiller.localhost,admin.taxfiller.localhost
+  # M14: GET /users/me/export verifies the caller's token against identity's keys
+  IDENTITY_ISSUER: https://taxfiller.localhost
+  IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
 ---
 apiVersion: apps/v1
 kind: Deployment

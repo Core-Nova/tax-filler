@@ -1,0 +1,39 @@
+package bg.taxfiller.identity.dto
+
+import java.time.Instant
+import java.util.UUID
+
+/** `GET /users/me/export`: the account's own data. No password hash, no second-factor secret, no recovery code, no token. */
+data class AccountExportDto(
+    val account: ExportAccountDto,
+    val consents: List<ExportConsentDto>,
+    val sessions: List<ExportSessionDto>,
+    val mfa: ExportMfaDto,
+)
+
+data class ExportAccountDto(
+    val id: UUID,
+    val email: String,
+    val emailVerified: Boolean,
+    val status: String,
+    val roles: List<String>,
+    val createdAt: Instant,
+    val lastSignInAt: Instant?,
+)
+
+data class ExportConsentDto(
+    val kind: String,
+    val version: String,
+    val givenAt: Instant,
+)
+
+/** A signed-in device: coarse label and times; no session id and no address. */
+data class ExportSessionDto(
+    val device: String?,
+    val createdAt: Instant,
+    val lastSeenAt: Instant,
+)
+
+data class ExportMfaDto(
+    val enrolled: Boolean,
+)

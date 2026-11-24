@@ -188,6 +188,23 @@ paths:
       responses:
         '200': { description: Up }
         '503': { description: Down }
+  /users/me/export:
+    get:
+      operationId: exportMyPreparations
+      summary: The caller's prepared returns, for "export my data" (M14)
+      description: |
+        Every preparation of the caller (newest first) without the stored snapshot: id, case, year,
+        currency, version, rule pack, status, time, channels and `pdfPath` (the PDF's path in this
+        service; the BFF replaces it with its own `pdfLink`). `Cache-Control: no-store`. Only a count is logged.
+      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      responses:
+        '200':
+          description: The caller's preparations (an empty list when there are none)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmissionExport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearer:
@@ -208,6 +225,27 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    SubmissionExport:
+      type: object
+      required: [preparations]
+      properties:
+        preparations:
+          type: array
+          items:
+            type: object
+            required: [id, caseId, taxYear, currency, caseVersion, rulePackVersion, status, createdAt, channels, electronicOnly, pdfPath]
+            properties:
+              id: { type: string, format: uuid }
+              caseId: { type: string, format: uuid }
+              taxYear: { type: integer }
+              currency: { type: string }
+              caseVersion: { type: integer }
+              rulePackVersion: { type: string }
+              status: { type: string }
+              createdAt: { type: string, format: date-time }
+              channels: { type: array, items: { type: string } }
+              electronicOnly: { type: boolean }
+              pdfPath: { type: string }
     Problem:
       type: object
       required: [type, title, status, code]

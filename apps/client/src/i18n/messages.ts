@@ -3,6 +3,7 @@
  * Keys follow the design document, tab "UI 6 · Copy". Question text is not here: it comes
  * from the server with each question.
  */
+import { accountMessages } from './accountMessages';
 import { finishMessages } from './finishMessages';
 import { homeMessages } from './homeMessages';
 
@@ -222,6 +223,7 @@ export const messages = {
     'lang.switch': 'English',
     ...finishMessages.bg,
     ...homeMessages.bg,
+    ...accountMessages.bg,
   },
   en: {
     'app.name': 'Danak',
@@ -437,6 +439,7 @@ export const messages = {
     'lang.switch': 'Български',
     ...finishMessages.en,
     ...homeMessages.en,
+    ...accountMessages.en,
   },
 } as const;
 

@@ -1,5 +1,6 @@
 """S3-compatible object storage (SeaweedFS locally). Originals are never exposed by a public URL:
-the only URL handed out is a short-lived pre-signed PUT bound to one key, type and length."""
+the only URLs handed out are a short-lived pre-signed PUT bound to one key, type and length (upload)
+and, for the owner's data export, a short-lived pre-signed GET bound to one key (download)."""
 
 from __future__ import annotations
 
@@ -69,6 +70,19 @@ class Storage:
             },
             ExpiresIn=self._ttl,
             HttpMethod="PUT",
+        )
+
+    def presign_get(self, key: str, ttl: int, filename: str) -> str:
+        """A GET link for one stored original; expires after ``ttl`` seconds."""
+        return self._signer.generate_presigned_url(
+            "get_object",
+            Params={
+                "Bucket": self.bucket,
+                "Key": key,
+                "ResponseContentDisposition": f'attachment; filename="{filename}"',
+            },
+            ExpiresIn=ttl,
+            HttpMethod="GET",
         )
 
     def head(self, key: str) -> dict:

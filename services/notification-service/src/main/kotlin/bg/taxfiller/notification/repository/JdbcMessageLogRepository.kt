@@ -12,7 +12,8 @@ import java.util.UUID
 /** PostgreSQL implementation of [MessageLogRepository]. */
 class JdbcMessageLogRepository(
     private val jdbc: JdbcClient,
-) : MessageLogRepository {
+) : MessageLogRepository,
+    MessageLogExportRepository {
     override fun insertIfAbsent(entry: MessageLogEntity): Boolean =
         jdbc
             .sql(
@@ -64,6 +65,13 @@ class JdbcMessageLogRepository(
             .params(status.code, detail.providerId, detail.failure, utc(now), messageId)
             .update()
     }
+
+    override fun listForUser(userId: UUID): List<MessageLogEntity> =
+        jdbc
+            .sql("select * from message_log where recipient_user_id = ? order by created_at, message_id")
+            .param(userId)
+            .query(::map)
+            .list()
 
     private fun utc(instant: Instant): OffsetDateTime = OffsetDateTime.ofInstant(instant, ZoneOffset.UTC)
 

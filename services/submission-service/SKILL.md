@@ -136,3 +136,12 @@ Base manifests in `deploy/k8s/base/apps/submission-service`; overlays are genera
 The service reads `SUBMISSION_DB_*` and `FILING_URL` from its ConfigMap, `SUBMISSION_DB_PASSWORD` from `data-credentials`, and
 the JWKS and issuer like filing-service. Network policy allows the BFF in and filing-service out only; it never calls
 identity except for JWKS. Details in [README.md](README.md#deployment).
+
+## Data export (M14)
+
+`GET /users/me/export` lists the caller's preparations, newest first, without the snapshot: ids, year, currency,
+version, rule pack, status, time, channels and `pdfPath`; the BFF turns `pdfPath` into its own PDF link. Owner
+in person only (403 `owner_in_person_required` for a delegate), `no-store`. Read-only repository
+`PreparationExportRepository` (kept apart from `PreparationRepository`, whose method list is pinned by a test),
+service `PreparationExportService`, controller `AccountExportController`; test `AccountExportTest`. Flow and
+file: [contracts/events/export.md](../../contracts/events/export.md).

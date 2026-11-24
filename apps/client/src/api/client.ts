@@ -11,6 +11,7 @@ import type {
   Proposal,
   UploadTicket,
 } from '../documents/types';
+import type { ExportDownload, SessionList } from '../features/account/model/types';
 import type {
   DetailsResponse,
   FieldError,
@@ -46,6 +47,9 @@ export class ApiError extends Error {
   ) {
     super(`${status} ${code}`);
   }
+
+  /** The data export: the parts that could not be collected (service names); empty for every other error. */
+  parts: string[] = [];
 }
 
 export interface ApiOptions {
@@ -100,6 +104,38 @@ export class Api {
 
   resetPassword(token: string, newPassword: string): Promise<void> {
     return this.request('POST', '/api/v1/auth/password-reset/confirm', { token, newPassword });
+  }
+
+  /** The signed-in devices of the account; the one asking is marked `current`. */
+  accountSessions(): Promise<SessionList> {
+    return this.request('GET', '/api/v1/account/sessions');
+  }
+
+  /** Ends one session (not the current one: that is a normal sign-out). */
+  signOutSession(sessionId: string): Promise<void> {
+    return this.request('DELETE', `/api/v1/account/sessions/${encodeURIComponent(sessionId)}`);
+  }
+
+  /** Ends every session, this one too; the cookie is gone afterwards. */
+  signOutEverywhere(): Promise<void> {
+    return this.request('POST', '/api/v1/account/sessions/sign-out-everywhere');
+  }
+
+  /** Deletes the account for good. The password is typed again; a wrong one is 403 `wrong_password`. */
+  deleteAccount(password: string): Promise<void> {
+    return this.request('POST', '/api/v1/account/deletion', { password });
+  }
+
+  /**
+   * Collects everything the services hold about the person into one JSON text. All or nothing: a
+   * failure names the parts that did not answer (`ApiError.parts`) and nothing is returned.
+   */
+  async downloadMyData(): Promise<ExportDownload> {
+    const res = await this.send('GET', '/api/v1/account/export');
+    if (!res.ok) throw await this.problemOf(res);
+    const disposition = res.headers.get('content-disposition') ?? '';
+    const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'taxfiller-export.json';
+    return { text: await res.text(), fileName };
   }
 
   async signOut(): Promise<void> {
@@ -288,16 +324,31 @@ export class Api {
     body?: unknown,
     extra?: { ifMatch?: string; timeoutMs?: number },
   ): Promise<T> {
+    const res = await this.send(method, path, body, extra);
+    if (res.ok) {
+      if (res.status === 204) return undefined as T;
+      const text = await res.text();
+      return (text ? JSON.parse(text) : undefined) as T;
+    }
+    throw await this.problemOf(res);
+  }
+
+  /** One call with the session cookie and, for a changing method, the CSRF token; a network failure is `ApiError(0, 'network')`. */
+  private async send(
+    method: string,
+    path: string,
+    body?: unknown,
+    extra?: { ifMatch?: string; timeoutMs?: number },
+  ): Promise<Response> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (extra?.ifMatch) headers['if-match'] = extra.ifMatch;
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (method !== 'GET' && this.csrfToken) headers['x-csrf-token'] = this.csrfToken;
 
-    let res: Response;
     const abort = extra?.timeoutMs ? new AbortController() : undefined;
     const timer = abort ? setTimeout(() => abort.abort(), extra?.timeoutMs) : undefined;
     try {
-      res = await this.fetchImpl(`${this.options.baseUrl}${path}`, {
+      return await this.fetchImpl(`${this.options.baseUrl}${path}`, {
         method,
         headers,
         credentials: 'include',
@@ -309,30 +360,33 @@ export class Api {
     } finally {
       clearTimeout(timer);
     }
+  }
 
-    if (res.ok) {
-      if (res.status === 204) return undefined as T;
-      const text = await res.text();
-      return (text ? JSON.parse(text) : undefined) as T;
-    }
+  /** The `ApiError` for an unsuccessful answer: the problem's code, request id, field errors, codes and parts. */
+  private async problemOf(res: Response): Promise<ApiError> {
     let code = 'generic';
     let requestId: string | undefined;
     let errors: FieldError[] = [];
     let codes: string[] = [];
+    let parts: string[] = [];
     try {
       const problem = (await res.json()) as {
         code?: string;
         requestId?: string;
         errors?: FieldError[];
         codes?: string[];
+        parts?: string[];
       };
       code = problem.code ?? code;
       requestId = problem.requestId;
       errors = Array.isArray(problem.errors) ? problem.errors : [];
       codes = Array.isArray(problem.codes) ? problem.codes : [];
+      parts = Array.isArray(problem.parts) ? problem.parts : [];
     } catch {
       // not a problem body; keep the generic code
     }
-    throw new ApiError(res.status, code, requestId, errors, codes);
+    const error = new ApiError(res.status, code, requestId, errors, codes);
+    error.parts = parts;
+    return error;
   }
 }

@@ -53,4 +53,24 @@ class ComputationRepository(
             .update()
         return find(caseId, caseVersion)!!
     }
+
+    /** The most recent stored result of the case, whatever version it was computed for (the export shows what was last calculated). */
+    fun latest(caseId: UUID): StoredComputation? =
+        jdbc
+            .sql(
+                """
+                select case_id, case_version, rule_pack_version, result::text as result, computed_at
+                  from computation where case_id = ? order by case_version desc limit 1
+                """.trimIndent(),
+            ).param(caseId)
+            .query { rs, _ ->
+                StoredComputation(
+                    caseId = rs.getObject("case_id", UUID::class.java),
+                    caseVersion = rs.getInt("case_version"),
+                    rulePackVersion = rs.getString("rule_pack_version"),
+                    computedAt = rs.getTimestamp("computed_at").toInstant(),
+                    result = json.readTree(rs.getString("result")),
+                )
+            }.optional()
+            .orElse(null)
 }

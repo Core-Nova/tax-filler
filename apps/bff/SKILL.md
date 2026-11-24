@@ -137,3 +137,17 @@ renews an access token (within 60 s of expiry) exactly once per session, through
 - Acting-context tests: an accountant session can never reach a client without
   a successful exchange; switching clients drops the previous acting token.
 - Resilience tests with downstream faults injected (timeouts, 5xx).
+
+## Account and privacy routes (M13, M14)
+
+`routes/account.ts` (deps `account` in `buildApp`): `GET /api/v1/account/sessions`,
+`DELETE /api/v1/account/sessions/:id`, `POST /api/v1/account/sessions/sign-out-everywhere` (also destroys the
+BFF session), `POST /api/v1/account/deletion` (`{password}`; on 202 destroys the BFF session; identity's codes
+`wrong_password`, `too_many_attempts`, `delegated_token_refused` pass through) and
+`GET /api/v1/account/export`. The export asks the five services for `GET /users/me/export` with the user's own
+token, all at once, joins the answers (`services/accountExport.ts`, `accountExportShape.ts`) and sends one JSON
+attachment `taxfiller-export-<date>.json`. All or nothing: any part failing is 502 `export_incomplete` with
+`parts`, no file; a delegate is refused (403 `owner_in_person_required`); 3 per user and hour (429
+`export_rate_limited`, `EXPORT_RATE_LIMIT`, `EXPORT_RATE_WINDOW_SECONDS`); `NOTIFICATION_URL` is the new
+upstream. The export is audited by a log line with the user id; nothing of the file or the password is logged.
+Test `test/account.test.ts`. Flow: [contracts/events/export.md](../../contracts/events/export.md).

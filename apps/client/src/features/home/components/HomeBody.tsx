@@ -18,6 +18,7 @@ export function HomeBody({
   home,
   onContinue,
   onDocuments,
+  onAccount,
   onSignOut,
   onToggleLang,
 }: {
@@ -25,6 +26,7 @@ export function HomeBody({
   home: HomeData | null;
   onContinue: () => void;
   onDocuments: () => void;
+  onAccount: () => void;
   onSignOut: () => void;
   onToggleLang: () => void;
 }) {
@@ -44,6 +46,7 @@ export function HomeBody({
             label={t('home.documents')}
             onPress={onDocuments}
           />
+          <LinkButton testID="open-account" label={t('home.account')} onPress={onAccount} />
           <LinkButton testID="sign-out" label={t('home.signOut')} onPress={onSignOut} />
         </>
       }

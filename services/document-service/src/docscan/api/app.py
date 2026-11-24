@@ -17,6 +17,7 @@ from .auth import InvalidTokenError, Principal, TokenVerifier
 from .bus import Bus
 from .config import Settings
 from .db import Database
+from .export import router as export_router
 from .logs import actor_var, request_id_var
 from .logs import configure as configure_logging
 from .problems import ProblemError, install_handlers, not_found, unauthenticated
@@ -76,6 +77,7 @@ def create_app(components: Components | None = None) -> FastAPI:
     app = FastAPI(title="document-service", version="0.1.0", lifespan=lifespan)
     app.state.c = c
     install_handlers(app)
+    app.include_router(export_router)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

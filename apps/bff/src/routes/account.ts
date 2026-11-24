@@ -1,0 +1,89 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Outcome } from '../models/finish.js';
+import { DeleteAccountBody, SessionParams } from '../schemas/account.js';
+import type { AccountService } from '../services/account.js';
+import type { AccountExportService } from '../services/accountExport.js';
+import { invalid, problem, problemWith } from './problem.js';
+
+export interface AccountDeps {
+  account: AccountService;
+  export: AccountExportService;
+  /** Ends the BFF session of the request and clears its cookie (after sign-out everywhere or deletion). */
+  endSession: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+}
+
+/** Sends a service outcome: the value as JSON, or the failure as a problem. Nothing is logged. */
+function send<T>(req: FastifyRequest, reply: FastifyReply, outcome: Outcome<T>) {
+  reply.header('cache-control', 'no-store');
+  if (!outcome.ok) return problemWith(req, reply, outcome);
+  return reply.code(outcome.status).send(outcome.value);
+}
+
+function registerSessionRoutes(app: FastifyInstance, { account, endSession }: AccountDeps): void {
+  app.get('/api/v1/account/sessions', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await account.sessions(req.auth.token));
+  });
+
+  app.delete('/api/v1/account/sessions/:id', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = SessionParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'session_not_found', 'Not found');
+    return send(req, reply, await account.revokeSession(req.auth.token, params.data.id));
+  });
+
+  // identity ends every session, this one too: the BFF session goes with it
+  app.post('/api/v1/account/sessions/sign-out-everywhere', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const outcome = await account.signOutEverywhere(req.auth.token);
+    if (outcome.ok) await endSession(req, reply);
+    return send(req, reply, outcome);
+  });
+}
+
+function registerDeletionRoute(app: FastifyInstance, { account, endSession }: AccountDeps): void {
+  // POST, not DELETE with a body: some proxies drop DELETE bodies, and the password must arrive
+  app.post('/api/v1/account/deletion', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const body = DeleteAccountBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    const outcome = await account.deleteAccount(req.auth.token, body.data.password);
+    if (outcome.ok) {
+      req.log.info({ userId: req.auth.userId }, 'account deletion accepted');
+      await endSession(req, reply);
+    }
+    return send(req, reply, outcome);
+  });
+}
+
+function registerExportRoute(app: FastifyInstance, { export: exporter }: AccountDeps): void {
+  app.get('/api/v1/account/export', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const gate = await exporter.allowed(req.auth.userId);
+    if (!gate.ok) {
+      reply.header('retry-after', String(gate.retryAfterSeconds));
+      return problem(req, reply, 429, 'export_rate_limited', 'Too many requests');
+    }
+    // the audit line: who and when (the request id and time are on every log line), never what
+    req.log.info({ userId: req.auth.userId }, 'account data export requested');
+    const outcome = await exporter.build(req.auth.userId, req.auth.token);
+    if (!outcome.ok) {
+      req.log.warn({ userId: req.auth.userId, parts: outcome.parts }, 'account data export failed');
+      return send(req, reply, outcome);
+    }
+    const { file, fileName } = outcome.value;
+    return reply
+      .code(200)
+      .header('cache-control', 'no-store')
+      .header('content-disposition', `attachment; filename="${fileName}"`)
+      .type('application/json')
+      .send(JSON.stringify(file));
+  });
+}
+
+/** The account and privacy routes: own sessions, "Download my data" and "Delete my account". */
+export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): void {
+  registerSessionRoutes(app, deps);
+  registerDeletionRoute(app, deps);
+  registerExportRoute(app, deps);
+}

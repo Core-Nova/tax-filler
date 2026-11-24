@@ -33,6 +33,7 @@ function renderBody(home: HomeData | null) {
       home={home}
       onContinue={onContinue}
       onDocuments={vi.fn()}
+      onAccount={vi.fn()}
       onSignOut={vi.fn()}
       onToggleLang={vi.fn()}
     />,

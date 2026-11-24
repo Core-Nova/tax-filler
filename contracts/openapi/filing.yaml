@@ -579,6 +579,23 @@ paths:
       responses:
         '200': { description: Up }
         '503': { description: Down }
+  /users/me/export:
+    get:
+      operationId: exportMyCases
+      summary: Every case of the caller with what is stored for it, for "export my data" (M14)
+      description: |
+        Cases with answers, the details opened (decrypted) for the owner, the confirmed document values by
+        document, and the last stored computation. Personal values are in clear: it is the owner's own copy.
+        The caller's token `sub` is the only filter. `Cache-Control: no-store`. Only counts are logged.
+      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`, whatever its scopes.
+      responses:
+        '200':
+          description: The caller's cases (an empty list when there are none)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FilingExport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearer:
@@ -635,6 +652,60 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    FilingExport:
+      type: object
+      required: [cases]
+      properties:
+        cases:
+          type: array
+          items:
+            type: object
+            required: [id, taxYear, currency, status, version, createdAt, updatedAt, answers, documents]
+            properties:
+              id: { type: string, format: uuid }
+              taxYear: { type: integer }
+              currency: { type: string, enum: [BGN, EUR] }
+              status: { type: string }
+              version: { type: integer }
+              rulePackVersion: { type: [string, 'null'] }
+              createdAt: { type: string, format: date-time }
+              updatedAt: { type: string, format: date-time }
+              outcome:
+                type: [object, 'null']
+                properties:
+                  key: { type: string }
+                  reason: { type: string }
+                  questionKey: { type: [string, 'null'] }
+              answers: { type: object, additionalProperties: true }
+              details:
+                type: [object, 'null']
+                properties:
+                  firstName: { type: [string, 'null'] }
+                  middleName: { type: [string, 'null'] }
+                  lastName: { type: [string, 'null'] }
+                  egn: { type: [string, 'null'] }
+                  iban: { type: [string, 'null'] }
+                  address: { type: [string, 'null'] }
+                  phone: { type: [string, 'null'] }
+                  email: { type: [string, 'null'] }
+                  values: { type: object, additionalProperties: { type: string } }
+              documents:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    documentId: { type: string, format: uuid }
+                    docType: { type: string }
+                    source: { type: string, enum: [SCANNED, TYPED] }
+                    confirmedAt: { type: string, format: date-time }
+                    fields: { type: object, additionalProperties: true }
+              computation:
+                type: [object, 'null']
+                properties:
+                  caseVersion: { type: integer }
+                  rulePackVersion: { type: string }
+                  computedAt: { type: string, format: date-time }
+                  result: { type: object, additionalProperties: true }
     Problem:
       type: object
       required: [type, title, status, code]

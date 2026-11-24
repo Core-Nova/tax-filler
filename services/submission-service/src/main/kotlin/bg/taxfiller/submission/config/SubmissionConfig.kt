@@ -5,7 +5,6 @@ import bg.taxfiller.submission.client.HttpFilingClient
 import bg.taxfiller.submission.render.FormPdfRenderer
 import bg.taxfiller.submission.render.PdfBoxFormRenderer
 import bg.taxfiller.submission.repository.JdbcPreparationRepository
-import bg.taxfiller.submission.repository.PreparationRepository
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
@@ -39,7 +38,7 @@ class SubmissionConfig {
     fun clock(): Clock = Clock.systemUTC()
 
     @Bean
-    fun preparationRepository(jdbc: JdbcClient): PreparationRepository = JdbcPreparationRepository(jdbc)
+    fun preparationRepository(jdbc: JdbcClient): JdbcPreparationRepository = JdbcPreparationRepository(jdbc)
 
     @Bean
     fun filingClient(props: SubmissionProperties): FilingClient {

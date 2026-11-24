@@ -8,7 +8,8 @@ import java.util.UUID
 
 class JdbcPreparationRepository(
     private val jdbc: JdbcClient,
-) : PreparationRepository {
+) : PreparationRepository,
+    PreparationExportRepository {
     override fun insert(entity: PreparationEntity): Boolean =
         jdbc
             .sql(
@@ -67,6 +68,13 @@ class JdbcPreparationRepository(
         jdbc
             .sql("$SELECT where case_id = ? order by created_at desc, case_version desc")
             .param(caseId)
+            .query(::map)
+            .list()
+
+    override fun listForTaxpayer(taxpayerSub: UUID): List<PreparationEntity> =
+        jdbc
+            .sql("$SELECT where taxpayer_sub = ? order by created_at desc, case_version desc")
+            .param(taxpayerSub)
             .query(::map)
             .list()
 

@@ -10,6 +10,7 @@ client-facing API of the BFF, and the events on NATS.
 | [documents](documents/README.md) | The documents page end to end: needed documents, scanning, confirmation | prose |
 | [events/notify.md](events/notify.md) | The `notify.email.requested` command | prose |
 | [events/usage.md](events/usage.md) | Usage events and counters for the admin panel | prose |
+| [events/export.md](events/export.md) | "Download my data" (M14): the BFF fan-out to `GET /users/me/export` of five services, the file, limits, failure rules | prose |
 | [openapi/bff.yaml](openapi/bff.yaml) | Client-facing API of `apps/bff`: `/api/v1`, `/api/v1/flags`, `/api/admin/*` | built (from the code) |
 | [openapi/identity.yaml](openapi/identity.yaml) | identity-service: registration, `/users/me`, second factor, admin accounts, sign-in steps; standard OIDC endpoints listed | built (from the code) |
 | [openapi/tax-engine.yaml](openapi/tax-engine.yaml) | tax-engine: interview, validation, required documents, rule pack | built (from the code) |
@@ -20,7 +21,7 @@ client-facing API of the BFF, and the events on NATS.
 
 admin-service has no OpenAPI file of its own yet: its flag and usage endpoints are described as the BFF
 exposes them (`/api/admin/flags*`, `/api/admin/usage*` in `bff.yaml`) and in `events/usage.md`.
-notification-service has only a development endpoint (`/dev/templates`) and no contract file.
+notification-service has only a development endpoint (`/dev/templates`) and `GET /users/me/export` (described in `events/export.md`); it has no contract file.
 
 Index of every document: [docs/README.md](../docs/README.md).
 

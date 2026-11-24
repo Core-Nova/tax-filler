@@ -57,7 +57,7 @@ export function invalid(req: FastifyRequest, reply: FastifyReply) {
 export function problemWith(
   req: FastifyRequest,
   reply: FastifyReply,
-  failure: { status: number; code: string; errors?: unknown; codes?: unknown },
+  failure: { status: number; code: string; errors?: unknown; codes?: unknown; parts?: unknown },
 ) {
   return reply
     .code(failure.status)
@@ -70,5 +70,6 @@ export function problemWith(
       requestId: req.id,
       ...(failure.errors ? { errors: failure.errors } : {}),
       ...(failure.codes ? { codes: failure.codes } : {}),
+      ...(failure.parts ? { parts: failure.parts } : {}),
     });
 }

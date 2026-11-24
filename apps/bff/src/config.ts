@@ -22,6 +22,11 @@ const Schema = z.object({
   DOCUMENT_URL: z.string().url().default('http://localhost:8085'),
   /** submission-service: prepared returns and their PDF. */
   SUBMISSION_URL: z.string().url().default('http://localhost:8089'),
+  /** notification-service: the owner's own message log, for "Download my data". */
+  NOTIFICATION_URL: z.string().url().default('http://localhost:8086'),
+  /** "Download my data": exports allowed per user in one window. */
+  EXPORT_RATE_LIMIT: z.coerce.number().int().positive().default(3),
+  EXPORT_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(3600),
   /** tax-engine: only the public `POST /v1/estimate` is called from here, without a token. */
   TAX_ENGINE_URL: z.string().url().default('http://localhost:8083'),
   /** Anonymous estimates allowed per client address in one window. */

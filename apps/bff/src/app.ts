@@ -14,6 +14,7 @@ import {
 import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
 import { isAdminPath } from './routes/adminGate.js';
 import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
+import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerFlagRoutes } from './routes/flags.js';
 import { registerPasswordResetRoutes } from './routes/passwordReset.js';
@@ -49,6 +50,8 @@ export interface Deps {
   finish?: FinishDeps;
   /** The anonymous estimate (rate limited); when absent `/api/v1/estimate` does not exist. */
   estimate?: EstimateService;
+  /** Sessions, "Download my data" and account deletion; when absent those routes do not exist. */
+  account?: Omit<AccountDeps, 'endSession'>;
   /** Where the logger writes (tests capture it); standard output when absent. */
   logStream?: NodeJS.WritableStream;
   /** Keeps access tokens fresh; defaults to in-process single flight (production adds the Redis lock). */
@@ -144,6 +147,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     reply.header('access-control-allow-origin', appOrigin);
     reply.header('access-control-allow-credentials', 'true');
     reply.header('vary', 'Origin');
+    // the web app reads the file name of a download (the data export) and the wait after a 429/503
+    reply.header('access-control-expose-headers', 'content-disposition,retry-after');
     if (req.method === 'OPTIONS') {
       reply.header('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE');
       reply.header(
@@ -231,6 +236,12 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);
   if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
+  if (deps.account) {
+    registerAccountRoutes(app, {
+      ...deps.account,
+      endSession: (req, reply) => destroySession(reply, req.auth?.session?.id),
+    });
+  }
   registerPasswordResetRoutes(app, oidc);
 
   // ---- sign-in -----------------------------------------------------------------------------

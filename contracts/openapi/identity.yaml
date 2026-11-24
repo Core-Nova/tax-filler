@@ -272,6 +272,30 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /users/me/export:
+    get:
+      tags: [accounts]
+      operationId: exportMyAccount
+      summary: The account's own data for "export my data" (M14, GDPR art. 15 and 20)
+      description: |
+        The BFF joins this with the exports of the other services into one file
+        (`contracts/events/export.md`). Holds the account, its consents, a summary of the signed-in devices
+        (device label and times, no session id, no address) and whether a second factor is set up as yes or
+        no. Never the password hash, the second-factor secret, recovery codes or any token. `no-store`.
+      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      responses:
+        '200':
+          description: The account's data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountExport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`user_not_found`: the token names no account (deleted)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /users/me/mfa:
     get:
       tags: [mfa]
@@ -918,6 +942,44 @@ components:
       properties:
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 1, maxLength: 128 }
+    AccountExport:
+      type: object
+      required: [account, consents, sessions, mfa]
+      properties:
+        account:
+          type: object
+          required: [id, email, emailVerified, status, roles, createdAt, lastSignInAt]
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string }
+            emailVerified: { type: boolean }
+            status: { type: string }
+            roles: { type: array, items: { type: string } }
+            createdAt: { type: string, format: date-time }
+            lastSignInAt: { type: [string, 'null'], format: date-time }
+        consents:
+          type: array
+          items:
+            type: object
+            required: [kind, version, givenAt]
+            properties:
+              kind: { type: string }
+              version: { type: string }
+              givenAt: { type: string, format: date-time }
+        sessions:
+          type: array
+          items:
+            type: object
+            required: [device, createdAt, lastSeenAt]
+            properties:
+              device: { type: [string, 'null'] }
+              createdAt: { type: string, format: date-time }
+              lastSeenAt: { type: string, format: date-time }
+        mfa:
+          type: object
+          required: [enrolled]
+          properties:
+            enrolled: { type: boolean }
     Me:
       type: object
       required: [id, email, emailVerified, roles]

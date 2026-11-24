@@ -66,6 +66,8 @@ servers:
   - url: http://localhost:8080
     description: Local development
 tags:
+  - name: account
+    description: Signed-in devices, "Download my data" and account deletion (M13, M14)
   - name: system
     description: Health and feature flags
   - name: estimate
@@ -797,1308 +799,7 @@ paths:
       description: filing-service `GET /cases/{id}/documents/fields/{docType}` relayed unchanged (labels, types, required, `choice` options).
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
-        - { name: docType, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9_]{1,40}
-      tags: [documents]
-      operationId: enterDocumentManually
-      summary: Type the values of a document instead of scanning it
-      description: The BFF does not forward `If-Match` on this call (the code passes only the body); filing-service therefore skips the version check.
-      parameters:
-        - { $ref: '#/components/parameters/CaseId' }
-        - { $ref: '#/components/parameters/DocumentId' }
-        - { $ref: '#/components/parameters/CsrfToken' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [docType, fields]
-              properties:
-                docType: { type: string, pattern: '^[a-z0-9_]{1,40}$' }
-                fields:
-                  type: object
-                  additionalProperties: true
-      responses:
-        '200':
-          description: Stored items and the case with its new version
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Items' }
-        '400':
-          description: "`validation_failed` or a field problem from filing-service"
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409':
-          description: "`proposal_already_confirmed`"
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/v1/cases/{id}/details:
-    get:
-      tags: [finish]
-      operationId: getDetails
-      summary: Your details (M07)
-      description: |
-        filing-service `GET /cases/{id}/details`, relayed unchanged (`DetailsResponse` in `filing.yaml`): `stored`
-        with the personal number masked, and `suggested` values from confirmed documents while nothing is
-        stored. `?reveal=egn` is passed on (owner in person only; a delegate gets 403 `reveal_owner_only`).
-        `Cache-Control: no-store`. The BFF never logs the body.
-      parameters:
-        - { $ref: '#/components/parameters/CaseId' }
-        - name: reveal
-          in: query
-          required: false
-          schema: { type: string, enum: [egn] }
-      responses:
-        '200':
-          description: The details (shape `DetailsResponse` in filing.yaml)
-          content:
-            application/json:
-              schema: { type: object }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-    put:
-      tags: [finish]
-      operationId: putDetails
-      summary: Save your details (M07)
-      description: |
-        filing-service `PUT /cases/{id}/details` with `If-Match`. A 400 `validation_failed` is relayed with its
-        `errors[{field, code}]` so the screen can mark each field; values are never echoed. A save bumps the case
-        version (the returned `case.version` is the one to send next).
-      parameters:
-        - { $ref: '#/components/parameters/CaseId' }
-        - { $ref: '#/components/parameters/IfMatch' }
-        - { $ref: '#/components/parameters/CsrfToken' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { type: object, description: "`PutDetailsRequest` in filing.yaml" }
-      responses:
-        '200':
-          description: The saved details and the case
-          content:
-            application/json:
-              schema: { type: object }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/CaseChanged' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/v1/cases/{id}/missing:
-    get:
-      tags: [finish]
-      operationId: getMissing
-      summary: What is still needed (the "to finish" screen, M08)
-      description: |
-        filing-service `GET /cases/{id}/missing`, with a `target` added to each entry so the client opens the exact
-        place without knowing the rules: QUESTION → `{screen: "interview", key}` (route `/interview/<key>`),
-        DOCUMENT → `{screen: "documents", key}` (the tile of that document type), DETAIL → `{screen: "details",
-        key}` (the field). An empty `missing` means the review can open. filing's 503 `engine_unavailable` becomes
-        503 with the same code (the screen offers "try again").
-      parameters: [{ $ref: '#/components/parameters/CaseId' }]
-      responses:
-        '200':
-          description: Missing entries in the engine's order, then filing's own
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MissingPage' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-        '503':
-          description: "`session_refresh_busy` (the session is kept, retry shortly) or the service is unavailable"
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-  /api/v1/cases/{id}/review:
-    get:
-      tags: [finish]
-      operationId: getReview
-      summary: The review screen (M09)
-      description: |
-        Composed by the BFF from filing-service (`GET /cases/{id}`, `/computation`, `/missing`) and
-        submission-service (`GET /preparations?caseId=`, newest first). The BFF **calculates nothing**: every
-        amount is the engine's decimal string, passed through. It only groups:
-        - `result`: from `tax.result` (< 0 refund, > 0 to pay, 0 nothing), its absolute value as `amount`, and
-          `tax.discount`.
-        - `cards`: one per income category present, one for reliefs, one for tax; each line carries the
-          engine's label, value and an `edit` target (the question or document behind its first ref:
-          `answer:<key>` → interview, `item:<id>` → documents; none → no Edit link).
-        - `warnings`: the engine's `issues` with severity WARNING (each must be acknowledged before preparing,
-          `ackRequired: true`) and ERROR (block preparing; `blocking: true`).
-        - `verify`: not empty → the client shows the not-legal-advice line.
-        - `canPrepare`: no missing entries, no ERROR issues, status `in_progress`, `ready_for_review` or
-          `prepared`.
-        - `preparation`: the newest preparation for **this** case version, else null (an older version's
-          preparation is listed in `previousPreparations` only).
-        Viewing the review does not change the case status. As built: an `item:<id>` ref is turned into its
-        document type with one best-effort `GET /cases/{id}/documents` (2 s; on failure the key is the item id);
-        reads that disagree on the case version give 409 `case_changed`; submission-service down → the review
-        still opens with `preparation: null`.
-      parameters: [{ $ref: '#/components/parameters/CaseId' }]
-      responses:
-        '200':
-          description: The review
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Review' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-        '503':
-          description: "`session_refresh_busy` (the session is kept, retry shortly) or the service is unavailable"
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-  /api/v1/cases/{id}/prepare:
-    post:
-      tags: [finish]
-      operationId: prepareReturn
-      summary: Prepare the return from the reviewed version (M06)
-      description: |
-        Orchestrated by the BFF; each service authorizes for itself on the user's token.
-        1. Re-reads the computation of the current version; `If-Match` must equal it (else 409 `case_changed`).
-        2. Every WARNING issue code must be in `acknowledged` (else 409 `warnings_not_acknowledged` with the
-           missing codes in `codes`); ERROR issues → 422 `computation_has_errors`.
-        3. filing `POST /cases/{id}/transitions {to: ready_for_review}` with `If-Match` when the status is
-           `in_progress` (filing refuses with 409 `case_not_complete` while anything is missing).
-        4. submission `POST /preparations {caseId, caseVersion}` with an `Idempotency-Key` derived from case id
-           and version (a repeat returns the same preparation).
-        5. filing transition `to: prepared` when not already prepared.
-        A transition does not change the case version, so the preparation's `caseVersion` is the reviewed one.
-        Order of checks as built: missing or malformed `If-Match` → 400 `validation_failed`; ERROR issues (422)
-        before unacknowledged warnings (409).
-        If step 4 fails after step 3, the case stays `ready_for_review` (harmless; any edit drops it back to
-        `in_progress`) and the error is relayed.
-      parameters:
-        - { $ref: '#/components/parameters/CaseId' }
-        - { $ref: '#/components/parameters/IfMatch' }
-        - { $ref: '#/components/parameters/CsrfToken' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [acknowledged]
-              properties:
-                acknowledged:
-                  type: array
-                  description: Codes of the WARNING issues the user has read and accepted on the review screen
-                  items: { type: string, maxLength: 80 }
-                  maxItems: 50
-      responses:
-        '201':
-          description: Prepared (or the existing preparation of this version, 200)
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PrepareResult' }
-        '200':
-          description: This version was already prepared; returned unchanged
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PrepareResult' }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409':
-          description: "`case_changed`, `case_not_complete`, `warnings_not_acknowledged`, `illegal_transition`"
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/v1/cases/{id}/preparations/{preparationId}/form.pdf:
-    get:
-      tags: [finish]
-      operationId: downloadPreparedPdf
-      summary: The prepared form 2001 as PDF (M10)
-      description: |
-        Streamed from submission-service `GET /preparations/{id}/form.pdf`; the BFF first checks that the
-        preparation belongs to this case (else 404). `Cache-Control: private, no-store`,
-        `Content-Disposition: attachment; filename="form-2001-<year>.pdf"` (`?inline=1` → `inline`, for the
-        in-app viewer). The body is never logged or buffered to disk.
-      parameters:
-        - { $ref: '#/components/parameters/CaseId' }
-        - name: preparationId
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-        - name: inline
-          in: query
-          required: false
-          schema: { type: string, enum: ['1'] }
-      responses:
-        '200':
-          description: PDF
-          content:
-            application/pdf:
-              schema: { type: string, format: binary }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/auth/login:
-    get:
-      tags: [admin-session]
-      operationId: adminLogin
-      summary: Start admin sign-in (OIDC client `taxfiller-admin`)
-      description: |
-        Answers only to the admin app origin (else 404). Identity refuses the admin client to anyone who is
-        not staff or did not use a second factor. Sets `tf_admin_login` (10 minutes, path `/api/admin/auth`).
-      security: []
-      responses:
-        '302': { description: Redirect to the authorize endpoint }
-        '404': { $ref: '#/components/responses/Problem' }
-  /api/admin/auth/callback:
-    get:
-      tags: [admin-session]
-      operationId: adminLoginCallback
-      summary: Finish admin sign-in
-      description: |
-        On success sets the admin session cookie and redirects to the admin app. A refused sign-in redirects to
-        the admin app with `?signin_error=<reason>`.
-      security: []
-      parameters:
-        - name: code
-          in: query
-          required: true
-          schema: { type: string, minLength: 1, maxLength: 2048 }
-        - name: state
-          in: query
-          required: true
-          schema: { type: string, minLength: 1 }
-      responses:
-        '302':
-          description: Redirect to the admin app (signed in, or with `signin_error`)
-          headers:
-            Set-Cookie:
-              schema: { type: string }
-        '400':
-          description: "`login_state_invalid`"
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /api/admin/me:
-    get:
-      tags: [admin-session]
-      operationId: adminMe
-      summary: The signed-in admin
-      security:
-        - adminCookie: []
-      responses:
-        '200':
-          description: The admin session
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminMe' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /api/admin/auth/logout:
-    post:
-      tags: [admin-session]
-      operationId: adminLogout
-      summary: End the admin session
-      security:
-        - adminCookie: []
-      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
-      responses:
-        '204': { description: Signed out; the cookie is cleared }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /api/admin/flags:
-    get:
-      tags: [admin-flags]
-      operationId: adminListFlags
-      summary: Every flag with its targeting for one environment
-      description: admin-service `GET /admin/flags`.
-      x-roles: [ADMIN]
-      security:
-        - adminCookie: []
-      parameters: [{ $ref: '#/components/parameters/Environment' }]
-      responses:
-        '200':
-          description: Flags
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminFlagList' }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/flags/{key}:
-    put:
-      tags: [admin-flags]
-      operationId: adminUpdateFlag
-      summary: Replace the rule of one flag in one environment
-      description: The whole rule replaces the previous one. Unknown properties are rejected (400 `validation_failed`).
-      x-roles: [ADMIN]
-      security:
-        - adminCookie: []
-      parameters:
-        - { $ref: '#/components/parameters/FlagKey' }
-        - { $ref: '#/components/parameters/Environment' }
-        - { $ref: '#/components/parameters/CsrfToken' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/FlagRule' }
-      responses:
-        '204': { description: Updated }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404':
-          description: "`flag_not_found` (or the admin gate's `not_found`)"
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/flags/{key}/history:
-    get:
-      tags: [admin-flags]
-      operationId: adminFlagHistory
-      summary: Who changed a flag, when, from what to what
-      x-roles: [ADMIN]
-      security:
-        - adminCookie: []
-      parameters:
-        - { $ref: '#/components/parameters/FlagKey' }
-        - { $ref: '#/components/parameters/Environment' }
-      responses:
-        '200':
-          description: Changes
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/FlagChange' }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/flags/{key}/evaluate:
-    get:
-      tags: [admin-flags]
-      operationId: adminEvaluateFlag
-      summary: Dry run, the value a subject would get now
-      x-roles: [ADMIN]
-      security:
-        - adminCookie: []
-      parameters:
-        - { $ref: '#/components/parameters/FlagKey' }
-        - name: subject
-          in: query
-          required: false
-          schema: { type: string, maxLength: 100 }
-        - name: roles
-          in: query
-          required: false
-          description: Comma-separated role names
-          schema: { type: string, maxLength: 200 }
-      responses:
-        '200':
-          description: The value
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [key, environment, value]
-                properties:
-                  key: { type: string }
-                  environment: { type: string }
-                  value: { $ref: '#/components/schemas/FlagValue' }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/users:
-    get:
-      tags: [admin-users]
-      operationId: adminFindUser
-      summary: Find an account by exact e-mail address
-      description: identity `GET /admin/users?email=`. Exact match only. The address is a query parameter; the admin app keeps it out of its own URL.
-      x-roles: [SUPPORT, ADMIN]
-      security:
-        - adminCookie: []
-      parameters:
-        - name: email
-          in: query
-          required: true
-          schema: { type: string, format: email, maxLength: 254 }
-      responses:
-        '200':
-          description: Zero or one account
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [users]
-                properties:
-                  users:
-                    type: array
-                    items: { $ref: '#/components/schemas/AdminUser' }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/users/{id}/sessions:
-    get:
-      tags: [admin-users]
-      operationId: adminUserSessions
-      summary: Signed-in clients of an account
-      x-roles: [SUPPORT, ADMIN]
-      security:
-        - adminCookie: []
-      parameters: [{ $ref: '#/components/parameters/UserId' }]
-      responses:
-        '200':
-          description: Sessions
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [sessions]
-                properties:
-                  sessions:
-                    type: array
-                    items:
-                      type: object
-                      required: [id, createdAt, lastSeenAt]
-                      properties:
-                        id: { type: string }
-                        createdAt: { type: string, format: date-time }
-                        lastSeenAt: { type: string, format: date-time }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/users/{id}/roles:
-    put:
-      tags: [admin-users]
-      operationId: adminSetRoles
-      summary: Replace the roles of an account
-      description: "Role names must match `^[A-Z][A-Z_]{1,39}$`; identity rejects unknown ones with `unknown_role`. `TAX_USER` is always kept."
-      x-roles: [ADMIN]
-      security:
-        - adminCookie: []
-      parameters:
-        - { $ref: '#/components/parameters/UserId' }
-        - { $ref: '#/components/parameters/CsrfToken' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [roles]
-              properties:
-                roles:
-                  type: array
-                  maxItems: 10
-                  items: { type: string, pattern: '^[A-Z][A-Z_]{1,39}$' }
-      responses:
-        '200':
-          description: The account with its new roles
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminUser' }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409':
-          description: "`cannot_remove_own_admin`"
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/users/{id}/{action}:
-    post:
-      tags: [admin-users]
-      operationId: adminUserAction
-      summary: Lock, unlock, resend verification, sign out everywhere
-      description: |
-        `action` is one of `lock`, `unlock`, `resend-verification`, `sign-out-everywhere`; anything else is 400
-        `validation_failed`. SUPPORT may not act on an ADMIN account.
-      x-roles: [SUPPORT, ADMIN]
-      security:
-        - adminCookie: []
-      parameters:
-        - { $ref: '#/components/parameters/UserId' }
-        - name: action
-          in: path
-          required: true
-          schema: { type: string, enum: [lock, unlock, resend-verification, sign-out-everywhere] }
-        - { $ref: '#/components/parameters/CsrfToken' }
-      responses:
-        '204': { description: Done }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409':
-          description: "`cannot_lock_self` or `already_verified`"
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/usage/summary:
-    get:
-      tags: [admin-usage]
-      operationId: adminUsageSummary
-      summary: Totals per metric for today, 7 days and 30 days
-      x-roles: [ANALYST, ADMIN]
-      security:
-        - adminCookie: []
-      responses:
-        '200':
-          description: Totals
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/UsageSummary' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/usage/daily:
-    get:
-      tags: [admin-usage]
-      operationId: adminUsageDaily
-      summary: Counters per day, every day of the range present
-      x-roles: [ANALYST, ADMIN]
-      security:
-        - adminCookie: []
-      parameters:
-        - { $ref: '#/components/parameters/From' }
-        - { $ref: '#/components/parameters/To' }
-        - { $ref: '#/components/parameters/TaxYear' }
-      responses:
-        '200':
-          description: Days
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/UsageDaily' }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /api/admin/usage/funnel:
-    get:
-      tags: [admin-usage]
-      operationId: adminUsageFunnel
-      summary: The six funnel steps in order
-      x-roles: [ANALYST, ADMIN]
-      security:
-        - adminCookie: []
-      parameters:
-        - { $ref: '#/components/parameters/From' }
-        - { $ref: '#/components/parameters/To' }
-        - { $ref: '#/components/parameters/TaxYear' }
-      responses:
-        '200':
-          description: Steps
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/UsageFunnel' }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-components:
-  securitySchemes:
-    sessionCookie:
-      type: apiKey
-      in: cookie
-      name: __Host-tf_session
-      description: |
-        Taxpayer session cookie (`tf_session` without TLS). Non-safe requests also need the `X-CSRF-Token` header.
-    adminCookie:
-      type: apiKey
-      in: cookie
-      name: __Host-tf_admin
-      description: |
-        Admin session cookie (`tf_admin` without TLS). Separate from the taxpayer session. Non-safe requests also
-        need `X-CSRF-Token`. Requests must come from the admin app origin.
-    bearer:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-      description: Access token from identity-service (mobile app). Not subject to CSRF. Not accepted on `/api/admin`.
-  parameters:
-    CsrfToken:
-      name: X-CSRF-Token
-      in: header
-      required: false
-      description: |
-        Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
-        `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
-      schema: { type: string }
-    View:
-      name: view
-      in: query
-      required: false
-      description: >-
-        `block` adds `step.page` (every applicable question of the current question's block, with the
-        stored answer of each in `page.values`) for clients that show a block per page. Any other value
-        is ignored.
-      schema: { type: string, const: block }
-    IfMatch:
-      name: If-Match
-      in: header
-      required: false
-      description: 'The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`.'
-      schema: { type: string }
-    CaseId:
-      name: id
-      in: path
-      required: true
-      description: Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document).
-      schema: { type: string, format: uuid }
-    DocumentId:
-      name: documentId
-      in: path
-      required: true
-      schema: { type: string, format: uuid }
-    Environment:
-      name: environment
-      in: query
-      required: false
-      schema: { type: string, enum: [dev, staging, prod] }
-    FlagKey:
-      name: key
-      in: path
-      required: true
-      description: Flag key, `area.name`
-      schema: { type: string, pattern: '^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$' }
-    UserId:
-      name: id
-      in: path
-      required: true
-      schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
-    From:
-      name: from
-      in: query
-      required: true
-      description: First calendar day (inclusive), `YYYY-MM-DD`
-      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
-    To:
-      name: to
-      in: query
-      required: true
-      description: Last calendar day (inclusive); the range is at most 366 days
-      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
-    TaxYear:
-      name: taxYear
-      in: query
-      required: false
-      description: Limits metrics that have a tax year to it
-      schema: { type: integer, minimum: 2000, maximum: 2100 }
-  responses:
-    Problem:
-      description: Error (problem details with a stable `code` and `requestId`)
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    CaseChanged:
-      description: "`case_changed`: someone else changed this return; reload the step"
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    SessionRefreshBusy:
-      description: "`session_refresh_busy`: the session is alive but its access token could not be renewed right now (another replica is renewing it, or identity-service is unavailable); the session is kept, retry shortly"
-      headers:
-        Retry-After: { schema: { type: integer }, description: Seconds }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-  schemas:
-    Problem:
-      type: object
-      required: [type, title, status, code]
-      properties:
-        type: { type: string }
-        title: { type: string }
-        status: { type: integer }
-        code:
-          type: string
-          description: |
-            Stable. BFF's own: unauthenticated, invalid_token, csrf_token_invalid, validation_failed,
-            malformed_request, login_state_invalid, login_failed, weak_password, invalid_or_expired_link,
-            case_not_found, document_not_found, page_not_found, not_found, forbidden, upstream_error,
-            upstream_unavailable (admin routes), session_refresh_busy (503), request_failed (a service error without a code),
-            internal_error. Relayed from services unchanged: the codes of filing.yaml, document.yaml,
-            identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
-            admin_role_required, analyst_role_required, missing_from, missing_to, invalid_date,
-            invalid_range, range_too_long, invalid_tax_year, ...). Finish routes (phase M): warnings_not_acknowledged
-            (BFF), and relayed case_not_complete, computation_has_errors, engine_unavailable, illegal_transition,
-            case_not_editable, render_failed, preparation_not_found, idempotency_key_reused.
-        detail: { type: string }
-        requestId: { type: string }
-        errors:
-          type: array
-          description: "`validation_failed` (field problems, values never echoed) and `computation_has_errors` (issue codes)"
-          items:
-            type: object
-            properties:
-              field: { type: string }
-              code: { type: string }
-        codes:
-          type: array
-          description: "`warnings_not_acknowledged`: the WARNING codes still to acknowledge"
-          items: { type: string }
-    ClientFlags:
-      type: object
-      required: [flags, revision]
-      properties:
-        flags:
-          type: object
-          additionalProperties: { $ref: '#/components/schemas/FlagValue' }
-        revision: { type: integer }
-    FlagValue:
-      oneOf:
-        - { type: boolean }
-        - { type: string }
-    RegisterRequest:
-      type: object
-      required: [email, password]
-      properties:
-        email: { type: string, format: email, maxLength: 254 }
-        password: { type: string, minLength: 1, maxLength: 128 }
-    Me:
-      type: object
-      required: [id, roles, via]
-      properties:
-        id: { type: string, format: uuid }
-        roles:
-          type: array
-          items: { type: string }
-        via: { type: string, enum: [cookie, bearer] }
-        csrfToken: { type: string, description: Cookie sessions only }
-        sessionExpiresAt: { type: string, format: date-time, description: Cookie sessions only (absolute maximum) }
-    AdminMe:
-      type: object
-      required: [user, roles, csrfToken, sessionExpiresAt]
-      properties:
-        user:
-          type: object
-          required: [id]
-          properties:
-            id: { type: string }
-        roles:
-          type: array
-          items: { type: string }
-        csrfToken: { type: string }
-        sessionExpiresAt: { type: string, format: date-time }
-    CreateCaseRequest:
-      type: object
-      properties:
-        taxYear: { type: integer, minimum: 2020, maximum: 2100, default: 2026 }
-    Case:
-      type: object
-      required: [id, taxYear, currency, status, version]
-      properties:
-        id: { type: string, format: uuid }
-        taxYear: { type: integer }
-        currency: { type: string, enum: [BGN, EUR] }
-        status: { type: string, enum: [in_progress, ready_for_review, prepared, abandoned] }
-        version: { type: integer }
-        outcome:
-          oneOf:
-            - { $ref: '#/components/schemas/SavedOutcome' }
-            - { type: 'null' }
-          description: Interview and case reads only (filing-service `Case.outcome`, passed through); the stop screen the interview ended in, else null
-    SavedOutcome:
-      type: object
-      required: [key, reason]
-      properties:
-        key: { type: string }
-        reason: { type: string, enum: [noReturn, notCovered, handoff] }
-        questionKey: { type: [string, 'null'], description: The question that decided it; "Change my answer" goes there }
-        packVersion: { type: [string, 'null'] }
-    Localized:
-      type: object
-      required: [bg, en]
-      properties:
-        bg: { type: string }
-        en: { type: string }
-    EditTarget:
-      type: object
-      required: [screen, key]
-      properties:
-        screen: { type: string, enum: [interview, documents, details] }
-        key: { type: string, description: "Question key, document type or details field" }
-    EstimateRequest:
-      type: object
-      required: [taxYear]
-      additionalProperties: false
-      description: Every amount is optional, a string with at most 2 decimals (no number, no minus). Unknown fields are refused.
-      properties:
-        taxYear: { type: integer, minimum: 2000, maximum: 2100 }
-        employmentTaxable: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$', examples: ['18000.00'] }
-        employmentTaxWithheld: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }
-        freelanceGross: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }
-        rentGross: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }
-        rentTaxPaid: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }
-        children: { type: integer, minimum: 0, maximum: 20 }
-        otherReliefs: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$', description: "Counted as a voluntary pension contribution" }
-    EstimateResponse:
-      type: object
-      required: [currency, result, low, high, verify]
-      properties:
-        currency: { type: string }
-        result: { $ref: '#/components/schemas/Money' }
-        low: { $ref: '#/components/schemas/Money' }
-        high: { $ref: '#/components/schemas/Money' }
-        verify: { type: array, items: { type: string } }
-    HomeView:
-      type: object
-      required: [case, stages, progress, missingCount, next]
-      properties:
-        case:
-          oneOf:
-            - { $ref: '#/components/schemas/Case' }
-            - { type: 'null' }
-        stages:
-          type: array
-          minItems: 5
-          maxItems: 5
-          items:
-            type: object
-            required: [id, state]
-            properties:
-              id: { type: string, enum: [questions, documents, details, review, prepared] }
-              state: { type: string, enum: [not_started, in_progress, done] }
-        progress:
-          oneOf:
-            - type: object
-              required: [answered, total]
-              properties:
-                answered: { type: integer }
-                total: { type: integer }
-            - { type: 'null' }
-        missingCount: { type: integer, minimum: 0 }
-        next:
-          type: object
-          required: [screen]
-          properties:
-            screen: { type: string, enum: [interview, documents, details, review, prepared] }
-            key: { type: string, description: "The question, document type or detail to open; absent means where the person left off" }
-    MissingPage:
-      type: object
-      required: [case, missing]
-      properties:
-        case: { $ref: '#/components/schemas/Case' }
-        missing:
-          type: array
-          items:
-            type: object
-            required: [kind, key, reason, target]
-            properties:
-              kind: { type: string, enum: [QUESTION, DOCUMENT, DETAIL] }
-              key: { type: string }
-              reason: { $ref: '#/components/schemas/Localized' }
-              target: { $ref: '#/components/schemas/EditTarget' }
-    Money:
-      type: string
-      pattern: '^-?\d+\.\d{2}$'
-      description: Decimal string with two places, in the case currency
-    ReviewLine:
-      type: object
-      required: [code, label, value]
-      properties:
-        code: { type: string, description: Form row code or step id from the engine }
-        label: { $ref: '#/components/schemas/Localized' }
-        value: { $ref: '#/components/schemas/Money' }
-        edit:
-          oneOf:
-            - { $ref: '#/components/schemas/EditTarget' }
-            - { type: 'null' }
-    Preparation:
-      type: object
-      required: [id, caseId, caseVersion, createdAt]
-      properties:
-        id: { type: string, format: uuid }
-        caseId: { type: string, format: uuid }
-        caseVersion: { type: integer }
-        createdAt: { type: string, format: date-time }
-    Review:
-      type: object
-      required: [case, result, cards, warnings, verify, notIncluded, missingCount, canPrepare, preparation, previousPreparations]
-      properties:
-        case: { $ref: '#/components/schemas/Case' }
-        result:
-          type: object
-          required: [kind, amount, discount]
-          properties:
-            kind: { type: string, enum: [refund, pay, zero] }
-            amount: { $ref: '#/components/schemas/Money' }
-            discount:
-              type: object
-              required: [eligible, amount]
-              properties:
-                eligible: { type: boolean }
-                amount: { $ref: '#/components/schemas/Money' }
-        cards:
-          type: array
-          items:
-            type: object
-            required: [id, title, lines]
-            properties:
-              id: { type: string, description: "`income.EMPLOYMENT`, … , `reliefs`, `tax`" }
-              title: { $ref: '#/components/schemas/Localized' }
-              lines:
-                type: array
-                items: { $ref: '#/components/schemas/ReviewLine' }
-        warnings:
-          type: array
-          items:
-            type: object
-            required: [code, severity, text, ackRequired, blocking]
-            properties:
-              code: { type: string }
-              severity: { type: string, enum: [WARNING, ERROR] }
-              text: { $ref: '#/components/schemas/Localized' }
-              ackRequired: { type: boolean }
-              blocking: { type: boolean }
-              edit:
-                oneOf:
-                  - { $ref: '#/components/schemas/EditTarget' }
-                  - { type: 'null' }
-        verify:
-          type: array
-          items: { type: string }
-        notIncluded:
-          type: array
-          description: |
-            What the person's answers led to that this return does not contain: the interview ended in a `handoff`
-            stop screen. The review lists it as "not included in this return". Empty when the interview did not end in one.
-          items:
-            type: object
-            required: [outcomeKey, reason, title, edit]
-            properties:
-              outcomeKey: { type: string }
-              reason: { type: string, enum: [handoff] }
-              title:
-                description: The outcome's title when the engine still returns the same outcome (best effort), else null
-                oneOf:
-                  - { $ref: '#/components/schemas/Localized' }
-                  - { type: 'null' }
-              edit:
-                description: The deciding question, so "Change my answer" opens it; null when none was saved
-                oneOf:
-                  - { $ref: '#/components/schemas/EditTarget' }
-                  - { type: 'null' }
-        missingCount: { type: integer, minimum: 0 }
-        canPrepare: { type: boolean }
-        preparation:
-          oneOf:
-            - { $ref: '#/components/schemas/Preparation' }
-            - { type: 'null' }
-        previousPreparations:
-          type: array
-          items: { $ref: '#/components/schemas/Preparation' }
-    PrepareResult:
-      type: object
-      required: [case, preparation]
-      properties:
-        case: { $ref: '#/components/schemas/Case' }
-        preparation: { $ref: '#/components/schemas/Preparation' }
-    InterviewResponse:
-      type: object
-      required: [case, step, answers]
-      properties:
-        case: { $ref: '#/components/schemas/Case' }
-        step:
-          type: object
-          description: |
-            tax-engine `InterviewStep` unchanged; schema in tax-engine.yaml, rules in contracts/questions/README.md.
-            At the end of an interview `step.outcome` carries `reason` (`noReturn`, `notCovered`, `handoff`) and
-            `step.outcomeQuestion` names the question that decided it; the BFF passes both through untouched.
-          additionalProperties: true
-        currentValue: { description: "Stored answer of the question being revisited, else null" }
-        answers:
-          type: object
-          additionalProperties: true
-    RequiredDocument:
-      type: object
-      required: [docType, required, because]
-      properties:
-        docType: { type: string }
-        required: { type: boolean }
-        count: { type: [integer, 'null'] }
-        title: { type: object, additionalProperties: { type: string } }
-        help: { type: object, additionalProperties: { type: string } }
-        because: { type: array, items: { type: string } }
-        repeatable: { type: boolean, description: "More than `count` may be added (employers, sold properties, donations)" }
-        labelField: { type: string }
-    DocumentStatus:
-      type: string
-      enum: [awaiting_upload, uploaded, queued, reading, done, needs_review, unknown, failed, rejected]
-    Document:
-      type: object
-      description: |
-        document-service `Document` (document.yaml), with the extra keys the page merge adds for this case.
-        Fields only when `status` is `done` or `needs_review`.
-      required: [documentId, status]
-      properties:
-        documentId: { type: string, format: uuid }
-        caseId: { type: string }
-        taxYear: { type: integer }
-        status: { $ref: '#/components/schemas/DocumentStatus' }
-        docType: { type: [string, 'null'] }
-        typeHint: { type: [string, 'null'] }
-        pageCount: { type: [integer, 'null'] }
-        failureReason: { type: [string, 'null'] }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-        attempts: { type: integer }
-        layout: { type: [string, 'null'] }
-        fields:
-          type: array
-          items: { type: object, additionalProperties: true }
-        missingRequired: { type: array, items: { type: string } }
-        checks: { type: array, items: { type: object } }
-        source: { type: string, enum: [SCANNED, TYPED], description: Only in the page list }
-        proposalStatus: { type: string, enum: [proposed, confirmed, failed], description: Only in the page list }
-        confirmed: { type: boolean, description: Scanned and confirmed; only in the page list }
-        typed: { type: boolean, description: Typed by hand; only in the page list }
-        label: { type: string, description: "Short name from the type's labelField (an employer or recipient name), when filled in; only in the page list (J08)" }
-        warnings:
-          type: array
-          description: The proposal's warnings (e.g. year_mismatch); only in the page list, only when there are any
-          items: { type: object, additionalProperties: true }
-    DocumentsPage:
-      type: object
-      required: [required, documents]
-      properties:
-        required:
-          type: array
-          items: { $ref: '#/components/schemas/RequiredDocument' }
-        documents:
-          type: array
-          items: { $ref: '#/components/schemas/Document' }
-        partial:
-          type: boolean
-          description: One of the two services did not answer; the other half is shown
-    CreateDocument:
-      type: object
-      required: [contentType, size, filename]
-      properties:
-        docTypeHint: { type: string, pattern: '^[a-z0-9_]{1,40}$', description: Sent to document-service as `typeHint` }
-        contentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
-        size: { type: integer, minimum: 1, maximum: 20971520 }
-        filename: { type: string, minLength: 1, maxLength: 255 }
-    UploadTicket:
-      type: object
-      required: [documentId, uploadUrl, method, headers, expiresInSeconds]
-      properties:
-        documentId: { type: string, format: uuid }
-        uploadUrl: { type: string, format: uri, description: Pre-signed PUT URL to the object store }
-        method: { type: string, const: PUT }
-        headers:
-          type: object
-          description: Headers the PUT must send exactly
-          additionalProperties: { type: string }
-        expiresInSeconds: { type: integer, const: 600 }
-    Proposal:
-      type: object
-      description: filing-service `Proposal` (filing.yaml), unchanged
-      required: [documentId, status, fields, warnings]
-      properties:
-        documentId: { type: string, format: uuid }
-        status: { type: string, enum: [pending, confirmed, discarded, failed] }
-        docType: { type: string }
-        reason: { type: string }
-        receivedAt: { type: string, format: date-time }
-        fields:
-          type: array
-          items:
-            type: object
-            required: [key, label, type, required, confidence]
-            properties:
-              key: { type: string }
-              label: { type: object, additionalProperties: { type: string } }
-              type: { type: string }
-              required: { type: boolean }
-              value: {}
-              confidence: { type: number }
-              page: { type: integer }
-              bbox: { type: array, items: { type: number }, minItems: 4, maxItems: 4 }
-              checks: { type: array, items: { type: object } }
-        warnings:
-          type: array
-          items: { type: object, additionalProperties: true }
-    Items:
-      type: object
-      required: [case, documentId, docType, source, items]
-      properties:
-        case: { $ref: '#/components/schemas/Case' }
-        documentId: { type: string, format: uuid }
-        docType: { type: string }
-        source: { type: string, description: "The document id, or `typed`" }
-        items:
-          type: array
-          items:
-            type: object
-            required: [key]
-            properties:
-              key: { type: string }
-              value: {}
-    FlagRule:
-      type: object
-      required: [everyone, percentage, allowList, roles, variant]
-      additionalProperties: false
-      properties:
-        everyone: { type: boolean }
-        percentage: { type: [integer, 'null'], minimum: 0, maximum: 100 }
-        allowList:
-          type: array
-          maxItems: 500
-          items: { type: string, minLength: 1, maxLength: 100 }
-        roles:
-          type: array
-          maxItems: 20
-          items: { type: string, minLength: 1, maxLength: 40 }
-        variant: { type: [string, 'null'], minLength: 1, maxLength: 100 }
-    FlagState:
-      type: object
-      required: [key, description, owner, type, default, client, removeBy, variants]
-      properties:
-        key: { type: string }
-        description: { type: string }
-        owner: { type: string }
-        type: { type: string }
-        default: { $ref: '#/components/schemas/FlagValue' }
-        client: { type: boolean }
-        removeBy: { type: string }
-        variants:
-          type: array
-          items: { type: string }
-        rule:
-          oneOf:
-            - { $ref: '#/components/schemas/FlagRule' }
-            - { type: 'null' }
-    AdminFlagList:
-      type: object
-      required: [environment, flags]
-      properties:
-        environment: { type: string }
-        flags:
-          type: array
-          items:
-            type: object
-            required: [flag, effective]
-            properties:
-              flag: { $ref: '#/components/schemas/FlagState' }
-              effective: { $ref: '#/components/schemas/FlagValue' }
-              updatedBy: { type: [string, 'null'] }
-              updatedAt: { type: [string, 'null'], format: date-time }
-    FlagChange:
-      type: object
-      required: [id, changedBy, changedAt]
-      properties:
-        id: { type: integer }
-        changedBy: { type: string }
-        changedAt: { type: string, format: date-time }
-        oldRule:
-          oneOf:
-            - { $ref: '#/components/schemas/FlagRule' }
-            - { type: 'null' }
-        newRule:
-          oneOf:
-            - { $ref: '#/components/schemas/FlagRule' }
-            - { type: 'null' }
-    AdminUser:
-      type: object
-      required: [id, email, status, roles, createdAt, lastSignInAt, mfaEnabled]
-      properties:
-        id: { type: string, format: uuid }
-        email: { type: string }
-        status: { type: string, enum: [active, unverified, locked, deletion_requested] }
-        roles:
-          type: array
-          items: { type: string, enum: [TAX_USER, ACCOUNTANT, SUPPORT, ADMIN, ANALYST] }
-        createdAt: { type: string, format: date-time }
-        lastSignInAt: { type: [string, 'null'], format: date-time }
-        mfaEnabled: { type: boolean }
-    UsageSummary:
-      type: object
-      required: [periods]
-      properties:
-        periods:
-          type: object
-          description: 'Keys today, 7d, 30d; each maps metric name to count'
-          additionalProperties:
-            type: object
-            additionalProperties: { type: integer }
-    UsageDaily:
-      type: object
-      required: [days]
-      properties:
-        days:
-          type: array
-          items:
-            type: object
-            required: [day, metrics]
-            properties:
-              day: { type: string, format: date }
-              metrics:
-                type: object
-                additionalProperties: { type: integer }
-    UsageFunnel:
-      type: object
-      required: [steps]
-      properties:
-        steps:
-          type: array
-          items:
-            type: object
-            required: [step, count]
-            properties:
-              step:
-                type: string
-                enum: [signups, verified, first_answers, documents_started, review_opened, prepared]
-              count: { type: integer }
- } }
+        - { name: docType, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
       responses:
         '200':
           description: See tax-engine.yaml `DocumentFields`
@@ -2107,20 +808,24 @@ components:
               schema: { type: object, additionalProperties: true }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '404': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`document_type_unknown` (also for a malformed type or case id) or `case_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/documents/{documentId}/values:
     get:
       tags: [documents]
       operationId: getDocumentValues
-      summary: The values stored for one document, to edit it (J08)
-      description: filing-service `GET /cases/{id}/documents/{documentId}/values` relayed; `Cache-Control: no-store`.
+      summary: The values stored for one document, to edit them (J08)
+      description: "filing-service `GET /cases/{id}/documents/{documentId}/values` relayed unchanged; `Cache-Control: no-store`. 404 `document_not_found` when nothing is stored for it."
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
       responses:
         '200':
-          description: "`{ documentId, docType, source, values }` (filing.yaml `DocumentValues`)"
+          description: The stored values (filing.yaml `DocumentValues`)
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
@@ -2775,6 +1480,136 @@ components:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/sessions:
+    get:
+      tags: [account]
+      operationId: listAccountSessions
+      summary: The signed-in devices of the account
+      description: "Passed on from identity-service `GET /users/me/sessions`; the device this request came from has `current: true`."
+      security:
+        - sessionCookie: []
+        - bearer: []
+      responses:
+        '200':
+          description: Sessions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountSessions' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/sessions/{id}:
+    delete:
+      tags: [account]
+      operationId: signOutAccountSession
+      summary: Sign out one device
+      description: The id is a session id from the list. 404 `session_not_found` when it is not one of the caller's.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Signed out }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/sessions/sign-out-everywhere:
+    post:
+      tags: [account]
+      operationId: signOutAccountEverywhere
+      summary: Sign out of every device, this one included
+      description: When identity has ended all sessions the BFF session is destroyed too and the cookie cleared.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      responses:
+        '204': { description: All sessions ended }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/deletion:
+    post:
+      tags: [account]
+      operationId: deleteAccount
+      summary: Delete the account and its data everywhere
+      description: |
+        Passed on to identity-service `DELETE /users/me` (owner in person, current password typed again).
+        On 202 the BFF session is destroyed and the cookie cleared; the services erase their data on
+        `user.deleted`. Errors keep identity's code: 403 `wrong_password`, 403 `delegated_token_refused`,
+        429 `too_many_attempts`, 409 `already_deleted`. The password is never logged. It is a POST with a
+        body, not a DELETE, because some proxies drop DELETE bodies.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              additionalProperties: false
+              properties:
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '202':
+          description: Erasure started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [erasure_started] }
+                  deletedAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/export:
+    get:
+      tags: [account]
+      operationId: exportMyData
+      summary: Download everything stored about the caller as one JSON file (GDPR art. 15 and 20)
+      description: |
+        The BFF asks identity, filing, document, submission and notification services for their owner-only
+        `GET /users/me/export` with the caller's own token, all at once, and joins the answers (see
+        `contracts/events/export.md`). **All or nothing**: when any part cannot answer, there is no file; the
+        answer is 502 `export_incomplete` with `parts` naming the services that failed. A delegated token is
+        refused (403 `owner_in_person_required`). Limited to 3 per user and hour (429 `export_rate_limited`
+        with `Retry-After`). Audited by a log line with the user id; the file's content is never logged.
+        Prepared returns carry `pdfLink` (the BFF PDF route) instead of the service's path; document links
+        are pre-signed and expire in 15 minutes.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      responses:
+        '200':
+          description: The file, as an attachment named `taxfiller-export-<date>.json`
+          headers:
+            Content-Disposition: { schema: { type: string }, description: 'attachment; filename="taxfiller-export-2026-11-24.json"' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountExportFile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502':
+          description: A part could not be read; no file
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Problem' }
+                  - type: object
+                    properties:
+                      parts: { type: array, items: { type: string, enum: [identity, filing, documents, submission, notifications] } }
 components:
   securitySchemes:
     sessionCookie:
@@ -2883,6 +1718,33 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    AccountSessions:
+      type: object
+      required: [sessions]
+      properties:
+        sessions:
+          type: array
+          items:
+            type: object
+            required: [id, createdAt, lastSeenAt, device, current]
+            properties:
+              id: { type: string }
+              createdAt: { type: string, format: date-time }
+              lastSeenAt: { type: string, format: date-time }
+              device: { type: [string, 'null'] }
+              current: { type: boolean }
+    AccountExportFile:
+      type: object
+      required: [exportVersion, generatedAt, userId, identity, filing, documents, submission, notifications]
+      properties:
+        exportVersion: { type: integer, enum: [1] }
+        generatedAt: { type: string, format: date-time }
+        userId: { type: string }
+        identity: { type: object, description: 'identity-service `GET /users/me/export`' }
+        filing: { type: object, description: 'filing-service `GET /users/me/export`' }
+        documents: { type: object, description: 'document-service `GET /users/me/export`' }
+        submission: { type: object, description: 'submission-service `GET /users/me/export`, with `pdfLink` instead of `pdfPath`' }
+        notifications: { type: object, description: 'notification-service `GET /users/me/export`' }
     Problem:
       type: object
       required: [type, title, status, code]

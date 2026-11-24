@@ -69,6 +69,11 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/NOTIFICATION_URL",
+          "value": "http://notification-service.taxfiller-prod.svc:8086"
+        },
+        {
+          "op": "replace",
           "path": "/data/ADMIN_APP_ORIGIN",
           "value": "https://admin.prod.taxfiller.localhost"
         }
@@ -190,6 +195,16 @@ patches:
   - target: { kind: ConfigMap, name: notification-service-config }
     patch: |-
       [
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://prod.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
+        },
         {
           "op": "replace",
           "path": "/data/NOTIFICATION_DB_URL",

@@ -211,3 +211,12 @@ answer of a case), `case.documents_started` (first confirmed or typed document),
 (`fieldsTotal` = fields with a value proposed or confirmed, `fieldsCorrected` = those whose confirmed value
 differs). Once-per-case events use the markers `first_answer_event_at` / `documents_started_event_at`
 (migration V4), claimed atomically. Counts only, no values. Contract: `contracts/events/usage.md`.
+
+## Data export (M14)
+
+`GET /users/me/export` returns every case of the caller: answers, the details **opened** (decrypted with the
+field cipher, for the owner), the confirmed document values by document and the last stored computation
+(`ComputationRepository.latest`). Owner in person only: a delegate is refused with 403
+`owner_in_person_required`, whatever scopes the grant has. `no-store`; the log line holds counts only. Controller
+`AccountExportController`, service `AccountExportService`, mapper `ExportMapper`; test `AccountExportTest`.
+Flow and file: [contracts/events/export.md](../../contracts/events/export.md).

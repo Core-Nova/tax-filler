@@ -51,6 +51,8 @@ class Settings:
     issuer: str = field(default_factory=lambda: _env("IDENTITY_ISSUER", "http://localhost:8081"))
     audience: str = field(default_factory=lambda: _env("IDENTITY_AUDIENCE", "taxfiller-api"))
     upload_url_ttl: int = 600
+    # download links in the data export (M14): short-lived, one object, GET only
+    export_url_ttl: int = 900
     max_bytes: int = 20 * MB
     max_pages: int = 30
     max_deliveries: int = 5

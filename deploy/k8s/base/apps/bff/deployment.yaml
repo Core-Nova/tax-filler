@@ -15,6 +15,7 @@ data:
   FILING_URL: http://filing-service.taxfiller.svc:8084
   SUBMISSION_URL: http://submission-service.taxfiller.svc:8089
   DOCUMENT_URL: http://document-service.taxfiller.svc:8085
+  NOTIFICATION_URL: http://notification-service.taxfiller.svc:8086
   # /api/admin answers only to this origin (the admin host); the admin sign-in returns to it
   ADMIN_APP_ORIGIN: https://admin.taxfiller.localhost
 ---

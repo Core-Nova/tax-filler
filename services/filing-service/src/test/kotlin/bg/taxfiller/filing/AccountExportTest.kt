@@ -1,0 +1,117 @@
+package bg.taxfiller.filing
+
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.http.HttpHeaders
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.get
+import java.util.UUID
+
+/** M14: `GET /users/me/export` gives the owner their cases, answers, opened details, document values and computation. */
+@SpringBootTest(properties = ["taxfiller.filing.consumer-enabled=false"])
+@AutoConfigureMockMvc
+@Import(FilingTestBeans::class)
+class AccountExportTest : StatusTestBase() {
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun database(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.url") { FilingTestDatabase.url }
+            registry.add("spring.flyway.default-schema") { FilingTestDatabase.schema }
+        }
+    }
+
+    private fun export(auth: String): ResultActionsDsl = mvc.get("/users/me/export") { header("Authorization", auth) }
+
+    private fun addItem(
+        case: TaxCase,
+        owner: String,
+        source: String,
+    ): UUID {
+        val doc = UUID.randomUUID()
+        items.replaceForDocument(case.id, doc, "sb_45_1", source, mapOf("employer_name" to "Тест ЕООД"), UUID.fromString(owner))
+        return doc
+    }
+
+    @Autowired lateinit var items: ItemRepository
+
+    @Test
+    fun `the owner gets cases with answers, decrypted details, document values and the last computation`() {
+        val owner = user()
+        val case = newCase(owner)
+        putAnswer(case.id, bearer(owner)).andExpect { status { isOk() } }
+        putDetails(case.id, bearer(owner)).andExpect { status { isOk() } }
+        val doc = addItem(case, owner, "typed")
+        jdbc
+            .sql(
+                "insert into computation (case_id, case_version, rule_pack_version, result) values (?, 1, 'test', '{\"tax\":{\"result\":\"12.00\"}}'::jsonb)",
+            ).param(case.id)
+            .update()
+
+        val raw =
+            export(bearer(owner))
+                .andExpect {
+                    status { isOk() }
+                    header { string(HttpHeaders.CACHE_CONTROL, "no-store") }
+                    jsonPath("$.cases.length()") { value(1) }
+                    jsonPath("$.cases[0].id") { value(case.id.toString()) }
+                    jsonPath("$.cases[0].taxYear") { value(2026) }
+                    jsonPath("$.cases[0].currency") { value("EUR") }
+                    jsonPath("$.cases[0].answers.Q1") { value("b") }
+                    jsonPath("$.cases[0].documents[0].documentId") { value(doc.toString()) }
+                    jsonPath("$.cases[0].documents[0].source") { value("TYPED") }
+                    jsonPath("$.cases[0].documents[0].fields.employer_name") { value("Тест ЕООД") }
+                    jsonPath("$.cases[0].computation.result.tax.result") { value("12.00") }
+                }.andReturn()
+                .response
+                .getContentAsString(Charsets.UTF_8)
+
+        // the personal number, IBAN and address come back opened, not as stored ciphertext
+        val stored =
+            jdbc
+                .sql(
+                    "select egn_enc, iban_enc, address_enc from taxpayer_details where case_id = ?",
+                ).param(case.id)
+                .query()
+                .singleRow()
+        val body = json.readTree(raw)["cases"][0]["details"]
+        body["egn"].asText().length shouldBe 10
+        body["iban"].asText().startsWith("BG") shouldBe true
+        body["address"].asText() shouldBe "гр. Примерград, ул. Тестова 1"
+        stored.values.forEach { raw shouldNotContain it.toString() }
+    }
+
+    @Test
+    fun `a user without cases gets an empty list and another user's data is never included`() {
+        val me = user()
+        val other = user()
+        val theirs = newCase(other)
+        putAnswer(theirs.id, bearer(other)).andExpect { status { isOk() } }
+        export(bearer(me)).andExpect {
+            status { isOk() }
+            jsonPath("$.cases.length()") { value(0) }
+        }
+        val mine = newCase(me)
+        val raw = export(bearer(me)).andReturn().response.contentAsString
+        raw shouldNotContain theirs.id.toString()
+        raw.contains(mine.id.toString()) shouldBe true
+    }
+
+    @Test
+    fun `a delegate is refused even with every scope, and a missing token is 401`() {
+        val client = user()
+        newCase(client)
+        export(delegated(client, accountant(), "case:read", "documents:read")).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("owner_in_person_required") }
+        }
+        mvc.get("/users/me/export").andExpect { status { isUnauthorized() } }
+    }
+}

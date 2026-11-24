@@ -187,6 +187,27 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Ready' }
+  /users/me/export:
+    get:
+      operationId: exportMyDocuments
+      summary: The caller's documents with short-lived download links, for "export my data" (M14)
+      description: |
+        One entry per document of the caller: ids, case and tax year, status, type, page count, size,
+        content type, times, and a pre-signed GET link to the stored original (valid
+        `downloadExpiresInSeconds`, 15 minutes by default, bound to that one object, saved as an
+        attachment). Documents that have no stored object (`awaiting_upload`, `rejected`) have `null` links.
+        The bytes are never inline, and no extracted value or OCR text is returned (confirmed values are in
+        filing-service's export). `Cache-Control: no-store`: the links are secrets until they expire.
+        Only a count is logged.
+      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      responses:
+        '200':
+          description: The caller's documents (an empty list when there are none)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentExport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -203,6 +224,30 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    DocumentExport:
+      type: object
+      required: [documents]
+      properties:
+        documents:
+          type: array
+          items:
+            type: object
+            required: [documentId, caseId, taxYear, status, contentType, size, createdAt, updatedAt]
+            properties:
+              documentId: { type: string, format: uuid }
+              caseId: { type: string }
+              taxYear: { type: integer }
+              status: { type: string }
+              docType: { type: [string, 'null'] }
+              pageCount: { type: [integer, 'null'] }
+              size: { type: integer }
+              contentType: { type: string }
+              createdAt: { type: string }
+              updatedAt: { type: string }
+              downloadUrl:
+                type: [string, 'null']
+                description: 'Pre-signed GET link; it expires after downloadExpiresInSeconds'
+              downloadExpiresInSeconds: { type: [integer, 'null'] }
     Problem:
       type: object
       required: [type, title, status, code]

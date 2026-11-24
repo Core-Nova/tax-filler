@@ -68,6 +68,8 @@ export interface Failure {
   codes?: string[];
   /** Set on 429: seconds until the caller may try again. */
   retryAfterSeconds?: number;
+  /** The data export: which services could not be read (their names only). */
+  parts?: string[];
 }
 
 export type Outcome<T> = { ok: true; status: number; value: T } | Failure;

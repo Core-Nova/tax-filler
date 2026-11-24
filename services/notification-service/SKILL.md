@@ -102,3 +102,14 @@ deletes every `message_log` row of that user in one transaction; `erased_user(us
 it idempotent and `user.erasure_completed {userId, service: "notification-service"}` is written to the
 outbox (`libs/messaging` `JdbcOutboxStore`, relayed every 2 s) the first time only. Switched off with
 `taxfiller.notification.erasure.enabled=false` (tests).
+
+## Data export (M14)
+
+`GET /users/me/export` returns the caller's message log rows (template, language, status, reason, times);
+never an address, a body, a provider id, failure text or another person's row. It is the service's first
+authenticated endpoint: `taxfiller.security.*` (`IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`) makes every path need a
+bearer token except the health probes and `/dev/**` (which exists only in the `dev` and `local` profiles).
+Owner in person only (403 `owner_in_person_required` for a delegate). Service `MessageLogExportService`,
+read-only `MessageLogExportRepository`, mapper `MessageExportMapper`; test `AccountExportTest`. The k3s
+deployment needs `IDENTITY_JWKS_URI` in its config like the other services (`deploy/k8s/base`). Flow and file:
+[contracts/events/export.md](../../contracts/events/export.md).
