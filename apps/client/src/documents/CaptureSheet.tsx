@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { ApiError } from '../api/client';
-import { Field, LinkButton, PrimaryButton, SecondaryButton, Text } from '../components/ui';
-import { localText } from '../interview/logic';
+import { Modal, Pressable, View } from 'react-native';
+import { LinkButton, PrimaryButton, SecondaryButton, Text } from '../components/ui';
 import { useAuth, useColors, useI18n } from '../providers';
 import { radius, space } from '../theme/tokens';
-import { NOTE_FIELD, buildManualPayload, fileProblem, newDocumentId } from './logic';
+import { fileProblem } from './logic';
 import { type PickedFile, canPickFiles, isMobileWeb, pickFile } from './io';
-import type { ProposalField } from './types';
+import { ManualForm } from './ManualForm';
 
 type Step = 'choose' | 'manual';
 
@@ -21,6 +19,7 @@ export function CaptureSheet({
   docType,
   docTitle,
   existingDocumentId,
+  editing = false,
   onClose,
   onFile,
   onTyped,
@@ -32,6 +31,8 @@ export function CaptureSheet({
   docTitle: string;
   /** A document that could not be read: its id, so its field labels can be asked for. */
   existingDocumentId?: string | undefined;
+  /** Open the typing form on a document typed earlier, with its stored values (Edit on a tile). */
+  editing?: boolean;
   onClose: () => void;
   onFile: (file: PickedFile, docType: string | undefined) => void;
   onTyped: (docType: string) => void;
@@ -44,10 +45,10 @@ export function CaptureSheet({
 
   useEffect(() => {
     if (visible) {
-      setStep('choose');
+      setStep(editing ? 'manual' : 'choose');
       setProblem(undefined);
     }
-  }, [visible]);
+  }, [visible, editing]);
 
   async function choose(capture: boolean) {
     setProblem(undefined);
@@ -127,7 +128,8 @@ export function CaptureSheet({
               docType={docType ?? 'other'}
               docTitle={docTitle}
               existingDocumentId={existingDocumentId}
-              onBack={() => setStep('choose')}
+              editing={editing}
+              onBack={editing ? onClose : () => setStep('choose')}
               onSaved={(type) => {
                 onTyped(type);
               }}
@@ -138,112 +140,5 @@ export function CaptureSheet({
         </View>
       </View>
     </Modal>
-  );
-}
-
-function ManualForm({
-  caseId,
-  docType,
-  docTitle,
-  existingDocumentId,
-  onBack,
-  onSaved,
-  api,
-  lang,
-}: {
-  caseId: string;
-  docType: string;
-  docTitle: string;
-  existingDocumentId: string | undefined;
-  onBack: () => void;
-  onSaved: (docType: string) => void;
-  api: ReturnType<typeof useAuth>['api'];
-  lang: 'bg' | 'en';
-}) {
-  const { t, errorText } = useI18n();
-  const colors = useColors();
-  const [documentId] = useState(() => existingDocumentId ?? newDocumentId());
-  const [fields, setFields] = useState<ProposalField[] | null>(null);
-  const [inputs, setInputs] = useState<Record<string, string>>({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [serverError, setServerError] = useState<string | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
-
-  // Labels come from the proposal of the document; without any, one free-text note is shown.
-  useEffect(() => {
-    let live = true;
-    api
-      .proposal(caseId, documentId)
-      .then((p) => live && setFields(p.fields.length > 0 ? p.fields : [NOTE_FIELD]))
-      .catch(() => live && setFields([NOTE_FIELD]));
-    return () => {
-      live = false;
-    };
-  }, [api, caseId, documentId]);
-
-  async function save() {
-    if (!fields || busy) return;
-    const res = buildManualPayload(docType, fields, inputs);
-    if ('errors' in res) {
-      setErrors(res.errors);
-      return;
-    }
-    setErrors({});
-    setBusy(true);
-    setServerError(undefined);
-    try {
-      await api.submitManual(caseId, documentId, res.ok);
-      onSaved(docType);
-    } catch (e) {
-      setServerError(e instanceof ApiError ? e.code : 'generic');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      <Text variant="title" accessibilityRole="header">
-        {t('manual.title')}
-      </Text>
-      <Text color={colors.textSecondary}>
-        {docTitle ? `${docTitle}. ` : ''}
-        {t('manual.body')}
-      </Text>
-      {fields === null ? (
-        <Text testID="manual-loading">{t('manual.loading')}</Text>
-      ) : (
-        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.lg }}>
-          {fields.map((f) => (
-            <Field
-              key={f.key}
-              testID={`manual-${f.key}`}
-              label={
-                f.key === NOTE_FIELD.key && !f.label
-                  ? t('manual.note')
-                  : localText(f.label, lang) || f.key
-              }
-              value={inputs[f.key] ?? ''}
-              onChangeText={(v) => setInputs((s) => ({ ...s, [f.key]: v }))}
-              multiline={f.key === NOTE_FIELD.key}
-              {...(errors[f.key] ? { error: errorText(errors[f.key]) } : {})}
-            />
-          ))}
-        </ScrollView>
-      )}
-      {serverError ? (
-        <Text color={colors.error} accessibilityRole="alert" testID="manual-error">
-          {errorText(serverError)}
-        </Text>
-      ) : null}
-      <PrimaryButton
-        testID="manual-save"
-        label={t('manual.save')}
-        loading={busy}
-        disabled={fields === null}
-        onPress={() => void save()}
-      />
-      <LinkButton label={t('common.back')} onPress={onBack} testID="manual-back" />
-    </>
   );
 }

@@ -211,6 +211,81 @@ newest case version, one request at a time; errors appear under the field that c
 primary button "Напред" enabled when every question of the page has a value; behind the flag
 `questionnaire.desktop_block_page` (off: one question per screen on desktop too).
 
+## Repeaters (J08)
+
+Several employers, several sold properties, several donations: does the questionnaire need a repeater
+question type? **No.** A repeater question would put values (names, amounts, classes) into answers, which
+the contract keeps for facts the interview decides on, and it would store the same amounts twice (answer
+and document). What the product already has covers the cases, and J08 closes the gaps in it.
+
+| Thing repeated | Questionnaire (the count) | Per-item entry (what exists, what J08 adds) | Where the computation reads it |
+| -------------- | ------------------------- | ------------------------------------------- | ------------------------------ |
+| Employers | `E1` how many (1, 2, 3 or more), a SINGLE question | One `sb_45_1` document per employer, scanned or typed. J08: "Add another" beyond the count (a fourth employer), a name on each tile, Edit and Remove | `IncomeBuilder2026`: one income per `sb_45_1` item, any number |
+| Sold properties | `P1` what was sold (`realestate`) | One `notary_deed` document per property, count open. J08: name on each tile ("Which property"), Edit, Remove | `SalesBuilder2026`: one transfer per `notary_deed` item |
+| Rented properties | `R1` how many | Nothing per property: rent is asked as totals (`R3`, `R4`), so no entry is collected. `R1` stays a count | not read (the totals are) |
+| Donations | `L6` did you make donations (yes or no) | New: one `donation` document per donation (`recipient_class`, `amount`, optional `recipient_name`), required when `L6` is yes | `DonationsRelief`: sums the amounts **per class**, then the caps 5%, 15% and 50% per class and 65% in all |
+
+The count questions stay what they are: `E1` only decides how many empty tiles the documents page shows
+and when the return is "missing a document" (`count` in `documents.yaml`). The number a person gives
+is a minimum, never a limit.
+
+### Rule pack: `documents.yaml`
+
+Two additive keys on a document type, and one new field type. Older apps ignore them (no "add another",
+no label, a `choice` field falls back to a text field by the fallback rule).
+
+| Key | On | Meaning |
+| --- | -- | ------- |
+| `repeatable: true` | document type | More documents than `count` may be added. Sent to the app in `RequiredDocument.repeatable`. Today: `sb_45_1`, `notary_deed`, `broker_statement`, `donation` |
+| `labelField: <field key>` | document type | The text field whose value names one document in a list: `employer_name`, `property_name`, `instrument`, `recipient_name`. Must be a `text` field of the same type; tax-engine fails at startup otherwise. Sent as `RequiredDocument.labelField` |
+| `type: choice` + `options: [{value, label:{bg,en}}]` | field | A field with a fixed list of values. `options` belong to `choice` fields only and `choice` needs them (distinct values, both languages). filing-service refuses a value outside the list with `invalid_choice` |
+
+The `donation` type: `recipient_class` (`choice`: `low` up to 5%, `mid` up to 15%, `high` up to 50% of the
+annual base, required), `amount` (money, required), `recipient_name` (text, optional, the label). The
+class names are the ones the computation already uses (`relief.donations.low|mid|high`); which recipient
+belongs to which class is `[verify]` against чл. 22 ЗДДФЛ before the wording ships.
+
+### What the computation does with donations
+
+`DonationsRelief` reads the `donation` items: per class `Σ amount`, each class cut to its share of the
+total base, the sum cut to 65%. Tax rules stay in the engine; the app never adds amounts up. A case that
+has no `donation` documents but carries the older per-class totals in the details
+(`relief.donations.low|mid|high`) is computed as before; with at least one `donation` document the
+documents win and the details are ignored. An unknown class or a missing amount is reported as
+`item_field_missing` on that document and the document is not counted. With no donation at all the
+relief is not applied (`relief_detail_missing`) and the missing `donation` document is listed (it is
+`required` when `L6` is yes); there is no "details" entry for it any more.
+
+### Calls the per-item screens use
+
+| Call (BFF) | Use |
+| ---------- | --- |
+| `GET /api/v1/cases/{id}/documents` | Each document carries `label` (the value of its type's `labelField`, at most 80 characters, the only field value in the list) |
+| `GET /api/v1/cases/{id}/documents/fields/{docType}` | Labels, types, required flags and `choice` options of the type: the typing form is built from this, not from a scan |
+| `GET /api/v1/cases/{id}/documents/{documentId}/values` | The stored values, to open a typed document for editing (`no-store`) |
+| `POST /api/v1/cases/{id}/documents/{documentId}/manual` | Create or replace a typed document: the same `documentId` again is an edit |
+| `DELETE /api/v1/cases/{id}/documents/{documentId}` | Remove one document: values and proposal in filing-service (moves the case version), then the file in document-service |
+
+No Flyway migration: documents are items keyed by `documentId`, and a donation is one more document type.
+
+### Client rules for repeaters
+
+1. **Name every item.** A tile reads "<type> <n>: <label>" when the type has several slots and "<type>:
+   <label>" when it has one; without a label it keeps "<type> (n/m)". Never the number alone for a
+   document that has a name.
+2. **Add another** appears under a repeatable type when no empty tile of it is left (every slot holds a
+   document); while a slot is empty, that tile is how you add. The button names the type.
+3. **Edit** (typed documents only: the form opens with the stored values) and **Remove** (any settled
+   document) sit under the tile, each named after it for a screen reader ("Remove: Employer 2: Acme").
+   A scanned document is edited on its own check screen. A document the server is still reading cannot
+   be removed.
+4. **Remove asks once, in place**, with two plain answers ("Yes, remove it", "No, keep it"); a failure shows its code
+   under the tile and keeps the question open. After a removal the page says which document went (polite live region).
+5. **A `choice` field** is a group of answer buttons (radio group), one selected; a field the type marks required
+   must be filled before the form is sent. Money is typed as everywhere else and sent as a decimal string.
+6. **Layout.** Phone and desktop use the same single column of tiles; Edit and Remove stay on one row under the tile
+   and wrap, and every target is at least 48 high.
+
 ## Rules for the client
 
 1. **Render from data only.** No question keys, wording, options or conditions in client code.

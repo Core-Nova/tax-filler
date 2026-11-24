@@ -114,7 +114,13 @@ filed → correcting → filed
 - `GET/POST/PUT/DELETE /cases/{id}/items`
 - `POST /cases/{id}/proposals/{documentId}/confirm` — accept/correct extracted fields
 - `GET /cases/{id}/documents` — documents with a proposal or stored values, by source
-  (`SCANNED` / `TYPED`), status and warnings; never field values (contracts/documents/README.md)
+  (`SCANNED` / `TYPED`), status and warnings; no field values except the short `label` (contracts/documents/README.md)
+- `GET /cases/{id}/documents/fields/{docType}` (the engine's field list, with `choice` options),
+  `GET /cases/{id}/documents/{documentId}/values` (stored values, to edit) and
+  `DELETE /cases/{id}/documents/{documentId}` (items and proposal; moves the version) — one document at a time for
+  employers, sold properties and donations (J08, `DocumentEntryController`/`DocumentEntryService`). The list
+  `GET /cases/{id}/documents` adds `label` (value of the type's `labelField`, at most 80 characters): the one field
+  value it carries. A `choice` field accepts only its `options` (`invalid_choice`).
 - `GET /cases/{id}/details`, `PUT /cases/{id}/details` — "Your details" (I10), see below
 - `GET /cases/{id}/computation` — the computation of the current case version, stored with its rule-pack
   version (I11); `GET /cases/{id}/missing` — the "to finish" list (I13). There is no separate `POST .../compute`

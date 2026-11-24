@@ -70,6 +70,15 @@ class FakeFiling extends Fake implements FilingClient {
   manual(token: string, id: string, doc: string, body: unknown) {
     return this.pick('manual', token, id, doc, body);
   }
+  documentFields(token: string, id: string, docType: string) {
+    return this.pick('documentFields', token, id, docType);
+  }
+  documentValues(token: string, id: string, doc: string) {
+    return this.pick('documentValues', token, id, doc);
+  }
+  removeDocument(token: string, id: string, doc: string, ifMatch: string | undefined) {
+    return this.pick('removeDocument', token, id, doc, ifMatch);
+  }
 }
 
 class FakeDocuments extends Fake implements DocumentClient {
@@ -426,6 +435,80 @@ describe('documents routes', () => {
       op: 'manual',
       args: [CASE, DOC, { docType: 'other', fields: { note: 'x' } }],
     });
+  });
+
+  it('passes field definitions and stored values of one document through (J08)', async () => {
+    filing.by.documentFields = {
+      status: 200,
+      body: { docType: 'donation', fields: [{ key: 'recipient_class', type: 'choice' }] },
+    };
+    const f = await app.inject({
+      method: 'GET',
+      url: `${base}/documents/fields/donation`,
+      headers,
+    });
+    expect(f.statusCode).toBe(200);
+    expect(f.json().fields[0].type).toBe('choice');
+    expect(filing.calls.at(-1)).toMatchObject({ op: 'documentFields', args: [CASE, 'donation'] });
+
+    filing.by.documentValues = {
+      status: 200,
+      body: { documentId: DOC, docType: 'donation', source: 'TYPED', values: { amount: '10.00' } },
+    };
+    const v = await app.inject({ method: 'GET', url: `${base}/documents/${DOC}/values`, headers });
+    expect(v.statusCode).toBe(200);
+    expect(v.headers['cache-control']).toBe('no-store');
+    expect(v.json().values).toEqual({ amount: '10.00' });
+    expect(filing.calls.at(-1)).toMatchObject({ op: 'documentValues', args: [CASE, DOC] });
+
+    const bad = await app.inject({
+      method: 'GET',
+      url: `${base}/documents/fields/BAD-TYPE`,
+      headers,
+    });
+    expect(bad.statusCode).toBe(404);
+    filing.by.documentValues = { status: 404, body: { code: 'document_not_found' } };
+    const none = await app.inject({
+      method: 'GET',
+      url: `${base}/documents/${DOC}/values`,
+      headers,
+    });
+    expect(none.statusCode).toBe(404);
+    expect(none.json().code).toBe('document_not_found');
+  });
+
+  it('removes a document in filing-service first, then in document-service (J08)', async () => {
+    filing.by.removeDocument = { status: 200, body: { id: CASE, version: 9 } };
+    docs.by.remove = { status: 404, body: { code: 'document_not_found' } };
+    const typed = await app.inject({
+      method: 'DELETE',
+      url: `${base}/documents/${DOC}`,
+      headers: { ...headers, 'if-match': '"8"' },
+    });
+    // a typed document never reached document-service: its 404 is fine
+    expect(typed.statusCode).toBe(200);
+    expect(typed.json().version).toBe(9);
+    expect(filing.calls.at(-1)).toMatchObject({ op: 'removeDocument', args: [CASE, DOC, '"8"'] });
+
+    // a scan nobody confirmed: filing-service does not know it, document-service removes it
+    filing.by.removeDocument = { status: 404, body: { code: 'document_not_found' } };
+    docs.by.remove = { status: 204, body: undefined };
+    const scan = await app.inject({ method: 'DELETE', url: `${base}/documents/${DOC}`, headers });
+    expect(scan.statusCode).toBe(204);
+
+    // a stale version stops everything: document-service is not touched
+    filing.by.removeDocument = { status: 409, body: { code: 'case_changed' } };
+    const before = docs.calls.length;
+    const stale = await app.inject({ method: 'DELETE', url: `${base}/documents/${DOC}`, headers });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json().code).toBe('case_changed');
+    expect(docs.calls.length).toBe(before);
+
+    // filing removed it but document-service failed: the user can try again (filing then says 404)
+    filing.by.removeDocument = { status: 200, body: { id: CASE, version: 10 } };
+    docs.by.remove = { status: 500, body: undefined };
+    const half = await app.inject({ method: 'DELETE', url: `${base}/documents/${DOC}`, headers });
+    expect(half.statusCode).toBe(502);
   });
 
   it('maps a confirm conflict to 409 with its code and a bad body to 400', async () => {

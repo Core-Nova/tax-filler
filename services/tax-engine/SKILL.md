@@ -105,6 +105,11 @@ details }`; `details` carries what the questionnaire does not ask for: `children
 `advance.freelance` (amounts as strings), `selfinsured.months` (comma list of insured months, optional). Only answers that still apply are used (a changed answer retires
 what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `detail:<key>`.
 
+Documents rule pack (J08): a type may be `repeatable` (more than `count`, sent in `RequiredDocument`) and name its documents by
+a text `labelField`; a field may be `type: choice` with `options`. Donations are `donation` documents (`recipient_class`
+low, mid or high, `amount`) summed per class in `DonationsRelief`; the old per-class details still work when there are
+none. Design: contracts/questions/README.md, "Repeaters".
+
 ## Computation code
 
 - `rules/TaxYearCalculator` is the interface; `rules/y2026/Calculator2026` implements 2026 in the order of the

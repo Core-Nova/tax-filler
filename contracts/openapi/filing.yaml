@@ -337,6 +337,73 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /cases/{id}/documents/fields/{docType}:
+    get:
+      tags: [documents]
+      operationId: documentFields
+      summary: The fields of a document type, to type one by hand
+      description: |
+        Calls tax-engine `GET /v1/{year}/documents/fields/{docType}` and returns its body unchanged: labels in both
+        languages, types, which fields are required and, for a `choice` field, its `options` (J08).
+      x-scopes: [documents:read]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { name: docType, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: See tax-engine.yaml `DocumentFields`
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`case_not_found` or `document_type_unknown`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /cases/{id}/documents/{documentId}/values:
+    get:
+      tags: [documents]
+      operationId: getDocumentValues
+      summary: The values stored for one document, to edit them
+      description: |
+        Typed or confirmed values of one document, never cached. A delegate's read is recorded as
+        `case.data_accessed` (category `documents`). 404 `document_not_found` when nothing is stored for it.
+      x-scopes: [documents:read]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+      responses:
+        '200':
+          description: The stored values
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentValues' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /cases/{id}/documents/{documentId}:
+    delete:
+      tags: [documents]
+      operationId: removeDocument
+      summary: Remove one document's stored values and proposal
+      description: |
+        Removes the items and any proposal of the document (employer, sold property, donation, any other). It is case
+        data: the version moves, a stale `If-Match` is 409 `case_changed`, and a prepared return drops back to
+        `in_progress`. 404 `document_not_found` when the case holds nothing for the document (J08).
+      x-scopes: [documents:write, case:write]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '200':
+          description: The case with its new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/CaseChanged' }
   /cases/{id}/documents/{documentId}/manual:
     post:
       tags: [documents]
@@ -666,6 +733,8 @@ components:
         title: { type: object, additionalProperties: { type: string } }
         help: { type: object, additionalProperties: { type: string } }
         because: { type: array, items: { type: string } }
+        repeatable: { type: boolean, description: "More than `count` may be added: the app offers \"add another\" (J08)" }
+        labelField: { type: string, description: The text field that names one document in a list }
     CaseDocument:
       type: object
       required: [documentId, source, status, warnings, at]
@@ -676,6 +745,20 @@ components:
         status: { type: string, enum: [proposed, confirmed, failed] }
         warnings: { $ref: '#/components/schemas/Warnings' }
         at: { type: string, format: date-time, description: When the entry last changed }
+        label:
+          type: string
+          maxLength: 80
+          description: |
+            A short name for the document, the stored value of its type's `labelField` ("Acme Ltd"). The only
+            field value the list carries; absent when the type has none or it is not filled in (J08).
+    DocumentValues:
+      type: object
+      required: [documentId, docType, source, values]
+      properties:
+        documentId: { type: string, format: uuid }
+        docType: { type: string }
+        source: { type: string, enum: [SCANNED, TYPED] }
+        values: { type: object, additionalProperties: true, description: "Stored values by field key, in the stored form (money as decimal text)" }
     Warnings:
       type: array
       description: |

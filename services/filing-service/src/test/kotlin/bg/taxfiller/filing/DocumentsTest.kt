@@ -21,6 +21,7 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import java.util.UUID
@@ -592,6 +593,145 @@ class DocumentsTest : DocumentsTestBase() {
         by[failed.toString()]!!["status"].asText() shouldBe "failed"
         // no field values anywhere in the answer
         text.contains("Rent receipt") shouldBe false
+    }
+
+    @Test
+    fun `several donations are typed, a choice outside the options is refused, and each is listed`() {
+        val owner = user()
+        val case = newCase(owner)
+        val auth = bearer(owner)
+        manual(auth, case.id, UUID.randomUUID(), "donation", """{"recipient_name":"Red Cross","recipient_class":"mid","amount":"120.50"}""")
+            .andExpect { status { isOk() } }
+        manual(
+            auth,
+            case.id,
+            UUID.randomUUID(),
+            "donation",
+            """{"recipient_class":"high","amount":"300"}""",
+        ).andExpect { status { isOk() } }
+        manual(auth, case.id, UUID.randomUUID(), "donation", """{"recipient_class":"huge","amount":"1.00"}""").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("invalid_choice") }
+            jsonPath("$.detail") { value("recipient_class") }
+        }
+        manual(auth, case.id, UUID.randomUUID(), "donation", """{"amount":"1.00"}""").andExpect {
+            jsonPath("$.code") { value("required") }
+        }
+        val list =
+            mvc
+                .get("/cases/${case.id}/documents") { header("Authorization", auth) }
+                .andReturn()
+                .response.contentAsString
+        json.readTree(list)["documents"].count { it["docType"].asText() == "donation" } shouldBe 2
+    }
+
+    @Test
+    fun `a document is named by the label field of its type, in the list only`() {
+        val owner = user()
+        val case = newCase(owner)
+        val auth = bearer(owner)
+        cases.saveAnswer(case.id, "Q1", "a", UUID.fromString(owner), null, null)
+        val named = UUID.randomUUID()
+        val unnamed = UUID.randomUUID()
+        manual(
+            auth,
+            case.id,
+            named,
+            "sb_45_1",
+            """{"employer_name":"Acme Ltd","taxable_income":"100.00","employer_eik":"${synthetic.eik()}"}""",
+        ).andExpect { status { isOk() } }
+        manual(auth, case.id, unnamed, "sb_45_1", """{"taxable_income":"50.00","employer_eik":"${synthetic.eik()}"}""")
+            .andExpect { status { isOk() } }
+        val text =
+            mvc
+                .get("/cases/${case.id}/documents") { header("Authorization", auth) }
+                .andReturn()
+                .response.contentAsString
+        val by = json.readTree(text)["documents"].associateBy { it["documentId"].asText() }
+        by[named.toString()]!!["label"].asText() shouldBe "Acme Ltd"
+        by[unnamed.toString()]!!.has("label") shouldBe false
+        text.contains("100.00") shouldBe false
+    }
+
+    @Test
+    fun `stored values of a document can be read back by the owner and by nobody else`() {
+        val owner = user()
+        val case = newCase(owner)
+        val auth = bearer(owner)
+        val doc = UUID.randomUUID()
+        manual(auth, case.id, doc, "donation", """{"recipient_name":"Red Cross","recipient_class":"low","amount":"10.00"}""")
+            .andExpect { status { isOk() } }
+        mvc.get("/cases/${case.id}/documents/$doc/values") { header("Authorization", auth) }.andExpect {
+            status { isOk() }
+            header { string("Cache-Control", "no-store") }
+            jsonPath("$.docType") { value("donation") }
+            jsonPath("$.source") { value("TYPED") }
+            jsonPath("$.values.recipient_class") { value("low") }
+            jsonPath("$.values.amount") { value("10.00") }
+        }
+        mvc.get("/cases/${case.id}/documents/${UUID.randomUUID()}/values") { header("Authorization", auth) }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("document_not_found") }
+        }
+        mvc.get("/cases/${case.id}/documents/$doc/values") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `field definitions of a type come from the engine, with the choices`() {
+        val owner = user()
+        val case = newCase(owner)
+        mvc.get("/cases/${case.id}/documents/fields/donation") { header("Authorization", bearer(owner)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.fields[?(@.key=='recipient_class')].options.length()") { value(3) }
+        }
+        mvc.get("/cases/${case.id}/documents/fields/nothing") { header("Authorization", bearer(owner)) }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("document_type_unknown") }
+        }
+        mvc
+            .get(
+                "/cases/${case.id}/documents/fields/donation",
+            ) { header("Authorization", bearer(user())) }
+            .andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `removing one of two donations keeps the other, moves the version and refuses a stale one`() {
+        val owner = user()
+        val case = newCase(owner)
+        val auth = bearer(owner)
+        val keep = UUID.randomUUID()
+        val drop = UUID.randomUUID()
+        manual(auth, case.id, keep, "donation", """{"recipient_class":"low","amount":"10.00"}""").andExpect { status { isOk() } }
+        manual(auth, case.id, drop, "donation", """{"recipient_class":"high","amount":"20.00"}""").andExpect { status { isOk() } }
+        val before = cases.find(case.id)!!.version
+        mvc.delete("/cases/${case.id}/documents/$drop") { header("Authorization", auth) }.andExpect {
+            status { isOk() }
+            jsonPath("$.version") { value(before + 1) }
+        }
+        mvc.delete("/cases/${case.id}/documents/$drop") { header("Authorization", auth) }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("document_not_found") }
+        }
+        mvc
+            .delete("/cases/${case.id}/documents/$keep") {
+                header("Authorization", auth)
+                header("If-Match", "\"1\"")
+            }.andExpect {
+                status { isConflict() }
+                jsonPath("$.code") { value("case_changed") }
+            }
+        val text =
+            mvc
+                .get("/cases/${case.id}/documents") { header("Authorization", auth) }
+                .andReturn()
+                .response.contentAsString
+        json.readTree(text)["documents"].map { it["documentId"].asText() } shouldBe listOf(keep.toString())
+        mvc.delete("/cases/${case.id}/documents/$keep") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
+        mvc
+            .delete("/cases/${case.id}/documents/$keep") {
+                header("Authorization", delegated(owner, user(), Scopes.DOCUMENTS_READ))
+            }.andExpect { status { isNotFound() } }
     }
 
     @Test

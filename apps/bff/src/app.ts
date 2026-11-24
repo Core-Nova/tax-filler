@@ -572,6 +572,29 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     return relay(req, reply, await up(filing.requiredDocuments(req.auth.token, params.data.id)));
   });
 
+  app.get('/api/v1/cases/:id/documents/fields/:docType', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = z.object({ id: z.string().uuid(), docType: DocType }).safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'document_type_unknown', 'Not found');
+    return relay(
+      req,
+      reply,
+      await up(filing.documentFields(req.auth.token, params.data.id, params.data.docType)),
+    );
+  });
+
+  app.get('/api/v1/cases/:id/documents/:documentId/values', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const params = DocParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'document_not_found', 'Not found');
+    reply.header('cache-control', 'no-store');
+    return relay(
+      req,
+      reply,
+      await up(filing.documentValues(req.auth.token, params.data.id, params.data.documentId)),
+    );
+  });
+
   app.post('/api/v1/cases/:id/documents', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     const params = CaseParams.safeParse(req.params);
@@ -617,7 +640,17 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     const params = DocParams.safeParse(req.params);
     if (!params.success) return problem(req, reply, 404, 'document_not_found', 'Not found');
-    return relay(req, reply, await up(documents.remove(req.auth.token, params.data.documentId)));
+    // What the user confirmed or typed lives in filing-service: remove it first (it moves the case
+    // version). A document it does not know (a scan nobody confirmed) is only in document-service.
+    const stored = await up(
+      filing.removeDocument(req.auth.token, params.data.id, params.data.documentId, ifMatchOf(req)),
+    );
+    if (!isOk(stored) && stored.status !== 404) return relay(req, reply, stored);
+    const file = await up(documents.remove(req.auth.token, params.data.documentId));
+    // a typed document never reached document-service: its "not found" is fine when filing removed it
+    if (isOk(stored) && (isOk(file) || file.status === 404))
+      return reply.code(200).send(stored.body);
+    return relay(req, reply, file);
   });
 
   app.get('/api/v1/cases/:id/documents/:documentId/pages/:file', async (req, reply) => {

@@ -20,6 +20,10 @@ export interface RequiredDoc {
   title: LocalText;
   help?: LocalText;
   because?: string[];
+  /** More documents than `count` may be added (employers, sold properties, donations): "add another". */
+  repeatable?: boolean;
+  /** The text field that names one document of this type in a list (the server sends its value as `label`). */
+  labelField?: string;
 }
 
 export interface DocItem {
@@ -41,6 +45,8 @@ export interface DocItem {
   source?: 'SCANNED' | 'TYPED' | (string & {});
   proposalStatus?: 'proposed' | 'confirmed' | 'failed' | (string & {});
   warnings?: ProposalWarning[];
+  /** A short name from the type's label field ("Acme Ltd"); absent when none was typed or read. */
+  label?: string;
 }
 
 export interface DocumentsResponse {
@@ -58,11 +64,21 @@ export interface UploadTicket {
   expiresInSeconds?: number;
 }
 
+/** One choice of a `choice` field. */
+export interface FieldOption {
+  value: string;
+  label: LocalText;
+}
+
 export interface ProposalField {
   key: string;
   label?: LocalText;
-  /** money, percent, number, date, text, ... Anything unknown is a text input. */
+  /** money, percent, number, date, text, choice, ... Anything unknown is a text input. */
   type?: string;
+  /** The allowed values of a `choice` field. */
+  options?: FieldOption[] | undefined;
+  /** The document type needs a value here (filing-service says so); a typed document cannot be saved without it. */
+  required?: boolean | undefined;
   value: string | boolean | null;
   confidence: number;
   /** Zero-based page and the box on it (x0, y0, x1, y1), both relative to the page image. */
@@ -84,3 +100,18 @@ export interface Proposal {
 
 export type TileState =
   'needed' | 'optional' | 'slow' | 'uploading' | 'reading' | 'check' | 'done' | 'failed' | 'manual';
+
+/** `GET .../documents/fields/{docType}`: the fields of a document type, to type one by hand. */
+export interface DocumentFieldsResponse {
+  docType: string;
+  scanned?: boolean;
+  fields: Array<Pick<ProposalField, 'key' | 'label' | 'type' | 'options'> & { required?: boolean }>;
+}
+
+/** `GET .../documents/{id}/values`: what is stored for one document, to edit it. */
+export interface DocumentValues {
+  documentId: string;
+  docType: string;
+  source: 'SCANNED' | 'TYPED' | (string & {});
+  values: Record<string, string | number | boolean | null>;
+}

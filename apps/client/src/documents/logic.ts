@@ -96,6 +96,10 @@ export interface Tile {
   doc?: DocItem;
   /** "2 of 3" for a type that is needed more than once. */
   slot?: { index: number; of: number };
+  /** More documents of this type may be added: the tile gets Edit and Remove. */
+  repeatable?: boolean;
+  /** The short name the server read or the person typed (employer, recipient, property). */
+  label?: string;
   section: 'required' | 'optional' | 'extra';
 }
 
@@ -145,9 +149,15 @@ export function buildTiles(
         required: r.required,
         section: r.required ? ('required' as const) : ('optional' as const),
         ...(slots > 1 ? { slot: { index: i + 1, of: slots } } : {}),
+        ...(r.repeatable ? { repeatable: true } : {}),
       };
       if (doc) {
-        tiles.push({ ...base, doc, state: tileStateOf(doc, ctx) });
+        tiles.push({
+          ...base,
+          doc,
+          state: tileStateOf(doc, ctx),
+          ...(doc.label ? { label: doc.label } : {}),
+        });
       } else if (uploading[r.docType] !== undefined) {
         tiles.push({ ...base, state: 'uploading', percent: uploading[r.docType]! });
         delete uploading[r.docType];
@@ -196,6 +206,52 @@ export function stateWords(tile: Pick<Tile, 'state' | 'percent'>, word: string):
 /** The title shown on a tile; documents of unknown type use a generic name. */
 export function tileTitle(tile: Pick<Tile, 'title'>, lang: 'bg' | 'en', fallback: string): string {
   return tile.title ? localText(tile.title, lang) || fallback : fallback;
+}
+
+/**
+ * The name shown on a tile. A document with a label reads "Employer certificate 1: Acme" (or
+ * "Donation: Red Cross" when the type has one slot); without one, "Employer certificate (1/2)".
+ */
+export function tileDisplayTitle(base: string, tile: Pick<Tile, 'slot' | 'label'>): string {
+  if (tile.label)
+    return tile.slot ? `${base} ${tile.slot.index}: ${tile.label}` : `${base}: ${tile.label}`;
+  return tile.slot ? `${base} (${tile.slot.index}/${tile.slot.of})` : base;
+}
+
+/**
+ * The repeatable types that need an "Add another" button: every tile of the type already holds a
+ * document (or an upload on its way), so there is no empty slot left to tap. Types that still have
+ * an empty tile are added to through that tile.
+ */
+export function addAnotherTypes(
+  required: readonly RequiredDoc[],
+  tiles: readonly Tile[],
+): RequiredDoc[] {
+  return required.filter(
+    (r) =>
+      r.repeatable === true &&
+      r.docType !== 'other' &&
+      !tiles.some(
+        (t) =>
+          t.docType === r.docType &&
+          t.section !== 'extra' &&
+          (t.state === 'needed' || t.state === 'optional'),
+      ),
+  );
+}
+
+/** What else can be done with a document of a repeatable type besides tapping it. */
+export type TileMore = 'edit' | 'remove';
+
+/**
+ * Edit (the values typed by hand, opened in the same form) and Remove. A scanned document is
+ * edited on its own check screen (the main tap), so only a typed one gets Edit here; anything
+ * the server is still working on cannot be removed.
+ */
+export function tileMore(tile: Pick<Tile, 'repeatable' | 'doc' | 'state'>): TileMore[] {
+  if (!tile.repeatable || !tile.doc) return [];
+  if (tile.state === 'uploading' || tile.state === 'reading' || tile.state === 'slow') return [];
+  return tile.state === 'manual' ? ['edit', 'remove'] : ['remove'];
 }
 
 /** What tapping a tile does. Tiles that wait for the server do nothing. */
@@ -267,6 +323,11 @@ export function fill(template: string, vars: Record<string, string | number | un
 /** Alt text of a page image: the document title and the page number (one-based). */
 export function pageAlt(template: string, title: string, page: number): string {
   return fill(template, { title, n: page + 1 });
+}
+
+/** A field with a fixed list of options is answered by picking one. */
+export function isChoice(field: Pick<ProposalField, 'type'>): boolean {
+  return (field.type ?? '').toLowerCase() === 'choice';
 }
 
 /** Yes/no fields are answered with two buttons instead of an input. */
@@ -368,7 +429,7 @@ export type ConfirmResult =
 
 /** The body for confirm: values in the machine format, or the error code per field. */
 export function buildConfirmPayload(
-  fields: readonly Pick<ProposalField, 'key' | 'type'>[],
+  fields: readonly Pick<ProposalField, 'key' | 'type' | 'options'>[],
   inputs: Readonly<Record<string, string>>,
 ): ConfirmResult {
   const values: Record<string, FieldValue> = {};
@@ -378,6 +439,13 @@ export function buildConfirmPayload(
     if (isCheckbox(f)) {
       if (raw === 'true' || raw === 'false') values[f.key] = raw === 'true';
       else errors[f.key] = 'required';
+      continue;
+    }
+    if (isChoice(f)) {
+      if (raw === '') errors[f.key] = 'required';
+      else if (f.options && !f.options.some((o) => o.value === raw))
+        errors[f.key] = 'not_an_option';
+      else values[f.key] = raw;
       continue;
     }
     if (isDateType(f.type)) {
@@ -401,7 +469,7 @@ export function buildConfirmPayload(
 /** Typed-by-hand values: only the fields that were filled in, same conversion as confirm. */
 export function buildManualPayload(
   docType: string,
-  fields: readonly Pick<ProposalField, 'key' | 'type'>[],
+  fields: readonly Pick<ProposalField, 'key' | 'type' | 'options' | 'required'>[],
   inputs: Readonly<Record<string, string>>,
 ):
   | { ok: { docType: string; fields: Record<string, FieldValue> } }
@@ -410,8 +478,29 @@ export function buildManualPayload(
   if (filled.length === 0) {
     return { errors: Object.fromEntries(fields.map((f) => [f.key, 'required'])) };
   }
+  // a field the document type marks as required must be there before the server is asked
+  const gaps = fields.filter((f) => f.required === true && !filled.includes(f));
   const res = buildConfirmPayload(filled, inputs);
-  return 'errors' in res ? res : { ok: { docType, fields: res.ok.fields } };
+  if (gaps.length === 0) return 'errors' in res ? res : { ok: { docType, fields: res.ok.fields } };
+  const errors = 'errors' in res ? res.errors : {};
+  return { errors: { ...errors, ...Object.fromEntries(gaps.map((f) => [f.key, 'required'])) } };
+}
+
+function asFieldValue(v: string | number | boolean | null | undefined): string | boolean | null {
+  if (v === undefined || v === null) return null;
+  return typeof v === 'number' ? String(v) : v;
+}
+
+/** The inputs of the typing form for a document that is edited: its stored values as the person writes them. */
+export function inputsFromValues(
+  fields: readonly ProposalField[],
+  values: Readonly<Record<string, string | number | boolean | null>>,
+  lang: 'bg' | 'en',
+): Record<string, string> {
+  return initialInputs(
+    fields.map((f) => ({ ...f, value: asFieldValue(values[f.key]), confidence: 1 })),
+    lang,
+  );
 }
 
 /** Free-text note used when a type has no labelled fields. */

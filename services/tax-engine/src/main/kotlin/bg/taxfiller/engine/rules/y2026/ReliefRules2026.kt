@@ -79,7 +79,13 @@ class PaidAmountRelief(
     }
 }
 
-/** Donations by recipient class, each class capped at its share of the base and all of them at a total share. */
+/**
+ * Donations by recipient class, each class capped at its share of the base and all of them at a total share.
+ *
+ * The amounts come from `donation` documents (one per donation: `recipient_class` low, mid or high, and `amount`),
+ * summed per class here, so the app never adds anything up. A case without donation documents may still carry the
+ * older per-class totals in the details (`relief.donations.low|mid|high`); documents win when there are any.
+ */
 class DonationsRelief : ReliefRule {
     override val key = "donations"
     override val articleKey = "relief.donations.cap_percent.total"
@@ -90,25 +96,55 @@ class DonationsRelief : ReliefRule {
         run: Run2026,
         totalBase: BigDecimal,
     ): ReliefClaim? {
-        val paid = CLASSES.mapNotNull { c -> run.detail("$DETAIL.$c")?.let { c to it } }
+        val paid = if (run.itemsOf(DOC_TYPE).isEmpty()) fromDetails(run) else fromItems(run)
         if (paid.isEmpty()) {
-            missingDetail(run, DETAIL, "answer:L6")
+            // the missing donation document is listed by the documents rule (required when L6 is yes)
+            run.warning("relief_detail_missing", "answer:L6")
             return null
         }
         val perClass =
-            paid.sumOf { (c, amount) ->
-                Money.min(amount, Money.percentOf(totalBase, run.params.number("relief.donations.cap_percent.$c")))
+            paid.entries.sumOf { (c, p) ->
+                Money.min(p.first, Money.percentOf(totalBase, run.params.number("relief.donations.cap_percent.$c")))
             }
         val total = Money.percentOf(totalBase, run.params.number("relief.donations.cap_percent.total"))
         return ReliefClaim(
-            claimed = paid.sumOf { it.second },
+            claimed = paid.values.sumOf { it.first },
             cap = Money.min(perClass, total),
-            refs = listOf("answer:L6") + paid.map { "detail:$DETAIL.${it.first}" },
+            refs = listOf("answer:L6") + paid.values.flatMap { it.second },
         )
+    }
+
+    /** Per class: the amount and the provenance refs of what it was made of. */
+    private fun fromDetails(run: Run2026): Map<String, Pair<BigDecimal, List<String>>> =
+        CLASSES
+            .mapNotNull { c -> run.detail("$DETAIL.$c")?.let { c to (it to listOf("detail:$DETAIL.$c")) } }
+            .toMap()
+
+    private fun fromItems(run: Run2026): Map<String, Pair<BigDecimal, List<String>>> {
+        val sums = linkedMapOf<String, Pair<BigDecimal, List<String>>>()
+        for (item in run.itemsOf(DOC_TYPE)) {
+            val fields = ItemFields(run, item)
+            val recipientClass = classOf(run, fields) ?: continue
+            val amount = fields.takeIf { it.requireAmounts("amount") }?.amount("amount") ?: continue
+            val (sum, refs) = sums[recipientClass] ?: (BigDecimal.ZERO to emptyList())
+            sums[recipientClass] = (sum + amount) to (refs + fields.ref)
+        }
+        return CLASSES.filter { it in sums }.associateWith { sums.getValue(it) }
+    }
+
+    /** The class of one donation; a value outside low, mid and high is as good as none. */
+    private fun classOf(
+        run: Run2026,
+        fields: ItemFields,
+    ): String? {
+        val value = fields.requireText("recipient_class")
+        if (value != null && value !in CLASSES) run.error("item_field_missing", fields.ref)
+        return value?.takeIf { it in CLASSES }
     }
 
     companion object {
         private const val DETAIL = "relief.donations"
+        private const val DOC_TYPE = "donation"
         private val CLASSES = listOf("low", "mid", "high")
     }
 }

@@ -138,7 +138,14 @@ class FakeEngine : EngineClient {
         tokensSeen += bearerToken
         val docs =
             listOfNotNull(
-                mapOf("docType" to "sb_45_1", "required" to true, "count" to 2, "because" to listOf("Q1")).takeIf { answers["Q1"] == "a" },
+                mapOf(
+                    "docType" to "sb_45_1",
+                    "required" to true,
+                    "count" to 2,
+                    "because" to listOf("Q1"),
+                    "repeatable" to true,
+                    "labelField" to "employer_name",
+                ).takeIf { answers["Q1"] == "a" },
                 mapOf("docType" to "other", "required" to false),
             )
         return json.valueToTree(mapOf("documents" to docs))
@@ -227,6 +234,7 @@ class FakeEngine : EngineClient {
                         f("taxable_income", "money", true),
                         f("employee_egn", "egn"),
                         f("tax_year", "year"),
+                        f("employer_name", "text"),
                     )
                 "other" ->
                     listOf(
@@ -235,6 +243,16 @@ class FakeEngine : EngineClient {
                         f("paid_on", "date"),
                         f("iban", "iban"),
                         f("flag", "checkbox"),
+                    )
+                "donation" ->
+                    listOf(
+                        f("recipient_name", "text"),
+                        f("recipient_class", "choice", true) +
+                            (
+                                "options" to
+                                    listOf("low", "mid", "high").map { mapOf("value" to it, "label" to mapOf("bg" to it, "en" to it)) }
+                            ),
+                        f("amount", "money", true),
                     )
                 else -> return null
             }

@@ -41,6 +41,17 @@ export interface FilingClient {
     documentId: string,
     body: { docType: string; fields: Record<string, unknown> },
   ): Promise<UpstreamResponse>;
+  /** Labels, types and choices of the fields of a document type (to type a document by hand). */
+  documentFields(token: string, caseId: string, docType: string): Promise<UpstreamResponse>;
+  /** The values stored for one document, to edit them. */
+  documentValues(token: string, caseId: string, documentId: string): Promise<UpstreamResponse>;
+  /** Removes the stored values (and proposal) of one document; moves the case version. */
+  removeDocument(
+    token: string,
+    caseId: string,
+    documentId: string,
+    ifMatch: string | undefined,
+  ): Promise<UpstreamResponse>;
 }
 
 /** What the BFF sends document-service when registering an upload. */
@@ -223,6 +234,29 @@ export class HttpFilingClient implements FilingClient {
       'POST',
       `/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}/manual`,
       body,
+    );
+  }
+  documentFields(token: string, caseId: string, docType: string) {
+    return this.call(
+      token,
+      'GET',
+      `/cases/${encodeURIComponent(caseId)}/documents/fields/${encodeURIComponent(docType)}`,
+    );
+  }
+  documentValues(token: string, caseId: string, documentId: string) {
+    return this.call(
+      token,
+      'GET',
+      `/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}/values`,
+    );
+  }
+  removeDocument(token: string, caseId: string, documentId: string, ifMatch: string | undefined) {
+    return this.call(
+      token,
+      'DELETE',
+      `/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}`,
+      undefined,
+      ifMatch ? { 'if-match': ifMatch } : {},
     );
   }
 

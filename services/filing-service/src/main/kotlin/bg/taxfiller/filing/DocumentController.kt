@@ -80,6 +80,8 @@ data class CaseDocument(
     val warnings: JsonNode,
     /** When this entry last changed. */
     val at: Instant,
+    /** A short name for the document ("Acme Ltd") from the type's `labelField`, when it is stored and filled in. */
+    val label: String? = null,
 )
 
 data class CaseDocumentsResponse(
@@ -108,23 +110,34 @@ class DocumentController(
 
     /**
      * The documents that have a proposal or stored values in this case, by source. Typed-by-hand documents
-     * appear here even though document-service may never have seen them. Never contains field values.
+     * appear here even though document-service may never have seen them. Contains no field values except the
+     * short `label` (the value of the type's `labelField`, e.g. an employer or recipient name).
      */
     @GetMapping("/cases/{id}/documents")
     fun documents(
         @PathVariable id: UUID,
         principal: Principal,
+        request: HttpServletRequest,
     ): CaseDocumentsResponse {
         val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
         events.delegateRead(case, principal, DataCategory.DOCUMENTS)
         val stored = items.documentsForCase(case.id)
         val byDocument = proposals.forCase(case.id).associateBy { it.documentId }
         val none = json.createArrayNode()
+        val labels = labelsOf(case, request.bearer())
         val fromItems =
             stored.map {
                 val typed = it.source == SOURCE_TYPED
                 val warnings = if (typed) none else byDocument[it.documentId]?.warnings ?: none
-                CaseDocument(it.documentId, it.docType, if (typed) "TYPED" else "SCANNED", "confirmed", warnings, it.at)
+                CaseDocument(
+                    it.documentId,
+                    it.docType,
+                    if (typed) "TYPED" else "SCANNED",
+                    "confirmed",
+                    warnings,
+                    it.at,
+                    labels[it.documentId],
+                )
             }
         val storedIds = stored.map { it.documentId }.toSet()
         val fromProposals =
@@ -138,6 +151,28 @@ class DocumentController(
                 }
             }
         return CaseDocumentsResponse((fromItems + fromProposals).sortedWith(compareBy({ it.at }, { it.documentId })))
+    }
+
+    /**
+     * The `labelField` value of each stored document, at most 80 characters. Best effort: when tax-engine does not
+     * answer, the list simply has no labels.
+     */
+    private fun labelsOf(
+        case: TaxCase,
+        token: String,
+    ): Map<UUID, String> {
+        val fieldOf =
+            runCatching { engine.requiredDocuments(case.taxYear, cases.answers(case.id), token)["documents"] }
+                .getOrNull()
+                ?.mapNotNull { d -> d["labelField"]?.asText()?.let { d["docType"].asText() to it } }
+                ?.toMap()
+                .orEmpty()
+        if (fieldOf.isEmpty()) return emptyMap()
+        return items
+            .forCase(case.id)
+            .filter { it.key == fieldOf[it.docType] }
+            .mapNotNull { row -> (row.value as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { row.documentId to it.take(MAX_LABEL) } }
+            .toMap()
     }
 
     @GetMapping("/cases/{id}/proposals/{documentId}")
@@ -254,7 +289,7 @@ class DocumentController(
             if (FieldValues.isBlank(raw)) return@forEach
             result[key] =
                 try {
-                    FieldValues.normalize(def["type"].asText(), raw)
+                    FieldValues.normalize(def["type"].asText(), raw, def["options"]?.map { it["value"].asText() }.orEmpty())
                 } catch (e: InvalidFieldValue) {
                     throw problem(e.code, key)
                 }
@@ -338,5 +373,6 @@ class DocumentController(
 
     private companion object {
         const val SOURCE_TYPED = "typed"
+        const val MAX_LABEL = 80
     }
 }

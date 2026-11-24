@@ -122,6 +122,12 @@ class ProposalRepository(
     ) {
         jdbc.sql("update proposal set status = ? where document_id = ?").params(status, documentId).update()
     }
+
+    /** Removes the proposal of a document of this case; true when there was one. */
+    fun delete(
+        caseId: UUID,
+        documentId: UUID,
+    ): Boolean = jdbc.sql("delete from proposal where case_id = ? and document_id = ?").params(caseId, documentId).update() > 0
 }
 
 data class Item(
@@ -165,6 +171,12 @@ class ItemRepository(
                 .update()
         }
     }
+
+    /** Removes everything stored for a document of this case; true when there was something. */
+    fun deleteForDocument(
+        caseId: UUID,
+        documentId: UUID,
+    ): Boolean = jdbc.sql("delete from item where case_id = ? and document_id = ?").params(caseId, documentId).update() > 0
 
     /** One row per document that has stored values: its type, source and when the values were stored. */
     fun documentsForCase(caseId: UUID): List<StoredDocument> =

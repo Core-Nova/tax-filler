@@ -203,6 +203,13 @@ Phone screens (design ids from "UI 4 · Mobile") and their routes:
 | M14 | Review                                                 | summary      | `review`                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | M15 | Return prepared                                        | static       | `prepared`                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
+Repeated documents (J08, design in contracts/questions/README.md "Repeaters"): on the documents page a repeatable type
+(employer certificate, notary deed, broker statement, donation) names each tile from the server `label` ("Employer 2: Acme"),
+offers "Add another" when no empty slot is left, and Edit (typed documents, `ManualForm` with the stored values) and Remove
+(asked once in place) under each tile (`components/RepeaterTile.tsx`, `documents/ManualForm.tsx`, rules in
+`documents/logic.ts`: `tileDisplayTitle`, `addAnotherTypes`, `tileMore`). The typing form is built from
+`GET .../documents/fields/{docType}`; a `choice` field is a radio group of answer buttons.
+
 Built (the finish phase), routes are flat under `src/app/`: `details` (M12, `?focus=<field>`), `finish` (M13),
 `review` (M14) and `prepared` (M15, `?case=&preparation=`). Code is in `src/features/finish/`
 (`model/` pure rules and types, `api/`, `hooks/`, `components/` views and screens). Fix-it cards open

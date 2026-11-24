@@ -3,7 +3,14 @@
  * attaches by itself; scripts never see a token. Changing requests carry the CSRF token that
  * `/me` returned.
  */
-import type { DocumentsResponse, DocItem, Proposal, UploadTicket } from '../documents/types';
+import type {
+  DocumentFieldsResponse,
+  DocumentValues,
+  DocumentsResponse,
+  DocItem,
+  Proposal,
+  UploadTicket,
+} from '../documents/types';
 import type {
   DetailsResponse,
   FieldError,
@@ -170,8 +177,24 @@ export class Api {
     return this.request('GET', `${this.docBase(caseId)}/${encodeURIComponent(documentId)}`);
   }
 
-  deleteDocument(caseId: string, documentId: string): Promise<void> {
-    return this.request('DELETE', `${this.docBase(caseId)}/${encodeURIComponent(documentId)}`);
+  /** Removes one document and what was stored for it; `version` is the case version the client last saw. */
+  deleteDocument(caseId: string, documentId: string, version?: number): Promise<void> {
+    return this.request(
+      'DELETE',
+      `${this.docBase(caseId)}/${encodeURIComponent(documentId)}`,
+      undefined,
+      version === undefined ? {} : { ifMatch: `"${version}"` },
+    );
+  }
+
+  /** The fields (labels, types, choices) of a document type, so a document can be typed by hand. */
+  documentFields(caseId: string, docType: string): Promise<DocumentFieldsResponse> {
+    return this.request('GET', `${this.docBase(caseId)}/fields/${encodeURIComponent(docType)}`);
+  }
+
+  /** The values stored for one document, to edit them. */
+  documentValues(caseId: string, documentId: string): Promise<DocumentValues> {
+    return this.request('GET', `${this.docBase(caseId)}/${encodeURIComponent(documentId)}/values`);
   }
 
   /** The values read from the document, awaiting the user's check. */

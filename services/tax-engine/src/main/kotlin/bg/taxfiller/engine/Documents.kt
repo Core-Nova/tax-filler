@@ -22,15 +22,27 @@ data class DocumentRule(
     val count: JsonNode? = null,
     /** True when document-service has a template for this type. */
     val scanned: Boolean = false,
+    /** True when the person may add more documents of this type than `count` (several employers, donations). */
+    val repeatable: Boolean = false,
+    /** The text field whose value names one document of this type in a list ("Employer 1: Acme"). */
+    val labelField: String? = null,
+)
+
+/** One choice of a `choice` field. */
+data class DocumentOption(
+    val value: String,
+    val label: Text,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class DocumentField(
     val key: String,
     val label: Text,
-    /** text, money, date, year, eik, egn, iban or checkbox. */
+    /** text, money, date, year, eik, egn, iban, checkbox or choice. */
     val type: String,
     val required: Boolean = false,
+    /** The allowed values of a `choice` field; null for every other type. */
+    val options: List<DocumentOption>? = null,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -42,6 +54,10 @@ data class RequiredDocument(
     val help: Text,
     /** Question keys behind the requirement. */
     val because: List<String>,
+    /** More documents than `count` may be added. */
+    val repeatable: Boolean = false,
+    /** The text field that names one document in a list, when the type has one. */
+    val labelField: String? = null,
 )
 
 data class RequiredDocuments(
@@ -74,6 +90,10 @@ data class DocumentRules(
                     require(questions.question(ref) != null) { "${d.docType} depends on unknown question $ref" }
                 }
             }
+            d.labelField?.let { f ->
+                val field = fields[d.docType]?.firstOrNull { it.key == f }
+                require(field != null && field.type == "text") { "${d.docType}: labelField $f must be a text field of the type" }
+            }
             d.count?.let { c ->
                 require(c.isInt || c.isObject) { "${d.docType}: count is a number or {from, map, default}" }
                 if (c.isObject) {
@@ -88,6 +108,13 @@ data class DocumentRules(
             list.forEach { f ->
                 require(f.type in FIELD_TYPES) { "$type.${f.key} has unknown type ${f.type}" }
                 require(f.label.bg.isNotBlank() && f.label.en.isNotBlank()) { "$type.${f.key} needs a label in both languages" }
+                require((f.type == "choice") == (f.options != null)) {
+                    "$type.${f.key}: options belong to choice fields only, and a choice field needs them"
+                }
+                f.options?.let { o ->
+                    require(o.isNotEmpty() && o.map { it.value }.toSet().size == o.size) { "$type.${f.key} needs distinct options" }
+                    require(o.all { it.label.bg.isNotBlank() && it.label.en.isNotBlank() }) { "$type.${f.key} options need both languages" }
+                }
             }
         }
     }
@@ -103,7 +130,7 @@ data class DocumentRules(
                 }
             if (!listed) return@mapNotNull null
             val reasons = listOfNotNull(d.`when`, d.required).flatMap { Conditions.referencedKeys(it) }.distinct()
-            RequiredDocument(d.docType, isRequired, countOf(d, answers), d.title, d.help, reasons)
+            RequiredDocument(d.docType, isRequired, countOf(d, answers), d.title, d.help, reasons, d.repeatable, d.labelField)
         }
 
     private fun countOf(
@@ -117,7 +144,7 @@ data class DocumentRules(
     }
 
     companion object {
-        val FIELD_TYPES = setOf("text", "money", "date", "year", "eik", "egn", "iban", "checkbox")
+        val FIELD_TYPES = setOf("text", "money", "date", "year", "eik", "egn", "iban", "checkbox", "choice")
         private val mapper = ObjectMapper().registerKotlinModule()
 
         private fun <T> Set<T>.symmetricDifference(other: Set<T>): Set<T> = (this - other) + (other - this)

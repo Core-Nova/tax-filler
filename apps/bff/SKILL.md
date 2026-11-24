@@ -59,6 +59,9 @@ POST /api/v1/cases/{id}/documents            → {documentId, uploadUrl}
 GET  /api/v1/cases/{id}/documents/{docId}
 POST /api/v1/cases/{id}/documents/{docId}/complete
 DELETE /api/v1/cases/{id}/documents/{docId}
+                                             → filing-service removes the values first (If-Match), then document-service; 200 {case} or 204 (J08)
+GET  /api/v1/cases/{id}/documents/fields/{docType}       → fields, required flags and choice options of a type (J08)
+GET  /api/v1/cases/{id}/documents/{docId}/values         → stored values of one document, no-store (J08)
 GET  /api/v1/cases/{id}/documents/{docId}/pages/{n}.png   → page image, n is zero-based
 GET  /api/v1/cases/{id}/proposals/{docId}    → extracted fields to check
 POST /api/v1/cases/{id}/proposals/{docId}/confirm

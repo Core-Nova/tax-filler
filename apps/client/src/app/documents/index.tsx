@@ -3,23 +3,27 @@ import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'rea
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { ApiError, TAX_YEAR } from '../../api/client';
 import { nextAfter } from '../../features/finish/api/loaders';
-import { DocumentTile } from '../../components/DocumentTile';
+import { RepeaterTile } from '../../components/RepeaterTile';
 import { LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../../components/ui';
 import { CaptureSheet } from '../../documents/CaptureSheet';
 import { type PickedFile, sessionMemory, uploadDocument } from '../../documents/io';
 import {
   POLL_INTERVAL_MS,
   type Tile,
+  addAnotherTypes,
   buildTiles,
+  fill,
   shouldPoll,
   stateWords,
   tileAction,
+  tileDisplayTitle,
   tileTitle,
   trackFirstSeen,
 } from '../../documents/logic';
 import type { DocumentsResponse } from '../../documents/types';
 import type { MessageKey } from '../../i18n/messages';
 import { useAuth, useColors, useI18n } from '../../providers';
+import { localText } from '../../interview/logic';
 import { space } from '../../theme/tokens';
 
 type Load = { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready' };
@@ -29,6 +33,8 @@ interface Target {
   title: string;
   /** A document that could not be read; replaced once the new file is uploaded. */
   failedId?: string | undefined;
+  /** A document typed by hand that is being edited (its id is in `failedId`). */
+  edit?: boolean;
 }
 
 function codeOf(e: unknown): string {
@@ -52,6 +58,8 @@ export default function DocumentsScreen() {
   const [uploads, setUploads] = useState<Record<string, number>>({});
   const [target, setTarget] = useState<Target | null>(null);
   const [banner, setBanner] = useState<string | undefined>(undefined);
+  // what was done to a repeatable document ("Removed ..."), read out politely
+  const [status, setStatus] = useState<string | undefined>(undefined);
   // bumps when the user comes back from another screen, so the tiles show what happened there
   const [, setTick] = useState(0);
   const caseId = useRef<string | undefined>(undefined);
@@ -130,8 +138,19 @@ export default function DocumentsScreen() {
   function onTyped() {
     // the server now knows the document is typed by hand: the next list shows it
     setTarget(null);
+    setStatus(undefined);
     void refresh(true);
   }
+
+  // Removes one document of a repeatable type; the tile shows the error when it fails.
+  const removeDocument = useCallback(
+    async (documentId: string, title: string) => {
+      await api.deleteDocument(caseId.current ?? '', documentId);
+      setStatus(title);
+      await refresh(true);
+    },
+    [api, refresh],
+  );
 
   async function retry(documentId: string) {
     const id = caseId.current;
@@ -199,6 +218,7 @@ export default function DocumentsScreen() {
     firstSeen: sessionMemory.firstSeen,
     retriedAt: sessionMemory.retriedAt,
   });
+  const addMore = addAnotherTypes(data.required, tiles);
   const groups: { key: string; title: MessageKey; tiles: Tile[] }[] = [
     {
       key: 'required',
@@ -254,6 +274,11 @@ export default function DocumentsScreen() {
             {errorText(banner)}
           </Text>
         ) : null}
+        {status ? (
+          <Text aria-live="polite" color={colors.textSecondary} testID="documents-status">
+            {fill(t('documents.removed'), { title: status })}
+          </Text>
+        ) : null}
         {groups
           .filter((g) => g.tiles.length > 0)
           .map((g) => (
@@ -270,7 +295,7 @@ export default function DocumentsScreen() {
               </Text>
               {g.tiles.map((tile) => {
                 const base = tileTitle(tile, lang, t('documents.other'));
-                const title = tile.slot ? `${base} (${tile.slot.index}/${tile.slot.of})` : base;
+                const title = tileDisplayTitle(base, tile);
                 const stateWord = stateWords(tile, t(`tile.${tile.state}` as MessageKey));
                 // a slow tile is also the "Try again" button
                 const words =
@@ -288,18 +313,38 @@ export default function DocumentsScreen() {
                         : undefined
                     }
                   >
-                    <DocumentTile
-                      testID={`tile-${tile.key}`}
+                    <RepeaterTile
+                      tile={tile}
                       title={title}
-                      state={tile.state}
                       stateLabel={words}
                       actionable={tileAction(tile.state) !== 'none'}
                       highlighted={hit}
                       onPress={() => press(tile, base)}
+                      onEdit={() =>
+                        setTarget({
+                          docType: tile.docType,
+                          title: base,
+                          failedId: tile.doc?.documentId,
+                          edit: true,
+                        })
+                      }
+                      onRemove={() => removeDocument(tile.doc?.documentId ?? '', title)}
                     />
                   </View>
                 );
               })}
+              {addMore
+                .filter((r) => (r.required ? 'required' : 'optional') === g.key)
+                .map((r) => (
+                  <SecondaryButton
+                    key={r.docType}
+                    testID={`add-another-${r.docType}`}
+                    label={fill(t('documents.addAnother'), { title: localText(r.title, lang) })}
+                    onPress={() =>
+                      setTarget({ docType: r.docType, title: localText(r.title, lang) })
+                    }
+                  />
+                ))}
             </View>
           ))}
         <SecondaryButton
@@ -314,6 +359,7 @@ export default function DocumentsScreen() {
         docType={target?.docType}
         docTitle={target?.title ?? ''}
         existingDocumentId={target?.failedId}
+        editing={target?.edit === true}
         onClose={() => setTarget(null)}
         onFile={(file, type) => void onFile(file, type)}
         onTyped={onTyped}

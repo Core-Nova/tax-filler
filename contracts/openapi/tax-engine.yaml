@@ -777,14 +777,30 @@ components:
           type: array
           description: Question keys behind the requirement
           items: { type: string }
+        repeatable:
+          type: boolean
+          description: More documents than `count` may be added (employers, sold properties, donations); the app offers "add another"
+        labelField:
+          type: string
+          description: The text field whose value names one document in a list; filing-service sends it back as `label`
+    DocumentFieldOption:
+      type: object
+      required: [value, label]
+      properties:
+        value: { type: string }
+        label: { $ref: '#/components/schemas/Text' }
     DocumentField:
       type: object
       required: [key, label, type, required]
       properties:
         key: { type: string }
         label: { $ref: '#/components/schemas/Text' }
-        type: { type: string, enum: [text, money, date, year, eik, egn, iban, checkbox] }
+        type: { type: string, enum: [text, money, date, year, eik, egn, iban, checkbox, choice] }
         required: { type: boolean }
+        options:
+          type: array
+          description: "Only for `choice`, the allowed values, each with a label in both languages"
+          items: { $ref: '#/components/schemas/DocumentFieldOption' }
     DocumentFields:
       type: object
       required: [docType, scanned, fields]

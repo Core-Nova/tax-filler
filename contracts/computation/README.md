@@ -279,6 +279,11 @@ reading was taken; change them here first, then in code.
   `relief.home_repair`, `advance.freelance`. A value that is needed and absent is never guessed: the relief is not
   applied, a WARNING `relief_detail_missing` (or `advance_tax_amount_missing`) is raised and `missing` lists a
   DETAIL with that key. Provenance refs gain `detail:<key>`.
+- **Donations from documents (J08).** `DonationsRelief` reads `donation` items (`recipient_class` low, mid or high, and
+  `amount`; one per donation) and sums the amounts per class before the class caps (5%, 15%, 50% of the total base) and
+  the 65% overall cap. Items win over `relief.donations.low|mid|high` in the details, which still work when there is
+  no `donation` item. A bad class or missing amount: `item_field_missing` on that item, not counted. No donation at
+  all: `relief_detail_missing`, and the required `donation` document is listed as missing (no DETAIL entry). Refs: `item:<id>`.
 - **Only answers that still apply count** (`Interview.effective`): a stored answer whose question no longer applies
   after an earlier answer changed is ignored. Money answers must be strings or integers; floats are refused.
 - **Employment**: `gross = taxable_income + contributions_withheld`, `taxable = gross - contributions`, so the row

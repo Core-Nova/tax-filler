@@ -105,6 +105,15 @@ class FakeFiling implements FilingClient {
   manual(token: string, caseId: string, documentId: string, body: unknown) {
     return this.record('manual', token, caseId, documentId, body);
   }
+  documentFields(token: string, caseId: string, docType: string) {
+    return this.record('documentFields', token, caseId, docType);
+  }
+  documentValues(token: string, caseId: string, documentId: string) {
+    return this.record('documentValues', token, caseId, documentId);
+  }
+  removeDocument(token: string, caseId: string, documentId: string, ifMatch: string | undefined) {
+    return this.record('removeDocument', token, caseId, documentId, ifMatch);
+  }
 }
 
 /** Documents are covered in documents.test.ts; here the service just has to exist. */

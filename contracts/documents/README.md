@@ -39,6 +39,13 @@ Rules live in the rule pack (`rulepacks/2026/documents.yaml`), never in code. In
 Types without a scanner template yet (`nra_income_statement`, `parent_declaration`, `other`) are
 stored and shown with "type the values" instead of extracted fields.
 
+### Repeatable documents and names (J08)
+
+A type with `repeatable: true` (employer certificates, notary deeds, broker statements, donations) may get more documents
+than `count`; the app shows "Add another", and Edit and Remove on each document. `labelField` names the text field that
+names one document in a list ("Employer 1: Acme"); filing-service returns its value as `label` in `GET .../documents`.
+A `choice` field has fixed `options`. Full design: `contracts/questions/README.md`, section "Repeaters".
+
 ## 2. Upload and scan — BFF in front of document-service
 
 Client → BFF (cookie + CSRF as everywhere) → document-service with the user's token:
@@ -77,7 +84,7 @@ document: the fields with confidence, page and box. It never turns them into cas
 Field labels for display come from the scanner template's field keys mapped in the rule pack
 (`documents.yaml`, `fields:` per docType with `{bg, en}` labels and the answer type).
 
-`GET /cases/{id}/documents` needs `documents:read` and never contains field values. One entry per
+`GET /cases/{id}/documents` needs `documents:read` and contains no field values except the short `label` of a repeatable type (J08). One entry per
 document that has a proposal or stored values:
 
 | Field | Meaning |

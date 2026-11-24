@@ -9,6 +9,9 @@
 #             absent = any number
 #   scanned   true when document-service has a template, so values are proposed from the scan;
 #             false = the user types the values
+#   repeatable  true = the person may add more than `count` (a fourth employer, one more donation);
+#             the app offers "add another"
+#   labelField  a text field of the type whose value names one document in a list ("Employer 1: Acme")
 documents:
   - docType: sb_45_1
     title: { bg: 'Служебна бележка от работодател', en: 'Employer certificate' }
@@ -20,6 +23,8 @@ documents:
     required: { includes: [S1, employed] }
     count: { from: E1, map: { '1': 1, '2': 2, '3+': 3 }, default: 1 }
     scanned: true
+    repeatable: true
+    labelField: employer_name
 
   - docType: sb_45_4
     title: { bg: 'Документ за доход, различен от трудов', en: 'Certificate for other income' }
@@ -66,6 +71,8 @@ documents:
     when: { includes: [P1, realestate] }
     required: { includes: [P1, realestate] }
     scanned: false
+    repeatable: true
+    labelField: property_name
 
   - docType: broker_statement
     title: { bg: 'Годишен отчет на брокера', en: 'Broker annual statement' }
@@ -77,6 +84,8 @@ documents:
     when: { includes: [P1, securities] }
     required: { includes: [P1, securities] }
     scanned: false
+    repeatable: true
+    labelField: instrument
 
   - docType: parent_declaration
     title: { bg: 'Декларация от другия родител', en: 'Declaration from the other parent' }
@@ -88,6 +97,18 @@ documents:
     required: { eq: [L1, 'no'] }
     count: 1
     scanned: false
+
+  - docType: donation
+    title: { bg: 'Дарение', en: 'Donation' }
+    help:
+      {
+        bg: 'Едно дарение: на кого е, колко и към кой вид получател спада. Добави по един запис за всяко дарение.',
+        en: 'One donation: who got it, how much, and which kind of recipient it was. Add one entry for each donation.',
+      }
+    required: { eq: [L6, 'yes'] }
+    scanned: false
+    repeatable: true
+    labelField: recipient_name
 
   - docType: other
     title: { bg: 'Друг документ', en: 'Other document' }
@@ -272,6 +293,11 @@ fields:
 
   notary_deed:
     - {
+        key: property_name,
+        type: text,
+        label: { bg: 'Кой е имотът (напр. апартамент в Бургас)', en: 'Which property (e.g. flat in Burgas)' },
+      }
+    - {
         key: sale_price,
         type: money,
         required: true,
@@ -324,6 +350,42 @@ fields:
       }
     - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
     - { key: tax_year, type: year, label: { bg: 'Година', en: 'Year' } }
+
+  # One donation. The recipient class decides the cap (чл. 22 ЗДДФЛ: 5%, 15% or 50% of the annual base,
+  # all classes together 65%); tax-engine sums the amounts per class, the app never does.
+  donation:
+    - {
+        key: recipient_name,
+        type: text,
+        label: { bg: 'Получател на дарението', en: 'Who received the donation' },
+      }
+    - {
+        key: recipient_class,
+        type: choice,
+        required: true,
+        label: { bg: 'Вид получател', en: 'Kind of recipient' },
+        options:
+          [
+            {
+              value: low,
+              label: { bg: 'Други организации от закона (до 5%)', en: 'Other organisations in the law (up to 5%)' },
+            },
+            {
+              value: mid,
+              label: { bg: 'Социални и здравни цели, образование (до 15%)', en: 'Social, health and education causes (up to 15%)' },
+            },
+            {
+              value: high,
+              label: { bg: 'Определени фондове и институции (до 50%)', en: 'Named funds and institutions (up to 50%)' },
+            },
+          ],
+      }
+    - {
+        key: amount,
+        type: money,
+        required: true,
+        label: { bg: 'Сума на дарението', en: 'Amount of the donation' },
+      }
 
   other:
     - { key: description, type: text, required: true, label: { bg: 'Описание', en: 'Description' } }

@@ -15,7 +15,7 @@ class InvalidFieldValue(
 
 /**
  * Checks a value by the field type the rule pack declares (text, money, date, year, eik, egn, iban,
- * checkbox) and returns it in the form that is stored: money as a decimal string with two places,
+ * checkbox, choice) and returns it in the form that is stored: money as a decimal string with two places,
  * dates as ISO text, identifiers without spaces.
  */
 object FieldValues {
@@ -25,6 +25,7 @@ object FieldValues {
     fun normalize(
         type: String,
         raw: Any?,
+        options: Collection<String> = emptyList(),
     ): Any =
         when (type) {
             "money" -> {
@@ -66,6 +67,11 @@ object FieldValues {
                     "false" -> false
                     else -> throw InvalidFieldValue("invalid_checkbox")
                 }
+            "choice" -> {
+                val s = text(raw, "invalid_choice").trim()
+                if (s !in options) throw InvalidFieldValue("invalid_choice")
+                s
+            }
             "text" -> {
                 val s = text(raw, "invalid_text").trim()
                 if (s.isEmpty() || s.length > MAX_TEXT) throw InvalidFieldValue("invalid_text")

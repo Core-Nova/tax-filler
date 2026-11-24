@@ -57,6 +57,37 @@ class DocumentRulesTest {
     }
 
     @Test
+    fun `employers, sold properties and donations may be added beyond the count and are named by a text field`() {
+        val d =
+            docs(
+                "S1" to listOf("employed", "realestate"),
+                "E1" to "3+",
+                "P1" to listOf("realestate"),
+                "L6" to "yes",
+            )
+        d.getValue("sb_45_1").repeatable shouldBe true
+        d.getValue("sb_45_1").labelField shouldBe "employer_name"
+        d.getValue("notary_deed").labelField shouldBe "property_name"
+        d.getValue("donation").required shouldBe true
+        d.getValue("donation").repeatable shouldBe true
+        d.getValue("donation").count shouldBe null
+        docs("L6" to "no").containsKey("donation") shouldBe false
+    }
+
+    @Test
+    fun `the donation recipient class is a choice of low, mid and high`() {
+        val field = rules.fieldsOf("donation")!!.fields.single { it.key == "recipient_class" }
+        field.type shouldBe "choice"
+        field.required shouldBe true
+        field.options!!.map { it.value } shouldContainExactly listOf("low", "mid", "high")
+        rules
+            .fieldsOf("donation")!!
+            .fields
+            .single { it.key == "amount" }
+            .options shouldBe null
+    }
+
+    @Test
     fun `with no answers only the optional documents are listed`() {
         val d = rules.required(emptyMap())
         d.map { it.docType } shouldContainExactly listOf("nra_income_statement", "other")

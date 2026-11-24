@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.rules.y2026
 
+import bg.taxfiller.engine.model.CaseItem
 import bg.taxfiller.engine.model.Computation
 import bg.taxfiller.engine.rules.y2026.Cases.codes
 import bg.taxfiller.engine.rules.y2026.Cases.compute
@@ -165,6 +166,56 @@ class ReliefStepsTest {
             .single()
             .claimed
             .toPlainString() shouldBe "9000.00"
+    }
+
+    private fun donation(
+        id: String,
+        recipientClass: String,
+        amount: String,
+    ) = CaseItem(id, "donation", "TYPED", mapOf("recipient_class" to recipientClass, "amount" to amount))
+
+    @Test
+    fun `donation documents are summed per class before the class caps apply`() {
+        // base 10000.00: low cap 500.00, so 300.00 + 400.00 = 700.00 gives 500.00; high 1000.00 + 500.00 stays under 5000.00
+        val base = employee("10000.00", "1000.00", mapOf("L6" to "yes"))
+        val items =
+            base.items +
+                listOf(
+                    donation("d1", "low", "300.00"),
+                    donation("d2", "high", "1000.00"),
+                    donation("d3", "low", "400.00"),
+                    donation("d4", "high", "500.00"),
+                )
+        val c = compute(base.copy(items = items))
+        c.allowed("donations") shouldBe "2000.00"
+        c.reliefs
+            .single()
+            .claimed
+            .toPlainString() shouldBe "2200.00"
+        c.reliefs.single().refs shouldContain "item:d1"
+    }
+
+    @Test
+    fun `removing one donation document changes the result`() {
+        val base = employee("10000.00", "1000.00", mapOf("L6" to "yes"))
+        val both = base.copy(items = base.items + listOf(donation("d1", "low", "300.00"), donation("d2", "high", "1000.00")))
+        compute(both).allowed("donations") shouldBe "1300.00"
+        compute(both.copy(items = both.items.filter { it.id != "d2" })).allowed("donations") shouldBe "300.00"
+    }
+
+    @Test
+    fun `donation documents win over the old per-class totals`() {
+        val base = employee("10000.00", "1000.00", mapOf("L6" to "yes"), mapOf("relief.donations.high" to "4000.00"))
+        val c = compute(base.copy(items = base.items + donation("d1", "mid", "200.00")))
+        c.allowed("donations") shouldBe "200.00"
+    }
+
+    @Test
+    fun `a donation with an unknown class is not counted and is reported`() {
+        val base = employee("10000.00", "1000.00", mapOf("L6" to "yes"))
+        val c = compute(base.copy(items = base.items + donation("d1", "huge", "200.00")))
+        c.reliefs.shouldBeEmpty()
+        c.codes() shouldContain "item_field_missing"
     }
 
     @Test

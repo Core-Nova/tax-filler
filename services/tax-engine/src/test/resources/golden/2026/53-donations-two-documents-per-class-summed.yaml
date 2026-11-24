@@ -1,0 +1,63 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Four donation documents of two recipient classes on a base of 20000.00 (J08): the engine sums them per class.
+#   low  (5%)   200.00 + 1000.00 = 1200.00, cap 1000.00            -> 1000.00
+#   high (50%)  2500.00 + 500.00 = 3000.00, cap 10000.00           -> 3000.00
+#   together    4000.00; total cap 65% x 20000.00 = 13000.00       -> allowed 4000.00 (claimed 4200.00)
+#   taxable base         20000.00 - 4000.00                        = 16000.00
+#   tax due              1600.00; result 1600.00 - 2000.00         = -400.00
+name: Donations, four documents of two classes summed per class
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'yes'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_withheld: '2000.00' },
+      }
+    - {
+        id: don-1,
+        docType: donation,
+        source: TYPED,
+        fields: { recipient_class: low, amount: '200.00' },
+      }
+    - {
+        id: don-2,
+        docType: donation,
+        source: TYPED,
+        fields: { recipient_class: high, amount: '2500.00' },
+      }
+    - {
+        id: don-3,
+        docType: donation,
+        source: TYPED,
+        fields: { recipient_class: low, amount: '1000.00' },
+      }
+    - {
+        id: don-4,
+        docType: donation,
+        source: TYPED,
+        fields: { recipient_class: high, amount: '500.00' },
+      }
+expected:
+  /reliefs/0/claimed: '4200.00'
+  /reliefs/0/allowed: '4000.00'
+  /taxableBase: '16000.00'
+  /tax/due: '1600.00'
+  /tax/result: '-400.00'
+issueCodes: []
