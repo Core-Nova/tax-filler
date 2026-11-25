@@ -42,13 +42,14 @@ async function typeDocument(
   await expect(page.getByRole('button', { name: 'Запази' })).toBeHidden();
 }
 
+// labels are the official wording of the employer certificate (DX05); keep them in step with documents.yaml
 const employerFields = (name: string, income: string) => ({
-  Работодател: name,
-  'ЕИК на работодателя': EIK,
-  ЕГН: EGN,
+  'Работодател (наименование/име)': name,
+  'ЕИК/Служебен № от регистъра на НАП на работодателя': EIK,
+  'ЕГН/ЛН/ЛНЧ': EGN,
   Година: '2026',
-  'Облагаем доход': income,
-  'Удържан данък': '100',
+  'Облагаем доход (колона 5)': income,
+  'Общ размер на удържания данък за доходите от трудови правоотношения (ред 20)': '100',
 });
 
 test('two employers are added, one is removed, two donations of two classes are added', async ({
