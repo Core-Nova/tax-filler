@@ -15,6 +15,14 @@ pnpm --filter @taxfiller/e2e test:cluster                       # against https:
 pnpm --filter @taxfiller/e2e typecheck
 ```
 
+## Password-reset limit
+
+identity-service allows 10 password-reset requests per client address per hour, and every e2e run comes from the
+same address, so more than about four full runs an hour make `password-reset.spec.ts` time out waiting for the
+mail. For a local identity started for e2e runs, raise it with the environment variable
+`TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT=1000` (Spring relaxed binding of
+`taxfiller.identity.password-reset.per-ip-limit`); never in a deployed environment.
+
 ## Flags and screens between questions
 
 The journeys walk one question per screen, so `fixtures.ts` pins the client flag
