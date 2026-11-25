@@ -59,6 +59,9 @@ describe('details view', () => {
     onChange: noop,
     onToggleReveal: noop,
     onSave: noop,
+    residence: null,
+    onResidence: noop,
+    kids: null,
   };
 
   it('has the title, every field with its label, and the account hint', () => {

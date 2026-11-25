@@ -7,7 +7,7 @@ import type {
   Review as ApiReview,
   ReviewLine as ApiReviewLine,
 } from '@taxfiller/api-types';
-import type { CaseInfo } from '../../../interview/types';
+import type { AnswerValue, CaseInfo } from '../../../interview/types';
 
 export interface DetailsFields {
   firstName?: string | null;
@@ -20,9 +20,9 @@ export interface DetailsFields {
   email?: string | null;
   /** Counts and relief amounts by key, as text. Not edited on the details screen; sent back unchanged. */
   details: Record<string, string>;
-  /** `BG` or `EU_EEA`. Not edited on this screen yet; sent back unchanged. */
+  /** `BG` or `EU_EEA`. */
   taxResidence?: string | null;
-  /** The children of forms 2005 and 2006 (filing.yaml `Child`), numbers masked. Not edited here yet; sent back unchanged. */
+  /** The children of forms 2005 and 2006 (filing.yaml `Child`), numbers masked. */
   children?: ChildFields[];
 }
 
@@ -54,6 +54,8 @@ export interface DetailsResponse {
   case: CaseInfo;
   stored: DetailsFields;
   suggested?: DetailsFields | null;
+  /** The questionnaire answers (S3, L2) that say whether children are expected; null when they could not be read. */
+  answers?: Record<string, AnswerValue> | null;
 }
 
 export interface PutDetailsBody {

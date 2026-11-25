@@ -5,6 +5,7 @@ import type {
   FieldError,
   PutDetailsBody,
 } from './types';
+import { type ChildrenContext, childrenContext } from './children';
 import { isBulgarianIban, isValidEgn, isValidIban } from './validators';
 
 export const FIELDS = [
@@ -30,9 +31,11 @@ export interface Loaded {
   maskedEgn: string;
   /** Counts and relief amounts: not on this screen, echoed so that a save does not clear them. */
   extra: Record<string, string>;
-  /** Tax residence and the children of forms 2005 and 2006: not on this screen yet, echoed (masked numbers keep the stored ones). */
+  /** Tax residence and the children of forms 2005 and 2006 as stored (masked numbers); the screen edits them. */
   taxResidence: string | null;
   children: ChildFields[];
+  /** What the questionnaire says about children (S3, L2). */
+  childrenContext: ChildrenContext;
   version: number;
 }
 
@@ -60,6 +63,7 @@ export function loadForm(resp: DetailsResponse): Loaded {
     extra: resp.stored.details ?? {},
     taxResidence: resp.stored.taxResidence ?? null,
     children: resp.stored.children ?? [],
+    childrenContext: childrenContext(resp.answers),
     version: resp.case.version,
   };
 }
@@ -69,10 +73,14 @@ function valueOf(form: Form, name: FieldName): string | null {
   return v === '' ? null : v;
 }
 
-/** The save body: blank becomes null (clears), the details are echoed, the masked number is kept. */
+/**
+ * The save body: blank becomes null (clears), the details are echoed, the masked number is kept.
+ * Tax residence and children are echoed as stored unless the screen passes its own (`edited`).
+ */
 export function toPutBody(
   form: Form,
   loaded: Pick<Loaded, 'extra'> & Partial<Pick<Loaded, 'taxResidence' | 'children'>>,
+  edited: Partial<Pick<PutDetailsBody, 'taxResidence' | 'children' | 'details'>> = {},
 ): PutDetailsBody {
   return {
     firstName: valueOf(form, 'firstName'),
@@ -83,9 +91,10 @@ export function toPutBody(
     address: valueOf(form, 'address'),
     phone: valueOf(form, 'phone'),
     email: valueOf(form, 'email'),
-    details: loaded.extra,
-    taxResidence: loaded.taxResidence ?? null,
-    children: loaded.children ?? [],
+    details: edited.details ?? loaded.extra,
+    taxResidence:
+      edited.taxResidence === undefined ? (loaded.taxResidence ?? null) : edited.taxResidence,
+    children: edited.children ?? loaded.children ?? [],
   };
 }
 

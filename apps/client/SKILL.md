@@ -218,8 +218,21 @@ Built (the finish phase), routes are flat under `src/app/`: `details` (M12, `?fo
 `/interview/<key>`, `/documents?focus=<docType>` (that tile is outlined and scrolled to) or
 `/details?focus=<field>`; home and documents go on to `finish` while something is missing, else `review`.
 Details: masked personal number echoed back to keep it, an eye button (`?reveal=egn`, hidden on 403), the
-`details` map (children, reliefs) echoed unchanged, shape checks for the number and the Bulgarian IBAN,
-server errors per field, `If-Match` with the case version (409 reloads and says so). Review: the prepare button
+`details` map (reliefs) echoed (`children.count` and `children.disabled_count` are sent equal to the children),
+shape checks for the number and the Bulgarian IBAN, server errors per field, `If-Match` with the case version
+(409 reloads and says so).
+Tax residence (`BG` or `EU_EEA`) and the children of forms 2005 and 2006 are edited here (DX12a):
+`ChildrenSection` is a repeater of cards (title named after the child, Edit and Remove with an in-place question),
+`useChildForms` holds the list, `model/children.ts` the rules. The section shows when the interview answers
+(`fetchDetails` reads `GET .../interview`; a failed read leaves them out) say S3 yes, or when children are stored.
+Per child: names, ЕГН or ЛНЧ (birth date required unless the number is a valid ЕГН), residence, the six roles
+(`parent`, `foster_parent`, `guardian`, `relative_family`, `parent_after_divorce`, `parent_unmarried`), the т. 6.8
+statement (sent as `true`, required), the disability flag with the decision number and dates, the other parent.
+Errors are keyed by the server's path (`children[1].birthDate`); the section's own error is `children`
+(`children_required` when S3 is yes and none are added, `disabled_child_required` and `disabled_not_expected`
+against L2). A masked number is kept by sending it back unchanged; the server matches it by place in the list, so
+when a removal moved a child with a masked number up, the save first reads the whole numbers (`?reveal=egn`, owner
+only; refused: nothing is sent and the screen says so). Values are never logged. Review: the prepare button
 needs `canPrepare` and every `ackRequired` warning ticked; amounts are only regrouped, never parsed. The PDF
 buttons work on the web; on a phone a note shows until native sign-in sends tokens (TODO in `Screens.tsx`).
 

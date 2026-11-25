@@ -1,9 +1,13 @@
 import type { ComponentProps } from 'react';
 import { ScrollView, View } from 'react-native';
+import { AnswerTile } from '../../../components/AnswerTile';
 import { Field, LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
+import type { ChildFormsState } from '../hooks/useChildForms';
+import { RESIDENCES } from '../model/children';
 import type { FieldErrors, FieldName, Form } from '../model/details';
+import { ChildrenSection } from './ChildrenSection';
 
 export interface DetailsViewProps {
   form: Form;
@@ -20,6 +24,12 @@ export interface DetailsViewProps {
   onChange: (field: FieldName, value: string) => void;
   onToggleReveal: () => void;
   onSave: () => void;
+  /** The person's tax residence (BG or EU_EEA), its error code, and the change handler. */
+  residence: string | null;
+  residenceError?: string | undefined;
+  onResidence: (value: string) => void;
+  /** The children being edited; null hides the section (no children expected and none stored). */
+  kids: ChildFormsState | null;
 }
 
 /** One field of the details form with its label, error and the focus rule. */
@@ -50,6 +60,41 @@ function DetailsField({
       {...(code ? { error: errorText(code) } : {})}
       {...extra}
     />
+  );
+}
+
+/** Where the person is tax resident: two tiles (a radio group), the error under them. */
+function ResidenceChoice({ props }: { props: DetailsViewProps }) {
+  const { t, errorText } = useI18n();
+  const colors = useColors();
+  return (
+    <View
+      style={{ gap: space.sm }}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={t('details.residence')}
+    >
+      <Text variant="label" color={colors.textSecondary}>
+        {t('details.residence')}
+      </Text>
+      {RESIDENCES.map((r) => (
+        <AnswerTile
+          key={r}
+          testID={`details-residence-${r}`}
+          label={t(`residence.${r}`)}
+          selected={props.residence === r}
+          onPress={() => props.onResidence(r)}
+        />
+      ))}
+      {props.residenceError ? (
+        <Text variant="caption" color={colors.error} accessibilityRole="alert">
+          {errorText(props.residenceError)}
+        </Text>
+      ) : (
+        <Text variant="caption" color={colors.textSecondary}>
+          {t('details.residence.hint')}
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -130,6 +175,8 @@ export function DetailsView(props: DetailsViewProps) {
           props={props}
           extra={{ autoCapitalize: 'characters' }}
         />
+        <ResidenceChoice props={props} />
+        {props.kids ? <ChildrenSection state={props.kids} /> : null}
       </ScrollView>
     </Screen>
   );

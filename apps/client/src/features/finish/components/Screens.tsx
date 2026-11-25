@@ -54,6 +54,10 @@ function DetailsForm({
       onChange={form.onChange}
       onToggleReveal={() => void form.reveal.toggle()}
       onSave={() => void form.onSave()}
+      residence={form.residence}
+      residenceError={form.residenceError}
+      onResidence={form.onResidence}
+      kids={form.kids}
     />
   );
 }

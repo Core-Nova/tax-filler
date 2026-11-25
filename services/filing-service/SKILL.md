@@ -203,7 +203,7 @@ idempotency store (the erasure itself is idempotent).
   given, `children.count` and `children.disabled_count` are set from them (a different count sent with them:
   `children_count_mismatch`); without children the counts work as before. Children numbers are masked like the person's
   own and kept when echoed masked (matched by position). A PUT without `children` clears them (whole-set rule); the client
-  echoes them back until it has its own screen for them.
+  edits them on Your details (DX12a) and always sends the whole list.
 - `GET /cases/{id}/details/children` (`case:read`, `no-store`): the declarant and the children for submission-service to
   print forms 2005 and 2006, at `caseVersion`; numbers whole for the owner in person only (`whole`), masked for a delegate
   (recorded as a delegate read of `details`); `personalIdKind` `EGN` or `LNCH` from the whole number. The data export

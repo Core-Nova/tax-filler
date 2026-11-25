@@ -1,6 +1,15 @@
 import { useCallback, useState } from 'react';
-import { ApiError } from '../../../api/client';
+import { type Api, ApiError } from '../../../api/client';
 import { useAuth, useI18n } from '../../../providers';
+import {
+  type ChildForm,
+  childBody,
+  needsWholeNumbers,
+  serverChildErrors,
+  showChildren,
+  withCounts,
+  withWholeNumbers,
+} from '../model/children';
 import {
   type FieldErrors,
   type FieldName,
@@ -11,7 +20,8 @@ import {
   toPutBody,
   validateForm,
 } from '../model/details';
-import type { DetailsResponse } from '../model/types';
+import type { ChildFields, DetailsResponse } from '../model/types';
+import { useChildForms } from './useChildForms';
 import { codeOf } from './useCaseData';
 
 /** The "eye" for the personal number: hidden, ready to show, or showing (hide again). */
@@ -46,6 +56,25 @@ function useReveal(
   return { state, toggle };
 }
 
+/**
+ * The children as the save body wants them. A child that moved up the list with a masked number
+ * needs whole numbers, which only the owner can read: null when that read is refused.
+ */
+async function childBodies(
+  api: Api,
+  caseId: string,
+  forms: readonly ChildForm[],
+): Promise<ChildFields[] | null> {
+  const bodies = forms.map(childBody);
+  if (!needsWholeNumbers(forms)) return bodies;
+  try {
+    const whole = (await api.details(caseId, true)).stored.children ?? [];
+    return withWholeNumbers(bodies, forms, whole);
+  } catch {
+    return null;
+  }
+}
+
 /** State and actions of the details form; `onSaved` runs after a successful save. */
 export function useDetailsForm(
   resp: DetailsResponse,
@@ -60,6 +89,10 @@ export function useDetailsForm(
   const [errors, setErrors] = useState<FieldErrors>({});
   const [banner, setBanner] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
+  const [residence, setResidence] = useState<string | null>(loaded.taxResidence);
+  const [residenceError, setResidenceError] = useState<string | undefined>(undefined);
+  const kids = useChildForms(loaded.children, loaded.childrenContext);
+  const kidsShown = showChildren(loaded.childrenContext, loaded.children);
 
   const setEgn = useCallback((egn: string) => setForm((f) => ({ ...f, egn })), []);
   const fail = useCallback((code: string) => setBanner(errorText(code)), [errorText]);
@@ -70,18 +103,32 @@ export function useDetailsForm(
     setErrors((e) => ({ ...e, [field]: undefined }));
   }, []);
 
+  const onResidence = useCallback((value: string) => {
+    setResidence(value);
+    setResidenceError(undefined);
+  }, []);
+
   const onSave = useCallback(async () => {
     const found = validateForm(form, loaded.maskedEgn);
     setErrors(found);
+    setResidenceError(undefined);
     setBanner(undefined);
-    if (Object.keys(found).length > 0) return setBanner(t('details.checkFields'));
+    const kidsOk = kidsShown ? kids.validate() : true;
+    if (Object.keys(found).length > 0 || !kidsOk) return setBanner(t('details.checkFields'));
     setSaving(true);
     try {
-      await api.putDetails(caseId, toPutBody(form, loaded), loaded.version);
+      const children = await childBodies(api, caseId, kidsShown ? kids.forms : []);
+      if (children === null) return setBanner(t('children.revealFailed'));
+      const details = withCounts(loaded.extra, kidsShown ? kids.forms : []);
+      const edited = { taxResidence: residence, children, details };
+      await api.putDetails(caseId, toPutBody(form, loaded, edited), loaded.version);
       onSaved();
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) return onConflict();
-      setErrors(serverErrors(e instanceof ApiError ? e.errors : undefined));
+      const list = e instanceof ApiError ? e.errors : undefined;
+      setErrors(serverErrors(list));
+      kids.showServerErrors(serverChildErrors(list));
+      setResidenceError(list?.find((x) => x.field === 'taxResidence')?.code);
       setBanner(
         e instanceof ApiError && e.code === 'validation_failed'
           ? t('details.checkFields')
@@ -90,7 +137,20 @@ export function useDetailsForm(
     } finally {
       setSaving(false);
     }
-  }, [api, caseId, errorText, form, loaded, onConflict, onSaved, t]);
+  }, [api, caseId, errorText, form, kids, kidsShown, loaded, onConflict, onSaved, residence, t]);
 
-  return { form, errors, banner, saving, loaded, reveal, onChange, onSave };
+  return {
+    form,
+    errors,
+    banner,
+    saving,
+    loaded,
+    reveal,
+    onChange,
+    onSave,
+    residence,
+    residenceError,
+    onResidence,
+    kids: kidsShown ? kids : null,
+  };
 }
