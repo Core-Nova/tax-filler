@@ -101,12 +101,15 @@ class InterviewTest {
         val base = mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs
         val none = walk(base + mapOf("L9" to "no"))
         none.none { it.startsWith("L9") && it != "L9" } shouldBe true
-        val own = walk(base + mapOf("L9" to "yes", "L9A" to "no", "L9D" to "yes"))
-        own.filter { it.startsWith("L9") } shouldContainExactly listOf("L9", "L9A", "L9D")
-        val shared = walk(base + mapOf("L9" to "yes", "L9A" to "yes", "L9B" to "yes", "L9C" to "300.00", "L9D" to "yes"))
-        shared.filter { it.startsWith("L9") } shouldContainExactly listOf("L9", "L9A", "L9B", "L9C", "L9D")
-        val alone = walk(base + mapOf("L9" to "yes", "L9A" to "yes", "L9B" to "no", "L9D" to "yes"))
-        alone.filter { it.startsWith("L9") } shouldContainExactly listOf("L9", "L9A", "L9B", "L9D")
+        val conditions = mapOf("L9E" to "bg", "L9F" to "yes", "L9G" to "yes")
+        val own = walk(base + mapOf("L9" to "yes", "L9A" to "no") + conditions)
+        own.filter { it.startsWith("L9") } shouldContainExactly listOf("L9", "L9A", "L9E", "L9F", "L9G")
+        val shared = walk(base + mapOf("L9" to "yes", "L9A" to "yes", "L9B" to "yes", "L9C" to "300.00") + conditions)
+        shared.filter { it.startsWith("L9") } shouldContainExactly listOf("L9", "L9A", "L9B", "L9C", "L9E", "L9F", "L9G")
+        val alone = walk(base + mapOf("L9" to "yes", "L9A" to "yes", "L9B" to "no") + conditions)
+        alone.filter { it.startsWith("L9") } shouldContainExactly listOf("L9", "L9A", "L9B", "L9E", "L9F", "L9G")
+        // the earlier L9D (contractor not a trader) is no longer asked
+        own.contains("L9D") shouldBe false
     }
 
     @Test
@@ -228,7 +231,9 @@ class InterviewTest {
                 "L9A" to "yes",
                 "L9B" to "yes",
                 "L9C" to "300.00",
-                "L9D" to "yes",
+                "L9E" to "eu_eea",
+                "L9F" to "yes",
+                "L9G" to "yes",
                 "L10" to "no",
             )
         for (mask in 1 until (1 shl types.size)) {
@@ -506,7 +511,7 @@ class InterviewTest {
             .options
             .first { it.value == "none" }
             .exclusive shouldBe true
-        pack.version shouldBe "2026.0.7"
+        pack.version shouldBe "2026.0.8"
     }
 
     @Test

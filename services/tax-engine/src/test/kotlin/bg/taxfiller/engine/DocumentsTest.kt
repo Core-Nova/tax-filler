@@ -74,9 +74,55 @@ class DocumentRulesTest {
     }
 
     @Test
-    fun `the other parent declaration is needed only when the child relief question is answered no`() {
-        docs("L1" to "no").getValue("parent_declaration").required shouldBe true
-        docs("L1" to "yes").containsKey("parent_declaration") shouldBe false
+    fun `the other parent declaration is retired, the children relief needs no upload`() {
+        docs("S3" to "yes", "L1" to "no", "L2" to "yes").containsKey("parent_declaration") shouldBe false
+        rules.fieldsOf("parent_declaration")!!.fields.map { it.key } shouldContain "parent_name"
+        rules.documents.single { it.docType == "parent_declaration" }.retired shouldBe true
+    }
+
+    @Test
+    fun `home repair needs its labour documents, repeatable and named by the issuer`() {
+        val d = docs("L9" to "yes").getValue("home_repair_invoice")
+        d.required shouldBe true
+        d.repeatable shouldBe true
+        d.labelField shouldBe "issuer_name"
+        docs("L9" to "no").containsKey("home_repair_invoice") shouldBe false
+        val fields = rules.fieldsOf("home_repair_invoice")!!.fields.associateBy { it.key }
+        fields.keys shouldBe
+            setOf("issuer_name", "issuer_eik", "issuer_egn", "document_number", "document_date", "labour_amount", "total_amount")
+        fields.getValue("issuer_eik").type shouldBe "eik"
+        fields.getValue("issuer_egn").type shouldBe "egn"
+        fields.filterValues { it.required }.keys shouldBe setOf("issuer_name", "document_number", "document_date", "labour_amount")
+    }
+
+    @Test
+    fun `the bank certificate is needed for the young family relief only when both mortgage answers are yes`() {
+        docs("L7" to "yes", "L7A" to "yes").getValue("mortgage_bank_certificate").required shouldBe true
+        docs("L7" to "yes", "L7A" to "unsure").containsKey("mortgage_bank_certificate") shouldBe false
+        docs("L7" to "no").containsKey("mortgage_bank_certificate") shouldBe false
+        rules
+            .fieldsOf("mortgage_bank_certificate")!!
+            .fields
+            .single { it.key == "interest_on_limit" }
+            .required shouldBe true
+    }
+
+    @Test
+    fun `proof of tax paid abroad is required when tax was paid there`() {
+        docs("A3" to "yes").getValue("foreign_tax_proof").required shouldBe true
+        docs("A3" to "no").containsKey("foreign_tax_proof") shouldBe false
+        rules
+            .fieldsOf("foreign_tax_proof")!!
+            .fields
+            .filter { it.required }
+            .map { it.key } shouldContainExactly
+            listOf("country", "income_amount", "tax_paid")
+    }
+
+    @Test
+    fun `a donation also keeps the recipient EIK and the date`() {
+        val keys = rules.fieldsOf("donation")!!.fields.map { it.key }
+        keys shouldContainExactly listOf("recipient_name", "recipient_class", "amount", "recipient_eik", "donation_date")
     }
 
     @Test

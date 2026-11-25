@@ -16,6 +16,40 @@ data class PutDetailsRequest(
     val email: String? = null,
     /** Computation inputs by key (`children.count`, `relief.*`, `advance.freelance`); counts as integers, amounts as decimals. */
     val details: Map<String, Any?>? = null,
+    /** `BG` or `EU_EEA`. */
+    val taxResidence: String? = null,
+    /** The children of forms 2005 and 2006; when given, `children.count` and `children.disabled_count` follow from them. */
+    val children: List<ChildDto>? = null,
+)
+
+/** The other parent of a child (form 2005/2006 т. 7). */
+data class OtherParentDto(
+    val firstName: String? = null,
+    val middleName: String? = null,
+    val lastName: String? = null,
+    val personalId: String? = null,
+)
+
+/** The disability decision of a child (form 2006). */
+data class DisabilityDecisionDto(
+    val number: String? = null,
+    val date: String? = null,
+    val validUntil: String? = null,
+)
+
+/** One child as typed and as shown; `personalId` and the other parent's are masked like the person's own number. */
+data class ChildDto(
+    val firstName: String? = null,
+    val middleName: String? = null,
+    val lastName: String? = null,
+    val personalId: String? = null,
+    val birthDate: String? = null,
+    val residence: String? = null,
+    val role: String? = null,
+    val notInStateCare: Boolean? = null,
+    val disabled: Boolean? = null,
+    val disabilityDecision: DisabilityDecisionDto? = null,
+    val otherParent: OtherParentDto? = null,
 )
 
 /** The fields of "Your details" as shown to the person. */
@@ -29,6 +63,39 @@ data class DetailsFields(
     val phone: String?,
     val email: String?,
     val details: Map<String, String>,
+    val taxResidence: String? = null,
+    val children: List<ChildDto> = emptyList(),
+)
+
+/** A person on forms 2005 and 2006: names, personal number (masked for a delegate) and its kind (`EGN` or `LNCH`, form code 1 or 3). */
+data class DeclaredPersonDto(
+    val firstName: String?,
+    val middleName: String?,
+    val lastName: String?,
+    val personalId: String?,
+    val personalIdKind: String?,
+)
+
+/** One child of the declarations, with the other parent as a declared person. */
+data class DeclaredChildDto(
+    val person: DeclaredPersonDto,
+    val birthDate: String?,
+    val residence: String?,
+    val role: String?,
+    val notInStateCare: Boolean?,
+    val disabled: Boolean,
+    val disabilityDecision: DisabilityDecisionDto?,
+    val otherParent: DeclaredPersonDto?,
+)
+
+/** `GET /cases/{id}/details/children`: what forms 2005 and 2006 need, at the case version named. */
+data class ChildrenDeclarationResponse(
+    val caseVersion: Int,
+    /** True when the personal numbers are whole (the owner in person); false: masked to their last four characters. */
+    val whole: Boolean,
+    val declarant: DeclaredPersonDto,
+    val taxResidence: String?,
+    val children: List<DeclaredChildDto>,
 )
 
 data class DetailsResponse(

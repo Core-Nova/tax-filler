@@ -1,5 +1,6 @@
 package bg.taxfiller.submission.render
 
+import bg.taxfiller.submission.model.ChildrenDeclaration
 import bg.taxfiller.submission.model.FilingChannelRules
 import bg.taxfiller.submission.model.Preparation
 import org.apache.pdfbox.cos.COSArray
@@ -23,11 +24,14 @@ class PdfBoxFormRenderer(
     private val regularFont: ByteArray,
     private val boldFont: ByteArray,
 ) : FormPdfRenderer {
-    override fun render(preparation: Preparation): ByteArray =
+    override fun render(
+        preparation: Preparation,
+        declarations: ChildrenDeclaration?,
+    ): ByteArray =
         try {
             PDDocument().use { document ->
                 val fonts = PdfFonts.load(document, regularFont, boldFont)
-                writeContent(document, fonts, preparation)
+                writeContent(document, fonts, preparation, declarations)
                 writeFooters(document, fonts)
                 setMetadata(document, preparation)
                 setDocumentId(document, preparation)
@@ -43,6 +47,7 @@ class PdfBoxFormRenderer(
         document: PDDocument,
         fonts: PdfFonts,
         preparation: Preparation,
+        declarations: ChildrenDeclaration?,
     ) {
         val writer = PdfPageWriter(document, fonts)
         writeHeader(writer, preparation)
@@ -53,7 +58,7 @@ class PdfBoxFormRenderer(
             writer.section(section.titleBg, section.titleEn)
             for (row in section.rows) writer.row(row.labelBg, row.labelEn, row.value)
         }
-        AttachmentPages.write(writer, preparation.snapshot["computation"], preparation.currency)
+        AttachmentPages.write(writer, preparation, declarations)
         writer.close()
     }
 

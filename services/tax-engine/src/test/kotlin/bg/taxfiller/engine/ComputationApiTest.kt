@@ -20,7 +20,7 @@ class ComputationApiTest {
 
     private val employeeWithChild =
         """
-        {"packVersion":"2026.0.7",
+        {"packVersion":"2026.0.8",
          "answers":{"S1":["employed"],"S2":"yes","E1":"1","S3":"yes","S4":"no","L1":"no","L2":"no",
                     "L3":"no","L4":"no","L5":"no","L6":"no","L7":"no","L8":"no","L9":"no","L10":"no"},
          "items":[{"id":"item-1","docType":"sb_45_1","source":"TYPED",
@@ -51,7 +51,7 @@ class ComputationApiTest {
             status { isOk() }
             jsonPath("$.taxYear") { value(2026) }
             jsonPath("$.currency") { value("EUR") }
-            jsonPath("$.packVersion") { value("2026.0.7") }
+            jsonPath("$.packVersion") { value("2026.0.8") }
             jsonPath("$.incomes[0].gross") { value("18000.00") }
             jsonPath("$.incomes[0].refs[0]") { value("item:item-1") }
             jsonPath("$.totalBase") { value("18000.00") }
@@ -104,7 +104,8 @@ class ComputationApiTest {
             jsonPath("$.missing[0].kind") { value("QUESTION") }
             jsonPath("$.missing[0].key") { value("L2") }
             jsonPath("$.missing[?(@.kind=='DOCUMENT' && @.key=='sb_45_1')]") { isNotEmpty() }
-            jsonPath("$.missing[?(@.kind=='DOCUMENT' && @.key=='parent_declaration')]") { isNotEmpty() }
+            // forms 2005 and 2006 are generated for the person to sign: nothing is uploaded for the children relief
+            jsonPath("$.missing[?(@.kind=='DOCUMENT' && @.key=='parent_declaration')]") { isEmpty() }
             jsonPath("$.missing[?(@.kind=='DETAIL' && @.key=='children.count')]") { isNotEmpty() }
             jsonPath("$.missing[0].reason.bg") { exists() }
             jsonPath("$.missing[0].reason.en") { exists() }

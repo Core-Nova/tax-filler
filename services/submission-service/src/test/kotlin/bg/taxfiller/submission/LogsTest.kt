@@ -67,7 +67,11 @@ class LogsTest {
     fun `no snapshot content, PDF bytes or token reach the logs`() {
         val owner = UUID.randomUUID().toString()
         val token = tokens.user(owner)
-        val caseId = filing.add(owner)
+        val caseId =
+            filing.add(owner) {
+                computation = SampleData.computation(extra = mapOf("attachments" to "[${SampleData.attachment("2005", "15")}]"))
+                declaration = SampleData.declaration()
+            }
         val other = filing.add(owner) { missing = 1 }
 
         val id =
@@ -94,6 +98,9 @@ class LogsTest {
             }
         appender.list.map { it.formattedMessage }.shouldNotBeEmpty()
         text.contains(id) shouldBe true
+        filing.declarationCalls.isNotEmpty() shouldBe true
+        val children = listOf(SampleData.firstChild.personalId!!, SampleData.otherParent.personalId!!, "Детенце", "Образцово")
+        children.filter { text.contains(it) } shouldBe emptyList()
         val forbidden = listOf(SampleData.SECRET_VALUE, SampleData.SECRET_LABEL, "12345.50", "12 345,50", "Дължим данък", "%PDF", token)
         forbidden.filter { text.contains(it) } shouldBe emptyList()
     }

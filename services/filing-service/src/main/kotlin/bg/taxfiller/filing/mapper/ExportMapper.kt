@@ -35,7 +35,19 @@ class ExportMapper {
         )
 
     private fun details(d: TaxpayerDetails) =
-        ExportDetailsDto(d.firstName, d.middleName, d.lastName, d.egn, d.iban, d.address, d.phone, d.email, d.details)
+        ExportDetailsDto(
+            d.firstName,
+            d.middleName,
+            d.lastName,
+            d.egn,
+            d.iban,
+            d.address,
+            d.phone,
+            d.email,
+            d.details,
+            d.taxResidence,
+            d.children.map { ChildDtos.toDto(it, masked = false) },
+        )
 
     private fun document(d: DocumentExport) = ExportDocumentDto(d.documentId, d.docType, d.source, d.at, d.fields)
 

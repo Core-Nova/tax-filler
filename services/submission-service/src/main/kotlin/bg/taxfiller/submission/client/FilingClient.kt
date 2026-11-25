@@ -1,5 +1,6 @@
 package bg.taxfiller.submission.client
 
+import bg.taxfiller.submission.model.ChildrenDeclaration
 import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
 import java.util.UUID
@@ -26,6 +27,12 @@ interface FilingClient {
         caseId: UUID,
         bearerToken: String,
     ): FilingComputation
+
+    /** `GET /cases/{id}/details/children`: the declarant and the children for forms 2005 and 2006. */
+    fun childrenDeclaration(
+        caseId: UUID,
+        bearerToken: String,
+    ): ChildrenDeclaration
 }
 
 /** filing-service does not know the case, or the caller may not see it. */

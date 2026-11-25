@@ -8,6 +8,7 @@ import bg.taxfiller.engine.model.IncomeCategory
 import bg.taxfiller.engine.model.InsurableLimit
 import bg.taxfiller.engine.model.PartI
 import bg.taxfiller.engine.model.Relief
+import bg.taxfiller.engine.model.ReliefDocument
 import bg.taxfiller.engine.model.TaxResult
 import bg.taxfiller.engine.model.Transfer
 import bg.taxfiller.engine.model.TransferKind
@@ -132,6 +133,8 @@ object ComputationTree {
             // what this return claims: the part the employer did not already apply
             "inReturn" to (r.allowed - r.alreadyApplied).max(BigDecimal.ZERO),
             "refs" to r.refs,
+            // the documents behind the claim (Appendix 10 Part V and Part VIII т. 6), one element each with its own refs
+            "documents" to r.documents.map { mapOf("id" to it.id, "refs" to it.refs, "amount" to it.amount) },
         )
 
     private fun tax(t: TaxResult): Map<String, Any?> =
@@ -218,7 +221,18 @@ object ComputationTree {
                 incomes = incomes,
                 transfers = listOf(Transfer("proto", TransferKind.REAL_ESTATE, listOf("item:proto"), zero, zero, zero, zero, null)),
                 totalBase = zero,
-                reliefs = listOf(Relief("prototype", "-", zero, zero, zero, listOf("answer:prototype"))),
+                reliefs =
+                    listOf(
+                        Relief(
+                            "prototype",
+                            "-",
+                            zero,
+                            zero,
+                            zero,
+                            listOf("answer:prototype"),
+                            listOf(ReliefDocument("proto", listOf("item:proto"), "0", "2026-01-01", "0", zero)),
+                        ),
+                    ),
                 totalReliefs = zero,
                 taxableBase = zero,
                 tax = TaxResult("0", zero, zero, zero, zero, zero, zero, Discount(false, zero, zero)),

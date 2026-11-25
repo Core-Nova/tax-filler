@@ -2,12 +2,14 @@ package bg.taxfiller.filing.mapper
 
 import bg.taxfiller.filing.CaseResponse
 import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.dto.ChildrenDeclarationResponse
 import bg.taxfiller.filing.dto.ComputationResponse
 import bg.taxfiller.filing.dto.DetailsFields
 import bg.taxfiller.filing.dto.DetailsResponse
 import bg.taxfiller.filing.dto.MissingEntryDto
 import bg.taxfiller.filing.dto.MissingResponse
 import bg.taxfiller.filing.dto.PutDetailsRequest
+import bg.taxfiller.filing.model.DeclarationsView
 import bg.taxfiller.filing.model.DetailsInput
 import bg.taxfiller.filing.model.DetailsView
 import bg.taxfiller.filing.model.Masking
@@ -30,6 +32,8 @@ class DetailsDtoMapper {
             request.phone,
             request.email,
             request.details.orEmpty(),
+            request.taxResidence,
+            request.children?.map(ChildDtos::toModel),
         )
 
     fun toResponse(view: DetailsView) =
@@ -63,7 +67,21 @@ class DetailsDtoMapper {
         phone = details.phone,
         email = details.email,
         details = details.details,
+        taxResidence = details.taxResidence,
+        children = details.children.map { ChildDtos.toDto(it, masked) },
     )
+
+    /** What submission-service prints on forms 2005 and 2006; numbers masked unless the view is [DeclarationsView.whole]. */
+    fun toResponse(view: DeclarationsView): ChildrenDeclarationResponse {
+        val d = view.details
+        return ChildrenDeclarationResponse(
+            caseVersion = view.case.version,
+            whole = view.whole,
+            declarant = ChildDtos.declared(d.firstName, d.middleName, d.lastName, d.egn, !view.whole),
+            taxResidence = d.taxResidence,
+            children = d.children.map { ChildDtos.declared(it, !view.whole) },
+        )
+    }
 
     private fun caseResponse(case: TaxCase) =
         CaseResponse(case.id, case.taxYear, case.currency.name, case.status, case.version, case.outcome)

@@ -5,6 +5,10 @@ import bg.taxfiller.security.TokenVerifier
 import bg.taxfiller.submission.client.FilingCaseNotFoundException
 import bg.taxfiller.submission.client.FilingClient
 import bg.taxfiller.submission.client.FilingUnavailableException
+import bg.taxfiller.submission.model.ChildrenDeclaration
+import bg.taxfiller.submission.model.DeclaredChild
+import bg.taxfiller.submission.model.DeclaredDecision
+import bg.taxfiller.submission.model.DeclaredPerson
 import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
 import bg.taxfiller.submission.model.Preparation
@@ -81,6 +85,42 @@ object SampleData {
         )
     }
 
+    /** Synthetic people of the declarations of forms 2005 and 2006: obviously fake names, numbers no person can have. */
+    val declarant = DeclaredPerson("Тест", "Примеров", "Образцов", "0000000011", "EGN")
+    val firstChild = DeclaredPerson("Дете", "Тестово", "Образцово", "0000000022", "EGN")
+    val secondChild = DeclaredPerson("Детенце", "Тестово", "Образцово", "0000000033", "EGN")
+    val otherParent = DeclaredPerson("Друга", "Примерна", "Образцова", "0000000044", "EGN")
+
+    private fun shown(
+        masked: Boolean,
+        p: DeclaredPerson,
+    ) = if (masked) p.copy(personalId = "******" + p.personalId!!.takeLast(4)) else p
+
+    fun declaration(
+        caseVersion: Int = 3,
+        masked: Boolean = false,
+    ): ChildrenDeclaration =
+        ChildrenDeclaration(
+            caseVersion = caseVersion,
+            whole = !masked,
+            declarant = shown(masked, declarant),
+            taxResidence = "BG",
+            children =
+                listOf(
+                    DeclaredChild(shown(masked, firstChild), "2018-03-04", "BG", "parent", true, false, null, shown(masked, otherParent)),
+                    DeclaredChild(
+                        shown(masked, secondChild),
+                        "2020-07-08",
+                        "EU_EEA",
+                        "parent",
+                        true,
+                        true,
+                        DeclaredDecision("ТЕЛК-0042", "2024-02-01", null),
+                        shown(masked, otherParent),
+                    ),
+                ),
+        )
+
     fun attachment(
         id: String,
         row: String,
@@ -122,11 +162,14 @@ class FakeFilingClient : FilingClient {
         var currency: String = "EUR",
         var missing: Int = 0,
         var computation: JsonNode = SampleData.computation(),
+        /** What `GET /cases/{id}/details/children` answers; null: no children data (an empty declaration). */
+        var declaration: ChildrenDeclaration? = null,
     )
 
     private val json = ObjectMapper()
     val cases = ConcurrentHashMap<UUID, CaseState>()
     val tokensSeen = CopyOnWriteArrayList<String>()
+    val declarationCalls = CopyOnWriteArrayList<UUID>()
 
     @Volatile var down = false
 
@@ -142,6 +185,7 @@ class FakeFilingClient : FilingClient {
     fun reset() {
         cases.clear()
         tokensSeen.clear()
+        declarationCalls.clear()
         down = false
     }
 
@@ -164,6 +208,15 @@ class FakeFilingClient : FilingClient {
     ): FilingComputation {
         val state = visible(caseId, bearerToken)
         return FilingComputation(state.version, "2026.0.4", "2026-11-17T06:00:00Z", state.computation)
+    }
+
+    override fun childrenDeclaration(
+        caseId: UUID,
+        bearerToken: String,
+    ): ChildrenDeclaration {
+        declarationCalls += caseId
+        val state = visible(caseId, bearerToken)
+        return state.declaration ?: ChildrenDeclaration(state.version, true, SampleData.declarant, "BG", emptyList())
     }
 
     private fun visible(

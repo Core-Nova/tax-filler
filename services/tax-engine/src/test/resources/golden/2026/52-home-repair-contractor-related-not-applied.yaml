@@ -1,5 +1,6 @@
 # Synthetic case, no real person. Engineering case pending accountant sign-off.
-# Home repair relief (чл. 22е): the contractor is a related person (L9D no), so the relief is not applied and a warning says so.
+# Home repair relief (чл. 22е, ал. 1, т. 6): whoever did the work is a related person (L9G no), so the relief is not applied and a
+# warning says so. The work was done in Bulgaria (L9E) and the home is not part of a trader's business (L9F): those conditions hold.
 # Expected values worked by hand from the 2026 parameters (rate 10%%, rounding half up at the row), not copied from the engine.
 #   taxable base     15000.00 (no relief)
 #   tax due          15000.00 x 10%%                                                 = 1500.00
@@ -20,7 +21,9 @@ input:
     L8: 'no'
     L9: 'yes'
     L9A: 'no'
-    L9D: 'no'
+    L9E: bg
+    L9F: 'yes'
+    L9G: 'no'
     E1: '1'
   items:
     - {

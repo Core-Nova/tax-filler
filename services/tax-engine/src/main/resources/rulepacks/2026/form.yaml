@@ -35,7 +35,7 @@
 # Appendix 8 (foreign final taxes, which the earlier model wrongly kept in Part II) and Appendix 6 (other
 # sources) have no rows until those incomes are computed. Appendix 10 (reliefs, образец 2010) is confirmed by the
 # official form. A provisional appendix would go to `verify` when it is used; none is provisional now.
-formVersion: '2026.4.0'
+formVersion: '2026.5.0'
 taxYear: 2026
 
 parts:
@@ -184,6 +184,13 @@ appendices:
       - { code: app10.children_disabled.allowed, label: { bg: 'Деца с увреждания: признато', en: 'Children with disabilities: allowed' }, from: 'reliefs[key=children_disabled].allowed' }
       - { code: app10.home_repair.claimed, label: { bg: 'Ремонт на жилище: заявено', en: 'Home repair: claimed' }, from: 'reliefs[key=home_repair].claimed' }
       - { code: app10.home_repair.allowed, label: { bg: 'Ремонт на жилище: признато', en: 'Home repair: allowed' }, from: 'reliefs[key=home_repair].allowed' }
+      # Part V т. 8 per bank certificate (`mortgage_bank_certificate`): the interest paid in the year on the first part of the
+      # principal; contract number and date and the bank's EIK are `number`, `date`, `issuerEik` of the relief's `documents`
+      - { code: 'app10.V.certificate[].interest', label: { bg: 'Част V: лихви по първата част от главницата по удостоверението на банката', en: 'Part V: interest on the first part of the principal, per bank certificate' }, repeat: 'reliefs[key=mortgage_interest].documents[]', from: amount }
+      # Part VIII т. 6.5 per document for the labour (`home_repair_invoice`): the total paid by the document; т. 6.1 to 6.3 (number,
+      # date, issuer EIK) are `number`, `date`, `issuerEik` of the relief's `documents`; the issuer's name and a personal number
+      # stay in the confirmed document (filing-service), never in the computation
+      - { code: 'app10.VIII.document[].amount', label: { bg: 'Част VIII т. 6.5: обща платена сума по документа', en: 'Part VIII item 6.5: total paid by the document' }, repeat: 'reliefs[key=home_repair].documents[]', from: amount }
       # the part of each relief an employer already applied (certificate rows 7 to 14). It is inside the allowed amount
       # above, never added to it: the return recomputes the full relief and the employer's share shows only through the
       # tax withheld (row 20). Equal to the allowed amount = the relief was used in full at the employer (first table of

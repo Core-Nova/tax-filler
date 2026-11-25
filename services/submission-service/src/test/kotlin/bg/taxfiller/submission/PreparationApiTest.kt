@@ -391,4 +391,42 @@ class PreparationApiTest {
         }
         mvc.get("/preparations/$id/form.pdf") { header("Authorization", delegated(owner)) }.andExpect { status { isOk() } }
     }
+
+    @Test
+    fun `the declaration sheets are filled from filing with the caller's token, only when forms 2005 or 2006 are attached`() {
+        val owner = user()
+        val plain = filing.add(owner)
+        val plainId = body(prepare(plain, 3, bearer(owner)))["id"].asText()
+        mvc.get("/preparations/$plainId/form.pdf") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
+        filing.declarationCalls shouldBe emptyList()
+
+        val withChildren =
+            filing.add(owner) {
+                computation = SampleData.computation(extra = mapOf("attachments" to "[${SampleData.attachment("2005", "15")}]"))
+                declaration = SampleData.declaration()
+            }
+        val id = body(prepare(withChildren, 3, bearer(owner)))["id"].asText()
+        filing.tokensSeen.clear()
+        val pdf =
+            mvc
+                .get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsByteArray
+        filing.declarationCalls shouldBe listOf(withChildren)
+        filing.tokensSeen shouldBe listOf(bearer(owner).removePrefix("Bearer "))
+        val text =
+            org.apache.pdfbox.Loader
+                .loadPDF(pdf)
+                .use {
+                    org.apache.pdfbox.text
+                        .PDFTextStripper()
+                        .getText(it)
+                }
+        text.contains(SampleData.firstChild.personalId!!) shouldBe true
+
+        // filing not answering leaves the sheets blank; the PDF is still served
+        filing.down = true
+        mvc.get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
+    }
 }

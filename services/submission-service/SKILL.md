@@ -41,12 +41,16 @@ filing-service, which sees the same token.
   exactly these routes; when the filing routes of the later design below are built, `POST /filings` must refuse a channel that
   is not in the preparation's `channels` (the rule lives in `FilingChannelRules`, not in the adapters). The PDF says so on its first page.
 - **Attachments of Part III.** The PDF lists `attachments` of the computation (rows 14.1, 15, 16) in its header. Form 2004 prints
-  as the section of its `att2004.*` rows. Forms 2005 and 2006 are **not** reproduced as the official forms: each gets one marked
+  as the section of its `att2004.*` rows. Forms 2005 and 2006 are **not** reproduced in the official layout: each gets a marked
   helper sheet ("not the official form") with the relief the return claims, the steps to get, sign and attach the official form,
-  blank lines for each child's name, personal number and date of birth (and for 2006 the disability document), and the statement
-  that the other parent does not claim the relief. The child's identifiers are blank because the snapshot holds the computation
-  only, and the questionnaire and filing details keep a child count, not children. If filing-service later stores them, pass them
-  in the snapshot and print them in `AttachmentPages`.
+  and the form's items in its order (`AttachmentPages`, `DeclarationSheet`): Part I the declarant (т. 1 to 4), one Part II
+  table per child (role т. 1 to 6, child т. 6.1 to 6.8, other parent т. 7; form 2006 only the children with a disability, with
+  the ТЕЛК/НЕЛК decision), then the statements the person ticks when signing (the other parent will not claim) and the
+  signature line. **Pre-filled (DX10):** when Part III lists form 2005 or 2006, `DeclarationSource` reads filing-service
+  `GET /cases/{id}/details/children` with the caller's own token at each download; the data are used only when their
+  `caseVersion` is the preparation's own, never stored in the snapshot and never logged. A number masked for a delegate, a
+  value not given, data of another version (note "changed after the preparation") or filing not answering (the PDF is still
+  served) give blank lines.
 - Part I items 9 and 10 (checkboxes) are not printed from the engine's rows: item 9 is `partI.selfInsured`; item 10 is not asked
   yet (filing-service must collect it).
 

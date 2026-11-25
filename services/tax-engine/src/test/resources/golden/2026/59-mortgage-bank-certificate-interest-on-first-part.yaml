@@ -1,0 +1,59 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Young family mortgage relief (чл. 22а) from the bank's certificate (DX12, Appendix 10 Part V т. 1): the certificate states
+# the interest paid in the year on the first EUR 51 129.19 of the principal; that amount is the relief, the details are not read.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+#   interest paid in the year       1800.00 (claimed)
+#   interest on the first part      1200.00 (the relief, Part V т. 8)
+#   mortgage interest               min(1200.00, base 20000.00)                 = 1200.00
+#   taxable base                    20000.00 - 1200.00                          = 18800.00
+#   tax due                         18800.00 x 10%                              = 1880.00
+#   result                          1880.00 - 2000.00 withheld                  = -120.00
+name: Mortgage interest from the bank certificate, first part of the principal
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'yes'
+    L7A: 'yes'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_withheld: '2000.00' },
+      }
+    - {
+        id: bank-1,
+        docType: mortgage_bank_certificate,
+        source: TYPED,
+        fields:
+          {
+            bank_eik: '999999999',
+            contract_number: 'K-0001',
+            contract_date: '2023-03-15',
+            interest_on_limit: '1200.00',
+            interest_total: '1800.00',
+          },
+      }
+  details: { relief.mortgage.interest: '9000.00', relief.mortgage.principal: '40000.00' }
+expected:
+  /reliefs/0/key: mortgage_interest
+  /reliefs/0/claimed: '1800.00'
+  /reliefs/0/allowed: '1200.00'
+  /reliefs/0/documents/0/amount: '1200.00'
+  /reliefs/0/documents/0/date: '2023-03-15'
+  /taxableBase: '18800.00'
+  /tax/due: '1880.00'
+  /tax/result: '-120.00'
+issueCodes: []

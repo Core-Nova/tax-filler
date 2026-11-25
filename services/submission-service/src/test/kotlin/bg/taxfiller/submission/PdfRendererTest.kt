@@ -5,7 +5,6 @@ import bg.taxfiller.submission.render.PdfBoxFormRenderer
 import bg.taxfiller.submission.render.PdfTexts
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.matchers.collections.shouldHaveAtLeastSize
-import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.apache.pdfbox.Loader
@@ -83,24 +82,79 @@ class PdfRendererTest {
                     ),
             )
         val all = pages(renderer.render(SampleData.preparation(computation))).map { it.replace(Regex("\\s+"), " ") }
-        all shouldHaveSize 3
         val first = all[0]
         first shouldContain "ред 15 / row 15: образец 2005"
         first shouldContain "ред 16 / row 16: образец 2006"
-        val sheet2005 = all[1]
+        val sheet2005 = all.drop(1).takeWhile { !it.contains("образец 2006 (чл. 22г") }.joinToString(" ")
         sheet2005 shouldContain "образец 2005 (чл. 22в, ал. 8 ЗДДФЛ)"
         sheet2005 shouldContain "ПОМОЩЕН ЛИСТ, НЕ Е ОФИЦИАЛНИЯТ ОБРАЗЕЦ"
         sheet2005 shouldContain "HELPER SHEET, NOT THE OFFICIAL FORM"
         sheet2005 shouldContain "6 135,50 €"
-        sheet2005 shouldContain "ЕГН или ЛНЧ"
-        sheet2005 shouldContain "Другият родител не ползва данъчното облекчение"
-        sheet2005 shouldContain "The other parent does not claim the relief"
+        sheet2005 shouldContain "Част I. Данни за декларатора"
+        sheet2005 shouldContain "Част II. Таблица 2"
+        sheet2005 shouldContain "т. 6.4 ЕГН/ЛН/ЛНЧ"
+        sheet2005 shouldContain "Няма въведени данни за децата"
+        sheet2005 shouldContain "няма да ползва облекчението"
+        sheet2005 shouldContain "will not claim the relief"
         sheet2005 shouldContain "Подготвено, не е подадено в НАП"
-        val sheet2006 = all[2]
+        val sheet2006 = all.dropWhile { !it.contains("образец 2006 (чл. 22г") }.joinToString(" ")
         sheet2006 shouldContain "образец 2006 (чл. 22г, ал. 7 ЗДДФЛ)"
         sheet2006 shouldContain "3 067,75 €"
-        sheet2006 shouldContain "Документ за увреждането"
-        sheet2006 shouldContain "Другият родител не ползва данъчното облекчение"
+        sheet2006 shouldContain "Решение на ТЕЛК/НЕЛК"
+        sheet2006 shouldContain "няма да ползва облекчението"
+    }
+
+    private fun bothForms() =
+        SampleData.computation(
+            extra =
+                mapOf(
+                    "attachments" to "[${SampleData.attachment("2005", "15")},${SampleData.attachment("2006", "16")}]",
+                    "reliefs" to childrenRelief,
+                ),
+        )
+
+    private fun sheets(text: List<String>): Pair<String, String> {
+        val flat = text.map { it.replace(Regex("\\s+"), " ") }
+        val at2006 = flat.indexOfFirst { it.contains("образец 2006 (чл. 22г") }
+        return flat.subList(1, at2006).joinToString(" ") to flat.drop(at2006).joinToString(" ")
+    }
+
+    @Test
+    fun `the sheets are pre-filled from the children of the same case version, form 2006 with the disabled child only`() {
+        val (s2005, s2006) = sheets(pages(renderer.render(SampleData.preparation(bothForms()), SampleData.declaration())))
+        s2005 shouldContain SampleData.declarant.personalId!!
+        s2005 shouldContain "Образцов"
+        s2005 shouldContain SampleData.firstChild.personalId!!
+        s2005 shouldContain SampleData.secondChild.personalId!!
+        s2005 shouldContain "04.03.2018"
+        s2005 shouldContain "т. 1 родител, който не е лишен от родителски права"
+        s2005 shouldContain "ЕС или ЕИП / EU or EEA"
+        s2005 shouldContain SampleData.otherParent.personalId!!
+        s2005 shouldContain "[ X ]"
+        s2005.contains("Няма въведени данни") shouldBe false
+        s2006 shouldContain SampleData.secondChild.personalId!!
+        s2006.contains(SampleData.firstChild.personalId!!) shouldBe false
+        s2006 shouldContain "ТЕЛК-0042"
+        s2006 shouldContain "01.02.2024"
+        s2006 shouldContain "пожизнено / for life"
+        // the statements the person makes stay for the signature
+        s2005 shouldContain "[ ]"
+    }
+
+    @Test
+    fun `masked numbers print as blank lines, the names stay`() {
+        val (s2005, _) = sheets(pages(renderer.render(SampleData.preparation(bothForms()), SampleData.declaration(masked = true))))
+        s2005 shouldContain "Детенце"
+        s2005.contains("******") shouldBe false
+        s2005.contains(SampleData.firstChild.personalId!!.takeLast(4) + " ") shouldBe false
+    }
+
+    @Test
+    fun `children data of another case version are not printed`() {
+        val (s2005, _) = sheets(pages(renderer.render(SampleData.preparation(bothForms()), SampleData.declaration(caseVersion = 4))))
+        s2005 shouldContain "променени след подготовката"
+        s2005.contains("Детенце") shouldBe false
+        s2005.contains(SampleData.firstChild.personalId!!) shouldBe false
     }
 
     @Test
@@ -108,7 +162,7 @@ class PdfRendererTest {
         val computation =
             SampleData.computation(extra = mapOf("attachments" to "[${SampleData.attachment("2005", "15")}]", "reliefs" to childrenRelief))
         val all = pages(renderer.render(SampleData.preparation(computation)))
-        all shouldHaveSize 2
+        all shouldHaveAtLeastSize 2
         all.joinToString("\n").contains("образец 2006 (чл. 22г") shouldBe false
     }
 

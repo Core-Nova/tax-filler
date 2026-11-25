@@ -2,14 +2,21 @@ package bg.taxfiller.filing.mapper
 
 import bg.taxfiller.filing.crypto.FieldCipher
 import bg.taxfiller.filing.entity.TaxpayerDetailsRow
+import bg.taxfiller.filing.model.ChildDetails
 import bg.taxfiller.filing.model.TaxpayerDetails
+import com.fasterxml.jackson.core.type.TypeReference
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/** Seals and opens the personal columns between a stored row and the details model. */
+/**
+ * Seals and opens the personal columns between a stored row and the details model. The children of forms 2005 and
+ * 2006 are sealed as one JSON array: their names, personal numbers and birth dates are never stored in clear.
+ */
 @Component
 class TaxpayerDetailsMapper(
     private val cipher: FieldCipher,
+    private val json: ObjectMapper,
 ) {
     fun toModel(row: TaxpayerDetailsRow): TaxpayerDetails =
         TaxpayerDetails(
@@ -22,6 +29,8 @@ class TaxpayerDetailsMapper(
             phone = row.phone,
             email = row.email,
             details = row.details,
+            taxResidence = row.taxResidence,
+            children = row.children?.let { json.readValue(cipher.decrypt(it, row.caseId, CHILDREN), CHILD_LIST) }.orEmpty(),
         )
 
     fun toRow(
@@ -41,6 +50,8 @@ class TaxpayerDetailsMapper(
             email = details.email,
             details = details.details,
             updatedBy = updatedBy,
+            taxResidence = details.taxResidence,
+            children = details.children.takeIf { it.isNotEmpty() }?.let { cipher.encrypt(json.writeValueAsString(it), caseId, CHILDREN) },
         )
 
     /** The column names are part of the associated data: renaming one makes its stored values unreadable. */
@@ -48,5 +59,7 @@ class TaxpayerDetailsMapper(
         const val EGN = "egn_enc"
         const val IBAN = "iban_enc"
         const val ADDRESS = "address_enc"
+        const val CHILDREN = "children_enc"
+        val CHILD_LIST = object : TypeReference<List<ChildDetails>>() {}
     }
 }

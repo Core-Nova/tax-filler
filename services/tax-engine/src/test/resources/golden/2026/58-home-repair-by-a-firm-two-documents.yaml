@@ -1,0 +1,76 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Home repair relief (чл. 22е) for work done by a firm: being a trader is a condition on the HOME (ал. 1, т. 4), not on the
+# contractor, so a firm may do the work (DX11; the earlier L9D refused this case). Two documents of the firm (Appendix 10
+# Part VIII т. 6), the home not co-owned (L9A), the conditions confirmed (L9E to L9G).
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+#   labour paid          600.00 (invoice 1, total with materials 950.00) + 300.00 (invoice 2)  = 900.00
+#   home repair          min(900.00, cap 1022.58, base 18000.00)                              = 900.00
+#   Part VIII т. 6.5     invoice 1: 950.00 (the total of the document); invoice 2: 300.00
+#   taxable base         18000.00 - 900.00                                                    = 17100.00
+#   tax due              17100.00 x 10%                                                       = 1710.00
+#   result               1710.00 - 1800.00 withheld                                           = -90.00
+name: Home repair by a firm with two documents, the relief applies
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'yes'
+    L9A: 'no'
+    L9E: bg
+    L9F: 'yes'
+    L9G: 'yes'
+    L10: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '18000.00', tax_withheld: '1800.00' },
+      }
+    - {
+        id: repair-1,
+        docType: home_repair_invoice,
+        source: TYPED,
+        fields:
+          {
+            issuer_eik: '999999999',
+            document_number: '0000000101',
+            document_date: '2026-05-04',
+            labour_amount: '600.00',
+            total_amount: '950.00',
+          },
+      }
+    - {
+        id: repair-2,
+        docType: home_repair_invoice,
+        source: TYPED,
+        fields:
+          {
+            issuer_eik: '999999999',
+            document_number: '0000000102',
+            document_date: '2026-06-10',
+            labour_amount: '300.00',
+          },
+      }
+expected:
+  /reliefs/0/key: home_repair
+  /reliefs/0/claimed: '900.00'
+  /reliefs/0/allowed: '900.00'
+  /reliefs/0/documents/0/number: '0000000101'
+  /reliefs/0/documents/0/issuerEik: '999999999'
+  /reliefs/0/documents/0/amount: '950.00'
+  /reliefs/0/documents/1/amount: '300.00'
+  /taxableBase: '17100.00'
+  /tax/due: '1710.00'
+  /tax/result: '-90.00'
+issueCodes: []

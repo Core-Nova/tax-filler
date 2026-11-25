@@ -178,7 +178,7 @@ idempotency store (the erasure itself is idempotent).
   rows are re-saved (there is no re-encryption job yet).
 - With no keys configured a fixed development key (`dev-insecure-key`, public) is used; the service **refuses to
   start** when that would happen behind an https issuer (same rule as identity-service's MFA key).
-- Column names in the associated data are part of the format (`egn_enc`, `iban_enc`, `address_enc`): never rename
+- Column names in the associated data are part of the format (`egn_enc`, `iban_enc`, `address_enc`, `children_enc`): never rename
   them without re-sealing. Never log a plaintext or a ciphertext.
 
 ## Taxpayer details (I10)
@@ -193,6 +193,21 @@ idempotency store (the erasure itself is idempotent).
   validation problem at once as `validation_failed` with `errors[{field, code}]`. IBAN must be Bulgarian.
 - While nothing is stored, GET adds `suggested` from confirmed items (`employee_name`/`recipient_name`,
   `employee_egn`/`recipient_egn`, `payout_iban`/`iban`); suggestions are never stored by a read; a delegate sees suggested EGN and IBAN masked (last 4).
+- **Children of forms 2005 and 2006 (DX10, V10).** `taxResidence` (`BG` or `EU_EEA`, plain column `tax_residence`) and
+  `children[]` (names, personal number, birth date, residence, the declarant's role т. 1 to 6, the statement т. 6.8, `disabled`,
+  the ТЕЛК/НЕЛК decision, the other parent) are part of the details. The children are sealed as **one JSON array** in
+  `children_enc`/`children_kid` (`TaxpayerDetailsMapper`, AES-256-GCM, associated data case id + `children_enc`); nothing of
+  them is in clear in the database or in a log. `ChildrenValidator` checks them by path (`children[0].personalId`): first
+  and last name and a personal number (ЕГН or ЛНЧ by checksum) required, a birth date required unless the number is an ЕГН,
+  `residence`, `role` and `notInStateCare: true` required (`false` is `child_in_state_care`), at most 20. With children
+  given, `children.count` and `children.disabled_count` are set from them (a different count sent with them:
+  `children_count_mismatch`); without children the counts work as before. Children numbers are masked like the person's
+  own and kept when echoed masked (matched by position). A PUT without `children` clears them (whole-set rule); the client
+  echoes them back until it has its own screen for them.
+- `GET /cases/{id}/details/children` (`case:read`, `no-store`): the declarant and the children for submission-service to
+  print forms 2005 and 2006, at `caseVersion`; numbers whole for the owner in person only (`whole`), masked for a delegate
+  (recorded as a delegate read of `details`); `personalIdKind` `EGN` or `LNCH` from the whole number. The data export
+  carries `taxResidence` and `children` in clear for the owner.
 
 ## Computation and missing (I11, I13)
 

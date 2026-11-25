@@ -83,6 +83,29 @@ describe('details form model', () => {
     expect(body.middleName).toBeNull();
     expect(body.iban).toBeNull();
     expect(body.details).toEqual({ 'children.count': '2', 'relief.home_repair': '150.50' });
+    expect(body.taxResidence).toBeNull();
+    expect(body.children).toEqual([]);
+  });
+
+  it('echoes the tax residence and the children of forms 2005 and 2006 unchanged, masked numbers included', () => {
+    const child = {
+      firstName: 'Дете',
+      lastName: 'Тестово',
+      personalId: '******1234',
+      residence: 'BG',
+      role: 'parent',
+      notInStateCare: true,
+      disabled: false,
+    };
+    const loaded = loadForm(
+      resp({
+        stored: { details: { 'children.count': '1' }, taxResidence: 'BG', children: [child] },
+      }),
+    );
+    const body = toPutBody(loaded.form, loaded);
+    expect(body.taxResidence).toBe('BG');
+    expect(body.children).toEqual([child]);
+    expect(body.details).toEqual({ 'children.count': '1' });
   });
 
   it('checks the shape of the number and the account, and leaves a kept mask alone', () => {

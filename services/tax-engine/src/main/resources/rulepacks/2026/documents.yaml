@@ -120,28 +120,76 @@ documents:
     repeatable: true
     labelField: instrument
 
+  # The earlier "declaration from the other parent" (finding 6): the wrong document. Forms 2005 and 2006 are the claimant's
+  # own declarations, signed by the person and attached to the return; submission-service prints them pre-filled from the
+  # children in "Your details" (filing-service), so nothing is uploaded. Retired: never listed; items confirmed under it
+  # keep their fields and the engine never read them.
   - docType: parent_declaration
-    title: { bg: 'Декларация от другия родител', en: 'Declaration from the other parent' }
+    title: { bg: 'Декларация от другия родител (стар запис)', en: 'Declaration from the other parent (old entry)' }
     help:
       {
-        bg: 'Декларация, че другият родител не ползва облекчението за деца за 2026 г.',
-        en: 'A declaration that the other parent does not claim the child relief for 2026.',
+        bg: 'Стар вид запис, който вече не се добавя. Декларацията по образец 2005 или 2006 подписваш ти; попълваме я от данните за децата в „Твоите данни“.',
+        en: 'An old kind of entry that can no longer be added. You sign the declaration on form 2005 or 2006 yourself; we fill it in from the children in Your details.',
       }
-    required: { eq: [L1, 'no'] }
-    count: 1
+    retired: true
     scanned: false
 
   - docType: donation
     title: { bg: 'Дарение', en: 'Donation' }
     help:
       {
-        bg: 'Едно дарение: на кого е, колко и към кой вид получател спада. Добави по един запис за всяко дарение.',
-        en: 'One donation: who got it, how much, and which kind of recipient it was. Add one entry for each donation.',
+        bg: 'Едно дарение: на кого е, колко и към кой вид получател спада. Добави по един запис за всяко дарение. Копие от документа, че получателят е от изброените в закона и е получил дарението, се прилага към декларацията.',
+        en: 'One donation: who got it, how much, and which kind of recipient it was. Add one entry for each donation. A copy of the document showing the recipient is one the law lists and received the donation is attached to the return.',
       }
     required: { eq: [L6, 'yes'] }
     scanned: false
     repeatable: true
     labelField: recipient_name
+
+  # Удостоверение от банката за лихвите по ипотечния кредит (чл. 22а, Appendix 10 Part V т. 1): attached to the return.
+  # Its interest on the first EUR 51 129.19 (100 000 лв) of the principal is the relief; the details are then not read.
+  - docType: mortgage_bank_certificate
+    title: { bg: 'Удостоверение от банката за лихвите по ипотечния кредит', en: 'Bank certificate of the mortgage interest' }
+    help:
+      {
+        bg: 'Документ от банката за лихвите, платени през 2026 г. по първите 51 129,19 € (100 000 лв.) от главницата на ипотечния кредит за жилището. Прилага се към декларацията.',
+        en: 'A document from the bank on the interest paid in 2026 on the first EUR 51,129.19 (100,000 leva) of the principal of the home mortgage. It is attached to the return.',
+      }
+    when: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }] }
+    required: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }] }
+    scanned: false
+    repeatable: true
+    labelField: bank_name
+
+  # Документ за платения труд за ремонт на жилище (чл. 22е, ал. 1, т. 5; Appendix 10 Part VIII т. 6): a document with the
+  # particulars of чл. 6, ал. 1 of the Accountancy Act, with proof of payment. Not attached (чл. 22е, ал. 5: the conditions
+  # are declared), but Part VIII asks for its number and date, issuer and EIK/ЕГН, and the amount paid.
+  - docType: home_repair_invoice
+    title: { bg: 'Документ за платен труд за ремонт на жилище', en: 'Invoice for the labour of a home repair' }
+    help:
+      {
+        bg: 'Фактура или друг счетоводен документ за труда по ремонта, с документ за плащането (касов бон, разписка, банков превод). Един запис за всеки документ. Не се прилага към декларацията, но данните му се вписват в нея.',
+        en: 'An invoice or another accounting document for the labour of the repair, with proof of payment (receipt, bank transfer). One entry for each document. It is not attached to the return, but its data go into it.',
+      }
+    required: { eq: [L9, 'yes'] }
+    scanned: false
+    repeatable: true
+    labelField: issuer_name
+
+  # Proof of tax paid abroad (Appendix 9, attached): kept for income from abroad. The engine does not compute foreign income
+  # or the tax credit yet (abroad_needs_accountant); a confirmed item raises WARNING foreign_tax_not_computed.
+  - docType: foreign_tax_proof
+    title: { bg: 'Документ за платен данък в чужбина', en: 'Proof of tax paid abroad' }
+    help:
+      {
+        bg: 'Документ от чуждата данъчна администрация или от платеца за дохода и платения данък. Прилага се към декларацията. Доходите от чужбина още не се изчисляват тук: данните се пазят за счетоводителя.',
+        en: 'A document from the foreign tax administration or the payer on the income and the tax paid. It is attached to the return. Income from abroad is not computed here yet: the data are kept for the accountant.',
+      }
+    when: { eq: [A3, 'yes'] }
+    required: { eq: [A3, 'yes'] }
+    scanned: false
+    repeatable: true
+    labelField: country
 
   - docType: other
     title: { bg: 'Друг документ', en: 'Other document' }
@@ -550,6 +598,7 @@ fields:
       }
     - { key: tax_withheld, type: money, label: { bg: 'Удържан данък', en: 'Tax withheld' } }
 
+  # retired (DX10): kept so items confirmed under it keep their fields
   parent_declaration:
     - {
         key: parent_name,
@@ -663,6 +712,46 @@ fields:
         required: true,
         label: { bg: 'Сума на дарението', en: 'Amount of the donation' },
       }
+    - { key: recipient_eik, type: eik, label: { bg: 'ЕИК на получателя', en: 'Company ID (EIK) of the recipient' } }
+    - { key: donation_date, type: date, label: { bg: 'Дата на дарението', en: 'Date of the donation' } }
+
+  # Bank certificate (чл. 22а). interest_on_limit is the relief (Appendix 10 Part V т. 8); interest_total, when given, is
+  # shown as the claim. Spouse data of Part V т. 6 come from the person, not from the certificate (not collected yet).
+  mortgage_bank_certificate:
+    - { key: bank_name, type: text, required: true, label: { bg: 'Банка', en: 'Bank' } }
+    - { key: bank_eik, type: eik, label: { bg: 'ЕИК на банката', en: 'Company ID (EIK) of the bank' } }
+    - { key: contract_number, type: text, label: { bg: 'Номер на договора за кредит', en: 'Loan contract number' } }
+    - { key: contract_date, type: date, required: true, label: { bg: 'Дата на сключване на договора', en: 'Date the loan contract was signed' } }
+    - { key: principal, type: money, label: { bg: 'Размер на главницата по кредита', en: 'Principal of the loan' } }
+    - {
+        key: interest_on_limit,
+        type: money,
+        required: true,
+        label: { bg: 'Лихви, платени през годината по първите 51 129,19 € от главницата', en: 'Interest paid in the year on the first EUR 51,129.19 of the principal' },
+      }
+    - { key: interest_total, type: money, label: { bg: 'Всички лихви, платени през годината', en: 'All interest paid in the year' } }
+
+  # Labour for a home repair (чл. 22е; Appendix 10 Part VIII т. 6.1 to 6.5). labour_amount is what the relief counts;
+  # total_amount (т. 6.5, the total paid by the document) when the document also has materials. issuer_name and issuer_egn
+  # stay in filing-service (personal data never reach the engine); the engine sees the number, date, EIK and amounts.
+  home_repair_invoice:
+    - { key: issuer_name, type: text, required: true, label: { bg: 'Издател на документа (наименование или име)', en: 'Issuer of the document (name)' } }
+    - { key: issuer_eik, type: eik, label: { bg: 'ЕИК на издателя (фирма)', en: 'Company ID (EIK) of the issuer (a firm)' } }
+    - { key: issuer_egn, type: egn, label: { bg: 'ЕГН или ЛНЧ на издателя (лице)', en: 'Personal number of the issuer (a person)' } }
+    - { key: document_number, type: text, required: true, label: { bg: 'Номер на документа', en: 'Document number' } }
+    - { key: document_date, type: date, required: true, label: { bg: 'Дата на издаване', en: 'Date of issue' } }
+    - { key: labour_amount, type: money, required: true, label: { bg: 'Платена сума за труд', en: 'Amount paid for the labour' } }
+    - { key: total_amount, type: money, label: { bg: 'Обща платена сума по документа (с материалите)', en: 'Total paid by the document (with materials)' } }
+
+  # Proof of tax paid abroad (Appendix 9). Typed; nothing is computed from it yet.
+  foreign_tax_proof:
+    - { key: country, type: text, required: true, label: { bg: 'Държава', en: 'Country' } }
+    - { key: income_kind, type: text, label: { bg: 'Вид доход', en: 'Kind of income' } }
+    - { key: income_amount, type: money, required: true, label: { bg: 'Доход', en: 'Income' } }
+    - { key: tax_paid, type: money, required: true, label: { bg: 'Платен данък', en: 'Tax paid' } }
+    - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
+    - { key: document_number, type: text, label: { bg: 'Номер на документа', en: 'Document number' } }
+    - { key: document_date, type: date, label: { bg: 'Дата на документа', en: 'Date of the document' } }
 
   other:
     - { key: description, type: text, required: true, label: { bg: 'Описание', en: 'Description' } }

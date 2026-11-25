@@ -27,6 +27,7 @@ class PreparationService(
     private val access: PreparationAccess,
     private val factory: PreparationFactory,
     private val renderer: FormPdfRenderer,
+    private val declarationSource: DeclarationSource,
 ) {
     private val log = LoggerFactory.getLogger(PreparationService::class.java)
 
@@ -70,9 +71,14 @@ class PreparationService(
         return all.map { access.check(principal, it, "case_not_found") }
     }
 
-    /** The PDF of a preparation, laid out from the stored snapshot after checking the snapshot is intact. */
+    /**
+     * The PDF of a preparation, laid out from the stored snapshot after checking the snapshot is intact. When the return
+     * attaches forms 2005 or 2006, their sheets are pre-filled from filing-service's children, read with the caller's
+     * own token on each download ([DeclarationSource]); nothing of them is stored or logged here.
+     */
     fun form(
         principal: Principal,
+        bearerToken: String,
         id: UUID,
     ): RenderedForm {
         val preparation = get(principal, id)
@@ -81,7 +87,8 @@ class PreparationService(
             throw renderFailed()
         }
         try {
-            return RenderedForm(renderer.render(preparation), "form-2001-${preparation.taxYear}.pdf")
+            val declarations = declarationSource.forPreparation(preparation, bearerToken)
+            return RenderedForm(renderer.render(preparation, declarations), "form-2001-${preparation.taxYear}.pdf")
         } catch (e: RenderFailedException) {
             log.error("preparation {} could not be rendered: {}", preparation.id, e.cause?.javaClass?.simpleName)
             throw renderFailed()

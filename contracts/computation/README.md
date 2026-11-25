@@ -149,7 +149,7 @@ The order follows the form instructions for the year (`verify` against the 2026 
    due for the year feed step 3 (they come off the freelance incomes). See "Decisions during build".
 3. **Contributions** paid by the person reduce the base of the category they belong to.
 4. **Total annual base** = sum of `taxable` of all non-final incomes.
-5. **Reliefs** (H19) in the order of the parameter `relief.order` (чл. 21 fixes the first five: чл. 18, 19, 20, 22в, 22г; donations, mortgage interest and home repair follow, provisional; the home repair cap is per home and shared by co-owners: the person takes the whole cap, or the part named in answer L9C when another co-owner claims, and the relief is left out when L9D is "no" or "unsure"; FX11); each one computes
+5. **Reliefs** (H19) in the order of the parameter `relief.order` (чл. 21 fixes the first five: чл. 18, 19, 20, 22в, 22г; donations, mortgage interest and home repair follow, provisional; the home repair cap is per home and shared by co-owners: the person takes the whole cap, or the part named in answer L9C when another co-owner claims; the conditions of чл. 22е, ал. 1 are L9E (work by a person or firm resident in Bulgaria or the EU/EEA), L9F (the home is not in a trader's enterprise) and L9G (not related to whoever did the work), and the relief is left out while one is not met; FX11, DX11); each one computes
    `claimed` from answers and items, `allowed` after its cap (fixed amount, % of the base,
    65% overall cap for donations); the running base never goes below 0; unused relief is lost.
 6. **Tax due** = taxable base × rate (10%), rounded to 2 places.
@@ -295,6 +295,21 @@ reading was taken; change them here first, then in code.
   `relief.home_repair`, `advance.freelance`. A value that is needed and absent is never guessed: the relief is not
   applied, a WARNING `relief_detail_missing` (or `advance_tax_amount_missing`) is raised and `missing` lists a
   DETAIL with that key. Provenance refs gain `detail:<key>`.
+- **Relief documents (DX11, DX12).** A relief made of documents lists them in `reliefs[].documents` (left out when
+  empty): `{id, refs, number, date, issuerEik, amount}`. **Home repair** (чл. 22е) reads `home_repair_invoice` items: the
+  relief counts `labour_amount` (the labour paid), summed over the documents before the cap; `amount` of each document is
+  `total_amount` when given (Appendix 10 Part VIII т. 6.5, the total paid by the document), else the labour; a total below
+  the labour gives WARNING `relief_document_part_above_total`. Without such items the detail `relief.home_repair` still
+  works; with neither, WARNING `relief_detail_missing` (the document is listed as required when L9 is yes). The
+  conditions of чл. 22е, ал. 1 are answers L9E (т. 3: the work was done by a person or firm resident in Bulgaria or another
+  EU/EEA state), L9F (т. 4: the home is not included in the enterprise of a person trading as a trader under the Commercial
+  Act) and L9G (т. 6: the person and whoever did the work are not related): a firm may do the work. **Mortgage interest**
+  (чл. 22а) reads `mortgage_bank_certificate` items: the relief is the sum of `interest_on_limit` (interest paid in the
+  year on the first EUR 51 129.19 of the principal, as the bank certifies; Appendix 10 Part V т. 8), `claimed` is the sum
+  of `interest_total` where given; the details `relief.mortgage.*` are then not read and `relief.mortgage.principal_cap`
+  is not used. Form rows: `app10.V.certificate[].interest` and `app10.VIII.document[].amount`, one per document; the
+  number, date and EIK are in `documents`. The issuer's name and personal number (`issuer_name`, `issuer_egn`) stay in
+  filing-service: `*_name` and `*_egn` fields never reach the engine.
 - **Donations from documents (J08).** `DonationsRelief` reads `donation` items (`recipient_class` low, mid or high, and
   `amount`; one per donation) and sums the amounts per class before the class caps (5%, 15%, 50% of the total base) and
   the 65% overall cap. Items win over `relief.donations.low|mid|high` in the details, which still work when there is
@@ -373,7 +388,10 @@ reading was taken; change them here first, then in code.
   held up to a year, or "something else" sold; H18 computes the rest), ERROR `sale_item_missing`, ERROR
   `sale_currency_not_converted`, WARNING `selfinsured_unsure` (F3 "not sure"), WARNING `selfinsured_months_assumed`,
   ERROR `selfinsured_months_invalid`, ERROR `non_resident_not_supported` (S2 "no"), WARNING `resident_unsure`. ERROR `answer_missing`
-  when an answer the computation needs is absent (for home repair: L9A, L9B, L9C when it applies, and L9D), WARNING `relief_contractor_condition` (L9D "no" or "not sure": home repair not applied).
+  when an answer the computation needs is absent (for home repair: L9A, L9B, L9C when it applies, L9E, L9F, L9G), WARNING
+  `relief_contractor_condition` (L9E "another country" or "not sure", or L9G "no" or "not sure": home repair not applied),
+  WARNING `relief_home_business_condition` (L9F "no" or "not sure"), WARNING `foreign_tax_not_computed` (a confirmed
+  `foreign_tax_proof`: kept for the accountant, nothing computed from it). The earlier L9D is no longer read (DX11).
 - **Pack version** is not bumped: `parameters.yaml` and `messages.yaml` are new files of 2026.0.4, which has not
   opened yet. Texts are in `messages.yaml`, appendix numbers are `reference` parameters (the form model of H21
   will replace them).

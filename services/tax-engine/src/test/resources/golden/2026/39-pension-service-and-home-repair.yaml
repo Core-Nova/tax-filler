@@ -1,6 +1,6 @@
 # Synthetic case, no real person. Engineering case pending accountant sign-off.
 # Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
-# Home repair: the home is not co-owned (L9A no) and the contractor is confirmed (L9D yes); the whole cap applies.
+# Home repair: the home is not co-owned (L9A no) and the conditions of чл. 22е, ал. 1 are confirmed (L9E to L9G); the whole cap applies.
 # Bought-back pension service 800.00 (no cap but the base) and home repair 1500.00 (cap 1022.58 = 2 000 лв, provisional).
 #   pension service      min(800.00, base 15000.00)               = 800.00
 #   home repair          min(1500.00, 1022.58, running base 14200.00) = 1022.58
@@ -23,7 +23,9 @@ input:
     L8: 'no'
     L9: 'yes'
     L9A: 'no'
-    L9D: 'yes'
+    L9E: bg
+    L9F: 'yes'
+    L9G: 'yes'
     L10: 'yes'
     E1: '1'
   items:

@@ -1,11 +1,18 @@
 package bg.taxfiller.submission.render
 
+import bg.taxfiller.submission.model.ChildrenDeclaration
 import bg.taxfiller.submission.model.Preparation
 
 /** Lays a stored preparation out as a PDF. Never calculates or changes a value. */
 interface FormPdfRenderer {
-    /** Throws [RenderFailedException] when the snapshot cannot be laid out. */
-    fun render(preparation: Preparation): ByteArray
+    /**
+     * Throws [RenderFailedException] when the snapshot cannot be laid out. [declarations], when given, pre-fill the
+     * sheets of forms 2005 and 2006; they are never part of the snapshot.
+     */
+    fun render(
+        preparation: Preparation,
+        declarations: ChildrenDeclaration? = null,
+    ): ByteArray
 }
 
 class RenderFailedException(

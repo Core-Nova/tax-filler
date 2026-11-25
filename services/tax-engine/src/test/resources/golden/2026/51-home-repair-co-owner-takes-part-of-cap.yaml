@@ -1,6 +1,6 @@
 # Synthetic case, no real person. Engineering case pending accountant sign-off.
 # Home repair relief (чл. 22е): the cap of 1022.58 is per home and shared by its co-owners. The home is co-owned (L9A),
-# another co-owner claims too (L9B) and this person takes 400.00 of the cap (L9C); the contractor is confirmed (L9D).
+# another co-owner claims too (L9B) and this person takes 400.00 of the cap (L9C); the conditions of чл. 22е, ал. 1 are confirmed (L9E to L9G).
 # Expected values worked by hand from the 2026 parameters (rate 10%%, rounding half up at the row), not copied from the engine.
 #   home repair      min(paid 1500.00, own part 400.00, cap 1022.58, base 15000.00) = 400.00
 #   taxable base     15000.00 - 400.00                                              = 14600.00
@@ -24,7 +24,9 @@ input:
     L9A: 'yes'
     L9B: 'yes'
     L9C: '400.00'
-    L9D: 'yes'
+    L9E: bg
+    L9F: 'yes'
+    L9G: 'yes'
     E1: '1'
   items:
     - {

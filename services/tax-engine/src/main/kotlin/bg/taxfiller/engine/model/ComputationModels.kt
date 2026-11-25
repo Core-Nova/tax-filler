@@ -96,6 +96,23 @@ data class Equalisation(
     val refs: List<String>,
 )
 
+/**
+ * One document behind a relief, with the data Appendix 10 asks for it: for home repair (Part VIII т. 6) the
+ * document's number and date, the issuer's EIK and the total paid by the document; for young families (Part V) the
+ * bank certificate's contract number and date, the bank's EIK and the interest on the first part of the principal.
+ * Null text values were not given. The issuer's name and a personal number never reach the engine (filing-service
+ * leaves out `*_name` and `*_egn` fields), so they are not here.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ReliefDocument(
+    val id: String,
+    val refs: List<String>,
+    val number: String?,
+    val date: String?,
+    val issuerEik: String?,
+    @get:JsonSerialize(using = MoneySerializer::class) val amount: BigDecimal,
+)
+
 data class Relief(
     val key: String,
     val article: String,
@@ -104,6 +121,8 @@ data class Relief(
     /** Part of [allowed] the employer already applied (certificate with annual reconciliation); not applied twice. */
     @get:JsonSerialize(using = MoneySerializer::class) val alreadyApplied: BigDecimal,
     val refs: List<String>,
+    /** The documents the claim was made of (home repair, mortgage certificate); left out of the JSON when there are none. */
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val documents: List<ReliefDocument> = emptyList(),
 )
 
 data class Discount(

@@ -427,6 +427,23 @@ components:
         refs:
           type: array
           items: { type: string }
+        documents:
+          type: array
+          description: |
+            The documents the claim was made of, left out when there are none: `home_repair_invoice` for home_repair
+            (Appendix 10 Part VIII т. 6: number, date, issuer EIK, total paid by the document) and `mortgage_bank_certificate`
+            for mortgage_interest (Part V: contract number and date, bank EIK, interest on the first part of the principal).
+            The issuer's name and a personal number never reach the engine.
+          items:
+            type: object
+            required: [id, refs, amount]
+            properties:
+              id: { type: string, description: The item id }
+              refs: { type: array, items: { type: string } }
+              number: { type: string }
+              date: { type: string, format: date }
+              issuerEik: { type: string }
+              amount: { $ref: '#/components/schemas/Money' }
     TaxResult:
       type: object
       required: [rate, due, withheld, advancePaid, credits, afterDeductions, result, discount]

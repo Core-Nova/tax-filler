@@ -1,5 +1,9 @@
 package bg.taxfiller.submission.client
 
+import bg.taxfiller.submission.model.ChildrenDeclaration
+import bg.taxfiller.submission.model.DeclaredChild
+import bg.taxfiller.submission.model.DeclaredDecision
+import bg.taxfiller.submission.model.DeclaredPerson
 import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
 import com.fasterxml.jackson.databind.JsonNode
@@ -45,6 +49,46 @@ class HttpFilingClient(
             computation = body.field("computation"),
         )
     }
+
+    override fun childrenDeclaration(
+        caseId: UUID,
+        bearerToken: String,
+    ): ChildrenDeclaration {
+        val body = get("/cases/{id}/details/children", caseId, bearerToken)
+        return ChildrenDeclaration(
+            caseVersion = body.field("caseVersion").asInt(),
+            whole = body.field("whole").asBoolean(),
+            declarant = person(body.field("declarant")),
+            taxResidence = body.text("taxResidence"),
+            children = body.field("children").map(::child),
+        )
+    }
+
+    private fun child(node: JsonNode): DeclaredChild =
+        DeclaredChild(
+            person = person(node.field("person")),
+            birthDate = node.text("birthDate"),
+            residence = node.text("residence"),
+            role = node.text("role"),
+            notInStateCare = node["notInStateCare"]?.takeIf { it.isBoolean }?.asBoolean(),
+            disabled = node["disabled"]?.asBoolean() ?: false,
+            decision =
+                node["disabilityDecision"]?.takeIf { it.isObject }?.let {
+                    DeclaredDecision(it.text("number"), it.text("date"), it.text("validUntil"))
+                },
+            otherParent = node["otherParent"]?.takeIf { it.isObject }?.let(::person),
+        )
+
+    private fun person(node: JsonNode): DeclaredPerson =
+        DeclaredPerson(
+            firstName = node.text("firstName"),
+            middleName = node.text("middleName"),
+            lastName = node.text("lastName"),
+            personalId = node.text("personalId"),
+            personalIdKind = node.text("personalIdKind"),
+        )
+
+    private fun JsonNode.text(name: String): String? = this[name]?.takeIf { it.isTextual }?.asText()
 
     private fun get(
         uri: String,

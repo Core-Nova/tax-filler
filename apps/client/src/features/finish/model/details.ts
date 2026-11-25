@@ -1,4 +1,10 @@
-import type { DetailsFields, DetailsResponse, FieldError, PutDetailsBody } from './types';
+import type {
+  ChildFields,
+  DetailsFields,
+  DetailsResponse,
+  FieldError,
+  PutDetailsBody,
+} from './types';
 import { isBulgarianIban, isValidEgn, isValidIban } from './validators';
 
 export const FIELDS = [
@@ -24,6 +30,9 @@ export interface Loaded {
   maskedEgn: string;
   /** Counts and relief amounts: not on this screen, echoed so that a save does not clear them. */
   extra: Record<string, string>;
+  /** Tax residence and the children of forms 2005 and 2006: not on this screen yet, echoed (masked numbers keep the stored ones). */
+  taxResidence: string | null;
+  children: ChildFields[];
   version: number;
 }
 
@@ -49,6 +58,8 @@ export function loadForm(resp: DetailsResponse): Loaded {
     prefilled: usingSuggestion,
     maskedEgn: isMasked(stored.egn) ? stored.egn : '',
     extra: resp.stored.details ?? {},
+    taxResidence: resp.stored.taxResidence ?? null,
+    children: resp.stored.children ?? [],
     version: resp.case.version,
   };
 }
@@ -59,7 +70,10 @@ function valueOf(form: Form, name: FieldName): string | null {
 }
 
 /** The save body: blank becomes null (clears), the details are echoed, the masked number is kept. */
-export function toPutBody(form: Form, loaded: Pick<Loaded, 'extra'>): PutDetailsBody {
+export function toPutBody(
+  form: Form,
+  loaded: Pick<Loaded, 'extra'> & Partial<Pick<Loaded, 'taxResidence' | 'children'>>,
+): PutDetailsBody {
   return {
     firstName: valueOf(form, 'firstName'),
     middleName: valueOf(form, 'middleName'),
@@ -70,6 +84,8 @@ export function toPutBody(form: Form, loaded: Pick<Loaded, 'extra'>): PutDetails
     phone: valueOf(form, 'phone'),
     email: valueOf(form, 'email'),
     details: loaded.extra,
+    taxResidence: loaded.taxResidence ?? null,
+    children: loaded.children ?? [],
   };
 }
 

@@ -3,7 +3,9 @@ package bg.taxfiller.filing.service
 import bg.taxfiller.filing.CaseRepository
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
+import bg.taxfiller.filing.model.ChildDetails
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.model.DeclarationsView
 import bg.taxfiller.filing.model.DetailsInput
 import bg.taxfiller.filing.model.DetailsView
 import bg.taxfiller.filing.model.Masking
@@ -57,7 +59,7 @@ class TaxpayerDetailsService(
         principal: Principal,
     ): DetailsView {
         val case = access.authorize(id, principal, Scopes.CASE_WRITE)
-        val validated = validator.validate(keepStoredNumber(input, stored(case.id).egn))
+        val validated = validator.validate(keepStoredNumbers(input, stored(case.id)))
         val version =
             cases.bumpVersion(case.id, expectedVersion, UUID.fromString(principal.auditActor))
                 ?: throw ConflictException("case_changed", "Someone else changed this return")
@@ -65,12 +67,45 @@ class TaxpayerDetailsService(
         return DetailsView(case.copy(version = version), validated, null, false, principal.isOwnerInPerson(case.taxpayerId.toString()))
     }
 
+    /**
+     * What forms 2005 and 2006 need (the declarant and the children) at the case's current version, for
+     * submission-service to print them. The personal numbers are whole for the owner in person only; a delegate with
+     * `case:read` gets them masked, and the read is recorded like any delegate read of the details.
+     */
+    fun declarations(
+        id: UUID,
+        principal: Principal,
+    ): DeclarationsView {
+        val case = access.authorize(id, principal, Scopes.CASE_READ)
+        events.delegateRead(case, principal, DataCategory.DETAILS)
+        return DeclarationsView(case, stored(case.id), principal.isOwnerInPerson(case.taxpayerId.toString()))
+    }
+
     private fun stored(caseId: UUID): TaxpayerDetails = repository.find(caseId)?.let(mapper::toModel) ?: TaxpayerDetails()
 
-    /** A client that shows the masked number and sends it back unchanged means "keep the stored one". */
-    private fun keepStoredNumber(
+    /**
+     * A client that shows the masked numbers and sends them back unchanged means "keep the stored ones": the person's
+     * own, and each child's and other parent's (matched by the child's place in the list).
+     */
+    private fun keepStoredNumbers(
         input: DetailsInput,
-        storedEgn: String?,
-    ): DetailsInput =
-        if (storedEgn != null && input.egn != null && Masking.isMaskOf(input.egn, storedEgn)) input.copy(egn = storedEgn) else input
+        stored: TaxpayerDetails,
+    ): DetailsInput {
+        val children = input.children?.mapIndexed { i, child -> keepChildNumbers(child, stored.children.getOrNull(i)) }
+        return input.copy(egn = kept(input.egn, stored.egn), children = children)
+    }
+
+    private fun keepChildNumbers(
+        child: ChildDetails,
+        stored: ChildDetails?,
+    ): ChildDetails {
+        if (stored == null) return child
+        val parent = child.otherParent?.let { it.copy(personalId = kept(it.personalId, stored.otherParent?.personalId)) }
+        return child.copy(personalId = kept(child.personalId, stored.personalId), otherParent = parent)
+    }
+
+    private fun kept(
+        sent: String?,
+        stored: String?,
+    ): String? = if (stored != null && sent != null && Masking.isMaskOf(sent, stored)) stored else sent
 }

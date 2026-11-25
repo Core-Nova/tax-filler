@@ -34,11 +34,34 @@ Rules live in the rule pack (`rulepacks/2026/documents.yaml`), never in code. In
 | `sb_45_5` annual certificate of the payer (чл. 45, ал. 5, образец № 3) | never (issued only on request); listed with F2 `companies` or R2 in (`company`, `both`) | any, repeatable, optional |
 | `sb_45_4` (retired) | never listed (`retired: true`): kept so items confirmed under it keep their fields and compute | — |
 | `nra_income_statement` | always | 1, optional |
-| `parent_declaration` | L1 = `no` | 1 |
+| `parent_declaration` (retired, DX10) | never listed: forms 2005 and 2006 are the claimant's own declarations, printed pre-filled by submission-service from the children in "Your details" | — |
+| `donation` | L6 = `yes` | any, repeatable |
+| `mortgage_bank_certificate` bank certificate of the mortgage interest (чл. 22а) | L7 = `yes` and L7A = `yes` | any, repeatable |
+| `home_repair_invoice` document for the labour of a home repair (чл. 22е) | L9 = `yes` | any, repeatable |
+| `foreign_tax_proof` proof of tax paid abroad (Appendix 9) | A3 = `yes` | any, repeatable |
 | `other` | always | optional, any number |
 
-Types without a scanner template yet (`nra_income_statement`, `parent_declaration`, `other`) are
-stored and shown with "type the values" instead of extracted fields.
+Types without a scanner template yet (`nra_income_statement`, `donation`, `mortgage_bank_certificate`, `home_repair_invoice`,
+`foreign_tax_proof`, `other`) are stored and shown with "type the values" instead of extracted fields.
+
+### Relief documents (DX10 to DX12)
+
+- **`home_repair_invoice`** (Appendix 10 Part VIII т. 6; not attached, чл. 22е, ал. 5): `issuer_name` (required, the label),
+  `issuer_eik` (a firm) or `issuer_egn` (a person; ЕГН or ЛНЧ), `document_number` and `document_date` (required),
+  `labour_amount` (required: the labour paid, what the relief counts), `total_amount` (optional: the total paid by the
+  document, т. 6.5, when it also has materials). The name and the personal number never reach tax-engine.
+- **`mortgage_bank_certificate`** (Appendix 10 Part V т. 1, attached): `bank_name` (required), `bank_eik`, `contract_number`,
+  `contract_date` (required), `principal`, `interest_on_limit` (required: interest paid in the year on the first
+  EUR 51 129.19 of the principal; this is the relief), `interest_total` (all interest of the year, shown as the claim).
+  Spouse data of Part V т. 6 are not collected yet.
+- **`foreign_tax_proof`** (Appendix 9, attached): `country`, `income_amount`, `tax_paid` (required), `income_kind`,
+  `currency`, `document_number`, `document_date`. Nothing is computed from it yet (WARNING `foreign_tax_not_computed`;
+  income from abroad routes to an accountant).
+- **`donation`** (Appendix 10 Part IV: totals per recipient code 01, 02, 03, which are our classes high, mid, low by cap;
+  attached: proof the recipient is on the list and received the gift): `recipient_name`, `recipient_class` (required),
+  `amount` (required), and since DX12 `recipient_eik` and `donation_date`. Part IV asks only the totals per code, which
+  the engine sums.
+- **`parent_declaration`** is retired: never listed, items confirmed under it keep their fields; the engine never read it.
 
 ### Employer certificate `sb_45_1` (DX01 to DX05)
 

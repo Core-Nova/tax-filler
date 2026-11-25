@@ -13,6 +13,49 @@ data class DetailsInput(
     val phone: String?,
     val email: String?,
     val details: Map<String, Any?>,
+    /** `BG` or `EU_EEA`: where the person is resident for tax (form 2005/2006 т. 4, Appendix 10 Parts V and VIII т. 1). */
+    val taxResidence: String? = null,
+    /** The children of the declarations of forms 2005 and 2006; null or empty when none are given. */
+    val children: List<ChildDetails>? = null,
+)
+
+/** The other parent (or the other foster parent, relative or close person) of a child: form 2005/2006 т. 7. */
+data class OtherParent(
+    val firstName: String? = null,
+    val middleName: String? = null,
+    val lastName: String? = null,
+    /** ЕГН, ЛНЧ or ЛН; may be unknown. */
+    val personalId: String? = null,
+)
+
+/** The ТЕЛК/НЕЛК decision for a child with a disability of 50% or more (form 2006; a copy is attached only for the employer). */
+data class DisabilityDecision(
+    val number: String? = null,
+    /** ISO date of the decision. */
+    val date: String? = null,
+    /** ISO date until which it is valid; null when given for life. */
+    val validUntil: String? = null,
+)
+
+/**
+ * One child of the declaration of form 2005 (and, when [disabled], of form 2006): Part II, т. 1 to 7. [role] is the
+ * declarant's role on 31 December (т. 1 to 6): `parent`, `foster_parent`, `guardian`, `relative_family`,
+ * `parent_after_divorce`, `parent_unmarried`. [residence] is `BG` or `EU_EEA` (т. 6.6, 6.7). [notInStateCare] is the
+ * statement of т. 6.8. Personal data: stored only sealed, never logged, never sent to the engine.
+ */
+data class ChildDetails(
+    val firstName: String? = null,
+    val middleName: String? = null,
+    val lastName: String? = null,
+    val personalId: String? = null,
+    /** ISO date; needed when the personal number is not an ЕГН. */
+    val birthDate: String? = null,
+    val residence: String? = null,
+    val role: String? = null,
+    val notInStateCare: Boolean? = null,
+    val disabled: Boolean = false,
+    val disabilityDecision: DisabilityDecision? = null,
+    val otherParent: OtherParent? = null,
 )
 
 /** Validated "Your details". [details] holds the computation inputs: counts as integers, amounts with two places, both as text. */
@@ -26,11 +69,15 @@ data class TaxpayerDetails(
     val phone: String? = null,
     val email: String? = null,
     val details: Map<String, String> = emptyMap(),
+    val taxResidence: String? = null,
+    val children: List<ChildDetails> = emptyList(),
 ) {
     /** True when nothing at all has been given. */
     val isEmpty: Boolean
         get() =
-            listOf(firstName, middleName, lastName, egn, iban, address, phone, email).all { it == null } && details.isEmpty()
+            listOf(firstName, middleName, lastName, egn, iban, address, phone, email, taxResidence).all { it == null } &&
+                details.isEmpty() &&
+                children.isEmpty()
 }
 
 /** What a read of the details shows: the stored values, or suggestions from documents while nothing is stored. */
@@ -42,4 +89,14 @@ data class DetailsView(
     val revealEgn: Boolean,
     /** True for the taxpayer in person (no delegate): suggestions from documents are then shown whole. */
     val ownerInPerson: Boolean = false,
+)
+
+/**
+ * What forms 2005 and 2006 need, for submission-service to print them pre-filled: the declarant and the children of
+ * the case at its current version. Personal numbers are whole only when [whole] (the owner in person).
+ */
+data class DeclarationsView(
+    val case: TaxCase,
+    val details: TaxpayerDetails,
+    val whole: Boolean,
 )

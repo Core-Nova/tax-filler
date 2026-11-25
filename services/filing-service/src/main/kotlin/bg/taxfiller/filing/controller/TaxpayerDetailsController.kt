@@ -1,5 +1,6 @@
 package bg.taxfiller.filing.controller
 
+import bg.taxfiller.filing.dto.ChildrenDeclarationResponse
 import bg.taxfiller.filing.dto.DetailsResponse
 import bg.taxfiller.filing.dto.PutDetailsRequest
 import bg.taxfiller.filing.mapper.DetailsDtoMapper
@@ -30,6 +31,17 @@ class TaxpayerDetailsController(
     ): DetailsResponse {
         response.setHeader("Cache-Control", "no-store")
         return mapper.toResponse(service.get(id, principal, reveal == REVEAL_EGN))
+    }
+
+    /** For forms 2005 and 2006 (submission-service): the declarant and the children, numbers whole for the owner in person. */
+    @GetMapping("/cases/{id}/details/children")
+    fun children(
+        @PathVariable id: UUID,
+        principal: Principal,
+        response: HttpServletResponse,
+    ): ChildrenDeclarationResponse {
+        response.setHeader("Cache-Control", "no-store")
+        return mapper.toResponse(service.declarations(id, principal))
     }
 
     @PutMapping("/cases/{id}/details")

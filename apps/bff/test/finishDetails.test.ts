@@ -155,6 +155,41 @@ describe('details', () => {
   });
 });
 
+describe('details: children of forms 2005 and 2006', () => {
+  const person = new Synthetic(8).person();
+
+  it('passes the tax residence and the children of forms 2005 and 2006 on, and refuses an unknown child field', async () => {
+    filing.by.putDetails = {
+      status: 200,
+      body: { case: caseBody({ version: 9 }), stored: { details: {} } },
+    };
+    const child = {
+      firstName: 'Дете',
+      lastName: person.familyName,
+      personalId: '******1234',
+      birthDate: '2019-04-01',
+      residence: 'BG',
+      role: 'parent',
+      notInStateCare: true,
+      disabled: true,
+      disabilityDecision: { number: '0001', date: '2024-01-10', validUntil: null },
+      otherParent: { firstName: 'Друг', lastName: 'Родител', personalId: null },
+    };
+    const payload = { taxResidence: 'BG', children: [child], details: {} };
+    const res = await app.inject({ method: 'PUT', url: `${base}/details`, payload, headers });
+    expect(res.statusCode).toBe(200);
+    expect(filing.callOf('putDetails')?.args).toEqual([CASE, payload, undefined]);
+
+    const bad = await app.inject({
+      method: 'PUT',
+      url: `${base}/details`,
+      payload: { children: [{ ...child, nickname: 'x' }] },
+      headers,
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+});
+
 describe('missing', () => {
   it('adds the place to open to each entry, in the order filing gave', async () => {
     filing.by.missing = {

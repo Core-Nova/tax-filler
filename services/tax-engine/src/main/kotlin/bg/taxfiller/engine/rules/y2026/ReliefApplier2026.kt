@@ -2,6 +2,7 @@ package bg.taxfiller.engine.rules.y2026
 
 import bg.taxfiller.engine.Text
 import bg.taxfiller.engine.model.Relief
+import bg.taxfiller.engine.model.ReliefDocument
 import bg.taxfiller.engine.model.Step
 import bg.taxfiller.engine.rules.Money
 import java.math.BigDecimal
@@ -19,6 +20,7 @@ private class Applied(
     val allowed: BigDecimal,
     val already: BigDecimal,
     val refs: List<String>,
+    val documents: List<ReliefDocument>,
 )
 
 /**
@@ -77,7 +79,7 @@ class ReliefApplier2026(
         }
         val claimed = Money.round(claim?.claimed?.max(fromEmployer) ?: fromEmployer)
         val refs = claim?.refs.orEmpty() + employer?.refs.orEmpty()
-        return Applied(rule, claimed, allowed, Money.min(fromEmployer, allowed), refs)
+        return Applied(rule, claimed, allowed, Money.min(fromEmployer, allowed), refs, claim?.documents.orEmpty())
     }
 
     private fun claimOf(
@@ -96,7 +98,7 @@ class ReliefApplier2026(
         val reliefs = mutableListOf<Relief>()
         for (a in applied) {
             val article = run.params.article(a.rule.articleKey)
-            reliefs += Relief(a.rule.key, article, a.claimed, a.allowed, a.already, a.refs)
+            reliefs += Relief(a.rule.key, article, a.claimed, a.allowed, a.already, a.refs, a.documents)
             run.steps += step("relief.${a.rule.key}", Messages2026.stepRelief(a.rule.key), a.allowed, article, a.refs)
         }
         val taxable = (totalBase - applied.sumOf { it.allowed }).max(Money.zero())

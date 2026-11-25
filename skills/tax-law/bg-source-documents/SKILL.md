@@ -80,7 +80,7 @@ docs/legal/documents-check-2026-11.md, Details 2 and 3. Engineering reading, not
 
 | doc_type | Bulgarian name | Fields | Relief |
 | --- | --- | --- | --- |
-| `decl_22v` | Декларация по чл. 22в, ал. 8 | other parent's names, ЕГН, children's names, ЕГН, statement of non-use | Children |
+| `decl_22v` | Декларация по чл. 22в, ал. 8 (образец 2005; 2006 for чл. 22г) | the **claimant's** own declaration: declarant, role, children's names, ЕГН, birth date, residence, other parent's names and ЕГН, statement of non-use; signed by the claimant, not uploaded: printed pre-filled from "Your details" (DX10) | Children |
 | `telk_decision` | Експертно решение на ТЕЛК/НЕЛК | person, ЕГН, % reduced capacity, validity dates | Disability |
 | `pension_ins_cert` | Удостоверение за доброволно осигуряване | fund, contributions paid in year | Voluntary pension / health / life insurance |
 | `donation_doc` | Договор/свидетелство за дарение | recipient, ЕИК, amount, date | Donations |

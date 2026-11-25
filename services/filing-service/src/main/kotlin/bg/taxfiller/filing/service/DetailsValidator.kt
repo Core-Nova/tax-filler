@@ -2,6 +2,7 @@ package bg.taxfiller.filing.service
 
 import bg.taxfiller.filing.FieldValues
 import bg.taxfiller.filing.InvalidFieldValue
+import bg.taxfiller.filing.model.ChildDetails
 import bg.taxfiller.filing.model.DetailsInput
 import bg.taxfiller.filing.model.TaxpayerDetails
 import bg.taxfiller.web.Problem
@@ -41,11 +42,18 @@ internal class FieldErrors {
     }
 }
 
-/** Checks "Your details": names, identifiers by checksum, contact data, and the computation inputs by their kind. */
+/**
+ * Checks "Your details": names, identifiers by checksum, contact data, the computation inputs by their kind, and the
+ * children of forms 2005 and 2006 ([ChildrenValidator]). When children are given, the counts `children.count` and
+ * `children.disabled_count` follow from them: a different count sent with them is refused (`children_count_mismatch`).
+ */
 @Component
-class DetailsValidator {
+class DetailsValidator(
+    private val childrenValidator: ChildrenValidator,
+) {
     fun validate(input: DetailsInput): TaxpayerDetails {
         val errors = FieldErrors()
+        val children = childrenValidator.validate(input.children, errors)
         val result =
             TaxpayerDetails(
                 firstName = errors.check("firstName") { name(input.firstName) },
@@ -56,19 +64,33 @@ class DetailsValidator {
                 address = errors.check("address") { text(input.address)?.also { limit(it, MAX_ADDRESS, "invalid_address") } },
                 phone = errors.check("phone") { text(input.phone)?.also { match(PHONE, it, "invalid_phone") } },
                 email = errors.check("email") { text(input.email)?.also { email(it) } },
-                details = details(input.details, errors),
+                details = withChildCounts(details(input.details, errors), children, errors),
+                taxResidence = errors.check("taxResidence") { residence(input.taxResidence) },
+                children = children,
             )
         errors.throwIfAny()
         return result
     }
 
-    private fun text(raw: String?): String? = raw?.trim()?.ifEmpty { null }
+    private fun text(raw: String?): String? = PersonFields.text(raw)
 
-    private fun name(raw: String?): String? =
-        text(raw)?.also {
-            limit(it, MAX_NAME, "invalid_name")
-            match(NAME, it, "invalid_name")
+    private fun name(raw: String?): String? = PersonFields.name(raw)
+
+    private fun residence(raw: String?): String? = text(raw)?.also { if (it !in RESIDENCES) throw InvalidFieldValue("invalid_residence") }
+
+    /** The counts the engine reads, from the children when there are any; a count that disagrees with them is an error. */
+    private fun withChildCounts(
+        details: Map<String, String>,
+        children: List<ChildDetails>,
+        errors: FieldErrors,
+    ): Map<String, String> {
+        if (children.isEmpty()) return details
+        val counts = mapOf(CHILDREN to children.size.toString(), DISABLED to children.count { it.disabled }.toString())
+        counts.forEach { (key, value) ->
+            if (details[key] != null && details[key] != value) errors.add("details.$key", "children_count_mismatch")
         }
+        return details + counts
+    }
 
     /** Refunds are paid to a Bulgarian account, so any other country's IBAN is refused. */
     private fun bulgarianIban(raw: String): String {
@@ -155,10 +177,9 @@ class DetailsValidator {
         const val CHILDREN = "children.count"
         const val DISABLED = "children.disabled_count"
         const val MAX_COUNT = 20
-        const val MAX_NAME = 100
         const val MAX_ADDRESS = 300
         const val MAX_EMAIL = 254
-        val NAME = Regex("^\\p{L}[\\p{L} '.\\-]*$")
+        val RESIDENCES = setOf("BG", "EU_EEA")
         val PHONE = Regex("^\\+?[0-9][0-9 ()\\-]{4,19}$")
         val EMAIL = Regex("^[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+$")
 

@@ -20,6 +20,34 @@ export interface DetailsFields {
   email?: string | null;
   /** Counts and relief amounts by key, as text. Not edited on the details screen; sent back unchanged. */
   details: Record<string, string>;
+  /** `BG` or `EU_EEA`. Not edited on this screen yet; sent back unchanged. */
+  taxResidence?: string | null;
+  /** The children of forms 2005 and 2006 (filing.yaml `Child`), numbers masked. Not edited here yet; sent back unchanged. */
+  children?: ChildFields[];
+}
+
+/** One child of forms 2005 and 2006 as filing-service shows it; echoed as it came, so its masked numbers are kept. */
+export interface ChildFields {
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
+  personalId?: string | null;
+  birthDate?: string | null;
+  residence?: string | null;
+  role?: string | null;
+  notInStateCare?: boolean | null;
+  disabled?: boolean | null;
+  disabilityDecision?: {
+    number?: string | null;
+    date?: string | null;
+    validUntil?: string | null;
+  } | null;
+  otherParent?: {
+    firstName?: string | null;
+    middleName?: string | null;
+    lastName?: string | null;
+    personalId?: string | null;
+  } | null;
 }
 
 export interface DetailsResponse {
@@ -38,6 +66,8 @@ export interface PutDetailsBody {
   phone: string | null;
   email: string | null;
   details: Record<string, string>;
+  taxResidence: string | null;
+  children: ChildFields[];
 }
 
 export interface FieldError {

@@ -65,8 +65,9 @@ class PreparationController(
     fun form(
         @PathVariable id: UUID,
         principal: Principal,
+        request: HttpServletRequest,
     ): ResponseEntity<ByteArray> {
-        val form = service.form(principal, id)
+        val form = service.form(principal, request.bearer(), id)
         return ResponseEntity
             .ok()
             .contentType(MediaType.APPLICATION_PDF)

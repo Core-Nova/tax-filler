@@ -43,6 +43,9 @@ data class ExportDetailsDto(
     val email: String?,
     /** The computation inputs (children, reliefs, advance payments) as saved. */
     val values: Map<String, String>,
+    val taxResidence: String? = null,
+    /** The children of forms 2005 and 2006, numbers in clear (the owner's own copy). */
+    val children: List<ChildDto> = emptyList(),
 )
 
 data class ExportDocumentDto(

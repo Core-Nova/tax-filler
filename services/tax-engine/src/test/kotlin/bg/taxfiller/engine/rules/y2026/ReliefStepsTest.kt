@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
 
 private fun Computation.allowed(key: String) = reliefs.single { it.key == key }.allowed.toPlainString()
 
-private val REPAIR = mapOf("L9" to "yes", "L9D" to "yes")
+private val REPAIR = mapOf("L9" to "yes", "L9E" to "bg", "L9F" to "yes", "L9G" to "yes")
 private val CHILDREN = mapOf("S3" to "yes", "L1" to "no", "L2" to "no")
 
 class ReliefStepsTest {
@@ -278,26 +278,190 @@ class ReliefStepsTest {
 
     @Test
     fun `a missing co-ownership answer is an error and the relief is left out`() {
-        val c = compute(employee("20000.00", "2000.00", mapOf("L9" to "yes", "L9D" to "yes"), mapOf("relief.home_repair" to "300.00")))
+        val c = compute(employee("20000.00", "2000.00", REPAIR, mapOf("relief.home_repair" to "300.00")))
         c.reliefs.shouldBeEmpty()
         c.issues.single { it.code == "answer_missing" }.refs shouldBe listOf("answer:L9A")
     }
 
     @Test
-    fun `a contractor who is a trader or a related person, or not known, leaves the relief out with a warning`() {
-        listOf("no", "unsure").forEach { answer ->
-            val answers = mapOf("L9" to "yes", "L9A" to "no", "L9D" to answer)
+    fun `each condition of article 22e that is not met leaves the relief out with a warning naming its answer`() {
+        val cases =
+            listOf(
+                Triple("L9E", "other", "relief_contractor_condition"),
+                Triple("L9E", "unsure", "relief_contractor_condition"),
+                Triple("L9F", "no", "relief_home_business_condition"),
+                Triple("L9F", "unsure", "relief_home_business_condition"),
+                Triple("L9G", "no", "relief_contractor_condition"),
+                Triple("L9G", "unsure", "relief_contractor_condition"),
+            )
+        cases.forEach { (key, answer, code) ->
+            val answers = REPAIR + mapOf("L9A" to "no", key to answer)
             val c = compute(employee("20000.00", "2000.00", answers, mapOf("relief.home_repair" to "500.00")))
             c.reliefs.shouldBeEmpty()
-            c.issues.single { it.code == "relief_contractor_condition" }.refs shouldBe listOf("answer:L9D")
+            c.issues.single { it.code == code }.refs shouldBe listOf("answer:$key")
         }
     }
 
     @Test
-    fun `a missing contractor answer is an error and the relief is left out`() {
-        val c = compute(employee("20000.00", "2000.00", mapOf("L9" to "yes", "L9A" to "no"), mapOf("relief.home_repair" to "500.00")))
+    fun `work by a person or a firm from another EU or EEA state counts`() {
+        val eu = REPAIR + mapOf("L9A" to "no", "L9E" to "eu_eea")
+        compute(employee("20000.00", "2000.00", eu, mapOf("relief.home_repair" to "500.00"))).allowed("home_repair") shouldBe "500.00"
+    }
+
+    @Test
+    fun `every condition that is not met is reported at once`() {
+        val answers = REPAIR + mapOf("L9A" to "no", "L9E" to "other", "L9F" to "no", "L9G" to "no")
+        val c = compute(employee("20000.00", "2000.00", answers, mapOf("relief.home_repair" to "500.00")))
+        c.issues.filter { it.code == "relief_contractor_condition" }.flatMap { it.refs } shouldBe listOf("answer:L9E", "answer:L9G")
+        c.issues.single { it.code == "relief_home_business_condition" }.refs shouldBe listOf("answer:L9F")
+    }
+
+    @Test
+    fun `a missing condition answer is an error and the relief is left out`() {
+        val answers = mapOf("L9" to "yes", "L9A" to "no", "L9E" to "bg", "L9F" to "yes")
+        val c = compute(employee("20000.00", "2000.00", answers, mapOf("relief.home_repair" to "500.00")))
         c.reliefs.shouldBeEmpty()
-        c.issues.single { it.code == "answer_missing" }.refs shouldBe listOf("answer:L9D")
+        c.issues.single { it.code == "answer_missing" }.refs shouldBe listOf("answer:L9G")
+    }
+
+    @Test
+    fun `the old contractor answer L9D is no longer read`() {
+        val answers = REPAIR + mapOf("L9A" to "no", "L9D" to "no")
+        val c = compute(employee("20000.00", "2000.00", answers, mapOf("relief.home_repair" to "500.00")))
+        c.allowed("home_repair") shouldBe "500.00"
+        c.codes().shouldBeEmpty()
+    }
+
+    private fun repairInvoice(
+        id: String,
+        labour: String,
+        total: String? = null,
+    ) = CaseItem(
+        id,
+        "home_repair_invoice",
+        "TYPED",
+        mapOf("issuer_eik" to "999999999", "document_number" to "N-$id", "document_date" to "2026-04-01", "labour_amount" to labour) +
+            (total?.let { mapOf("total_amount" to it) } ?: emptyMap()),
+    )
+
+    @Test
+    fun `labour documents are summed, win over the detail and are listed for Part VIII`() {
+        val base = employee("20000.00", "2000.00", REPAIR + mapOf("L9A" to "no"), mapOf("relief.home_repair" to "9000.00"))
+        val c = compute(base.copy(items = base.items + repairInvoice("r1", "400.00", "700.00") + repairInvoice("r2", "250.00")))
+        c.allowed("home_repair") shouldBe "650.00"
+        val relief = c.reliefs.single()
+        relief.claimed.toPlainString() shouldBe "650.00"
+        relief.refs shouldContain "item:r1"
+        relief.documents.map { it.amount.toPlainString() } shouldBe listOf("700.00", "250.00")
+        relief.documents.first().number shouldBe "N-r1"
+        relief.documents.first().issuerEik shouldBe "999999999"
+        c.formRows.filter { it.code.startsWith("app10.VIII.document") }.map { it.code to it.value.toPlainString() } shouldBe
+            listOf("app10.VIII.document[1].amount" to "700.00", "app10.VIII.document[2].amount" to "250.00")
+    }
+
+    @Test
+    fun `labour documents above the cap are cut to it`() {
+        val base = employee("20000.00", "2000.00", REPAIR + mapOf("L9A" to "no"))
+        val c = compute(base.copy(items = base.items + repairInvoice("r1", "900.00") + repairInvoice("r2", "900.00")))
+        c.allowed("home_repair") shouldBe "1022.58"
+    }
+
+    @Test
+    fun `a document total below its labour is flagged and the labour is shown`() {
+        val base = employee("20000.00", "2000.00", REPAIR + mapOf("L9A" to "no"))
+        val c = compute(base.copy(items = base.items + repairInvoice("r1", "400.00", "300.00")))
+        c.allowed("home_repair") shouldBe "400.00"
+        c.reliefs
+            .single()
+            .documents
+            .single()
+            .amount
+            .toPlainString() shouldBe "400.00"
+        c.issues.single { it.code == "relief_document_part_above_total" }.refs shouldBe listOf("item:r1")
+    }
+
+    @Test
+    fun `a labour document without its amount is reported and the relief waits`() {
+        val base = employee("20000.00", "2000.00", REPAIR + mapOf("L9A" to "no"))
+        val item = CaseItem("r1", "home_repair_invoice", "TYPED", mapOf("document_number" to "1"))
+        val calc = Cases.calculate(base.copy(items = base.items + item))
+        calc.computation.reliefs.shouldBeEmpty()
+        calc.computation.codes() shouldContain "item_field_missing"
+        calc.missingDetails.single().key shouldBe "home_repair_invoice.labour_amount"
+    }
+
+    @Test
+    fun `home repair with neither a document nor the detail waits for the document`() {
+        val calc = Cases.calculate(employee("20000.00", "2000.00", REPAIR + mapOf("L9A" to "no")))
+        calc.computation.reliefs.shouldBeEmpty()
+        calc.computation.issues
+            .single { it.code == "relief_detail_missing" }
+            .refs shouldBe listOf("answer:L9")
+    }
+
+    private fun bankCertificate(
+        id: String,
+        onLimit: String,
+        total: String? = null,
+    ) = CaseItem(
+        id,
+        "mortgage_bank_certificate",
+        "TYPED",
+        mapOf("bank_name" to "Bank", "contract_date" to "2024-02-01", "interest_on_limit" to onLimit) +
+            (total?.let { mapOf("interest_total" to it) } ?: emptyMap()),
+    )
+
+    @Test
+    fun `the interest on the first part from the bank certificate is the mortgage relief, the details are not read`() {
+        val details = mapOf("relief.mortgage.interest" to "5000.00", "relief.mortgage.principal" to "40000.00")
+        val base = employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"), details)
+        val c = compute(base.copy(items = base.items + bankCertificate("b1", "1100.00", "1600.00")))
+        c.allowed("mortgage_interest") shouldBe "1100.00"
+        c.reliefs
+            .single()
+            .claimed
+            .toPlainString() shouldBe "1600.00"
+        c.reliefs.single().refs shouldContain "item:b1"
+        c.verify.contains("relief.mortgage.principal_cap") shouldBe false
+        c.formRows
+            .single { it.code == "app10.V.certificate[1].interest" }
+            .value
+            .toPlainString() shouldBe "1100.00"
+    }
+
+    @Test
+    fun `two bank certificates add up`() {
+        val base = employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"))
+        val c = compute(base.copy(items = base.items + bankCertificate("b1", "700.00") + bankCertificate("b2", "300.00")))
+        c.allowed("mortgage_interest") shouldBe "1000.00"
+    }
+
+    @Test
+    fun `a bank certificate without the interest is reported and the relief waits`() {
+        val base = employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"))
+        val item = CaseItem("b1", "mortgage_bank_certificate", "TYPED", mapOf("bank_name" to "Bank"))
+        val calc = Cases.calculate(base.copy(items = base.items + item))
+        calc.computation.reliefs.shouldBeEmpty()
+        calc.missingDetails.single().key shouldBe "mortgage_bank_certificate.interest_on_limit"
+    }
+
+    @Test
+    fun `proof of tax paid abroad is kept and flagged as not computed`() {
+        val base = employee("20000.00", "2000.00")
+        val item =
+            CaseItem(
+                "f1",
+                "foreign_tax_proof",
+                "TYPED",
+                mapOf(
+                    "country" to "DE",
+                    "income_amount" to "1000.00",
+                    "tax_paid" to "150.00",
+                ),
+            )
+        val c = compute(base.copy(items = base.items + item))
+        c.issues.single { it.code == "foreign_tax_not_computed" }.refs shouldBe listOf("item:f1")
+        c.tax.withheld.toPlainString() shouldBe "2000.00"
     }
 
     @Test

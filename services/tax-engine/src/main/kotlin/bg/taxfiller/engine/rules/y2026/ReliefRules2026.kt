@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.rules.y2026
 
+import bg.taxfiller.engine.model.ReliefDocument
 import bg.taxfiller.engine.rules.Money
 import java.math.BigDecimal
 
@@ -8,6 +9,8 @@ data class ReliefClaim(
     val claimed: BigDecimal,
     val cap: BigDecimal,
     val refs: List<String>,
+    /** The documents the claim was made of, for the rows of Appendix 10 that list them; empty when it came from details. */
+    val documents: List<ReliefDocument> = emptyList(),
 )
 
 /** One relief of the 2026 questionnaire. Rules are listed in [ReliefRules2026]; the order they run in is a parameter. */
@@ -31,7 +34,7 @@ interface ReliefRule {
     ): ReliefClaim?
 }
 
-private fun missingDetail(
+internal fun missingDetail(
     run: Run2026,
     detailKey: String,
     answerRef: String,
@@ -149,7 +152,14 @@ class DonationsRelief : ReliefRule {
     }
 }
 
-/** Interest on the first part of a mortgage of a young family's only home (questionnaire L7, L7A). */
+/**
+ * Interest on the first part of a mortgage of a young family's only home (чл. 22а, questionnaire L7, L7A).
+ *
+ * The bank's certificate (`mortgage_bank_certificate`, attached to the return, Appendix 10 Part V) states the interest
+ * paid in the year on the first part of the principal (EUR 51 129.19, 100 000 лв); when there are such documents their
+ * sum is the relief and the details are not read. Without one, the older details (`relief.mortgage.interest` and
+ * `relief.mortgage.principal`) still work: the interest is cut in proportion above the principal limit.
+ */
 class MortgageInterestRelief : ReliefRule {
     override val key = "mortgage_interest"
     override val articleKey = "relief.mortgage.principal_cap"
@@ -164,6 +174,7 @@ class MortgageInterestRelief : ReliefRule {
         run: Run2026,
         totalBase: BigDecimal,
     ): ReliefClaim? {
+        if (run.itemsOf(SPEC.docType).isNotEmpty()) return fromCertificates(run)
         val interest = run.detail(INTEREST)
         val principal = run.detail(PRINCIPAL)
         if (interest == null || principal == null || principal.signum() == 0) {
@@ -177,9 +188,26 @@ class MortgageInterestRelief : ReliefRule {
         return ReliefClaim(interest, share, listOf("answer:L7", "answer:L7A", "detail:$INTEREST", "detail:$PRINCIPAL"))
     }
 
+    /** The certificates' interest on the first part of the principal is the relief; null when none of them can be read. */
+    private fun fromCertificates(run: Run2026): ReliefClaim? {
+        val read = ReliefDocuments2026.read(run, SPEC)
+        // an unreadable certificate already raised item_field_missing with its own missing detail
+        if (read.isEmpty()) return null
+        return ReliefDocuments2026.claimOf(read, read.sumOf { it.counted }, listOf("answer:L7", "answer:L7A"))
+    }
+
     companion object {
         private const val INTEREST = "relief.mortgage.interest"
         private const val PRINCIPAL = "relief.mortgage.principal"
+        private val SPEC =
+            ReliefDocumentSpec(
+                docType = "mortgage_bank_certificate",
+                amountKey = "interest_on_limit",
+                wholeKey = "interest_total",
+                claimFromWhole = true,
+                shownFromWhole = false,
+                keys = DocumentKeys(number = "contract_number", date = "contract_date", issuerEik = "bank_eik"),
+            )
     }
 }
 
@@ -260,77 +288,6 @@ class ChildrenDisabledRelief : ReliefRule {
 
     companion object {
         private const val DETAIL = "children.disabled_count"
-    }
-}
-
-/**
- * Labour paid for repairing a home (чл. 22е, questionnaire L9, L9A to L9D). The cap is per home and shared by its
- * co-owners, so a person whose co-owner claims too takes only the part named in L9C, never above the cap. The relief
- * is not applied unless the contractor is confirmed to be neither a trader nor a related person (L9D).
- */
-class HomeRepairRelief : ReliefRule {
-    override val key = "home_repair"
-    override val articleKey = "relief.home_repair.cap"
-
-    override fun applies(run: Run2026): Boolean {
-        if (!run.eq("L9", "yes")) return false
-        return when (run.answer("L9D")?.toString()) {
-            "yes" -> true
-            null -> {
-                run.error("answer_missing", "answer:L9D")
-                false
-            }
-            else -> {
-                run.warning("relief_contractor_condition", "answer:L9D")
-                false
-            }
-        }
-    }
-
-    override fun claim(
-        run: Run2026,
-        totalBase: BigDecimal,
-    ): ReliefClaim? {
-        val paid = run.detail(DETAIL)
-        if (paid == null) {
-            missingDetail(run, DETAIL, "answer:L9")
-            return null
-        }
-        val cap = capForPerson(run) ?: return null
-        return ReliefClaim(paid, cap, listOf("answer:L9", "answer:L9D", "detail:$DETAIL"))
-    }
-
-    /** The whole cap, or the person's part of it when a co-owner of the same home claims too; null when an answer is missing. */
-    private fun capForPerson(run: Run2026): BigDecimal? {
-        val cap = run.params.number(articleKey)
-        val shared = coOwnerClaims(run) ?: return null
-        if (!shared) return cap
-        val part = run.amountAnswer("L9C")
-        if (part == null) {
-            run.error("answer_missing", "answer:L9C")
-            return null
-        }
-        return Money.min(part, cap)
-    }
-
-    /** True when the home is co-owned and another co-owner claims; null (with an error recorded) when an answer is missing. */
-    private fun coOwnerClaims(run: Run2026): Boolean? {
-        if (run.answer("L9A") == null) return missingAnswer(run, "L9A")
-        if (!run.eq("L9A", "yes")) return false
-        if (run.answer("L9B") == null) return missingAnswer(run, "L9B")
-        return run.eq("L9B", "yes")
-    }
-
-    private fun missingAnswer(
-        run: Run2026,
-        key: String,
-    ): Boolean? {
-        run.error("answer_missing", "answer:$key")
-        return null
-    }
-
-    companion object {
-        private const val DETAIL = "relief.home_repair"
     }
 }
 
