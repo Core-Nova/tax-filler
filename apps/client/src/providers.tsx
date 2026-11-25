@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import { Api, type Me } from './api/client';
@@ -71,12 +79,21 @@ export function Providers({ children }: { children: ReactNode }) {
   const api = useMemo(() => new Api({ baseUrl: BFF_URL }), []);
   const [state, setState] = useState<AuthState>({ status: 'loading' });
 
+  // False once the provider unmounts: answers that arrive later are dropped, not applied.
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+
   const reload = useCallback(async () => {
     try {
       const me = await api.me();
-      setState(me ? { status: 'signedIn', me } : { status: 'signedOut' });
+      if (active.current) setState(me ? { status: 'signedIn', me } : { status: 'signedOut' });
     } catch {
-      setState({ status: 'error' });
+      if (active.current) setState({ status: 'error' });
     }
   }, [api]);
 
@@ -103,7 +120,7 @@ export function Providers({ children }: { children: ReactNode }) {
       signOut: async () => {
         await api.signOut();
         await getAnswerQueue().clear(); // tax data must not stay on a shared device
-        setState({ status: 'signedOut' });
+        if (active.current) setState({ status: 'signedOut' });
       },
     }),
     [state, api, reload],
