@@ -20,6 +20,29 @@ data class PutDetailsRequest(
     val taxResidence: String? = null,
     /** The children of forms 2005 and 2006; when given, `children.count` and `children.disabled_count` follow from them. */
     val children: List<ChildDto>? = null,
+    /** The spouse of Appendix 10 Part V (young-family relief). */
+    val spouse: SpouseDto? = null,
+    /** The address of the repaired home of Appendix 10 Part VIII т. 3. */
+    val repairedHome: HomeAddressDto? = null,
+)
+
+/** The spouse (Appendix 10 Part V т. 3 and т. 6); `personalId` masked like the person's own number. */
+data class SpouseDto(
+    val firstName: String? = null,
+    val middleName: String? = null,
+    val lastName: String? = null,
+    val personalId: String? = null,
+    /** `self`, `spouse` or `both`: who signed the mortgage contract. */
+    val loanSignedBy: String? = null,
+)
+
+/** The address of the repaired home (Appendix 10 Part VIII т. 3.1 to 3.5). */
+data class HomeAddressDto(
+    val region: String? = null,
+    val municipality: String? = null,
+    val settlement: String? = null,
+    val postcode: String? = null,
+    val street: String? = null,
 )
 
 /** The other parent of a child (form 2005/2006 т. 7). */
@@ -65,6 +88,8 @@ data class DetailsFields(
     val details: Map<String, String>,
     val taxResidence: String? = null,
     val children: List<ChildDto> = emptyList(),
+    val spouse: SpouseDto? = null,
+    val repairedHome: HomeAddressDto? = null,
 )
 
 /** A person on forms 2005 and 2006: names, personal number (masked for a delegate) and its kind (`EGN` or `LNCH`, form code 1 or 3). */

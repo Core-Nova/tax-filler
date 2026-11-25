@@ -41,7 +41,7 @@ Rules live in the rule pack (`rulepacks/2026/documents.yaml`), never in code. In
 | `broker_statement` one entry per trade of shares, funds, currency or crypto (Appendix 5 Table 2) | P1 includes `securities` | any, repeatable |
 | `parent_declaration` (retired, DX10) | never listed: forms 2005 and 2006 are the claimant's own declarations, printed pre-filled by submission-service from the children in "Your details" | — |
 | `donation` | L6 = `yes` | any, repeatable |
-| `mortgage_bank_certificate` bank certificate of the mortgage interest (чл. 22а) | L7 = `yes` and L7A = `yes` | any, repeatable |
+| `mortgage_bank_certificate` bank certificate of the mortgage interest (чл. 22а) | L7 = `yes`, L7A = `yes` and L7B = `no` (the spouse does not use the relief) | any, repeatable |
 | `home_repair_invoice` document for the labour of a home repair (чл. 22е) | L9 = `yes` | any, repeatable |
 | `foreign_tax_proof` proof of tax paid abroad (Appendix 9) | A3 = `yes` | any, repeatable |
 | `other` | always | optional, any number |
@@ -77,11 +77,13 @@ Types without a scanner template yet (`nra_income_statement`, `own_business_inco
 - **`home_repair_invoice`** (Appendix 10 Part VIII т. 6; not attached, чл. 22е, ал. 5): `issuer_name` (required, the label),
   `issuer_eik` (a firm) or `issuer_egn` (a person; ЕГН or ЛНЧ), `document_number` and `document_date` (required),
   `labour_amount` (required: the labour paid, what the relief counts), `total_amount` (optional: the total paid by the
-  document, т. 6.5, when it also has materials). The name and the personal number never reach tax-engine.
+  document, т. 6.5, when it also has materials). The name and the personal number never reach tax-engine. The home's
+  address (т. 3.1 to 3.5) is one per return: filing-service details `repairedHome` (DX12b), not a document field.
 - **`mortgage_bank_certificate`** (Appendix 10 Part V т. 1, attached): `bank_name` (required), `bank_eik`, `contract_number`,
   `contract_date` (required), `principal`, `interest_on_limit` (required: interest paid in the year on the first
   EUR 51 129.19 of the principal; this is the relief), `interest_total` (all interest of the year, shown as the claim).
-  Spouse data of Part V т. 6 are not collected yet.
+  Spouse data of Part V т. 6 (names, ЕГН/ЛНЧ) and т. 3 (who signed the loan) are filing-service details `spouse`
+  (sealed, DX12b); whether the spouse claims the relief is the answer L7B.
 - **`foreign_tax_proof`** (Appendix 9, attached): `country`, `income_amount`, `tax_paid` (required), `income_kind`,
   `currency`, `document_number`, `document_date`. Nothing is computed from it yet (WARNING `foreign_tax_not_computed`;
   income from abroad routes to an accountant).

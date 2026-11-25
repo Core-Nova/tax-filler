@@ -3,7 +3,9 @@ import type {
   DetailsFields,
   DetailsResponse,
   FieldError,
+  HomeAddressFields,
   PutDetailsBody,
+  SpouseFields,
 } from './types';
 import { type ChildrenContext, childrenContext } from './children';
 import { isBulgarianIban, isValidEgn, isValidIban } from './validators';
@@ -36,6 +38,12 @@ export interface Loaded {
   children: ChildFields[];
   /** What the questionnaire says about children (S3, L2). */
   childrenContext: ChildrenContext;
+  /**
+   * The spouse (Appendix 10 Part V) and the repaired home (Part VIII) as stored: no screen edits them yet, so a save echoes
+   * them (masked number included) and does not clear them.
+   */
+  spouse: SpouseFields | null;
+  repairedHome: HomeAddressFields | null;
   version: number;
 }
 
@@ -64,6 +72,8 @@ export function loadForm(resp: DetailsResponse): Loaded {
     taxResidence: resp.stored.taxResidence ?? null,
     children: resp.stored.children ?? [],
     childrenContext: childrenContext(resp.answers),
+    spouse: resp.stored.spouse ?? null,
+    repairedHome: resp.stored.repairedHome ?? null,
     version: resp.case.version,
   };
 }
@@ -75,11 +85,13 @@ function valueOf(form: Form, name: FieldName): string | null {
 
 /**
  * The save body: blank becomes null (clears), the details are echoed, the masked number is kept.
- * Tax residence and children are echoed as stored unless the screen passes its own (`edited`).
+ * Tax residence and children are echoed as stored unless the screen passes its own (`edited`); the spouse and the
+ * repaired home are always echoed as stored.
  */
 export function toPutBody(
   form: Form,
-  loaded: Pick<Loaded, 'extra'> & Partial<Pick<Loaded, 'taxResidence' | 'children'>>,
+  loaded: Pick<Loaded, 'extra'> &
+    Partial<Pick<Loaded, 'taxResidence' | 'children' | 'spouse' | 'repairedHome'>>,
   edited: Partial<Pick<PutDetailsBody, 'taxResidence' | 'children' | 'details'>> = {},
 ): PutDetailsBody {
   return {
@@ -95,6 +107,8 @@ export function toPutBody(
     taxResidence:
       edited.taxResidence === undefined ? (loaded.taxResidence ?? null) : edited.taxResidence,
     children: edited.children ?? loaded.children ?? [],
+    spouse: loaded.spouse ?? null,
+    repairedHome: loaded.repairedHome ?? null,
   };
 }
 

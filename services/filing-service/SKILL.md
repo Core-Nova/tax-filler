@@ -178,7 +178,8 @@ idempotency store (the erasure itself is idempotent).
   rows are re-saved (there is no re-encryption job yet).
 - With no keys configured a fixed development key (`dev-insecure-key`, public) is used; the service **refuses to
   start** when that would happen behind an https issuer (same rule as identity-service's MFA key).
-- Column names in the associated data are part of the format (`egn_enc`, `iban_enc`, `address_enc`, `children_enc`): never rename
+- Column names in the associated data are part of the format (`egn_enc`, `iban_enc`, `address_enc`, `children_enc`,
+  `spouse_enc`, `repaired_home_enc`): never rename
   them without re-sealing. Never log a plaintext or a ciphertext.
 
 ## Taxpayer details (I10)
@@ -208,6 +209,16 @@ idempotency store (the erasure itself is idempotent).
   print forms 2005 and 2006, at `caseVersion`; numbers whole for the owner in person only (`whole`), masked for a delegate
   (recorded as a delegate read of `details`); `personalIdKind` `EGN` or `LNCH` from the whole number. The data export
   carries `taxResidence` and `children` in clear for the owner.
+- **Appendix 10 personal data (DX12b, V11).** `spouse` (Part V т. 6: first, middle, last name, `personalId` ЕГН or ЛНЧ;
+  т. 3 `loanSignedBy` `self` | `spouse` | `both`) and `repairedHome` (Part VIII т. 3.1 to 3.5: `region`, `municipality`,
+  `settlement`, `postcode`, `street`; one per return, the relief is for one home) are part of the details, each sealed as
+  one JSON object (`spouse_enc`/`spouse_kid`, `repaired_home_enc`/`repaired_home_kid`, associated data case id + column).
+  `ReliefPartyValidator`: spouse first and last name and personal number required when the object is given,
+  `loanSignedBy` from the set (`invalid_choice`); home `settlement` and `street` required, `postcode` four digits
+  (`invalid_postcode`); an empty object is "not given". The spouse's number is masked like the person's own (a delegate
+  always sees it masked; echoing the mask keeps the stored one). Whole-set rule: a PUT without them clears them, so the
+  client echoes them. Never sent to tax-engine (it reads the answer L7B for whether the spouse claims), never logged; the
+  export carries both in clear for the owner. submission-service does not print them yet.
 
 ## Computation and missing (I11, I13)
 

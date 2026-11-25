@@ -112,7 +112,9 @@ parameters:
   # Reliefs capped by a share of the sum of the annual tax bases (form row 1, before any relief; чл. 19 and чл. 22)
   - { key: relief.voluntary_pension.cap_percent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 19, ал. 1', provisional: false }
   - { key: relief.voluntary_insurance.cap_percent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 19, ал. 2', provisional: false }
-  # donations by recipient class (low, mid, high = 5%, 15%, 50% in the skill) and all together
+  # donations by recipient class (low, mid, high = codes 01, 02, 03 of Appendix 10 Part IV, 2025 edition: 5% the list of
+  # чл. 22, ал. 1; 15% culture; 50% the National Health Insurance Fund for children's treatment or the Assisted
+  # Reproduction Centre) and all together
   - { key: relief.donations.cap_percent.low, value: '5', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }
   - { key: relief.donations.cap_percent.mid, value: '15', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }
   - { key: relief.donations.cap_percent.high, value: '50', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }

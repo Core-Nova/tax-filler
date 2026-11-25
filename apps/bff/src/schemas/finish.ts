@@ -43,6 +43,28 @@ const Child = z
   })
   .strict();
 
+/** The spouse of Appendix 10 Part V (young-family relief), as `Spouse` in filing.yaml. */
+const Spouse = z
+  .object({
+    firstName: text(100),
+    middleName: text(100),
+    lastName: text(100),
+    personalId: text(40),
+    loanSignedBy: text(10),
+  })
+  .strict();
+
+/** The address of the repaired home of Appendix 10 Part VIII т. 3, as `HomeAddress` in filing.yaml. */
+const HomeAddress = z
+  .object({
+    region: text(100),
+    municipality: text(100),
+    settlement: text(100),
+    postcode: text(10),
+    street: text(200),
+  })
+  .strict();
+
 /** `PutDetailsRequest` of filing.yaml. Unknown fields are refused rather than dropped. */
 export const PutDetailsBody = z
   .object({
@@ -60,6 +82,9 @@ export const PutDetailsBody = z
     taxResidence: text(10),
     /** The children of forms 2005 and 2006 (filing.yaml `Child`); filing-service validates each field. */
     children: z.array(Child).max(20).nullable().optional(),
+    /** Appendix 10 personal data (DX12b); filing-service validates each field and seals them. */
+    spouse: Spouse.nullable().optional(),
+    repairedHome: HomeAddress.nullable().optional(),
   })
   .strict();
 

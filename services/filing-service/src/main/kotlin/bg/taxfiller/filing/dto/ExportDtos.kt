@@ -46,6 +46,10 @@ data class ExportDetailsDto(
     val taxResidence: String? = null,
     /** The children of forms 2005 and 2006, numbers in clear (the owner's own copy). */
     val children: List<ChildDto> = emptyList(),
+    /** The spouse of Appendix 10 Part V, number in clear (the owner's own copy). */
+    val spouse: SpouseDto? = null,
+    /** The address of the repaired home of Appendix 10 Part VIII. */
+    val repairedHome: HomeAddressDto? = null,
 )
 
 data class ExportDocumentDto(

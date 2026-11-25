@@ -44,12 +44,14 @@ internal class FieldErrors {
 
 /**
  * Checks "Your details": names, identifiers by checksum, contact data, the computation inputs by their kind, and the
- * children of forms 2005 and 2006 ([ChildrenValidator]). When children are given, the counts `children.count` and
+ * children of forms 2005 and 2006 ([ChildrenValidator]), and the spouse and the repaired home of Appendix 10
+ * ([ReliefPartyValidator]). When children are given, the counts `children.count` and
  * `children.disabled_count` follow from them: a different count sent with them is refused (`children_count_mismatch`).
  */
 @Component
 class DetailsValidator(
     private val childrenValidator: ChildrenValidator,
+    private val reliefParties: ReliefPartyValidator,
 ) {
     fun validate(input: DetailsInput): TaxpayerDetails {
         val errors = FieldErrors()
@@ -67,6 +69,8 @@ class DetailsValidator(
                 details = withChildCounts(details(input.details, errors), children, errors),
                 taxResidence = errors.check("taxResidence") { residence(input.taxResidence) },
                 children = children,
+                spouse = reliefParties.spouse(input.spouse, errors),
+                repairedHome = reliefParties.repairedHome(input.repairedHome, errors),
             )
         errors.throwIfAny()
         return result

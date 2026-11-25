@@ -3,6 +3,30 @@
 Engineering review, not legal advice. The 2026 forms and certificates are published in late 2026 and
 January 2027; every finding below must be re-checked against them before the year opens.
 
+## Status (25 November 2026)
+
+**Done:** all 20 findings and every to-do item DX01 to DX19, with DX12a to DX12c (children on Your details, the forms
+2005/2006 check in e2e, and the Appendix 10 personal data). The last ones: finding 16 and DX17 (form.yaml 2026.8.0:
+labels and `formRow` of Appendices 1, 3 and 10 from their 2025 editions; the form check and the form skill corrected),
+DX12b (spouse data for Part V and the repaired home's address for Part VIII in filing-service, sealed; question L7B and
+the чл. 22а, ал. 3 rule in the engine; the L9G help on related persons per § 1, т. 3 ДР ДОПК) and DX18 (tax-law skills
+aligned with the rule pack and the official texts; the donation classes relabelled with the official codes 01, 02, 03).
+
+**Still `[verify]`:**
+
+- every row number and label against the **2026 (EUR) editions** of form 2001 and its appendices (January 2027): Part IV
+  rows, the appendix `formRow` values, the codes of Appendix 5 (`sale.code.*`), Appendix 6 (not found as a file) and
+  Appendix 4 (not read);
+- the 2026 amounts in euro of every relief and cap (`provisional` in parameters.yaml);
+- the current editions of образци 3, 3а and 4 (2019 text used) and чл. 45, ал. 6 as the basis of the self-insured
+  exception;
+- the columns of the NRA helper table (`nra_income_statement` fields follow the certificate);
+- open product points: where exempt sales are declared, slots of an instalment sale, foreign-currency trades, codes 503 to
+  507, foreign income (Appendices 8, 9); submission-service does not yet print the spouse and the home address on
+  Appendix 10, and no client screen edits them (the client echoes them on a save);
+- § 1, т. 3 ДР ДОПК was read as quoted in the NRA handbook (lex.bg could not be read in full): re-check against the
+  consolidated code.
+
 **What was checked:**
 
 - `services/tax-engine/src/main/resources/rulepacks/2026/documents.yaml` (documents and their fields) and
@@ -69,7 +93,7 @@ blank official samples and their instructions. The current editions of обра�
 | 13  | **Done (DX12; образец 2004 by FX08).** Documents the return needs that we do not ask for: bank certificate for young families (attached), donation documents (attached; the engine already reads a `donation` item that documents.yaml does not declare), proof of foreign tax (attached, Appendix 9), образец 2004 (generated) | Return incomplete; donation items cannot be created                                                             | Medium   |
 | 14  | **Done (DX13).** Appendix 5 Table 2 (shares, forex, crypto): 10% expenses on the net gain, and one row per code; we deduct no expenses and keep no asset kind                                                                                                                                             | Tax on securities too high by 1% of the net gain (confirmed: чл. 33, ал. 3)                                     | Medium   |
 | 15  | **Done (DX15).** The NRA prefilled data gives payer EIK, income code, amount, tax and the reliefs used at the employer; our `nra_income_statement` keeps only name, total and tax                                                                                                                         | The best single source cannot drive the computation                                                             | Medium   |
-| 16  | Appendix numbering in the 2025 editions differs from our labels and from the earlier form check (App. 3: payers in Part I, rows 6–10; App. 10: VIII home repair, IX totals, X cashless)                                                                                                  | Wrong row labels                                                                                                | Low      |
+| 16  | **Done (DX17).** Appendix numbering in the 2025 editions differs from our labels and from the earlier form check (App. 3: payers in Part I, rows 6–10; App. 10: VIII home repair, IX totals, X cashless)                                                                                  | Wrong row labels                                                                                                | Low      |
 | 17  | **Done (DX19).** Payslips are not a tax document and no source lets them replace the certificate; the fallback is the NRA data                                                                                                                                                                            | Product decision; see Details 8                                                                                 | Low      |
 | 18  | **Done (DX16).** Certificate for чл. 35 income (образец № 4, codes 601–606, Appendix 6) is never asked; `sb_45_4` maps to Appendix 6 wrongly. Образец № 1а (non-taxable employment income) is not needed for the tax                                                                                      | Appendix 6 income missed                                                                                        | Low      |
 | 19  | **Done (DX14).** Notary deed lacks the share sold, the acquisition deed as a separate source (cost 0 when inherited or donated), payment in instalments (code 502), the income code                                                                                                                       | Wrong gain for co-owned or inherited property                                                                   | Low      |
@@ -444,6 +468,29 @@ Golden 52 now has L9G "no"; 39 and 51 unchanged in numbers; new 58 (a firm with 
 (Part VIII т. 3) is not collected separately (the person's address is in the details); the issuer's name and personal number
 stay in filing-service, so the PDF does not print them.
 
+**Done (DX12b, November 2026).** What Appendix 10 still lacked. Sources: Appendix 10 (2025 edition) Part V т. 1 to 8 and
+Part VIII т. 1 to 9 with the instructions; the NRA handbook on ЗДДФЛ 2026, fiche II.II.6 (чл. 22а, ал. 1 to 6); § 1, т. 3 ДР
+ДОПК as quoted in the NRA handbook on ЗКПО 2026, fiche XI.2 (the lex.bg text could not be read in full).
+
+- **The rule (чл. 22а, ал. 3 and 6):** the young-family relief is used "при условие че съпругът/съпругата няма да ползва
+  данъчното облекчение за съответната данъчна година"; it is **not split**: if both use it, each owes the tax on their part.
+  New question L7B (pack 2026.0.11; asked when L7 and L7A are yes): "Will your spouse claim the young-family relief for 2026?"
+  `MortgageInterestRelief` applies only with "no"; "yes" is WARNING `relief_spouse_claims`, "not sure" `relief_answer_unsure`,
+  no answer ERROR `answer_missing`; `mortgage_bank_certificate` is listed and required only with L7B "no". Golden 33, 34 and
+  59 gained L7B "no" (numbers unchanged); new unit tests for "yes", "not sure" and a missing answer (base stays 20 000.00;
+  with "no" 20 000.00 − 1 500.00 = 18 500.00).
+- **Personal data in filing-service (never in the engine):** "Your details" `spouse` (Part V т. 6.1 to 6.4 names and
+  ЕГН/ЛНЧ, the code т. 6.5 follows from the number; т. 3 `loanSignedBy`) and `repairedHome` (Part VIII т. 3.1 to 3.5; one per
+  return, since the relief is for one home, rather than a field on every `home_repair_invoice`). Each is one JSON object
+  sealed with FieldCipher (migration V11, `spouse_enc`, `repaired_home_enc`), validated by path, the spouse's number masked
+  like the person's own (always for a delegate; an echoed mask keeps it), never logged, in the data export in clear for the
+  owner. contracts: filing.yaml (`Spouse`, `HomeAddress`), the BFF schema accepts them, the client echoes them on a save.
+- **Related persons (L9G help):** rewritten from § 1, т. 3 ДР ДОПК: spouses; relatives in the direct line without limit;
+  collateral relatives **up to the third degree** (the old text named only siblings); in-laws up to the second degree;
+  employer and employee; partners; a person and a firm they manage or control or hold more than 5% of the votes of;
+  persons one of whom made a **gift** to the other.
+- **Open:** submission-service does not print Part V т. 6 or Part VIII т. 3 yet; no client screen edits them.
+
 ### 8. Payslips — finding 17
 
 No source says a payslip (фиш за заплата) can replace the certificate. Appendix 1 Part III takes the last
@@ -509,6 +556,42 @@ within 14 days, чл. 45, ал. 7 and 8), the NRA prefilled-return page (Appendi
   (row 10 col. 4 to main row 2), X cashless, XI farmers' subsidies (чл. 22з)**. The form check has VIII
   totals and IX cashless.
 
+**Done (DX17, November 2026).** Sources: Appendices 1 (образец 2011), 3 (2031) and 10 (2010, published 29 December 2025) as
+downloaded from nra.bg (sources 4 above), read with their table cells so the row numbers are certain. Corrections to the
+notes above: Appendix 10 Part IX has rows 1 to 10 (one per relief, the tenth for "exemption with progression") and the
+total is **row 11**, column 4, not row 10. Appendix 1 Part II row 7 is the sum of row 6 (the base that feeds Part IV row 1).
+
+- form.yaml 2026.8.0: titles and labels of Appendices 1, 3 and 10 as in the 2025 editions; `formRow` as `<part>.<row>`
+  where one official row holds exactly our value: App. 1 `I.1` (per employer, column 5), `II.7`, `III.1`; App. 3 `I.1`
+  (payers of 304 and 307), `I.2`, `I.3`, `II.1` and `II.4` per expense column (named in the label), `II.6`, `II.7`, `II.8`,
+  `II.10`, `III.1`; App. 10 `I.1`, `II.1`, `II.2`, `II.4`, `II.5`, `III.1`, `IV.7`, `V.8`, `VI.5`, `VII.4`, `VIII.9`,
+  `VIII.6.5` (per document), `IX.11`. Rows with no single official row (per employer amounts of Part II, the donations paid,
+  the per-certificate interest, the employer's part, the cashless relief of Part X, the person's own advance tax) have none.
+  Codes are unchanged, so no client or golden case changed; `FormModelTest` pins the numbers. All `[verify 2026]`.
+- `docs/legal/form-2001-check-2026-11.md`: Part IV row 1 references corrected (App. 1 Part II row 7, App. 3 Part II row 10),
+  row 2 (App. 10 Part IX row 11), row 5 (Part X), and the Appendix 10 parts.
+- `skills/tax-law/bg-form-2001-and-appendices`: Appendices 1, 3 and 10 rewritten from the 2025 editions; Appendices 4 and 6
+  marked `[verify]`; the чл. 22в, ал. 8 declaration is the claimant's own (not the other parent's).
+
+### 11. Skills — DX18
+
+**Done (DX18, November 2026).** The tax-law skills touched by the DX phase were read against the rule pack (pack 2026.0.11,
+form 2026.8.0, documents.yaml) and the 2025 appendices:
+
+- `bg-source-documents`: the relief documents table listed invented types (`decl_22v`, `telk_decision`, `pension_ins_cert`,
+  `donation_doc`, `mortgage_interest_cert`, `bank_statement`); it now lists the pack's types (`donation`,
+  `mortgage_bank_certificate`, `home_repair_invoice`, `foreign_tax_proof`, forms 2005/2006 generated) with what is attached
+  per Appendix 10; `rental_contract` and `bank_interest_cert` are marked as not types of the pack.
+- `bg-reliefs-and-deductions`: the cashless relief is чл. 22д (not 22б) and declared in Part X; the 2025 amounts confirmed
+  by Appendix 10 (children 6 000 / 12 000 / 18 000 лв, disability 12 000 лв per child, 7 920 лв, 500 лв, 100 000 лв, 2 000 лв);
+  the proof column says what is attached and what is not; donation codes 01 (5%, the list), 02 (15%, culture), 03 (50%,
+  NHIF children's treatment, Assisted Reproduction Centre); young families with чл. 22а, ал. 1, 3, 6 and the spouse data; the
+  children split with the other parent as the instructions allow; related persons per § 1, т. 3 ДР ДОПК.
+- `bg-form-2001-and-appendices`: see DX17; the чл. 22в, ал. 8 declaration is the claimant's own.
+- The rule pack itself had the donation classes labelled by cause ("social, health and education 15%"), which contradicts
+  Appendix 10 Part IV: the labels of `recipient_class` now name codes 01, 02 and 03; the values `low`, `mid`, `high` and the
+  rates are unchanged.
+
 ## Proposed to-do items
 
 DX01. **Done (November 2026, see Details 1).** Employment base: in `IncomeBuilder2026.employmentItem` treat `taxable_income` as column 5 (before contributions): gross = taxable_income, contributions deducted; add a golden case (files: `services/tax-engine/.../rules/y2026/IncomeBuilder2026.kt`, its tests).
@@ -523,12 +606,13 @@ DX09. **Done (November 2026, see Details 3).** Required/optional: СИС expecte
 DX10. **Done (November 2026, see Details 5).** Children declarations: remove `parent_declaration`; generate образци 2005 and 2006 from "Your details" (children, other parent, role, residence) and confirm; 2006 triggered by L2 (files: `documents.yaml`, `questions.yaml`, submission-service renderer, `skills/tax-law/bg-reliefs-and-deductions` and `bg-source-documents`).
 DX11. **Done (November 2026, see Details 7).** Home repair: change L9D to "the home is not part of a trader's business" plus "the contractor is not related to you"; collect document no., date, issuer, issuer EIK/ЕГН, amount and the home address for Appendix 10 Part VIII `[verify чл. 22е]` (files: `questions.yaml` L9D, `ReliefRules2026.kt` HomeRepairRelief, `documents.yaml` new `repair_document`, `form.yaml` app10).
 DX12. **Done (November 2026, see Details 7).** Add relief documents: `mortgage_bank_certificate` (interest, principal, contract date, spouse data; attached), `donation` (recipient, EIK, code 01/02/03, amount, date; attached), `foreign_tax_proof` (Appendix 9); declare the `donation` type the engine already reads (files: `documents.yaml`, `ReliefRules2026.kt`, submission-service attachments).
+DX12b. **Done (November 2026, see Details 7).** Appendix 10 Part V spouse data and Part VIII home address in filing-service (sealed), L7B and the чл. 22а, ал. 3 rule, L9G help per § 1, т. 3 ДР ДОПК.
 DX13. **Done (November 2026, see Details 6).** Securities: add `asset_kind` (shares/fx/crypto) to `broker_statement`, compute Appendix 5 Table 2 per code with 10% expenses on the net gain `[verify on 2026 form]`; add trade date and venue for conversion and the exemption (files: `documents.yaml`, `SalesBuilder2026.kt`, `parameters.yaml`, `form.yaml` app5).
 DX14. **Done (November 2026, see Details 6).** Notary deed: add `share` (%), `acquired_by` (purchase/inheritance/gift → cost 0), `instalments` with the part received in the year, the App. 5 code; say in help that the acquisition price comes from the acquisition deed (files: `documents.yaml`, `SalesBuilder2026.kt`).
 DX15. **Done (November 2026, see Details 4).** NRA statement as a source: rows of payer EIK, name, code, amount, contributions, tax, and reliefs used at the employer; let the engine use it when certificates are missing, with duplicate detection by EIK and code (files: `documents.yaml`, `IncomeBuilder2026.kt`, `skills/tax-law/bg-source-documents`).
 DX16. **Done (November 2026, see Details 9).** Questionnaire: employment questions on main employer and reliefs applied by the employer; F1 multi with lawyer and farm split; an "other income (чл. 35)" path to образец № 4 and Appendix 6; self-insured path without payer documents (files: `questions.yaml`, `IncomeBuilder2026.kt`).
-DX17. Row labels from the 2025 editions: Appendix 3 rows 6–10 and Part I payers; Appendix 10 Parts VIII–XI; correct the form check's App. 1 row reference; re-check on the 2026 forms (files: `form.yaml`, `docs/legal/form-2001-check-2026-11.md`, `skills/tax-law/bg-form-2001-and-appendices`).
-DX18. Skills: fix `bg-source-documents` (sb_45_5, СИС fields, NRA statement fields, 2005/2006 signed by the claimant, payslips not accepted) and `bg-reliefs-and-deductions` (proof column) (files: the two SKILL.md files).
+DX17. **Done (November 2026, see Details 10).** Row labels from the 2025 editions: Appendix 3 rows 6–10 and Part I payers; Appendix 10 Parts VIII–XI; correct the form check's App. 1 row reference; re-check on the 2026 forms (files: `form.yaml`, `docs/legal/form-2001-check-2026-11.md`, `skills/tax-law/bg-form-2001-and-appendices`).
+DX18. **Done (November 2026, see Details 11).** Skills: fix `bg-source-documents` (sb_45_5, СИС fields, NRA statement fields, 2005/2006 signed by the claimant, payslips not accepted) and `bg-reliefs-and-deductions` (proof column) (files: the two SKILL.md files).
 DX19. **Done (November 2026, see Details 8).** Payslips: do not add a payslip document type; point users without a certificate to the NRA statement (files: `documents.yaml` help of `sb_45_1`, client copy).
 
 ## Confirmed as correct

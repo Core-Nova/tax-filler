@@ -20,7 +20,8 @@ class TaxpayerDetailsRepository(
             .sql(
                 """
                 select case_id, first_name, middle_name, last_name, egn_enc, egn_kid, iban_enc, iban_kid, address_enc, address_kid,
-                       phone, email, details::text as details, updated_by, tax_residence, children_enc, children_kid
+                       phone, email, details::text as details, updated_by, tax_residence, children_enc, children_kid,
+                       spouse_enc, spouse_kid, repaired_home_enc, repaired_home_kid
                   from taxpayer_details where case_id = ?
                 """.trimIndent(),
             ).param(caseId)
@@ -44,15 +45,18 @@ class TaxpayerDetailsRepository(
                 """
                 insert into taxpayer_details (case_id, first_name, middle_name, last_name, egn_enc, egn_kid, iban_enc, iban_kid,
                                               address_enc, address_kid, phone, email, details, updated_by, tax_residence,
-                                              children_enc, children_kid)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)
+                                              children_enc, children_kid, spouse_enc, spouse_kid, repaired_home_enc,
+                                              repaired_home_kid)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict (case_id) do update set
                     first_name = excluded.first_name, middle_name = excluded.middle_name, last_name = excluded.last_name,
                     egn_enc = excluded.egn_enc, egn_kid = excluded.egn_kid, iban_enc = excluded.iban_enc, iban_kid = excluded.iban_kid,
                     address_enc = excluded.address_enc, address_kid = excluded.address_kid, phone = excluded.phone,
                     email = excluded.email, details = excluded.details, updated_by = excluded.updated_by,
                     tax_residence = excluded.tax_residence, children_enc = excluded.children_enc,
-                    children_kid = excluded.children_kid, updated_at = now()
+                    children_kid = excluded.children_kid, spouse_enc = excluded.spouse_enc, spouse_kid = excluded.spouse_kid,
+                    repaired_home_enc = excluded.repaired_home_enc, repaired_home_kid = excluded.repaired_home_kid,
+                    updated_at = now()
                 """.trimIndent(),
             ).params(
                 listOf(
@@ -73,6 +77,10 @@ class TaxpayerDetailsRepository(
                     row.taxResidence,
                     row.children?.payload,
                     row.children?.keyId,
+                    row.spouse?.payload,
+                    row.spouse?.keyId,
+                    row.repairedHome?.payload,
+                    row.repairedHome?.keyId,
                 ),
             ).update()
     }
@@ -94,6 +102,8 @@ class TaxpayerDetailsRepository(
         updatedBy = rs.getObject("updated_by", UUID::class.java),
         taxResidence = rs.getString("tax_residence"),
         children = sealed(rs, "children"),
+        spouse = sealed(rs, "spouse"),
+        repairedHome = sealed(rs, "repaired_home"),
     )
 
     private fun sealed(

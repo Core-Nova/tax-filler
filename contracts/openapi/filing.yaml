@@ -493,7 +493,12 @@ paths:
         and `notInStateCare: true` required, at most 20; when children are given, `children.count` and
         `children.disabled_count` are set from them (a different count sent with them is `children_count_mismatch`).
         Echoing a child's masked number (or its other parent's) back unchanged keeps the stored one, matched by the
-        child's place in the list. The children are field-encrypted at rest as one JSON value. Every problem is
+        child's place in the list. The children are field-encrypted at rest as one JSON value. `spouse` (DX12b) is the
+        spouse of Appendix 10 Part V (young-family relief): first and last name and the personal number (ЕГН or ЛНЧ)
+        required when given, `loanSignedBy` `self`, `spouse` or `both` (т. 3); echoing its masked number back keeps the
+        stored one. `repairedHome` is the address of the repaired home of Part VIII т. 3: `settlement` and `street`
+        required when given, `postcode` four digits. An empty object is "not given". Both are field-encrypted at rest as
+        one JSON value each and never sent to tax-engine (it reads the answer L7B for the spouse). Every problem is
         reported at once, by field path.
       x-scopes: [case:write]
       parameters:
@@ -514,10 +519,11 @@ paths:
           description: |
             `validation_failed` with `errors[{field, code}]`. Fields: `firstName`, `middleName`, `lastName`, `egn`,
             `iban`, `address`, `phone`, `email`, `details.<key>`, `taxResidence`, `children`, `children[i].<field>`
-            (`otherParent.<field>` and `disabilityDecision.<field>` below it). Codes: invalid_name, invalid_egn,
-            invalid_iban, iban_not_bulgarian, invalid_address, invalid_phone, invalid_email, invalid_count, invalid_money,
-            unknown_detail, exceeds_children_count, children_count_mismatch, invalid_residence, invalid_role,
-            invalid_date, invalid_text, required, child_in_state_care, too_many_children. Values are never echoed.
+            (`otherParent.<field>` and `disabilityDecision.<field>` below it), `spouse.<field>`, `repairedHome.<field>`.
+            Codes: invalid_name, invalid_egn, invalid_iban, iban_not_bulgarian, invalid_address, invalid_phone,
+            invalid_email, invalid_count, invalid_money, unknown_detail, exceeds_children_count, children_count_mismatch,
+            invalid_residence, invalid_role, invalid_date, invalid_text, required, child_in_state_care, too_many_children,
+            invalid_choice, invalid_postcode. Values are never echoed.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -721,6 +727,8 @@ components:
                   values: { type: object, additionalProperties: { type: string } }
                   taxResidence: { type: [string, 'null'] }
                   children: { type: array, items: { $ref: '#/components/schemas/Child' } }
+                  spouse: { oneOf: [{ $ref: '#/components/schemas/Spouse' }, { type: 'null' }] }
+                  repairedHome: { oneOf: [{ $ref: '#/components/schemas/HomeAddress' }, { type: 'null' }] }
               documents:
                 type: array
                 items:
@@ -946,6 +954,28 @@ components:
           type: [array, 'null']
           maxItems: 20
           items: { $ref: '#/components/schemas/Child' }
+        spouse: { oneOf: [{ $ref: '#/components/schemas/Spouse' }, { type: 'null' }] }
+        repairedHome: { oneOf: [{ $ref: '#/components/schemas/HomeAddress' }, { type: 'null' }] }
+    Spouse:
+      type: object
+      description: |
+        The spouse for the young-family relief (чл. 22а), Appendix 10 Part V т. 3 and т. 6 (DX12b). The personal number is
+        masked when shown unless revealed. Whether the spouse claims the relief is the answer L7B, not a field here.
+      properties:
+        firstName: { type: [string, 'null'] }
+        middleName: { type: [string, 'null'] }
+        lastName: { type: [string, 'null'] }
+        personalId: { type: [string, 'null'], description: ЕГН or ЛНЧ }
+        loanSignedBy: { type: [string, 'null'], enum: [self, spouse, both, null], description: Who signed the mortgage contract (т. 3) }
+    HomeAddress:
+      type: object
+      description: The address of the repaired home (чл. 22е), Appendix 10 Part VIII т. 3.1 to 3.5 (DX12b); one per return.
+      properties:
+        region: { type: [string, 'null'], description: Област (т. 3.1) }
+        municipality: { type: [string, 'null'], description: Община (т. 3.2) }
+        settlement: { type: [string, 'null'], description: Town or village (т. 3.3) }
+        postcode: { type: [string, 'null'], pattern: '^[0-9]{4}$' }
+        street: { type: [string, 'null'], description: Street, number, block, entrance, flat (т. 3.5) }
     Child:
       type: object
       description: One child of forms 2005 and 2006 (Part II т. 1 to 7). Personal numbers are masked when shown unless revealed.
@@ -1032,6 +1062,10 @@ components:
           type: array
           description: The children of forms 2005 and 2006; personal numbers masked like `egn` unless revealed
           items: { $ref: '#/components/schemas/Child' }
+        spouse:
+          oneOf: [{ $ref: '#/components/schemas/Spouse' }, { type: 'null' }]
+          description: The spouse of Appendix 10 Part V; the personal number masked like `egn` unless revealed
+        repairedHome: { oneOf: [{ $ref: '#/components/schemas/HomeAddress' }, { type: 'null' }] }
     DetailsResponse:
       type: object
       required: [case, stored]

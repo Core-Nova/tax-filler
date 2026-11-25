@@ -19,10 +19,10 @@ the stable identifier used in templates, events and the form mapping.
 | `own_business_income` | — (the person's own figures) | the person | per income code: gross, optional payer ЕИК; for the self-insured who declared it to the payers (no slip or certificate) and for private or foreign clients (DX16) | Appendix 3 |
 | `sb_45_7` | Служебна бележка по чл. 45, ал. 7 ЗДДФЛ (образец № 4) | Paying enterprise or self-insured payer, **on request** within 14 days (чл. 45, ал. 8) | payer name, ЕИК; person; year; rows 1 code 601 (compensation for lost profits, penalties), 2 code 603 (interest, also in leasing, except чл. 38, ал. 13), 3 code 604 (production dividends of cooperatives), 4 code 605 (intellectual property by inheritance), 5 code 606 (other sources), 6 advance tax чл. 44а. 2019 text `[verify]`; no 602 on it | Appendix 6 |
 | `other_income` | — (the person's own figures) | the person | one чл. 35 income: code 601 to 606, gross, payer, tax withheld (DX16) | Appendix 6 |
-| `rental_contract` | Договор за наем | Parties | landlord, tenant (ЕГН/ЕИК), property address, monthly rent, period | Appendix 4 |
+| — (no type) | Договор за наем | Parties | landlord, tenant (ЕГН/ЕИК), property address, monthly rent, period. Not a document type of the 2026 pack: rent from individuals is typed through the questions (R1 to R5), rent from companies comes from the slip or the ал. 5 certificate | Appendix 4 |
 | `notary_deed` | Нотариален акт (no official sample) | Notary | sale price and date from the deed of the sale; acquisition price, date and basis (purchase, built, inheritance, gift, restitution) from the **acquisition** document, a separate paper; the person's share; whether the price is paid in instalments over several years and the part received in the year (code 502). Typed, DX14 | Appendix 5 Table 1 (501, 502) |
 | `broker_statement` | Annual statement / realised gains report (Trading 212, Revolut, IBKR, eToro…; no official form) | Broker or exchange | per trade: instrument, ISIN, asset kind (shares/funds, government securities, other bonds, derivatives, other → 508; crypto → 5082; currency → 509), trade date, venue (regulated EU/EEA market or not: the statement rarely says, the person decides), proceeds, cost, currency (converted at the BNB rate of the trade date); dividends and withholding tax are a separate section. Typed, DX13 | Appendix 5 Table 2 (508, 5082, 509), foreign holdings, dividends |
-| `bank_interest_cert` | Удостоверение за лихви | Bank | interest paid, tax withheld | Final tax section |
+| — (no type) | Удостоверение за лихви | Bank | interest paid, tax withheld. Not a document type of the 2026 pack; interest on loans between persons (code 603) is `sb_45_7` or `other_income` | — |
 
 ## The employer certificate, row by row (образец № 1, 2025 edition)
 
@@ -98,14 +98,19 @@ docs/legal/documents-check-2026-11.md, Details 2 and 3. Engineering reading, not
 
 ## Relief documents
 
-| doc_type | Bulgarian name | Fields | Relief |
-| --- | --- | --- | --- |
-| `decl_22v` | Декларация по чл. 22в, ал. 8 (образец 2005; 2006 for чл. 22г) | the **claimant's** own declaration: declarant, role, children's names, ЕГН, birth date, residence, other parent's names and ЕГН, statement of non-use; signed by the claimant, not uploaded: printed pre-filled from "Your details" (DX10) | Children |
-| `telk_decision` | Експертно решение на ТЕЛК/НЕЛК | person, ЕГН, % reduced capacity, validity dates | Disability |
-| `pension_ins_cert` | Удостоверение за доброволно осигуряване | fund, contributions paid in year | Voluntary pension / health / life insurance |
-| `donation_doc` | Договор/свидетелство за дарение | recipient, ЕИК, amount, date | Donations |
-| `mortgage_interest_cert` | Удостоверение от банката за лихви по ипотечен кредит | loan contract, interest paid in year, principal | Young families |
-| `bank_statement` | Банково извлечение | account holder, IBAN, movements | Cashless-payment relief; proof of advance tax paid |
+Types of the 2026 rule pack (`documents.yaml`; all typed, none scanned). Appendix 10 (2025 edition, "Документи, които се
+прилагат") attaches only the donation documents, the bank document for young families and forms 2005 and 2006, and none
+of them when the relief was used in full at the main employer; the other reliefs need no documents with the return.
+
+| doc_type | Bulgarian name | Fields | Relief | With the return |
+| --- | --- | --- | --- | --- |
+| — (generated) | Декларации по чл. 22в, ал. 8 и чл. 22г, ал. 7 (образци 2005 и 2006) | the **claimant's** own declaration: declarant, role, children's names, ЕГН, birth date, residence, other parent's names and ЕГН, statement of non-use; signed by the claimant, not uploaded: printed pre-filled from "Your details" (DX10). The old upload `parent_declaration` is retired | Children, children with disabilities | attached (Part III rows 15, 16) |
+| `donation` | Дарение (документ, че получателят е от списъка и е получил дарението) | recipient name, ЕИК, kind of recipient (code 01 5%, 02 culture 15%, 03 NHIF children / Assisted Reproduction Centre 50%), amount, date; one item per donation | Donations (Appendix 10 Part IV) | attached |
+| `mortgage_bank_certificate` | Удостоверение от банката за лихвите по ипотечния кредит | bank, ЕИК, contract number and date, principal, interest on the first EUR 51 129.19 (100 000 лв) of the principal, all interest. The spouse's names and ЕГН/ЛНЧ (Part V т. 6) are not on it: "Your details" `spouse` (DX12b) | Young families (Part V) | attached |
+| `home_repair_invoice` | Документ за платения труд (фактура или друг документ по чл. 6, ал. 1 ЗСч) с документ за плащането | issuer name, ЕИК or ЕГН/ЛНЧ, number, date, labour paid, total paid (Part VIII т. 6.1 to 6.5). The home's address (т. 3) is one per return: "Your details" `repairedHome` (DX12b) | Home repair (Part VIII) | not attached (declared) |
+| `foreign_tax_proof` | Документ за платен данък в чужбина | country, kind of income, income, tax paid, currency, number, date | Appendix 9 (not computed yet) | attached |
+| — | Експертно решение на ТЕЛК/НЕЛК; удостоверения на пенсионен фонд или застраховател | not document types: the answers (L3, L4, L5) and the amounts in the details (`relief.voluntary_pension`, `relief.voluntary_insurance`) or the employer certificate's rows 7–9 | чл. 18, чл. 19 | not attached |
+| — | Банково извлечение | not a document type: the cashless relief is declared (Appendix 10 Part X) | чл. 22д | not attached |
 
 ## Recognition cues (for rule-based classification)
 

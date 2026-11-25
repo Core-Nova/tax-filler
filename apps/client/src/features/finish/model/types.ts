@@ -24,6 +24,29 @@ export interface DetailsFields {
   taxResidence?: string | null;
   /** The children of forms 2005 and 2006 (filing.yaml `Child`), numbers masked. */
   children?: ChildFields[];
+  /** The spouse of Appendix 10 Part V (filing.yaml `Spouse`), number masked. */
+  spouse?: SpouseFields | null;
+  /** The address of the repaired home of Appendix 10 Part VIII (filing.yaml `HomeAddress`). */
+  repairedHome?: HomeAddressFields | null;
+}
+
+/** The spouse for the young-family relief as filing-service shows it; echoed as it came, so its masked number is kept. */
+export interface SpouseFields {
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
+  personalId?: string | null;
+  /** `self`, `spouse` or `both`: who signed the mortgage contract. */
+  loanSignedBy?: string | null;
+}
+
+/** The address of the home whose repair is claimed (Appendix 10 Part VIII т. 3.1 to 3.5). */
+export interface HomeAddressFields {
+  region?: string | null;
+  municipality?: string | null;
+  settlement?: string | null;
+  postcode?: string | null;
+  street?: string | null;
 }
 
 /** One child of forms 2005 and 2006 as filing-service shows it; echoed as it came, so its masked numbers are kept. */
@@ -70,6 +93,8 @@ export interface PutDetailsBody {
   details: Record<string, string>;
   taxResidence: string | null;
   children: ChildFields[];
+  spouse: SpouseFields | null;
+  repairedHome: HomeAddressFields | null;
 }
 
 export interface FieldError {

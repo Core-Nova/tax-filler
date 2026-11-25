@@ -213,8 +213,8 @@ documents:
         bg: 'Документ от банката за лихвите, платени през 2026 г. по първите 51 129,19 € (100 000 лв.) от главницата на ипотечния кредит за жилището. Прилага се към декларацията.',
         en: 'A document from the bank on the interest paid in 2026 on the first EUR 51,129.19 (100,000 leva) of the principal of the home mortgage. It is attached to the return.',
       }
-    when: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }] }
-    required: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }] }
+    when: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }, { eq: [L7B, 'no'] }] }
+    required: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }, { eq: [L7B, 'no'] }] }
     scanned: false
     repeatable: true
     labelField: bank_name
@@ -949,15 +949,15 @@ fields:
           [
             {
               value: low,
-              label: { bg: 'Други организации от закона (до 5%)', en: 'Other organisations in the law (up to 5%)' },
+              label: { bg: 'Код 01: лечебни и учебни заведения, социални услуги, читалища, организации в обществена полза и другите от списъка (до 5%)', en: 'Code 01: medical and educational institutions, social services, community centres, public-benefit organisations and the others on the list (up to 5%)' },
             },
             {
               value: mid,
-              label: { bg: 'Социални и здравни цели, образование (до 15%)', en: 'Social, health and education causes (up to 15%)' },
+              label: { bg: 'Код 02: дарение за култура (до 15%)', en: 'Code 02: donation for culture (up to 15%)' },
             },
             {
               value: high,
-              label: { bg: 'Определени фондове и институции (до 50%)', en: 'Named funds and institutions (up to 50%)' },
+              label: { bg: 'Код 03: НЗОК за лечение на деца или Център за асистирана репродукция (до 50%)', en: 'Code 03: the National Health Insurance Fund for the treatment of children, or the Assisted Reproduction Centre (up to 50%)' },
             },
           ],
       }
@@ -971,7 +971,8 @@ fields:
     - { key: donation_date, type: date, label: { bg: 'Дата на дарението', en: 'Date of the donation' } }
 
   # Bank certificate (чл. 22а). interest_on_limit is the relief (Appendix 10 Part V т. 8); interest_total, when given, is
-  # shown as the claim. Spouse data of Part V т. 6 come from the person, not from the certificate (not collected yet).
+  # shown as the claim; principal is Part V т. 7 and contract_date т. 4. The spouse's data of Part V т. 6 come from the
+  # person, not from the certificate: filing-service "Your details" `spouse` (sealed, never sent to the engine, DX12b).
   mortgage_bank_certificate:
     - { key: bank_name, type: text, required: true, label: { bg: 'Банка', en: 'Bank' } }
     - { key: bank_eik, type: eik, label: { bg: 'ЕИК на банката', en: 'Company ID (EIK) of the bank' } }
@@ -988,7 +989,9 @@ fields:
 
   # Labour for a home repair (чл. 22е; Appendix 10 Part VIII т. 6.1 to 6.5). labour_amount is what the relief counts;
   # total_amount (т. 6.5, the total paid by the document) when the document also has materials. issuer_name and issuer_egn
-  # stay in filing-service (personal data never reach the engine); the engine sees the number, date, EIK and amounts.
+  # stay in filing-service (personal data never reach the engine); the engine sees the number, date, EIK and amounts. The
+  # address of the repaired home (Part VIII т. 3.1 to 3.5) is one per return (the relief is for one home): filing-service
+  # "Your details" `repairedHome` (sealed, DX12b), not a field of each document.
   home_repair_invoice:
     - { key: issuer_name, type: text, required: true, label: { bg: 'Издател на документа (наименование или име)', en: 'Issuer of the document (name)' } }
     - { key: issuer_eik, type: eik, label: { bg: 'ЕИК на издателя (фирма)', en: 'Company ID (EIK) of the issuer (a firm)' } }

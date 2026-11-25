@@ -17,6 +17,38 @@ data class DetailsInput(
     val taxResidence: String? = null,
     /** The children of the declarations of forms 2005 and 2006; null or empty when none are given. */
     val children: List<ChildDetails>? = null,
+    /** The spouse of Appendix 10 Part V (young-family relief); null when not given. */
+    val spouse: SpouseDetails? = null,
+    /** The address of the repaired home of Appendix 10 Part VIII т. 3; null when not given. */
+    val repairedHome: HomeAddress? = null,
+)
+
+/**
+ * The spouse for the young-family relief (чл. 22а): Appendix 10 Part V т. 6 (names, personal number; the form code 1 or 3
+ * follows from the number) and т. 3 ([loanSignedBy]: `self`, `spouse` or `both` signed the mortgage contract). Whether the
+ * spouse claims the relief is the answer L7B, which the engine reads; these personal data are stored only sealed, never
+ * logged and never sent to the engine.
+ */
+data class SpouseDetails(
+    val firstName: String? = null,
+    val middleName: String? = null,
+    val lastName: String? = null,
+    /** ЕГН or ЛНЧ. */
+    val personalId: String? = null,
+    val loanSignedBy: String? = null,
+)
+
+/**
+ * The address of the home whose repair is claimed (чл. 22е): Appendix 10 Part VIII т. 3.1 region, 3.2 municipality,
+ * 3.3 town or village, 3.4 postcode, 3.5 street, number, block, entrance, flat. One per return: the relief is for one home.
+ * Stored sealed like the person's own address.
+ */
+data class HomeAddress(
+    val region: String? = null,
+    val municipality: String? = null,
+    val settlement: String? = null,
+    val postcode: String? = null,
+    val street: String? = null,
 )
 
 /** The other parent (or the other foster parent, relative or close person) of a child: form 2005/2006 т. 7. */
@@ -71,13 +103,17 @@ data class TaxpayerDetails(
     val details: Map<String, String> = emptyMap(),
     val taxResidence: String? = null,
     val children: List<ChildDetails> = emptyList(),
+    val spouse: SpouseDetails? = null,
+    val repairedHome: HomeAddress? = null,
 ) {
     /** True when nothing at all has been given. */
     val isEmpty: Boolean
         get() =
             listOf(firstName, middleName, lastName, egn, iban, address, phone, email, taxResidence).all { it == null } &&
                 details.isEmpty() &&
-                children.isEmpty()
+                children.isEmpty() &&
+                spouse == null &&
+                repairedHome == null
 }
 
 /** What a read of the details shows: the stored values, or suggestions from documents while nothing is stored. */

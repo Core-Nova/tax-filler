@@ -34,6 +34,8 @@ class DetailsDtoMapper {
             request.details.orEmpty(),
             request.taxResidence,
             request.children?.map(ChildDtos::toModel),
+            request.spouse?.let(ReliefDetailDtos::toModel),
+            request.repairedHome?.let(ReliefDetailDtos::toModel),
         )
 
     fun toResponse(view: DetailsView) =
@@ -69,6 +71,8 @@ class DetailsDtoMapper {
         details = details.details,
         taxResidence = details.taxResidence,
         children = details.children.map { ChildDtos.toDto(it, masked) },
+        spouse = details.spouse?.let { ReliefDetailDtos.toDto(it, masked) },
+        repairedHome = details.repairedHome?.let(ReliefDetailDtos::toDto),
     )
 
     /** What submission-service prints on forms 2005 and 2006; numbers masked unless the view is [DeclarationsView.whole]. */

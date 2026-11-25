@@ -391,7 +391,7 @@ class FormRowsTest {
     }
 
     @Test
-    fun `the cashless relief alone fills Part IX of appendix 10 but not the total of the reliefs`() {
+    fun `the cashless relief alone fills Part X of appendix 10 but not the total of the reliefs`() {
         val c = Cases.compute(Cases.employee("30000.00", "2970.00", mapOf("L8" to "yes")))
         c.value("main.IV.reliefs_total") shouldBe "0.00"
         c.value("app10.total.allowed") shouldBe "0.00"

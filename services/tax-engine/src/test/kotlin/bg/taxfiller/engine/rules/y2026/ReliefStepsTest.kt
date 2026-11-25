@@ -14,6 +14,7 @@ private fun Computation.allowed(key: String) = reliefs.single { it.key == key }.
 
 private val REPAIR = mapOf("L9" to "yes", "L9E" to "bg", "L9F" to "yes", "L9G" to "yes")
 private val CHILDREN = mapOf("S3" to "yes", "L1" to "no", "L2" to "no")
+private val MORTGAGE = mapOf("L7" to "yes", "L7A" to "yes", "L7B" to "no")
 
 class ReliefStepsTest {
     @Test
@@ -221,14 +222,14 @@ class ReliefStepsTest {
     @Test
     fun `mortgage interest counts in full for a principal within the limit`() {
         val details = mapOf("relief.mortgage.interest" to "1500.00", "relief.mortgage.principal" to "40000.00")
-        val c = compute(employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"), details))
+        val c = compute(employee("20000.00", "2000.00", MORTGAGE, details))
         c.allowed("mortgage_interest") shouldBe "1500.00"
     }
 
     @Test
     fun `mortgage interest is cut in proportion above the principal limit`() {
         val details = mapOf("relief.mortgage.interest" to "2000.00", "relief.mortgage.principal" to "102258.38")
-        val c = compute(employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"), details))
+        val c = compute(employee("20000.00", "2000.00", MORTGAGE, details))
         c.allowed("mortgage_interest") shouldBe "1000.00"
         c.verify shouldContain "relief.mortgage.principal_cap"
     }
@@ -241,6 +242,28 @@ class ReliefStepsTest {
         val unsure = compute(employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "unsure"), details))
         unsure.reliefs.shouldBeEmpty()
         unsure.issues.single { it.code == "relief_answer_unsure" }.refs shouldBe listOf("answer:L7A")
+    }
+
+    @Test
+    fun `mortgage relief is left out when the spouse claims it, since article 22a gives it to one spouse and never splits it`() {
+        val details = mapOf("relief.mortgage.interest" to "1500.00", "relief.mortgage.principal" to "40000.00")
+        val spouse = compute(employee("20000.00", "2000.00", MORTGAGE + mapOf("L7B" to "yes"), details))
+        spouse.reliefs.shouldBeEmpty()
+        spouse.taxableBase.toPlainString() shouldBe "20000.00"
+        spouse.issues.single { it.code == "relief_spouse_claims" }.refs shouldBe listOf("answer:L7B")
+        val unsure = compute(employee("20000.00", "2000.00", MORTGAGE + mapOf("L7B" to "unsure"), details))
+        unsure.reliefs.shouldBeEmpty()
+        unsure.issues.single { it.code == "relief_answer_unsure" }.refs shouldBe listOf("answer:L7B")
+    }
+
+    @Test
+    fun `a missing spouse answer is an error and the mortgage relief waits`() {
+        val details = mapOf("relief.mortgage.interest" to "1500.00", "relief.mortgage.principal" to "40000.00")
+        val c = compute(employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"), details))
+        c.reliefs.shouldBeEmpty()
+        c.issues.single { it.code == "answer_missing" }.refs shouldBe listOf("answer:L7B")
+        // with the spouse leaving it: 20000.00 - 1500.00 = 18500.00
+        compute(employee("20000.00", "2000.00", MORTGAGE, details)).taxableBase.toPlainString() shouldBe "18500.00"
     }
 
     @Test
@@ -414,7 +437,7 @@ class ReliefStepsTest {
     @Test
     fun `the interest on the first part from the bank certificate is the mortgage relief, the details are not read`() {
         val details = mapOf("relief.mortgage.interest" to "5000.00", "relief.mortgage.principal" to "40000.00")
-        val base = employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"), details)
+        val base = employee("20000.00", "2000.00", MORTGAGE, details)
         val c = compute(base.copy(items = base.items + bankCertificate("b1", "1100.00", "1600.00")))
         c.allowed("mortgage_interest") shouldBe "1100.00"
         c.reliefs
@@ -431,14 +454,14 @@ class ReliefStepsTest {
 
     @Test
     fun `two bank certificates add up`() {
-        val base = employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"))
+        val base = employee("20000.00", "2000.00", MORTGAGE)
         val c = compute(base.copy(items = base.items + bankCertificate("b1", "700.00") + bankCertificate("b2", "300.00")))
         c.allowed("mortgage_interest") shouldBe "1000.00"
     }
 
     @Test
     fun `a bank certificate without the interest is reported and the relief waits`() {
-        val base = employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"))
+        val base = employee("20000.00", "2000.00", MORTGAGE)
         val item = CaseItem("b1", "mortgage_bank_certificate", "TYPED", mapOf("bank_name" to "Bank"))
         val calc = Cases.calculate(base.copy(items = base.items + item))
         calc.computation.reliefs.shouldBeEmpty()

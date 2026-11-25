@@ -1,7 +1,7 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: '2026.0.10'
+version: '2026.0.11'
 currency: EUR
 
 blocks:
@@ -827,6 +827,25 @@ questions:
       }
     options: *yesNoUnsure
 
+  # чл. 22а, ал. 3 ЗДДФЛ (2026 handbook fiche II.II.6; Appendix 10 Part V т. 2): the relief is used only when the spouse does
+  # not use it for the year. It is not split between the spouses: "yes" leaves the relief out (WARNING relief_spouse_claims).
+  # The spouse's names and personal number (Part V т. 6) are kept in filing-service ("Your details", sealed), never here.
+  - key: L7B
+    block: reliefs
+    type: SINGLE
+    when: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }] }
+    text:
+      {
+        bg: 'Ще ползва ли съпругът или съпругата ти облекчението за млади семейства за 2026 г.?',
+        en: 'Will your spouse claim the young-family relief for 2026?',
+      }
+    help:
+      {
+        bg: 'За една година облекчението ползва само единият съпруг и то не се дели. Ако съпругът ти го ползва, ти не можеш. Ако го ползвате и двамата, всеки дължи данъка за ползваната от него част.',
+        en: 'For one year only one spouse uses the relief, and it is not split. If your spouse uses it, you cannot. If you both use it, each of you owes the tax on the part they used.',
+      }
+    options: *yesNoUnsure
+
   - key: L8
     block: reliefs
     when: { not: { includes: [S1, none] } }
@@ -959,8 +978,8 @@ questions:
       }
     help:
       {
-        bg: 'Свързани лица са например съпрузи, роднини по права линия и братя и сестри, работодател и работник, и фирма, в която ти или твой близък участвате или управлявате. Фирма или майстор без такава връзка с теб могат да извършат ремонта. При „не“ или „не съм сигурен“ облекчението не се прилага.',
-        en: 'Related persons are for example spouses, direct relatives and siblings, an employer and an employee, and a firm that you or a close relative own or manage. A firm or a tradesperson without such a link to you may do the work. With "no" or "not sure" the relief is not applied.',
+        bg: 'Свързани лица (§ 1, т. 3 от ДР на ДОПК) са например: съпрузи; роднини по права линия без ограничение (родители, деца, баби, внуци); по съребрена линия до трета степен (братя и сестри, чичовци, лели, вуйчовци, племенници); по сватовство до втора степен (родители и братя и сестри на съпруга); работодател и работник; съдружници; ти и фирма, която управляваш, контролираш или в която имаш над 5% от гласовете; лица, едното от които е направило дарение на другото. Фирма или майстор без такава връзка с теб могат да извършат ремонта. При „не“ или „не съм сигурен“ облекчението не се прилага.',
+        en: 'Related persons (§ 1, item 3 of the Additional Provisions of the Tax and Social Security Procedure Code) are for example: spouses; relatives in the direct line without limit (parents, children, grandparents, grandchildren); collateral relatives up to the third degree (siblings, uncles, aunts, nephews, nieces); in-laws up to the second degree (your spouse''s parents and siblings); an employer and an employee; business partners; you and a firm that you manage or control or in which you hold more than 5% of the votes; persons one of whom made a gift to the other. A firm or a tradesperson without such a link to you may do the work. With "no" or "not sure" the relief is not applied.',
       }
     options: *yesNoUnsure
 

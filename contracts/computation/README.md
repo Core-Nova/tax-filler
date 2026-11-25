@@ -221,8 +221,11 @@ appendices:
   replaces it, from 1; `from` is then read from each element); `total: true` adds every value the path reaches;
   `sign: to_pay|to_refund` splits the signed `tax.result` into the amount to pay or to refund; `round: whole_down` cuts
   the amount down to whole units (the form's own rule, `Money.wholeDown`, never half-up; omitted = 2 places half-up);
-  `formRow` is the official row number: filled for **Part IV only**, from the BGN edition of form 2001 (service 298 of
-  the government register). **Re-check every `formRow` against the 2026 form in January 2027.** Appendix rows have none (their pages were not at hand).
+  `formRow` is the official row number: Part IV rows `1` to `12` from the BGN edition of form 2001 (service 298 of the
+  government register); since form 2026.8.0 (DX17) also rows of Appendices 1, 3 and 10 as `<part>.<row>` of their 2025
+  editions (`II.7`, `II.10`, `VIII.6.5`, `IX.11`), only where one official row holds exactly our value (the column is in
+  the label). **Re-check every `formRow` against the 2026 forms in January 2027.** It is part of the form model, not of
+  the `formRows` output. Appendices 4, 5 and 6 have none yet.
   `external` (on a part) lists rows the engine does not compute, the person's own choices and data that filing-service and
   submission-service fill (Part IV rows 12.1 to 12.4); they share the code space and have no value in `formRows`.
 - **Paths** are a small language of our own (`FormPath`), not a script: `name` (field), `name[]` (every element
@@ -231,7 +234,7 @@ appendices:
   (`table1[]`: taxed properties with `code`, `price`, `cost`, `difference`, `expenses`, `received`, `taxable`; `table2[]`: per
   code `code`, `proceeds`, `cost`, `gains`, `losses`; `table2Total[]`: none or one with the sums and `net`, `expenses`,
   `taxable`), `equalisation[]` (none or one element, so
-  its rows are 0.00 for a person who is not self-insured), `reliefs[]` (also `inReturn` = allowed less what the employer already applied), `tax`, `appendix3` (sums of the freelance incomes: `income` = row 7, `advanceContributions` = row 8, `finalContributions` = row 9; `payers[]` = one element per payer EIK and code of the freelance incomes with a payer document (`eik`, `name`, `code`, `gross`, `refs`) and `others[]` = per code the incomes without one (`code`, `gross`, `refs`), for Part I), with the income and relief fields named in
+  its rows are 0.00 for a person who is not self-insured), `reliefs[]` (also `inReturn` = allowed less what the employer already applied), `tax`, `appendix3` (sums of the freelance incomes: `income` = Part II row 6, `advanceContributions` = row 7, `finalContributions` = row 8 (2025 edition; the 2017 one had 7, 8, 9); `payers[]` = one element per payer EIK and code of the freelance incomes with a payer document (`eik`, `name`, `code`, `gross`, `refs`) and `others[]` = per code the incomes without one (`code`, `gross`, `refs`), for Part I), with the income and relief fields named in
   the contract above); nothing else is reachable and nothing is looked up by reflection.
 - **Check at start.** `RulePacks.validateAtStart` loads `form.yaml` with the other pack files. The load fails the
   service start (and a test) on: an unknown field or filter field, a filter value outside a closed set (`category`, `kind`),
@@ -248,11 +251,11 @@ appendices:
   engine rows: filing-service and submission-service fill them from the details (т. 9 self-insured and т. 10 under
   чл. 40, ал. 5 ЗЗО come with FX09); III is derived; V (cross-border tax schemes, чл. 143я ДОПК) is a title, the product
   does not support it; there is no Part VI. Part IV is exactly rows 1 to 12: `main.IV.total_base` (1), `reliefs_total` (2,
-  = Appendix 10 Part VIII total, no cashless relief), `taxable_base` (3), `tax_due` (4), `cashless_relief` (5),
+  = Appendix 10 Part IX row 11 column 4 in the 2025 edition, no cashless relief), `taxable_base` (3), `tax_due` (4), `cashless_relief` (5),
   `tax_withheld` (6), `tax_after_deductions` (7), `advance_paid` (8), `to_pay` (9), `discount` (10),
   `to_pay_after_discount` (11, whole units down), `to_refund` (12, whole units down); 12.1 to 12.4 are `external`. The relief
   rows left Part IV for appendix 10 (claimed and allowed per relief, `app10.<relief>.employer` = the part an employer applied, the total
-  `app10.total.allowed` and Part IX `app10.cashless.credit`, the amount of the relief: non-zero exactly when it is granted).
+  `app10.total.allowed` and Part X `app10.cashless.credit`, the amount of the relief: non-zero exactly when it is granted).
   Appendices 1 (employment), 3 (freelance), 4 (rent) with a repeated block per income and totals (appendix 3 also carries
   the rows that reduce the base, see below); appendix 5 (form 2026.6.0, DX13, DX14) has Table 1 repeated per taxed property
   (`app5.t1.sale[].price|cost|difference|expenses|received|taxable` over `appendix5.table1[]`, total `app5.t1.total`), Table 2
@@ -340,7 +343,12 @@ reading was taken; change them here first, then in code.
   of `interest_total` where given; the details `relief.mortgage.*` are then not read and `relief.mortgage.principal_cap`
   is not used. Form rows: `app10.V.certificate[].interest` and `app10.VIII.document[].amount`, one per document; the
   number, date and EIK are in `documents`. The issuer's name and personal number (`issuer_name`, `issuer_egn`) stay in
-  filing-service: `*_name` and `*_egn` fields never reach the engine.
+  filing-service: `*_name` and `*_egn` fields never reach the engine. **Spouse (DX12b, pack 2026.0.11):** чл. 22а, ал. 3 grants
+  the relief only when the spouse does not use it for the year, never split; L7B (asked when L7 and L7A are yes) "no" lets
+  it through, "yes" leaves it out with WARNING `relief_spouse_claims`, "not sure" with `relief_answer_unsure`, no answer is
+  ERROR `answer_missing`; `mortgage_bank_certificate` is listed and required only with L7B "no". The spouse's names and
+  personal number (Part V т. 6) and the repaired home's address (Part VIII т. 3) are filing-service details (`spouse`,
+  `repairedHome`, sealed): the engine never receives them.
 - **Donations from documents (J08).** `DonationsRelief` reads `donation` items (`recipient_class` low, mid or high, and
   `amount`; one per donation) and sums the amounts per class before the class caps (5%, 15%, 50% of the total base) and
   the 65% overall cap. Items win over `relief.donations.low|mid|high` in the details, which still work when there is
@@ -444,7 +452,8 @@ reading was taken; change them here first, then in code.
   `sale_currency_not_converted`, ERROR `sale_share_invalid`, WARNINGs `sale_gift_cost_zero`, `sale_cost_before_1998`,
   `sale_received_above_price`, `regulated_market_not_exempt`, `sale_code_mismatch` (DX13, DX14), WARNING `selfinsured_unsure` (F3 "not sure"), WARNING `selfinsured_months_assumed`,
   ERROR `selfinsured_months_invalid`, ERROR `non_resident_not_supported` (S2 "no"), WARNING `resident_unsure`. ERROR `answer_missing`
-  when an answer the computation needs is absent (for home repair: L9A, L9B, L9C when it applies, L9E, L9F, L9G), WARNING
+  when an answer the computation needs is absent (for home repair: L9A, L9B, L9C when it applies, L9E, L9F, L9G; for the
+  mortgage: L7B), WARNING `relief_spouse_claims` (L7B "yes": the spouse uses the young-family relief, DX12b), WARNING
   `relief_contractor_condition` (L9E "another country" or "not sure", or L9G "no" or "not sure": home repair not applied),
   WARNING `relief_home_business_condition` (L9F "no" or "not sure"), WARNING `foreign_tax_not_computed` (a confirmed
   `foreign_tax_proof`: kept for the accountant, nothing computed from it). The earlier L9D is no longer read (DX11).

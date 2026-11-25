@@ -12,9 +12,13 @@
 #   sign      to_pay or to_refund: the signed result split into the amount to pay or to refund
 #   round     how the form cuts the amount. Not given: 2 places, half-up. whole_down: cut down to whole
 #             units, never half-up (1000.31 and 1000.95 both become 1000; Money.wholeDown)
-#   formRow   the number of the row on the official form. Filled for Part IV only: those numbers come from the
-#             BGN edition of the form and MUST be re-checked against the 2026 form (EUR edition) when the NRA
-#             publishes it in January 2027. Appendix rows have none: their pages were not part of the file.
+#   formRow   the number of the row on the official form. Part IV: the row ('1' to '12'), from the BGN edition of
+#             form 2001. Appendices 1, 3 and 10 (DX17): '<part>.<row>' of their 2025 editions (образци 2011, 2031,
+#             2010, read November 2026), e.g. 'II.10' or 'VIII.6.5'; the column, where the row has several, is named
+#             in the label. Filled only where one official row holds exactly the value of our row; a row with no
+#             formRow is ours (per employer, per document) or spans several official rows. Every formRow MUST be
+#             re-checked against the 2026 forms (EUR editions) when the NRA publishes them in January 2027 [verify 2026].
+#             Appendices 4, 5 and 6 have none yet.
 #   external  (on a part) rows of the official form the engine does not compute: personal data and the person's
 #             own choices. filing-service and submission-service fill them; they have a code and formRow, no value.
 #
@@ -36,7 +40,13 @@
 # computed. Appendix 6 (other sources, чл. 35) has rows since 2026.7.0 (DX16) and is provisional: its 2025 edition was not
 # read. Appendix 10 (reliefs, образец 2010) is confirmed by the official form. A provisional appendix goes to `verify` when
 # it is used.
-formVersion: '2026.7.0'
+#
+# 2026.8.0 (DX17): labels and formRow of Appendices 1, 3 and 10 follow their 2025 editions. Appendix 3: Part I payers of
+# codes 304 and 307 (rows 1.1 to 1.5, totals of other payers rows 2 and 3), Part II rows 1 to 10 (6 total taxable income,
+# 7 contributions withheld or paid in advance, 8 final contributions, 9 abroad, 10 annual base), Part III row 1 tax withheld;
+# the 2017 numbering (rows 7 to 11, payers in Part III) is gone. Appendix 10: Parts I to VII, VIII home repair, IX the totals
+# (row 11 column 4 to Part IV row 2), X cashless payments, XI farmers (чл. 22з, not computed). Codes are unchanged.
+formVersion: '2026.8.0'
 taxYear: 2026
 
 parts:
@@ -57,7 +67,7 @@ parts:
     title: { bg: 'Част IV. Изчисляване на данъка върху общата годишна данъчна основа', en: 'Part IV. Tax on the total annual tax base' }
     rows:
       - { code: main.IV.total_base, formRow: '1', label: { bg: 'Сума от годишните данъчни основи по чл. 17 от ЗДДФЛ', en: 'Sum of the annual tax bases' }, from: totalBase }
-      # the same total as Appendix 10 Part VIII row 10; the cashless relief is not in it (row 5)
+      # the same total as Appendix 10 Part IX row 11 column 4 (2025 edition); the cashless relief is not in it (row 5)
       - { code: main.IV.reliefs_total, formRow: '2', label: { bg: 'Общ размер на данъчните облекчения', en: 'Total tax reliefs' }, from: totalReliefs }
       - { code: main.IV.taxable_base, formRow: '3', label: { bg: 'Обща годишна данъчна основа', en: 'Total annual tax base' }, from: taxableBase }
       - { code: main.IV.tax_due, formRow: '4', label: { bg: 'Данък върху общата годишна данъчна основа', en: 'Tax on the total annual tax base' }, from: tax.due }
@@ -86,19 +96,32 @@ parts:
 appendices:
   - id: '1'
     title: { bg: 'Приложение 1. Доходи от трудови правоотношения', en: 'Appendix 1. Employment income' }
+    # 2025 edition (образец 2011): Part I row 1.1 to 1.5 one employer each (EIK, name, code, amount in column 5), rows 2 to 4
+    # totals by code of payers that are not employers; Part II by code column (3: 101, 4: 102, 5: 103) rows 1 taxable income,
+    # 2 contributions withheld, 3 and 4 the self-insured (code 102), 5 abroad, 6 annual base, row 7 the sum of row 6 (to
+    # Part IV row 1 of form 2001); Part III row 1 the tax withheld (the last row of the certificate), row 2 чл. 37 tax.
+    # Our rows per employer carry the Part II amounts of each employer; only the amount of Part I has a formRow.
     rows:
-      # Part II row 1 per employer: column 5 of the certificate, before contributions; row 6 is the base after them
-      - { code: 'app1.employer[].taxable_income', label: { bg: 'Облагаем доход от работодател', en: 'Taxable income from an employer' }, repeat: 'incomes[category=EMPLOYMENT]', from: gross }
-      - { code: 'app1.employer[].contributions', label: { bg: 'Удържани осигурителни вноски', en: 'Contributions withheld' }, repeat: 'incomes[category=EMPLOYMENT]', from: contributions }
-      - { code: 'app1.employer[].base', label: { bg: 'Годишна данъчна основа', en: 'Annual tax base' }, repeat: 'incomes[category=EMPLOYMENT]', from: taxable }
+      # Part I column 5 per employer, and Part II row 1 of its code: column 5 of the certificate, before contributions
+      - { code: 'app1.employer[].taxable_income', formRow: 'I.1', label: { bg: 'Част I, ред 1: размер на дохода от работодателя (к. 5)', en: 'Part I, row 1: income from the employer (col. 5)' }, repeat: 'incomes[category=EMPLOYMENT]', from: gross }
+      - { code: 'app1.employer[].contributions', label: { bg: 'Удържани задължителни осигурителни вноски (Част II, ред 2, за този работодател)', en: 'Mandatory contributions withheld (Part II, row 2, this employer)' }, repeat: 'incomes[category=EMPLOYMENT]', from: contributions }
+      - { code: 'app1.employer[].base', label: { bg: 'Годишна данъчна основа (Част II, ред 6, за този работодател)', en: 'Annual tax base (Part II, row 6, this employer)' }, repeat: 'incomes[category=EMPLOYMENT]', from: taxable }
       # the tax of the main employer's certificate is its row 20 (Part III row 1), so it covers the other employers' rows it lists
-      - { code: 'app1.employer[].tax_withheld', label: { bg: 'Удържан данък', en: 'Tax withheld' }, repeat: 'incomes[category=EMPLOYMENT]', from: taxWithheld }
-      - { code: app1.total.taxable_income, label: { bg: 'Общо облагаем доход', en: 'Total taxable income' }, from: 'incomes[category=EMPLOYMENT].gross', total: true }
-      - { code: app1.total.base, label: { bg: 'Годишна данъчна основа', en: 'Annual tax base' }, from: 'incomes[category=EMPLOYMENT].taxable', total: true }
-      - { code: app1.total.tax_withheld, label: { bg: 'Общо удържан данък', en: 'Total tax withheld' }, from: 'incomes[category=EMPLOYMENT].taxWithheld', total: true }
+      - { code: 'app1.employer[].tax_withheld', label: { bg: 'Удържан данък (Част III, ред 1, за този работодател)', en: 'Tax withheld (Part III, row 1, this employer)' }, repeat: 'incomes[category=EMPLOYMENT]', from: taxWithheld }
+      # Part II row 1 summed over the code columns (the form keeps one value per code: no formRow)
+      - { code: app1.total.taxable_income, label: { bg: 'Придобит облагаем доход от трудови правоотношения, общо (Част II, ред 1)', en: 'Taxable employment income, all codes (Part II, row 1)' }, from: 'incomes[category=EMPLOYMENT].gross', total: true }
+      - { code: app1.total.base, formRow: 'II.7', label: { bg: 'Част II, ред 7: годишна данъчна основа (сбор от ред 6)', en: 'Part II, row 7: annual tax base (sum of row 6)' }, from: 'incomes[category=EMPLOYMENT].taxable', total: true }
+      - { code: app1.total.tax_withheld, formRow: 'III.1', label: { bg: 'Част III, ред 1: общ размер на удържания данък от работодателя', en: 'Part III, row 1: total tax withheld by the employers' }, from: 'incomes[category=EMPLOYMENT].taxWithheld', total: true }
 
   - id: '3'
-    title: { bg: 'Приложение 3. Други доходи от стопанска дейност', en: 'Appendix 3. Other business income' }
+    title: { bg: 'Приложение 3. Доходи от друга стопанска дейност', en: 'Appendix 3. Income from other business activity' }
+    # 2025 edition (образец 2031), DX17: Part I payers of codes 304 and 307 (rows 1.1 to 1.5 enterprises and self-insured
+    # payers, column 5 the amount; row 2 code 304 and row 3 code 307 from other payers, as totals); Part II by expense column
+    # (4: codes 301 and 3011, 60%; 6: 302 to 305 and 3061, 40%; 8: 306 and 307, 25%) rows 1 income, 2 income taxed under
+    # чл. 26 in earlier years (not asked: row 3 = row 1), 3 sum, 4 expenses, 5 taxable income per column, 6 total taxable
+    # income, 7 contributions withheld or paid in advance, 8 final contributions (8.1 those under чл. 40, ал. 5 ЗЗО), 9 abroad,
+    # 10 annual base (to Part IV row 1 of form 2001); Part III row 1 tax withheld by payers (чл. 43, ал. 4), 2 patent tax,
+    # 3 чл. 37 tax. The person's own advance tax is not in Appendix 3: it is Part IV row 8 of form 2001.
     rows:
       - { code: 'app3.income[].gross', label: { bg: 'Брутен размер на дохода', en: 'Gross income' }, repeat: 'incomes[category=FREELANCE]', from: gross }
       - { code: 'app3.income[].statutory_expenses', label: { bg: 'Нормативно признати разходи', en: 'Statutory expenses' }, repeat: 'incomes[category=FREELANCE]', from: statutoryExpenses }
@@ -106,35 +129,35 @@ appendices:
       - { code: 'app3.income[].taxable', label: { bg: 'Облагаем доход', en: 'Taxable income' }, repeat: 'incomes[category=FREELANCE]', from: taxable }
       - { code: 'app3.income[].tax_withheld', label: { bg: 'Удържан данък', en: 'Tax withheld' }, repeat: 'incomes[category=FREELANCE]', from: taxWithheld }
       - { code: 'app3.income[].advance_paid', label: { bg: 'Внесен авансов данък', en: 'Advance tax paid' }, repeat: 'incomes[category=FREELANCE]', from: advancePaid }
-      - { code: app3.total.taxable, label: { bg: 'Годишна данъчна основа за доходите от друга стопанска дейност', en: 'Annual tax base of other business income' }, from: 'incomes[category=FREELANCE].taxable', total: true }
-      - { code: app3.total.tax_withheld, label: { bg: 'Общо удържан данък', en: 'Total tax withheld' }, from: 'incomes[category=FREELANCE].taxWithheld', total: true }
-      - { code: app3.total.advance_paid, label: { bg: 'Общо внесен авансов данък', en: 'Total advance tax paid' }, from: 'incomes[category=FREELANCE].advancePaid', total: true }
-      # Part II by expense column (2025 edition: codes 301 and 3011 at 60%, 302 to 305 and 3061 at 40%, 306 and 307 at
-      # 25%; every income carries its code and rate, DX07): row 1 income, row 4 expenses, row 5 taxable income per column
-      - { code: app3.II.c60.income, label: { bg: 'Доходи с код 301 и 3011: придобит доход (ред 1)', en: 'Codes 301 and 3011: income (row 1)' }, from: 'incomes[expenseRate=60].gross', total: true }
-      - { code: app3.II.c60.expenses, label: { bg: 'Доходи с код 301 и 3011: разходи за дейността 60% (ред 4)', en: 'Codes 301 and 3011: expenses 60% (row 4)' }, from: 'incomes[expenseRate=60].statutoryExpenses', total: true }
-      - { code: app3.II.c40.income, label: { bg: 'Доходи с кодове от 302 до 305 и 3061: придобит доход (ред 1)', en: 'Codes 302 to 305 and 3061: income (row 1)' }, from: 'incomes[expenseRate=40].gross', total: true }
-      - { code: app3.II.c40.expenses, label: { bg: 'Доходи с кодове от 302 до 305 и 3061: разходи за дейността 40% (ред 4)', en: 'Codes 302 to 305 and 3061: expenses 40% (row 4)' }, from: 'incomes[expenseRate=40].statutoryExpenses', total: true }
-      - { code: app3.II.c25.income, label: { bg: 'Доходи с кодове 306 и 307: придобит доход (ред 1)', en: 'Codes 306 and 307: income (row 1)' }, from: 'incomes[expenseRate=25].gross', total: true }
-      - { code: app3.II.c25.expenses, label: { bg: 'Доходи с кодове 306 и 307: разходи за дейността 25% (ред 4)', en: 'Codes 306 and 307: expenses 25% (row 4)' }, from: 'incomes[expenseRate=25].statutoryExpenses', total: true }
-      # Part I: payers of codes 304 and 307 that gave a document (enterprise or self-insured payer, one row per payer and
-      # code; the EIK, name and code are `payerEik`, `payerName` and `code` of the incomes the row's refs name), and the
-      # totals of the same codes from other payers (typed income F5). A document whose code is not known (warning
-      # income_code_unknown) is in no Part I row.
-      - { code: 'app3.I.payer304[].amount', label: { bg: 'Платец на доходи с код 304: размер на дохода', en: 'Payer of code 304 income: amount' }, repeat: 'appendix3.payers[code=304]', from: gross }
-      - { code: 'app3.I.payer307[].amount', label: { bg: 'Платец на доходи с код 307: размер на дохода', en: 'Payer of code 307 income: amount' }, repeat: 'appendix3.payers[code=307]', from: gross }
-      - { code: app3.I.other304, label: { bg: 'Обща сума на доходите с код 304 от платци, които не са предприятия', en: 'Code 304 income from payers that are not enterprises, total' }, from: 'appendix3.others[code=304].gross', total: true }
-      - { code: app3.I.other307, label: { bg: 'Обща сума на доходите с код 307 от платци, които не са предприятия', en: 'Code 307 income from payers that are not enterprises, total' }, from: 'appendix3.others[code=307].gross', total: true }
-      # Rows 6 to 10 of Part II (numbers of the 2017 edition below, [verify]: the 2025 edition has 6 total taxable income,
-      # 7 contributions withheld or paid in advance, 8 final contributions, 9 abroad, 10 annual base; no formRow is filled).
-      # row 7: income after statutory expenses, before contributions
-      - { code: app3.total.income_before_contributions, label: { bg: 'Общ размер на облагаемия доход (ред 7)', en: 'Total taxable income (row 7)' }, from: appendix3.income }
-      # row 8: contributions withheld by payers or paid in advance; row 9: final contributions of the year (the positive
+      - { code: app3.total.taxable, formRow: 'II.10', label: { bg: 'Част II, ред 10: годишна данъчна основа за доходите от друга стопанска дейност', en: 'Part II, row 10: annual tax base of income from other business activity' }, from: 'incomes[category=FREELANCE].taxable', total: true }
+      - { code: app3.total.tax_withheld, formRow: 'III.1', label: { bg: 'Част III, ред 1: авансово удържан данък от платеца по чл. 43, ал. 4', en: 'Part III, row 1: advance tax withheld by the payers (чл. 43, ал. 4)' }, from: 'incomes[category=FREELANCE].taxWithheld', total: true }
+      # not a row of Appendix 3: the person's own advance tax goes to Part IV row 8 of form 2001; kept for the person to check
+      - { code: app3.total.advance_paid, label: { bg: 'Внесен от теб авансов данък (не е в приложението: ред 8 на Част IV)', en: 'Advance tax you paid (not in the appendix: Part IV row 8)' }, from: 'incomes[category=FREELANCE].advancePaid', total: true }
+      # Part II by expense column (codes 301 and 3011 at 60%, column 4; 302 to 305 and 3061 at 40%, column 6; 306 and 307 at
+      # 25%, column 8; every income carries its code and rate, DX07): row 1 income, row 4 expenses. Row 2 is not asked, so
+      # row 3 equals row 1.
+      - { code: app3.II.c60.income, formRow: 'II.1', label: { bg: 'Част II, ред 1, к. 4: придобит доход с код 301 и 3011', en: 'Part II, row 1, col. 4: income, codes 301 and 3011' }, from: 'incomes[expenseRate=60].gross', total: true }
+      - { code: app3.II.c60.expenses, formRow: 'II.4', label: { bg: 'Част II, ред 4, к. 4: разходи за дейността (60 на сто от ред 3)', en: 'Part II, row 4, col. 4: expenses (60% of row 3)' }, from: 'incomes[expenseRate=60].statutoryExpenses', total: true }
+      - { code: app3.II.c40.income, formRow: 'II.1', label: { bg: 'Част II, ред 1, к. 6: придобит доход с кодове от 302 до 305 и 3061', en: 'Part II, row 1, col. 6: income, codes 302 to 305 and 3061' }, from: 'incomes[expenseRate=40].gross', total: true }
+      - { code: app3.II.c40.expenses, formRow: 'II.4', label: { bg: 'Част II, ред 4, к. 6: разходи за дейността (40 на сто от ред 3)', en: 'Part II, row 4, col. 6: expenses (40% of row 3)' }, from: 'incomes[expenseRate=40].statutoryExpenses', total: true }
+      - { code: app3.II.c25.income, formRow: 'II.1', label: { bg: 'Част II, ред 1, к. 8: придобит доход с кодове 306 и 307', en: 'Part II, row 1, col. 8: income, codes 306 and 307' }, from: 'incomes[expenseRate=25].gross', total: true }
+      - { code: app3.II.c25.expenses, formRow: 'II.4', label: { bg: 'Част II, ред 4, к. 8: разходи за дейността (25 на сто от ред 3)', en: 'Part II, row 4, col. 8: expenses (25% of row 3)' }, from: 'incomes[expenseRate=25].statutoryExpenses', total: true }
+      # Part I: payers of codes 304 and 307 that gave a document (enterprise or self-insured payer, rows 1.1 to 1.5, one per
+      # payer and code; the EIK, name and code are `payerEik`, `payerName` and `code` of the incomes the row's refs name),
+      # and the totals of the same codes from other payers (typed income F5; rows 2 and 3). A document whose code is not
+      # known (warning income_code_unknown) is in no Part I row.
+      - { code: 'app3.I.payer304[].amount', formRow: 'I.1', label: { bg: 'Част I, ред 1, к. 5: платец на доходи с код 304, размер на дохода', en: 'Part I, row 1, col. 5: payer of code 304 income, amount' }, repeat: 'appendix3.payers[code=304]', from: gross }
+      - { code: 'app3.I.payer307[].amount', formRow: 'I.1', label: { bg: 'Част I, ред 1, к. 5: платец на доходи с код 307, размер на дохода', en: 'Part I, row 1, col. 5: payer of code 307 income, amount' }, repeat: 'appendix3.payers[code=307]', from: gross }
+      - { code: app3.I.other304, formRow: 'I.2', label: { bg: 'Част I, ред 2: обща сума на доходите с код 304, платците на които не са предприятия или самоосигуряващи се лица', en: 'Part I, row 2: code 304 income from payers that are neither enterprises nor self-insured, total' }, from: 'appendix3.others[code=304].gross', total: true }
+      - { code: app3.I.other307, formRow: 'I.3', label: { bg: 'Част I, ред 3: обща сума на доходите с код 307, платците на които не са предприятия или самоосигуряващи се лица', en: 'Part I, row 3: code 307 income from payers that are neither enterprises nor self-insured, total' }, from: 'appendix3.others[code=307].gross', total: true }
+      # Part II row 6: income after statutory expenses, before contributions (the sum of row 5)
+      - { code: app3.total.income_before_contributions, formRow: 'II.6', label: { bg: 'Част II, ред 6: общ размер на облагаемия доход', en: 'Part II, row 6: total taxable income' }, from: appendix3.income }
+      # row 7: contributions withheld by payers or paid in advance; row 8: final contributions of the year (the positive
       # balance of образец 2004); together they equal what the engine took off the freelance incomes, so
-      # row 7 - row 8 - row 9 is the annual base below
-      - { code: app3.contributions.advance_or_withheld, label: { bg: 'Удържани или внесени авансово осигурителни вноски (ред 8)', en: 'Contributions withheld or paid in advance (row 8)' }, from: appendix3.advanceContributions }
-      - { code: app3.contributions.final, label: { bg: 'Окончателни осигурителни вноски (ред 9)', en: 'Final contributions of the year (row 9)' }, from: appendix3.finalContributions }
-      # row 10, contributions paid abroad: not modelled yet (no question asks for them), so no row
+      # row 6 - row 7 - row 8 is the annual base (row 10). Row 8.1 (чл. 40, ал. 5 ЗЗО) and row 9 (contributions paid
+      # abroad) are not modelled yet (no question asks for them), so they have no row.
+      - { code: app3.contributions.advance_or_withheld, formRow: 'II.7', label: { bg: 'Част II, ред 7: задължителни осигурителни вноски, удържани или внесени авансово през годината', en: 'Part II, row 7: mandatory contributions withheld or paid in advance in the year' }, from: appendix3.advanceContributions }
+      - { code: app3.contributions.final, formRow: 'II.8', label: { bg: 'Част II, ред 8: окончателни осигурителни вноски', en: 'Part II, row 8: final contributions' }, from: appendix3.finalContributions }
   - id: '4'
     title: { bg: 'Приложение 4. Доходи от наем и други права или имущество', en: 'Appendix 4. Rent and paid use of rights or property' }
     rows:
@@ -217,36 +240,50 @@ appendices:
   - id: '8'
     title: { bg: 'Приложение 8. Доходи от източници в чужбина', en: 'Appendix 8. Income from sources abroad' }
 
-  # образец 2010, confirmed by the official form (finding 10). Part VIII feeds Part IV row 2; Part IX is the cashless relief.
+  # образец 2010, 2025 edition (published 29 December 2025), DX17. First table: reliefs used in full at the main employer
+  # (ticks); Part I чл. 18 (row 1); Part II чл. 19 (rows 1 to 3 voluntary pension: paid, relief on the чл. 17 bases, on the
+  # чл. 28 base; rows 4 to 6 the same for health and life insurance); Part III чл. 20 (row 1); Part IV donations (rows 1, 3, 5
+  # paid per code 01, 02, 03; 2, 4, 6 the relief per code; 7 the total relief); Part V young families (т. 1 residence, 2 the
+  # spouse will not use it, 3 who signed the loan, 4 contract date and age under 35, 5 only home, 6 the spouse's names and
+  # personal number, 7 principal, 8 the relief); Part VI children (rows 1 to 3 one of the amounts, 4 used by the other parent,
+  # 5 the relief); Part VII children with disabilities (rows 1 count, 2 maximum, 3 used by the other parent, 4 the relief);
+  # Part VIII home repair (т. 1 residence, 2 sole or co-owner, 3 the home in Bulgaria and its address 3.1 to 3.5, 4 who did the
+  # work, 5 not a trader's home, 6 the document 6.1 to 6.5, 7 not related, 8 the co-owners' cap, 9 the relief); Part IX the
+  # reliefs by type (rows 1 to 10, column 3 the amount, column 4 against the чл. 17 bases, column 5 against the чл. 28 base;
+  # row 11 the total, column 4 to Part IV row 2 of form 2001); Part X cashless payments (т. 1 to 3, statements only; the
+  # relief is Part IV row 5 of form 2001); Part XI farmers (чл. 22з, not computed). The statements and personal data of
+  # Parts V and VIII (spouse, address, issuer's name) are not in the computation: filing-service keeps them (DX12b).
   - id: '10'
-    title: { bg: 'Приложение 10. Данъчни облекчения', en: 'Appendix 10. Tax reliefs' }
+    title: { bg: 'Приложение 10. Ползване на данъчни облекчения', en: 'Appendix 10. Use of tax reliefs' }
     rows:
-      - { code: app10.working_capacity.allowed, label: { bg: 'Намалена работоспособност: признато', en: 'Reduced working capacity: allowed' }, from: 'reliefs[key=working_capacity].allowed' }
-      - { code: app10.voluntary_pension.claimed, label: { bg: 'Доброволни пенсионни вноски: заявено', en: 'Voluntary pension: claimed' }, from: 'reliefs[key=voluntary_pension].claimed' }
-      - { code: app10.voluntary_pension.allowed, label: { bg: 'Доброволни пенсионни вноски: признато', en: 'Voluntary pension: allowed' }, from: 'reliefs[key=voluntary_pension].allowed' }
-      - { code: app10.voluntary_insurance.claimed, label: { bg: 'Доброволно осигуряване: заявено', en: 'Voluntary insurance: claimed' }, from: 'reliefs[key=voluntary_insurance].claimed' }
-      - { code: app10.voluntary_insurance.allowed, label: { bg: 'Доброволно осигуряване: признато', en: 'Voluntary insurance: allowed' }, from: 'reliefs[key=voluntary_insurance].allowed' }
-      - { code: app10.pension_service.claimed, label: { bg: 'Изкупен осигурителен стаж: заявено', en: 'Bought-back pension service: claimed' }, from: 'reliefs[key=pension_service].claimed' }
-      - { code: app10.pension_service.allowed, label: { bg: 'Изкупен осигурителен стаж: признато', en: 'Bought-back pension service: allowed' }, from: 'reliefs[key=pension_service].allowed' }
-      - { code: app10.donations.claimed, label: { bg: 'Дарения: заявено', en: 'Donations: claimed' }, from: 'reliefs[key=donations].claimed' }
-      - { code: app10.donations.allowed, label: { bg: 'Дарения: признато', en: 'Donations: allowed' }, from: 'reliefs[key=donations].allowed' }
-      - { code: app10.mortgage_interest.claimed, label: { bg: 'Лихви по ипотечен кредит: заявено', en: 'Mortgage interest: claimed' }, from: 'reliefs[key=mortgage_interest].claimed' }
-      - { code: app10.mortgage_interest.allowed, label: { bg: 'Лихви по ипотечен кредит: признато', en: 'Mortgage interest: allowed' }, from: 'reliefs[key=mortgage_interest].allowed' }
-      - { code: app10.children.allowed, label: { bg: 'Деца: признато', en: 'Children: allowed' }, from: 'reliefs[key=children].allowed' }
-      - { code: app10.children_disabled.allowed, label: { bg: 'Деца с увреждания: признато', en: 'Children with disabilities: allowed' }, from: 'reliefs[key=children_disabled].allowed' }
-      - { code: app10.home_repair.claimed, label: { bg: 'Ремонт на жилище: заявено', en: 'Home repair: claimed' }, from: 'reliefs[key=home_repair].claimed' }
-      - { code: app10.home_repair.allowed, label: { bg: 'Ремонт на жилище: признато', en: 'Home repair: allowed' }, from: 'reliefs[key=home_repair].allowed' }
-      # Part V т. 8 per bank certificate (`mortgage_bank_certificate`): the interest paid in the year on the first part of the
-      # principal; contract number and date and the bank's EIK are `number`, `date`, `issuerEik` of the relief's `documents`
+      - { code: app10.working_capacity.allowed, formRow: 'I.1', label: { bg: 'Част I, ред 1: облекчение за лица с намалена работоспособност', en: 'Part I, row 1: relief for reduced working capacity' }, from: 'reliefs[key=working_capacity].allowed' }
+      - { code: app10.voluntary_pension.claimed, formRow: 'II.1', label: { bg: 'Част II, ред 1: лични вноски за допълнително доброволно осигуряване', en: 'Part II, row 1: personal contributions to voluntary pension insurance' }, from: 'reliefs[key=voluntary_pension].claimed' }
+      - { code: app10.voluntary_pension.allowed, formRow: 'II.2', label: { bg: 'Част II, ред 2: облекчение за доброволно осигуряване (до 10% от ред 1 на Част IV)', en: 'Part II, row 2: voluntary pension relief (up to 10% of Part IV row 1)' }, from: 'reliefs[key=voluntary_pension].allowed' }
+      - { code: app10.voluntary_insurance.claimed, formRow: 'II.4', label: { bg: 'Част II, ред 4: вноски за доброволно здравно осигуряване и премии по застраховки „Живот“', en: 'Part II, row 4: voluntary health insurance and life insurance premiums' }, from: 'reliefs[key=voluntary_insurance].claimed' }
+      - { code: app10.voluntary_insurance.allowed, formRow: 'II.5', label: { bg: 'Част II, ред 5: облекчение за здравно осигуряване и застраховки „Живот“ (до 10% от ред 1 на Част IV)', en: 'Part II, row 5: health and life insurance relief (up to 10% of Part IV row 1)' }, from: 'reliefs[key=voluntary_insurance].allowed' }
+      - { code: app10.pension_service.claimed, label: { bg: 'Лични вноски за осигурителен стаж (чл. 9а КСО): платено', en: 'Contributions for pension service (чл. 9а КСО): paid' }, from: 'reliefs[key=pension_service].claimed' }
+      - { code: app10.pension_service.allowed, formRow: 'III.1', label: { bg: 'Част III, ред 1: облекчение за лични вноски за осигурителен стаж', en: 'Part III, row 1: relief for contributions for pension service' }, from: 'reliefs[key=pension_service].allowed' }
+      # Part IV rows 1, 3 and 5 hold the gifts per code; our claimed amount is their sum (no formRow)
+      - { code: app10.donations.claimed, label: { bg: 'Част IV: направени дарения, общо (редове 1, 3 и 5)', en: 'Part IV: donations made, total (rows 1, 3 and 5)' }, from: 'reliefs[key=donations].claimed' }
+      - { code: app10.donations.allowed, formRow: 'IV.7', label: { bg: 'Част IV, ред 7: общ размер на облекчението за дарения', en: 'Part IV, row 7: total donations relief' }, from: 'reliefs[key=donations].allowed' }
+      - { code: app10.mortgage_interest.claimed, label: { bg: 'Част V: платени лихви по ипотечния кредит', en: 'Part V: mortgage interest paid' }, from: 'reliefs[key=mortgage_interest].claimed' }
+      - { code: app10.mortgage_interest.allowed, formRow: 'V.8', label: { bg: 'Част V, т. 8: облекчение за млади семейства (лихви по първите 51 129,19 € от главницата)', en: 'Part V, item 8: young-family relief (interest on the first EUR 51,129.19 of the principal)' }, from: 'reliefs[key=mortgage_interest].allowed' }
+      - { code: app10.children.allowed, formRow: 'VI.5', label: { bg: 'Част VI, ред 5: облекчение за деца', en: 'Part VI, row 5: children relief' }, from: 'reliefs[key=children].allowed' }
+      - { code: app10.children_disabled.allowed, formRow: 'VII.4', label: { bg: 'Част VII, ред 4: облекчение за деца с увреждания', en: 'Part VII, row 4: relief for children with disabilities' }, from: 'reliefs[key=children_disabled].allowed' }
+      - { code: app10.home_repair.claimed, label: { bg: 'Част VIII: платено за труд по ремонта', en: 'Part VIII: paid for the labour of the repair' }, from: 'reliefs[key=home_repair].claimed' }
+      - { code: app10.home_repair.allowed, formRow: 'VIII.9', label: { bg: 'Част VIII, т. 9: облекчение за подобрения и/или ремонт на жилище', en: 'Part VIII, item 9: home improvement or repair relief' }, from: 'reliefs[key=home_repair].allowed' }
+      # Part V т. 8 holds one amount; per bank certificate (`mortgage_bank_certificate`) the interest paid in the year on the
+      # first part of the principal; contract number and date and the bank's EIK are `number`, `date`, `issuerEik` of the
+      # relief's `documents`
       - { code: 'app10.V.certificate[].interest', label: { bg: 'Част V: лихви по първата част от главницата по удостоверението на банката', en: 'Part V: interest on the first part of the principal, per bank certificate' }, repeat: 'reliefs[key=mortgage_interest].documents[]', from: amount }
       # Part VIII т. 6.5 per document for the labour (`home_repair_invoice`): the total paid by the document; т. 6.1 to 6.3 (number,
       # date, issuer EIK) are `number`, `date`, `issuerEik` of the relief's `documents`; the issuer's name and a personal number
       # stay in the confirmed document (filing-service), never in the computation
-      - { code: 'app10.VIII.document[].amount', label: { bg: 'Част VIII т. 6.5: обща платена сума по документа', en: 'Part VIII item 6.5: total paid by the document' }, repeat: 'reliefs[key=home_repair].documents[]', from: amount }
+      - { code: 'app10.VIII.document[].amount', formRow: 'VIII.6.5', label: { bg: 'Част VIII, т. 6.5: общ размер на платената сума по документа', en: 'Part VIII, item 6.5: total paid by the document' }, repeat: 'reliefs[key=home_repair].documents[]', from: amount }
       # the part of each relief an employer already applied (certificate rows 7 to 14). It is inside the allowed amount
       # above, never added to it: the return recomputes the full relief and the employer's share shows only through the
       # tax withheld (row 20). Equal to the allowed amount = the relief was used in full at the employer (first table of
-      # the appendix, documents not attached).
+      # the appendix: a tick, the part not filled, documents not attached, the amount only in Part IX). No formRow.
       - { code: app10.working_capacity.employer, label: { bg: 'Намалена работоспособност: ползвано при работодателя', en: 'Reduced working capacity: used at the employer' }, from: 'reliefs[key=working_capacity].alreadyApplied' }
       - { code: app10.voluntary_pension.employer, label: { bg: 'Доброволни пенсионни вноски: ползвано при работодателя', en: 'Voluntary pension: used at the employer' }, from: 'reliefs[key=voluntary_pension].alreadyApplied' }
       - { code: app10.voluntary_insurance.employer, label: { bg: 'Доброволно осигуряване: ползвано при работодателя', en: 'Voluntary insurance: used at the employer' }, from: 'reliefs[key=voluntary_insurance].alreadyApplied' }
@@ -254,12 +291,13 @@ appendices:
       - { code: app10.donations.employer, label: { bg: 'Дарения: ползвано при работодателя', en: 'Donations: used at the employer' }, from: 'reliefs[key=donations].alreadyApplied' }
       - { code: app10.children.employer, label: { bg: 'Деца: ползвано при работодателя', en: 'Children: used at the employer' }, from: 'reliefs[key=children].alreadyApplied' }
       - { code: app10.children_disabled.employer, label: { bg: 'Деца с увреждания: ползвано при работодателя', en: 'Children with disabilities: used at the employer' }, from: 'reliefs[key=children_disabled].alreadyApplied' }
-      # Part VIII row 10 column 4: the same amount as Part IV row 2 (no cashless relief in it)
-      - { code: app10.total.allowed, label: { bg: 'Общ размер на данъчните облекчения', en: 'Total tax reliefs' }, from: totalReliefs }
-      # Part IX: the cashless relief is claimed. The row holds the relief amount (Part IV row 5), not a 1/0 marker: it is
-      # non-zero exactly when the engine grants the relief (conditions met, no public debts), so Part III lists the
-      # appendix for it without a new computation field. A claim for a person whose tax is zero gives 0 and no row.
-      - { code: app10.cashless.credit, label: { bg: 'Безкасови плащания (Част IX): облекчение', en: 'Cashless payments (Part IX): relief' }, from: tax.credits }
+      # Part IX row 11 column 4: the same amount as Part IV row 2 (no cashless relief in it)
+      - { code: app10.total.allowed, formRow: 'IX.11', label: { bg: 'Част IX, ред 11, к. 4: общ размер на облекченията, с които се намалява сумата от годишните данъчни основи', en: 'Part IX, row 11, col. 4: total reliefs that reduce the sum of the annual tax bases' }, from: totalReliefs }
+      # Part X: the cashless relief is claimed (т. 1 to 3 are statements). The row holds the relief amount (Part IV row 5 of
+      # form 2001), not a 1/0 marker: it is non-zero exactly when the engine grants the relief (conditions met, no public
+      # debts), so Part III lists the appendix for it without a new computation field. A claim for a person whose tax is zero
+      # gives 0 and no row. No formRow: Part X has no amount.
+      - { code: app10.cashless.credit, label: { bg: 'Безкасови плащания (Част X): облекчение (ред 5 на Част IV)', en: 'Cashless payments (Part X): relief (Part IV row 5)' }, from: tax.credits }
 
 # Documents attached to the return (Part III rows 14.1, 15, 16)
 attachments:

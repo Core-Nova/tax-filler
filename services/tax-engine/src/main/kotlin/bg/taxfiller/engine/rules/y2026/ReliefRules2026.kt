@@ -159,6 +159,10 @@ class DonationsRelief : ReliefRule {
  * paid in the year on the first part of the principal (EUR 51 129.19, 100 000 лв); when there are such documents their
  * sum is the relief and the details are not read. Without one, the older details (`relief.mortgage.interest` and
  * `relief.mortgage.principal`) still work: the interest is cut in proportion above the principal limit.
+ *
+ * чл. 22а, ал. 3: the relief is used only when the spouse does not use it for the year (L7B); it is not split between the
+ * spouses. "yes" leaves it out (WARNING `relief_spouse_claims`), "not sure" too (`relief_answer_unsure`), no answer is an
+ * error. The spouse's names and personal number (Appendix 10 Part V т. 6) stay in filing-service: the engine has the answer only.
  */
 class MortgageInterestRelief : ReliefRule {
     override val key = "mortgage_interest"
@@ -166,8 +170,20 @@ class MortgageInterestRelief : ReliefRule {
 
     override fun applies(run: Run2026): Boolean {
         if (run.eq("L7", "unsure")) run.warning("relief_answer_unsure", "answer:L7")
-        if (run.eq("L7", "yes") && run.eq("L7A", "unsure")) run.warning("relief_answer_unsure", "answer:L7A")
-        return run.eq("L7", "yes") && run.eq("L7A", "yes")
+        if (!run.eq("L7", "yes")) return false
+        if (run.eq("L7A", "unsure")) run.warning("relief_answer_unsure", "answer:L7A")
+        return run.eq("L7A", "yes") && spouseLeavesIt(run)
+    }
+
+    /** True when the spouse does not use the relief this year (L7B "no"); otherwise records why it is left out. */
+    private fun spouseLeavesIt(run: Run2026): Boolean {
+        when (run.answer(SPOUSE)?.toString()) {
+            "no" -> return true
+            null -> run.error("answer_missing", "answer:$SPOUSE")
+            "unsure" -> run.warning("relief_answer_unsure", "answer:$SPOUSE")
+            else -> run.warning("relief_spouse_claims", "answer:$SPOUSE")
+        }
+        return false
     }
 
     override fun claim(
@@ -185,7 +201,7 @@ class MortgageInterestRelief : ReliefRule {
         val limit = run.params.number(articleKey)
         // interest counts only for the part of the principal up to the limit
         val share = if (principal <= limit) interest else Money.ratio(interest, limit, principal)
-        return ReliefClaim(interest, share, listOf("answer:L7", "answer:L7A", "detail:$INTEREST", "detail:$PRINCIPAL"))
+        return ReliefClaim(interest, share, listOf("answer:L7", "answer:L7A", "answer:$SPOUSE", "detail:$INTEREST", "detail:$PRINCIPAL"))
     }
 
     /** The certificates' interest on the first part of the principal is the relief; null when none of them can be read. */
@@ -193,10 +209,11 @@ class MortgageInterestRelief : ReliefRule {
         val read = ReliefDocuments2026.read(run, SPEC)
         // an unreadable certificate already raised item_field_missing with its own missing detail
         if (read.isEmpty()) return null
-        return ReliefDocuments2026.claimOf(read, read.sumOf { it.counted }, listOf("answer:L7", "answer:L7A"))
+        return ReliefDocuments2026.claimOf(read, read.sumOf { it.counted }, listOf("answer:L7", "answer:L7A", "answer:$SPOUSE"))
     }
 
     companion object {
+        private const val SPOUSE = "L7B"
         private const val INTEREST = "relief.mortgage.interest"
         private const val PRINCIPAL = "relief.mortgage.principal"
         private val SPEC =

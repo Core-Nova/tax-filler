@@ -47,6 +47,8 @@ class ExportMapper {
             d.details,
             d.taxResidence,
             d.children.map { ChildDtos.toDto(it, masked = false) },
+            d.spouse?.let { ReliefDetailDtos.toDto(it, masked = false) },
+            d.repairedHome?.let(ReliefDetailDtos::toDto),
         )
 
     private fun document(d: DocumentExport) = ExportDocumentDto(d.documentId, d.docType, d.source, d.at, d.fields)

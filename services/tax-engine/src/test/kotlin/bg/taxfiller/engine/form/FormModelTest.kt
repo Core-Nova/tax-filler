@@ -196,9 +196,37 @@ class FormModelTest {
     }
 
     @Test
-    fun `only Part IV rows carry a number of the official form`() {
+    fun `of the main form only Part IV rows carry a number of the official form`() {
         val model = FormModel.load(2026)
         model.parts.flatMap { it.rows }.all { (it.formRow != null) == it.code.startsWith("main.IV.") } shouldBe true
-        model.appendices.flatMap { it.rows }.all { it.formRow == null } shouldBe true
+    }
+
+    @Test
+    fun `appendix rows carry part and row of the 2025 editions, only in appendices 1, 3 and 10`() {
+        val model = FormModel.load(2026)
+        val numbered = model.appendices.flatMap { a -> a.rows.filter { it.formRow != null }.map { a.id to it } }
+        numbered.map { it.first }.toSet() shouldBe setOf("1", "3", "10")
+        numbered.all { (_, row) -> Regex("^[IVX]+\\.\\d+(\\.\\d+)?$").matches(row.formRow!!) } shouldBe true
+        val byCode = model.appendices.flatMap { it.rows }.associate { it.code to it.formRow }
+        // Appendix 1 (образец 2011): Part II row 7 is the base that feeds Part IV row 1; Part III row 1 the tax withheld
+        byCode["app1.total.base"] shouldBe "II.7"
+        byCode["app1.total.tax_withheld"] shouldBe "III.1"
+        // Appendix 3 (образец 2031): payers in Part I, Part II rows 6 to 10 (the 2017 edition had 7 to 11)
+        byCode["app3.I.payer304[].amount"] shouldBe "I.1"
+        byCode["app3.I.other307"] shouldBe "I.3"
+        byCode["app3.total.income_before_contributions"] shouldBe "II.6"
+        byCode["app3.contributions.advance_or_withheld"] shouldBe "II.7"
+        byCode["app3.contributions.final"] shouldBe "II.8"
+        byCode["app3.total.taxable"] shouldBe "II.10"
+        byCode["app3.total.tax_withheld"] shouldBe "III.1"
+        // Appendix 10 (образец 2010): VIII home repair, IX the totals (row 11 to Part IV row 2), X cashless (no amount)
+        byCode["app10.home_repair.allowed"] shouldBe "VIII.9"
+        byCode["app10.VIII.document[].amount"] shouldBe "VIII.6.5"
+        byCode["app10.mortgage_interest.allowed"] shouldBe "V.8"
+        byCode["app10.total.allowed"] shouldBe "IX.11"
+        byCode["app10.cashless.credit"] shouldBe null
+        // rows per employer or per document that are not one official row have none
+        byCode["app1.employer[].base"] shouldBe null
+        byCode["app10.V.certificate[].interest"] shouldBe null
     }
 }

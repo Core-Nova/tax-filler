@@ -85,14 +85,15 @@ class TaxpayerDetailsService(
 
     /**
      * A client that shows the masked numbers and sends them back unchanged means "keep the stored ones": the person's
-     * own, and each child's and other parent's (matched by the child's place in the list).
+     * own, each child's and other parent's (matched by the child's place in the list), and the spouse's.
      */
     private fun keepStoredNumbers(
         input: DetailsInput,
         stored: TaxpayerDetails,
     ): DetailsInput {
         val children = input.children?.mapIndexed { i, child -> keepChildNumbers(child, stored.children.getOrNull(i)) }
-        return input.copy(egn = kept(input.egn, stored.egn), children = children)
+        val spouse = input.spouse?.let { it.copy(personalId = kept(it.personalId, stored.spouse?.personalId)) }
+        return input.copy(egn = kept(input.egn, stored.egn), children = children, spouse = spouse)
     }
 
     private fun keepChildNumbers(

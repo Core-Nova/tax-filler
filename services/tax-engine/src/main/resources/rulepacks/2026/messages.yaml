@@ -112,6 +112,9 @@ issues:
   relief_contractor_condition:
     bg: 'Облекчението за ремонт не е приложено: ремонтът трябва да е извършен от лице или фирма от България, друга държава от ЕС или ЕИП, с които не сте свързани лица (отговорът е „не“, „не съм сигурен“ или „от друга държава“). Фирма може да извърши ремонта.'
     en: 'The home repair relief was not applied: the work must be done by a person or a firm from Bulgaria or another EU or EEA state that is not related to you (the answer is "no", "not sure" or "another country"). A firm may do the work.'
+  relief_spouse_claims:
+    bg: 'Облекчението за млади семейства не е приложено: за една година го ползва само единият съпруг, а ти отговори, че съпругът ти ще го ползва.'
+    en: 'The young-family relief was not applied: only one spouse uses it for a year, and you answered that your spouse will use it.'
   relief_home_business_condition:
     bg: 'Облекчението за ремонт не е приложено: жилището не бива да е включено в предприятието на търговец, например в имуществото на твой ЕТ (отговорът е „не“ или „не съм сигурен“).'
     en: 'The home repair relief was not applied: the home must not be part of the business of a trader, for example the assets of your sole proprietorship (the answer is "no" or "not sure").'

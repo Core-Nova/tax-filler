@@ -147,13 +147,18 @@ none. Design: contracts/questions/README.md, "Repeaters".
   those with a non-zero row; a provisional one adds `form.appendix.<id>` to `verify`; none is provisional in 2026).
   Structure (FX05 to FX07, FX10): Part I taxpayer data and Part II data of the proxy or legal representative have no engine
   rows (filing and submission fill them); Part V is a title only; there is no Part VI. Part IV is rows 1 to 12 of the form with
-  `formRow` filled (`main.IV.total_base` 1, `reliefs_total` 2 = Appendix 10 Part VIII total without the cashless relief,
+  `formRow` filled (`main.IV.total_base` 1, `reliefs_total` 2 = Appendix 10 Part IX row 11 column 4 (2025 edition) without the cashless relief,
   `taxable_base` 3, `tax_due` 4, `cashless_relief` 5, `tax_withheld` 6, `tax_after_deductions` 7, `advance_paid` 8 = the person's own
   advance only, `to_pay` 9, `discount` 10, `to_pay_after_discount` 11, `to_refund` 12; 11 and 12 are cut down with `Money.wholeDown`,
   the computation keeps cents). Rows 12.1 to 12.4 are `external`: the person's choices, filled by filing and submission. The
-  `formRow` numbers come from the BGN edition and must be re-checked against the 2026 form in January 2027; appendix rows have none.
-  The reliefs live in Appendix 10 (confirmed, образец 2010: per relief, the part an employer applied (`app10.<relief>.employer` = `alreadyApplied`, inside the allowed amount, never added to it), the total, and Part IX
-  `app10.cashless.credit`). Foreign final taxes belong to Appendix 8 (no rows yet).
+  `formRow` numbers come from the BGN edition and must be re-checked against the 2026 form in January 2027. Since form
+  2026.8.0 (DX17) rows of Appendices 1, 3 and 10 carry `formRow` as `<part>.<row>` of their 2025 editions (App. 1 `II.7`
+  base, `III.1` tax; App. 3 Part I payers `I.1` to `I.3`, Part II `II.1`, `II.4`, `II.6` to `II.8`, `II.10`, `III.1`; App. 10
+  `I.1` to `VIII.9`, `VIII.6.5`, `IX.11`), only where one official row holds exactly the value; `FormModelTest` pins them.
+  The reliefs live in Appendix 10 (confirmed, образец 2010: per relief, the part an employer applied (`app10.<relief>.employer` = `alreadyApplied`, inside the allowed amount, never added to it), the total (Part IX row 11), and Part X
+  `app10.cashless.credit`). The young-family relief needs L7B "no" (the spouse does not use it, чл. 22а, ал. 3; pack
+  2026.0.11, DX12b): "yes" is WARNING `relief_spouse_claims`. The spouse's and the repaired home's personal data stay in
+  filing-service. Foreign final taxes belong to Appendix 8 (no rows yet).
   Attachments (FX08, FX09): `attachments:` in form.yaml lists the documents of Part III rows 14.1 (образец 2004: the self-insured
   equalisation rows `att2004.*`, moved out of Appendix 3), 15 (form 2005, children relief) and 16 (form 2006, disabled children);
   each has `attachedWhen`, a path to amounts, and is listed in `Computation.attachments` when they add up to more than 0. Appendix 3 has

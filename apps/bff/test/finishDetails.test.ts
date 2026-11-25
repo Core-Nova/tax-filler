@@ -190,6 +190,48 @@ describe('details: children of forms 2005 and 2006', () => {
   });
 });
 
+describe('details: spouse and repaired home of Appendix 10 (DX12b)', () => {
+  const person = new Synthetic(9).person();
+
+  it('passes the spouse and the repaired home on, and refuses an unknown field in either', async () => {
+    filing.by.putDetails = {
+      status: 200,
+      body: { case: caseBody({ version: 10 }), stored: { details: {} } },
+    };
+    const spouse = {
+      firstName: 'Съпруг',
+      middleName: null,
+      lastName: person.familyName,
+      personalId: '******1234',
+      loanSignedBy: 'both',
+    };
+    const repairedHome = {
+      region: 'Примерна',
+      municipality: 'Примерна',
+      settlement: 'гр. Примерград',
+      postcode: '1000',
+      street: 'ул. Тестова 1',
+    };
+    const payload = { spouse, repairedHome, details: {} };
+    const res = await app.inject({ method: 'PUT', url: `${base}/details`, payload, headers });
+    expect(res.statusCode).toBe(200);
+    expect(filing.callOf('putDetails')?.args).toEqual([CASE, payload, undefined]);
+
+    for (const wrong of [
+      { spouse: { ...spouse, claims: true } },
+      { repairedHome: { ...repairedHome, country: 'BG' } },
+    ]) {
+      const bad = await app.inject({
+        method: 'PUT',
+        url: `${base}/details`,
+        payload: wrong,
+        headers,
+      });
+      expect(bad.statusCode).toBe(400);
+    }
+  });
+});
+
 describe('missing', () => {
   it('adds the place to open to each entry, in the order filing gave', async () => {
     filing.by.missing = {
