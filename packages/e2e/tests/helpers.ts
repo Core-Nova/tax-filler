@@ -58,6 +58,21 @@ export async function tick(page: Page, label: string): Promise<void> {
   await option(page, label, 'checkbox').click();
 }
 
+/**
+ * Answers the two employer questions that follow E1: E4 (a main employer on 31 December) and E5
+ * (reliefs applied by an employer).
+ */
+export async function answerEmployerQuestions(
+  page: Page,
+  answers: { mainEmployer: 'Да' | 'Не'; employerReliefs: 'Да' | 'Не' } = {
+    mainEmployer: 'Да',
+    employerReliefs: 'Не',
+  },
+): Promise<void> {
+  await pick(page, answers.mainEmployer); // E4
+  await pick(page, answers.employerReliefs); // E5
+}
+
 export async function proceed(page: Page): Promise<void> {
   const before = await heading(page).innerText();
   await page.getByRole('button', { name: 'Продължи' }).click();

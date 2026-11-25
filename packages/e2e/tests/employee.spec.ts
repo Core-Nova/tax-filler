@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { interview, pick, proceed, startInterview, tick } from './helpers';
+import { answerEmployerQuestions, interview, pick, proceed, startInterview, tick } from './helpers';
 
 test('employee journey from start to the done screen', async ({ page }) => {
   await startInterview(page);
@@ -8,6 +8,7 @@ test('employee journey from start to the done screen', async ({ page }) => {
   await proceed(page);
   await pick(page, 'Да'); // S2
   await pick(page, '1'); // E1
+  await answerEmployerQuestions(page); // E4 yes, E5 no
   await pick(page, 'Не'); // S4
   await pick(page, 'Да'); // S3 (children, asked in reliefs)
   await pick(page, 'Не, аз ще го ползвам'); // L1
@@ -28,6 +29,8 @@ test('employee journey from start to the done screen', async ({ page }) => {
     S1: ['employed'],
     S2: 'yes',
     E1: '1',
+    E4: 'yes',
+    E5: 'no',
     S4: 'no',
     S3: 'yes',
     L2: 'no',

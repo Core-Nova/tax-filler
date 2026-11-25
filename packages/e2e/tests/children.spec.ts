@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { BFF, expect, test } from './fixtures';
 import { Synthetic } from '../../test-data/src/index';
-import { interview, pick, proceed, startInterview, tick } from './helpers';
+import { answerEmployerQuestions, interview, pick, proceed, startInterview, tick } from './helpers';
 import { pdfPagesText, sheetText } from './pdfText';
 
 // DX12a: the children of forms 2005 and 2006 are entered on "Your details" and the prepared return
@@ -24,6 +24,7 @@ async function answerAsEmployeeWithChildren(page: Page, disabledChild: boolean):
   await proceed(page);
   await pick(page, 'Да'); // S2
   await pick(page, '1'); // E1
+  await answerEmployerQuestions(page); // E4 yes, E5 no
   await pick(page, 'Не'); // S4
   await pick(page, 'Да'); // S3 (children)
   await pick(page, 'Не, аз ще го ползвам'); // L1

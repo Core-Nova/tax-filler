@@ -7,7 +7,8 @@ test('amount field refuses text and negative numbers, saves nothing', async ({ p
   await tick(page, 'Продадох имот, акции или крипто');
   await proceed(page);
   await pick(page, 'Да'); // S2
-  await pick(page, 'Граждански договори'); // F1
+  await tick(page, 'Граждански договори'); // F1 (multi-choice)
+  await proceed(page);
   await tick(page, 'Частни лица'); // F2
   await proceed(page);
   await pick(page, 'Да'); // F3

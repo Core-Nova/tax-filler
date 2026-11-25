@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import {
+  answerEmployerQuestions,
   heading,
   interview,
   option,
@@ -16,21 +17,28 @@ test('back after a reload, then change an early answer', async ({ page }) => {
   await proceed(page);
   await pick(page, 'Да'); // S2
   await pick(page, '1'); // E1
+  await answerEmployerQuestions(page); // E4 yes, E5 no
   const employedTotal = await page.getByRole('progressbar').getAttribute('aria-label');
-  expect(employedTotal).toMatch(/^Отговорени въпроси: 3 от \d+$/);
+  expect(employedTotal).toMatch(/^Отговорени въпроси: 5 от \d+$/);
 
   // Back is server-driven, so it survives a reload: the interview resumes at S4 (reliefs)
   await page.reload();
   await passSectionBreak(page);
   await expect(heading(page)).toContainText('неплатени задължения');
-  await page.getByRole('link', { name: 'Назад' }).click();
+  const back = page.getByRole('link', { name: 'Назад' });
+  await back.click();
+  await expect(heading(page)).toContainText('облекчение чрез работодател'); // E5
+  await expect(option(page, 'Не', 'button')).toHaveAttribute('aria-selected', 'true');
+  await back.click();
+  await expect(heading(page)).toContainText('основен трудов договор'); // E4
+  await expect(option(page, 'Да', 'button')).toHaveAttribute('aria-selected', 'true');
+  await back.click();
   await expect(heading(page)).toHaveText('При колко работодатели работи през 2026 г.?');
   await expect(option(page, '1', 'button')).toHaveAttribute('aria-selected', 'true');
   await expect(option(page, '2', 'button')).toHaveAttribute('aria-selected', 'false');
 
   // all the way back to S1, which has no Back link
   // each question has its own address now, so wait for each screen before tapping again
-  const back = page.getByRole('link', { name: 'Назад' });
   await back.click();
   await expect(heading(page)).toContainText('Живя ли в България');
   await back.click();

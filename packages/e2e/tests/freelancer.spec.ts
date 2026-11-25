@@ -14,7 +14,8 @@ test('freelancer with rent: quick taps, money formats, rent block', async ({ pag
   await proceed(page);
 
   await pick(page, 'Да'); // S2
-  await pick(page, 'Граждански договори'); // F1
+  await tick(page, 'Граждански договори'); // F1 (multi-choice)
+  await proceed(page);
   await tick(page, 'Български фирми'); // F2
   await tick(page, 'Частни лица');
   await proceed(page);
@@ -33,7 +34,7 @@ test('freelancer with rent: quick taps, money formats, rent block', async ({ pag
   const iv = await interview(page);
   expect(iv.answers).toMatchObject({
     S1: expect.arrayContaining(['freelance', 'rent']),
-    F1: 'civil',
+    F1: ['civil'],
     F2: expect.arrayContaining(['companies', 'individuals']),
     F3: 'yes',
     F4: 'self',
