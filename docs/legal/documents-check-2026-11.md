@@ -67,12 +67,12 @@ blank official samples and their instructions. The current editions of обра�
 | 11  | **Done (DX08).** СИС fields differ: no payment date or IBAN, no self-insured box (the СИС is not issued to a self-insured person who declared it), row 2 is an **amount**; one СИС per payment; also issued for rent (10%)                                                                                | Fields missing or invented; `count: 1` too low; rent СИС treated as freelance                                   | Medium   |
 | 12  | **Done (DX09).** Required/optional reversed: the СИС is always issued, the ал. 5 certificate only on request, and **neither** for a self-insured person who declared it (чл. 45, ал. 6)                                                                                                                   | We require a document the person may not have                                                                   | Medium   |
 | 13  | **Done (DX12; образец 2004 by FX08).** Documents the return needs that we do not ask for: bank certificate for young families (attached), donation documents (attached; the engine already reads a `donation` item that documents.yaml does not declare), proof of foreign tax (attached, Appendix 9), образец 2004 (generated) | Return incomplete; donation items cannot be created                                                             | Medium   |
-| 14  | Appendix 5 Table 2 (shares, forex, crypto): 10% expenses on the net gain, and one row per code; we deduct no expenses and keep no asset kind                                                                                                                                             | Tax on securities too high by 1% of the net gain `[verify]`                                                     | Medium   |
+| 14  | **Done (DX13).** Appendix 5 Table 2 (shares, forex, crypto): 10% expenses on the net gain, and one row per code; we deduct no expenses and keep no asset kind                                                                                                                                             | Tax on securities too high by 1% of the net gain (confirmed: чл. 33, ал. 3)                                     | Medium   |
 | 15  | The NRA prefilled data gives payer EIK, income code, amount, tax and the reliefs used at the employer; our `nra_income_statement` keeps only name, total and tax                                                                                                                         | The best single source cannot drive the computation                                                             | Medium   |
 | 16  | Appendix numbering in the 2025 editions differs from our labels and from the earlier form check (App. 3: payers in Part I, rows 6–10; App. 10: VIII home repair, IX totals, X cashless)                                                                                                  | Wrong row labels                                                                                                | Low      |
 | 17  | Payslips are not a tax document and no source lets them replace the certificate; the fallback is the NRA data                                                                                                                                                                            | Product decision; see Details 8                                                                                 | Low      |
 | 18  | Certificate for чл. 35 income (образец № 4, codes 601–606, Appendix 6) is never asked; `sb_45_4` maps to Appendix 6 wrongly. Образец № 1а (non-taxable employment income) is not needed for the tax                                                                                      | Appendix 6 income missed                                                                                        | Low      |
-| 19  | Notary deed lacks the share sold, the acquisition deed as a separate source (cost 0 when inherited or donated), payment in instalments (code 502), the income code                                                                                                                       | Wrong gain for co-owned or inherited property                                                                   | Low      |
+| 19  | **Done (DX14).** Notary deed lacks the share sold, the acquisition deed as a separate source (cost 0 when inherited or donated), payment in instalments (code 502), the income code                                                                                                                       | Wrong gain for co-owned or inherited property                                                                   | Low      |
 | 20  | **Done (DX05).** Template checks: "tax ≤ 10% of base" can fail by under one unit (row 17 truncation on refunds); "base = income − contributions" holds only for rows 2/6 and only on a main employer's certificate                                                                                        | False flags                                                                                                     | Low      |
 
 ## Details
@@ -352,6 +352,41 @@ states "regulated market", so the user or a venue (MIC) list must decide. The en
 Σ proceeds − Σ cost, equal to gains minus losses, but takes no 10% expenses `[verify on the 2026 form]`,
 and keeps one pool for all kinds.
 
+**Done (DX13, DX14, November 2026).** Sources: ЗДДФЛ consolidated text (trudipravo.bg, read November 2026): чл. 13, ал. 1,
+т. 1, т. 3 and т. 26, чл. 33, ал. 1 to 7, § 1, т. 11 ДР; Appendix 5 (образец 2051, 2025 edition) with its instructions. The
+2026 handbook fiches on kik-info were not needed: the law text answered every question.
+
+- **Table 2 (DX13).** чл. 33, ал. 3 (in force since 2024): the sum of the year's gains per trade less the sum of the year's
+  losses per trade, **less 10% expenses**, in one sentence for financial assets, virtual currencies and currency trading. The
+  form agrees: rows 1 to 3 are codes **508** (shares, units, compensation instruments, investment bonds, other financial
+  assets), **5082** (virtual currencies, crypto-assets) and **509** (foreign currency trading), row 4 their sum, row 5 =
+  row 4 col. 5 − col. 6 (0 if negative), row 6 = 10% of row 5, row 7 = row 5 − row 6. So losses net **across** codes; no
+  carry forward. The regulated market exemption (т. 3, § 1, т. 11, б. "а") covers shares, fund units, rights and
+  government securities on a regulated market (чл. 152 ЗПФИ), plus fund redemptions and tender offers (б. "б" to "г");
+  not company bonds, derivatives, currency or crypto. `broker_statement` gained `asset_kind` (shares, government_bonds,
+  bonds, derivatives, other → 508; crypto → 5082; forex → 509), `income_code` (used without a kind), `trade_date`, `venue`;
+  `regulated_market` keeps its meaning and exempts only the kinds above (WARNING `regulated_market_not_exempt`
+  otherwise; items without a kind read as shares, as before). `SecuritiesSales2026` builds `securities` (Table 2) and
+  form.yaml 2026.6.0 rows `app5.t2.*`. Golden 13 and 44 changed (10% off the net: 4000 → 3600, 5000 → 4500); new 60, 61.
+- **Table 1 (DX14).** чл. 33, ал. 1 confirms the 10% on the positive difference (the parameter is no longer provisional).
+  **Inherited property:** чл. 13, ал. 1, т. 26 makes the sale of property acquired by inheritance or bequest, or restituted,
+  not taxable at all, so the question of an inherited acquisition price does not arise (`acquired_by` inheritance or
+  restitution → exemption `inherited`, no slot used). **Gift:** acquisition price 0 (ал. 6, т. 3). **Before 1998:** the
+  documented price updated with the CPI up to 1997 (ал. 6, т. 7) is not computed: WARNING `sale_cost_before_1998`.
+  **Instalments:** ал. 7 and column 9 formula 2: (difference − 10%) × part received in the year ÷ price, code 502. **Share:**
+  `share` ("1/2", "50", "50%") applies to price and cost. The holding period comes from the item, from the deed's two dates
+  ("more than" 3 or 5 years, parameters `sale.realestate.exempt.home_years|other_years`) or from P2; the slots (one home,
+  two other properties, land unlimited) are counted per sale across the year. `notary_deed` gained `acquired_by`, `share`,
+  `instalments`, `received_in_year`, `income_code`; `acquisition_cost` is no longer required (0 for a gift, not needed when
+  inherited); the help says the acquisition price comes from the acquisition document. `PropertySales2026`, form rows
+  `app5.t1.*`. New golden 62 (inherited flat), 63 (half share), 64 (instalments over two years).
+- **Open `[verify]`:** the codes on the 2026 form (`sale.code.*` are provisional); where an exempt sale is declared, if
+  anywhere (Appendix 5 has no row for it; we keep the list `app5.transfer[]` outside the official rows); whether a sale paid
+  in instalments over several years uses up a чл. 13 slot in the year of the deed or in each year; a co-owned property
+  whose shares were acquired at different times or on different bases (one deed item per share is the workaround);
+  inherited shares (т. 26 applies to them too, `broker_statement` has no basis field); conversion of foreign-currency trades
+  (still ERROR `sale_currency_not_converted`); codes 503 to 507.
+
 ### 7. Documents we miss — findings 7, 13, 18
 
 | Document                                                                                                                 | Needed? (2025 sources)                                                                                                            | documents.yaml                      | Trigger     |
@@ -443,8 +478,8 @@ DX09. **Done (November 2026, see Details 3).** Required/optional: СИС expecte
 DX10. **Done (November 2026, see Details 5).** Children declarations: remove `parent_declaration`; generate образци 2005 and 2006 from "Your details" (children, other parent, role, residence) and confirm; 2006 triggered by L2 (files: `documents.yaml`, `questions.yaml`, submission-service renderer, `skills/tax-law/bg-reliefs-and-deductions` and `bg-source-documents`).
 DX11. **Done (November 2026, see Details 7).** Home repair: change L9D to "the home is not part of a trader's business" plus "the contractor is not related to you"; collect document no., date, issuer, issuer EIK/ЕГН, amount and the home address for Appendix 10 Part VIII `[verify чл. 22е]` (files: `questions.yaml` L9D, `ReliefRules2026.kt` HomeRepairRelief, `documents.yaml` new `repair_document`, `form.yaml` app10).
 DX12. **Done (November 2026, see Details 7).** Add relief documents: `mortgage_bank_certificate` (interest, principal, contract date, spouse data; attached), `donation` (recipient, EIK, code 01/02/03, amount, date; attached), `foreign_tax_proof` (Appendix 9); declare the `donation` type the engine already reads (files: `documents.yaml`, `ReliefRules2026.kt`, submission-service attachments).
-DX13. Securities: add `asset_kind` (shares/fx/crypto) to `broker_statement`, compute Appendix 5 Table 2 per code with 10% expenses on the net gain `[verify on 2026 form]`; add trade date and venue for conversion and the exemption (files: `documents.yaml`, `SalesBuilder2026.kt`, `parameters.yaml`, `form.yaml` app5).
-DX14. Notary deed: add `share` (%), `acquired_by` (purchase/inheritance/gift → cost 0), `instalments` with the part received in the year, the App. 5 code; say in help that the acquisition price comes from the acquisition deed (files: `documents.yaml`, `SalesBuilder2026.kt`).
+DX13. **Done (November 2026, see Details 6).** Securities: add `asset_kind` (shares/fx/crypto) to `broker_statement`, compute Appendix 5 Table 2 per code with 10% expenses on the net gain `[verify on 2026 form]`; add trade date and venue for conversion and the exemption (files: `documents.yaml`, `SalesBuilder2026.kt`, `parameters.yaml`, `form.yaml` app5).
+DX14. **Done (November 2026, see Details 6).** Notary deed: add `share` (%), `acquired_by` (purchase/inheritance/gift → cost 0), `instalments` with the part received in the year, the App. 5 code; say in help that the acquisition price comes from the acquisition deed (files: `documents.yaml`, `SalesBuilder2026.kt`).
 DX15. NRA statement as a source: rows of payer EIK, name, code, amount, contributions, tax, and reliefs used at the employer; let the engine use it when certificates are missing, with duplicate detection by EIK and code (files: `documents.yaml`, `IncomeBuilder2026.kt`, `skills/tax-law/bg-source-documents`).
 DX16. Questionnaire: employment questions on main employer and reliefs applied by the employer; F1 multi with lawyer and farm split; an "other income (чл. 35)" path to образец № 4 and Appendix 6; self-insured path without payer documents (files: `questions.yaml`, `IncomeBuilder2026.kt`).
 DX17. Row labels from the 2025 editions: Appendix 3 rows 6–10 and Part I payers; Appendix 10 Parts VIII–XI; correct the form check's App. 1 row reference; re-check on the 2026 forms (files: `form.yaml`, `docs/legal/form-2001-check-2026-11.md`, `skills/tax-law/bg-form-2001-and-appendices`).

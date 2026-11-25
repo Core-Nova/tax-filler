@@ -132,18 +132,41 @@ parameters:
   - { key: appendix.rent, unit: reference, text: '4', article: 'Образец 2001, приложение 4', provisional: false }
   - { key: appendix.transfer, unit: reference, text: '5', article: 'Образец 2001, приложение 5', provisional: false }
 
-  # Sales (H18; skills/tax-law/bg-income-types-and-rates, чл. 13 and чл. 33). Gains are in the annual base at rate.annual.
-  # Statutory deduction from a property gain: the skill says "10% of the gain" [verify]
-  - { key: sale.realestate.statutory_deduction, value: '10', unit: percent, article: 'ЗДДФЛ чл. 33', provisional: true }
-  # Exempt without limit on tax: one home held over 3 years, and up to two other properties held over 5 years
-  # (land: any number held over 5 years). The holding periods are the answer values of P2 (lt3, 3to5, gt5).
-  - { key: sale.realestate.exempt.home_max, value: '1', unit: count, article: 'ЗДДФЛ чл. 13', provisional: false }
-  - { key: sale.realestate.exempt.other_max, value: '2', unit: count, article: 'ЗДДФЛ чл. 13', provisional: false }
-  # Shares sold on a regulated EU/EEA market are exempt; the entry carries the article of the exemption
-  - { key: sale.securities.exemption, unit: reference, text: 'regulated EU/EEA market', article: 'ЗДДФЛ чл. 13', provisional: false }
-  # Other gains: proceeds minus acquisition cost, losses of the year offset against gains of the year, never below 0
-  # (the skill says "gains net of losses in the year"; carry forward and the exact rule are not confirmed)
-  - { key: sale.securities.offset, unit: reference, text: 'losses offset within the year', article: 'ЗДДФЛ чл. 33', provisional: true }
+  # Sales (H18, DX13, DX14; skills/tax-law/bg-income-types-and-rates, чл. 13 and чл. 33, consolidated text read in November
+  # 2026). Gains are in the annual base at rate.annual.
+  # Property: the positive difference between sale price and acquisition price less 10% expenses (чл. 33, ал. 1; Appendix 5
+  # Table 1 column 6, codes 501, 502, 505)
+  - { key: sale.realestate.statutory_deduction, value: '10', unit: percent, article: 'ЗДДФЛ чл. 33, ал. 1', provisional: false }
+  # Price paid in instalments over several years (code 502): the year taxes (difference - 10%) x part received / price
+  - { key: sale.realestate.instalments, unit: reference, text: 'taxable gain times the part of the price received in the year', article: 'ЗДДФЛ чл. 33, ал. 7', provisional: false }
+  # Exempt without limit on tax: one home held over 3 years (т. 1, б. "а"), and up to two other properties held over 5 years
+  # (т. 1, б. "б"; agricultural and forest land: any number held over 5 years). The holding periods are the answer values of
+  # P2 (lt3, 3to5, gt5), or follow from the deed's two dates.
+  - { key: sale.realestate.exempt.home_max, value: '1', unit: count, article: 'ЗДДФЛ чл. 13, ал. 1, т. 1, б. "а"', provisional: false }
+  - { key: sale.realestate.exempt.other_max, value: '2', unit: count, article: 'ЗДДФЛ чл. 13, ал. 1, т. 1, б. "б"', provisional: false }
+  # The holding periods in years ("more than" between the date of acquisition and the date of sale), used when the deed's
+  # two dates are given
+  - { key: sale.realestate.exempt.home_years, value: '3', unit: count, article: 'ЗДДФЛ чл. 13, ал. 1, т. 1, б. "а"', provisional: false }
+  - { key: sale.realestate.exempt.other_years, value: '5', unit: count, article: 'ЗДДФЛ чл. 13, ал. 1, т. 1, б. "б"', provisional: false }
+  # Property acquired before this date: the documented acquisition price is updated with the consumer price index up to 1997
+  # (not computed: the person is warned to give the updated price)
+  - { key: sale.realestate.cost_index_before, unit: reference, text: '1998-01-01', article: 'ЗДДФЛ чл. 33, ал. 6, т. 7', provisional: false }
+  # Property acquired by inheritance or bequest, or restituted: its sale is not taxable at all (no holding period, no slot)
+  - { key: sale.realestate.exempt.inherited, unit: reference, text: 'inherited, bequeathed or restituted property', article: 'ЗДДФЛ чл. 13, ал. 1, т. 26', provisional: false }
+  # Appendix 5 income codes (образец 2051, 2025 edition; the 2026 edition is not published yet). Table 1: 501 real estate,
+  # 502 real estate paid in instalments over several tax years. Table 2: 508 shares, fund units, compensation instruments,
+  # investment bonds and other financial assets; 5082 virtual currencies and crypto-assets; 509 trading in foreign currency.
+  - { key: sale.code.realestate, unit: reference, text: '501', article: 'Образец 2051, Таблица 1', provisional: true }
+  - { key: sale.code.realestate_instalments, unit: reference, text: '502', article: 'Образец 2051, Таблица 1', provisional: true }
+  - { key: sale.code.financial, unit: reference, text: '508', article: 'Образец 2051, Таблица 2', provisional: true }
+  - { key: sale.code.crypto, unit: reference, text: '5082', article: 'Образец 2051, Таблица 2', provisional: true }
+  - { key: sale.code.forex, unit: reference, text: '509', article: 'Образец 2051, Таблица 2', provisional: true }
+  # Shares, fund units, rights and government securities traded on a regulated market (чл. 152, ал. 1 и 2 ЗПФИ: EU/EEA),
+  # fund redemptions and tender offers are exempt (§ 1, т. 11 ДР); not bonds of companies, derivatives, currency or crypto
+  - { key: sale.securities.exemption, unit: reference, text: 'regulated EU/EEA market', article: 'ЗДДФЛ чл. 13, ал. 1, т. 3; § 1, т. 11 ДР', provisional: false }
+  # Financial assets, crypto and currency: gains less losses of the year, each per trade, all three codes together (one
+  # sentence of ал. 3; Table 2 row 5 = row 4 col. 5 - col. 6, never below 0), less 10% expenses (Table 2 row 6). No carry forward.
+  - { key: sale.securities.statutory_deduction, value: '10', unit: percent, article: 'ЗДДФЛ чл. 33, ал. 3 и 4', provisional: false }
 
   # Self-insured yearly balance (H16; skills/tax-law/bg-social-security-self-insured). Amounts per month,
   # keyed by date range; every one comes from secondary sources, the August maximum is not seen in the official text.

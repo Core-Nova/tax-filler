@@ -239,9 +239,27 @@ class FormRowsTest {
         c.value("app5.transfer[3].exempt_gain") shouldBe "2000.00"
         c.value("app5.total.proceeds") shouldBe "123000.00"
         c.value("app5.total.exempt_gain") shouldBe "2000.00"
-        // shares 8000 plus the property 10000 less 10%
-        c.value("app5.total.taxable") shouldBe "17000.00"
-        c.value("main.IV.total_base") shouldBe "17000.00"
+        // Table 1: the property 10000 less 10% = 9000
+        c.value("app5.t1.sale[1].price") shouldBe "100000.00"
+        c.value("app5.t1.sale[1].difference") shouldBe "10000.00"
+        c.value("app5.t1.sale[1].expenses") shouldBe "1000.00"
+        c.value("app5.t1.sale[1].received") shouldBe "0.00"
+        c.value("app5.t1.sale[1].taxable") shouldBe "9000.00"
+        c.value("app5.t1.total") shouldBe "9000.00"
+        c.row("app5.t1.sale[1].taxable").refs shouldBe listOf("item:d1")
+        // Table 2: only the taxed lot, code 508: gain 8000, less 10% = 7200; the exempt lot is in no row
+        c.value("app5.t2.508.proceeds") shouldBe "20000.00"
+        c.value("app5.t2.508.gains") shouldBe "8000.00"
+        c.value("app5.t2.508.losses") shouldBe "0.00"
+        c.value("app5.t2.5082.proceeds") shouldBe "0.00"
+        c.value("app5.t2.total.gains") shouldBe "8000.00"
+        c.value("app5.t2.net") shouldBe "8000.00"
+        c.value("app5.t2.expenses") shouldBe "800.00"
+        c.value("app5.t2.taxable") shouldBe "7200.00"
+        c.row("app5.t2.508.gains").refs shouldBe listOf("item:l1")
+        // Part II row 1: 9000 + 7200
+        c.value("app5.total.taxable") shouldBe "16200.00"
+        c.value("main.IV.total_base") shouldBe "16200.00"
         c.row("app5.transfer[2].proceeds").refs shouldBe listOf("item:l1")
         c.appendices shouldBe listOf("5")
     }

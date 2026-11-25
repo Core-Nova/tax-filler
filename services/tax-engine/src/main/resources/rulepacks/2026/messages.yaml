@@ -10,6 +10,24 @@ issues:
   sale_currency_not_converted:
     bg: 'Сумите в документа за продажба са в друга валута. Конвертирането още не е изчислено, документът не е използван.'
     en: 'The amounts in the sale document are in another currency. Conversion is not computed yet, the document was not used.'
+  sale_share_invalid:
+    bg: 'Делът от имота не е разбираем: напиши го като дроб (1/2) или процент (50). Продажбата не е изчислена.'
+    en: 'The share of the property cannot be read: write it as a fraction (1/2) or a percent (50). The sale was not computed.'
+  sale_gift_cost_zero:
+    bg: 'Имотът е получен като дарение, затова цената на придобиване е нула. Посочената цена не е използвана.'
+    en: 'The property was received as a gift, so its acquisition price is zero. The price given was not used.'
+  sale_cost_before_1998:
+    bg: 'Имотът е придобит преди 1998 г.: цената на придобиване трябва да е актуализирана с индекса на потребителските цени до 1997 г. Провери, че посочената цена е актуализираната.'
+    en: 'The property was acquired before 1998: its acquisition price must be updated with the consumer price index up to 1997. Check that the price given is the updated one.'
+  sale_received_above_price:
+    bg: 'Полученото през годината е повече от продажната цена на твоя дял. Взета е цялата цена; провери сумите.'
+    en: 'The amount received in the year is more than the sale price of your share. The whole price was used; check the amounts.'
+  regulated_market_not_exempt:
+    bg: 'Освобождаването за регулиран пазар важи само за акции, дялове във фондове, права и държавни ценни книжа. Тази сделка се облага.'
+    en: 'The regulated market exemption covers only shares, fund units, rights and government securities. This trade is taxed.'
+  sale_code_mismatch:
+    bg: 'Посоченият код на дохода не отговаря на вида на актива. В декларацията кодът е по вида на актива.'
+    en: 'The income code given does not match the kind of asset. The return uses the code of the asset kind.'
   abroad_needs_accountant:
     bg: 'Доходите от чужбина още не се изчисляват тук. Нужен е счетоводител.'
     en: 'Income from abroad is not computed here yet. An accountant is needed.'
@@ -168,11 +186,11 @@ steps:
     bg: 'Отстъпка при ранно подаване'
     en: 'Early-filing discount'
   transfer.realestate:
-    bg: 'Продажба на имот: облагаема печалба след нормативното приспадане'
-    en: 'Sale of a property: taxable gain after the statutory deduction'
+    bg: 'Продажба на имот: облагаема печалба след 10% разходи (при плащане на части: за полученото през годината)'
+    en: 'Sale of a property: taxable gain after 10% expenses (paid in instalments: for the part received in the year)'
   transfer.securities:
-    bg: 'Продажба на акции, фондове или крипто: печалба, нетирана със загубите за годината'
-    en: 'Sale of shares, funds or crypto: gain net of the losses of the year'
+    bg: 'Продажба на акции, фондове, валута или крипто: печалбите минус загубите за годината, намалени с 10% разходи'
+    en: 'Sale of shares, funds, currency or crypto: gains less losses of the year, less 10% expenses'
   selfinsured.insurable:
     bg: 'Осигурителен доход за годината след минимума и максимума'
     en: 'Insurable income of the year after the minimum and maximum'

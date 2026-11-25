@@ -9,6 +9,8 @@ import bg.taxfiller.engine.model.InsurableLimit
 import bg.taxfiller.engine.model.PartI
 import bg.taxfiller.engine.model.Relief
 import bg.taxfiller.engine.model.ReliefDocument
+import bg.taxfiller.engine.model.SecuritiesRow
+import bg.taxfiller.engine.model.SecuritiesTable
 import bg.taxfiller.engine.model.TaxResult
 import bg.taxfiller.engine.model.Transfer
 import bg.taxfiller.engine.model.TransferKind
@@ -25,6 +27,7 @@ object ComputationTree {
             "taxableBase" to c.taxableBase,
             "incomes" to c.incomes.map { income(it) },
             "transfers" to c.transfers.map { transfer(it) },
+            "appendix5" to appendix5(c),
             // a list of none or one, so a row reads zero (and has no refs) when the person is not self-insured
             "equalisation" to listOfNotNull(c.equalisation).map { equalisation(it) },
             "reliefs" to c.reliefs.map { relief(it) },
@@ -60,7 +63,58 @@ object ComputationTree {
             "cost" to t.cost,
             "gain" to t.gain,
             "exemptGain" to t.exemptGain,
+            "code" to t.code,
         )
+
+    /**
+     * Appendix 5 Part I. `table1`: the taxed property sales, one element each (columns 3 to 9; `received` is 0 unless the
+     * price is paid in instalments, code 502). `table2`: one element per code of the taxed lots (columns 3 to 6);
+     * `table2Total`: a list of none or one with rows 4 to 7, so its rows read zero when no lot was taxed.
+     */
+    private fun appendix5(c: Computation): Map<String, Any?> {
+        val zero = BigDecimal.ZERO
+        val taxedProperties = c.transfers.filter { it.kind == TransferKind.REAL_ESTATE && it.exemption == null }
+        val table = listOfNotNull(c.securities)
+        return mapOf(
+            "table1" to
+                taxedProperties.map {
+                    mapOf(
+                        "code" to it.code,
+                        "refs" to it.refs,
+                        "price" to it.proceeds,
+                        "cost" to it.cost,
+                        "difference" to it.gain.max(zero),
+                        "expenses" to (it.statutoryExpenses ?: zero),
+                        "received" to (it.received ?: zero),
+                        "taxable" to (it.taxable ?: zero),
+                    )
+                },
+            "table2" to
+                table.flatMap { it.rows }.map {
+                    mapOf(
+                        "code" to it.code,
+                        "refs" to it.refs,
+                        "proceeds" to it.proceeds,
+                        "cost" to it.cost,
+                        "gains" to it.gains,
+                        "losses" to it.losses,
+                    )
+                },
+            "table2Total" to
+                table.map {
+                    mapOf(
+                        "refs" to it.refs,
+                        "proceeds" to it.rows.fold(zero) { acc, r -> acc + r.proceeds },
+                        "cost" to it.rows.fold(zero) { acc, r -> acc + r.cost },
+                        "gains" to it.gains,
+                        "losses" to it.losses,
+                        "net" to it.net,
+                        "expenses" to it.expenses,
+                        "taxable" to it.taxable,
+                    )
+                },
+        )
+    }
 
     private fun equalisation(e: Equalisation): Map<String, Any?> =
         mapOf(
@@ -157,6 +211,27 @@ object ComputationTree {
             "kind" to TransferKind.entries.map { it.name }.toSet(),
         )
 
+    private fun prototypeTransfer(zero: BigDecimal) =
+        Transfer(
+            id = "proto",
+            kind = TransferKind.REAL_ESTATE,
+            refs = listOf("item:proto"),
+            proceeds = zero,
+            cost = zero,
+            gain = zero,
+            exemptGain = zero,
+            exemption = null,
+            code = "0",
+            statutoryExpenses = zero,
+            received = zero,
+            taxable = zero,
+        )
+
+    private fun prototypeSecurities(zero: BigDecimal): SecuritiesTable {
+        val refs = listOf("item:proto")
+        return SecuritiesTable(listOf(SecuritiesRow("0", zero, zero, zero, zero, refs)), zero, zero, zero, zero, zero, refs)
+    }
+
     private fun prototypeEqualisation(zero: BigDecimal) =
         Equalisation(
             months = emptyList(),
@@ -219,7 +294,8 @@ object ComputationTree {
                 currency = "EUR",
                 packVersion = "prototype",
                 incomes = incomes,
-                transfers = listOf(Transfer("proto", TransferKind.REAL_ESTATE, listOf("item:proto"), zero, zero, zero, zero, null)),
+                transfers = listOf(prototypeTransfer(zero)),
+                securities = prototypeSecurities(zero),
                 totalBase = zero,
                 reliefs =
                     listOf(

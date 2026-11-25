@@ -1,0 +1,89 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# DX13: four lots in two codes of Appendix 5 Table 2. Gains and losses are per trade; the year's gains less the year's losses
+# of all codes together (чл. 33, ал. 3; Table 2 rows 4 and 5) less 10% expenses (row 6) is the taxable income (row 7).
+#   lot 1 shares (508)   12000.00 - 7000.00                       = +5000.00
+#   lot 2 shares (508)   3000.00 - 4000.00                        = -1000.00
+#   lot 3 crypto (5082)  2500.00 - 4000.00                        = -1500.00
+#   lot 4 crypto (5082)  6000.00 - 5000.00                        = +1000.00
+#   row 1 (508)          proceeds 15000.00, cost 11000.00, gains 5000.00, losses 1000.00
+#   row 2 (5082)         proceeds 8500.00, cost 9000.00, gains 1000.00, losses 1500.00
+#   row 4                proceeds 23500.00, cost 20000.00, gains 6000.00, losses 2500.00
+#   row 5                6000.00 - 2500.00                        = 3500.00 (the crypto loss offsets the share gain)
+#   row 6                3500.00 x 10%                            = 350.00
+#   row 7                3500.00 - 350.00                         = 3150.00 (income: gross 23500.00, expenses 20000.00 + 350.00)
+#   tax due              3150.00 x 10%                            = 315.00; to pay 315.00; discount 5% = 15.75
+name: Shares and crypto, gains and losses in two codes
+status: engineering
+input:
+  answers:
+    S1: [sale]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    P1: [securities]
+    P5: [foreign_broker, crypto_exchange]
+  items:
+    - {
+        id: item-1,
+        docType: broker_statement,
+        source: TYPED,
+        fields:
+          { asset_kind: shares, proceeds: '12000.00', cost: '7000.00', trade_date: '2026-03-10' },
+      }
+    - {
+        id: item-2,
+        docType: broker_statement,
+        source: TYPED,
+        fields:
+          { asset_kind: shares, proceeds: '3000.00', cost: '4000.00', trade_date: '2026-05-20' },
+      }
+    - {
+        id: item-3,
+        docType: broker_statement,
+        source: TYPED,
+        fields:
+          { asset_kind: crypto, proceeds: '2500.00', cost: '4000.00', trade_date: '2026-07-01' },
+      }
+    - {
+        id: item-4,
+        docType: broker_statement,
+        source: TYPED,
+        fields:
+          { asset_kind: crypto, proceeds: '6000.00', cost: '5000.00', trade_date: '2026-11-15' },
+      }
+  details: {}
+expected:
+  /transfers/0/code: '508'
+  /transfers/2/code: '5082'
+  /securities/rows/0/code: '508'
+  /securities/rows/0/proceeds: '15000.00'
+  /securities/rows/0/cost: '11000.00'
+  /securities/rows/0/gains: '5000.00'
+  /securities/rows/0/losses: '1000.00'
+  /securities/rows/1/code: '5082'
+  /securities/rows/1/proceeds: '8500.00'
+  /securities/rows/1/cost: '9000.00'
+  /securities/rows/1/gains: '1000.00'
+  /securities/rows/1/losses: '1500.00'
+  /securities/gains: '6000.00'
+  /securities/losses: '2500.00'
+  /securities/net: '3500.00'
+  /securities/expenses: '350.00'
+  /securities/taxable: '3150.00'
+  /incomes/0/gross: '23500.00'
+  /incomes/0/statutoryExpenses: '20350.00'
+  /incomes/0/taxable: '3150.00'
+  /totalBase: '3150.00'
+  /tax/due: '315.00'
+  /tax/result: '315.00'
+  /tax/discount/amount: '15.75'
+issueCodes: []

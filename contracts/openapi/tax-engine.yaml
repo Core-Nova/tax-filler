@@ -347,18 +347,46 @@ components:
           additionalProperties: { type: [string, 'null'] }
     Transfer:
       type: object
-      required: [id, kind, refs, proceeds, cost, gain, exemptGain, exemption]
+      required: [id, kind, refs, proceeds, cost, gain, exemptGain, exemption, code]
       properties:
         id: { type: string, examples: [tr-1] }
         kind: { type: string, enum: [REAL_ESTATE, SECURITIES] }
         refs: { type: array, items: { type: string } }
-        proceeds: { $ref: '#/components/schemas/Money' }
+        proceeds: { $ref: '#/components/schemas/Money', description: 'The person''s part: a share of a co-owned property is applied' }
         cost: { $ref: '#/components/schemas/Money' }
         gain: { $ref: '#/components/schemas/Money', description: Signed, proceeds minus cost }
         exemptGain: { $ref: '#/components/schemas/Money', description: The gain when exempt, else 0.00 }
         exemption:
           type: [string, 'null']
-          description: Why the gain is not taxed (regulated_market, home_over_3y, property_over_5y, land_over_5y), null when taxed
+          description: Why the gain is not taxed (regulated_market, home_over_3y, property_over_5y, land_over_5y, inherited), null when taxed
+        code: { type: string, description: 'Appendix 5 income code: 501, 502 (Table 1); 508, 5082, 509 (Table 2)', examples: ['501'] }
+        statutoryExpenses: { $ref: '#/components/schemas/Money', description: 'Property only: Table 1 column 6 (10% of a positive gain; 0 when exempt)' }
+        received: { $ref: '#/components/schemas/Money', description: 'Code 502 only: the part of the price received in the year (column 7)' }
+        taxable: { $ref: '#/components/schemas/Money', description: 'Property only: Table 1 column 9, the taxable income of the year. A lot has none: Table 2 nets the year (Computation.securities)' }
+    SecuritiesTable:
+      type: object
+      description: Appendix 5 Table 2 (чл. 33, ал. 3) over the taxed lots; exempt lots are in no row
+      required: [rows, gains, losses, net, expenses, taxable, refs]
+      properties:
+        rows:
+          type: array
+          description: One per code in the order of the form (508, 5082, 509), columns 3 to 6
+          items:
+            type: object
+            required: [code, proceeds, cost, gains, losses, refs]
+            properties:
+              code: { type: string, examples: ['508'] }
+              proceeds: { $ref: '#/components/schemas/Money' }
+              cost: { $ref: '#/components/schemas/Money' }
+              gains: { $ref: '#/components/schemas/Money', description: Sum of the gains per trade }
+              losses: { $ref: '#/components/schemas/Money', description: Sum of the losses per trade, as a positive amount }
+              refs: { type: array, items: { type: string } }
+        gains: { $ref: '#/components/schemas/Money', description: Row 4 column 5 }
+        losses: { $ref: '#/components/schemas/Money', description: Row 4 column 6 }
+        net: { $ref: '#/components/schemas/Money', description: Row 5, gains less losses of all codes, never below 0 }
+        expenses: { $ref: '#/components/schemas/Money', description: Row 6, 10% of row 5 }
+        taxable: { $ref: '#/components/schemas/Money', description: Row 7, row 5 less row 6 }
+        refs: { type: array, items: { type: string } }
     Equalisation:
       type: object
       required: [months, activityIncome, employmentIncome, minimumTotal, maximumTotal, insurableIncome, limit, pensionDue, healthDue, contributionsDue, advancePaid, balance, refs]
@@ -526,6 +554,11 @@ components:
           type: array
           description: Sales reported in appendix 5 (H18), taxed or exempt
           items: { $ref: '#/components/schemas/Transfer' }
+        securities:
+          oneOf:
+            - { $ref: '#/components/schemas/SecuritiesTable' }
+            - { type: 'null' }
+          description: Appendix 5 Table 2; null when no lot was taxed (DX13)
         totalBase: { $ref: '#/components/schemas/Money' }
         reliefs:
           type: array

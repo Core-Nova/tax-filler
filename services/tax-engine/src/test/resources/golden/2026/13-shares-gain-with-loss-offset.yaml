@@ -1,6 +1,11 @@
-# Synthetic case, no real person. Three lots outside the exemption rules: a gain of 8000, a loss of 4000 (offset within
-# the year) and an exempt EU-market lot that neither adds to the base nor offsets anything. Base 4000, tax 10%.
-# Engineering case pending accountant sign-off.
+# Synthetic case, no real person. Three lots: a gain of 8000, a loss of 4000 (offset within the year) and an exempt
+# EU-market lot that neither adds to the base nor offsets anything. Engineering case pending accountant sign-off.
+# Changed by DX13: Appendix 5 Table 2 takes 10% expenses off the net gain (чл. 33, ал. 3; rows 5 to 7).
+#   Table 2 code 508     gains 8000.00, losses 4000.00
+#   row 5 (net)          8000.00 - 4000.00                        = 4000.00
+#   row 6 (expenses)     4000.00 x 10%                            = 400.00
+#   row 7 (taxable)      4000.00 - 400.00                         = 3600.00 (income: gross 25000.00, expenses 21000.00 + 400.00)
+#   tax due              3600.00 x 10%                            = 360.00
 name: Taxable share gain with a loss offset
 status: engineering
 input:
@@ -41,10 +46,13 @@ input:
   details: {}
 expected:
   /incomes/0/gross: '25000.00'
-  /incomes/0/statutoryExpenses: '21000.00'
-  /incomes/0/taxable: '4000.00'
+  /incomes/0/statutoryExpenses: '21400.00'
+  /incomes/0/taxable: '3600.00'
   /transfers/2/exemptGain: '2000.00'
-  /totalBase: '4000.00'
-  /tax/due: '400.00'
-  /tax/result: '400.00'
+  /securities/net: '4000.00'
+  /securities/expenses: '400.00'
+  /securities/taxable: '3600.00'
+  /totalBase: '3600.00'
+  /tax/due: '360.00'
+  /tax/result: '360.00'
 issueCodes: []

@@ -98,8 +98,8 @@ documents:
     title: { bg: 'Нотариален акт за продажбата на имот', en: 'Notary deed of the property sale' }
     help:
       {
-        bg: 'Един документ за всеки продаден имот: продажна цена и цена на придобиване. Показва се и когато продажбата е освободена от данък.',
-        en: 'One document for each property sold: sale price and acquisition cost. Needed even when the sale is exempt from tax.',
+        bg: 'Един запис за всеки продаден имот. Продажната цена е в нотариалния акт за продажбата; цената на придобиване е в документа, с който си придобил имота (нотариален акт за покупка, договор за строителство), а не в акта за продажбата. При съсобственост въведи цените за целия имот и твоя дял; ако си продал само своя дял на отделна цена, въведи цените на дела и остави дела празен. Наследен имот не се облага при продажба; за дарен имот цената на придобиване е нула. Попълва се и когато продажбата е освободена от данък.',
+        en: 'One entry for each property sold. The sale price is in the notary deed of the sale; the acquisition price is in the document by which you acquired the property (the purchase deed, a building contract), not in the deed of the sale. For a co-owned property give the prices for the whole property and your share; if you sold only your share at its own price, give the prices of the share and leave the share empty. An inherited property is not taxed when sold; for a gift the acquisition price is zero. Fill it in even when the sale is exempt from tax.',
       }
     when: { includes: [P1, realestate] }
     required: { includes: [P1, realestate] }
@@ -111,8 +111,8 @@ documents:
     title: { bg: 'Годишен отчет на брокера', en: 'Broker annual statement' }
     help:
       {
-        bg: 'Един ред за всяка продадена позиция: приходи, цена на придобиване и дали е търгувана на регулиран пазар в ЕС или ЕИП.',
-        en: 'One entry for each position sold: proceeds, acquisition cost, and whether it traded on a regulated EU or EEA market.',
+        bg: 'Един запис за всяка сделка по продажба от годишния отчет за реализираните печалби и загуби: вид на актива, дата, приходи, цена на придобиване в евро (по курса на БНБ към датата на сделката) и дали е сключена на регулиран пазар в ЕС или ЕИП.',
+        en: 'One entry for each sale in the yearly report of realised gains and losses: kind of asset, date, proceeds and acquisition cost in euro (at the BNB rate of the trade date), and whether it was made on a regulated EU or EEA market.',
       }
     when: { includes: [P1, securities] }
     required: { includes: [P1, securities] }
@@ -627,13 +627,54 @@ fields:
         key: sale_price,
         type: money,
         required: true,
-        label: { bg: 'Продажна цена', en: 'Sale price' },
+        label: { bg: 'Продажна цена (от акта за продажбата)', en: 'Sale price (from the deed of the sale)' },
       }
+    # not required: 0 for a gift, not needed for an inherited property; the engine asks for it when the sale is taxed
     - {
         key: acquisition_cost,
         type: money,
-        required: true,
-        label: { bg: 'Цена на придобиване', en: 'Acquisition cost' },
+        label: { bg: 'Цена на придобиване (от документа, с който си придобил имота)', en: 'Acquisition price (from the document by which you acquired the property)' },
+      }
+    # чл. 13, ал. 1, т. 26 (inherited, bequeathed, restituted: exempt); чл. 33, ал. 6, т. 3 (gift: acquisition price 0)
+    - {
+        key: acquired_by,
+        type: choice,
+        label: { bg: 'Как придоби имота', en: 'How you acquired the property' },
+        options:
+          [
+            { value: purchase, label: { bg: 'Покупка или замяна', en: 'Purchase or exchange' } },
+            { value: built, label: { bg: 'Построен от мен', en: 'Built by me' } },
+            { value: inheritance, label: { bg: 'Наследство или завет', en: 'Inheritance or bequest' } },
+            { value: gift, label: { bg: 'Дарение', en: 'Gift' } },
+            { value: restitution, label: { bg: 'Възстановен (реституиран) имот', en: 'Restituted property' } },
+          ],
+      }
+    # when given, the prices above are for the whole property as in the deeds and the engine applies the share to both
+    - {
+        key: share,
+        type: text,
+        label: { bg: 'Твоят дял от имота (напр. 1/2 или 50); празно = целият имот', en: 'Your share of the property (e.g. 1/2 or 50); empty = the whole property' },
+      }
+    # чл. 33, ал. 7, code 502: the year taxes the gain in proportion to the part of the price received in it
+    - {
+        key: instalments,
+        type: checkbox,
+        label: { bg: 'Цената се плаща на части в различни години', en: 'The price is paid in instalments over several years' },
+      }
+    - {
+        key: received_in_year,
+        type: money,
+        label: { bg: 'Получено от теб през 2026 г. (при плащане на части)', en: 'Received by you in 2026 (when paid in instalments)' },
+      }
+    - {
+        key: income_code,
+        type: choice,
+        label: { bg: 'Код на дохода в приложение 5', en: 'Income code in Appendix 5' },
+        options:
+          [
+            { value: '501', label: { bg: '501 – продажба на недвижим имот', en: '501 – sale of real estate' } },
+            { value: '502', label: { bg: '502 – продажба на недвижим имот, платена на части', en: '502 – sale of real estate paid in instalments' } },
+          ],
       }
     - { key: sale_date, type: date, label: { bg: 'Дата на продажбата', en: 'Date of the sale' } }
     - {
@@ -654,9 +695,39 @@ fields:
       }
     - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
 
+  # One trade (lot). asset_kind decides the Appendix 5 Table 2 code (508, 5082 crypto, 509 currency) and whether the
+  # regulated market exemption can apply (§ 1, т. 11 ДР: shares, fund units, rights, government securities only).
   broker_statement:
     - { key: instrument, type: text, label: { bg: 'Инструмент', en: 'Instrument' } }
     - { key: isin, type: text, label: { bg: 'ISIN', en: 'ISIN' } }
+    - {
+        key: asset_kind,
+        type: choice,
+        label: { bg: 'Вид на актива', en: 'Kind of asset' },
+        options:
+          [
+            { value: shares, label: { bg: 'Акции, дялове, фондове (ETF) – код 508', en: 'Shares, fund units (ETF) – code 508' } },
+            { value: government_bonds, label: { bg: 'Държавни ценни книжа – код 508', en: 'Government securities – code 508' } },
+            { value: bonds, label: { bg: 'Други облигации – код 508', en: 'Other bonds – code 508' } },
+            { value: derivatives, label: { bg: 'Деривати (опции, фючърси, CFD) – код 508', en: 'Derivatives (options, futures, CFDs) – code 508' } },
+            { value: other, label: { bg: 'Друг финансов актив – код 508', en: 'Other financial asset – code 508' } },
+            { value: crypto, label: { bg: 'Виртуална валута, криптоактив – код 5082', en: 'Virtual currency, crypto-asset – code 5082' } },
+            { value: forex, label: { bg: 'Търговия с чуждестранна валута – код 509', en: 'Foreign currency trading – code 509' } },
+          ],
+      }
+    - {
+        key: income_code,
+        type: choice,
+        label: { bg: 'Код на дохода в приложение 5 (ако не е посочен видът)', en: 'Income code in Appendix 5 (when the kind is not given)' },
+        options:
+          [
+            { value: '508', label: { bg: '508 – акции и други финансови активи', en: '508 – shares and other financial assets' } },
+            { value: '5082', label: { bg: '5082 – виртуални валути, криптоактиви', en: '5082 – virtual currencies, crypto-assets' } },
+            { value: '509', label: { bg: '509 – търговия с чуждестранна валута', en: '509 – foreign currency trading' } },
+          ],
+      }
+    - { key: trade_date, type: date, label: { bg: 'Дата на продажбата', en: 'Date of the sale' } }
+    - { key: venue, type: text, label: { bg: 'Място на търговия (борса или MIC код)', en: 'Trading venue (exchange or MIC code)' } }
     - {
         key: proceeds,
         type: money,
@@ -672,7 +743,11 @@ fields:
     - {
         key: regulated_market,
         type: checkbox,
-        label: { bg: 'Регулиран пазар в ЕС или ЕИП', en: 'Regulated EU or EEA market' },
+        label:
+          {
+            bg: 'Сключена на регулиран пазар в ЕС или ЕИП (или обратно изкупуване от фонд от ЕС/ЕИП)',
+            en: 'Made on a regulated EU or EEA market (or a redemption by an EU/EEA fund)',
+          },
       }
     - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
     - { key: tax_year, type: year, label: { bg: 'Година', en: 'Year' } }

@@ -35,7 +35,7 @@
 # Appendix 8 (foreign final taxes, which the earlier model wrongly kept in Part II) and Appendix 6 (other
 # sources) have no rows until those incomes are computed. Appendix 10 (reliefs, образец 2010) is confirmed by the
 # official form. A provisional appendix would go to `verify` when it is used; none is provisional now.
-formVersion: '2026.5.0'
+formVersion: '2026.6.0'
 taxYear: 2026
 
 parts:
@@ -148,14 +148,51 @@ appendices:
 
   - id: '5'
     title: { bg: 'Приложение 5. Доходи от прехвърляне на права или имущество', en: 'Appendix 5. Transfer of rights or property' }
+    # 2025 edition (образец 2051), DX13 and DX14. Part I Table 1: one row per taxed sale of real estate (code 501, or 502 when
+    # the price is paid in instalments over several years; the code is `code` of the element the row's refs name); columns 3
+    # sale price, 4 acquisition price, 5 positive difference, 6 expenses 10% (codes 501, 502, 505), 7 part of the price
+    # received in the year (502, 504), 9 taxable income. Codes 503 to 507 are not computed. Table 2: rows 1 to 3 per code
+    # (508 shares and other financial assets, 5082 crypto, 509 foreign currency; codes of the 2025 edition [verify on the
+    # 2026 form]), columns 3 sale prices, 4 acquisition prices, 5 gains, 6 losses of the year per trade; row 4 the sums;
+    # row 5 gains less losses (never below 0); row 6 expenses 10% of row 5; row 7 taxable income. Part II row 1 is the
+    # taxable income of both tables.
     rows:
-      - { code: 'app5.transfer[].proceeds', label: { bg: 'Продажна цена', en: 'Sale price' }, repeat: 'transfers[]', from: proceeds }
-      - { code: 'app5.transfer[].cost', label: { bg: 'Цена на придобиване', en: 'Acquisition cost' }, repeat: 'transfers[]', from: cost }
-      - { code: 'app5.transfer[].gain', label: { bg: 'Печалба или загуба', en: 'Gain or loss' }, repeat: 'transfers[]', from: gain }
-      - { code: 'app5.transfer[].exempt_gain', label: { bg: 'Освободена от данък печалба', en: 'Gain exempt from tax' }, repeat: 'transfers[]', from: exemptGain }
-      - { code: app5.total.proceeds, label: { bg: 'Общо продажни цени', en: 'Total sale prices' }, from: 'transfers[].proceeds', total: true }
+      - { code: 'app5.t1.sale[].price', label: { bg: 'Таблица 1: продажна цена (к. 3)', en: 'Table 1: sale price (col. 3)' }, repeat: 'appendix5.table1[]', from: price }
+      - { code: 'app5.t1.sale[].cost', label: { bg: 'Таблица 1: цена на придобиване (к. 4)', en: 'Table 1: acquisition price (col. 4)' }, repeat: 'appendix5.table1[]', from: cost }
+      - { code: 'app5.t1.sale[].difference', label: { bg: 'Таблица 1: положителна разлика (к. 5)', en: 'Table 1: positive difference (col. 5)' }, repeat: 'appendix5.table1[]', from: difference }
+      - { code: 'app5.t1.sale[].expenses', label: { bg: 'Таблица 1: разходи 10% (к. 6)', en: 'Table 1: expenses 10% (col. 6)' }, repeat: 'appendix5.table1[]', from: expenses }
+      - { code: 'app5.t1.sale[].received', label: { bg: 'Таблица 1: частично получено плащане през годината (к. 7, код 502)', en: 'Table 1: part of the price received in the year (col. 7, code 502)' }, repeat: 'appendix5.table1[]', from: received }
+      - { code: 'app5.t1.sale[].taxable', label: { bg: 'Таблица 1: облагаем доход (к. 9)', en: 'Table 1: taxable income (col. 9)' }, repeat: 'appendix5.table1[]', from: taxable }
+      - { code: app5.t1.total, label: { bg: 'Таблица 1: общ размер на облагаемия доход (ред 7)', en: 'Table 1: total taxable income (row 7)' }, from: 'appendix5.table1[].taxable', total: true }
+      - { code: app5.t2.508.proceeds, label: { bg: 'Таблица 2, код 508: продажни цени (к. 3)', en: 'Table 2, code 508: sale prices (col. 3)' }, from: 'appendix5.table2[code=508].proceeds', total: true }
+      - { code: app5.t2.508.cost, label: { bg: 'Таблица 2, код 508: цени на придобиване (к. 4)', en: 'Table 2, code 508: acquisition prices (col. 4)' }, from: 'appendix5.table2[code=508].cost', total: true }
+      - { code: app5.t2.508.gains, label: { bg: 'Таблица 2, код 508: реализирани печалби (к. 5)', en: 'Table 2, code 508: gains (col. 5)' }, from: 'appendix5.table2[code=508].gains', total: true }
+      - { code: app5.t2.508.losses, label: { bg: 'Таблица 2, код 508: реализирани загуби (к. 6)', en: 'Table 2, code 508: losses (col. 6)' }, from: 'appendix5.table2[code=508].losses', total: true }
+      - { code: app5.t2.5082.proceeds, label: { bg: 'Таблица 2, код 5082: продажни цени (к. 3)', en: 'Table 2, code 5082: sale prices (col. 3)' }, from: 'appendix5.table2[code=5082].proceeds', total: true }
+      - { code: app5.t2.5082.cost, label: { bg: 'Таблица 2, код 5082: цени на придобиване (к. 4)', en: 'Table 2, code 5082: acquisition prices (col. 4)' }, from: 'appendix5.table2[code=5082].cost', total: true }
+      - { code: app5.t2.5082.gains, label: { bg: 'Таблица 2, код 5082: реализирани печалби (к. 5)', en: 'Table 2, code 5082: gains (col. 5)' }, from: 'appendix5.table2[code=5082].gains', total: true }
+      - { code: app5.t2.5082.losses, label: { bg: 'Таблица 2, код 5082: реализирани загуби (к. 6)', en: 'Table 2, code 5082: losses (col. 6)' }, from: 'appendix5.table2[code=5082].losses', total: true }
+      - { code: app5.t2.509.proceeds, label: { bg: 'Таблица 2, код 509: продажни цени (к. 3)', en: 'Table 2, code 509: sale prices (col. 3)' }, from: 'appendix5.table2[code=509].proceeds', total: true }
+      - { code: app5.t2.509.cost, label: { bg: 'Таблица 2, код 509: цени на придобиване (к. 4)', en: 'Table 2, code 509: acquisition prices (col. 4)' }, from: 'appendix5.table2[code=509].cost', total: true }
+      - { code: app5.t2.509.gains, label: { bg: 'Таблица 2, код 509: реализирани печалби (к. 5)', en: 'Table 2, code 509: gains (col. 5)' }, from: 'appendix5.table2[code=509].gains', total: true }
+      - { code: app5.t2.509.losses, label: { bg: 'Таблица 2, код 509: реализирани загуби (к. 6)', en: 'Table 2, code 509: losses (col. 6)' }, from: 'appendix5.table2[code=509].losses', total: true }
+      - { code: app5.t2.total.proceeds, label: { bg: 'Таблица 2: общо продажни цени (ред 4, к. 3)', en: 'Table 2: total sale prices (row 4, col. 3)' }, from: 'appendix5.table2Total[].proceeds', total: true }
+      - { code: app5.t2.total.cost, label: { bg: 'Таблица 2: общо цени на придобиване (ред 4, к. 4)', en: 'Table 2: total acquisition prices (row 4, col. 4)' }, from: 'appendix5.table2Total[].cost', total: true }
+      - { code: app5.t2.total.gains, label: { bg: 'Таблица 2: общо печалби (ред 4, к. 5)', en: 'Table 2: total gains (row 4, col. 5)' }, from: 'appendix5.table2Total[].gains', total: true }
+      - { code: app5.t2.total.losses, label: { bg: 'Таблица 2: общо загуби (ред 4, к. 6)', en: 'Table 2: total losses (row 4, col. 6)' }, from: 'appendix5.table2Total[].losses', total: true }
+      - { code: app5.t2.net, label: { bg: 'Таблица 2: разлика между печалбите и загубите (ред 5)', en: 'Table 2: gains less losses (row 5)' }, from: 'appendix5.table2Total[].net', total: true }
+      - { code: app5.t2.expenses, label: { bg: 'Таблица 2: разходи за дейността 10% (ред 6)', en: 'Table 2: expenses 10% (row 6)' }, from: 'appendix5.table2Total[].expenses', total: true }
+      - { code: app5.t2.taxable, label: { bg: 'Таблица 2: облагаем доход (ред 7)', en: 'Table 2: taxable income (row 7)' }, from: 'appendix5.table2Total[].taxable', total: true }
+      # Part II row 1: Table 1 row 7 plus Table 2 row 7 (rows 2 and 3, contributions under чл. 40, ал. 5 ЗЗО, are not asked)
+      - { code: app5.total.taxable, label: { bg: 'Част II: облагаем доход (ред 1)', en: 'Part II: taxable income (row 1)' }, from: 'incomes[category=TRANSFER].taxable', total: true }
+      # Every sale with its gain, taxed or exempt (чл. 13). Not rows of the official form: the list the person checks; an
+      # exempt sale has no row in Table 1 or 2 (where exempt sales are declared, if anywhere, is [verify])
+      - { code: 'app5.transfer[].proceeds', label: { bg: 'Продажба: продажна цена', en: 'Sale: sale price' }, repeat: 'transfers[]', from: proceeds }
+      - { code: 'app5.transfer[].cost', label: { bg: 'Продажба: цена на придобиване', en: 'Sale: acquisition cost' }, repeat: 'transfers[]', from: cost }
+      - { code: 'app5.transfer[].gain', label: { bg: 'Продажба: печалба или загуба', en: 'Sale: gain or loss' }, repeat: 'transfers[]', from: gain }
+      - { code: 'app5.transfer[].exempt_gain', label: { bg: 'Продажба: освободена от данък печалба', en: 'Sale: gain exempt from tax' }, repeat: 'transfers[]', from: exemptGain }
+      - { code: app5.total.proceeds, label: { bg: 'Общо продажни цени на всички продажби', en: 'Total sale prices of all sales' }, from: 'transfers[].proceeds', total: true }
       - { code: app5.total.exempt_gain, label: { bg: 'Общо освободени печалби', en: 'Total exempt gains' }, from: 'transfers[].exemptGain', total: true }
-      - { code: app5.total.taxable, label: { bg: 'Общо облагаем доход', en: 'Total taxable income' }, from: 'incomes[category=TRANSFER].taxable', total: true }
 
   # no rows until other sources (чл. 35) are computed
   - id: '6'

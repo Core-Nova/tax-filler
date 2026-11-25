@@ -1,0 +1,62 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# DX14: a property (not a home, held under three years) sold on 10 November 2025 for 150000.00 paid in two instalments:
+# 50000.00 in 2025 and 100000.00 in 2026; acquisition price 90000.00. Code 502, чл. 33, ал. 7: each year taxes the taxable
+# gain times the part of the price received in that year (Appendix 5 Table 1 col. 9, formula 2). Amounts in euro for both
+# years to keep the arithmetic plain (a real 2025 return is in leva).
+#   difference (col. 5)        150000.00 - 90000.00               = 60000.00
+#   expenses (col. 6)          60000.00 x 10%                     = 6000.00
+#   2025 (earlier return)      (60000.00 - 6000.00) x 50000/150000 = 18000.00
+#   2026 (this return)         (60000.00 - 6000.00) x 100000/150000 = 36000.00 (income: gross 100000.00, expenses 64000.00)
+#   both years                 18000.00 + 36000.00                = 54000.00 = the whole taxable gain
+#   tax due 2026               36000.00 x 10%                     = 3600.00; to pay 3600.00; discount 5% = 180.00
+name: Property paid in instalments over two years, the 2026 part
+status: engineering
+input:
+  answers:
+    S1: [sale]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    P1: [realestate]
+    P2: lt3
+    P3: 'no'
+    P4: '2024-05-01'
+  items:
+    - {
+        id: item-1,
+        docType: notary_deed,
+        source: TYPED,
+        fields:
+          {
+            sale_price: '150000.00',
+            acquisition_cost: '90000.00',
+            instalments: 'true',
+            received_in_year: '100000.00',
+            acquisition_date: '2024-05-01',
+            sale_date: '2025-11-10',
+          },
+      }
+  details: {}
+expected:
+  /transfers/0/code: '502'
+  /transfers/0/gain: '60000.00'
+  /transfers/0/statutoryExpenses: '6000.00'
+  /transfers/0/received: '100000.00'
+  /transfers/0/taxable: '36000.00'
+  /incomes/0/gross: '100000.00'
+  /incomes/0/statutoryExpenses: '64000.00'
+  /incomes/0/taxable: '36000.00'
+  /totalBase: '36000.00'
+  /tax/due: '3600.00'
+  /tax/result: '3600.00'
+  /tax/discount/amount: '180.00'
+issueCodes: []

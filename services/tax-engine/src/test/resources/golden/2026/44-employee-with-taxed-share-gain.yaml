@@ -2,10 +2,11 @@
 # Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
 # Employee plus a share gain (no regulated market): the gain is in the annual base at 10% and has no withholding.
 #   share gain           15000.00 - 10000.00                      = 5000.00
-#   total base           24000.00 + 5000.00                       = 29000.00
-#   tax due              2900.00
-#   result               2900.00 - 2400.00 withheld               = 500.00 to pay
-#   discount             min(500.00, 2900.00 x 5000/29000 = 500.00) = 500.00; 5% = 25.00
+#   expenses (DX13)      5000.00 x 10% (Appendix 5 Table 2 row 6) = 500.00; taxable 4500.00
+#   total base           24000.00 + 4500.00                       = 28500.00
+#   tax due              2850.00
+#   result               2850.00 - 2400.00 withheld               = 450.00 to pay
+#   discount             min(450.00, 2850.00 x 4500/28500 = 450.00) = 450.00; 5% = 22.50
 name: Employee with a taxed share gain
 status: engineering
 input:
@@ -40,10 +41,10 @@ input:
       }
   details: {}
 expected:
-  /incomes/1/taxable: '5000.00'
-  /totalBase: '29000.00'
-  /tax/due: '2900.00'
-  /tax/result: '500.00'
+  /incomes/1/taxable: '4500.00'
+  /totalBase: '28500.00'
+  /tax/due: '2850.00'
+  /tax/result: '450.00'
   /tax/discount/eligible: 'true'
-  /tax/discount/amount: '25.00'
+  /tax/discount/amount: '22.50'
 issueCodes: []

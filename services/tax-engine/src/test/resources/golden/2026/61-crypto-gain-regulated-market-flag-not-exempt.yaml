@@ -1,0 +1,56 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# DX13: crypto (code 5082). The second lot is marked "regulated market" by mistake: the exemption of чл. 13, ал. 1, т. 3 covers
+# only shares, fund units, rights and government securities (§ 1, т. 11 ДР), so the lot is taxed and a warning says why.
+#   lot 1 crypto         8000.00 - 2000.00                        = +6000.00
+#   lot 2 crypto         1000.00 - 500.00                         = +500.00 (taxed despite the flag)
+#   row 2 (5082)         proceeds 9000.00, cost 2500.00, gains 6500.00, losses 0.00
+#   row 5                6500.00; row 6 650.00; row 7             = 5850.00
+#   tax due              5850.00 x 10%                            = 585.00; to pay 585.00; discount 5% = 29.25
+name: Crypto gain, a regulated market flag does not exempt crypto
+status: engineering
+input:
+  answers:
+    S1: [sale]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    P1: [securities]
+    P5: [crypto_exchange]
+  items:
+    - {
+        id: item-1,
+        docType: broker_statement,
+        source: TYPED,
+        fields: { asset_kind: crypto, proceeds: '8000.00', cost: '2000.00' },
+      }
+    - {
+        id: item-2,
+        docType: broker_statement,
+        source: TYPED,
+        fields:
+          { asset_kind: crypto, proceeds: '1000.00', cost: '500.00', regulated_market: 'true' },
+      }
+  details: {}
+expected:
+  /transfers/1/code: '5082'
+  /transfers/1/exemptGain: '0.00'
+  /securities/rows/0/code: '5082'
+  /securities/rows/0/proceeds: '9000.00'
+  /securities/rows/0/gains: '6500.00'
+  /securities/net: '6500.00'
+  /securities/expenses: '650.00'
+  /securities/taxable: '5850.00'
+  /totalBase: '5850.00'
+  /tax/due: '585.00'
+  /tax/result: '585.00'
+  /tax/discount/amount: '29.25'
+issueCodes: [regulated_market_not_exempt]

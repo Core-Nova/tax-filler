@@ -125,8 +125,12 @@ none. Design: contracts/questions/README.md, "Repeaters".
   in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`; a public debt, S4, blocks every relief and the cashless credit through `PublicDebts2026`; percentage caps use the total base; the discount is 5% of the whole tax to pay and `discount.toPayAfter` is form row 11 with cents; the form row cuts it down; `relief.order` follows чл. 21: 18, 19, 20, 22в, 22г, then donations, mortgage interest, home repair; `HomeRepairRelief` (чл. 22е, FX11, DX11): the cap is per home and shared by co-owners, so L9A to L9C ask about co-ownership, whether another co-owner claims and the person's part (never above the cap); the conditions of ал. 1 are L9E (work by a person or firm resident in BG or the EU/EEA), L9F (the home is not in a trader's enterprise) and L9G (not related to whoever did the work), each not met gives a warning (`relief_contractor_condition`, `relief_home_business_condition`) and no relief; a firm may do the work; the amount is the labour of the `home_repair_invoice` documents, else the detail. `MortgageInterestRelief` takes the bank certificates' `interest_on_limit` when there are `mortgage_bank_certificate` items (DX12). Relief documents go to `reliefs[].documents` through `ReliefDocuments2026` and feed `app10.V.certificate[]` and `app10.VIII.document[]`), the self-insured yearly balance
   (`Equalisation2026`, H16: contributions due on the insurable income held between the date-ranged monthly minima and
   maxima, against advance paid; result in `equalisation`, contributions of the year taken off the freelance incomes),
-  sales (`SalesBuilder2026`, H18: `transfers` for appendix 5 plus TRANSFER incomes; property from `notary_deed` items,
-  shares from `broker_statement` items), and scope hooks (`ScopeChecks2026`: abroad and a non-resident route to an
+  sales (`SalesBuilder2026`, H18: `transfers` for appendix 5 plus TRANSFER incomes; `PropertySales2026` is Table 1 from
+  `notary_deed` items: share of price and cost, `acquired_by` (inheritance or restitution exempt by чл. 13, ал. 1, т. 26;
+  gift cost 0), holding period from the item, its two dates or P2, code 501 or 502 with the part of the gain received in
+  the year (чл. 33, ал. 7); `SecuritiesSales2026` is Table 2 from `broker_statement` lots: code 508/5082/509 by
+  `asset_kind`, the regulated-market exemption only for shares, fund units and government securities, gains less losses
+  of all codes less 10% (чл. 33, ал. 3) in `securities`; DX13, DX14), and scope hooks (`ScopeChecks2026`: abroad and a non-resident route to an
   issue; a vehicle held up to a year and "something else" sold still raise `sales_needs_accountant`).
 - `config/CalculatorConfig` wires a calculator per year into `CalculatorRegistry`; `service/ComputationService`
   adds the unanswered questions and missing documents from the rule pack.

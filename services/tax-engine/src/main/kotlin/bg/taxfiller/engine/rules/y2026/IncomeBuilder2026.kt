@@ -3,6 +3,7 @@ package bg.taxfiller.engine.rules.y2026
 import bg.taxfiller.engine.model.Equalisation
 import bg.taxfiller.engine.model.Income
 import bg.taxfiller.engine.model.IncomeCategory
+import bg.taxfiller.engine.model.SecuritiesTable
 import bg.taxfiller.engine.model.Transfer
 import bg.taxfiller.engine.rules.Money
 import java.math.BigDecimal
@@ -13,6 +14,7 @@ data class IncomeResult(
     val employerReliefs: Map<String, EmployerRelief> = emptyMap(),
     val transfers: List<Transfer> = emptyList(),
     val equalisation: Equalisation? = null,
+    val securities: SecuritiesTable? = null,
 )
 
 /** [basePercent]: the share of what is left after expenses and contributions that is taxable; null = all of it. */
@@ -49,7 +51,7 @@ class IncomeBuilder2026(
         typedFreelance()
         rentFromPerson()
         val sales = sales()
-        return IncomeResult(incomes.toList(), employerReliefs, sales.transfers)
+        return IncomeResult(incomes.toList(), employerReliefs, sales.transfers, securities = sales.securities)
     }
 
     /** Sales (H18): every taxed part becomes an income of category TRANSFER (appendix 5). */

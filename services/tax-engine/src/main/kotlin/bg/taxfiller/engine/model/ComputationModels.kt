@@ -47,11 +47,15 @@ data class Income(
 enum class TransferKind { REAL_ESTATE, SECURITIES }
 
 /**
- * One sale reported in appendix 5 (H18): a property, or one lot of shares, funds or crypto. [gain] is signed
- * (proceeds minus acquisition cost). [exemption] names why the gain is not taxed (a code of the rule pack), null
- * when taxed. Taxed gains reach the base through the incomes of category TRANSFER, where the statutory deduction
- * of a property and the offsetting of losses against gains within the year are applied.
+ * One sale reported in appendix 5 (H18): a property, or one lot of shares, funds, currency or crypto. [proceeds] and
+ * [cost] are the person's part (a share of a co-owned property is applied). [gain] is signed (proceeds minus
+ * acquisition cost). [exemption] names why the gain is not taxed (a code of the rule pack), null when taxed. [code] is
+ * the Appendix 5 income code (Table 1: 501, 502; Table 2: 508, 5082, 509). For a property: [statutoryExpenses] is
+ * Table 1 column 6, [received] column 7 (code 502 only: the part of the price received in the year) and [taxable]
+ * column 9. A lot has neither expenses nor a taxable amount of its own: Table 2 nets gains and losses of the year
+ * ([SecuritiesTable]). Taxed amounts reach the base through the incomes of category TRANSFER.
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class Transfer(
     val id: String,
     val kind: TransferKind,
@@ -60,7 +64,36 @@ data class Transfer(
     @get:JsonSerialize(using = MoneySerializer::class) val cost: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val gain: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val exemptGain: BigDecimal,
-    val exemption: String?,
+    @get:JsonInclude(JsonInclude.Include.ALWAYS) val exemption: String?,
+    val code: String,
+    @get:JsonSerialize(using = MoneySerializer::class) val statutoryExpenses: BigDecimal? = null,
+    @get:JsonSerialize(using = MoneySerializer::class) val received: BigDecimal? = null,
+    @get:JsonSerialize(using = MoneySerializer::class) val taxable: BigDecimal? = null,
+)
+
+/** One row of Appendix 5 Table 2: the taxed lots of one income code (columns 3 to 6). */
+data class SecuritiesRow(
+    val code: String,
+    @get:JsonSerialize(using = MoneySerializer::class) val proceeds: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val cost: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val gains: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val losses: BigDecimal,
+    val refs: List<String>,
+)
+
+/**
+ * Appendix 5 Table 2 (чл. 33, ал. 3): one row per code, then row 4 (the sums [gains] and [losses] of all codes), row 5
+ * [net] (gains less losses, never below 0), row 6 [expenses] (10% of row 5) and row 7 [taxable] (row 5 less row 6).
+ * Exempt lots (regulated market, чл. 13) are in no row.
+ */
+data class SecuritiesTable(
+    val rows: List<SecuritiesRow>,
+    @get:JsonSerialize(using = MoneySerializer::class) val gains: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val losses: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val net: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val expenses: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val taxable: BigDecimal,
+    val refs: List<String>,
 )
 
 /** What limits the insurable income of the self-insured year. */
@@ -207,6 +240,8 @@ data class Computation(
     val incomes: List<Income>,
     /** Sales reported in appendix 5 (H18), taxed or exempt. */
     val transfers: List<Transfer>,
+    /** Appendix 5 Table 2 (shares, funds, currency, crypto); null when no taxed lot was sold. */
+    val securities: SecuritiesTable? = null,
     @get:JsonSerialize(using = MoneySerializer::class) val totalBase: BigDecimal,
     val reliefs: List<Relief>,
     /**

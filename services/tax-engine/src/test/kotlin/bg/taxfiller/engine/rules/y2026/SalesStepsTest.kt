@@ -57,7 +57,10 @@ class SalesStepsTest {
         income.statutoryExpenses.toPlainString() shouldBe "105000.00"
         income.taxable.toPlainString() shouldBe "45000.00"
         c.tax.due.toPlainString() shouldBe "4500.00"
-        c.verify shouldContain "sale.realestate.statutory_deduction"
+        t.code shouldBe "501"
+        t.statutoryExpenses?.toPlainString() shouldBe "5000.00"
+        t.taxable?.toPlainString() shouldBe "45000.00"
+        c.verify shouldContain "sale.code.realestate"
         c.issues.shouldBeEmpty()
     }
 
@@ -145,28 +148,79 @@ class SalesStepsTest {
     }
 
     @Test
-    fun `gains and losses of the year offset and a net loss taxes nothing`() {
+    fun `gains and losses of the year offset, 10 percent expenses come off the net, and a net loss taxes nothing`() {
         val c =
             shares(
                 lot("l1", "20000.00", "12000.00"),
                 lot("l2", "5000.00", "9000.00"),
                 lot("l3", "3000.00", "1000.00", "regulated_market" to "true"),
             )
+        // 8000 gain - 4000 loss = 4000; less 10% = 3600
         c.incomes
             .single()
             .taxable
-            .toPlainString() shouldBe "4000.00"
-        c.totalBase.toPlainString() shouldBe "4000.00"
-        c.verify shouldContain "sale.securities.offset"
+            .toPlainString() shouldBe "3600.00"
+        c.totalBase.toPlainString() shouldBe "3600.00"
+        val table = c.securities!!
+        table.rows.map { it.code } shouldBe listOf("508")
+        table.gains.toPlainString() shouldBe "8000.00"
+        table.losses.toPlainString() shouldBe "4000.00"
+        table.net.toPlainString() shouldBe "4000.00"
+        table.expenses.toPlainString() shouldBe "400.00"
+        table.taxable.toPlainString() shouldBe "3600.00"
+        c.verify shouldContain "sale.code.financial"
         val loss = shares(lot("l1", "5000.00", "9000.00"), lot("l2", "2000.00", "1000.00"))
         loss.totalBase.toPlainString() shouldBe "0.00"
+        loss.securities!!.expenses.toPlainString() shouldBe "0.00"
         loss.tax.due.toPlainString() shouldBe "0.00"
     }
 
     @Test
     fun `a loss on an exempt market does not offset a taxed gain`() {
         val c = shares(lot("l1", "10000.00", "4000.00"), lot("l2", "1000.00", "9000.00", "regulated_market" to "true"))
-        c.totalBase.toPlainString() shouldBe "6000.00"
+        c.totalBase.toPlainString() shouldBe "5400.00"
+    }
+
+    @Test
+    fun `each asset kind has its code and losses of one code offset gains of another`() {
+        val c =
+            shares(
+                lot("s", "10000.00", "6000.00", "asset_kind" to "shares"),
+                lot("c", "2000.00", "5000.00", "asset_kind" to "crypto"),
+                lot("f", "1500.00", "1000.00", "asset_kind" to "forex"),
+                lot("d", "800.00", "300.00", "asset_kind" to "derivatives"),
+            )
+        c.transfers.map { it.code } shouldBe listOf("508", "5082", "509", "508")
+        val rows = c.securities!!.rows
+        rows.map { it.code } shouldBe listOf("508", "5082", "509")
+        rows[0].gains.toPlainString() shouldBe "4500.00"
+        rows[1].losses.toPlainString() shouldBe "3000.00"
+        // 4000 + 500 + 500 - 3000 = 2000; less 10% = 1800
+        c.totalBase.toPlainString() shouldBe "1800.00"
+    }
+
+    @Test
+    fun `the regulated market exemption covers shares and government securities, not crypto, currency or company bonds`() {
+        val c =
+            shares(
+                lot("s", "3000.00", "1000.00", "asset_kind" to "shares", "regulated_market" to "true"),
+                lot("g", "1200.00", "1000.00", "asset_kind" to "government_bonds", "regulated_market" to "true"),
+                lot("c", "3000.00", "1000.00", "asset_kind" to "crypto", "regulated_market" to "true"),
+                lot("b", "1500.00", "1000.00", "asset_kind" to "bonds", "regulated_market" to "true"),
+            )
+        c.transfers.map { it.exemption } shouldBe listOf("regulated_market", "regulated_market", null, null)
+        c.issues.filter { it.code == "regulated_market_not_exempt" }.map { it.refs } shouldBe listOf(listOf("item:c"), listOf("item:b"))
+        // 2000 + 500 = 2500; less 10% = 2250
+        c.totalBase.toPlainString() shouldBe "2250.00"
+    }
+
+    @Test
+    fun `a typed code is used without a kind, and a code against the kind is a warning`() {
+        shares(lot("x", "2000.00", "1000.00", "income_code" to "509")).transfers.single().code shouldBe "509"
+        val mismatch = shares(lot("x", "2000.00", "1000.00", "asset_kind" to "crypto", "income_code" to "508"))
+        mismatch.transfers.single().code shouldBe "5082"
+        mismatch.codes() shouldBe listOf("sale_code_mismatch")
+        shares(lot("x", "2000.00", "1000.00", "trade_date" to "2025-12-30")).codes() shouldBe listOf("item_year_mismatch")
     }
 
     @Test

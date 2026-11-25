@@ -1,7 +1,7 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: '2026.0.8'
+version: '2026.0.9'
 currency: EUR
 
 blocks:
@@ -452,7 +452,7 @@ questions:
         }
       - {
           value: securities,
-          label: { bg: 'Акции, фондове или крипто', en: 'Shares, funds or crypto' },
+          label: { bg: 'Акции, фондове, валута или крипто', en: 'Shares, funds, currency or crypto' },
         }
       - { value: vehicle, label: { bg: 'Автомобил', en: 'A vehicle' } }
       - { value: other, label: { bg: 'Нещо друго', en: 'Something else' } }
@@ -464,8 +464,8 @@ questions:
     text: { bg: 'Колко време притежаваше имота?', en: 'How long did you own the property?' }
     help:
       {
-        bg: 'От срока зависи дали продажбата се облага.',
-        en: 'The length of ownership decides whether the sale is taxed.',
+        bg: 'От срока зависи дали продажбата се облага. Наследен имот не се облага при продажба, независимо от срока. Ако си продал няколко имота, срокът на всеки е в неговия запис.',
+        en: 'The length of ownership decides whether the sale is taxed. An inherited property is not taxed when sold, however long you held it. If you sold several properties, each one''s period goes in its own entry.',
       }
     options:
       - { value: lt3, label: { bg: 'Под 3 години', en: 'Under 3 years' } }

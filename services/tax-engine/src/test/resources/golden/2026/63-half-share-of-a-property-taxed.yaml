@@ -1,0 +1,59 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# DX14: two co-owners sell a property (not a home) held under three years for 180000.00, bought for 100000.00; the person owns
+# half. The share applies to the sale price and to the acquisition price (Appendix 5 Table 1, code 501).
+#   sale price (col. 3)        180000.00 x 1/2                    = 90000.00
+#   acquisition price (col. 4) 100000.00 x 1/2                    = 50000.00
+#   difference (col. 5)        90000.00 - 50000.00                = 40000.00
+#   expenses (col. 6)          40000.00 x 10%                     = 4000.00 (чл. 33, ал. 1)
+#   taxable (col. 9)           40000.00 - 4000.00                 = 36000.00 (income: gross 90000.00, expenses 50000.00 + 4000.00)
+#   tax due                    36000.00 x 10%                     = 3600.00; to pay 3600.00; discount 5% = 180.00
+name: Half share of a property sold within three years
+status: engineering
+input:
+  answers:
+    S1: [sale]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    P1: [realestate]
+    P2: lt3
+    P3: 'no'
+    P4: '2024-04-01'
+  items:
+    - {
+        id: item-1,
+        docType: notary_deed,
+        source: TYPED,
+        fields:
+          {
+            sale_price: '180000.00',
+            acquisition_cost: '100000.00',
+            share: '1/2',
+            acquired_by: purchase,
+          },
+      }
+  details: {}
+expected:
+  /transfers/0/code: '501'
+  /transfers/0/proceeds: '90000.00'
+  /transfers/0/cost: '50000.00'
+  /transfers/0/gain: '40000.00'
+  /transfers/0/statutoryExpenses: '4000.00'
+  /transfers/0/taxable: '36000.00'
+  /incomes/0/gross: '90000.00'
+  /incomes/0/statutoryExpenses: '54000.00'
+  /incomes/0/taxable: '36000.00'
+  /totalBase: '36000.00'
+  /tax/due: '3600.00'
+  /tax/result: '3600.00'
+  /tax/discount/amount: '180.00'
+issueCodes: []

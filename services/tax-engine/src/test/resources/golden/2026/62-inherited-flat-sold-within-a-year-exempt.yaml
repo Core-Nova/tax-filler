@@ -1,0 +1,49 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# DX14: a flat received by inheritance and sold within a year. чл. 13, ал. 1, т. 26: the income from the sale of property
+# acquired by inheritance or bequest is not taxable, whatever the holding period, and it uses none of the чл. 13, ал. 1, т. 1
+# slots. No acquisition price is needed (none given: 0, so the whole price shows as the exempt gain). Nothing in Table 1;
+# base 0.
+name: Inherited flat sold within a year, exempt
+status: engineering
+input:
+  answers:
+    S1: [sale]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    P1: [realestate]
+    P2: lt3
+    P3: 'yes'
+    P3A: 'yes'
+    P4: '2025-09-01'
+  items:
+    - {
+        id: item-1,
+        docType: notary_deed,
+        source: TYPED,
+        fields:
+          {
+            sale_price: '120000.00',
+            acquired_by: inheritance,
+            acquisition_date: '2025-09-01',
+            sale_date: '2026-06-15',
+            home: 'true',
+          },
+      }
+  details: {}
+expected:
+  /transfers/0/exemption: inherited
+  /transfers/0/exemptGain: '120000.00'
+  /transfers/0/taxable: '0.00'
+  /totalBase: '0.00'
+  /tax/due: '0.00'
+  /tax/result: '0.00'
+issueCodes: []

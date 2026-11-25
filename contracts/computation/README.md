@@ -80,6 +80,7 @@ No names or identifiers are needed for the computation; filing-service may leave
   "tax": { "rate": "10", "due": "…", "withheld": "…", "advancePaid": "…", "credits": "…",
            "afterDeductions": "…", "result": "-412.50", "discount": { "eligible": false, "amount": "0.00", "toPayAfter": "0.00" } },
   "transfers": [],
+  "securities": null,
   "equalisation": null,
   "partI": { "selfInsured": false },
   "formRows": [ { "code": "app1.employer[1].taxable_income", "label": { "bg": "…", "en": "…" },
@@ -133,14 +134,27 @@ The order follows the form instructions for the year (`verify` against the 2026 
    - typed freelance income (F5): the code of F1 (civil 307, profession 306, lawyer 3061, royalties 304, farming by F1A:
      registered 301, other 302, forest 303).
    - rent from a private person (R3, R4A): code 401, 10% of gross; R5A share applies first.
-   - sales (P block, H18): every sale is a `transfers[]` entry for appendix 5, taxed or exempt (still reported). A
-     property (`notary_deed` item: `sale_price`, `acquisition_cost`, optional `holding`, `home`, `land`, `currency`)
-     is exempt for one home held over 3 years and up to two other properties held over 5 years (land: any number),
-     else `gain = price - cost` less the statutory deduction of the gain (10%), as an income of category
-     `TRANSFER` (loss: nothing, not offset). Shares, funds and crypto (`broker_statement` items: `proceeds`, `cost`,
-     `regulated_market`, `currency`, one per lot) are exempt on a regulated EU/EEA market; the other lots give one
-     `TRANSFER` income of proceeds less cost, never below 0, so losses offset gains of the year. Taxed gains join the
-     base at the annual rate.
+   - sales (P block, H18, DX13, DX14): every sale is a `transfers[]` entry for appendix 5, taxed or exempt (still
+     reported), with its Appendix 5 `code`. **Property** (`PropertySales2026`, Table 1; `notary_deed` item: `sale_price`,
+     `acquisition_cost`, `acquired_by`, `share`, `instalments`, `received_in_year`, `income_code`, `sale_date`,
+     `acquisition_date`, optional `holding`, `home`, `land`, `currency`): `acquired_by` inheritance or restitution is
+     exempt whatever the holding period and uses no slot (`inherited`, чл. 13, ал. 1, т. 26); otherwise one home held
+     over 3 years and up to two other properties held over 5 years (land: any number) are exempt (чл. 13, ал. 1, т. 1),
+     the holding period from `holding`, else the deed's two dates ("more than" 3 or 5 years), else P2 when there is one
+     property. `share` ("1/2", "50", "50%"; empty = whole) applies to price and cost; a gift has cost 0 (чл. 33, ал. 6,
+     т. 3). Taxed: col. 5 `gain = price - cost`, col. 6 `statutoryExpenses` = 10% of a positive gain (чл. 33, ал. 1),
+     col. 9 `taxable` = gain - expenses (never below 0); code 502 (`instalments` or `income_code` 502): `taxable` =
+     (gain - expenses) × `received` / price (чл. 33, ал. 7), the income being `received` with the rest as expenses.
+     One `TRANSFER` income per taxed property (code 501: gross price, expenses cost + 10%). **Financial assets**
+     (`SecuritiesSales2026`, Table 2; `broker_statement` items, one per trade: `asset_kind`, `income_code`, `proceeds`,
+     `cost`, `trade_date`, `venue`, `regulated_market`, `currency`): code 508 (shares, government securities, bonds,
+     derivatives, other), 5082 (crypto), 509 (forex) from `asset_kind`, else the typed `income_code`, else 508.
+     `regulated_market` exempts only shares/fund units and government securities (and lots without a kind, as before)
+     (чл. 13, ал. 1, т. 3, § 1, т. 11 ДР); on another kind it is WARNING `regulated_market_not_exempt` and the lot is taxed.
+     The taxed lots make `securities` (rows per code with `proceeds`, `cost`, `gains`, `losses`; `gains`, `losses`, `net`
+     = gains - losses never below 0 across all codes, `expenses` = 10% of `net`, `taxable` = net - expenses; чл. 33, ал. 3
+     and 4) and one `TRANSFER` income (gross Σ proceeds, expenses Σ cost + `expenses`). Taxed gains join the base at the
+     annual rate.
    - abroad (A block): not computed in the first release; an `ERROR` issue `abroad_needs_accountant`
      routes the case to the accountant hand-off (same as the A1 salary notice).
 2. **Self-insured equalisation** (H16) when F3 says self-insured: the yearly table per
@@ -205,7 +219,10 @@ appendices:
   submission-service fill (Part IV rows 12.1 to 12.4); they share the code space and have no value in `formRows`.
 - **Paths** are a small language of our own (`FormPath`), not a script: `name` (field), `name[]` (every element
   of a list), `name[field=VALUE]` (elements whose field equals VALUE), joined with dots. They read a plain tree of
-  the computation (`ComputationTree`: `totalBase`, `taxableBase`, `incomes[]`, `transfers[]`, `equalisation[]` (none or one element, so
+  the computation (`ComputationTree`: `totalBase`, `taxableBase`, `incomes[]`, `transfers[]` (with `code`), `appendix5`
+  (`table1[]`: taxed properties with `code`, `price`, `cost`, `difference`, `expenses`, `received`, `taxable`; `table2[]`: per
+  code `code`, `proceeds`, `cost`, `gains`, `losses`; `table2Total[]`: none or one with the sums and `net`, `expenses`,
+  `taxable`), `equalisation[]` (none or one element, so
   its rows are 0.00 for a person who is not self-insured), `reliefs[]` (also `inReturn` = allowed less what the employer already applied), `tax`, `appendix3` (sums of the freelance incomes: `income` = row 7, `advanceContributions` = row 8, `finalContributions` = row 9; `payers[]` = one element per payer EIK and code of the freelance incomes with a payer document (`eik`, `name`, `code`, `gross`, `refs`) and `others[]` = per code the incomes without one (`code`, `gross`, `refs`), for Part I), with the income and relief fields named in
   the contract above); nothing else is reachable and nothing is looked up by reflection.
 - **Check at start.** `RulePacks.validateAtStart` loads `form.yaml` with the other pack files. The load fails the
@@ -229,8 +246,12 @@ appendices:
   rows left Part IV for appendix 10 (claimed and allowed per relief, `app10.<relief>.employer` = the part an employer applied, the total
   `app10.total.allowed` and Part IX `app10.cashless.credit`, the amount of the relief: non-zero exactly when it is granted).
   Appendices 1 (employment), 3 (freelance), 4 (rent) with a repeated block per income and totals (appendix 3 also carries
-  the rows that reduce the base, see below); appendix 5 has a repeated block per sale (H18), totals
-  and the taxed total; 6 and 8 (foreign final taxes, which belong there and not in a Part II) have no rows yet; **10 (образец
+  the rows that reduce the base, see below); appendix 5 (form 2026.6.0, DX13, DX14) has Table 1 repeated per taxed property
+  (`app5.t1.sale[].price|cost|difference|expenses|received|taxable` over `appendix5.table1[]`, total `app5.t1.total`), Table 2
+  rows per code (`app5.t2.508|5082|509.proceeds|cost|gains|losses` over `appendix5.table2[code=…]`), rows 4 to 7
+  (`app5.t2.total.*`, `app5.t2.net`, `app5.t2.expenses`, `app5.t2.taxable` over `appendix5.table2Total[]`, none or one
+  element), Part II row 1 `app5.total.taxable`, and the list of every sale with its exempt gain (`app5.transfer[]`, not rows of
+  the official form); 6 and 8 (foreign final taxes, which belong there and not in a Part II) have no rows yet; **10 (образец
   2010) is confirmed** and no longer provisional. Numbers 2, 7, 9, 11, 12 and 13 are not modelled.
   **Appendix 3 by income code (DX07, form 2026.4.0).** Part II per expense column: `app3.II.c60.*`, `app3.II.c40.*`,
   `app3.II.c25.*` (`income` row 1, `expenses` row 4; filters `incomes[expenseRate=60|40|25]`). Part I: repeated
@@ -380,13 +401,14 @@ reading was taken; change them here first, then in code.
   clock and does not check dates.
 - **Steps** carry `refs` as well as `inputs`: income steps are `income.<income id>`, then `base.total`, one
   `relief.<key>` per relief, `base.taxable`, `tax.due`, `credit.cashless`, `tax.result`, `discount`.
-- **Responses.** `validate` and `missing` also echo `currency`. `equalisation` is `null` unless the person is self-insured (H16). `Computation` has the extra `transfers` (H18) and the
+- **Responses.** `validate` and `missing` also echo `currency`. `equalisation` is `null` unless the person is self-insured (H16). `Computation` has the extra `transfers` (H18), `securities` (Appendix 5 Table 2, null when no lot was taxed; DX13) and the
   field `appendices` (form Part III) and a form row has `label` and `refs` besides `code` and `value`.
 - **`missing` QUESTION** lists every applicable question without a valid answer, in questionnaire order; DOCUMENT
   lists required documents with fewer confirmed items than needed; DETAIL comes from the calculator.
 - **Scope hooks.** ERROR `abroad_needs_accountant` (S1 abroad), ERROR `sales_needs_accountant` (now only a vehicle
   held up to a year, or "something else" sold; H18 computes the rest), ERROR `sale_item_missing`, ERROR
-  `sale_currency_not_converted`, WARNING `selfinsured_unsure` (F3 "not sure"), WARNING `selfinsured_months_assumed`,
+  `sale_currency_not_converted`, ERROR `sale_share_invalid`, WARNINGs `sale_gift_cost_zero`, `sale_cost_before_1998`,
+  `sale_received_above_price`, `regulated_market_not_exempt`, `sale_code_mismatch` (DX13, DX14), WARNING `selfinsured_unsure` (F3 "not sure"), WARNING `selfinsured_months_assumed`,
   ERROR `selfinsured_months_invalid`, ERROR `non_resident_not_supported` (S2 "no"), WARNING `resident_unsure`. ERROR `answer_missing`
   when an answer the computation needs is absent (for home repair: L9A, L9B, L9C when it applies, L9E, L9F, L9G), WARNING
   `relief_contractor_condition` (L9E "another country" or "not sure", or L9G "no" or "not sure": home repair not applied),
@@ -431,6 +453,19 @@ two document types.
   currency than the pack's are not converted (ERROR `sale_currency_not_converted`, item left out). Exempt gains and the
   losses of exempt lots are reported in appendix 5 but neither add to the base nor offset anything.
 - **Statutory deduction of a property gain** (10%) is taken off a positive gain before the annual rate: taxable = 90%
-  of the gain. The skill says only "10% of the gain" (`[verify]`: it could be read as the tax); the parameter is provisional.
+  of the gain. Confirmed by DX14 from чл. 33, ал. 1 ("положителната разлика … се намалява с 10 на сто разходи") and
+  Appendix 5 Table 1 column 6; the parameter is no longer provisional.
+- **DX13 and DX14 (November 2026).** Read: чл. 13, ал. 1, т. 1, 3, 26, чл. 33, ал. 1 to 7 and § 1, т. 11 ДР (consolidated
+  text, trudipravo.bg), Appendix 5 (образец 2051, 2025 edition, instructions). Table 2 takes 10% expenses off the year's
+  gains less losses (чл. 33, ал. 3, row 6), one pool for codes 508, 5082 and 509 (one sentence of ал. 3; row 5 is the
+  difference of row 4 = the sum of rows 1 to 3); there is no carry forward. An inherited, bequeathed or restituted property
+  is exempt (т. 26): the earlier "acquisition cost 0 for an inheritance" idea does not arise; a gift has cost 0 (ал. 6, т. 3).
+  Instalments: ал. 7 (code 502, Table 1 column 9 formula 2). The codes are those of the 2025 form (`sale.code.*`,
+  provisional until the 2026 form). New issues: ERROR `sale_share_invalid`, WARNING `sale_gift_cost_zero`,
+  `sale_cost_before_1998` (the CPI update to 1997, ал. 6, т. 7, is not computed), `sale_received_above_price`,
+  `regulated_market_not_exempt`, `sale_code_mismatch`; a `trade_date` outside the year is WARNING `item_year_mismatch`.
+  Exempt sales are in no row of Table 1 or 2 (where an exempt sale is declared, if anywhere, is `[verify]`: possibly the
+  appendix of non-taxable income).
 - **Not computed:** foreign-currency conversion, a vehicle or other movable property held less than a year (gain not
-  collected), carry-forward of share losses, the 3.5% optional insurance.
+  collected), codes 503 to 507 (movables, leasing, чл. 27, ал. 5, a sole trader's business), the CPI update of a cost from
+  before 1998, the 3.5% optional insurance.

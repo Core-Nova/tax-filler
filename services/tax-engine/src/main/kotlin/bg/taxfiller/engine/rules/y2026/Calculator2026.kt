@@ -82,6 +82,7 @@ class Calculator2026(
         packVersion = pack.version,
         incomes = built.incomes,
         transfers = built.transfers,
+        securities = built.securities,
         totalBase = totalBase,
         reliefs = reliefs.reliefs,
         totalReliefs = Money.round(reliefs.total),

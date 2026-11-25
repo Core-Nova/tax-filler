@@ -34,6 +34,8 @@ Rules live in the rule pack (`rulepacks/2026/documents.yaml`), never in code. In
 | `sb_45_5` annual certificate of the payer (чл. 45, ал. 5, образец № 3) | never (issued only on request); listed with F2 `companies` or R2 in (`company`, `both`) | any, repeatable, optional |
 | `sb_45_4` (retired) | never listed (`retired: true`): kept so items confirmed under it keep their fields and compute | — |
 | `nra_income_statement` | always | 1, optional |
+| `notary_deed` one entry per property sold (Appendix 5 Table 1) | P1 includes `realestate` | any, repeatable |
+| `broker_statement` one entry per trade of shares, funds, currency or crypto (Appendix 5 Table 2) | P1 includes `securities` | any, repeatable |
 | `parent_declaration` (retired, DX10) | never listed: forms 2005 and 2006 are the claimant's own declarations, printed pre-filled by submission-service from the children in "Your details" | — |
 | `donation` | L6 = `yes` | any, repeatable |
 | `mortgage_bank_certificate` bank certificate of the mortgage interest (чл. 22а) | L7 = `yes` and L7A = `yes` | any, repeatable |
@@ -97,6 +99,25 @@ the payer (the forms' notes; чл. 45, ал. 6 now `[verify]`), so with F3 = `ye
 issued anyway. Older slip items may carry `expense_percent`, `payment_date`, `payout_iban`, `self_insured`: only
 `expense_percent` is still read (when row 2 is empty). `satisfiedBy` on a document rule names types that stand in for it
 when tax-engine counts missing documents (`/missing`).
+
+### Sales: `notary_deed` and `broker_statement` (DX13, DX14)
+
+Both are typed (no official sample exists; Appendix 5, образец 2051, 2025 edition, says what each sale needs).
+`notary_deed`, one per property sold: `property_name` (label), `sale_price` (required; from the deed of the sale),
+`acquisition_cost` (from the document by which the person acquired the property, a separate paper; not required: 0 for a
+gift, not needed for an inherited property), `acquired_by` (choice `purchase`, `built`, `inheritance`, `gift`,
+`restitution`; inheritance and restitution are exempt under чл. 13, ал. 1, т. 26, a gift has acquisition price 0 under чл. 33,
+ал. 6, т. 3), `share` (text: "1/2", "50" or "50%"; when given, both prices are for the whole property and the share applies
+to both; empty = the prices are the person's own), `instalments` (checkbox: the price is paid over several years, code 502)
+with `received_in_year` (what the person received in the year), `income_code` (choice 501 or 502), `sale_date`,
+`acquisition_date` (they decide the holding period when both are given), and as before `holding`, `home`, `land`,
+`currency`. `broker_statement`, one per trade (a lot of the broker's realised gains report): `instrument`, `isin`,
+`asset_kind` (choice `shares`, `government_bonds`, `bonds`, `derivatives`, `other` → code 508; `crypto` → 5082; `forex` →
+509), `income_code` (choice 508, 5082, 509; used when the kind is not given), `trade_date`, `venue` (exchange or MIC, for the
+person and the accountant), `proceeds` and `cost` (required, in euro at the BNB rate of the trade date: other currencies are
+not converted), `regulated_market` (meaning unchanged: the trade was made on a regulated EU/EEA market, or is a redemption
+by an EU/EEA fund; it exempts only shares, fund units and government securities), `currency`, `tax_year`. Items confirmed
+before DX13 have no `asset_kind`: they are read as shares (code 508), as before.
 
 ### Repeatable documents and names (J08)
 
