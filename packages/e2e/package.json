@@ -12,6 +12,7 @@
   "devDependencies": {
     "@playwright/test": "^1.50.0",
     "@types/node": "^22.9.0",
+    "pdfjs-dist": "5.4.296",
     "typescript": "^5.6.3"
   }
 }

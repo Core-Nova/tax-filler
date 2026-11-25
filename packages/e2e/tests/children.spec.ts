@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { BFF, expect, test } from './fixtures';
 import { Synthetic } from '../../test-data/src/index';
 import { interview, pick, proceed, startInterview, tick } from './helpers';
+import { pdfPagesText, sheetText } from './pdfText';
 
 // DX12a: the children of forms 2005 and 2006 are entered on "Your details" and the prepared return
 // can be downloaded. Needs the local stack on the code of DX10 (filing-service with `children`,
@@ -10,13 +11,14 @@ import { interview, pick, proceed, startInterview, tick } from './helpers';
 const synthetic = new Synthetic(12);
 const PERSON = synthetic.person();
 const EIK = '123456786'; // synthetic company number with a valid check digit
+const CHILD_FIRST_NAMES = ['Мила', 'Иво'];
 const CHILD_EGNS = [
   synthetic.egn(new Date(Date.UTC(2017, 2, 9)), true),
   synthetic.egn(new Date(Date.UTC(2021, 10, 21)), false),
 ];
 
-/** Employee with children (S3 yes, the relief is claimed by this parent, no disability), up to the done screen. */
-async function answerAsEmployeeWithChildren(page: Page): Promise<void> {
+/** Employee with children (S3 yes, the relief is claimed by this parent; L2 says whether a child is disabled), up to the done screen. */
+async function answerAsEmployeeWithChildren(page: Page, disabledChild: boolean): Promise<void> {
   await startInterview(page);
   await tick(page, 'На трудов договор');
   await proceed(page);
@@ -25,7 +27,7 @@ async function answerAsEmployeeWithChildren(page: Page): Promise<void> {
   await pick(page, 'Не'); // S4
   await pick(page, 'Да'); // S3 (children)
   await pick(page, 'Не, аз ще го ползвам'); // L1
-  await pick(page, 'Не'); // L2 (no child with a disability)
+  await pick(page, disabledChild ? 'Да' : 'Не'); // L2 (a child with a disability?)
   for (let i = 3; i <= 9; i += 1) await pick(page, 'Не'); // L3 .. L9
   await page.getByRole('button', { name: /^Не, \d+ от \d+$/ }).click();
   await expect(page.getByRole('heading', { name: 'Готово с този раздел' })).toBeVisible();
@@ -57,6 +59,54 @@ async function typeEmployerCertificate(page: Page): Promise<void> {
 const childField = (page: Page, index: number, name: string) =>
   page.getByTestId(`child-${index}-${name}`);
 
+/** Your details of the account holder, with tax residence in Bulgaria. */
+async function fillOwnDetails(page: Page): Promise<void> {
+  await page.goto('/details');
+  await expect(page.getByTestId('details-title')).toBeVisible();
+  await page.getByTestId('details-firstName').fill('Тест');
+  await page.getByTestId('details-lastName').fill('Тестов');
+  await page.getByTestId('details-egn').fill(PERSON.egn);
+  await page.getByTestId('details-address').fill('гр. София, ул. Тест 1');
+  await page.getByTestId('details-iban').fill(PERSON.iban);
+  await page.getByTestId('details-residence-BG').click();
+}
+
+/** Reviews, prepares and downloads the PDF of the prepared return; checks it is a PDF. */
+async function prepareAndDownload(page: Page): Promise<Buffer> {
+  await page.goto('/review');
+  await expect(page.getByTestId('review-title')).toBeVisible();
+  const acks = page.getByTestId(/^ack-/);
+  for (let i = 0, n = await acks.count(); i < n; i += 1) await acks.nth(i).click();
+  await page.getByTestId('review-prepare').click();
+  await expect(page).toHaveURL(/\/prepared\?/);
+  const url = new URL(page.url());
+  const pdf = await page.request.get(
+    `${BFF}/api/v1/cases/${url.searchParams.get('case')}/preparations/${url.searchParams.get('preparation')}/form.pdf`,
+  );
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()['content-type']).toContain('application/pdf');
+  const body = await pdf.body();
+  expect(body.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  expect(body.length).toBeGreaterThan(2000);
+  return body;
+}
+
+/** The 2005 sheet is there, pre-filled for the owner in person: both children, numbers whole, no "nothing entered" note. */
+function expectSheet2005(pages: string[]): void {
+  const sheet = sheetText(pages, '2005');
+  expect(sheet, 'the PDF has the helper sheet of form 2005').not.toBeNull();
+  expect(sheet).toContain('(чл. 22в, ал. 8 ЗДДФЛ)');
+  expect(sheet).toContain('ПОМОЩЕН ЛИСТ');
+  expect(sheet).not.toContain('Няма въведени данни за децата');
+  expect(sheet).not.toContain('са променени след подготовката');
+  for (const [i, first] of CHILD_FIRST_NAMES.entries()) {
+    expect(sheet, `2005 sheet names child ${i + 1}`).toContain(first);
+    expect(sheet, `2005 sheet shows the number of child ${i + 1} whole`).toContain(CHILD_EGNS[i]!);
+  }
+  expect(sheet).toContain(PERSON.egn);
+  expect(sheet).not.toMatch(/\*{4,}/); // no masked number for the owner
+}
+
 /** Fills the open card of the child at `index`; `birthDate` only where the number is not an ЕГН. */
 async function fillChild(page: Page, index: number, first: string, egn: string): Promise<void> {
   await childField(page, index, 'firstName').fill(first);
@@ -67,20 +117,13 @@ async function fillChild(page: Page, index: number, first: string, egn: string):
   await childField(page, index, 'notInStateCare').click();
 }
 
-test('an employee enters two children on Your details and the prepared return downloads', async ({
+test('an employee enters two children on Your details and the prepared return carries the 2005 sheet', async ({
   page,
 }) => {
-  await answerAsEmployeeWithChildren(page);
+  await answerAsEmployeeWithChildren(page, false);
   await typeEmployerCertificate(page);
 
-  await page.goto('/details');
-  await expect(page.getByTestId('details-title')).toBeVisible();
-  await page.getByTestId('details-firstName').fill('Тест');
-  await page.getByTestId('details-lastName').fill('Тестов');
-  await page.getByTestId('details-egn').fill(PERSON.egn);
-  await page.getByTestId('details-address').fill('гр. София, ул. Тест 1');
-  await page.getByTestId('details-iban').fill(PERSON.iban);
-  await page.getByTestId('details-residence-BG').click();
+  await fillOwnDetails(page);
 
   // the questionnaire says there are children: the section is there and asks for at least one
   await expect(page.getByRole('heading', { name: 'Деца' })).toBeVisible();
@@ -88,9 +131,9 @@ test('an employee enters two children on Your details and the prepared return do
   await expect(page.getByTestId('children-error')).toContainText('Добави поне едно дете');
 
   await page.getByTestId('children-add').click();
-  await fillChild(page, 0, 'Мила', CHILD_EGNS[0]!);
+  await fillChild(page, 0, CHILD_FIRST_NAMES[0]!, CHILD_EGNS[0]!);
   await page.getByTestId('children-add').click();
-  await fillChild(page, 1, 'Иво', CHILD_EGNS[1]!);
+  await fillChild(page, 1, CHILD_FIRST_NAMES[1]!, CHILD_EGNS[1]!);
   await expect(page.getByTestId('child-1-remove')).toHaveAccessibleName(
     'Премахни Дете 2: Иво Тестов',
   );
@@ -121,20 +164,37 @@ test('an employee enters two children on Your details and the prepared return do
   await page.getByTestId('details-save').click();
   await expect(page).toHaveURL(/\/(finish|review)/);
 
-  // review, prepare, download: the return for a parent claiming the children relief carries form 2005
-  await page.goto('/review');
-  await expect(page.getByTestId('review-title')).toBeVisible();
-  const acks = page.getByTestId(/^ack-/);
-  for (let i = 0, n = await acks.count(); i < n; i += 1) await acks.nth(i).click();
-  await page.getByTestId('review-prepare').click();
-  await expect(page).toHaveURL(/\/prepared\?/);
-  const url = new URL(page.url());
-  const pdf = await page.request.get(
-    `${BFF}/api/v1/cases/${url.searchParams.get('case')}/preparations/${url.searchParams.get('preparation')}/form.pdf`,
-  );
-  expect(pdf.status()).toBe(200);
-  expect(pdf.headers()['content-type']).toContain('application/pdf');
-  const body = await pdf.body();
-  expect(body.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-  expect(body.length).toBeGreaterThan(2000);
+  // prepared return: form 2005 pre-filled with both children, no 2006 sheet (no child with a disability)
+  const pages = await pdfPagesText(await prepareAndDownload(page));
+  expectSheet2005(pages);
+  expect(sheetText(pages, '2006'), 'no 2006 sheet when no child is disabled').toBeNull();
+});
+
+test('with one disabled child the 2006 sheet lists only that child', async ({ page }) => {
+  await answerAsEmployeeWithChildren(page, true);
+  await typeEmployerCertificate(page);
+  await fillOwnDetails(page);
+
+  await page.getByTestId('children-add').click();
+  await fillChild(page, 0, CHILD_FIRST_NAMES[0]!, CHILD_EGNS[0]!);
+  await page.getByTestId('children-add').click();
+  await fillChild(page, 1, CHILD_FIRST_NAMES[1]!, CHILD_EGNS[1]!);
+  await childField(page, 1, 'disabled').click();
+  await childField(page, 1, 'decisionNumber').fill('1234/2026');
+  await childField(page, 1, 'decisionDate').fill('2026-02-10');
+  await page.getByTestId('details-save').click();
+  await expect(page).toHaveURL(/\/(finish|review)/);
+
+  const pages = await pdfPagesText(await prepareAndDownload(page));
+  expectSheet2005(pages);
+
+  const sheet2006 = sheetText(pages, '2006');
+  expect(sheet2006, 'the PDF has the helper sheet of form 2006').not.toBeNull();
+  expect(sheet2006).toContain('(чл. 22г, ал. 7 ЗДДФЛ)');
+  expect(sheet2006).toContain(CHILD_FIRST_NAMES[1]!);
+  expect(sheet2006).toContain(CHILD_EGNS[1]!);
+  expect(sheet2006).toContain('1234/2026');
+  expect(sheet2006).not.toContain(CHILD_FIRST_NAMES[0]!);
+  expect(sheet2006).not.toContain(CHILD_EGNS[0]!);
+  expect(sheet2006!.match(/Част II\. Таблица \d/g)).toHaveLength(1);
 });
