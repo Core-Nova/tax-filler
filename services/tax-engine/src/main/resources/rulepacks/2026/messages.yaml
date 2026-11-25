@@ -133,6 +133,42 @@ issues:
   advance_tax_unused:
     bg: 'Платеният авансов данък няма към кой доход да бъде отнесен и не е приспаднат.'
     en: 'The advance tax paid has no income to attach to and was not deducted.'
+  nra_row_duplicates_document:
+    bg: 'Редът от справката на НАП е за платец и код, за които имаш документ от платеца. Използван е документът; редът от справката не е добавен втори път.'
+    en: 'The row of the NRA statement is for a payer and code you have a document from the payer for. The document is used; the NRA row was not added twice.'
+  nra_row_amount_differs:
+    bg: 'Редът от справката на НАП е за платец и код, за които имаш документ от платеца, но сумите се различават. Използван е документът на платеца, сумите не са събрани; провери кое е вярно.'
+    en: 'The row of the NRA statement is for a payer and code you have a payer document for, but the amounts differ. The payer''s document is used and the amounts are not added up; check which one is right.'
+  nra_row_repeated:
+    bg: 'В справката на НАП има повече от един ред за един и същи платец и код. Броен е веднъж, както НАП указва за помощната таблица.'
+    en: 'The NRA statement has more than one row for the same payer and code. It was counted once, as the NRA asks for its helper table.'
+  nra_row_incomplete:
+    bg: 'Записът от справката на НАП е само с обща сума, без ЕИК на платеца и код на дохода. Не е използван: въведи всеки ред от справката отделно.'
+    en: 'The NRA statement entry has only a total, without the payer''s EIK and the income code. It was not used: enter each row of the statement on its own.'
+  income_kinds_need_split:
+    bg: 'Посочи си няколко вида дейност, а сумата от частни лица и клиенти от чужбина е една. Въведи дохода по видове (по един запис „Доход от дейност без документ от платеца“ за всеки код); дотогава сумата не е изчислена.'
+    en: 'You named several kinds of work, but the amount from private people and clients abroad is one total. Enter the income per kind (one entry "Business income without a payer document" per code); until then the amount is not computed.'
+  typed_income_differs:
+    bg: 'Сумата, въведена по видове дейност без платец, се различава от общата сума от частни лица и клиенти от чужбина. Използвани са записите по видове; провери сумите.'
+    en: 'The income you entered per kind of work without a payer differs from the total from private people and clients abroad. The entries per kind are used; check the amounts.'
+  main_employer_not_marked:
+    bg: 'Отговори си, че имаш основен работодател към 31 декември, но в нито една служебна бележка или ред от справката на НАП не е отбелязано „Работодател по основно трудово правоотношение“. Отбележи го в документа на този работодател.'
+    en: 'You said you had a main employer on 31 December, but no certificate or NRA row is marked as the main employer. Tick the box on that employer''s document.'
+  main_employer_answer_conflict:
+    bg: 'Отговори си, че нямаш основен работодател към 31 декември, а документ е отбелязан като от основния работодател. Документът е използван; провери отговора или отметката.'
+    en: 'You said you had no main employer on 31 December, but a document is marked as from the main employer. The document is used; check the answer or the box.'
+  employer_reliefs_missing:
+    bg: 'Отговори си, че работодател е прилагал облекчения, но в служебните бележки няма суми на редове 7 до 14. Въведи ги от бележката, за да не се ползва облекчение два пъти.'
+    en: 'You said an employer applied reliefs, but the certificates have no amounts on rows 7 to 14. Enter them from the certificate, so that no relief is used twice.'
+  other_income_missing:
+    bg: 'Отбеляза доход от други източници, но няма служебна бележка, запис или ред от справката на НАП за него. Този доход не е включен.'
+    en: 'You marked income from other sources, but there is no certificate, entry or NRA row for it. That income is not included.'
+  other_income_kind_unsure:
+    bg: 'Не е ясно какъв е другият доход. Част от доходите (например лихви по банкови сметки, обезщетения за вреди) не се облагат или се облагат с окончателен данък и не се декларират тук. Провери със счетоводител.'
+    en: 'It is not clear what the other income is. Some income (for example bank interest, compensation for damage) is not taxed or is taxed with a final tax and is not declared here. Check with an accountant.'
+  other_income_covered_by_certificate:
+    bg: 'Записът е за платец, чиято служебна бележка по образец № 4 вече е включена. Не е добавен втори път.'
+    en: 'The entry is for a payer whose certificate (образец № 4) is already included. It was not added twice.'
 
 details:
   children.count:
@@ -213,6 +249,9 @@ income:
   TRANSFER:
     bg: 'Доход от продажба на имущество'
     en: 'Income from the sale of property'
+  OTHER:
+    bg: 'Доход от други източници'
+    en: 'Income from other sources'
 
 # {placeholders} are filled in by the calculator
 templates:

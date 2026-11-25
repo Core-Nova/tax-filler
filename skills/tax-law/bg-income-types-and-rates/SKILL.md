@@ -23,7 +23,7 @@ items written from memory without a primary source.
 | Sale of shares, fund units and other financial assets (508), crypto (5082), foreign currency trading (509) | чл. 33, ал. 3 and 4 | 10% of the year's gains less losses (all three codes together) | none | 5, Table 2 |
 | Sale of vehicles held under a year, art, collections, antiques (503; in instalments 504) | чл. 33, ал. 2 and 8 | none: the positive difference is taxed | none | 5, Table 1 |
 | Leasing with transfer of ownership (505) | чл. 33, ал. 9 | 10% | none | 5, Table 1 |
-| Other sources (penalties received, some interest, management fees etc.) | чл. 35 | none | varies | 6 |
+| Other sources: compensation for lost profits and penalties (601), interest incl. leasing, not чл. 38, ал. 13 (603), production dividends of cooperatives (604), intellectual property by inheritance (605), other sources the law does not name (606) | чл. 35 | none: the gross is taxed (handbook 2026, fiche II.III.12) | 10% withheld by an enterprise or self-insured payer on cash income (чл. 44а); none from other payers | 6 |
 
 The codes and rates of business income are the code table of Appendix 3 (образец 2031, 2025 edition): "за доходи с код
 301 и 3011 - 60 на сто; за доходи с код от 302 до 305 и 3061 – 40 на сто; за доходи с код 306 и 307 – 25 на сто". Part II

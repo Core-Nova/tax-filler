@@ -32,10 +32,11 @@
 # `attachments` of the computation when they add up to more than zero. Rows 14.2 (statements for earlier years), 17 (annual
 # activity report) and 18 (other documents) are not derived: the person's own documents.
 #
-# Appendix 8 (foreign final taxes, which the earlier model wrongly kept in Part II) and Appendix 6 (other
-# sources) have no rows until those incomes are computed. Appendix 10 (reliefs, образец 2010) is confirmed by the
-# official form. A provisional appendix would go to `verify` when it is used; none is provisional now.
-formVersion: '2026.6.0'
+# Appendix 8 (foreign final taxes, which the earlier model wrongly kept in Part II) has no rows until those incomes are
+# computed. Appendix 6 (other sources, чл. 35) has rows since 2026.7.0 (DX16) and is provisional: its 2025 edition was not
+# read. Appendix 10 (reliefs, образец 2010) is confirmed by the official form. A provisional appendix goes to `verify` when
+# it is used.
+formVersion: '2026.7.0'
 taxYear: 2026
 
 parts:
@@ -194,9 +195,23 @@ appendices:
       - { code: app5.total.proceeds, label: { bg: 'Общо продажни цени на всички продажби', en: 'Total sale prices of all sales' }, from: 'transfers[].proceeds', total: true }
       - { code: app5.total.exempt_gain, label: { bg: 'Общо освободени печалби', en: 'Total exempt gains' }, from: 'transfers[].exemptGain', total: true }
 
-  # no rows until other sources (чл. 35) are computed
+  # Income from other sources under чл. 35 (DX16). Codes of образец № 4 (601, 603, 604, 605, 606); the taxable income is
+  # the gross amount (no statutory expenses; handbook 2026, fiche II.III.12); the tax withheld is the advance tax under
+  # чл. 44а. Provisional: the 2025 edition of Appendix 6 (образец 2061) was not read, so its rows, columns and the code
+  # 602 are [verify]; the codes below follow the certificate.
   - id: '6'
     title: { bg: 'Приложение 6. Доходи от други източници', en: 'Appendix 6. Other sources' }
+    provisional: true
+    rows:
+      - { code: 'app6.income[].gross', label: { bg: 'Размер на облагаемия доход', en: 'Taxable income' }, repeat: 'incomes[category=OTHER]', from: gross }
+      - { code: 'app6.income[].tax_withheld', label: { bg: 'Авансово удържан данък по чл. 44а', en: 'Advance tax withheld under чл. 44а' }, repeat: 'incomes[category=OTHER]', from: taxWithheld }
+      - { code: app6.601.income, label: { bg: 'Код 601: обезщетения за пропуснати ползи и неустойки', en: 'Code 601: compensation for lost profits and penalties' }, from: 'incomes[code=601].gross', total: true }
+      - { code: app6.603.income, label: { bg: 'Код 603: лихви', en: 'Code 603: interest' }, from: 'incomes[code=603].gross', total: true }
+      - { code: app6.604.income, label: { bg: 'Код 604: производствени дивиденти от кооперации', en: 'Code 604: production dividends of cooperatives' }, from: 'incomes[code=604].gross', total: true }
+      - { code: app6.605.income, label: { bg: 'Код 605: права на интелектуална собственост по наследство', en: 'Code 605: inherited intellectual property' }, from: 'incomes[code=605].gross', total: true }
+      - { code: app6.606.income, label: { bg: 'Код 606: други източници', en: 'Code 606: other sources' }, from: 'incomes[code=606].gross', total: true }
+      - { code: app6.total.taxable, label: { bg: 'Годишна данъчна основа за доходите от други източници', en: 'Annual tax base of income from other sources' }, from: 'incomes[category=OTHER].taxable', total: true }
+      - { code: app6.total.tax_withheld, label: { bg: 'Общо авансово удържан данък по чл. 44а', en: 'Total advance tax withheld under чл. 44а' }, from: 'incomes[category=OTHER].taxWithheld', total: true }
 
   # no rows until final taxes on foreign income (чл. 37, Part III of the appendix) are computed
   - id: '8'

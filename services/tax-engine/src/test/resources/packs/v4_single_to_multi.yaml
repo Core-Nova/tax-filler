@@ -1,0 +1,18 @@
+# Synthetic pack: A1 widens SINGLE -> MULTI with the same options, the one allowed type change (test data only)
+taxYear: 2031
+version: '2031.0.4'
+currency: EUR
+blocks:
+  - { key: b, title: { bg: 'Блок', en: 'Block' } }
+questions:
+  - key: A1
+    block: b
+    type: MULTI
+    text: { bg: 'Първи ли е?', en: 'Is it the first?' }
+    options:
+      - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
+      - { value: 'no', label: { bg: 'Не', en: 'No' } }
+  - key: A2
+    block: b
+    type: MONEY
+    text: { bg: 'Каква сума?', en: 'What amount?' }

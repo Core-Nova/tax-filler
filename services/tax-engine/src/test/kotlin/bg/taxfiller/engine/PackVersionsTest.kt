@@ -65,6 +65,20 @@ class PackVersionsTest {
     }
 
     @Test
+    fun `single to multi choice is the one widening allowed, and a stored single option still counts`() {
+        val v4 = pack("v4_single_to_multi")
+        PackVersions.validate(listOf(v1, v2, v4))
+        val interview = Interview(v4)
+        // the answer stored under the single-choice version is read as a list of one option
+        interview.effective(mapOf("A1" to "yes", "A2" to "1.00"))["A1"] shouldBe listOf("yes")
+        val step = interview.next(mapOf("A1" to "yes", "A2" to "1.00"))
+        step.done shouldBe true
+        step.progress.answered shouldBe 2
+        // an option that is not in the list is still refused
+        interview.effective(mapOf("A1" to "maybe")).containsKey("A1") shouldBe false
+    }
+
+    @Test
     fun `duplicate version ids are rejected`() {
         shouldThrow<IllegalArgumentException> { PackVersions.validate(listOf(v1, v1)) }
     }

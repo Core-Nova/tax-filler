@@ -1,0 +1,92 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# DX16: a self-insured person (F3 yes) who declared it to the companies that pay them: they issue no payment slips and no
+# certificates, so none is expected. The person types the income per code ("Business income without a payer
+# document"): liberal profession 306 and civil contract 307, each with its payer. The contributions they paid are the
+# advance contributions on the chosen income (F6 x F7); the yearly balance gives the contributions of the year.
+#   306 (25%)            18000.00 - 4500.00                        = 13500.00
+#   307 (25%)            6000.00 - 1500.00                         = 4500.00
+#   activity income      13500.00 + 4500.00                        = 18000.00
+#   minimum total        7 x 550.66 + 5 x 620.20 = 3854.62 + 3101.00 = 6955.62
+#   maximum total        7 x 2111.64 + 5 x 2300.00 = 14781.48 + 11500.00 = 26281.48 -> insurable income 18000.00, limit NONE
+#   pension 19.8%        18000.00 x 19.8%                          = 3564.00
+#   health 8%            18000.00 x 8%                             = 1440.00
+#   contributions due    3564.00 + 1440.00                         = 5004.00
+#   advance paid         1000.00 x 12 = 12000.00: pension 2376.00, health 960.00 = 3336.00
+#   balance              5004.00 - 3336.00                         = 1668.00 to pay (образец 2004)
+#   306 taxable          13500.00 - 5004.00 (the year's contributions come off the first income) = 8496.00
+#   total base           8496.00 + 4500.00                         = 12996.00
+#   tax due              12996.00 x 10%                            = 1299.60
+#   result               1299.60 - 400.00 advance tax paid         = 899.60 to pay
+#   discount             899.60 x 5% = 44.98; to pay after 854.62
+name: Self-insured without payer documents, income typed per code
+status: engineering
+input:
+  answers:
+    S1: [freelance]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    F1: [profession, civil]
+    F2: [companies]
+    F3: 'yes'
+    F4: self
+    F6: '1000.00'
+    F7: 12
+  items:
+    - {
+        id: item-1,
+        docType: own_business_income,
+        source: TYPED,
+        fields:
+          {
+            description: 'Design',
+            income_code: '306',
+            gross_amount: '18000.00',
+            payer_eik: '787878787',
+            payer_name: 'Client A',
+          },
+      }
+    - {
+        id: item-2,
+        docType: own_business_income,
+        source: TYPED,
+        fields:
+          {
+            description: 'Workshops',
+            income_code: '307',
+            gross_amount: '6000.00',
+            payer_eik: '898989898',
+            payer_name: 'Client B',
+          },
+      }
+  details: { advance.freelance: '400.00' }
+expected:
+  /incomes/0/code: '306'
+  /incomes/0/payerEik: '787878787'
+  /incomes/0/statutoryExpenses: '4500.00'
+  /incomes/0/contributions: '5004.00'
+  /incomes/0/taxable: '8496.00'
+  /incomes/0/advancePaid: '400.00'
+  /incomes/1/code: '307'
+  /incomes/1/taxable: '4500.00'
+  /equalisation/activityIncome: '18000.00'
+  /equalisation/insurableIncome: '18000.00'
+  /equalisation/limit: NONE
+  /equalisation/contributionsDue: '5004.00'
+  /equalisation/advancePaid: '3336.00'
+  /equalisation/balance: '1668.00'
+  /totalBase: '12996.00'
+  /tax/due: '1299.60'
+  /tax/advancePaid: '400.00'
+  /tax/result: '899.60'
+  /tax/discount/amount: '44.98'
+issueCodes: []

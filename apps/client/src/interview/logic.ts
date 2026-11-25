@@ -213,7 +213,11 @@ export function fromStoredValue(
   lang: 'bg' | 'en',
 ): RawInput {
   const kind = rendererFor(question.type);
-  if (kind === 'multi') return Array.isArray(value) ? value.map(String) : [];
+  if (kind === 'multi') {
+    if (Array.isArray(value)) return value.map(String);
+    // a single option stored while the question was single choice (F1 before pack 2026.0.10) shows as picked
+    return typeof value === 'string' && value !== '' ? [value] : [];
+  }
   if (kind === 'date') {
     const m = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
     return m ? { day: m[3]!, month: m[2]!, year: m[1]! } : { day: '', month: '', year: '' };

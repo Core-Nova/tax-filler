@@ -179,7 +179,7 @@ data class RulePack(
 /**
  * Tiny condition language for "ask this when". A condition is one of:
  * `{eq: [key, value]}`, `{in: [key, [values]]}`, `{includes: [key, value]}` (multi-choice answer
- * contains the value), `{answered: key}`, `{not: cond}`, `{all: [conds]}`, `{any: [conds]}`.
+ * contains the value; a stored single option equals it), `{answered: key}`, `{not: cond}`, `{all: [conds]}`, `{any: [conds]}`.
  * An unanswered question never satisfies eq, in or includes.
  */
 object Conditions {
@@ -192,7 +192,7 @@ object Conditions {
         return when (op) {
             "eq" -> answers[arg[0].asText()]?.toString() == arg[1].asText()
             "in" -> answers[arg[0].asText()]?.toString()?.let { v -> arg[1].any { it.asText() == v } } ?: false
-            "includes" -> (answers[arg[0].asText()] as? Collection<*>)?.any { it?.toString() == arg[1].asText() } ?: false
+            "includes" -> includes(answers[arg[0].asText()], arg[1].asText())
             "answered" -> answers[arg.asText()] != null
             "not" -> !holds(arg, answers)
             "all" -> arg.all { holds(it, answers) }
@@ -200,6 +200,17 @@ object Conditions {
             else -> throw IllegalArgumentException("unknown condition operator '$op'")
         }
     }
+
+    /** A list answer contains the value; a single stored option (a question that was single choice before) equals it. */
+    private fun includes(
+        answer: Any?,
+        value: String,
+    ): Boolean =
+        when (answer) {
+            is Collection<*> -> answer.any { it?.toString() == value }
+            is String -> answer == value
+            else -> false
+        }
 
     fun referencedKeys(cond: JsonNode): Set<String> {
         val (op, arg) = cond.fields().next().let { it.key to it.value }

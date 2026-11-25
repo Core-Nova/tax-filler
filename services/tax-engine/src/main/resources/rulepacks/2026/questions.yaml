@@ -1,7 +1,7 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: '2026.0.9'
+version: '2026.0.10'
 currency: EUR
 
 blocks:
@@ -48,6 +48,15 @@ blocks:
         {
           bg: 'Сега продажбите на имоти, акции или крипто през годината.',
           en: 'Now the sales of property, shares or crypto during the year.',
+        },
+    }
+  - {
+      key: other,
+      title: { bg: 'Други доходи', en: 'Other income' },
+      guide:
+        {
+          bg: 'Още малко за другите доходи: обезщетения, лихви по заеми, дивиденти от кооперации.',
+          en: 'A little more about other income: compensation, interest on loans, cooperative dividends.',
         },
     }
   - {
@@ -105,6 +114,15 @@ questions:
       - {
           value: sale,
           label: { bg: 'Продадох имот, акции или крипто', en: 'Sold property, shares or crypto' },
+        }
+      # чл. 35 ЗДДФЛ, Appendix 6 (DX16): the questions O1 and O2 and the documents sb_45_7 and other_income
+      - {
+          value: other_sources,
+          label:
+            {
+              bg: 'Друг доход: обезщетение, неустойка, лихви по заем, дивидент от кооперация',
+              en: 'Other income: compensation, a contract penalty, interest on a loan, a cooperative dividend',
+            },
         }
       - { value: abroad, label: { bg: 'Доходи от чужбина', en: 'Income from abroad' } }
       - { value: none, label: { bg: 'Нито едно от тези', en: 'None of these' }, exclusive: true }
@@ -211,24 +229,62 @@ questions:
       }
     help:
       {
-        bg: 'От всеки работодател ще ти трябва служебна бележка.',
-        en: 'You will need a certificate from each employer.',
+        bg: 'От всеки работодател ще ти трябва служебна бележка. Ако нямаш бележка, използвай справката от НАП: в портала за електронни услуги на НАП с ПИК или с електронен подпис (КЕП) виждаш данните, които работодателите са подали за теб.',
+        en: 'You will need a certificate from each employer. If you have none, use the NRA statement: on the NRA e-services portal, with a PIK code or an electronic signature (KEP), you see the data your employers reported for you.',
       }
     options:
       - { value: '1', label: { bg: '1', en: '1' } }
       - { value: '2', label: { bg: '2', en: '2' } }
       - { value: '3+', label: { bg: '3 или повече', en: '3 or more' } }
 
+  # DX16: the certificate's box "Работодател по основно трудово правоотношение към 31 декември" decides per employer;
+  # E4 only checks that the box was typed (WARNING main_employer_not_marked or main_employer_answer_conflict)
+  - key: E4
+    block: employment
+    type: SINGLE
+    when: { includes: [S1, employed] }
+    text:
+      {
+        bg: 'Работеше ли на 31 декември 2026 г. по основен трудов договор при някой от работодателите?',
+        en: 'On 31 December 2026, did you work under your main employment contract for one of these employers?',
+      }
+    help:
+      {
+        bg: 'Основният работодател към 31 декември прави годишното преизчисляване на данъка и го отбелязва в служебната си бележка („Работодател по основно трудово правоотношение към 31 декември“). Отбележи същото в документа на този работодател.',
+        en: 'The main employer on 31 December recalculates the tax for the year and marks it on its certificate ("main employer on 31 December"). Tick the same box on that employer''s document.',
+      }
+    options: *yesNoUnsure
+
+  # DX16, feeds DX02: the reliefs an employer applied are rows 7 to 14 of its certificate; E5 = yes with none typed warns
+  # (employer_reliefs_missing), so a relief is not used twice
+  - key: E5
+    block: employment
+    type: SINGLE
+    when: { includes: [S1, employed] }
+    text:
+      {
+        bg: 'Ползва ли облекчение чрез работодател през годината (за деца, намалена работоспособност, доброволно осигуряване, дарения)?',
+        en: 'Did an employer apply a relief for you during the year (children, reduced working capacity, voluntary insurance, donations)?',
+      }
+    help:
+      {
+        bg: 'Ако си дал/а декларация на работодателя, облекчението е отразено на редове 7 до 14 от служебната му бележка. Въведи тези редове, за да не се ползва облекчението два пъти.',
+        en: 'If you gave your employer a declaration, the relief is on rows 7 to 14 of its certificate. Enter those rows, so that the relief is not used twice.',
+      }
+    options: *yesNoUnsure
+
   # ---- freelance ---------------------------------------------------------------------------
+  # Multi-choice since 2026.0.10 (DX16): a person can have several kinds of work. A single option stored before is read as
+  # a list of one (Interview; PackVersions allows SINGLE to MULTI as the one widening); the option values are unchanged.
   - key: F1
     block: freelance
-    type: SINGLE
+    type: MULTI
     when: { includes: [S1, freelance] }
     text: { bg: 'Каква беше работата?', en: 'What kind of work was it?' }
     help:
       {
-        bg: 'От вида работа зависи какъв процент разходи признава законът. Ако си имал/а няколко вида, избери основния: за доходите с документ от фирма процентът идва от самия документ.',
-        en: 'The kind of work decides which share of expenses the law recognises. If you had several kinds, pick the main one: for income with a document from a company the share comes from the document itself.',
+        bg: 'От вида работа зависи какъв процент разходи признава законът. Избери всички видове, които си имал/а. За доходите с документ от платеца процентът идва от самия документ; при няколко вида без документ ще въведеш дохода по видове.',
+        en: 'The kind of work decides which share of expenses the law recognises. Pick every kind you had. For income with a document from the payer the share comes from the document itself; with several kinds and no document you will enter the income per kind.',
       }
     # each option is an income code of Appendix 3 (parameters income.code.*): civil 307, profession 306, lawyer 3061,
     # royalties 304, farming by F1A
@@ -250,7 +306,7 @@ questions:
   - key: F1A
     block: freelance
     type: SINGLE
-    when: { eq: [F1, farming] }
+    when: { includes: [F1, farming] }
     text: { bg: 'Какво земеделие?', en: 'What kind of farming?' }
     help:
       {
@@ -301,8 +357,8 @@ questions:
     text: { bg: 'Сам ли плащаш осигуровките си?', en: 'Do you pay your own social security?' }
     help:
       {
-        bg: 'Ако се осигуряваш сам, ще изчислим и годишното изравняване на осигуровките. Ако си го декларирал/а пред фирмите, които ти плащат, те не издават сметки и бележки за дейността ти и сумите ще ни трябват от теб.',
-        en: 'If you insure yourself, we also work out the yearly contribution balance. If you told the companies that pay you, they issue no slips or certificates for your work and we will need the amounts from you.',
+        bg: 'Ако се осигуряваш сам, ще изчислим и годишното изравняване на осигуровките. Ако си го декларирал/а пред фирмите, които ти плащат, те не издават сметки и бележки за дейността ти: въведи дохода по видове в „Доход от дейност без документ от платеца“. Осигуровките, които си внесъл/а, идват от следващите въпроси за осигурителния доход и месеците.',
+        en: 'If you insure yourself, we also work out the yearly contribution balance. If you told the companies that pay you, they issue no slips or certificates for your work: enter the income per kind under "Business income without a payer document". The contributions you paid come from the next questions on the insurable income and the months.',
       }
     options:
       - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
@@ -343,8 +399,8 @@ questions:
       }
     help:
       {
-        bg: 'За тези плащания няма документ от платеца, затова ни трябва сумата от теб.',
-        en: 'There is no payer document for these payments, so we need the amount from you.',
+        bg: 'За тези плащания няма документ от платеца, затова ни трябва сумата от теб. Ако си имал/а няколко вида дейност, въведи и сумите по видове в „Доход от дейност без документ от платеца“.',
+        en: 'There is no payer document for these payments, so we need the amount from you. If you had several kinds of work, also enter the amounts per kind under "Business income without a payer document".',
       }
 
   - key: F6
@@ -541,6 +597,55 @@ questions:
         en: 'Did you own the vehicle for more than a year?',
       }
     options: *yesNo
+
+  # ---- other sources (чл. 35, Appendix 6; DX16) -------------------------------------------
+  # Each kind is a code of образец № 4 (чл. 45, ал. 7) and Appendix 6: compensation 601, interest 603, cooperative 604,
+  # inherited intellectual property 605, other 606. The documents carry the code; O1 guides and catches "unsure".
+  - key: O1
+    block: other
+    type: MULTI
+    when: { includes: [S1, other_sources] }
+    text: { bg: 'Какъв беше другият доход?', en: 'What was the other income?' }
+    help:
+      {
+        bg: 'Избери всичко, което важи. Лихвите по банкови сметки и дивидентите от дружества не са тук: за тях данъкът е окончателен или доходът не се облага.',
+        en: 'Pick all that apply. Interest on bank accounts and dividends from companies are not here: their tax is final or they are not taxed.',
+      }
+    options:
+      - {
+          value: compensation,
+          label:
+            {
+              bg: 'Обезщетение за пропуснати ползи или неустойка',
+              en: 'Compensation for lost profits or a contract penalty',
+            },
+        }
+      - { value: interest, label: { bg: 'Лихви по заем, който съм дал/а', en: 'Interest on a loan I gave' } }
+      - {
+          value: cooperative,
+          label: { bg: 'Производствен дивидент от кооперация', en: 'A production dividend from a cooperative' },
+        }
+      - {
+          value: inherited_rights,
+          label: { bg: 'Авторски или други права, получени по наследство', en: 'Copyright or other rights I inherited' },
+        }
+      - { value: other, label: { bg: 'Друг доход, който законът не посочва изрично', en: 'Other income the law does not name' } }
+      - { value: unsure, label: { bg: 'Не съм сигурен', en: 'Not sure' } }
+
+  - key: O2
+    block: other
+    type: SINGLE
+    when: { includes: [S1, other_sources] }
+    text: { bg: 'Кой ти плати този доход?', en: 'Who paid you this income?' }
+    help:
+      {
+        bg: 'Фирмата удържа 10% авансов данък и издава служебна бележка по образец № 4, ако я поискаш. Частно лице не удържа данък и не издава бележка.',
+        en: 'A company withholds 10% advance tax and issues a certificate (образец № 4) if you ask for one. A private person withholds no tax and issues no certificate.',
+      }
+    options:
+      - { value: company, label: { bg: 'Фирма', en: 'A company' } }
+      - { value: individual, label: { bg: 'Частно лице', en: 'A private person' } }
+      - { value: both, label: { bg: 'И двете', en: 'Both' } }
 
   # ---- abroad ------------------------------------------------------------------------------
   - key: A1

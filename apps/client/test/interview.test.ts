@@ -169,6 +169,9 @@ describe('fromStoredValue', () => {
     expect(fromStoredValue(q('SINGLE'), 'yes', 'en')).toBe('yes');
     expect(fromStoredValue(q('MULTI'), ['a'], 'en')).toEqual(['a']);
     expect(fromStoredValue(q('MULTI'), null, 'en')).toEqual([]);
+    // a question that became multi choice (F1 in pack 2026.0.10) shows its old single answer as picked
+    expect(fromStoredValue(q('MULTI'), 'civil', 'en')).toEqual(['civil']);
+    expect(fromStoredValue(q('MULTI'), '', 'en')).toEqual([]);
     expect(fromStoredValue(q('DATE'), '2026-03-05', 'bg')).toEqual({
       day: '05',
       month: '03',

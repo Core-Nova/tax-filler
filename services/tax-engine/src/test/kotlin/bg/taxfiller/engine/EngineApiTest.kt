@@ -55,9 +55,9 @@ class EngineApiTest {
                 jsonPath("$.question.type") { value("MULTI") }
                 jsonPath("$.question.text.bg") { exists() }
                 jsonPath("$.question.text.en") { exists() }
-                jsonPath("$.question.options[5].exclusive") { value(true) }
+                jsonPath("$.question.options[6].exclusive") { value(true) }
                 jsonPath("$.done") { value(false) }
-                jsonPath("$.packVersion") { value("2026.0.9") }
+                jsonPath("$.packVersion") { value("2026.0.10") }
             }
     }
 

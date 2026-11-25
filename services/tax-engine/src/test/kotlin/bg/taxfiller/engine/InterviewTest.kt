@@ -31,6 +31,9 @@ class InterviewTest {
 
     private val noReliefs =
         mapOf(
+            // employment checks (DX16): asked only of employees, ignored otherwise
+            "E4" to "yes",
+            "E5" to "no",
             "S4" to "no",
             "L3" to "no",
             "L4" to "no",
@@ -93,7 +96,7 @@ class InterviewTest {
                     noReliefs,
             )
         asked shouldContainExactly
-            listOf("S1", "S2", "E1", "S4", "S3", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
+            listOf("S1", "S2", "E1", "E4", "E5", "S4", "S3", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
     }
 
     @Test
@@ -120,9 +123,12 @@ class InterviewTest {
         s3.options.map { it.value } shouldContainExactly listOf("yes", "no")
         val keys = pack.questions.map { it.key }
         keys.indexOf("S3") shouldBe keys.indexOf("S4") + 1
-        // the employer-certificate questions are gone: their facts come from the certificate
+        // the employer-certificate questions of 2026.0.1 are gone (their facts come from the certificate); the checks of
+        // DX16 have new keys, so a stored E2 or E3 answer is never read with another meaning
         pack.question("E2") shouldBe null
         pack.question("E3") shouldBe null
+        pack.question("E4")!!.block shouldBe "employment"
+        pack.question("E5")!!.block shouldBe "employment"
     }
 
     @Test
@@ -184,13 +190,15 @@ class InterviewTest {
 
     @Test
     fun `every combination of income types terminates and asks each question at most once`() {
-        val types = listOf("employed", "freelance", "rent", "sale", "abroad")
+        val types = listOf("employed", "freelance", "rent", "sale", "other_sources", "abroad")
         val everything =
             mapOf(
                 "S2" to "yes",
                 "S3" to "yes",
                 "E1" to "2",
-                "F1" to "farming",
+                "E4" to "unsure",
+                "E5" to "yes",
+                "F1" to listOf("farming", "civil"),
                 "F1A" to "other",
                 "F2" to listOf("companies", "individuals", "abroad"),
                 "F3" to "yes",
@@ -213,6 +221,8 @@ class InterviewTest {
                 "P7" to "a painting",
                 "P5" to listOf("foreign_broker"),
                 "P6" to "no",
+                "O1" to listOf("interest", "unsure"),
+                "O2" to "both",
                 "A1" to listOf("salary", "dividends"),
                 "A2" to "DE",
                 "A3" to "yes",
@@ -241,7 +251,7 @@ class InterviewTest {
             val asked = walk(everything + mapOf("S1" to picked))
             asked.toSet().size shouldBe asked.size
         }
-        // all five at once asks every question in the pack, except the "none of these" path S5 to S7
+        // all of them at once asks every question in the pack, except the "none of these" path S5 to S7
         val noneOnly = setOf("S5", "S6", "S7")
         walk(everything + mapOf("S1" to types)).size shouldBe pack.questions.count { it.key !in noneOnly }
     }
@@ -281,10 +291,10 @@ class InterviewTest {
     fun `progress and block states follow the answers`() {
         val start = interview.next(emptyMap())
         start.blocks.first().state shouldBe "current"
-        val mid = interview.next(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1"))
+        val mid = interview.next(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1", "E4" to "yes", "E5" to "no"))
         mid.blocks.map { it.key to it.state } shouldContainExactly
             listOf("situation" to "done", "employment" to "done", "reliefs" to "current")
-        mid.progress.answered shouldBe 4
+        mid.progress.answered shouldBe 6
         (mid.progress.total > mid.progress.answered) shouldBe true
     }
 
@@ -358,7 +368,9 @@ class InterviewTest {
         holds("""{"eq":["A","x"]}""", emptyMap()) shouldBe false
         holds("""{"in":["A",["x","y"]]}""", mapOf("A" to "y")) shouldBe true
         holds("""{"includes":["A","x"]}""", mapOf("A" to listOf("w", "x"))) shouldBe true
-        holds("""{"includes":["A","x"]}""", mapOf("A" to "x")) shouldBe false
+        // a single stored option (a question that was single choice before, F1 until 2026.0.10) counts as a list of one
+        holds("""{"includes":["A","x"]}""", mapOf("A" to "x")) shouldBe true
+        holds("""{"includes":["A","x"]}""", mapOf("A" to "y")) shouldBe false
         holds("""{"answered":"A"}""", mapOf("A" to "anything")) shouldBe true
         holds("""{"not":{"answered":"A"}}""", emptyMap()) shouldBe true
         holds("""{"all":[{"eq":["A","x"]},{"eq":["B","y"]}]}""", mapOf("A" to "x", "B" to "y")) shouldBe true
@@ -511,7 +523,33 @@ class InterviewTest {
             .options
             .first { it.value == "none" }
             .exclusive shouldBe true
-        pack.version shouldBe "2026.0.9"
+        pack.version shouldBe "2026.0.10"
+    }
+
+    @Test
+    fun `F1 is multi-choice and an answer stored as one option is read as a list of one`() {
+        val f1 = pack.question("F1")!!
+        f1.type shouldBe QuestionType.MULTI
+        // the option values of DX07 are kept, so stored answers keep their meaning
+        f1.options.map { it.value } shouldContainExactly listOf("civil", "profession", "lawyer", "royalties", "farming")
+        val stored = mapOf("S1" to listOf("freelance"), "S2" to "yes", "F1" to "farming")
+        interview.effective(stored)["F1"] shouldBe listOf("farming")
+        // F1 is not asked again, and the farming follow-up still applies to the old answer
+        interview.next(stored).question!!.key shouldBe "F1A"
+        interview.next(stored + mapOf("F1" to listOf("civil", "royalties"))).question!!.key shouldBe "F2"
+    }
+
+    @Test
+    fun `the other income path asks O1 and O2 only when S1 includes other sources`() {
+        val asked =
+            walk(
+                mapOf("S1" to listOf("other_sources"), "S2" to "yes", "S3" to "no", "O1" to listOf("interest"), "O2" to "individual") +
+                    noReliefs,
+            )
+        asked.filter { it.startsWith("O") } shouldContainExactly listOf("O1", "O2")
+        pack.question("O1")!!.block shouldBe "other"
+        walk(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs).none { it.startsWith("O") } shouldBe
+            true
     }
 
     @Test

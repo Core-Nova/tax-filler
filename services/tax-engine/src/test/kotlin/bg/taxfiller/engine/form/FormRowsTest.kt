@@ -49,6 +49,28 @@ class FormRowsTest {
     private fun Computation.value(code: String): String = row(code).value.toPlainString()
 
     @Test
+    fun `income from other sources fills Appendix 6 per code, and the appendix is provisional (DX16)`() {
+        val certificate =
+            CaseItem("c1", "sb_45_7", "TYPED", mapOf("payer_eik" to "565656565", "income_601" to "5000.00", "tax_withheld" to "500.00"))
+        val entry = CaseItem("o1", "other_income", "TYPED", mapOf("income_code" to "603", "amount" to "1200.00"))
+        val c =
+            Cases.compute(
+                Cases.input(
+                    Cases.answers(listOf("other_sources"), "O1" to listOf("compensation"), "O2" to "both"),
+                    listOf(certificate, entry),
+                ),
+            )
+        c.value("app6.601.income") shouldBe "5000.00"
+        c.value("app6.603.income") shouldBe "1200.00"
+        c.value("app6.income[1].tax_withheld") shouldBe "500.00"
+        c.value("app6.total.taxable") shouldBe "6200.00"
+        c.value("app6.total.tax_withheld") shouldBe "500.00"
+        c.appendices shouldContain "6"
+        c.verify shouldContain "form.appendix.6"
+        c.verify shouldContain "income.codes.other"
+    }
+
+    @Test
     fun `employee with rent and two children fills Part IV and appendices 1 and 4`() {
         val c = Cases.compute(employeeWithRentAndChildren)
         c.value("app1.employer[1].taxable_income") shouldBe "24000.00"

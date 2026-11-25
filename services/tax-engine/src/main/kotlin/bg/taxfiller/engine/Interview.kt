@@ -131,11 +131,20 @@ class Interview(
             val applies = q.`when`?.let { Conditions.holds(it, effective) } ?: true
             if (!applies) continue
             applicable += q
-            val value = answers[q.key]
+            val value = migrated(q, answers[q.key])
             if (value != null && validate(q, value) == Validation.Ok) effective[q.key] = value
         }
         return effective to applicable
     }
+
+    /**
+     * A multi-choice answer stored as one option string is read as the list of that option: the question was single
+     * choice in an earlier pack (F1 before 2026.0.10, see [PackVersions]). Every other value is read as stored.
+     */
+    private fun migrated(
+        q: Question,
+        value: Any?,
+    ): Any? = if (q.type == QuestionType.MULTI && value is String) listOf(value) else value
 
     /** The answers that count: valid, and for a question that still applies. Used by the computation. */
     fun effective(answers: Map<String, Any?>): Map<String, Any?> = walk(answers).first

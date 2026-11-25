@@ -1,0 +1,66 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# DX16: income from other sources (чл. 35, Appendix 6). A company paid a penalty for lost profits and gave the certificate
+# under чл. 45, ал. 7 (образец № 4): row 1, code 601, with 10% advance tax under чл. 44а (row 6). A private person paid
+# interest on a loan: typed entry, code 603, no tax withheld. The taxable income is the gross amount: no statutory
+# expenses (handbook 2026, fiche II.III.12).
+#   601                5000.00, withheld 500.00
+#   603                1200.00
+#   total base         5000.00 + 1200.00                         = 6200.00
+#   tax due            6200.00 x 10%                             = 620.00
+#   result             620.00 - 500.00                           = 120.00 to pay
+#   discount           120.00 x 5%                               = 6.00; to pay after 114.00
+name: Other sources, a penalty from a company and loan interest from a person
+status: engineering
+input:
+  answers:
+    S1: [other_sources]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    O1: [compensation, interest]
+    O2: both
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_7,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '565656565',
+            payer_name: 'Payer',
+            tax_year: '2026',
+            income_601: '5000.00',
+            tax_withheld: '500.00',
+          },
+      }
+    - {
+        id: item-2,
+        docType: other_income,
+        source: TYPED,
+        fields: { description: 'Loan interest', income_code: '603', amount: '1200.00' },
+      }
+  details: {}
+expected:
+  /incomes/0/category: OTHER
+  /incomes/0/appendix: '6'
+  /incomes/0/code: '601'
+  /incomes/0/statutoryExpenses: '0.00'
+  /incomes/0/taxable: '5000.00'
+  /incomes/0/taxWithheld: '500.00'
+  /incomes/1/code: '603'
+  /incomes/1/taxable: '1200.00'
+  /totalBase: '6200.00'
+  /tax/due: '620.00'
+  /tax/withheld: '500.00'
+  /tax/result: '120.00'
+  /tax/discount/amount: '6.00'
+issueCodes: []

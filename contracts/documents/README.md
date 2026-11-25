@@ -33,7 +33,10 @@ Rules live in the rule pack (`rulepacks/2026/documents.yaml`), never in code. In
 | `smetka_izplateni_sumi` payment slips (образец № 3а) | F2 includes `companies` and F3 is not `yes`, or R2 in (`company`, `both`); listed (optional) also for F2 `companies` with F3 `yes`. An `sb_45_5` item counts for it (`satisfiedBy`) | any, repeatable |
 | `sb_45_5` annual certificate of the payer (чл. 45, ал. 5, образец № 3) | never (issued only on request); listed with F2 `companies` or R2 in (`company`, `both`) | any, repeatable, optional |
 | `sb_45_4` (retired) | never listed (`retired: true`): kept so items confirmed under it keep their fields and compute | — |
-| `nra_income_statement` | always | 1, optional |
+| `nra_income_statement` one entry per row of the NRA data (DX15) | always | any, repeatable, optional; stands in for `sb_45_1`, `smetka_izplateni_sumi`, `own_business_income`, `other_income` (`satisfiedBy`) |
+| `own_business_income` business income per code without a payer document (DX16) | required: S1 `freelance`, F3 `yes` and F2 `companies`; listed also for F2 `individuals` or `abroad` | any, repeatable |
+| `sb_45_7` certificate for чл. 35 income (образец № 4, DX16) | never (issued on request); listed with S1 `other_sources` and O2 in (`company`, `both`) | any, repeatable, optional |
+| `other_income` one income from other sources, чл. 35 (DX16) | S1 includes `other_sources`; `sb_45_7` or `nra_income_statement` stand in | any, repeatable |
 | `notary_deed` one entry per property sold (Appendix 5 Table 1) | P1 includes `realestate` | any, repeatable |
 | `broker_statement` one entry per trade of shares, funds, currency or crypto (Appendix 5 Table 2) | P1 includes `securities` | any, repeatable |
 | `parent_declaration` (retired, DX10) | never listed: forms 2005 and 2006 are the claimant's own declarations, printed pre-filled by submission-service from the children in "Your details" | — |
@@ -43,8 +46,31 @@ Rules live in the rule pack (`rulepacks/2026/documents.yaml`), never in code. In
 | `foreign_tax_proof` proof of tax paid abroad (Appendix 9) | A3 = `yes` | any, repeatable |
 | `other` | always | optional, any number |
 
-Types without a scanner template yet (`nra_income_statement`, `donation`, `mortgage_bank_certificate`, `home_repair_invoice`,
+Types without a scanner template yet (`nra_income_statement`, `own_business_income`, `sb_45_7`, `other_income`, `donation`, `mortgage_bank_certificate`, `home_repair_invoice`,
 `foreign_tax_proof`, `other`) are stored and shown with "type the values" instead of extracted fields.
+
+### NRA statement, typed business income, other sources (DX15, DX16, DX19)
+
+- **`nra_income_statement`** (DX15): one entry per row of the helper table the NRA shows in the prefilled return (portal.nra.bg,
+  with an NRA PIK code or a qualified electronic signature; employers' data are there after 1 March). Fields: `payer_eik`
+  (required), `payer_name` (label), `income_code` (required choice: 101 to 103, 301, 3011, 302 to 305, 3061, 306, 307, 401 to
+  403, 601, 603 to 606), `amount` (required: for an employer column 5 of its report, before contributions; otherwise the
+  gross paid), `contributions`, `tax_withheld`, `main_employer` (checkbox), the employer reliefs `relief_working_capacity`,
+  `relief_voluntary_pension`, `relief_voluntary_insurance`, `relief_pension_service`, `relief_donations`, `relief_children`,
+  `relief_children_disabled` (same keys as `sb_45_1`), `tax_year`. Entries typed before DX15 (`payer_name`, `total_income`,
+  `tax_withheld`) keep their fields (`total_income` stays declared) and are not computed. The engine use: see
+  contracts/computation/README.md, "NRA statement".
+- **No payslip type** (DX19, finding 17): payslips are not a source for the return. The help of `sb_45_1` and of the NRA
+  statement tells a person without a certificate to add the employer's rows from the NRA statement and how to get it.
+- **`own_business_income`** (DX16): `description` (label), `income_code` (required choice of 301 to 307 and 3061; rent codes
+  are refused), `gross_amount` (required), optional `payer_eik`, `payer_name` (a payer of 304 or 307 then appears in Appendix
+  3 Part I), `tax_year`. No contributions field: a self-insured person's contributions come from F6, F7 and the yearly
+  balance.
+- **`sb_45_7`** (образец № 4 по чл. 45, ал. 7; 2019 text `[verify]`): `payer_name`, `payer_eik`, `tax_year` (required),
+  `recipient_name`, `recipient_egn`, rows 1 to 5 `income_601`, `income_603`, `income_604`, `income_605`, `income_606`, row 6
+  `tax_withheld` (advance tax under чл. 44а).
+- **`other_income`**: `description` (label), `income_code` (required choice 601, 603, 604, 605, 606), `amount` (required),
+  `payer_name`, `payer_eik`, `tax_withheld`, `tax_year`.
 
 ### Relief documents (DX10 to DX12)
 

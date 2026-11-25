@@ -115,6 +115,12 @@ reported version on the case and updates it when it changes.
 - A removed question: its stored answer stays in storage and is ignored; it is not listed in `obsolete`.
 - A change of `type` is not allowed for an existing key: change of type means a new key. tax-engine
   fails at startup (and in its tests) when two versions of a year declare a key with different types.
+  One widening is allowed: `SINGLE` to `MULTI` with the same option values. A stored single option is then read
+  as the list of that option, by the interview (effective answers, so the computation sees a list), by the
+  condition `includes` (a stored string equals the value) and by the client (`fromStoredValue` shows it picked).
+  Used once: F1 (kind of freelance work) in pack 2026.0.10 (DX16).
+- A key that was removed is never reused with another meaning: the employer checks of DX16 are `E4` and `E5`,
+  not the `E2` and `E3` removed in 2026.0.2.
 - Clients need no change: they render whatever question arrives and may see `packVersion` change
   between two steps.
 

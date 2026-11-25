@@ -36,7 +36,15 @@ class Run2026(
     fun includes(
         key: String,
         value: String,
-    ): Boolean = (answer(key) as? Collection<*>)?.any { it?.toString() == value } ?: false
+    ): Boolean = value in values(key)
+
+    /** The options of a choice answer: the list of a multi-choice answer, or a single option as a list of one. */
+    fun values(key: String): List<String> =
+        when (val raw = answer(key)) {
+            null -> emptyList()
+            is Collection<*> -> raw.mapNotNull { it?.toString() }
+            else -> listOf(raw.toString())
+        }
 
     fun itemsOf(docType: String): List<CaseItem> = input.items.filter { it.docType == docType }
 

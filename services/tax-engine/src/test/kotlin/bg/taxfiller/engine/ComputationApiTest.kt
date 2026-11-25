@@ -20,7 +20,7 @@ class ComputationApiTest {
 
     private val employeeWithChild =
         """
-        {"packVersion":"2026.0.9",
+        {"packVersion":"2026.0.10",
          "answers":{"S1":["employed"],"S2":"yes","E1":"1","S3":"yes","S4":"no","L1":"no","L2":"no",
                     "L3":"no","L4":"no","L5":"no","L6":"no","L7":"no","L8":"no","L9":"no","L10":"no"},
          "items":[{"id":"item-1","docType":"sb_45_1","source":"TYPED",
@@ -51,7 +51,7 @@ class ComputationApiTest {
             status { isOk() }
             jsonPath("$.taxYear") { value(2026) }
             jsonPath("$.currency") { value("EUR") }
-            jsonPath("$.packVersion") { value("2026.0.9") }
+            jsonPath("$.packVersion") { value("2026.0.10") }
             jsonPath("$.incomes[0].gross") { value("18000.00") }
             jsonPath("$.incomes[0].refs[0]") { value("item:item-1") }
             jsonPath("$.totalBase") { value("18000.00") }
@@ -96,7 +96,7 @@ class ComputationApiTest {
     fun `missing points each gap to a question, a document or a detail`() {
         val body =
             """
-            {"answers":{"S1":["employed"],"S2":"yes","E1":"2","S3":"yes","S4":"no","L1":"no"},
+            {"answers":{"S1":["employed"],"S2":"yes","E1":"2","E4":"yes","E5":"no","S3":"yes","S4":"no","L1":"no"},
              "items":[{"id":"item-1","docType":"sb_45_1","fields":{"taxable_income":"9000.00","tax_withheld":"900.00"}}]}
             """.trimIndent()
         call("/v1/2026/missing", body).andExpect {

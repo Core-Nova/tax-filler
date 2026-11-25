@@ -35,13 +35,37 @@ class IncomeCodes2026(
     fun rentFromPerson(): CodedRate = of(run.params.text("income.code.rent"))
 
     /**
-     * The code the answers give for business income: F1, and F1A for farming (a registered farmer when F1A is not
-     * answered, with a warning). Null when F1 is not answered or names no kind.
+     * The code the answers give for business income when they give exactly one: F1 names one kind of work (F1A for
+     * farming). Null when F1 is not answered, names no kind, or names several kinds (multi-choice since 2026.0.10).
      */
-    fun fromAnswers(): String? {
-        val kind = run.answer("F1")?.toString() ?: return null
-        if (kind !in KINDS) return null
-        if (kind != FARMING) return run.params.text("income.code.$kind")
+    fun fromAnswers(): String? = answeredCodes().singleOrNull()
+
+    /**
+     * The codes of every kind of work F1 names (a single option stored before F1 was multi-choice counts as one kind);
+     * farming takes its code from F1A (a registered farmer when F1A is not answered, with a warning).
+     */
+    fun answeredCodes(): List<String> =
+        run
+            .values("F1")
+            .filter { it in KINDS }
+            .map { kind -> if (kind == FARMING) farmingCode() else run.params.text("income.code.$kind") }
+            .distinct()
+
+    /** True when F1 names more than one kind of work, so typed income cannot take its code from the answers. */
+    fun severalKinds(): Boolean = answeredCodes().size > 1
+
+    /** The codes of Appendix 6 (чл. 35, other sources; certificate образец № 4). */
+    fun isOther(code: String?): Boolean = code != null && code in run.params.list("income.codes.other")
+
+    /** An Appendix 6 income: no statutory expenses (the taxable income is the gross amount), never rent. */
+    fun ofOther(code: String): CodedRate = CodedRate(code, BigDecimal.ZERO, false)
+
+    /** The codes a document stands for when it names only a group: those of the same rate and kind as [coded]. */
+    fun group(coded: CodedRate): Set<String> =
+        coded.code?.let { setOf(it) }
+            ?: (if (coded.rent) rentCodes else business).filter { of(it).rate.compareTo(coded.rate) == 0 }.toSet()
+
+    private fun farmingCode(): String {
         val farming = run.answer("F1A")?.toString()?.takeIf { it in FARMING_KINDS }
         if (farming == null) run.warning("income_code_assumed", "answer:F1")
         return run.params.text("income.code.farming.${farming ?: FARMING_KINDS.first()}")
@@ -109,8 +133,9 @@ class IncomeCodes2026(
         val first = of(codes.first())
         val uniform = codes.all { of(it).rate.compareTo(first.rate) == 0 } && codes.none { it in part1 }
         if (uniform) return first
-        val answered = if (first.rent) null else fromAnswers()
-        if (answered != null && answered in codes) return of(answered)
+        // several kinds of work: the answers decide only when exactly one of them belongs to this column or rate
+        val answered = if (first.rent) emptyList() else answeredCodes().filter { it in codes }
+        if (answered.size == 1) return of(answered.single())
         run.warning("income_code_unknown", ref)
         return CodedRate(null, first.rate, first.rent)
     }

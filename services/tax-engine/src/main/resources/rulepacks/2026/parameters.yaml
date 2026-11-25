@@ -56,6 +56,12 @@ parameters:
   - { key: income.code.farming.registered, unit: reference, text: '301', article: 'Приложение 3, код 301', provisional: false }
   - { key: income.code.farming.other, unit: reference, text: '302', article: 'Приложение 3, код 302', provisional: false }
   - { key: income.code.farming.forest, unit: reference, text: '303', article: 'Приложение 3, код 303', provisional: false }
+  # Income from other sources (чл. 35, Appendix 6): the codes of the certificate under чл. 45, ал. 7 (образец № 4, order
+  # ЗМФ-996, ДВ 94/2019): 601 compensation for lost profits and penalties of that kind, 603 interest (also in leasing
+  # instalments, except чл. 38, ал. 13), 604 production dividends of cooperatives, 605 intellectual property acquired by
+  # inheritance, 606 other sources not named in the law. The form has no 602 [verify on the 2026 Appendix 6 and образец
+  # № 4]. The taxable income is the gross amount, without statutory expenses (handbook 2026, fiche II.III.12)
+  - { key: income.codes.other, list: ['601', '603', '604', '605', '606'], unit: list, article: 'ЗДДФЛ чл. 35; Образец № 4 по чл. 45, ал. 7', provisional: true }
   # rent a private person pays (answers R3/R4): the questionnaire asks about a property, so immovable property
   - { key: income.code.rent, unit: reference, text: '401', article: 'Приложение 4, код 401', provisional: false }
   # A payment slip (СИС, образец № 3а) names no code: row 2 is 10, 25, 40 or 60% of row 1 and tells the group. Within one
@@ -131,6 +137,7 @@ parameters:
   - { key: appendix.freelance, unit: reference, text: '3', article: 'Образец 2001, приложение 3', provisional: false }
   - { key: appendix.rent, unit: reference, text: '4', article: 'Образец 2001, приложение 4', provisional: false }
   - { key: appendix.transfer, unit: reference, text: '5', article: 'Образец 2001, приложение 5', provisional: false }
+  - { key: appendix.other, unit: reference, text: '6', article: 'Образец 2001, приложение 6', provisional: false }
 
   # Sales (H18, DX13, DX14; skills/tax-law/bg-income-types-and-rates, чл. 13 and чл. 33, consolidated text read in November
   # 2026). Gains are in the annual base at rate.annual.

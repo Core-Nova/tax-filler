@@ -221,6 +221,67 @@ describe('a pack that uses the IDENTIFIER type is accepted', () => {
   });
 });
 
+interface PackDocument {
+  docType: string;
+  title: LocalText;
+  help: LocalText;
+  retired?: boolean;
+}
+
+const documentsPath = resolve(
+  here,
+  '../../../services/tax-engine/src/main/resources/rulepacks/2026/documents.yaml',
+);
+const documentRules = parse(readFileSync(documentsPath, 'utf8')) as { documents: PackDocument[] };
+const documentByType = new Map(documentRules.documents.map((d) => [d.docType, d]));
+
+describe('questions changed by DX16', () => {
+  it('F1 is multi choice with the kinds of DX07, and the farming follow-up reads it as a list', () => {
+    const f1 = questions.find((q) => q.key === 'F1')!;
+    expect(f1.type).toBe('MULTI');
+    expect(f1.options!.map((o) => o.value)).toEqual([
+      'civil',
+      'profession',
+      'lawyer',
+      'royalties',
+      'farming',
+    ]);
+    expect(questions.find((q) => q.key === 'F1A')!.when).toEqual({ includes: ['F1', 'farming'] });
+  });
+
+  it('the other income path has its own block and questions', () => {
+    const o1 = questions.find((q) => q.key === 'O1')!;
+    expect(o1.block).toBe('other');
+    expect(o1.type).toBe('MULTI');
+    const s1 = questions.find((q) => q.key === 'S1')!;
+    expect(s1.options!.map((o) => o.value)).toContain('other_sources');
+  });
+});
+
+describe('document help the client shows (DX19)', () => {
+  it('every listed document has a title and help in both languages', () => {
+    const violations = documentRules.documents
+      .filter((d) => !isFilled(d.title) || !isFilled(d.help))
+      .map((d) => d.docType);
+    expect(violations).toEqual([]);
+  });
+
+  it('the employer certificate points to the NRA statement, which says how to get it', () => {
+    const certificate = documentByType.get('sb_45_1')!;
+    expect(certificate.help.bg).toContain('справката на НАП');
+    expect(certificate.help.en).toContain('NRA statement');
+    const nra = documentByType.get('nra_income_statement')!;
+    expect(nra.help.bg).toMatch(/ПИК/);
+    expect(nra.help.bg).toMatch(/КЕП/);
+    expect(nra.help.en).toMatch(/PIK/);
+    expect(nra.help.en).toMatch(/KEP/);
+  });
+
+  it('there is no payslip document type: payslips are not a source for the return', () => {
+    expect(documentRules.documents.some((d) => /payslip|fish/i.test(d.docType))).toBe(false);
+  });
+});
+
 describe('outcomes', () => {
   it('every outcome has a reason the client has a screen for, and it fits needsReturn', () => {
     expect(pack.outcomes.length).toBeGreaterThan(0);

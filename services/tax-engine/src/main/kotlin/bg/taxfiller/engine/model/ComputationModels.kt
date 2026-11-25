@@ -18,13 +18,15 @@ class MoneySerializer : JsonSerializer<BigDecimal>() {
     ) = gen.writeString(Money.round(value).toPlainString())
 }
 
-enum class IncomeCategory { EMPLOYMENT, FREELANCE, RENT, TRANSFER }
+/** OTHER = income from other sources under чл. 35 ЗДДФЛ (Appendix 6, codes 601 to 606). */
+enum class IncomeCategory { EMPLOYMENT, FREELANCE, RENT, TRANSFER, OTHER }
 
 /**
- * One income of the return. [code] is the income code of the Appendix 3 or 4 code table (304, 3061, 401...) when the
- * engine knows it, [expenseRate] the statutory expense rate in percent as text ("25"; for Appendix 3 it names the column
- * of Part II), [payerEik] and [payerName] the payer's document data (Appendix 3 Part I lists payers of codes 304 and 307).
- * All four are null for employment and sales, and when a document does not tell them.
+ * One income of the return. [code] is the income code of the Appendix 3, 4 or 6 code table (304, 3061, 401, 603...) when
+ * the engine knows it, [expenseRate] the statutory expense rate in percent as text ("25"; for Appendix 3 it names the
+ * column of Part II; null for Appendix 6, which has no expenses), [payerEik] and [payerName] the payer's document data
+ * (Appendix 3 Part I lists payers of codes 304 and 307). All four are null for employment and sales, and when a document
+ * does not tell them.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class Income(

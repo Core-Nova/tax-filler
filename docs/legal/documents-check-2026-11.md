@@ -68,10 +68,10 @@ blank official samples and their instructions. The current editions of обра�
 | 12  | **Done (DX09).** Required/optional reversed: the СИС is always issued, the ал. 5 certificate only on request, and **neither** for a self-insured person who declared it (чл. 45, ал. 6)                                                                                                                   | We require a document the person may not have                                                                   | Medium   |
 | 13  | **Done (DX12; образец 2004 by FX08).** Documents the return needs that we do not ask for: bank certificate for young families (attached), donation documents (attached; the engine already reads a `donation` item that documents.yaml does not declare), proof of foreign tax (attached, Appendix 9), образец 2004 (generated) | Return incomplete; donation items cannot be created                                                             | Medium   |
 | 14  | **Done (DX13).** Appendix 5 Table 2 (shares, forex, crypto): 10% expenses on the net gain, and one row per code; we deduct no expenses and keep no asset kind                                                                                                                                             | Tax on securities too high by 1% of the net gain (confirmed: чл. 33, ал. 3)                                     | Medium   |
-| 15  | The NRA prefilled data gives payer EIK, income code, amount, tax and the reliefs used at the employer; our `nra_income_statement` keeps only name, total and tax                                                                                                                         | The best single source cannot drive the computation                                                             | Medium   |
+| 15  | **Done (DX15).** The NRA prefilled data gives payer EIK, income code, amount, tax and the reliefs used at the employer; our `nra_income_statement` keeps only name, total and tax                                                                                                                         | The best single source cannot drive the computation                                                             | Medium   |
 | 16  | Appendix numbering in the 2025 editions differs from our labels and from the earlier form check (App. 3: payers in Part I, rows 6–10; App. 10: VIII home repair, IX totals, X cashless)                                                                                                  | Wrong row labels                                                                                                | Low      |
-| 17  | Payslips are not a tax document and no source lets them replace the certificate; the fallback is the NRA data                                                                                                                                                                            | Product decision; see Details 8                                                                                 | Low      |
-| 18  | Certificate for чл. 35 income (образец № 4, codes 601–606, Appendix 6) is never asked; `sb_45_4` maps to Appendix 6 wrongly. Образец № 1а (non-taxable employment income) is not needed for the tax                                                                                      | Appendix 6 income missed                                                                                        | Low      |
+| 17  | **Done (DX19).** Payslips are not a tax document and no source lets them replace the certificate; the fallback is the NRA data                                                                                                                                                                            | Product decision; see Details 8                                                                                 | Low      |
+| 18  | **Done (DX16).** Certificate for чл. 35 income (образец № 4, codes 601–606, Appendix 6) is never asked; `sb_45_4` maps to Appendix 6 wrongly. Образец № 1а (non-taxable employment income) is not needed for the tax                                                                                      | Appendix 6 income missed                                                                                        | Low      |
 | 19  | **Done (DX14).** Notary deed lacks the share sold, the acquisition deed as a separate source (cost 0 when inherited or donated), payment in instalments (code 502), the income code                                                                                                                       | Wrong gain for co-owned or inherited property                                                                   | Low      |
 | 20  | **Done (DX05).** Template checks: "tax ≤ 10% of base" can fail by under one unit (row 17 truncation on refunds); "base = income − contributions" holds only for rows 2/6 and only on a main employer's certificate                                                                                        | False flags                                                                                                     | Low      |
 
@@ -289,6 +289,26 @@ Our `nra_income_statement` keeps payer name, total income, tax withheld, and the
 It needs per row: payer EIK, name, income code, amount, contributions, tax; and the reliefs used at the
 employer. The skill calls the same document `nap_spravka_dohodi`.
 
+**Done (DX15, November 2026).** Source: the NRA page on the prefilled return (read again November 2026): access with an
+NRA PIK code, or a qualified electronic signature with full access to the чл. 50 service; the helper table loads employers'
+data into Appendix 1 and the reliefs used in full at the main employer into Appendix 10, payers' data into Appendices 3 to
+6; each row is confirmed, rejected or corrected; "when there is more than one row from the same employer for the same
+income code, confirm only one". The page names no columns: the fields follow the certificate (column 5, contributions,
+tax) `[verify on the portal]`.
+
+- `nra_income_statement` is now **one item per row** (repeatable, label `payer_name`, no count): `payer_eik` and
+  `income_code` (choice of every code we compute: 101 to 103, 301 to 307 with 3011 and 3061, 401 to 403, 601 and 603 to
+  606) and `amount` required, `contributions`, `tax_withheld`, `main_employer`, the seven `relief_*` fields of `sb_45_1`,
+  `tax_year`. Old entries (total only) keep `total_income` and are not computed (WARNING `nra_row_incomplete`). The skill
+  now uses the product's type name.
+- `NraStatement2026`: the code gives the category; a row whose payer EIK and code a payer document gives (certificate
+  rows, a main employer's rows for others, `sb_45_5` columns by code or code group, slips, `sb_45_7` rows, typed entries
+  with a payer EIK) is not counted: WARNING `nra_row_duplicates_document` (amounts within one unit) or
+  `nra_row_amount_differs` (the NRA item and the document items referenced; never summed, the payer's document wins). A
+  repeated row of one payer and code counts once (`nra_row_repeated`). The other rows are the fallback: employment like a
+  certificate row (with its reliefs as employer reliefs), business and rent with the code's rate, other sources at gross.
+  `sb_45_1`, the slips, `own_business_income` and `other_income` are `satisfiedBy` the NRA statement. Golden 65.
+
 ### 5. Declarations for children, образци 2005 and 2006 — finding 6
 
 **Official 2005 (for 2025):** filled and **signed by the declarant** (the person claiming). Part I:
@@ -398,7 +418,7 @@ and keeps one pool for all kinds.
 | Home repair labour document (чл. 22е)                                                                                    | not attached, but Part VIII asks: document no. and date, issuer name and EIK/ЕГН, amount paid, address of the home, sole/co-owner | no                                  | L9          |
 | Образец 2004 (self-insured)                                                                                              | attached, generated by us                                                                                                         | no (form check FX)                  | F3 = yes    |
 | Proof of tax paid abroad, contributions abroad                                                                           | attached (Appendix 9)                                                                                                             | `foreign_tax_proof` (DX12)          | A3 = yes    |
-| Certificate чл. 45, ал. 7, образец № 4 (чл. 35: compensation, interest, cooperative dividends, IP by inheritance, other) | not attached; feeds Appendix 6                                                                                                    | no                                  | no question |
+| Certificate чл. 45, ал. 7, образец № 4 (чл. 35: compensation, interest, cooperative dividends, IP by inheritance, other) | not attached; feeds Appendix 6                                                                                                    | `sb_45_7`, `other_income` (DX16)    | S1 `other_sources`, O1, O2 |
 | Образец № 1а (non-taxable employment income)                                                                             | not needed for the tax; Appendix 13 is prefilled                                                                                  | no                                  | —           |
 
 **Home repair condition.** Appendix 10 Part VIII (2025) and handbook II.II.10: the work may be done by a
@@ -436,6 +456,11 @@ January belongs to the next year). Twelve payslips plus any bonus can give an es
 **Recommendation:** do not accept payslips as a source for the return. Offer the NRA statement as the
 fallback when the certificate is missing; allow payslips only for an estimate, marked as such.
 
+**Done (DX19, November 2026).** No payslip type. The help of `sb_45_1` (and of E1) says that a payslip is not a document for
+the return and that a person without a certificate adds the employer's rows from the NRA statement; the help of
+`nra_income_statement` says how to get the data (portal.nra.bg, the чл. 50 service, PIK or КЕП, employers' data after
+1 March). The client shows the rule pack's help texts, so no client copy changed; the client contract test checks them.
+
 ### 9. Questionnaire
 
 - **Employment:** add "was this employer your employer on 31 December, and did it do the annual
@@ -448,6 +473,26 @@ fallback when the certificate is missing; allow payslips only for an estimate, m
 - **Rent:** a company tenant issues a СИС (10%) and on request the ал. 5 certificate (column 401–403, tax
   row 4).
 - **Other income (чл. 35):** S5 "other" leads nowhere; Appendix 6 and образец № 4 are not reachable.
+
+**Done (DX16, November 2026; pack 2026.0.10, form model 2026.7.0).** Sources: образец № 4 (ДВ 94/2019: codes 601, 603,
+604, 605, 606, row 6 tax under чл. 44а; no 602), handbook 2026 fiches II.III.12 (the gross is the taxable income) and IV.3А
+(advance tax 10% by an enterprise or self-insured payer on cash income, none in Q4 unless asked; certificate on request
+within 14 days, чл. 45, ал. 7 and 8), the NRA prefilled-return page (Appendix 6 holds чл. 35 income).
+
+- **Employment:** new E4 (main employer on 31 December) and E5 (an employer applied reliefs); the keys E2 and E3 of
+  2026.0.1 are not reused. The certificate's box and rows 7 to 14 still decide; the answers only warn
+  (`main_employer_not_marked`, `main_employer_answer_conflict`, `employer_reliefs_missing`).
+- **Freelance:** F1 is MULTI with the same values (civil, profession, lawyer, royalties, farming; F1A when F1 includes
+  farming). Migration: a stored single option is read as a list of one (interview, `includes`, client), the one type
+  widening `PackVersions` allows. The answers decide a column or slip rate only when one kind fits; several kinds with one
+  F5 total is ERROR `income_kinds_need_split`; the person enters `own_business_income` per code (F5 then not counted,
+  `typed_income_differs` when it disagrees). Golden 66.
+- **Other sources:** S1 option `other_sources`, block `other`, O1 (kinds, MULTI, with `unsure`), O2 (who paid). Documents
+  `sb_45_7` (optional, O2 company or both) and `other_income` (required on the path; the certificate or an NRA row stands
+  in). Category OTHER, Appendix 6 per code, taxable = gross, the tax of row 6. Every code of образец № 4 is computed; the
+  code list and Appendix 6 are provisional (`income.codes.other`, `form.appendix.6` in `verify`). Golden 67.
+- **Self-insured without payer documents:** `own_business_income` is required when F3 yes and F2 companies (the slips are
+  not); no contributions field: they come from F6, F7 and the equalisation. Golden 68.
 
 ### 10. Appendix numbering seen in the 2025 editions — finding 16
 
@@ -480,11 +525,11 @@ DX11. **Done (November 2026, see Details 7).** Home repair: change L9D to "the h
 DX12. **Done (November 2026, see Details 7).** Add relief documents: `mortgage_bank_certificate` (interest, principal, contract date, spouse data; attached), `donation` (recipient, EIK, code 01/02/03, amount, date; attached), `foreign_tax_proof` (Appendix 9); declare the `donation` type the engine already reads (files: `documents.yaml`, `ReliefRules2026.kt`, submission-service attachments).
 DX13. **Done (November 2026, see Details 6).** Securities: add `asset_kind` (shares/fx/crypto) to `broker_statement`, compute Appendix 5 Table 2 per code with 10% expenses on the net gain `[verify on 2026 form]`; add trade date and venue for conversion and the exemption (files: `documents.yaml`, `SalesBuilder2026.kt`, `parameters.yaml`, `form.yaml` app5).
 DX14. **Done (November 2026, see Details 6).** Notary deed: add `share` (%), `acquired_by` (purchase/inheritance/gift → cost 0), `instalments` with the part received in the year, the App. 5 code; say in help that the acquisition price comes from the acquisition deed (files: `documents.yaml`, `SalesBuilder2026.kt`).
-DX15. NRA statement as a source: rows of payer EIK, name, code, amount, contributions, tax, and reliefs used at the employer; let the engine use it when certificates are missing, with duplicate detection by EIK and code (files: `documents.yaml`, `IncomeBuilder2026.kt`, `skills/tax-law/bg-source-documents`).
-DX16. Questionnaire: employment questions on main employer and reliefs applied by the employer; F1 multi with lawyer and farm split; an "other income (чл. 35)" path to образец № 4 and Appendix 6; self-insured path without payer documents (files: `questions.yaml`, `IncomeBuilder2026.kt`).
+DX15. **Done (November 2026, see Details 4).** NRA statement as a source: rows of payer EIK, name, code, amount, contributions, tax, and reliefs used at the employer; let the engine use it when certificates are missing, with duplicate detection by EIK and code (files: `documents.yaml`, `IncomeBuilder2026.kt`, `skills/tax-law/bg-source-documents`).
+DX16. **Done (November 2026, see Details 9).** Questionnaire: employment questions on main employer and reliefs applied by the employer; F1 multi with lawyer and farm split; an "other income (чл. 35)" path to образец № 4 and Appendix 6; self-insured path without payer documents (files: `questions.yaml`, `IncomeBuilder2026.kt`).
 DX17. Row labels from the 2025 editions: Appendix 3 rows 6–10 and Part I payers; Appendix 10 Parts VIII–XI; correct the form check's App. 1 row reference; re-check on the 2026 forms (files: `form.yaml`, `docs/legal/form-2001-check-2026-11.md`, `skills/tax-law/bg-form-2001-and-appendices`).
 DX18. Skills: fix `bg-source-documents` (sb_45_5, СИС fields, NRA statement fields, 2005/2006 signed by the claimant, payslips not accepted) and `bg-reliefs-and-deductions` (proof column) (files: the two SKILL.md files).
-DX19. Payslips: do not add a payslip document type; point users without a certificate to the NRA statement (files: `documents.yaml` help of `sb_45_1`, client copy).
+DX19. **Done (November 2026, see Details 8).** Payslips: do not add a payslip document type; point users without a certificate to the NRA statement (files: `documents.yaml` help of `sb_45_1`, client copy).
 
 ## Confirmed as correct
 
@@ -509,8 +554,9 @@ DX19. Payslips: do not add a payslip document type; point users without a certif
 - The current editions of образци 3, 3а and 4 (2024 order ЗМФ-1532 and 2025 order ЗМФ-1099): not found as
   files; the 2019 text was used. The 2025 образец № 1 was checked.
 - The 2026 editions of all forms (published from late 2026; Appendix 1–10 rows may move again).
-- Appendices 4, 6, 9 and 13 row by row (rent codes 401–403, чл. 35 codes 601–606, foreign tax, exempt
-  sales).
+- Appendices 4, 6, 9 and 13 row by row (rent codes 401–403, чл. 35 codes 601–606 and whether 602 exists, foreign tax,
+  exempt sales). Appendix 6 (образец 2061) was searched for again in November 2026 and not found as a file.
+- The columns of the NRA helper table (the page lists the appendices it loads, not its columns).
 - The full text of чл. 22е (contractor condition) and of чл. 45 in its 2026 wording.
 - Real filled certificates from payroll software, real СИС, Bulgarian and foreign broker statements: none
   public; layouts and wording of vendor variants are unknown.

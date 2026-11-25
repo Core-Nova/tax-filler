@@ -56,5 +56,10 @@ instructions fix the order. Follow them exactly and test against worked NRA exam
   declarations are a later release.
 - Ask early: "Were you insured as an employee elsewhere during the year?" It
   changes the cap in step 3 and whether payers withheld contributions.
+- A self-insured person who declared it to the payers gets no сметка за изплатени суми and no
+  certificate under чл. 45, ал. 5 for business income (the forms' notes; чл. 45, ал. 6 `[verify]`).
+  The product then expects no payer document: the person types the income per code
+  (`own_business_income`, DX16) and the contributions come from the chosen monthly insurable income
+  (F6, F7) and the yearly equalisation, never from the entries, so nothing is counted twice.
 - The equalisation is the most error-prone part of a freelancer's return. It
   deserves its own review screen showing the table row by row.

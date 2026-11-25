@@ -8,7 +8,9 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver
  *
  * The rule that makes this safe: a question key keeps its meaning and its answer type. Rewording
  * (text, help, options' labels) keeps the key. A new question gets a new key. A change of type
- * means a new key, because stored answers under the old key would no longer validate.
+ * means a new key, because stored answers under the old key would no longer validate. One widening
+ * is allowed: SINGLE to MULTI with the same option values, because the interview reads a stored
+ * single option as the list of that option ([Interview], F1 in 2026.0.10).
  */
 object PackVersions {
     /** Orders version ids such as 2026.0.4 and 2026.0.10 by their numeric parts, not as text. */
@@ -55,12 +57,19 @@ object PackVersions {
         val typeByKey = HashMap<String, Pair<QuestionType, String>>()
         packs.sortedWith(byVersion).forEach { pack ->
             pack.questions.forEach { q ->
-                val first = typeByKey.getOrPut(q.key) { q.type to pack.version }
-                require(first.first == q.type) {
-                    "question ${q.key} has type ${first.first} in ${first.second} but ${q.type} in ${pack.version}: " +
+                val before = typeByKey[q.key]
+                require(before == null || before.first == q.type || widens(before.first, q.type)) {
+                    "question ${q.key} has type ${before!!.first} in ${before.second} but ${q.type} in ${pack.version}: " +
                         "a change of type needs a new key"
                 }
+                typeByKey[q.key] = q.type to pack.version
             }
         }
     }
+
+    /** SINGLE to MULTI keeps every stored answer readable (one option becomes a list of one). */
+    private fun widens(
+        from: QuestionType,
+        to: QuestionType,
+    ): Boolean = from == QuestionType.SINGLE && to == QuestionType.MULTI
 }

@@ -1,0 +1,93 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# DX15: two employers. Employer A (main employer on 31 December) gave its certificate; employer B gave none, so the
+# person typed the NRA statement: one row for A (same EIK and code 101 as the certificate, same amount) and one for B.
+# The certificate wins for A: its NRA row is not counted again (WARNING nra_row_duplicates_document). B's row is the
+# fallback: column 5, contributions and tax as the NRA shows them.
+#   A (certificate) 20000.00 - 2756.00 contributions            = 17244.00, withheld (row 20) 1724.40
+#   A (NRA row)     same payer and code, 20000.00 = 20000.00     -> not counted
+#   B (NRA row)     6000.00 - 826.80 contributions               = 5173.20, withheld 500.00
+#   total base      17244.00 + 5173.20                           = 22417.20
+#   tax due         22417.20 x 10% = 2241.72
+#   withheld        1724.40 + 500.00                             = 2224.40
+#   result          2241.72 - 2224.40                            = 17.32 to pay
+#   discount        17.32 x 5% = 0.866                           = 0.87; to pay after 16.45
+name: NRA statement as the fallback for an employer without a certificate, the other row a duplicate
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    E1: '2'
+    E4: 'yes'
+    E5: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields:
+          {
+            employer_eik: '111111111',
+            main_employer: 'true',
+            tax_year: '2026',
+            taxable_income: '20000.00',
+            contributions_withheld: '2756.00',
+            tax_total: '1724.40',
+          },
+      }
+    - {
+        id: item-2,
+        docType: nra_income_statement,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '111111111',
+            income_code: '101',
+            amount: '20000.00',
+            contributions: '2756.00',
+            tax_withheld: '1724.40',
+            main_employer: 'true',
+          },
+      }
+    - {
+        id: item-3,
+        docType: nra_income_statement,
+        source: TYPED,
+        fields:
+          {
+            payer_eik: '222222222',
+            income_code: '101',
+            amount: '6000.00',
+            contributions: '826.80',
+            tax_withheld: '500.00',
+          },
+      }
+  details: {}
+expected:
+  /incomes/0/refs/0: 'item:item-1'
+  /incomes/0/taxable: '17244.00'
+  /incomes/1/refs/0: 'item:item-3'
+  /incomes/1/category: EMPLOYMENT
+  /incomes/1/gross: '6000.00'
+  /incomes/1/contributions: '826.80'
+  /incomes/1/taxable: '5173.20'
+  /incomes/1/taxWithheld: '500.00'
+  /totalBase: '22417.20'
+  /tax/due: '2241.72'
+  /tax/withheld: '2224.40'
+  /tax/result: '17.32'
+  /tax/discount/amount: '0.87'
+  /issues/0/refs/0: 'item:item-2'
+  /issues/0/refs/1: 'item:item-1'
+issueCodes: [nra_row_duplicates_document]

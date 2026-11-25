@@ -131,8 +131,16 @@ The order follows the form instructions for the year (`verify` against the 2026 
      (10% rent, 25%, 40%, 60%; within one unit). Every income carries `code`, `expenseRate` and the payer's `payerEik`
      and `payerName`; `statutoryExpenses = gross × expense.code.<code>` (60% 301/3011; 40% 302 to 305 and 3061; 25% 306,
      307; 10% 401 to 403). Codes 401 to 403 are category `RENT` (Appendix 4, no contributions), the rest `FREELANCE`.
-   - typed freelance income (F5): the code of F1 (civil 307, profession 306, lawyer 3061, royalties 304, farming by F1A:
-     registered 301, other 302, forest 303).
+   - typed freelance income: the entries `own_business_income` (DX16), one income per entry with its own code; else F5
+     with the code of F1 (civil 307, profession 306, lawyer 3061, royalties 304, farming by F1A: registered 301, other 302,
+     forest 303). F1 is multi-choice since pack 2026.0.10: with several kinds and no entries, F5 is not guessed (ERROR
+     `income_kinds_need_split`).
+   - other sources, чл. 35 (DX16; `OtherSources2026`): category `OTHER`, appendix 6, one income per filled row of
+     `sb_45_7` (codes 601, 603, 604, 605, 606; row 6 tax on the first) and per `other_income` entry. `taxable = gross`: no
+     statutory expenses, no contributions (handbook 2026, fiche II.III.12); `taxWithheld` is the advance tax under чл. 44а;
+     `expenseRate` is absent.
+   - the NRA statement (DX15; `NraStatement2026`): the rows no payer document covers, last in `incomes` (see "NRA
+     statement" below).
    - rent from a private person (R3, R4A): code 401, 10% of gross; R5A share applies first.
    - sales (P block, H18, DX13, DX14): every sale is a `transfers[]` entry for appendix 5, taxed or exempt (still
      reported), with its Appendix 5 `code`. **Property** (`PropertySales2026`, Table 1; `notary_deed` item: `sale_price`,
@@ -251,7 +259,9 @@ appendices:
   rows per code (`app5.t2.508|5082|509.proceeds|cost|gains|losses` over `appendix5.table2[code=…]`), rows 4 to 7
   (`app5.t2.total.*`, `app5.t2.net`, `app5.t2.expenses`, `app5.t2.taxable` over `appendix5.table2Total[]`, none or one
   element), Part II row 1 `app5.total.taxable`, and the list of every sale with its exempt gain (`app5.transfer[]`, not rows of
-  the official form); 6 and 8 (foreign final taxes, which belong there and not in a Part II) have no rows yet; **10 (образец
+  the official form); 6 (form 2026.7.0, DX16, provisional: `app6.income[].gross|tax_withheld` over `incomes[category=OTHER]`,
+  per code `app6.601|603|604|605|606.income`, totals `app6.total.taxable` and `app6.total.tax_withheld`); 8 (foreign final
+  taxes, which belong there and not in a Part II) has no rows yet; **10 (образец
   2010) is confirmed** and no longer provisional. Numbers 2, 7, 9, 11, 12 and 13 are not modelled.
   **Appendix 3 by income code (DX07, form 2026.4.0).** Part II per expense column: `app3.II.c60.*`, `app3.II.c40.*`,
   `app3.II.c25.*` (`income` row 1, `expenses` row 4; filters `incomes[expenseRate=60|40|25]`). Part I: repeated
@@ -368,7 +378,31 @@ reading was taken; change them here first, then in code.
   annual certificate is there (same `payer_eik`) is not added again (WARNING `slip_covered_by_certificate`). A business
   income needs S1 freelance and F1, F2 answered (else ERROR `answer_missing`, no business income); a rent income needs
   S1 rent; otherwise WARNING `income_item_unused`. No payer document while F2 companies or R2 company/both: WARNING
-  `company_income_missing`. Payers' documents come before typed income in `incomes`.
+  `company_income_missing` (not when `own_business_income` entries or NRA rows of business or rent are there). Payers'
+  documents come before typed income in `incomes`. With several kinds in F1, the answers decide a column or slip rate only
+  when exactly one of the kinds belongs to it (else `income_code_unknown`).
+- **NRA statement** (DX15). Each `nra_income_statement` item is one row: payer EIK, code, amount, contributions, tax. The
+  code gives the category: 101 to 103 `EMPLOYMENT` (code 103: 10% base), business codes `FREELANCE` (statutory expenses
+  of the code), 401 to 403 `RENT`, 601 to 606 `OTHER`. A row whose payer EIK and code a payer's document already gives (an
+  employer certificate row, including a main employer's rows for other employers; a certificate column or slip, matched by
+  its code or, without one, its code group; an `sb_45_7` row; a typed entry naming its payer) is **not counted**: WARNING
+  `nra_row_duplicates_document` when the amounts agree within one unit, WARNING `nra_row_amount_differs` otherwise; both
+  name the NRA item first and then the document items, and the amounts are never summed. A second row of the same payer
+  and code: counted once, WARNING `nra_row_repeated`. An entry typed before DX15 (no code, `total_income`): WARNING
+  `nra_row_incomplete`, not counted. The remaining rows are the fallback: an employer row like a certificate row
+  (`taxWithheld` = `tax_withheld`, the relief fields join the employer reliefs of step 5); other rows like a payer's
+  document. A row of a kind S1 does not include: WARNING `income_item_unused`. NRA rows of employment stand in for missing
+  certificates (`employment_income_missing` is not raised).
+- **Employment checks** (DX16). E4 yes and no certificate or NRA row with the main-employer box: WARNING
+  `main_employer_not_marked`; E4 no and a marked one: WARNING `main_employer_answer_conflict`; E5 yes and no relief row:
+  WARNING `employer_reliefs_missing`. The documents decide; the answers only catch what was not typed.
+- **Typed business income** (DX16). `own_business_income` entries come before F5; when there are entries, F5 is not
+  counted and an F5 that differs by more than one unit from the entries without a payer is WARNING `typed_income_differs`.
+- **Other sources** (DX16). S1 `other_sources` with no `sb_45_7`, `other_income` or NRA row of codes 601 to 606: WARNING
+  `other_income_missing`; O1 `unsure`: WARNING `other_income_kind_unsure`. An `other_income` entry from a payer whose
+  `sb_45_7` is there: WARNING `other_income_covered_by_certificate`, not counted. Without S1 `other_sources` the items are
+  `income_item_unused`. Appendix 6 rows (form model 2026.7.0) are provisional: `form.appendix.6` and `income.codes.other`
+  go to `verify` when used.
 - **Migration of `sb_45_4`** (the invented "чл. 45, ал. 4 certificate", retired in documents.yaml: never listed, fields
   kept). Its items still compute as before: one income of `gross_total`, `contributions_withheld` (not for rent),
   `tax_withheld`; the code from `income_code` when it is a code of the table, else from the answers (F2 companies:

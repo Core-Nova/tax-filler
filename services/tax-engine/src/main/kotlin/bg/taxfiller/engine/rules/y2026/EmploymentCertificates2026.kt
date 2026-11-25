@@ -16,6 +16,9 @@ data class EmploymentRow(
     val contributions: BigDecimal,
     val withheld: BigDecimal,
     val basePercent: BigDecimal?,
+    /** The employer of the row (column 3, or the issuer's EIK for its own row) and its income code (column 2). */
+    val eik: String? = null,
+    val code: String? = null,
 )
 
 /** Relief the employers already applied, of one relief type (certificate rows 7 to 14), with the certificates it came from. */
@@ -67,13 +70,13 @@ class EmploymentCertificates2026(
         val withheld = taxWithheld(f) ?: return
         val code = codeOf(f, "income_code") ?: return
         val contributions = f.amount("contributions_withheld") ?: BigDecimal.ZERO
-        rows += EmploymentRow(listOf(f.ref), gross, contributions, withheld, basePercent(code))
-        RELIEF_FIELDS.forEach { (field, key) -> f.amount(field)?.let { noteRelief(key, it, f.ref) } }
+        rows += EmploymentRow(listOf(f.ref), gross, contributions, withheld, basePercent(code), f.text("employer_eik"), code)
+        noteReliefs(reliefs, f)
     }
 
     private fun otherRow(o: OtherRow) {
         // the tax of this row is in the main employer's row 20 (column 9 of every row + row 18 - row 19)
-        rows += EmploymentRow(listOf(o.listedBy.ref), o.gross, o.contributions, BigDecimal.ZERO, basePercent(o.code))
+        rows += EmploymentRow(listOf(o.listedBy.ref), o.gross, o.contributions, BigDecimal.ZERO, basePercent(o.code), o.eik, o.code)
     }
 
     /**
@@ -89,9 +92,6 @@ class EmploymentCertificates2026(
         return null
     }
 
-    /** The box "Работодател по основно трудово правоотношение към 31 декември"; `reconciliation_done` of older items means the same. */
-    private fun isMainEmployer(f: ItemFields): Boolean = f.optionalFlag("main_employer") ?: f.flag("reconciliation_done")
-
     private fun codeOf(
         f: ItemFields,
         key: String,
@@ -103,19 +103,9 @@ class EmploymentCertificates2026(
         return null
     }
 
-    private fun basePercent(code: String): BigDecimal? =
+    /** The share of the base that is taxable for an employment code: 10% for a seafarer (code 103), all of it otherwise. */
+    fun basePercent(code: String): BigDecimal? =
         if (code == run.params.text("employment.code.seafarer")) run.params.number("employment.seafarer_base_percent") else null
-
-    private fun noteRelief(
-        key: String,
-        amount: BigDecimal,
-        ref: String,
-    ) {
-        if (amount.signum() == 0) return
-        val before = reliefs[key]
-        reliefs[key] =
-            EmployerRelief(Money.round((before?.amount ?: BigDecimal.ZERO) + amount), (before?.refs.orEmpty() + ref).distinct())
-    }
 
     private fun otherRows(f: ItemFields): List<OtherRow> =
         OTHER_ROWS.mapNotNull { row ->
@@ -187,7 +177,23 @@ class EmploymentCertificates2026(
         val OTHER_ROWS = listOf("other_1", "other_2")
 
         /** Row values are cut to whole units on the certificate (row 17), so amounts within one unit agree. */
-        private val ONE_UNIT = BigDecimal.ONE
+        val ONE_UNIT: BigDecimal = BigDecimal.ONE
+
+        /** Adds the relief rows of one item (certificate or NRA statement row) to [into], by relief key. */
+        fun noteReliefs(
+            into: MutableMap<String, EmployerRelief>,
+            f: ItemFields,
+        ) {
+            RELIEF_FIELDS.forEach { (field, key) ->
+                val amount = f.amount(field)?.takeIf { it.signum() != 0 } ?: return@forEach
+                val before = into[key]
+                into[key] =
+                    EmployerRelief(Money.round((before?.amount ?: BigDecimal.ZERO) + amount), (before?.refs.orEmpty() + f.ref).distinct())
+            }
+        }
+
+        /** True when the item says its employer was the main one on 31 December (the box; `reconciliation_done` of old items). */
+        fun isMainEmployer(f: ItemFields): Boolean = f.optionalFlag("main_employer") ?: f.flag("reconciliation_done")
 
         /** Certificate relief rows (2025 edition) and the relief rule they are: 7, 8, 9, 10, 12 (total of 12.1-12.3), 13, 14. */
         val RELIEF_FIELDS: List<Pair<String, String>> =

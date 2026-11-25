@@ -15,7 +15,10 @@ the stable identifier used in templates, events and the form mapping.
 | `sb_45_1` | Служебна бележка по чл. 45, ал. 1 ЗДДФЛ (образец № 1) | Employer | issuer ЕИК and name; main-employer box; person's names, ЕГН/ЛН/ЛНЧ; year; per row: code, paying employer's ЕИК, column 5 (before contributions), columns 6–8, column 9; rows 2, 5, 6; relief rows 7–14; rows 15–20 (row 20 = tax to deduct). See below | Appendix 1 (Part III row 1 = row 20), Appendix 10 |
 | `sb_45_5` | Служебна бележка по чл. 45, ал. 5 ЗДДФЛ (образец № 3) | Paying enterprise or self-insured payer, **on request** within 14 days | payer name, ЕИК, NRA office; person's names, ЕГН/ЛНЧ; year; four columns "Доходи с код 301 / от 302 до 305 / 306 и 307 / от 401 до 403" × rows 1 gross (before expenses), 2 contributions withheld, 3 advance tax чл. 43, 4 advance tax чл. 44 (rent). No quarters, no expenses, no single code. See below | Appendix 3 (columns 1–3), Appendix 4 (column 4) |
 | `smetka_izplateni_sumi` | Сметка за изплатени суми по чл. 45, ал. 4 ЗДДФЛ (образец № 3а) | Paying enterprise or self-insured payer, **at each payment** | payer name, ЕИК, NRA office; person's names, ЕГН/ЛН/ЛНЧ; contract number and date; quarter boxes; rows 1 amount, 2 statutory expenses (**an amount**: 10, 25, 40 or 60% of row 1), 3 taxable, 4 taxable part, 5 insurable income, 6 contributions (6.1–6.3), 7 amount for advance tax, 8 advance tax, 9 amount received. No payment date, IBAN, income code or self-insured box. See below | Appendix 3 (25/40/60%) or 4 (10%) |
-| `nap_spravka_dohodi` | Справка за изплатени доходи (NRA portal export) | NRA | list of payers with ЕИК, income type code, amount, tax withheld | Cross-check for every appendix; best single document to ask for |
+| `nra_income_statement` | Данните от НАП: помощната таблица на предварително попълнената декларация (portal.nra.bg, услуга по чл. 50, с ПИК или КЕП) | NRA, from the payers' reports (чл. 73, ал. 1 and ал. 6) | per row: payer ЕИК and name, income code, amount (employer: column 5), contributions, tax withheld; for the main employer the reliefs used in full (Appendix 10). One item per row, typed (DX15). Employers' data are there after 1 March | Fallback for every appendix where the payer's own document is missing; the payer's document wins on the same ЕИК and code |
+| `own_business_income` | — (the person's own figures) | the person | per income code: gross, optional payer ЕИК; for the self-insured who declared it to the payers (no slip or certificate) and for private or foreign clients (DX16) | Appendix 3 |
+| `sb_45_7` | Служебна бележка по чл. 45, ал. 7 ЗДДФЛ (образец № 4) | Paying enterprise or self-insured payer, **on request** within 14 days (чл. 45, ал. 8) | payer name, ЕИК; person; year; rows 1 code 601 (compensation for lost profits, penalties), 2 code 603 (interest, also in leasing, except чл. 38, ал. 13), 3 code 604 (production dividends of cooperatives), 4 code 605 (intellectual property by inheritance), 5 code 606 (other sources), 6 advance tax чл. 44а. 2019 text `[verify]`; no 602 on it | Appendix 6 |
+| `other_income` | — (the person's own figures) | the person | one чл. 35 income: code 601 to 606, gross, payer, tax withheld (DX16) | Appendix 6 |
 | `rental_contract` | Договор за наем | Parties | landlord, tenant (ЕГН/ЕИК), property address, monthly rent, period | Appendix 4 |
 | `notary_deed` | Нотариален акт (no official sample) | Notary | sale price and date from the deed of the sale; acquisition price, date and basis (purchase, built, inheritance, gift, restitution) from the **acquisition** document, a separate paper; the person's share; whether the price is paid in instalments over several years and the part received in the year (code 502). Typed, DX14 | Appendix 5 Table 1 (501, 502) |
 | `broker_statement` | Annual statement / realised gains report (Trading 212, Revolut, IBKR, eToro…; no official form) | Broker or exchange | per trade: instrument, ISIN, asset kind (shares/funds, government securities, other bonds, derivatives, other → 508; crypto → 5082; currency → 509), trade date, venue (regulated EU/EEA market or not: the statement rarely says, the person decides), proceeds, cost, currency (converted at the BNB rate of the trade date); dividends and withholding tax are a separate section. Typed, DX13 | Appendix 5 Table 2 (508, 5082, 509), foreign holdings, dividends |
@@ -75,6 +78,23 @@ docs/legal/documents-check-2026-11.md, Details 2 and 3. Engineering reading, not
   certificate is optional and replaces the slips of the same payer (same ЕИК). The code inside a group comes from the
   item (`code_*`, `income_code`, typed) or the answers (F1, F1A); see `contracts/computation/README.md`.
 - `sb_45_4` was an invented document (its "ал. 4" is the slip); the type is retired and its old items still compute.
+
+## Without the payer's document (DX15, DX16, DX19)
+
+- **Payslips are not a source.** No rule lets a фиш за заплата replace the employer certificate: it lacks the annual
+  reconciliation, the reliefs by type, the code and the main-employer status, and it follows the month earned, not the
+  payment. The product has no payslip type; a person without a certificate adds the employer's rows from the NRA data.
+- **The NRA data** (handbook and the NRA page on the prefilled return): with an NRA PIK code, or a qualified electronic
+  signature with full access to the чл. 50 service, the portal shows a helper table loaded from the employers' reports
+  (Appendix 1, reliefs used in full at the main employer in Appendix 10) and the payers' reports (Appendices 3, 4, 5, 6).
+  The person confirms, rejects or corrects each row; two rows of one employer and code are confirmed once. Partial
+  employer reliefs are not loaded.
+- **The self-insured** who declared it to the payers get no slip and no ал. 5 certificate (the forms' notes; чл. 45, ал. 6
+  `[verify]`): the income is the person's own per code; the contributions come from the declared insurable income
+  (образец 1 monthly, образец 2004 for the year), not from a payer document.
+- **чл. 35 income** (handbook 2026, fiches II.III.12 and IV.3А): taxable income is the gross amount; an enterprise or
+  self-insured payer withholds 10% advance tax on cash income (чл. 44а; none in Q4 unless asked, none for non-cash income
+  or other payers) and issues образец № 4 only on request.
 
 ## Relief documents
 

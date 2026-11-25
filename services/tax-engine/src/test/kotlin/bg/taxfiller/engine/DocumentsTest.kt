@@ -4,6 +4,7 @@ import bg.taxfiller.security.TestTokens
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
@@ -44,7 +45,7 @@ class DocumentRulesTest {
         slips.count shouldBe null
         slips.repeatable shouldBe true
         slips.labelField shouldBe "payer_name"
-        slips.satisfiedBy shouldBe listOf("sb_45_5")
+        slips.satisfiedBy shouldBe listOf("sb_45_5", "nra_income_statement")
         d.getValue("sb_45_5").required shouldBe false
         d.getValue("sb_45_5").because shouldContainExactly listOf("F2", "R2")
         d.containsKey("sb_45_1") shouldBe false
@@ -55,6 +56,46 @@ class DocumentRulesTest {
         val d = docs("S1" to listOf("freelance"), "F2" to listOf("companies"), "F3" to "yes")
         d.getValue("smetka_izplateni_sumi").required shouldBe false
         d.getValue("sb_45_5").required shouldBe false
+        // DX16: the income is typed per code instead, or taken from the NRA rows
+        val own = d.getValue("own_business_income")
+        own.required shouldBe true
+        own.repeatable shouldBe true
+        own.satisfiedBy shouldBe listOf("nra_income_statement")
+    }
+
+    @Test
+    fun `typed business income is listed for income without a payer document and optional then`() {
+        val d = docs("S1" to listOf("freelance"), "F2" to listOf("individuals"), "F3" to "no")
+        d.getValue("own_business_income").required shouldBe false
+        docs("S1" to listOf("freelance"), "F2" to listOf("companies"), "F3" to "no").containsKey("own_business_income") shouldBe false
+    }
+
+    @Test
+    fun `the other sources path needs an entry per income, the certificate of a company is optional`() {
+        val d = docs("S1" to listOf("other_sources"), "O2" to "both")
+        d.getValue("other_income").required shouldBe true
+        d.getValue("other_income").satisfiedBy shouldBe listOf("sb_45_7", "nra_income_statement")
+        d.getValue("sb_45_7").required shouldBe false
+        docs("S1" to listOf("other_sources"), "O2" to "individual").containsKey("sb_45_7") shouldBe false
+    }
+
+    @Test
+    fun `the NRA statement is one entry per row, and stands in for a missing employer certificate (DX15, DX19)`() {
+        val d = docs("S1" to listOf("employed"), "E1" to "1")
+        d.getValue("sb_45_1").satisfiedBy shouldBe listOf("nra_income_statement")
+        d.getValue("sb_45_1").help.bg shouldContain "справката на НАП"
+        val nra = d.getValue("nra_income_statement")
+        nra.count shouldBe null
+        nra.repeatable shouldBe true
+        nra.help.bg shouldContain "ПИК"
+        nra.help.bg shouldContain "КЕП"
+        val fields = rules.fieldsOf("nra_income_statement")!!.fields.associateBy { it.key }
+        fields.getValue("payer_eik").required shouldBe true
+        fields.getValue("amount").required shouldBe true
+        fields.getValue("income_code").options!!.map { it.value } shouldContain "606"
+        fields.getValue("relief_children").type shouldBe "money"
+        // no payslip type: payslips are not a source for the return (finding 17)
+        rules.documents.none { it.docType.contains("payslip") } shouldBe true
     }
 
     @Test
