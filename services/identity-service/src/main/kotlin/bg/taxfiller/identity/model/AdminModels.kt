@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.model
 
 import bg.taxfiller.security.Role
+import bg.taxfiller.security.Roles
 import java.time.Instant
 import java.util.UUID
 
@@ -14,11 +15,11 @@ enum class UserStatus(
     DELETION_REQUESTED("deletion_requested"),
 }
 
-/** The staff roles: they must sign in with a second factor and may use the admin client. */
+/** The staff roles of the catalogue: they must sign in with a second factor and may use the admin client. */
 object StaffRoles {
-    val ALL: Set<Role> = setOf(Role.ADMIN, Role.SUPPORT, Role.ANALYST)
+    val ALL: Set<Role> = Roles.STAFF
 
-    fun hasAny(roles: Set<Role>): Boolean = roles.any { it in ALL }
+    fun hasAny(roles: Set<Role>): Boolean = Roles.hasStaffRole(roles)
 }
 
 /** The caller of an admin or self-service endpoint, taken from the access token. */

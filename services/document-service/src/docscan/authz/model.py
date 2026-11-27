@@ -1,4 +1,4 @@
-﻿"""Inputs and outputs of the permission decision (mirror of Kotlin PolicyModel, packages/authz)."""
+"""Inputs and outputs of the permission decision (mirror of Kotlin PolicyModel, packages/authz)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, field

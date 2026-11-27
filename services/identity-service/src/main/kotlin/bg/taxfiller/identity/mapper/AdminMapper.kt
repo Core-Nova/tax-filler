@@ -10,6 +10,8 @@ import bg.taxfiller.identity.model.MfaStatus
 import bg.taxfiller.identity.model.SessionInfo
 import bg.taxfiller.identity.model.TotpEnrolment
 import bg.taxfiller.security.Role
+import bg.taxfiller.security.Roles
+import bg.taxfiller.security.TokenClaims
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
@@ -22,20 +24,10 @@ import java.util.UUID
 class AdminMapper {
     /** The caller recorded in the audit trail is the actor (`act`) when the token is delegated, else the subject. */
     fun caller(jwt: Jwt): Caller {
-        val actor = (jwt.getClaim<Any?>("act") as? Map<*, *>)?.get("sub") as? String
+        val actor = TokenClaims.actor(jwt.getClaim<Any?>("act"))
         val id = parseId(actor ?: jwt.subject) ?: throw ProblemException(HttpStatus.FORBIDDEN, "forbidden", "Not allowed")
-        val roles =
-            (jwt.getClaim<Any?>("roles") as? List<*>)
-                .orEmpty()
-                .filterIsInstance<String>()
-                .mapNotNull { name -> Role.entries.firstOrNull { it.name == name } }
-                .toSet()
-        val scopes =
-            when (val raw = jwt.getClaim<Any?>("scope")) {
-                is String -> raw.split(' ')
-                is List<*> -> raw.filterIsInstance<String>()
-                else -> emptyList()
-            }.filter { it.isNotBlank() }.toSet()
+        val roles = TokenClaims.roles(jwt.getClaim<Any?>("roles"))
+        val scopes = TokenClaims.scopes(jwt.getClaim<Any?>("scope"))
         return Caller(id, roles, scopes)
     }
 
@@ -51,7 +43,7 @@ class AdminMapper {
     fun parseRoles(names: List<String>): Set<Role> =
         names
             .map { name ->
-                Role.entries.firstOrNull { it.name == name }
+                Roles.fromName(name)
                     ?: throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_role", "Unknown role")
             }.toSet()
 

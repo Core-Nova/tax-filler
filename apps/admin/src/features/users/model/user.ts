@@ -1,3 +1,5 @@
+import { ROLES, type RoleName } from '@taxfiller/authz';
+
 import { ApiError } from '../../../api/http';
 
 export type UserStatus = 'active' | 'locked' | 'unverified' | 'deletion_requested';
@@ -21,8 +23,10 @@ export interface UserSession {
 export type UserAction = 'lock' | 'unlock' | 'resend-verification' | 'sign-out-everywhere';
 
 /** Roles an administrator may switch; TAX_USER is always kept and is not one of them. */
-export const EDITABLE_ROLES = ['ACCOUNTANT', 'SUPPORT', 'ADMIN', 'ANALYST'] as const;
-export const FIXED_ROLE = 'TAX_USER';
+export const FIXED_ROLE = 'TAX_USER' satisfies RoleName;
+export const EDITABLE_ROLES: readonly RoleName[] = (Object.keys(ROLES) as RoleName[]).filter(
+  (role) => role !== FIXED_ROLE,
+);
 
 const STATUS_TEXT: Record<UserStatus, string> = {
   active: 'Active',

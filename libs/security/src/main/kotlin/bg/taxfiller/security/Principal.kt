@@ -1,15 +1,28 @@
 package bg.taxfiller.security
 
+import bg.taxfiller.security.authz.CatalogueRole
+import bg.taxfiller.security.authz.RoleKind
+
 /**
- * Roles a user can hold. A user may hold several: an accountant is also a tax user.
- * SUPPORT, ADMIN and ANALYST are staff roles: identity-service requires a second factor for them.
+ * Roles a user can hold: the roles of the permission catalogue (contracts/permissions/catalogue.yaml),
+ * generated as [CatalogueRole]. A user may hold several: an accountant is also a tax user.
+ * Staff roles (kind STAFF: SUPPORT, ADMIN, ANALYST) need a second factor in identity-service.
  */
-enum class Role {
-    TAX_USER,
-    ACCOUNTANT,
-    SUPPORT,
-    ADMIN,
-    ANALYST,
+typealias Role = CatalogueRole
+
+/** Lookups over [Role] taken from the catalogue, so no service keeps its own role list. */
+object Roles {
+    private val byName: Map<String, Role> = Role.entries.associateBy { it.name }
+
+    /** The staff roles of the catalogue. */
+    val STAFF: Set<Role> = Role.entries.filter { it.kind == RoleKind.STAFF }.toSet()
+
+    /** The role with this exact name, or null when the catalogue has none. */
+    fun fromName(name: String): Role? = byName[name]
+
+    fun isStaff(role: Role): Boolean = role in STAFF
+
+    fun hasStaffRole(roles: Collection<Role>): Boolean = roles.any { it in STAFF }
 }
 
 /**

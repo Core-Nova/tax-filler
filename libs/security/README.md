@@ -9,7 +9,10 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
 - Source: `src/main/kotlin/bg/taxfiller/security`
 - `authz/Catalogue.kt` is generated from the
   [permission catalogue](../../contracts/permissions/README.md) (`pnpm authz:gen`); do not edit it.
-  Not used by services yet (PV03).
+  `Role` is an alias of its `CatalogueRole`; `Roles` gives the lookups (`fromName`, `STAFF`, `hasStaffRole`), so no
+  service keeps its own role list (PV03).
+- `TokenClaims` is the one parser of the `act`, `roles`, `scope` and `tax_years` claims; `TokenVerifier` and
+  identity-service (Spring `Jwt`) both use it. Unknown role names are dropped.
 - `authz/PolicyDecider` decides one request: `decide(subject, permission, resource, context)` gives
   `Decision.Allow(relationship, bundle, needsSecondApprover)` or `Decision.Deny(reason)` (the generated `DenyReason`).
   `CataloguePolicyDecider` is the one implementation: pure Kotlin over the generated catalogue, no Spring, time from

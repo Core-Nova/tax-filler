@@ -199,6 +199,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@taxfiller/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -245,6 +248,9 @@ importers:
       '@openfeature/server-sdk':
         specifier: ^1.17.0
         version: 1.23.0(@openfeature/core@1.12.0)
+      '@taxfiller/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
       '@taxfiller/flags':
         specifier: workspace:*
         version: link:../../packages/flags

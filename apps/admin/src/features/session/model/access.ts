@@ -1,4 +1,11 @@
-export type AdminRole = 'ADMIN' | 'SUPPORT' | 'ANALYST';
+import { ROLES, type RoleName } from '@taxfiller/authz';
+
+/** The catalogue's staff roles: the roles that may use the admin panel. */
+export const STAFF_ROLES: readonly RoleName[] = (Object.keys(ROLES) as RoleName[]).filter(
+  (role) => ROLES[role].kind === 'staff',
+);
+
+export type AdminRole = Extract<RoleName, 'ADMIN' | 'SUPPORT' | 'ANALYST'>;
 
 export interface Section {
   id: string;
@@ -83,7 +90,7 @@ export function sectionsFor(roles: readonly string[]): Section[] {
 }
 
 export function isAdminUser(roles: readonly string[]): boolean {
-  return roles.some((role) => role === 'ADMIN' || role === 'SUPPORT' || role === 'ANALYST');
+  return roles.some((role) => (STAFF_ROLES as readonly string[]).includes(role));
 }
 
 /** Overview shows usage tiles only to roles the usage API accepts (ANALYST and ADMIN). */

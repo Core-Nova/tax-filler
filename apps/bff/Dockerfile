@@ -8,6 +8,7 @@ WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/bff/package.json apps/bff/package.json
 COPY apps/client/package.json apps/client/package.json
+COPY packages/authz/package.json packages/authz/package.json
 COPY packages/flags/package.json packages/flags/package.json
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @taxfiller/bff...
@@ -26,6 +27,9 @@ COPY --chown=10001:10001 apps/bff/src ./apps/bff/src
 COPY --chown=10001:10001 packages/flags/package.json packages/flags/tsconfig.json ./packages/flags/
 COPY --chown=10001:10001 packages/flags/src ./packages/flags/src
 COPY --chown=10001:10001 flags/registry.yaml ./flags/registry.yaml
+# the permission catalogue (role names, staff roles): generated TypeScript, no runtime dependencies
+COPY --chown=10001:10001 packages/authz/package.json packages/authz/tsconfig.json ./packages/authz/
+COPY --chown=10001:10001 packages/authz/src ./packages/authz/src
 USER 10001:10001
 WORKDIR /app/apps/bff
 EXPOSE 8080

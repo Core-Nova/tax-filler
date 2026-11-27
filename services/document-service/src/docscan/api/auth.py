@@ -12,6 +12,8 @@ from typing import Any
 import jwt
 from jwt import PyJWKClient
 
+from docscan.authz.catalogue import ROLE_NAMES
+
 DOCUMENTS_READ = "documents:read"
 DOCUMENTS_WRITE = "documents:write"
 
@@ -83,6 +85,11 @@ def _strings(raw: Any) -> list[str]:
     return []
 
 
+def _roles(raw: Any) -> frozenset[str]:
+    """Role names the permission catalogue knows; others are dropped, as libs/security does."""
+    return frozenset(name for name in _strings(raw) if name in ROLE_NAMES)
+
+
 def to_principal(claims: dict[str, Any]) -> Principal:
     act = claims.get("act")
     actor = act.get("sub") if isinstance(act, dict) and isinstance(act.get("sub"), str) else None
@@ -90,7 +97,7 @@ def to_principal(claims: dict[str, Any]) -> Principal:
     return Principal(
         subject=claims["sub"],
         actor=actor,
-        roles=frozenset(_strings(claims.get("roles"))),
+        roles=_roles(claims.get("roles")),
         scopes=frozenset(_strings(claims.get("scope"))),
         tax_years=frozenset(
             y for y in years if isinstance(y, int) and not isinstance(y, bool)

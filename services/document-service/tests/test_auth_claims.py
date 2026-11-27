@@ -1,0 +1,29 @@
+"""Access-token claim parsing: roles are checked against the generated catalogue."""
+
+from docscan.api.auth import to_principal
+
+
+def test_roles_keep_only_catalogue_names():
+    principal = to_principal({"sub": "u-1", "roles": ["TAX_USER", "ROOT", "admin", 7, "ANALYST"]})
+    assert principal.roles == frozenset({"TAX_USER", "ANALYST"})
+
+
+def test_missing_or_malformed_claims_give_empty_sets():
+    principal = to_principal({"sub": "u-1", "roles": None, "scope": 3, "tax_years": "2025"})
+    assert principal.roles == frozenset()
+    assert principal.scopes == frozenset()
+    assert principal.tax_years == frozenset()
+
+
+def test_scopes_actor_and_years():
+    principal = to_principal(
+        {
+            "sub": "u-1",
+            "act": {"sub": "a-1"},
+            "scope": "documents:read documents:write",
+            "tax_years": [2025, True, "2026"],
+        }
+    )
+    assert principal.actor == "a-1"
+    assert principal.scopes == frozenset({"documents:read", "documents:write"})
+    assert principal.tax_years == frozenset({2025})

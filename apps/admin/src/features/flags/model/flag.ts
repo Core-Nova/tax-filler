@@ -1,3 +1,5 @@
+import { ROLES, type RoleName } from '@taxfiller/authz';
+
 export type FlagValue = boolean | string;
 
 export interface FlagRule {
@@ -37,8 +39,8 @@ export interface FlagChange {
   newRule: FlagRule | null;
 }
 
-/** Roles a flag rule can target. */
-export const RULE_ROLES = ['TAX_USER', 'ACCOUNTANT', 'SUPPORT', 'ADMIN', 'ANALYST'] as const;
+/** Roles a flag rule can target: every role of the catalogue. */
+export const RULE_ROLES: readonly RoleName[] = Object.keys(ROLES) as RoleName[];
 
 export const NO_RULE: FlagRule = {
   everyone: false,

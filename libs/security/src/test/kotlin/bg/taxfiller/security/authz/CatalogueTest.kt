@@ -1,19 +1,36 @@
 package bg.taxfiller.security.authz
 
 import bg.taxfiller.security.Role
+import bg.taxfiller.security.Roles
 import bg.taxfiller.security.Scopes
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
-/**
- * The generated catalogue must agree with the hand-written types it will replace (PV03), so the switch
- * changes no behaviour.
- */
+/** The generated catalogue is the one source of roles (PV03); these pin what services rely on. */
 class CatalogueTest {
     @Test
-    fun `catalogue roles equal the Role enum`() {
-        CatalogueRole.entries.map { it.name }.toSet() shouldBe Role.entries.map { it.name }.toSet()
-        AllowedRoles.NAMES shouldBe Role.entries.map { it.name }.toSet()
+    fun `Role is the catalogue role`() {
+        Role.ADMIN shouldBe CatalogueRole.ADMIN
+        Role.entries shouldBe CatalogueRole.entries
+    }
+
+    @Test
+    fun `the database role names are the catalogue roles`() {
+        AllowedRoles.NAMES shouldBe CatalogueRole.entries.map { it.name }.toSet()
+    }
+
+    @Test
+    fun `staff roles are support, admin and analyst`() {
+        Roles.STAFF shouldBe setOf(Role.SUPPORT, Role.ADMIN, Role.ANALYST)
+        Roles.hasStaffRole(setOf(Role.TAX_USER, Role.ACCOUNTANT)) shouldBe false
+        Roles.hasStaffRole(setOf(Role.TAX_USER, Role.ANALYST)) shouldBe true
+    }
+
+    @Test
+    fun `roles are found by exact name`() {
+        Role.entries.forEach { Roles.fromName(it.name) shouldBe it }
+        Roles.fromName("admin") shouldBe null
+        Roles.fromName("ROOT") shouldBe null
     }
 
     @Test

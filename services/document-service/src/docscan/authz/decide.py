@@ -1,4 +1,4 @@
-﻿"""The permission decision over the generated catalogue; same order of checks as the Kotlin decider.
+"""The permission decision over the generated catalogue; same order of checks as the Kotlin decider.
 
 Pure: no I/O, time from the context. Order: (1) the relationships the subject has to the
 resource (service, owner, delegate, staff roles), the first whose bundle holds the permission wins;

@@ -49,35 +49,16 @@ class TokenVerifier(
         return toPrincipal(claims)
     }
 
-    private fun toPrincipal(claims: JWTClaimsSet): Principal {
-        val actor = (claims.getClaim("act") as? Map<*, *>)?.get("sub") as? String
-        val roles =
-            stringList(claims, "roles")
-                .mapNotNull { name -> Role.entries.firstOrNull { it.name == name } }
-                .toSet()
-        // the standard form is one space-separated string; some issuers, ours included, send a list
-        val scopes =
-            when (val raw = claims.getClaim("scope")) {
-                is String -> raw.split(' ')
-                is List<*> -> raw.filterIsInstance<String>()
-                else -> emptyList()
-            }.filter { it.isNotBlank() }.toSet()
-        val years = (claims.getClaim("tax_years") as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }?.toSet() ?: emptySet()
-        return Principal(
+    private fun toPrincipal(claims: JWTClaimsSet): Principal =
+        Principal(
             subject = claims.subject,
-            actor = actor,
-            roles = roles,
-            scopes = scopes,
-            taxYears = years,
+            actor = TokenClaims.actor(claims.getClaim("act")),
+            roles = TokenClaims.roles(claims.getClaim("roles")),
+            scopes = TokenClaims.scopes(claims.getClaim("scope")),
+            taxYears = TokenClaims.taxYears(claims.getClaim("tax_years")),
             sessionId = claims.getStringClaim("sid"),
             delegationId = claims.getStringClaim("delegation_id"),
         )
-    }
-
-    private fun stringList(
-        claims: JWTClaimsSet,
-        name: String,
-    ): List<String> = (claims.getClaim(name) as? List<*>)?.filterIsInstance<String>() ?: emptyList()
 
     companion object {
         /** Verifier that fetches and caches the signing keys from identity-service. */
