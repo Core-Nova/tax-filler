@@ -1,0 +1,163 @@
+# Shared test vectors for the permission decision function (decide). Every implementation (Kotlin libs/security
+# today; TypeScript packages/authz and Python docscan.authz in PV05) runs every case and must get exactly `expect`.
+# Shape and meaning: README.md next to this file, section "Decision test vectors". Synthetic ids only.
+version: 1
+
+# Defaults for every case; a case's `context` replaces a field it names.
+context:
+  now: '2026-03-01T12:00:00Z'
+  revokedGrants: ['g-revoked-1']
+
+# Named subjects. A subject with `service` is a service token; otherwise a person's token.
+subjects:
+  owner: { sub: p-owner-1, roles: [TAX_USER], amr: [pwd], azp: taxfiller-bff }
+  stranger: { sub: p-other-1, roles: [TAX_USER], amr: [pwd], azp: taxfiller-bff }
+  accountant-self: { sub: acct-1, roles: [TAX_USER, ACCOUNTANT], amr: [pwd, otp, mfa], azp: taxfiller-bff }
+  delegate-full:
+    sub: p-owner-1
+    actor: acct-1
+    roles: [TAX_USER]
+    amr: [pwd, otp, mfa]
+    azp: taxfiller-bff
+    grant:
+      id: g-2
+      scopes: ['case:read', 'case:write', 'documents:read', 'documents:write', 'filing:prepare']
+      taxYears: [2025]
+      expiresAt: '2026-06-30T23:59:59Z'
+  delegate-read:
+    sub: p-owner-1
+    actor: acct-1
+    roles: [TAX_USER]
+    amr: [pwd, otp, mfa]
+    grant: { id: g-1, scopes: ['case:read', 'documents:read'], taxYears: [2025], expiresAt: '2026-06-30T23:59:59Z' }
+  delegate-expired:
+    sub: p-owner-1
+    actor: acct-1
+    roles: [TAX_USER]
+    amr: [pwd, otp, mfa]
+    grant: { id: g-3, scopes: ['case:read', 'case:write'], taxYears: [2025], expiresAt: '2026-01-01T00:00:00Z' }
+  delegate-revoked:
+    sub: p-owner-1
+    actor: acct-1
+    roles: [TAX_USER]
+    amr: [pwd, otp, mfa]
+    grant: { id: g-revoked-1, scopes: ['case:read', 'case:write'], taxYears: [2025], expiresAt: '2026-06-30T23:59:59Z' }
+  delegate-no-expiry:
+    sub: p-owner-1
+    actor: acct-1
+    roles: [TAX_USER]
+    amr: [pwd, otp, mfa]
+    grant: { id: g-5, scopes: ['case:read'], taxYears: [2024, 2025] }
+  delegate-other-client:
+    sub: p-other-1
+    actor: acct-1
+    roles: [TAX_USER]
+    amr: [pwd, otp, mfa]
+    grant: { id: g-4, scopes: ['case:read'], taxYears: [2025], expiresAt: '2026-06-30T23:59:59Z' }
+  delegate-no-grant: { sub: p-owner-1, actor: acct-1, roles: [TAX_USER], amr: [pwd, otp, mfa] }
+  support: { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-admin }
+  support-ticket:
+    { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-admin, breakGlassTicket: t-1 }
+  support-no-mfa: { sub: s-support-2, roles: [SUPPORT], amr: [pwd], azp: taxfiller-admin, breakGlassTicket: t-2 }
+  admin: { sub: s-admin-1, roles: [ADMIN], amr: [pwd, otp, mfa], azp: taxfiller-admin }
+  admin-no-mfa: { sub: s-admin-2, roles: [ADMIN], amr: [pwd], azp: taxfiller-admin }
+  admin-owner: { sub: p-owner-1, roles: [TAX_USER, ADMIN], amr: [pwd], azp: taxfiller-bff }
+  analyst: { sub: s-analyst-1, roles: [ANALYST], amr: [pwd, otp, mfa], azp: taxfiller-admin }
+  svc-filing: { service: filing-service }
+  svc-submission: { service: submission-service }
+  svc-document: { service: document-service }
+  svc-audit: { service: audit-service }
+  svc-unknown: { service: billing-service }
+
+# Named resources. `owner` absent: a platform record (flags, rule packs, usage); `locked` absent: false.
+resources:
+  case-2025: { type: case, id: case-1, owner: p-owner-1, taxYear: 2025 }
+  case-2024: { type: case, id: case-2, owner: p-owner-1, taxYear: 2024 }
+  case-locked: { type: case, id: case-3, owner: p-owner-1, taxYear: 2025, locked: true }
+  case-no-year: { type: case, id: case-4, owner: p-owner-1 }
+  account: { type: account, id: p-owner-1, owner: p-owner-1 }
+  grant-held: { type: grant, id: g-2, owner: p-owner-1 }
+  grant-other: { type: grant, id: g-9, owner: p-owner-1 }
+  platform: { type: platform, id: platform }
+  rulepack: { type: rulepack, id: rp-2026-1 }
+
+cases:
+  # owner
+  - { name: owner reads own case, subject: owner, permission: case.read, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner writes own case, subject: owner, permission: case.write, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner reveals identifiers, subject: owner, permission: case.personal.reveal, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner uploads a document, subject: owner, permission: document.upload, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner approves, subject: owner, permission: filing.approve, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner submits an approved case, subject: owner, permission: filing.submit, resource: case-locked, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner deletes the account, subject: owner, permission: account.delete, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner exports the account, subject: owner, permission: account.export, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner creates a grant, subject: owner, permission: grant.create, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner revokes a grant they gave, subject: owner, permission: grant.revoke, resource: grant-other, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner reads own audit trail, subject: owner, permission: audit.read.own, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner reads a locked case, subject: owner, permission: case.read, resource: case-locked, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner cannot write a locked case, subject: owner, permission: case.write, resource: case-locked, expect: { decision: deny, reason: case_locked } }
+  - { name: owner cannot upload to a locked case, subject: owner, permission: document.upload, resource: case-locked, expect: { decision: deny, reason: case_locked } }
+  - { name: owner cannot prepare a locked case, subject: owner, permission: filing.prepare, resource: case-locked, expect: { decision: deny, reason: case_locked } }
+  - { name: owner asks for a staff permission, subject: owner, permission: admin.flags.write, resource: platform, expect: { decision: deny, reason: staff_role_required } }
+  - { name: owner asks for audit of everyone on own account, subject: owner, permission: audit.read.all, resource: account, expect: { decision: deny, reason: staff_role_required } }
+
+  # no relationship
+  - { name: stranger reads another case, subject: stranger, permission: case.read, resource: case-2025, expect: { decision: deny, reason: not_found } }
+  - { name: stranger submits another case, subject: stranger, permission: filing.submit, resource: case-2025, expect: { decision: deny, reason: not_found } }
+  - { name: accountant without token exchange, subject: accountant-self, permission: case.read, resource: case-2025, expect: { decision: deny, reason: not_found } }
+  - { name: delegate of another client, subject: delegate-other-client, permission: case.read, resource: case-2025, expect: { decision: deny, reason: not_found } }
+  - { name: actor without a grant, subject: delegate-no-grant, permission: case.read, resource: case-2025, expect: { decision: deny, reason: not_found } }
+
+  # delegate
+  - { name: delegate reads, subject: delegate-full, permission: case.read, resource: case-2025, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: delegate writes, subject: delegate-full, permission: case.write, resource: case-2025, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: delegate uploads, subject: delegate-full, permission: document.upload, resource: case-2025, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: delegate prepares, subject: delegate-full, permission: filing.prepare, resource: case-2025, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: read-only delegate reads documents, subject: delegate-read, permission: document.read, resource: case-2025, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: read-only delegate cannot write, subject: delegate-read, permission: case.write, resource: case-2025, expect: { decision: deny, reason: permission_missing } }
+  - { name: delegate without expiry on a case without year, subject: delegate-no-expiry, permission: case.read, resource: case-no-year, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: delegate cannot reveal identifiers, subject: delegate-full, permission: case.personal.reveal, resource: case-2025, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: delegate cannot approve, subject: delegate-full, permission: filing.approve, resource: case-2025, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: delegate cannot submit, subject: delegate-full, permission: filing.submit, resource: case-2025, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: delegate cannot delete the account, subject: delegate-full, permission: account.delete, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: delegate cannot export the account, subject: delegate-full, permission: account.export, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: delegate cannot create a grant, subject: delegate-full, permission: grant.create, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: delegate outside the granted year, subject: delegate-full, permission: case.read, resource: case-2024, expect: { decision: deny, reason: grant_year_mismatch } }
+  - { name: delegate with an expired grant, subject: delegate-expired, permission: case.read, resource: case-2025, expect: { decision: deny, reason: grant_expired } }
+  - { name: delegate with a revoked grant, subject: delegate-revoked, permission: case.read, resource: case-2025, expect: { decision: deny, reason: grant_expired } }
+  - { name: grant revoked after the token was issued, subject: delegate-full, permission: case.read, resource: case-2025, context: { revokedGrants: ['g-2'] }, expect: { decision: deny, reason: grant_expired } }
+  - { name: grant ends exactly now, subject: delegate-full, permission: case.read, resource: case-2025, context: { now: '2026-06-30T23:59:59Z' }, expect: { decision: deny, reason: grant_expired } }
+  - { name: grant one second before its end, subject: delegate-full, permission: case.read, resource: case-2025, context: { now: '2026-06-30T23:59:58Z' }, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: delegate cannot write a locked case, subject: delegate-full, permission: case.write, resource: case-locked, expect: { decision: deny, reason: case_locked } }
+  - { name: delegate revokes the grant it holds, subject: delegate-full, permission: grant.revoke, resource: grant-held, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: delegate cannot revoke another grant, subject: delegate-full, permission: grant.revoke, resource: grant-other, expect: { decision: deny, reason: permission_missing } }
+  - { name: delegate cannot read the audit trail, subject: delegate-full, permission: audit.read.own, resource: account, expect: { decision: deny, reason: permission_missing } }
+  - { name: delegate asks for a staff permission, subject: delegate-full, permission: admin.users.read, resource: account, expect: { decision: deny, reason: staff_role_required } }
+
+  # staff
+  - { name: support looks up users, subject: support, permission: admin.users.read, resource: platform, expect: { decision: allow, relationship: staff, bundle: SUPPORT } }
+  - { name: support reads a case without break-glass, subject: support, permission: case.read, resource: case-2025, expect: { decision: deny, reason: break_glass_required } }
+  - { name: support reads a case in break-glass, subject: support-ticket, permission: case.read, resource: case-2025, expect: { decision: allow, relationship: staff, bundle: SUPPORT } }
+  - { name: support reads documents in break-glass, subject: support-ticket, permission: document.read, resource: case-2025, expect: { decision: allow, relationship: staff, bundle: SUPPORT } }
+  - { name: break-glass is read only, subject: support-ticket, permission: case.write, resource: case-2025, expect: { decision: deny, reason: permission_missing } }
+  - { name: support without second factor, subject: support-no-mfa, permission: case.read, resource: case-2025, expect: { decision: deny, reason: second_factor_required } }
+  - { name: support cannot approve, subject: support-ticket, permission: filing.approve, resource: case-2025, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: support cannot write flags, subject: support, permission: admin.flags.write, resource: platform, expect: { decision: deny, reason: staff_role_required } }
+  - { name: admin writes flags, subject: admin, permission: admin.flags.write, resource: platform, expect: { decision: allow, relationship: staff, bundle: ADMIN, needsSecondApprover: false } }
+  - { name: admin publishes a rule pack with a second approver, subject: admin, permission: admin.rulepacks.publish, resource: rulepack, expect: { decision: allow, relationship: staff, bundle: ADMIN, needsSecondApprover: true } }
+  - { name: admin without second factor, subject: admin-no-mfa, permission: admin.users.roles, resource: platform, expect: { decision: deny, reason: second_factor_required } }
+  - { name: admin cannot read user cases, subject: admin, permission: case.read, resource: case-2025, expect: { decision: deny, reason: permission_missing } }
+  - { name: staff member is owner of own case without second factor, subject: admin-owner, permission: case.write, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: staff member who owns the record still needs the factor for staff work, subject: admin-owner, permission: audit.read.all, resource: case-2025, expect: { decision: deny, reason: second_factor_required } }
+  - { name: analyst reads usage, subject: analyst, permission: usage.read, resource: platform, expect: { decision: allow, relationship: staff, bundle: ANALYST } }
+  - { name: analyst cannot read every audit trail, subject: analyst, permission: audit.read.all, resource: platform, expect: { decision: deny, reason: staff_role_required } }
+
+  # service
+  - { name: filing-service reads a case, subject: svc-filing, permission: case.read, resource: case-2025, expect: { decision: allow, relationship: service, bundle: filing-service } }
+  - { name: filing-service cannot write a case, subject: svc-filing, permission: case.write, resource: case-2025, expect: { decision: deny, reason: permission_missing } }
+  - { name: submission-service submits an approved case, subject: svc-submission, permission: filing.submit, resource: case-locked, expect: { decision: allow, relationship: service, bundle: submission-service } }
+  - { name: submission-service reveals identifiers (services are exempt from in-person), subject: svc-submission, permission: case.personal.reveal, resource: case-2025, expect: { decision: allow, relationship: service, bundle: submission-service } }
+  - { name: document-service reads documents, subject: svc-document, permission: document.read, resource: case-2025, expect: { decision: allow, relationship: service, bundle: document-service } }
+  - { name: audit-service reads every audit trail, subject: svc-audit, permission: audit.read.all, resource: platform, expect: { decision: allow, relationship: service, bundle: audit-service } }
+  - { name: filing-service cannot read every audit trail, subject: svc-filing, permission: audit.read.all, resource: platform, expect: { decision: deny, reason: permission_missing } }
+  - { name: unknown service, subject: svc-unknown, permission: case.read, resource: case-2025, expect: { decision: deny, reason: not_found } }

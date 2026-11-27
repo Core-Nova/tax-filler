@@ -2,7 +2,8 @@
 
 [catalogue.yaml](catalogue.yaml) is the one list of what a caller may do on the platform, who holds each
 permission and why a request is refused. Its shape is [catalogue.schema.json](catalogue.schema.json).
-Today it describes; the services still decide with their own role and scope checks. Phase "Permissions and
+The [decision function](#decision-function) evaluates it, checked by shared [test vectors](#decision-test-vectors).
+Today the services still decide with their own role and scope checks. Phase "Permissions and
 versioning" moves them onto it (PV03 replaces the hand-written role lists with the generated code).
 
 ## What is in it
@@ -29,6 +30,47 @@ bundle names existing permissions and conditions, descriptions at most 80 charac
 
 The generated files are committed. `pnpm authz:check` regenerates in memory and fails when a committed file
 differs; it runs in `pnpm lint`. Never edit a generated file: change `catalogue.yaml` and regenerate.
+
+## Decision function
+
+`decide(subject, permission, resource, context) → Allow(relationship, bundle, needsSecondApprover) | Deny(reason)`.
+Kotlin: `CataloguePolicyDecider` in [libs/security](../../libs/security/README.md) (PV04); TypeScript and Python follow in
+PV05 and must pass the same [vectors](#decision-test-vectors). Not used by services yet.
+
+1. **Relationships** the subject has to the resource, in this order: `service` (a service token whose name is a
+   `serviceSets` key; nothing else counts for it), `owner` (person, no actor, `sub` = resource owner), `delegate` (actor
+   present, `sub` = resource owner, a grant present; with an actor nothing else counts), `staff` (person, no actor, one
+   candidate per staff role held, in catalogue order). The first candidate whose bundle holds the permission (plainly or
+   conditionally) is used, so a staff member who owns the record acts as owner for user permissions. No candidate at all:
+   `staff_role_required` for a staff permission asked by a person, `not_found` otherwise.
+2. **No candidate holds the permission**: an in-person permission asked with an actor or by staff →
+   `owner_in_person_required`; a staff permission asked by a person → `staff_role_required`; otherwise (and always for
+   services) `permission_missing`. A delegate holds the permissions its grant scopes map to (`relationships.delegate.scopes`).
+3. **Conditions** of the chosen candidate: delegate grant revoked (id in the context's revoked set) or ended
+   (`now` ≥ `expiresAt`; no end means open) → `grant_expired`; resource tax year set and not in the grant years →
+   `grant_year_mismatch`; staff session without `otp` or `mfa` in `amr` → `second_factor_required`; `breakGlass` without
+   a ticket → `break_glass_required`; `ownGrant` (delegate `grant.revoke`) on a grant other than its own (resource id ≠
+   grant id) → `permission_missing`; `case.write`, `document.upload` or `filing.prepare` on a locked resource →
+   `case_locked` (for every relationship, services included).
+4. **Allow** with the relationship and bundle name (`owner`, `delegate`, the role name or the service name).
+   `secondApprover` allows with `needsSecondApprover: true`; the caller runs the approval workflow.
+
+## Decision test vectors
+
+[vectors.yaml](vectors.yaml) holds the cases every implementation runs; plain YAML (no anchors, no tags, times as quoted
+ISO-8601 strings, grant scopes quoted), so any YAML 1.1 or 1.2 loader reads it the same. Synthetic ids only.
+
+| Key | Shape |
+| --- | --- |
+| `version` | `1` |
+| `context` | Defaults for every case: `now` (ISO-8601 instant), `revokedGrants` (grant ids). |
+| `subjects` | Map of name → subject. With `service: <serviceSets key>` it is a service token. Otherwise a person: `sub`, `actor` (optional, `act.sub`), `roles` (role names), `grant` (optional: `id`, `scopes`, `taxYears`, `expiresAt` optional), `amr`, `azp` (optional), `breakGlassTicket` (optional). |
+| `resources` | Map of name → `type`, `id`, `owner` (absent: platform record), `taxYear` (optional), `locked` (default false). |
+| `cases` | List of `name` (unique), `subject` and `resource` (names from the maps above), `permission` (catalogue key), `context` (optional; each field it names replaces the default), `expect`: `{decision: allow, relationship: owner\|delegate\|staff\|service, bundle, needsSecondApprover (default false)}` or `{decision: deny, reason: <denyReasons key>}`. |
+
+Unknown keys are an error. The Kotlin runner (`PolicyVectorsTest`) also fails when the file stops covering every deny
+reason, every relationship, every in-person permission asked with an actor, a locked case, a second-approver allow and
+every service set; add a case when the catalogue grows.
 
 ## Change rule
 
