@@ -11,6 +11,10 @@ data class ReliefClaim(
     val refs: List<String>,
     /** The documents the claim was made of, for the rows of Appendix 10 that list them; empty when it came from details. */
     val documents: List<ReliefDocument> = emptyList(),
+    /** Children reliefs, when this person uses another parent's remainder: the part the other parent used (Part VI row 4). */
+    val usedByOther: BigDecimal? = null,
+    /** True when what this return cannot use passes to the other parent (чл. 22в, ал. 4; чл. 22г, ал. 4): the first parent. */
+    val remainderPasses: Boolean = false,
 )
 
 /** One relief of the 2026 questionnaire. Rules are listed in [ReliefRules2026]; the order they run in is a parameter. */
@@ -163,6 +167,12 @@ class DonationsRelief : ReliefRule {
  * чл. 22а, ал. 3: the relief is used only when the spouse does not use it for the year (L7B); it is not split between the
  * spouses. "yes" leaves it out (WARNING `relief_spouse_claims`), "not sure" too (`relief_answer_unsure`), no answer is an
  * error. The spouse's names and personal number (Appendix 10 Part V т. 6) stay in filing-service: the engine has the answer only.
+ *
+ * чл. 22а, ал. 1, т. 3 (Part V т. 5): the mortgaged home is the family's only home in the year. Ownership counts, not use: neither
+ * spouse nor a minor child may own another home or a share of one, alone, jointly or in marital community (2026 handbook fiche
+ * II.II.6, after ВАС 8612/2011 and 1765/2012). L7C asks exactly that; "yes" (another home) leaves the relief out with WARNING
+ * `relief_other_home`, "not sure" `relief_answer_unsure`, no answer is an error. Every condition is checked, so each one not met
+ * is reported at once.
  */
 class MortgageInterestRelief : ReliefRule {
     override val key = "mortgage_interest"
@@ -172,7 +182,21 @@ class MortgageInterestRelief : ReliefRule {
         if (run.eq("L7", "unsure")) run.warning("relief_answer_unsure", "answer:L7")
         if (!run.eq("L7", "yes")) return false
         if (run.eq("L7A", "unsure")) run.warning("relief_answer_unsure", "answer:L7A")
-        return run.eq("L7A", "yes") && spouseLeavesIt(run)
+        if (!run.eq("L7A", "yes")) return false
+        val onlyHome = onlyHome(run)
+        val spouseLeaves = spouseLeavesIt(run)
+        return onlyHome && spouseLeaves
+    }
+
+    /** True when no one in the family owns another home (L7C "no"); otherwise records why the relief is left out. */
+    private fun onlyHome(run: Run2026): Boolean {
+        when (run.answer(OTHER_HOME)?.toString()) {
+            "no" -> return true
+            null -> run.error("answer_missing", "answer:$OTHER_HOME")
+            "unsure" -> run.warning("relief_answer_unsure", "answer:$OTHER_HOME")
+            else -> run.warning("relief_other_home", "answer:$OTHER_HOME")
+        }
+        return false
     }
 
     /** True when the spouse does not use the relief this year (L7B "no"); otherwise records why it is left out. */
@@ -201,7 +225,7 @@ class MortgageInterestRelief : ReliefRule {
         val limit = run.params.number(articleKey)
         // interest counts only for the part of the principal up to the limit
         val share = if (principal <= limit) interest else Money.ratio(interest, limit, principal)
-        return ReliefClaim(interest, share, listOf("answer:L7", "answer:L7A", "answer:$SPOUSE", "detail:$INTEREST", "detail:$PRINCIPAL"))
+        return ReliefClaim(interest, share, ANSWER_REFS + listOf("detail:$INTEREST", "detail:$PRINCIPAL"))
     }
 
     /** The certificates' interest on the first part of the principal is the relief; null when none of them can be read. */
@@ -209,11 +233,13 @@ class MortgageInterestRelief : ReliefRule {
         val read = ReliefDocuments2026.read(run, SPEC)
         // an unreadable certificate already raised item_field_missing with its own missing detail
         if (read.isEmpty()) return null
-        return ReliefDocuments2026.claimOf(read, read.sumOf { it.counted }, listOf("answer:L7", "answer:L7A", "answer:$SPOUSE"))
+        return ReliefDocuments2026.claimOf(read, read.sumOf { it.counted }, ANSWER_REFS)
     }
 
     companion object {
         private const val SPOUSE = "L7B"
+        private const val OTHER_HOME = "L7C"
+        private val ANSWER_REFS = listOf("answer:L7", "answer:L7A", "answer:$OTHER_HOME", "answer:$SPOUSE")
         private const val INTEREST = "relief.mortgage.interest"
         private const val PRINCIPAL = "relief.mortgage.principal"
         private val SPEC =
@@ -228,12 +254,23 @@ class MortgageInterestRelief : ReliefRule {
     }
 }
 
-/** Whether the person may claim the children reliefs: only one parent does (questionnaire S3, L1). */
+/**
+ * Whether the person may claim the children reliefs (questionnaire S3, L1), and how much of them.
+ *
+ * Only one parent uses a relief for a year, but when it is higher than the sum of that parent's annual tax bases the
+ * difference may be used by the other parent in their own return, and together they never use more than the full amount
+ * (чл. 22в, ал. 4 and ал. 6, т. 1; чл. 22г, ал. 4; Appendix 10 2025 instructions; forms 2005 and 2006; 2026 handbook fiches
+ * II.II.7 and II.II.8). L1 "no": this person is the first parent; what the base cannot take is shown as the remainder.
+ * L1 "partly": the other parent used part of it; this person declares the full amount less what the other used (Part VI row 4
+ * from L1A, Part VII row 3 from L1B) and the result is never below zero. L1 "yes" (used in full) leaves the reliefs out.
+ */
 internal object ChildGate {
+    private const val PARTLY = "partly"
+
     fun open(run: Run2026): Boolean {
         if (!run.eq("S3", "yes")) return false
         return when (run.answer("L1")?.toString()) {
-            "no" -> true
+            "no", PARTLY -> true
             null -> {
                 run.error("answer_missing", "answer:L1")
                 false
@@ -257,6 +294,29 @@ internal object ChildGate {
         if (n == null) missingDetail(run, detailKey, "answer:S3") else run.error("invalid_amount", "detail:$detailKey")
         return null
     }
+
+    /**
+     * The claim for [full], the amount the law gives for the children: all of it for the first parent, whose remainder may
+     * pass on; the full amount less what the other parent used (answer [usedKey]) for a parent using a remainder; null with
+     * an error when that answer is missing. A used amount above [full] leaves nothing and is reported.
+     */
+    fun claim(
+        run: Run2026,
+        full: BigDecimal,
+        usedKey: String,
+        refs: List<String>,
+    ): ReliefClaim? {
+        if (!run.eq("L1", PARTLY)) return ReliefClaim(full, full, refs, remainderPasses = true)
+        val used = run.amountAnswer(usedKey)
+        if (used == null) {
+            run.error("answer_missing", "answer:$usedKey")
+            return null
+        }
+        if (used > full) run.warning("relief_used_by_other_above_full", "answer:$usedKey")
+        val shown = Money.min(used, full)
+        val declared = full - shown
+        return ReliefClaim(declared, declared, refs + "answer:$usedKey", usedByOther = shown)
+    }
 }
 
 /** Fixed amount by number of children: one, two, three or more. */
@@ -278,11 +338,12 @@ class ChildrenRelief : ReliefRule {
                 count > BigDecimal.ONE -> run.params.number("relief.children.two")
                 else -> run.params.number("relief.children.one")
             }
-        return ReliefClaim(amount, amount, listOf("answer:S3", "answer:L1", "detail:$DETAIL"))
+        return ChildGate.claim(run, amount, USED_BY_OTHER, listOf("answer:S3", "answer:L1", "detail:$DETAIL"))
     }
 
     companion object {
         private const val DETAIL = "children.count"
+        private const val USED_BY_OTHER = "L1A"
     }
 }
 
@@ -300,11 +361,12 @@ class ChildrenDisabledRelief : ReliefRule {
         val amount = run.params.number(articleKey)
         val count = ChildGate.count(run, DETAIL) ?: return null
         val total = amount.multiply(count)
-        return ReliefClaim(total, total, listOf("answer:L2", "answer:L1", "detail:$DETAIL"))
+        return ChildGate.claim(run, total, USED_BY_OTHER, listOf("answer:L2", "answer:L1", "detail:$DETAIL"))
     }
 
     companion object {
         private const val DETAIL = "children.disabled_count"
+        private const val USED_BY_OTHER = "L1B"
     }
 }
 

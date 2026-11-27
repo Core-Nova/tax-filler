@@ -213,8 +213,8 @@ documents:
         bg: 'Документ от банката за лихвите, платени през 2026 г. по първите 51 129,19 € (100 000 лв.) от главницата на ипотечния кредит за жилището. Прилага се към декларацията.',
         en: 'A document from the bank on the interest paid in 2026 on the first EUR 51,129.19 (100,000 leva) of the principal of the home mortgage. It is attached to the return.',
       }
-    when: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }, { eq: [L7B, 'no'] }] }
-    required: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }, { eq: [L7B, 'no'] }] }
+    when: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }, { eq: [L7C, 'no'] }, { eq: [L7B, 'no'] }] }
+    required: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }, { eq: [L7C, 'no'] }, { eq: [L7B, 'no'] }] }
     scanned: false
     repeatable: true
     labelField: bank_name

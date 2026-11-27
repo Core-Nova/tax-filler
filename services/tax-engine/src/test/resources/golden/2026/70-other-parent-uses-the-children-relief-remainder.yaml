@@ -1,0 +1,50 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# The other parent of case 69: the first parent used 5000.00 of the relief for two children, this parent uses the rest
+# (чл. 22в, ал. 4; Appendix 10 Part VI row 4 = what the other parent used, row 5 = row 2 - row 4; together never more than
+# the full amount).
+#   total base           20000.00
+#   children (2)         6135.50 (Part VI row 2); used by the other parent 5000.00 (row 4, answer L1A)
+#   declared             6135.50 - 5000.00                        = 1135.50 (row 5), all of it fits the base
+#   taxable base         20000.00 - 1135.50                       = 18864.50
+#   tax due              18864.50 x 10% = 1886.45
+#   result               1886.45 - 2000.00                        = -113.55 to refund
+name: The other parent uses the remainder of the children relief
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L1: 'partly'
+    L1A: '5000.00'
+    L2: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { main_employer: 'true', taxable_income: '20000.00', tax_total: '2000.00' },
+      }
+  details: { children.count: '2' }
+expected:
+  /totalBase: '20000.00'
+  /reliefs/0/key: 'children'
+  /reliefs/0/usedByOther: '5000.00'
+  /reliefs/0/claimed: '1135.50'
+  /reliefs/0/allowed: '1135.50'
+  /totalReliefs: '1135.50'
+  /taxableBase: '18864.50'
+  /tax/due: '1886.45'
+  /tax/result: '-113.55'
+issueCodes: []

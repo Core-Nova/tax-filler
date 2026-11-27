@@ -1,0 +1,49 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# The first parent of two children earns too little for the whole children relief (чл. 22в, ал. 4; the 2026 handbook fiche
+# II.II.7 has the same example: income 5000 EUR, relief 6135.50 EUR, the other parent may use 1135.50 EUR).
+#   total base           5000.00 (column 5, no contributions on this synthetic certificate)
+#   children (2)         6135.50 declared (Appendix 10 Part VI row 2 = row 5; Part IX row 7 column 3)
+#   allowed              min(6135.50, 5000.00)                    = 5000.00 (Part IX row 7 column 4)
+#   remainder            6135.50 - 5000.00                        = 1135.50 for the other parent (WARNING with the amount)
+#   taxable base         5000.00 - 5000.00                        = 0.00
+#   tax due              0.00; withheld 500.00; result 0.00 - 500.00 = -500.00 to refund
+name: Children relief larger than the base, the remainder shown for the other parent
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'yes'
+    S4: 'no'
+    L1: 'no'
+    L2: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { main_employer: 'true', taxable_income: '5000.00', tax_total: '500.00' },
+      }
+  details: { children.count: '2' }
+expected:
+  /totalBase: '5000.00'
+  /reliefs/0/key: 'children'
+  /reliefs/0/claimed: '6135.50'
+  /reliefs/0/allowed: '5000.00'
+  /reliefs/0/remainder: '1135.50'
+  /totalReliefs: '5000.00'
+  /taxableBase: '0.00'
+  /tax/due: '0.00'
+  /tax/withheld: '500.00'
+  /tax/result: '-500.00'
+issueCodes: [relief_remainder_children]

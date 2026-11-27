@@ -138,8 +138,8 @@ class DocumentRulesTest {
 
     @Test
     fun `the bank certificate is needed for the young family relief only when both mortgage answers are yes and the spouse leaves it`() {
-        docs("L7" to "yes", "L7A" to "yes", "L7B" to "no").getValue("mortgage_bank_certificate").required shouldBe true
-        docs("L7" to "yes", "L7A" to "yes", "L7B" to "yes").containsKey("mortgage_bank_certificate") shouldBe false
+        docs("L7" to "yes", "L7A" to "yes", "L7C" to "no", "L7B" to "no").getValue("mortgage_bank_certificate").required shouldBe true
+        docs("L7" to "yes", "L7A" to "yes", "L7C" to "no", "L7B" to "yes").containsKey("mortgage_bank_certificate") shouldBe false
         docs("L7" to "yes", "L7A" to "unsure").containsKey("mortgage_bank_certificate") shouldBe false
         docs("L7" to "no").containsKey("mortgage_bank_certificate") shouldBe false
         rules

@@ -1,0 +1,42 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off.
+# Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# Case 33 again, but the spouse owns another flat: the mortgaged home is not the family's only home (чл. 22а, ал. 1, т. 3;
+# Appendix 10 Part V т. 5; ownership counts, any share, the spouse and minor children included: 2026 handbook fiche II.II.6).
+#   relief               none (WARNING relief_other_home on answer L7C)
+#   taxable base         36000.00
+#   tax due              3600.00; result 3600.00 - 3600.00        = 0.00
+name: Young family whose spouse owns another home, no mortgage relief
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'yes'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    L7A: 'yes'
+    L7C: 'yes'
+    L7B: 'no'
+    E1: '1'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '36000.00', tax_withheld: '3600.00' },
+      }
+  details: { relief.mortgage.interest: '2400.00', relief.mortgage.principal: '40000.00' }
+expected:
+  /totalBase: '36000.00'
+  /totalReliefs: '0.00'
+  /taxableBase: '36000.00'
+  /tax/due: '3600.00'
+  /tax/result: '0.00'
+issueCodes: [relief_other_home]

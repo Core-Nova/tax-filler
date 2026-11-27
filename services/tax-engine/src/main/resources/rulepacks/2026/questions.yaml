@@ -1,7 +1,7 @@
 # Question set for tax year 2026. Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2026
-version: '2026.0.11'
+version: '2026.0.12'
 currency: EUR
 
 blocks:
@@ -729,6 +729,11 @@ questions:
       }
     options: *yesNo
 
+  # чл. 22в, ал. 4 and ал. 6, т. 1; чл. 22г, ал. 4 ЗДДФЛ (2026 handbook fiches II.II.7, II.II.8; Appendix 10 2025 instructions;
+  # forms 2005 and 2006): one parent uses the reliefs, but when they are higher than that parent's annual tax bases the
+  # difference may be used by the other parent in their own return; together never more than the full amount. "partly"
+  # (pack 2026.0.12) is the parent who uses such a remainder: L1A and L1B ask what the first parent used (Appendix 10 Part VI
+  # row 4, Part VII row 3). The other parent's names stay in "Your details" (form 2005), never here.
   - key: L1
     block: reliefs
     type: SINGLE
@@ -740,13 +745,37 @@ questions:
       }
     help:
       {
-        bg: 'Облекчението за едно дете се ползва само от единия родител. Ако го ползваш ти, подписваш декларация по образец 2005, която се прилага към годишната декларация; попълваме я от данните за децата в „Твоите данни“.',
-        en: 'The relief for a child is used by one parent only. If you claim it, you sign a declaration on form 2005 that is attached to the return; we fill it in from the children in Your details.',
+        bg: 'Облекчението за едно дете се ползва само от единия родител. Ако неговият доход не стига за цялото облекчение, ти можеш да ползваш остатъка в своята годишна декларация; заедно не можете да ползвате повече от пълния размер. Ако го ползваш ти, подписваш декларация по образец 2005, която се прилага към годишната декларация; попълваме я от данните за децата в „Твоите данни“.',
+        en: 'The relief for a child is used by one parent only. If their income is not enough for the whole relief, you can use the rest in your annual return; together you cannot use more than the full amount. If you claim it, you sign a declaration on form 2005 that is attached to the return; we fill it in from the children in Your details.',
       }
     options:
       - { value: 'no', label: { bg: 'Не, аз ще го ползвам', en: 'No, I will claim it' } }
-      - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
+      - { value: 'yes', label: { bg: 'Да, изцяло', en: 'Yes, in full' } }
+      - {
+          value: partly,
+          label:
+            {
+              bg: 'Само част: доходът му не стигна и аз ползвам остатъка',
+              en: 'Only part: their income was not enough and I use the rest',
+            },
+        }
       - { value: unsure, label: { bg: 'Не съм сигурен', en: 'Not sure' } }
+
+  - key: L1A
+    block: reliefs
+    type: MONEY
+    when: { all: [{ eq: [S3, 'yes'] }, { eq: [L1, partly] }] }
+    min: 0
+    text:
+      {
+        bg: 'Колко от облекчението за деца е ползвал другият родител за 2026 г. (в евро)?',
+        en: 'How much of the children relief did the other parent use for 2026 (in euro)?',
+      }
+    help:
+      {
+        bg: 'Сумата, с която облекчението е намалило неговите годишни данъчни основи, заедно с ползваното при работодателя. В неговото Приложение 10 тя е в Част IX, ред 7, колона 4. Ти ползваш пълния размер за броя на децата минус тази сума.',
+        en: 'The amount by which the relief reduced their annual tax bases, including what their employer applied. In their Appendix 10 it is Part IX, row 7, column 4. You use the full amount for the number of children less this amount.',
+      }
 
   - key: L2
     block: reliefs
@@ -763,6 +792,22 @@ questions:
         en: 'There is a separate relief for such a child. You sign a declaration on form 2005 and one on form 2006; mark the child in Your details.',
       }
     options: *yesNo
+
+  - key: L1B
+    block: reliefs
+    type: MONEY
+    when: { all: [{ eq: [S3, 'yes'] }, { eq: [L1, partly] }, { eq: [L2, 'yes'] }] }
+    min: 0
+    text:
+      {
+        bg: 'Колко от облекчението за деца с увреждания е ползвал другият родител за 2026 г. (в евро)?',
+        en: 'How much of the relief for children with disabilities did the other parent use for 2026 (in euro)?',
+      }
+    help:
+      {
+        bg: 'В неговото Приложение 10 сумата е в Част IX, ред 8, колона 4 (заедно с ползваното при работодателя). Ако не е ползвал това облекчение, въведи 0.',
+        en: 'In their Appendix 10 the amount is in Part IX, row 8, column 4 (including what their employer applied). If they did not use this relief, enter 0.',
+      }
 
   - key: L3
     block: reliefs
@@ -813,7 +858,11 @@ questions:
         bg: 'Плащаш ли ипотека за единственото жилище на семейството?',
         en: "Are you paying a mortgage on your family's only home?",
       }
-    help: { bg: 'Има облекчение за млади семейства.', en: 'There is a relief for young families.' }
+    help:
+      {
+        bg: 'Има облекчение за млади семейства. Следващите въпроси проверяват условията му.',
+        en: 'There is a relief for young families. The next questions check its conditions.',
+      }
     options: *yesNoUnsure
 
   - key: L7A
@@ -845,6 +894,29 @@ questions:
         en: 'For one year only one spouse uses the relief, and it is not split. If your spouse uses it, you cannot. If you both use it, each of you owes the tax on the part they used.',
       }
     options: *yesNoUnsure
+
+  # чл. 22а, ал. 1, т. 3 ЗДДФЛ (Appendix 10 Part V т. 5; 2026 handbook fiche II.II.6, after ВАС 8612/2011 and 1765/2012): the
+  # mortgaged home is the family's only home in the year. Ownership counts, not use: neither spouse nor a minor child may own
+  # another home or a share of one, alone, together or in marital community. "yes" leaves the relief out (WARNING
+  # relief_other_home). Pack 2026.0.12; L7 alone ("only home") no longer decides.
+  - key: L7C
+    block: reliefs
+    type: SINGLE
+    when: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }] }
+    text:
+      {
+        bg: 'През 2026 г. ти, съпругът или съпругата ти или някое от децата ви под 18 години притежавахте ли друго жилище освен ипотекираното, дори дял от жилище?',
+        en: 'In 2026, did you, your spouse or any of your children under 18 own a home other than the mortgaged one, even a share of one?',
+      }
+    help:
+      {
+        bg: 'Облекчението е само за единственото жилище на семейството. Важи собствеността, не дали живеете там: брои се и жилище, което е само на съпруга или на дете, общо или в съпружеска имуществена общност, наследен дял или жилище, което давате под наем.',
+        en: "The relief is only for the family's only home. Ownership counts, not whether you live there: a home owned only by your spouse or a child, owned jointly or as marital property, an inherited share, or a home you rent out all count.",
+      }
+    options:
+      - { value: 'no', label: { bg: 'Не, ипотекираното е единственото', en: 'No, the mortgaged home is the only one' } }
+      - { value: 'yes', label: { bg: 'Да, имаме и друго жилище или дял', en: 'Yes, we own another home or a share of one' } }
+      - { value: unsure, label: { bg: 'Не съм сигурен', en: 'Not sure' } }
 
   - key: L8
     block: reliefs

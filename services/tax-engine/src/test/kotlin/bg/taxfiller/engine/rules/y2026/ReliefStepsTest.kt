@@ -14,7 +14,7 @@ private fun Computation.allowed(key: String) = reliefs.single { it.key == key }.
 
 private val REPAIR = mapOf("L9" to "yes", "L9E" to "bg", "L9F" to "yes", "L9G" to "yes")
 private val CHILDREN = mapOf("S3" to "yes", "L1" to "no", "L2" to "no")
-private val MORTGAGE = mapOf("L7" to "yes", "L7A" to "yes", "L7B" to "no")
+private val MORTGAGE = mapOf("L7" to "yes", "L7A" to "yes", "L7C" to "no", "L7B" to "no")
 
 class ReliefStepsTest {
     @Test
@@ -259,11 +259,41 @@ class ReliefStepsTest {
     @Test
     fun `a missing spouse answer is an error and the mortgage relief waits`() {
         val details = mapOf("relief.mortgage.interest" to "1500.00", "relief.mortgage.principal" to "40000.00")
-        val c = compute(employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes"), details))
+        val c = compute(employee("20000.00", "2000.00", mapOf("L7" to "yes", "L7A" to "yes", "L7C" to "no"), details))
         c.reliefs.shouldBeEmpty()
         c.issues.single { it.code == "answer_missing" }.refs shouldBe listOf("answer:L7B")
         // with the spouse leaving it: 20000.00 - 1500.00 = 18500.00
         compute(employee("20000.00", "2000.00", MORTGAGE, details)).taxableBase.toPlainString() shouldBe "18500.00"
+    }
+
+    @Test
+    fun `no young-family relief when anyone in the family owns another home, since article 22a needs the family's only home`() {
+        val details = mapOf("relief.mortgage.interest" to "1500.00", "relief.mortgage.principal" to "40000.00")
+        val other = compute(employee("20000.00", "2000.00", MORTGAGE + mapOf("L7C" to "yes"), details))
+        other.reliefs.shouldBeEmpty()
+        other.taxableBase.toPlainString() shouldBe "20000.00"
+        other.issues.single { it.code == "relief_other_home" }.refs shouldBe listOf("answer:L7C")
+        val unsure = compute(employee("20000.00", "2000.00", MORTGAGE + mapOf("L7C" to "unsure"), details))
+        unsure.reliefs.shouldBeEmpty()
+        unsure.issues.single { it.code == "relief_answer_unsure" }.refs shouldBe listOf("answer:L7C")
+    }
+
+    @Test
+    fun `a missing only-home answer is an error, and every family condition not met is reported at once`() {
+        val details = mapOf("relief.mortgage.interest" to "1500.00", "relief.mortgage.principal" to "40000.00")
+        val missing = compute(employee("20000.00", "2000.00", MORTGAGE - "L7C", details))
+        missing.reliefs.shouldBeEmpty()
+        missing.issues.single { it.code == "answer_missing" }.refs shouldBe listOf("answer:L7C")
+        val both = compute(employee("20000.00", "2000.00", MORTGAGE + mapOf("L7C" to "yes", "L7B" to "yes"), details))
+        both.codes() shouldContain "relief_other_home"
+        both.codes() shouldContain "relief_spouse_claims"
+    }
+
+    @Test
+    fun `the only-home answer is among the refs of the young-family relief`() {
+        val details = mapOf("relief.mortgage.interest" to "1500.00", "relief.mortgage.principal" to "40000.00")
+        val c = compute(employee("20000.00", "2000.00", MORTGAGE, details))
+        c.reliefs.single().refs shouldContain "answer:L7C"
     }
 
     @Test

@@ -46,7 +46,12 @@
 # 7 contributions withheld or paid in advance, 8 final contributions, 9 abroad, 10 annual base), Part III row 1 tax withheld;
 # the 2017 numbering (rows 7 to 11, payers in Part III) is gone. Appendix 10: Parts I to VII, VIII home repair, IX the totals
 # (row 11 column 4 to Part IV row 2), X cashless payments, XI farmers (чл. 22з, not computed). Codes are unchanged.
-formVersion: '2026.8.0'
+#
+# 2026.9.0 (DX21): the children reliefs as Appendix 10 asks. Part VI row 5 and Part VII row 4 are the relief declared (the full
+# amount less what the other parent used, rows 4 and 3; `claimed`), not what the base could take: that is Part IX rows 7 and 8,
+# column 4 (`allowed`, the codes `app10.children.allowed` and `app10.children_disabled.allowed` keep their names and values and
+# move to those rows). New: `used_by_other` (VI.4, VII.3) and `remainder` (no form row: what the other parent may use).
+formVersion: '2026.9.0'
 taxYear: 2026
 
 parts:
@@ -268,8 +273,19 @@ appendices:
       - { code: app10.donations.allowed, formRow: 'IV.7', label: { bg: 'Част IV, ред 7: общ размер на облекчението за дарения', en: 'Part IV, row 7: total donations relief' }, from: 'reliefs[key=donations].allowed' }
       - { code: app10.mortgage_interest.claimed, label: { bg: 'Част V: платени лихви по ипотечния кредит', en: 'Part V: mortgage interest paid' }, from: 'reliefs[key=mortgage_interest].claimed' }
       - { code: app10.mortgage_interest.allowed, formRow: 'V.8', label: { bg: 'Част V, т. 8: облекчение за млади семейства (лихви по първите 51 129,19 € от главницата)', en: 'Part V, item 8: young-family relief (interest on the first EUR 51,129.19 of the principal)' }, from: 'reliefs[key=mortgage_interest].allowed' }
-      - { code: app10.children.allowed, formRow: 'VI.5', label: { bg: 'Част VI, ред 5: облекчение за деца', en: 'Part VI, row 5: children relief' }, from: 'reliefs[key=children].allowed' }
-      - { code: app10.children_disabled.allowed, formRow: 'VII.4', label: { bg: 'Част VII, ред 4: облекчение за деца с увреждания', en: 'Part VII, row 4: relief for children with disabilities' }, from: 'reliefs[key=children_disabled].allowed' }
+      # Part VI rows 1 to 3 are one of the three amounts by the number of children (form 2005); row 4 the part the other parent
+      # used when this person uses their remainder (L1 "partly", L1A); row 5 = the amount less row 4. Part VII the same with
+      # row 2 (count x amount), row 3 (L1B) and row 4. What reduces the base is Part IX column 4 (rows 7 and 8): lower than
+      # row 5 when the base runs out, and then the difference is the `remainder` the other parent may use (чл. 22в, ал. 4;
+      # чл. 22г, ал. 4).
+      - { code: app10.children.used_by_other, formRow: 'VI.4', label: { bg: 'Част VI, ред 4: облекчение за деца, ползвано от другия родител', en: 'Part VI, row 4: children relief used by the other parent' }, from: 'reliefs[key=children].usedByOther' }
+      - { code: app10.children.claimed, formRow: 'VI.5', label: { bg: 'Част VI, ред 5: размер на облекчението за деца', en: 'Part VI, row 5: amount of the children relief' }, from: 'reliefs[key=children].claimed' }
+      - { code: app10.children.allowed, formRow: 'IX.7', label: { bg: 'Част IX, ред 7, к. 4: облекчение за деца, с което се намалява сумата от годишните данъчни основи', en: 'Part IX, row 7, col. 4: children relief that reduces the sum of the annual tax bases' }, from: 'reliefs[key=children].allowed' }
+      - { code: app10.children.remainder, label: { bg: 'Облекчение за деца: неизползван остатък, който другият родител може да ползва', en: 'Children relief: unused remainder the other parent may use' }, from: 'reliefs[key=children].remainder' }
+      - { code: app10.children_disabled.used_by_other, formRow: 'VII.3', label: { bg: 'Част VII, ред 3: облекчение за деца с увреждания, ползвано от другия родител', en: 'Part VII, row 3: relief for children with disabilities used by the other parent' }, from: 'reliefs[key=children_disabled].usedByOther' }
+      - { code: app10.children_disabled.claimed, formRow: 'VII.4', label: { bg: 'Част VII, ред 4: размер на облекчението за деца с увреждания', en: 'Part VII, row 4: amount of the relief for children with disabilities' }, from: 'reliefs[key=children_disabled].claimed' }
+      - { code: app10.children_disabled.allowed, formRow: 'IX.8', label: { bg: 'Част IX, ред 8, к. 4: облекчение за деца с увреждания, с което се намалява сумата от годишните данъчни основи', en: 'Part IX, row 8, col. 4: relief for children with disabilities that reduces the sum of the annual tax bases' }, from: 'reliefs[key=children_disabled].allowed' }
+      - { code: app10.children_disabled.remainder, label: { bg: 'Облекчение за деца с увреждания: неизползван остатък, който другият родител може да ползва', en: 'Relief for children with disabilities: unused remainder the other parent may use' }, from: 'reliefs[key=children_disabled].remainder' }
       - { code: app10.home_repair.claimed, label: { bg: 'Част VIII: платено за труд по ремонта', en: 'Part VIII: paid for the labour of the repair' }, from: 'reliefs[key=home_repair].claimed' }
       - { code: app10.home_repair.allowed, formRow: 'VIII.9', label: { bg: 'Част VIII, т. 9: облекчение за подобрения и/или ремонт на жилище', en: 'Part VIII, item 9: home improvement or repair relief' }, from: 'reliefs[key=home_repair].allowed' }
       # Part V т. 8 holds one amount; per bank certificate (`mortgage_bank_certificate`) the interest paid in the year on the

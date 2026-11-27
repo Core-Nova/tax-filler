@@ -157,8 +157,13 @@ none. Design: contracts/questions/README.md, "Repeaters".
   `I.1` to `VIII.9`, `VIII.6.5`, `IX.11`), only where one official row holds exactly the value; `FormModelTest` pins them.
   The reliefs live in Appendix 10 (confirmed, образец 2010: per relief, the part an employer applied (`app10.<relief>.employer` = `alreadyApplied`, inside the allowed amount, never added to it), the total (Part IX row 11), and Part X
   `app10.cashless.credit`). The young-family relief needs L7B "no" (the spouse does not use it, чл. 22а, ал. 3; pack
-  2026.0.11, DX12b): "yes" is WARNING `relief_spouse_claims`. The spouse's and the repaired home's personal data stay in
-  filing-service. Foreign final taxes belong to Appendix 8 (no rows yet).
+  2026.0.11, DX12b): "yes" is WARNING `relief_spouse_claims`; and L7C "no" (no one in the family, spouse and minor children
+  included, owns another home or a share of one, чл. 22а, ал. 1, т. 3; pack 2026.0.12, DX21): "yes" is WARNING
+  `relief_other_home`. The children reliefs (DX21, form 2026.9.0) follow Appendix 10: `claimed` is Part VI row 5 / Part VII
+  row 4 (the full amount less what the other parent used, L1 "partly" with L1A / L1B = `usedByOther`, rows VI.4 / VII.3),
+  `allowed` is Part IX rows 7 / 8 column 4; for a first parent (L1 "no") whose base runs out the difference is `remainder`
+  with WARNING `relief_remainder_children` / `relief_remainder_children_disabled` naming the amounts (чл. 22в, ал. 4; чл. 22г,
+  ал. 4). The spouse's, the other parent's and the repaired home's personal data stay in filing-service. Foreign final taxes belong to Appendix 8 (no rows yet).
   Attachments (FX08, FX09): `attachments:` in form.yaml lists the documents of Part III rows 14.1 (образец 2004: the self-insured
   equalisation rows `att2004.*`, moved out of Appendix 3), 15 (form 2005, children relief) and 16 (form 2006, disabled children);
   each has `attachedWhen`, a path to amounts, and is listed in `Computation.attachments` when they add up to more than 0. Appendix 3 has

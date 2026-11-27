@@ -452,6 +452,17 @@ components:
         claimed: { $ref: '#/components/schemas/Money' }
         allowed: { $ref: '#/components/schemas/Money' }
         alreadyApplied: { $ref: '#/components/schemas/Money' }
+        usedByOther:
+          $ref: '#/components/schemas/Money'
+          description: |
+            Children reliefs only, when the person uses the remainder another parent left (answer L1 "partly"): what the other
+            parent used (Appendix 10 Part VI row 4, Part VII row 3, answers L1A, L1B); `claimed` is then the full amount less it.
+            Left out otherwise.
+        remainder:
+          $ref: '#/components/schemas/Money'
+          description: |
+            Children reliefs only, for the first parent (L1 "no"): the part the base could not take, which the other parent may
+            use in their own return (чл. 22в, ал. 4; чл. 22г, ал. 4). Left out when nothing is left.
         refs:
           type: array
           items: { type: string }

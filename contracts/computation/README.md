@@ -74,7 +74,8 @@ No names or identifiers are needed for the computation; filing-service may leave
   "totalBase": "24000.00",
   "totalReliefs": "…",
   "reliefs": [
-    { "key": "children", "article": "ЗДДФЛ чл. 22в", "claimed": "…", "allowed": "…", "refs": ["answer:S3", "item:uuid"] }
+    { "key": "children", "article": "ЗДДФЛ чл. 22в", "claimed": "…", "allowed": "…", "refs": ["answer:S3", "item:uuid"],
+      "remainder": "…" }
   ],
   "taxableBase": "…",
   "tax": { "rate": "10", "due": "…", "withheld": "…", "advancePaid": "…", "credits": "…",
@@ -173,7 +174,8 @@ The order follows the form instructions for the year (`verify` against the 2026 
 4. **Total annual base** = sum of `taxable` of all non-final incomes.
 5. **Reliefs** (H19) in the order of the parameter `relief.order` (чл. 21 fixes the first five: чл. 18, 19, 20, 22в, 22г; donations, mortgage interest and home repair follow, provisional; the home repair cap is per home and shared by co-owners: the person takes the whole cap, or the part named in answer L9C when another co-owner claims; the conditions of чл. 22е, ал. 1 are L9E (work by a person or firm resident in Bulgaria or the EU/EEA), L9F (the home is not in a trader's enterprise) and L9G (not related to whoever did the work), and the relief is left out while one is not met; FX11, DX11); each one computes
    `claimed` from answers and items, `allowed` after its cap (fixed amount, % of the base,
-   65% overall cap for donations); the running base never goes below 0; unused relief is lost.
+   65% overall cap for donations); the running base never goes below 0; unused relief is lost, except the children
+   reliefs of a first parent: their unused part is `remainder`, for the other parent (DX21, see "Decisions during build").
 6. **Tax due** = taxable base × rate (10%), rounded to 2 places.
 7. **Credits**: cashless-payment relief (чл. 22д) as a credit on tax due, capped; foreign tax
    credit not in the first release.
@@ -348,7 +350,27 @@ reading was taken; change them here first, then in code.
   it through, "yes" leaves it out with WARNING `relief_spouse_claims`, "not sure" with `relief_answer_unsure`, no answer is
   ERROR `answer_missing`; `mortgage_bank_certificate` is listed and required only with L7B "no". The spouse's names and
   personal number (Part V т. 6) and the repaired home's address (Part VIII т. 3) are filing-service details (`spouse`,
-  `repairedHome`, sealed): the engine never receives them.
+  `repairedHome`, sealed): the engine never receives them. **Only home (DX21, pack 2026.0.12):** чл. 22а, ал. 1, т. 3 (Part
+  V т. 5) needs the mortgaged home to be the family's only home in the year; ownership counts, not use, and the family is
+  the spouses and their minor children, each alone, jointly or in marital community, any share (2026 handbook fiche
+  II.II.6). L7C (asked when L7 and L7A are yes, after L7B) "no" lets the relief through, "yes" leaves it out with WARNING
+  `relief_other_home`, "not sure" `relief_answer_unsure`, no answer ERROR `answer_missing`; each condition not met (L7C,
+  L7B) is reported at once. `mortgage_bank_certificate` is required only with L7C "no" and L7B "no". Golden 71.
+- **Children reliefs shared with the other parent (DX21, pack 2026.0.12, form 2026.9.0).** чл. 22в, ал. 4 and чл. 22г,
+  ал. 4 (Appendix 10 instructions, forms 2005 and 2006, handbook fiches II.II.7 and II.II.8): when a relief is higher than
+  the parent's bases, the difference may be used by the other parent in their own return; together never more than the
+  full amount. **First parent** (L1 "no"): `claimed` is the full amount (Part VI row 5, Part VII row 4); when the base runs
+  out, `allowed` (Part IX rows 7 and 8, column 4) is lower and the difference within the cap is the relief's `remainder`,
+  with WARNING `relief_remainder_children` / `relief_remainder_children_disabled` whose text names the remainder and the
+  amount used (what the other parent enters). **The other parent** (L1 "partly"): L1A (children) and L1B (asked when L2 is
+  yes) are what the first parent used (Part VI row 4, Part VII row 3) = `usedByOther`; `claimed` = full amount − used,
+  never below 0 (a used amount above the full one: WARNING `relief_used_by_other_above_full`); a missing L1A or L1B is
+  ERROR `answer_missing` and that relief waits. A parent using a remainder passes nothing back. The other parent's names
+  stay in "Your details" (form 2005); the engine gets amounts only. Form rows `app10.children.used_by_other` (VI.4),
+  `app10.children.claimed` (VI.5), `app10.children.allowed` (now IX.7), `app10.children.remainder` (no form row), the same
+  for `children_disabled` (VII.3, VII.4, IX.8). `[verify]`: the instructions compare the relief with the sum of the bases;
+  the engine takes the part the base could not take after the earlier reliefs of чл. 21 (Part IX column 3 − column 4).
+  Goldens 50, 69, 70.
 - **Donations from documents (J08).** `DonationsRelief` reads `donation` items (`recipient_class` low, mid or high, and
   `amount`; one per donation) and sums the amounts per class before the class caps (5%, 15%, 50% of the total base) and
   the 65% overall cap. Items win over `relief.donations.low|mid|high` in the details, which still work when there is

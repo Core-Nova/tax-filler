@@ -21,11 +21,20 @@ private class Applied(
     val already: BigDecimal,
     val refs: List<String>,
     val documents: List<ReliefDocument>,
+    val split: Split,
+)
+
+/** The children reliefs shared with the other parent: what they used (Part VI row 4) and what is left for them. */
+private class Split(
+    val usedByOther: BigDecimal?,
+    val remainder: BigDecimal?,
 )
 
 /**
  * Step 5 of the 2026 order: reliefs in the order of the parameter `relief.order`. Each is cut to its
- * cap and to what is left of the base, so the running base never goes below zero; what is unused is lost.
+ * cap and to what is left of the base, so the running base never goes below zero; what is unused is lost, except the
+ * children reliefs of a first parent (L1 "no"): their unused part is the relief's `remainder`, which the other parent may
+ * use in their own return (чл. 22в, ал. 4; чл. 22г, ал. 4), with a warning that names the amount.
  * Percentage caps are shares of the total base (form row 1); the allowed amount is cut to the running base.
  * A public debt blocks every relief ([PublicDebts2026]).
  *
@@ -79,7 +88,34 @@ class ReliefApplier2026(
         }
         val claimed = Money.round(claim?.claimed?.max(fromEmployer) ?: fromEmployer)
         val refs = claim?.refs.orEmpty() + employer?.refs.orEmpty()
-        return Applied(rule, claimed, allowed, Money.min(fromEmployer, allowed), refs, claim?.documents.orEmpty())
+        val remainder = if (claim?.remainderPasses == true) remainderOf(rule, Money.round(wanted), allowed, refs) else null
+        return Applied(
+            rule,
+            claimed,
+            allowed,
+            Money.min(fromEmployer, allowed),
+            refs,
+            claim?.documents.orEmpty(),
+            Split(claim?.usedByOther?.let { Money.round(it) }, remainder),
+        )
+    }
+
+    /**
+     * What the base could not take of a relief that may pass to the other parent (Appendix 10 Part IX column 3 minus
+     * column 4), with a warning that names the amount; null when the relief was used in full.
+     */
+    private fun remainderOf(
+        rule: ReliefRule,
+        wanted: BigDecimal,
+        allowed: BigDecimal,
+        refs: List<String>,
+    ): BigDecimal? {
+        val left = wanted - allowed
+        if (left.signum() <= 0) return null
+        val code = REMAINDER_CODES[rule.key] ?: return null
+        val values = mapOf("amount" to left.toPlainString(), "used" to allowed.toPlainString(), "currency" to run.params.currency)
+        run.warning(code, values, refs)
+        return left
     }
 
     private fun claimOf(
@@ -98,7 +134,18 @@ class ReliefApplier2026(
         val reliefs = mutableListOf<Relief>()
         for (a in applied) {
             val article = run.params.article(a.rule.articleKey)
-            reliefs += Relief(a.rule.key, article, a.claimed, a.allowed, a.already, a.refs, a.documents)
+            reliefs +=
+                Relief(
+                    key = a.rule.key,
+                    article = article,
+                    claimed = a.claimed,
+                    allowed = a.allowed,
+                    alreadyApplied = a.already,
+                    refs = a.refs,
+                    documents = a.documents,
+                    usedByOther = a.split.usedByOther,
+                    remainder = a.split.remainder,
+                )
             run.steps += step("relief.${a.rule.key}", Messages2026.stepRelief(a.rule.key), a.allowed, article, a.refs)
         }
         val taxable = (totalBase - applied.sumOf { it.allowed }).max(Money.zero())
@@ -124,5 +171,12 @@ class ReliefApplier2026(
 
     companion object {
         private const val BASE_TOTAL = "base.total"
+
+        /** The reliefs whose unused part the other parent may use, and the warning that tells the person how much. */
+        private val REMAINDER_CODES =
+            mapOf(
+                "children" to "relief_remainder_children",
+                "children_disabled" to "relief_remainder_children_disabled",
+            )
     }
 }

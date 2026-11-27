@@ -4,6 +4,7 @@
 # Before FX10 donations came before children and took 900.00 first, leaving 5100.00 for the children.
 #   total base           6000.00
 #   children (2)         min(6135.50, running base 6000.00)      = 6000.00  -> running base 0.00
+#   remainder (DX21)     6135.50 - 6000.00                       = 135.50 the other parent may use (WARNING with the amount)
 #   donations (mid)      claimed 2000.00, cap 15% x 6000.00 = 900.00, nothing left of the base = 0.00
 #   taxable base         6000.00 - 6000.00                       = 0.00
 #   tax due              0.00; result 0.00 - 612.40 withheld     = -612.40
@@ -37,6 +38,7 @@ input:
 expected:
   /reliefs/0/key: children
   /reliefs/0/allowed: '6000.00'
+  /reliefs/0/remainder: '135.50'
   /reliefs/1/key: donations
   /reliefs/1/claimed: '2000.00'
   /reliefs/1/allowed: '0.00'
@@ -45,4 +47,4 @@ expected:
   /tax/due: '0.00'
   /tax/afterDeductions: '-612.40'
   /tax/result: '-612.40'
-issueCodes: []
+issueCodes: [relief_remainder_children]

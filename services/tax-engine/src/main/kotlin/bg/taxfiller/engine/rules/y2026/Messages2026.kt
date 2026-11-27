@@ -32,6 +32,16 @@ object Messages2026 {
 
     fun issue(code: String): Text = sections.issues[code] ?: error("no text for issue $code")
 
+    /** The text of an issue with its `{name}` placeholders filled in (an amount the person needs to see). */
+    fun issue(
+        code: String,
+        values: Map<String, String>,
+    ): Text {
+        val t = issue(code)
+        val pairs = values.toList().toTypedArray()
+        return Text(replace(t.bg, pairs), replace(t.en, pairs))
+    }
+
     fun detail(key: String): Text = sections.details[key] ?: fill("detail_missing", "key" to key)
 
     fun field(

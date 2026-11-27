@@ -189,6 +189,9 @@ object ComputationTree {
             "refs" to r.refs,
             // the documents behind the claim (Appendix 10 Part V and Part VIII т. 6), one element each with its own refs
             "documents" to r.documents.map { mapOf("id" to it.id, "refs" to it.refs, "amount" to it.amount) },
+            // children reliefs: Appendix 10 Part VI row 4 / Part VII row 3, and what is left for the other parent (zero when none)
+            "usedByOther" to (r.usedByOther ?: BigDecimal.ZERO),
+            "remainder" to (r.remainder ?: BigDecimal.ZERO),
         )
 
     private fun tax(t: TaxResult): Map<String, Any?> =

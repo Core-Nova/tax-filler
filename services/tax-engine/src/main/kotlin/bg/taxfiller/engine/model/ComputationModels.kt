@@ -158,6 +158,21 @@ data class Relief(
     val refs: List<String>,
     /** The documents the claim was made of (home repair, mortgage certificate); left out of the JSON when there are none. */
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val documents: List<ReliefDocument> = emptyList(),
+    /**
+     * Children reliefs only, when this person uses the remainder another parent left (answer L1 "partly"): the part the other
+     * parent used (Appendix 10 Part VI row 4, Part VII row 3); [claimed] is then the full amount minus it. Left out otherwise.
+     */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    @get:JsonSerialize(using = MoneySerializer::class)
+    val usedByOther: BigDecimal? = null,
+    /**
+     * Children reliefs only, for the first parent (L1 "no"): the part of the relief this return cannot use because the base ran
+     * out ([claimed] within its cap minus [allowed]); the other parent may use it in their own return (чл. 22в, ал. 4; чл. 22г,
+     * ал. 4). Left out when nothing is left.
+     */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    @get:JsonSerialize(using = MoneySerializer::class)
+    val remainder: BigDecimal? = null,
 )
 
 data class Discount(

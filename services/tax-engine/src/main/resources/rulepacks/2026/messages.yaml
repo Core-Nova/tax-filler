@@ -115,6 +115,18 @@ issues:
   relief_spouse_claims:
     bg: 'Облекчението за млади семейства не е приложено: за една година го ползва само единият съпруг, а ти отговори, че съпругът ти ще го ползва.'
     en: 'The young-family relief was not applied: only one spouse uses it for a year, and you answered that your spouse will use it.'
+  relief_other_home:
+    bg: 'Облекчението за млади семейства не е приложено: ипотекираното жилище трябва да е единственото жилище на семейството през годината, а ти, съпругът ти или дете под 18 години сте притежавали друго жилище или дял от жилище.'
+    en: 'The young-family relief was not applied: the mortgaged home must be the family''s only home in the year, and you, your spouse or a child under 18 owned another home or a share of one.'
+  relief_remainder_children:
+    bg: 'Доходът ти не стига за цялото облекчение за деца. Неизползваният остатък от {amount} {currency} може да ползва другият родител в своята годишна декларация. Ти ползваш {used} {currency}: кажи на другия родител тази сума, тя се вписва в неговото Приложение 10 като ползвана от теб.'
+    en: 'Your income is not enough for the whole children relief. The other parent may use the unused remainder of {amount} {currency} in their own annual return. You use {used} {currency}: tell the other parent this amount, they enter it in their Appendix 10 as the part you used.'
+  relief_remainder_children_disabled:
+    bg: 'Доходът ти не стига за цялото облекчение за деца с увреждания. Неизползваният остатък от {amount} {currency} може да ползва другият родител в своята годишна декларация. Ти ползваш {used} {currency}: кажи на другия родител тази сума, тя се вписва в неговото Приложение 10 като ползвана от теб.'
+    en: 'Your income is not enough for the whole relief for children with disabilities. The other parent may use the unused remainder of {amount} {currency} in their own annual return. You use {used} {currency}: tell the other parent this amount, they enter it in their Appendix 10 as the part you used.'
+  relief_used_by_other_above_full:
+    bg: 'Сумата, която другият родител е ползвал, е по-голяма от пълния размер на облекчението за децата. Не остава нищо за теб; провери сумата.'
+    en: 'The amount the other parent used is more than the full relief for the children. Nothing is left for you; check the amount.'
   relief_home_business_condition:
     bg: 'Облекчението за ремонт не е приложено: жилището не бива да е включено в предприятието на търговец, например в имуществото на твой ЕТ (отговорът е „не“ или „не съм сигурен“).'
     en: 'The home repair relief was not applied: the home must not be part of the business of a trader, for example the assets of your sole proprietorship (the answer is "no" or "not sure").'

@@ -184,9 +184,10 @@ class InterviewTest {
         individual shouldContain "R3"
         individual shouldContain "R4A"
         individual shouldContain "R5A"
-        val mortgage = walk(base + mapOf("R2" to "company", "R5" to "no", "L7" to "yes", "L7A" to "yes", "L7B" to "no"))
+        val mortgage = walk(base + mapOf("R2" to "company", "R5" to "no", "L7" to "yes", "L7A" to "yes", "L7C" to "no", "L7B" to "no"))
         mortgage shouldContain "L7A"
         mortgage shouldContain "L7B"
+        mortgage shouldContain "L7C"
     }
 
     @Test
@@ -229,14 +230,17 @@ class InterviewTest {
                 "A3" to "yes",
                 "A4" to "yes",
                 "S4" to "unsure",
-                "L1" to "no",
+                "L1" to "partly",
+                "L1A" to "1000.00",
                 "L2" to "yes",
+                "L1B" to "0",
                 "L3" to "no",
                 "L4" to "yes",
                 "L5" to "yes",
                 "L6" to "yes",
                 "L7" to "yes",
                 "L7A" to "yes",
+                "L7C" to "no",
                 "L7B" to "unsure",
                 "L8" to "yes",
                 "L9" to "yes",
@@ -525,7 +529,7 @@ class InterviewTest {
             .options
             .first { it.value == "none" }
             .exclusive shouldBe true
-        pack.version shouldBe "2026.0.11"
+        pack.version shouldBe "2026.0.12"
     }
 
     @Test

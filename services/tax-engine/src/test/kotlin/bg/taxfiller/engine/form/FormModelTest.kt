@@ -224,6 +224,15 @@ class FormModelTest {
         byCode["app10.VIII.document[].amount"] shouldBe "VIII.6.5"
         byCode["app10.mortgage_interest.allowed"] shouldBe "V.8"
         byCode["app10.total.allowed"] shouldBe "IX.11"
+        // Parts VI and VII (DX21): row 4 / row 3 used by the other parent, row 5 / row 4 the relief declared; Part IX rows 7
+        // and 8, column 4, what reduced the base; the remainder for the other parent is no row of the form
+        byCode["app10.children.used_by_other"] shouldBe "VI.4"
+        byCode["app10.children.claimed"] shouldBe "VI.5"
+        byCode["app10.children.allowed"] shouldBe "IX.7"
+        byCode["app10.children_disabled.used_by_other"] shouldBe "VII.3"
+        byCode["app10.children_disabled.claimed"] shouldBe "VII.4"
+        byCode["app10.children_disabled.allowed"] shouldBe "IX.8"
+        byCode["app10.children.remainder"] shouldBe null
         byCode["app10.cashless.credit"] shouldBe null
         // rows per employer or per document that are not one official row have none
         byCode["app1.employer[].base"] shouldBe null

@@ -68,6 +68,17 @@ class Run2026(
         vararg refs: String,
     ) = issue(Severity.WARNING, code, refs.toList())
 
+    /** A warning whose text carries values (`{name}` in messages.yaml), such as an amount the person must pass on. */
+    fun warning(
+        code: String,
+        values: Map<String, String>,
+        refs: List<String>,
+    ) {
+        if (issues.none { it.code == code && it.refs == refs }) {
+            issues += Issue(Severity.WARNING, code, refs, Messages2026.issue(code, values))
+        }
+    }
+
     fun needDetail(
         key: String,
         refs: List<String>,
