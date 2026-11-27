@@ -8,6 +8,7 @@ client-facing API of the BFF, and the events on NATS.
 | [questions](questions/README.md) | The interview question format served by tax-engine rule packs | prose |
 | [computation](computation/README.md) | How tax-engine computes the result, form rows and the missing list (H13–H24) | prose |
 | [documents](documents/README.md) | The documents page end to end: needed documents, scanning, confirmation | prose |
+| [permissions](permissions/README.md) | Permission catalogue: permissions, role and relationship bundles, service sets, deny reasons; generated into Kotlin, TypeScript and Python (`pnpm authz:check`) | built (generated code, not yet used by services) |
 | [events/notify.md](events/notify.md) | The `notify.email.requested` command | prose |
 | [events/usage.md](events/usage.md) | Usage events and counters for the admin panel | prose |
 | [events/export.md](events/export.md) | "Download my data" (M14): the BFF fan-out to `GET /users/me/export` of five services, the file, limits, failure rules | prose |

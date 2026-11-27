@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taxfiller.localhost/contracts/permissions/catalogue.schema.json",
+  "title": "Permission catalogue",
+  "description": "Shape of contracts/permissions/catalogue.yaml. Cross references (bundles naming existing permissions and conditions) are checked by scripts/authz-gen.mjs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "permissions",
+    "conditions",
+    "roles",
+    "relationships",
+    "serviceSets",
+    "denyReasons"
+  ],
+  "properties": {
+    "version": { "const": 1 },
+    "permissions": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z]+(\\.[a-z]+)+$" },
+      "additionalProperties": { "$ref": "#/$defs/permission" }
+    },
+    "conditions": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-zA-Z]+$" },
+      "additionalProperties": { "$ref": "#/$defs/described" }
+    },
+    "roles": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z][A-Z_]+$" },
+      "additionalProperties": { "$ref": "#/$defs/role" }
+    },
+    "relationships": {
+      "type": "object",
+      "required": ["owner", "delegate"],
+      "additionalProperties": false,
+      "properties": {
+        "owner": { "$ref": "#/$defs/bundle" },
+        "delegate": {
+          "allOf": [{ "$ref": "#/$defs/bundle" }],
+          "required": ["scopes"]
+        }
+      }
+    },
+    "serviceSets": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z]+(-[a-z]+)*$" },
+      "additionalProperties": { "$ref": "#/$defs/serviceSet" }
+    },
+    "denyReasons": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z]+(_[a-z]+)*$" },
+      "additionalProperties": { "$ref": "#/$defs/described" }
+    }
+  },
+  "$defs": {
+    "permissionKey": { "type": "string", "pattern": "^[a-z]+(\\.[a-z]+)+$" },
+    "described": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "properties": { "description": { "type": "string", "minLength": 1 } }
+    },
+    "permission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "audience"],
+      "properties": {
+        "description": { "type": "string", "minLength": 1 },
+        "audience": { "enum": ["user", "staff"] },
+        "inPerson": { "type": "boolean", "default": false }
+      }
+    },
+    "bundle": {
+      "type": "object",
+      "required": ["description", "permissions"],
+      "properties": {
+        "description": { "type": "string", "minLength": 1 },
+        "permissions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/permissionKey" }
+        },
+        "conditional": {
+          "description": "Permissions held only when the named condition holds.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z]+(\\.[a-z]+)+$" },
+          "additionalProperties": { "type": "string" }
+        },
+        "scopes": {
+          "description": "Delegate only: grant scope to the permission it gives.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z]+:[a-z]+$" },
+          "additionalProperties": { "$ref": "#/$defs/permissionKey" }
+        }
+      }
+    },
+    "role": {
+      "allOf": [{ "$ref": "#/$defs/bundle" }],
+      "required": ["kind"],
+      "properties": { "kind": { "enum": ["user", "staff"] } }
+    },
+    "serviceSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clientId", "registered", "permissions"],
+      "properties": {
+        "clientId": { "type": "string", "pattern": "^taxfiller-[a-z-]+$" },
+        "registered": { "type": "boolean" },
+        "permissions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/permissionKey" }
+        }
+      }
+    }
+  }
+}

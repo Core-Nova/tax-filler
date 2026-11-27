@@ -1,0 +1,185 @@
+# Permission catalogue: the one list of permissions, who holds them and why a request is refused.
+# Read by scripts/authz-gen.mjs, which generates the Kotlin, TypeScript and Python copies
+# (`pnpm authz:gen`; `pnpm authz:check` in `pnpm lint` fails when a copy is stale).
+# Shape: catalogue.schema.json. Rules and meaning: README.md next to this file.
+#
+#   permissions     `<resource>.<action>` (lower case, dots); description in one line;
+#                   audience user | staff; inPerson true: only the owner in person, never a delegate
+#                   or a staff member (services in serviceSets are not people and are exempt)
+#   conditions      closed list of extra checks a bundle may attach to one permission
+#   roles           exactly the role names of `Role` in libs/security Principal.kt
+#   relationships   bundles that follow from whose data it is (owner) or a grant (delegate)
+#   serviceSets     what a service may do when it calls with its own client token
+#   denyReasons     closed list of reason codes for a refused request (audit and logs, never the client)
+version: 1
+
+permissions:
+  case.read:
+    description: Read a tax case, its answers and its computed result
+    audience: user
+  case.write:
+    description: Change the answers and data of a tax case
+    audience: user
+  case.personal.reveal:
+    description: See personal identifiers in full (EGN, IBAN) instead of masked
+    audience: user
+    inPerson: true
+  document.read:
+    description: Read uploaded documents, their pages and scan results
+    audience: user
+  document.upload:
+    description: Upload, replace or delete a document in a case
+    audience: user
+  filing.prepare:
+    description: Prepare a return from a case (form rows, PDF preview)
+    audience: user
+  filing.approve:
+    description: Approve a prepared return as correct
+    audience: user
+    inPerson: true
+  filing.submit:
+    description: Submit an approved return to the tax authority
+    audience: user
+    inPerson: true
+  account.delete:
+    description: Delete the account and erase its data
+    audience: user
+    inPerson: true
+  account.export:
+    description: Download all data of the account
+    audience: user
+    inPerson: true
+  grant.create:
+    description: Give an accountant access to own cases
+    audience: user
+    inPerson: true
+  grant.revoke:
+    description: End a grant of access
+    audience: user
+  audit.read.own:
+    description: Read the audit trail of own data
+    audience: user
+  admin.users.read:
+    description: Look up user accounts in the admin panel (no tax data)
+    audience: staff
+  admin.users.roles:
+    description: Change the roles of a user account
+    audience: staff
+  admin.flags.write:
+    description: Change feature flag overrides
+    audience: staff
+  admin.rulepacks.publish:
+    description: Publish a tax-engine rule pack version
+    audience: staff
+  usage.read:
+    description: Read usage counters (no personal data)
+    audience: staff
+  audit.read.all:
+    description: Read the audit trail of every user
+    audience: staff
+
+conditions:
+  secondApprover:
+    description: A second staff member approves before the action takes effect
+  breakGlass:
+    description: Only during a recorded break-glass session tied to a support ticket, read only
+  ownGrant:
+    description: Only on grants the caller holds or gave
+
+roles:
+  TAX_USER:
+    kind: user
+    description: A person filing their own return; data access comes from the owner relationship
+    permissions: []
+  ACCOUNTANT:
+    kind: user
+    description: A tax user who may hold grants from clients (the delegate relationship)
+    permissions: []
+  SUPPORT:
+    kind: staff
+    description: Customer support
+    permissions: [admin.users.read, usage.read]
+    conditional:
+      case.read: breakGlass
+      document.read: breakGlass
+  ADMIN:
+    kind: staff
+    description: Runs the platform (accounts, flags, rule packs)
+    permissions: [admin.users.read, admin.users.roles, admin.flags.write, usage.read, audit.read.all]
+    conditional:
+      admin.rulepacks.publish: secondApprover
+  ANALYST:
+    kind: staff
+    description: Reads usage numbers
+    permissions: [usage.read]
+
+relationships:
+  owner:
+    description: The caller is the subject whose data it is and acts without a delegate
+    permissions:
+      - case.read
+      - case.write
+      - case.personal.reveal
+      - document.read
+      - document.upload
+      - filing.prepare
+      - filing.approve
+      - filing.submit
+      - account.delete
+      - account.export
+      - grant.create
+      - grant.revoke
+      - audit.read.own
+  delegate:
+    description: The caller acts for the subject under a grant, within its scopes and tax years
+    permissions: []
+    conditional:
+      grant.revoke: ownGrant
+    scopes:
+      case:read: case.read
+      case:write: case.write
+      documents:read: document.read
+      documents:write: document.upload
+      filing:prepare: filing.prepare
+
+# No service client of these services is registered in identity-service yet (ClientsConfig.kt has
+# taxfiller-bff, taxfiller-admin, taxfiller-mobile, taxfiller-bff-service). The keys are the service
+# names identity-service already uses (erasure expected-services); clientId is the planned id in the
+# same `taxfiller-<name>` pattern, and `registered` says whether identity-service issues it today.
+serviceSets:
+  filing-service:
+    clientId: taxfiller-filing-service
+    registered: false
+    permissions: [case.read]
+  submission-service:
+    clientId: taxfiller-submission-service
+    registered: false
+    permissions: [case.read, case.personal.reveal, filing.submit]
+  document-service:
+    clientId: taxfiller-document-service
+    registered: false
+    permissions: [document.read]
+  audit-service:
+    clientId: taxfiller-audit-service
+    registered: false
+    permissions: [audit.read.all]
+
+denyReasons:
+  not_found:
+    description: The record does not exist or the caller may not know it exists (answered as 404)
+  permission_missing:
+    description: No bundle of the caller holds the permission
+  owner_in_person_required:
+    description: The permission is in-person and the caller is a delegate or staff
+  second_factor_required:
+    description: The session has no second factor and the action needs one
+  grant_expired:
+    description: The grant the delegate acts under has ended or was revoked
+  grant_year_mismatch:
+    description: The grant does not cover the tax year of the record
+  staff_role_required:
+    description: The action needs a staff role the caller does not hold
+  break_glass_required:
+    description: Support may read user data only inside a break-glass session
+  case_locked:
+    description: The case is approved or submitted and no longer changes

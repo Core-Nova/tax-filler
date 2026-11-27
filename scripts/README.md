@@ -5,6 +5,7 @@ Helper scripts, run from the repository root. Scripts named `vm-*.sh` run inside
 
 | Script                     | What it does                                                                                                                                                 |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `authz-gen.mjs`            | `pnpm authz:gen` / `pnpm authz:check`: Kotlin, TypeScript and Python code from `contracts/permissions/catalogue.yaml`; the check is part of `pnpm lint`      |
 | `ci-affected.mjs`          | `pnpm ci:affected`: the jobs CI runs for a set of changed files, from the real dependency graphs (README, "Continuous integration")                          |
 | `ci-affected.test.mjs`     | Node tests for `ci-affected.mjs` and a check of `.github/workflows/ci.yml` (`pnpm ci:test`)                                                                  |
 | `check-code-shape.py`      | Python code-shape check (functions over 120 lines, nested defs) against `services/document-service/code-shape-baseline.txt`; `pnpm lint:python` runs it      |
