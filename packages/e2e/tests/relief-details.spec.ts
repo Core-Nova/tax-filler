@@ -126,6 +126,7 @@ async function prepareAndDownload(page: Page): Promise<Buffer> {
 test('the spouse and the repaired home address entered on Your details are printed in Appendix 10', async ({
   page,
 }) => {
+  test.setTimeout(240_000); // the questionnaire, three typed documents, details and the PDF take well over a minute
   await answerAsEmployeeWithReliefs(page);
   await typeDocuments(page);
   await fillOwnDetails(page);
