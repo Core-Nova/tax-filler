@@ -14,6 +14,8 @@ data class FormSection(
     val titleBg: String,
     val titleEn: String,
     val rows: List<FormRowView>,
+    /** `main.<part>`, `att.<id>`, `app.<id>` or `other`. */
+    val key: String = "",
 )
 
 /**
@@ -37,7 +39,7 @@ object FormSections {
             titles.putIfAbsent(key, title)
             grouped.getOrPut(key) { mutableListOf() } += view(row, currency)
         }
-        return grouped.map { (key, rows) -> FormSection(titles.getValue(key).first, titles.getValue(key).second, rows) }
+        return grouped.map { (key, rows) -> FormSection(titles.getValue(key).first, titles.getValue(key).second, rows, key) }
     }
 
     private fun classify(code: String): Pair<String, Pair<String, String>> {

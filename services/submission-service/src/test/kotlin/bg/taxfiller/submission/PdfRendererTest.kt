@@ -3,6 +3,7 @@ package bg.taxfiller.submission
 import bg.taxfiller.submission.render.MoneyFormat
 import bg.taxfiller.submission.render.PdfBoxFormRenderer
 import bg.taxfiller.submission.render.PdfTexts
+import bg.taxfiller.submission.render.PersonalNumbers
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.matchers.collections.shouldHaveAtLeastSize
 import io.kotest.matchers.shouldBe
@@ -229,6 +230,102 @@ class PdfRendererTest {
         val row = computation["formRows"][0] as com.fasterxml.jackson.databind.node.ObjectNode
         (row["label"] as com.fasterxml.jackson.databind.node.ObjectNode).put("bg", "Ред 中文 \u0000 край")
         pages(renderer.render(SampleData.preparation(computation))).joinToString("\n") shouldContain "край"
+    }
+
+    private fun flat(pdf: ByteArray): String = pages(pdf).joinToString(" ") { it.replace(Regex("\\s+"), " ") }
+
+    private fun appendix10(pdf: ByteArray): Pair<String, String> {
+        val text = flat(pdf)
+        val spouse = text.indexOf("Приложение № 10, част V: съпруг или съпруга")
+        val home = text.indexOf("Приложение № 10, част VIII: адрес на жилището")
+        (spouse >= 0) shouldBe true
+        (home > spouse) shouldBe true
+        return text.substring(spouse, home) to text.substring(home)
+    }
+
+    @Test
+    fun `Appendix 10 prints the spouse (Part V) and the repaired home (Part VIII) after its rows, from the same case version`() {
+        val pdf = renderer.render(SampleData.preparation(SampleData.appendix10()), parties = SampleData.parties())
+        val text = flat(pdf)
+        (text.indexOf("Част V, т. 8") < text.indexOf("Приложение № 10, част V")) shouldBe true
+        val (spouse, home) = appendix10(pdf)
+        spouse shouldContain "т. 6.1 Собствено име"
+        spouse shouldContain "Мария"
+        spouse shouldContain "Тестова"
+        spouse shouldContain "Примерова"
+        spouse shouldContain SampleData.SPOUSE_EGN
+        // the stripper puts each value just before the label of its row
+        spouse shouldContain "Personal number 1т. 6.5"
+        spouse shouldContain "и двамата / both"
+        home shouldContain "т. 3.1 Област"
+        for (value in listOf("Тестова област", "Тестова община", "Тестоград", "9999", "ул. Пробна 7")) home shouldContain value
+        text.contains("Данните не можаха") shouldBe false
+        text.contains("променени след подготовката") shouldBe false
+    }
+
+    @Test
+    fun `a number masked for a delegate prints as a blank line and no code, the names stay`() {
+        val pdf = renderer.render(SampleData.preparation(SampleData.appendix10()), parties = SampleData.parties(masked = true))
+        val (spouse, _) = appendix10(pdf)
+        spouse shouldContain "Мария"
+        spouse.contains("******") shouldBe false
+        spouse.contains(SampleData.SPOUSE_EGN.takeLast(4) + " ") shouldBe false
+        spouse shouldContain "............................т. 6.4"
+        spouse shouldContain "Personal number ............................т. 6.5"
+    }
+
+    @Test
+    fun `data of another case version are not printed, and filing not answering leaves blank lines with a note`() {
+        val preparation = SampleData.preparation(SampleData.appendix10())
+        val (changed, changedHome) = appendix10(renderer.render(preparation, parties = SampleData.parties(caseVersion = 4)))
+        changed shouldContain "променени след подготовката"
+        changed.contains("Мария") shouldBe false
+        changedHome.contains("Тестоград") shouldBe false
+        val (down, downHome) = appendix10(renderer.render(preparation, parties = null))
+        down shouldContain "Данните не можаха да се прочетат"
+        (Regex("[.]{28}").findAll(down).count() >= 6) shouldBe true
+        downHome shouldContain "т. 3.5 Улица"
+        downHome shouldContain "............................"
+    }
+
+    @Test
+    fun `an Appendix 10 return without these reliefs, or no Appendix 10, prints neither block`() {
+        val plain = flat(renderer.render(SampleData.preparation(), parties = SampleData.parties()))
+        plain.contains("част V: съпруг") shouldBe false
+        plain.contains("част VIII: адрес") shouldBe false
+        val onlyHome =
+            SampleData.computation(
+                extra =
+                    mapOf(
+                        "appendices" to """["10"]""",
+                        "reliefs" to """[{"key":"home_repair","claimed":"3000.00"}]""",
+                        "rows" to SampleData.row("app10.home_repair.allowed", "Част VIII, т. 9", "Part VIII item 9", "3000.00"),
+                    ),
+            )
+        val text = flat(renderer.render(SampleData.preparation(onlyHome), parties = SampleData.parties()))
+        text.contains("част V: съпруг") shouldBe false
+        text shouldContain "част VIII: адрес на жилището"
+        val noClaim =
+            SampleData.computation(
+                extra =
+                    mapOf(
+                        "appendices" to """["10"]""",
+                        "reliefs" to """[{"key":"mortgage_interest","claimed":"0.00","allowed":"0.00"}]""",
+                        "rows" to SampleData.row("app10.donations.allowed", "Част IV, ред 7", "Part IV row 7", "10.00"),
+                    ),
+            )
+        flat(renderer.render(SampleData.preparation(noClaim), parties = SampleData.parties())).contains("част V: съпруг") shouldBe false
+    }
+
+    @Test
+    fun `the code of a personal number is told by checksum`() {
+        PersonalNumbers.isEgn(SampleData.SPOUSE_EGN) shouldBe true
+        PersonalNumbers.isLnch(SampleData.SPOUSE_EGN) shouldBe false
+        PersonalNumbers.isEgn("1234567893") shouldBe false
+        PersonalNumbers.isLnch("1234567893") shouldBe true
+        PersonalNumbers.isEgn("9001150002") shouldBe false
+        PersonalNumbers.isEgn("90011") shouldBe false
+        PersonalNumbers.isEgn("90a1150001") shouldBe false
     }
 
     @Test

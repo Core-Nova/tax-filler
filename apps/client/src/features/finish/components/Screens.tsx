@@ -58,6 +58,7 @@ function DetailsForm({
       residenceError={form.residenceError}
       onResidence={form.onResidence}
       kids={form.kids}
+      relief={form.relief}
     />
   );
 }

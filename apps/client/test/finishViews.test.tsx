@@ -62,6 +62,7 @@ describe('details view', () => {
     residence: null,
     onResidence: noop,
     kids: null,
+    relief: null,
   };
 
   it('has the title, every field with its label, and the account hint', () => {

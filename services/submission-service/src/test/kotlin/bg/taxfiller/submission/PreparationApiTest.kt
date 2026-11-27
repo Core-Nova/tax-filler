@@ -429,4 +429,63 @@ class PreparationApiTest {
         filing.down = true
         mvc.get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
     }
+
+    private fun pdfText(pdf: ByteArray): String =
+        org.apache.pdfbox.Loader
+            .loadPDF(pdf)
+            .use {
+                org.apache.pdfbox.text
+                    .PDFTextStripper()
+                    .getText(it)
+            }
+
+    @Test
+    fun `Appendix 10 prints the spouse and the home address read from filing with the caller's token, only when the reliefs are claimed`() {
+        val owner = user()
+        val plain = filing.add(owner)
+        val plainId = body(prepare(plain, 3, bearer(owner)))["id"].asText()
+        mvc.get("/preparations/$plainId/form.pdf") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
+        filing.partiesCalls shouldBe emptyList()
+
+        val claimed =
+            filing.add(owner) {
+                computation = SampleData.appendix10()
+                parties = SampleData.parties()
+            }
+        val id = body(prepare(claimed, 3, bearer(owner)))["id"].asText()
+        filing.tokensSeen.clear()
+        val pdf =
+            mvc
+                .get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsByteArray
+        filing.partiesCalls shouldBe listOf(claimed)
+        filing.tokensSeen shouldBe listOf(bearer(owner).removePrefix("Bearer "))
+        val text = pdfText(pdf).replace(Regex("\\s+"), " ")
+        text.contains(SampleData.SPOUSE_EGN) shouldBe true
+        text.contains("Тестоград") shouldBe true
+        text.contains("ул. Пробна 7") shouldBe true
+
+        // the snapshot never holds them
+        val stored =
+            mvc
+                .get("/preparations/$id") { header("Authorization", bearer(owner)) }
+                .andReturn()
+                .response.contentAsString
+        stored.contains(SampleData.SPOUSE_EGN) shouldBe false
+        stored.contains("Тестоград") shouldBe false
+
+        // filing not answering leaves blank lines; the PDF is still served
+        filing.down = true
+        val blank =
+            mvc
+                .get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsByteArray
+        val blankText = pdfText(blank).replace(Regex("\\s+"), " ")
+        blankText.contains("Тестоград") shouldBe false
+        blankText.contains("Данните не можаха да се прочетат") shouldBe true
+    }
 }

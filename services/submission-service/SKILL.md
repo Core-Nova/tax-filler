@@ -51,6 +51,17 @@ filing-service, which sees the same token.
   `caseVersion` is the preparation's own, never stored in the snapshot and never logged. A number masked for a delegate, a
   value not given, data of another version (note "changed after the preparation") or filing not answering (the PDF is still
   served) give blank lines.
+- **Appendix 10 spouse and home address (DX20).** The `app.10` section of the form rows is followed by two blocks
+  (`Appendix10Parties`): Part V т. 3 and т. 6 (the signer of the loan, the spouse's names, ЕГН/ЛНЧ and its code т. 6.5) when
+  the computation lists Appendix 10 and a `mortgage_interest` relief with a positive `claimed` or `allowed` (whatever L7B
+  says: the spouse is asked for anyway), and Part VIII т. 3.1 to 3.5 (region, municipality, settlement, postcode, street)
+  likewise for `home_repair` (`PartiesNeeded`). `DeclarationSource.reliefParties` reads filing-service
+  `GET /cases/{id}/details?reveal=egn` with the caller's token at each download (`FilingClient.reliefParties`; a 403 for
+  anyone but the owner in person falls back to the plain, masked read), only when a block is needed; the data are used
+  only when the `case.version` of the answer is the preparation's own, never stored in the snapshot, never logged. A
+  masked number, a value not given, data of another version (note "changed after the preparation") or filing not
+  answering (note, the PDF is still served) give blank lines. The code of the number (1 ЕГН, 3 ЛНЧ) is told by checksum
+  (`PersonalNumbers`), since the details do not carry it.
 - Part I items 9 and 10 (checkboxes) are not printed from the engine's rows: item 9 is `partI.selfInsured`; item 10 is not asked
   yet (filing-service must collect it).
 

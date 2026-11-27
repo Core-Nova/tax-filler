@@ -3,6 +3,7 @@ package bg.taxfiller.submission.client
 import bg.taxfiller.submission.model.ChildrenDeclaration
 import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
+import bg.taxfiller.submission.model.ReliefParties
 import java.util.UUID
 
 /**
@@ -33,6 +34,15 @@ interface FilingClient {
         caseId: UUID,
         bearerToken: String,
     ): ChildrenDeclaration
+
+    /**
+     * The spouse and the repaired home's address of the details (`GET /cases/{id}/details`) for Appendix 10. The whole
+     * personal number is asked for first (the owner in person gets it); a refusal falls back to the masked read.
+     */
+    fun reliefParties(
+        caseId: UUID,
+        bearerToken: String,
+    ): ReliefParties
 }
 
 /** filing-service does not know the case, or the caller may not see it. */

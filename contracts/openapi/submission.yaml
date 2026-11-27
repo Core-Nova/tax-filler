@@ -160,6 +160,10 @@ paths:
         section. For each declaration Part III lists (form 2005, row 15; form 2006, row 16) the PDF ends with one marked
         helper sheet, not the official form: the relief the return claims, blank lines for the child's data (the
         snapshot holds none), the statement that the other parent does not claim the relief, and what to sign and attach.
+        When the return claims the young-family or the home repair relief, the Appendix 10 rows are followed by the
+        spouse (Part V т. 3 and т. 6) and the repaired home's address (Part VIII т. 3) from "Your details", read from
+        filing-service at each download with the caller's token (never stored in the snapshot); a number masked for a
+        delegate, data of another case version or filing not answering give blank lines, and the PDF is still served.
       x-scopes: [filing:prepare]
       parameters: [{ $ref: '#/components/parameters/PreparationId' }]
       responses:

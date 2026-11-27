@@ -3,13 +3,15 @@ package bg.taxfiller.submission.client
 import bg.taxfiller.submission.model.ChildrenDeclaration
 import bg.taxfiller.submission.model.DeclaredChild
 import bg.taxfiller.submission.model.DeclaredDecision
+import bg.taxfiller.submission.model.DeclaredHome
 import bg.taxfiller.submission.model.DeclaredPerson
+import bg.taxfiller.submission.model.DeclaredSpouse
 import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
+import bg.taxfiller.submission.model.ReliefParties
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpStatusCode
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 import java.io.IOException
@@ -64,6 +66,40 @@ class HttpFilingClient(
         )
     }
 
+    override fun reliefParties(
+        caseId: UUID,
+        bearerToken: String,
+    ): ReliefParties {
+        val whole = exchange("/cases/{id}/details?reveal=egn", caseId, bearerToken)
+        // only the owner in person may read the whole number; anyone else gets the masked read
+        val answer = if (whole.status == STATUS_FORBIDDEN) exchange("/cases/{id}/details", caseId, bearerToken) else whole
+        val body = read(answer.status, answer.bytes)
+        val stored = body.field("stored")
+        return ReliefParties(
+            caseVersion = body.field("case").field("version").asInt(),
+            spouse = stored["spouse"]?.takeIf { it.isObject }?.let(::spouse),
+            home = stored["repairedHome"]?.takeIf { it.isObject }?.let(::home),
+        )
+    }
+
+    private fun spouse(node: JsonNode): DeclaredSpouse =
+        DeclaredSpouse(
+            firstName = node.text("firstName"),
+            middleName = node.text("middleName"),
+            lastName = node.text("lastName"),
+            personalId = node.text("personalId"),
+            loanSignedBy = node.text("loanSignedBy"),
+        )
+
+    private fun home(node: JsonNode): DeclaredHome =
+        DeclaredHome(
+            region = node.text("region"),
+            municipality = node.text("municipality"),
+            settlement = node.text("settlement"),
+            postcode = node.text("postcode"),
+            street = node.text("street"),
+        )
+
     private fun child(node: JsonNode): DeclaredChild =
         DeclaredChild(
             person = person(node.field("person")),
@@ -94,27 +130,42 @@ class HttpFilingClient(
         uri: String,
         caseId: UUID,
         bearerToken: String,
-    ): JsonNode =
+    ): JsonNode {
+        val answer = exchange(uri, caseId, bearerToken)
+        return read(answer.status, answer.bytes)
+    }
+
+    /** One GET with the caller's token: the status and the body bytes, nothing interpreted. */
+    private fun exchange(
+        uri: String,
+        caseId: UUID,
+        bearerToken: String,
+    ): Answer =
         try {
             http
                 .get()
                 .uri(uri, caseId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer $bearerToken")
-                .exchange { _, response -> read(response.statusCode, response.body.readAllBytes()) }
+                .exchange { _, response -> Answer(response.statusCode.value(), response.body.readAllBytes()) }!!
         } catch (e: RestClientException) {
             throw FilingUnavailableException(e)
         } catch (e: IOException) {
             throw FilingUnavailableException(e)
         }
 
+    private class Answer(
+        val status: Int,
+        val bytes: ByteArray,
+    )
+
     private fun read(
-        status: HttpStatusCode,
+        status: Int,
         bytes: ByteArray,
     ): JsonNode =
         when {
-            status.value() == STATUS_NOT_FOUND -> throw FilingCaseNotFoundException()
-            status.value() == STATUS_CONFLICT -> throw FilingConflictException(code(bytes))
-            !status.is2xxSuccessful -> throw FilingUnavailableException()
+            status == STATUS_NOT_FOUND -> throw FilingCaseNotFoundException()
+            status == STATUS_CONFLICT -> throw FilingConflictException(code(bytes))
+            status !in HTTP_OK -> throw FilingUnavailableException()
             else -> MAPPER.readTree(bytes) ?: throw FilingUnavailableException()
         }
 
@@ -124,7 +175,9 @@ class HttpFilingClient(
     private fun JsonNode.field(name: String): JsonNode = this[name]?.takeIf { !it.isNull } ?: throw FilingUnavailableException()
 
     private companion object {
+        const val STATUS_FORBIDDEN = 403
         const val STATUS_NOT_FOUND = 404
+        val HTTP_OK = 200..299
         const val STATUS_CONFLICT = 409
         val MAPPER = ObjectMapper()
     }

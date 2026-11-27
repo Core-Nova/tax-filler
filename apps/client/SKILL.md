@@ -236,6 +236,17 @@ only; refused: nothing is sent and the screen says so). Values are never logged.
 needs `canPrepare` and every `ackRequired` warning ticked; amounts are only regrouped, never parsed. The PDF
 buttons work on the web; on a phone a note shows until native sign-in sends tokens (TODO in `Screens.tsx`).
 
+The spouse (Appendix 10 Part V т. 3 and т. 6) and the address of the repaired home (Part VIII т. 3) are edited here too
+(DX20): `ReliefPartiesSection` with `useReliefForms` and `model/reliefParties.ts`. The spouse section shows when the
+answers say L7 yes and L7A yes (whatever L7B says: Part V т. 6 is asked for anyway), the address section when L9 is
+yes, and either one while something is stored, so it can be changed or removed ("Remove the data" empties it and the
+save sends `null`). Fields: names, ЕГН/ЛНЧ (checksum), who signed the loan (`self`, `spouse`, `both`; tiles in a radio
+group) and region, municipality, settlement, postcode (4 digits), street. While the relief is in play every field is
+required; with an empty section nothing is asked. The spouse's number comes back masked and is kept by sending the
+mask unchanged (only the mask stored for it is accepted; there is one spouse, so no reveal is needed). Server errors
+are keyed by path (`spouse.personalId`, `repairedHome.postcode`) and shown on the field. Test ids: `spouse-<field>`,
+`spouse-loanSignedBy-<value>`, `home-<field>`, `spouse-clear`, `home-clear`. Values are never logged.
+
 M1 to M4 are one route: the question renderer picks the component from the
 question `type`. Filing is out of scope, so there are no `pay` or `file` routes
 yet, whatever the Structure block above lists.

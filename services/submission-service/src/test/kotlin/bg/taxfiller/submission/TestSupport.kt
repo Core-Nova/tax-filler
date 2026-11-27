@@ -8,10 +8,13 @@ import bg.taxfiller.submission.client.FilingUnavailableException
 import bg.taxfiller.submission.model.ChildrenDeclaration
 import bg.taxfiller.submission.model.DeclaredChild
 import bg.taxfiller.submission.model.DeclaredDecision
+import bg.taxfiller.submission.model.DeclaredHome
 import bg.taxfiller.submission.model.DeclaredPerson
+import bg.taxfiller.submission.model.DeclaredSpouse
 import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
 import bg.taxfiller.submission.model.Preparation
+import bg.taxfiller.submission.model.ReliefParties
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.test.context.TestConfiguration
@@ -66,7 +69,7 @@ object SampleData {
         issues: String = "[]",
         verify: String = "[]",
         selfInsured: Boolean = false,
-        /** Raw JSON for `attachments` and `reliefs`; each defaults to an empty list. */
+        /** Raw JSON for `attachments`, `reliefs` and `appendices` (default `["1","3"]`), and `rows`: more form rows, comma-separated. */
         extra: Map<String, String> = emptyMap(),
     ): JsonNode {
         val rows =
@@ -78,9 +81,10 @@ object SampleData {
                 row("app1.total.taxable_income", "Общо по приложение 1", "Appendix 1 total", "-1234567.89"),
             )
         for (i in 1..extraRows) rows += row("app3.income[$i].gross", "Приход от свободна професия $i", "Freelance income $i", "$i.00")
+        extra["rows"]?.let { rows += it }
         return json.readTree(
             """{"taxYear":2026,"currency":"EUR","packVersion":"2026.0.4","formRows":[${rows.joinToString(",")}],
-               "appendices":["1","3"],"partI":{"selfInsured":$selfInsured},"attachments":${extra["attachments"] ?: "[]"},"reliefs":${extra["reliefs"] ?: "[]"},
+               "appendices":${extra["appendices"] ?: """["1","3"]"""},"partI":{"selfInsured":$selfInsured},"attachments":${extra["attachments"] ?: "[]"},"reliefs":${extra["reliefs"] ?: "[]"},
                "issues":$issues,"verify":$verify}""",
         )
     }
@@ -119,6 +123,44 @@ object SampleData {
                         shown(masked, otherParent),
                     ),
                 ),
+        )
+
+    /** A synthetic ЕГН with a valid check digit (born 15.01.1990); it is made up, not a person's number. */
+    const val SPOUSE_EGN = "9001150001"
+    val spouse = DeclaredSpouse("Мария", "Тестова", "Примерова", SPOUSE_EGN, "both")
+    val home = DeclaredHome("Тестова област", "Тестова община", "Тестоград", "9999", "ул. Пробна 7")
+
+    /** Appendix 10 with the young-family and the home repair relief claimed: what makes the parties blocks print. */
+    fun appendix10(attachments: String = "[]"): JsonNode =
+        computation(
+            extra =
+                mapOf(
+                    "appendices" to """["1","3","10"]""",
+                    "attachments" to attachments,
+                    "rows" to
+                        listOf(
+                            row(
+                                "app10.mortgage_interest.allowed",
+                                "Част V, т. 8: облекчение за млади семейства",
+                                "Part V item 8",
+                                "1500.00",
+                            ),
+                            row("app10.home_repair.allowed", "Част VIII, т. 9: облекчение за ремонт", "Part VIII item 9", "3000.00"),
+                        ).joinToString(","),
+                    "reliefs" to
+                        """[{"key":"mortgage_interest","claimed":"1500.00","allowed":"1500.00"},""" +
+                        """{"key":"home_repair","claimed":"3000.00","allowed":"3000.00"}]""",
+                ),
+        )
+
+    fun parties(
+        caseVersion: Int = 3,
+        masked: Boolean = false,
+    ): ReliefParties =
+        ReliefParties(
+            caseVersion = caseVersion,
+            spouse = if (masked) spouse.copy(personalId = "******" + SPOUSE_EGN.takeLast(4)) else spouse,
+            home = home,
         )
 
     fun attachment(
@@ -164,12 +206,16 @@ class FakeFilingClient : FilingClient {
         var computation: JsonNode = SampleData.computation(),
         /** What `GET /cases/{id}/details/children` answers; null: no children data (an empty declaration). */
         var declaration: ChildrenDeclaration? = null,
-    )
+    ) {
+        /** What the details answer for Appendix 10 (the spouse and the repaired home); null: nothing stored. */
+        var parties: ReliefParties? = null
+    }
 
     private val json = ObjectMapper()
     val cases = ConcurrentHashMap<UUID, CaseState>()
     val tokensSeen = CopyOnWriteArrayList<String>()
     val declarationCalls = CopyOnWriteArrayList<UUID>()
+    val partiesCalls = CopyOnWriteArrayList<UUID>()
 
     @Volatile var down = false
 
@@ -186,6 +232,7 @@ class FakeFilingClient : FilingClient {
         cases.clear()
         tokensSeen.clear()
         declarationCalls.clear()
+        partiesCalls.clear()
         down = false
     }
 
@@ -217,6 +264,15 @@ class FakeFilingClient : FilingClient {
         declarationCalls += caseId
         val state = visible(caseId, bearerToken)
         return state.declaration ?: ChildrenDeclaration(state.version, true, SampleData.declarant, "BG", emptyList())
+    }
+
+    override fun reliefParties(
+        caseId: UUID,
+        bearerToken: String,
+    ): ReliefParties {
+        partiesCalls += caseId
+        val state = visible(caseId, bearerToken)
+        return state.parties ?: ReliefParties(state.version, null, null)
     }
 
     private fun visible(

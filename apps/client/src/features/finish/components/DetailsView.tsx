@@ -7,7 +7,9 @@ import { radius, space } from '../../../theme/tokens';
 import type { ChildFormsState } from '../hooks/useChildForms';
 import { RESIDENCES } from '../model/children';
 import type { FieldErrors, FieldName, Form } from '../model/details';
+import type { ReliefFormsState } from '../hooks/useReliefForms';
 import { ChildrenSection } from './ChildrenSection';
+import { ReliefPartiesSection } from './ReliefPartiesSection';
 
 export interface DetailsViewProps {
   form: Form;
@@ -30,6 +32,8 @@ export interface DetailsViewProps {
   onResidence: (value: string) => void;
   /** The children being edited; null hides the section (no children expected and none stored). */
   kids: ChildFormsState | null;
+  /** The spouse and the repaired home's address; null hides both (neither relief applies and none is stored). */
+  relief: ReliefFormsState | null;
 }
 
 /** One field of the details form with its label, error and the focus rule. */
@@ -177,6 +181,7 @@ export function DetailsView(props: DetailsViewProps) {
         />
         <ResidenceChoice props={props} />
         {props.kids ? <ChildrenSection state={props.kids} /> : null}
+        {props.relief ? <ReliefPartiesSection state={props.relief} /> : null}
       </ScrollView>
     </Screen>
   );

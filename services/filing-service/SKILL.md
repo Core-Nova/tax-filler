@@ -218,7 +218,8 @@ idempotency store (the erasure itself is idempotent).
   (`invalid_postcode`); an empty object is "not given". The spouse's number is masked like the person's own (a delegate
   always sees it masked; echoing the mask keeps the stored one). Whole-set rule: a PUT without them clears them, so the
   client echoes them. Never sent to tax-engine (it reads the answer L7B for whether the spouse claims), never logged; the
-  export carries both in clear for the owner. submission-service does not print them yet.
+  export carries both in clear for the owner. submission-service prints them in Appendix 10 (DX20): it reads `GET /cases/{id}/details?reveal=egn`
+  with the caller's token at download time (a 403 for a delegate falls back to the masked read), see its SKILL.
 
 ## Computation and missing (I11, I13)
 

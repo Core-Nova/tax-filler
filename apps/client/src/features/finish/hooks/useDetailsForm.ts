@@ -21,7 +21,9 @@ import {
   validateForm,
 } from '../model/details';
 import type { ChildFields, DetailsResponse } from '../model/types';
+import { serverReliefErrors } from '../model/reliefParties';
 import { useChildForms } from './useChildForms';
+import { useReliefForms } from './useReliefForms';
 import { codeOf } from './useCaseData';
 
 /** The "eye" for the personal number: hidden, ready to show, or showing (hide again). */
@@ -93,6 +95,7 @@ export function useDetailsForm(
   const [residenceError, setResidenceError] = useState<string | undefined>(undefined);
   const kids = useChildForms(loaded.children, loaded.childrenContext);
   const kidsShown = showChildren(loaded.childrenContext, loaded.children);
+  const relief = useReliefForms(loaded.spouse, loaded.repairedHome, loaded.reliefContext);
 
   const setEgn = useCallback((egn: string) => setForm((f) => ({ ...f, egn })), []);
   const fail = useCallback((code: string) => setBanner(errorText(code)), [errorText]);
@@ -114,13 +117,16 @@ export function useDetailsForm(
     setResidenceError(undefined);
     setBanner(undefined);
     const kidsOk = kidsShown ? kids.validate() : true;
-    if (Object.keys(found).length > 0 || !kidsOk) return setBanner(t('details.checkFields'));
+    const reliefOk = relief.validate();
+    if (Object.keys(found).length > 0 || !kidsOk || !reliefOk) {
+      return setBanner(t('details.checkFields'));
+    }
     setSaving(true);
     try {
       const children = await childBodies(api, caseId, kidsShown ? kids.forms : []);
       if (children === null) return setBanner(t('children.revealFailed'));
       const details = withCounts(loaded.extra, kidsShown ? kids.forms : []);
-      const edited = { taxResidence: residence, children, details };
+      const edited = { taxResidence: residence, children, details, ...relief.bodies() };
       await api.putDetails(caseId, toPutBody(form, loaded, edited), loaded.version);
       onSaved();
     } catch (e) {
@@ -128,6 +134,7 @@ export function useDetailsForm(
       const list = e instanceof ApiError ? e.errors : undefined;
       setErrors(serverErrors(list));
       kids.showServerErrors(serverChildErrors(list));
+      relief.showServerErrors(serverReliefErrors(list));
       setResidenceError(list?.find((x) => x.field === 'taxResidence')?.code);
       setBanner(
         e instanceof ApiError && e.code === 'validation_failed'
@@ -137,7 +144,20 @@ export function useDetailsForm(
     } finally {
       setSaving(false);
     }
-  }, [api, caseId, errorText, form, kids, kidsShown, loaded, onConflict, onSaved, residence, t]);
+  }, [
+    api,
+    caseId,
+    errorText,
+    form,
+    kids,
+    kidsShown,
+    loaded,
+    onConflict,
+    onSaved,
+    relief,
+    residence,
+    t,
+  ]);
 
   return {
     form,
@@ -152,5 +172,6 @@ export function useDetailsForm(
     residenceError,
     onResidence,
     kids: kidsShown ? kids : null,
+    relief: relief.spouseShown || relief.homeShown ? relief : null,
   };
 }

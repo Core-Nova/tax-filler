@@ -8,6 +8,7 @@ import type {
   SpouseFields,
 } from './types';
 import { type ChildrenContext, childrenContext } from './children';
+import { type ReliefContext, reliefContext } from './reliefParties';
 import { isBulgarianIban, isValidEgn, isValidIban } from './validators';
 
 export const FIELDS = [
@@ -38,10 +39,9 @@ export interface Loaded {
   children: ChildFields[];
   /** What the questionnaire says about children (S3, L2). */
   childrenContext: ChildrenContext;
-  /**
-   * The spouse (Appendix 10 Part V) and the repaired home (Part VIII) as stored: no screen edits them yet, so a save echoes
-   * them (masked number included) and does not clear them.
-   */
+  /** What the questionnaire says about the young-family relief (L7, L7A) and the home repair (L9). */
+  reliefContext: ReliefContext;
+  /** The spouse (Appendix 10 Part V) and the repaired home (Part VIII) as stored (masked number); the screen edits them. */
   spouse: SpouseFields | null;
   repairedHome: HomeAddressFields | null;
   version: number;
@@ -72,6 +72,7 @@ export function loadForm(resp: DetailsResponse): Loaded {
     taxResidence: resp.stored.taxResidence ?? null,
     children: resp.stored.children ?? [],
     childrenContext: childrenContext(resp.answers),
+    reliefContext: reliefContext(resp.answers),
     spouse: resp.stored.spouse ?? null,
     repairedHome: resp.stored.repairedHome ?? null,
     version: resp.case.version,
@@ -85,14 +86,15 @@ function valueOf(form: Form, name: FieldName): string | null {
 
 /**
  * The save body: blank becomes null (clears), the details are echoed, the masked number is kept.
- * Tax residence and children are echoed as stored unless the screen passes its own (`edited`); the spouse and the
- * repaired home are always echoed as stored.
+ * Tax residence, children, spouse and repaired home are echoed as stored unless the screen passes its own (`edited`).
  */
 export function toPutBody(
   form: Form,
   loaded: Pick<Loaded, 'extra'> &
     Partial<Pick<Loaded, 'taxResidence' | 'children' | 'spouse' | 'repairedHome'>>,
-  edited: Partial<Pick<PutDetailsBody, 'taxResidence' | 'children' | 'details'>> = {},
+  edited: Partial<
+    Pick<PutDetailsBody, 'taxResidence' | 'children' | 'details' | 'spouse' | 'repairedHome'>
+  > = {},
 ): PutDetailsBody {
   return {
     firstName: valueOf(form, 'firstName'),
@@ -107,8 +109,9 @@ export function toPutBody(
     taxResidence:
       edited.taxResidence === undefined ? (loaded.taxResidence ?? null) : edited.taxResidence,
     children: edited.children ?? loaded.children ?? [],
-    spouse: loaded.spouse ?? null,
-    repairedHome: loaded.repairedHome ?? null,
+    spouse: edited.spouse === undefined ? (loaded.spouse ?? null) : edited.spouse,
+    repairedHome:
+      edited.repairedHome === undefined ? (loaded.repairedHome ?? null) : edited.repairedHome,
   };
 }
 

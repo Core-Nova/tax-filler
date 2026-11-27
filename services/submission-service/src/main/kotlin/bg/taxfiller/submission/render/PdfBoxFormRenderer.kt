@@ -3,6 +3,7 @@ package bg.taxfiller.submission.render
 import bg.taxfiller.submission.model.ChildrenDeclaration
 import bg.taxfiller.submission.model.FilingChannelRules
 import bg.taxfiller.submission.model.Preparation
+import bg.taxfiller.submission.model.ReliefParties
 import org.apache.pdfbox.cos.COSArray
 import org.apache.pdfbox.cos.COSName
 import org.apache.pdfbox.cos.COSString
@@ -27,11 +28,12 @@ class PdfBoxFormRenderer(
     override fun render(
         preparation: Preparation,
         declarations: ChildrenDeclaration?,
+        parties: ReliefParties?,
     ): ByteArray =
         try {
             PDDocument().use { document ->
                 val fonts = PdfFonts.load(document, regularFont, boldFont)
-                writeContent(document, fonts, preparation, declarations)
+                writeContent(document, fonts, preparation, declarations, parties)
                 writeFooters(document, fonts)
                 setMetadata(document, preparation)
                 setDocumentId(document, preparation)
@@ -48,6 +50,7 @@ class PdfBoxFormRenderer(
         fonts: PdfFonts,
         preparation: Preparation,
         declarations: ChildrenDeclaration?,
+        parties: ReliefParties?,
     ) {
         val writer = PdfPageWriter(document, fonts)
         writeHeader(writer, preparation)
@@ -57,6 +60,7 @@ class PdfBoxFormRenderer(
             writer.gap()
             writer.section(section.titleBg, section.titleEn)
             for (row in section.rows) writer.row(row.labelBg, row.labelEn, row.value)
+            if (section.key == APPENDIX_10) Appendix10Parties.write(writer, preparation, parties)
         }
         AttachmentPages.write(writer, preparation, declarations)
         writer.close()
@@ -161,6 +165,7 @@ class PdfBoxFormRenderer(
     }
 
     private companion object {
+        const val APPENDIX_10 = "app.10"
         val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         const val UNITS = 1000f
         const val FOOTER_SIZE = 7.5f

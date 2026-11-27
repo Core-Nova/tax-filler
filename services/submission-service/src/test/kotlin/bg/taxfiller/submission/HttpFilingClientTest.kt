@@ -19,11 +19,15 @@ import java.util.concurrent.CopyOnWriteArrayList
 class HttpFilingClientTest {
     private lateinit var server: HttpServer
     private val authSeen = CopyOnWriteArrayList<String?>()
+    private val requestsSeen = CopyOnWriteArrayList<String>()
     private val caseId = UUID.randomUUID()
 
     @Volatile private var status = 200
 
     @Volatile private var body = "{}"
+
+    /** When set, a read with `reveal=egn` answers this status (a delegate is refused with 403). */
+    @Volatile private var revealStatus: Int? = null
 
     private fun client(port: Int = server.address.port) = HttpFilingClient(RestClient.builder().baseUrl("http://localhost:$port").build())
 
@@ -32,9 +36,11 @@ class HttpFilingClientTest {
         server = HttpServer.create(InetSocketAddress("localhost", 0), 0)
         server.createContext("/") { exchange ->
             authSeen += exchange.requestHeaders.getFirst("Authorization")
-            val bytes = body.toByteArray()
+            requestsSeen += exchange.requestURI.toString()
+            val refused = revealStatus.takeIf { exchange.requestURI.query?.contains("reveal=egn") == true }
+            val bytes = (if (refused != null) """{"code":"reveal_owner_only"}""" else body).toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
-            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.sendResponseHeaders(refused ?: status, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
         }
         server.start()
@@ -77,6 +83,53 @@ class HttpFilingClientTest {
         status = 200
         body = """{"unexpected":true}"""
         shouldThrow<FilingUnavailableException> { client().case(caseId, "t") }
+    }
+
+    private fun details(masked: Boolean) =
+        """{"case":{"version":7},"stored":{"details":{},"spouse":{"firstName":"Мария","lastName":"Тестова",
+            "personalId":"${if (masked) "******0001" else SampleData.SPOUSE_EGN}","loanSignedBy":"self"},
+            "repairedHome":{"settlement":"Тестоград","postcode":"9999","street":"ул. Пробна 7"}}}"""
+
+    @Test
+    fun `reads the spouse and the repaired home with the whole number first, and the caller's token`() {
+        body = details(masked = false)
+        val parties = client().reliefParties(caseId, "tok")
+        parties.caseVersion shouldBe 7
+        parties.spouse?.firstName shouldBe "Мария"
+        parties.spouse?.personalId shouldBe SampleData.SPOUSE_EGN
+        parties.spouse?.loanSignedBy shouldBe "self"
+        parties.home?.settlement shouldBe "Тестоград"
+        parties.home?.region shouldBe null
+        requestsSeen.toList() shouldBe listOf("/cases/$caseId/details?reveal=egn")
+        authSeen.toSet() shouldBe setOf("Bearer tok")
+    }
+
+    @Test
+    fun `a refused whole number falls back to the masked read, nothing stored is no data`() {
+        revealStatus = 403
+        body = details(masked = true)
+        val parties = client().reliefParties(caseId, "tok")
+        parties.spouse?.personalId shouldBe "******0001"
+        requestsSeen.toList() shouldBe listOf("/cases/$caseId/details?reveal=egn", "/cases/$caseId/details")
+
+        revealStatus = null
+        body = """{"case":{"version":2},"stored":{"details":{},"spouse":null}}"""
+        val none = client().reliefParties(caseId, "tok")
+        none.spouse shouldBe null
+        none.home shouldBe null
+    }
+
+    @Test
+    fun `a refusal of the plain read, 404 and a body without the case are the usual failures`() {
+        revealStatus = 403
+        status = 403
+        shouldThrow<FilingUnavailableException> { client().reliefParties(caseId, "t") }
+        revealStatus = null
+        status = 404
+        shouldThrow<FilingCaseNotFoundException> { client().reliefParties(caseId, "t") }
+        status = 200
+        body = """{"stored":{}}"""
+        shouldThrow<FilingUnavailableException> { client().reliefParties(caseId, "t") }
     }
 
     @Test

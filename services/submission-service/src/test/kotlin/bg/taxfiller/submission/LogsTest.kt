@@ -69,8 +69,9 @@ class LogsTest {
         val token = tokens.user(owner)
         val caseId =
             filing.add(owner) {
-                computation = SampleData.computation(extra = mapOf("attachments" to "[${SampleData.attachment("2005", "15")}]"))
+                computation = SampleData.appendix10("[${SampleData.attachment("2005", "15")}]")
                 declaration = SampleData.declaration()
+                parties = SampleData.parties()
             }
         val other = filing.add(owner) { missing = 1 }
 
@@ -99,7 +100,18 @@ class LogsTest {
         appender.list.map { it.formattedMessage }.shouldNotBeEmpty()
         text.contains(id) shouldBe true
         filing.declarationCalls.isNotEmpty() shouldBe true
-        val children = listOf(SampleData.firstChild.personalId!!, SampleData.otherParent.personalId!!, "Детенце", "Образцово")
+        filing.partiesCalls.isNotEmpty() shouldBe true
+        val children =
+            listOf(
+                SampleData.firstChild.personalId!!,
+                SampleData.otherParent.personalId!!,
+                "Детенце",
+                "Образцово",
+                SampleData.SPOUSE_EGN,
+                "Примерова",
+                "Тестоград",
+                "ул. Пробна 7",
+            )
         children.filter { text.contains(it) } shouldBe emptyList()
         val forbidden = listOf(SampleData.SECRET_VALUE, SampleData.SECRET_LABEL, "12345.50", "12 345,50", "Дължим данък", "%PDF", token)
         forbidden.filter { text.contains(it) } shouldBe emptyList()

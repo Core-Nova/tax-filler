@@ -74,7 +74,8 @@ class PreparationService(
     /**
      * The PDF of a preparation, laid out from the stored snapshot after checking the snapshot is intact. When the return
      * attaches forms 2005 or 2006, their sheets are pre-filled from filing-service's children, read with the caller's
-     * own token on each download ([DeclarationSource]); nothing of them is stored or logged here.
+     * own token on each download ([DeclarationSource]); so is the spouse and the repaired home's address of Appendix 10
+     * when the return claims those reliefs. Nothing of them is stored or logged here.
      */
     fun form(
         principal: Principal,
@@ -88,7 +89,8 @@ class PreparationService(
         }
         try {
             val declarations = declarationSource.forPreparation(preparation, bearerToken)
-            return RenderedForm(renderer.render(preparation, declarations), "form-2001-${preparation.taxYear}.pdf")
+            val parties = declarationSource.reliefParties(preparation, bearerToken)
+            return RenderedForm(renderer.render(preparation, declarations, parties), "form-2001-${preparation.taxYear}.pdf")
         } catch (e: RenderFailedException) {
             log.error("preparation {} could not be rendered: {}", preparation.id, e.cause?.javaClass?.simpleName)
             throw renderFailed()

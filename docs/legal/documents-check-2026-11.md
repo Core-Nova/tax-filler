@@ -11,6 +11,8 @@ labels and `formRow` of Appendices 1, 3 and 10 from their 2025 editions; the for
 DX12b (spouse data for Part V and the repaired home's address for Part VIII in filing-service, sealed; question L7B and
 the чл. 22а, ал. 3 rule in the engine; the L9G help on related persons per § 1, т. 3 ДР ДОПК) and DX18 (tax-law skills
 aligned with the rule pack and the official texts; the donation classes relabelled with the official codes 01, 02, 03).
+DX21 (pack 2026.0.12, form 2026.9.0): the children reliefs shared with the other parent (the first parent's remainder, the
+other parent's L1 "partly" with L1A / L1B) and the young-family "only home" condition for the whole family (L7C).
 
 **Still `[verify]`:**
 
@@ -489,7 +491,47 @@ Part VIII т. 1 to 9 with the instructions; the NRA handbook on ЗДДФЛ 2026,
   collateral relatives **up to the third degree** (the old text named only siblings); in-laws up to the second degree;
   employer and employee; partners; a person and a firm they manage or control or hold more than 5% of the votes of;
   persons one of whom made a **gift** to the other.
-- **Open:** submission-service does not print Part V т. 6 or Part VIII т. 3 yet; no client screen edits them.
+- **Done (DX20):** the spouse and the address are entered on "Your details" and printed in Appendix 10.
+
+**Done (DX21, November 2026).** Sources: Appendix 10 (образец 2010, 2025 edition) Parts VI, VII and IX and the instructions
+on чл. 22в and 22г ("ВАЖНО": when the relief is higher than the sum of the declarant's annual bases, the difference may be
+used by the other parent in their own return under чл. 50; together never above the allowed amount); forms 2005 and 2006
+(2025; 2005 also says that when the other parent did not use the relief in full, the difference may be used by a return);
+the NRA handbook on ЗДДФЛ 2026, fiches II.II.7 (чл. 22в, ал. 4 and ал. 6, т. 1; example: base 5000 EUR, relief 6135.50
+EUR, the other parent may use 1135.50 EUR), II.II.8 (чл. 22г, ал. 4) and II.II.6 (only home: ownership counts, not use;
+neither spouse nor a minor child may own another home or a share, nor jointly; ВАС 8612/2011, 1765/2012).
+
+- **How the remainder is declared.** The parent who uses it files their own return with Appendix 10 Part VI: rows 1 to 3
+  the full amount for the number of children, **row 4 the amount the other parent used**, row 5 = the amount − row 4 (Part
+  VII: row 2 = count × amount, row 3 used by the other parent, row 4 = row 2 − row 3), and attaches form 2005 (2006); the
+  other parent's identity is on form 2005, not on Part VI. So the engine gets one amount per relief. Questions (pack
+  2026.0.12): L1 gains `partly` ("only part: their income was not enough and I use the rest"; "yes" relabelled "yes, in
+  full"); new L1A (MONEY, children) and L1B (MONEY, asked when L2 is yes) = what the first parent used (their Part IX rows
+  7 / 8, column 4, employer part included). `claimed` = full − used (never below 0; above the full amount WARNING
+  `relief_used_by_other_above_full`), `usedByOther` the used amount; a missing L1A / L1B is ERROR `answer_missing`.
+- **The first parent.** `claimed` is the full amount (Part VI row 5, Part VII row 4), `allowed` what the base took (Part IX
+  rows 7 / 8, column 4); when the base runs out the difference is the relief's `remainder`, and WARNING
+  `relief_remainder_children` / `relief_remainder_children_disabled` names the remainder and the amount used (what the
+  other parent enters on row 4). A parent who already uses a remainder passes nothing back. Form 2026.9.0:
+  `app10.children.used_by_other` VI.4, `.claimed` VI.5, `.allowed` moved from VI.5 to IX.7, `.remainder` (no form row); the
+  same for `children_disabled` (VII.3, VII.4, IX.8). Before, VI.5 / VII.4 held the allowed amount, which differs from the
+  form when the base runs out.
+- **Only home (чл. 22а, ал. 1, т. 3; Part V т. 5).** New L7C (asked when L7 and L7A are yes, after L7B so the client's
+  L7A → L7B order holds): did you, your spouse or a child under 18 own another home or a share of one in 2026 (alone,
+  jointly, marital property, inherited share, rented out). "no" lets the relief through; "yes" is WARNING
+  `relief_other_home`, "not sure" `relief_answer_unsure`, no answer ERROR `answer_missing`; L7B is unchanged and both are
+  reported at once. `mortgage_bank_certificate` is required only with L7C "no" and L7B "no". L7 keeps its key and meaning.
+- **Golden cases:** 69 (two children, base 5000.00: allowed 5000.00, remainder 6135.50 − 5000.00 = 1135.50, result
+  −500.00), 70 (the other parent: L1A 5000.00, claimed 6135.50 − 5000.00 = 1135.50, base 20000.00 − 1135.50 = 18864.50, tax
+  1886.45, result −113.55), 71 (case 33 with L7C "yes": no relief, base 36000.00, tax 3600.00, result 0.00); 50 now shows
+  its remainder 6135.50 − 6000.00 = 135.50; 33, 34, 59 gained L7C "no" (numbers unchanged). Unit tests:
+  `ChildrenRemainderTest`, `ReliefStepsTest` (only home), `FormModelTest` (rows), `InterviewTest`, `DocumentsTest`.
+- **`[verify]`:** the instructions compare the relief with the **sum of the bases**; the engine passes on the part the base
+  could not take after the earlier reliefs of чл. 21 (чл. 18 to 20, and чл. 22в before 22г), i.e. Part IX column 3 − column
+  4, which is larger when an earlier relief used part of the base. "Only home during the tax year" for a home sold or bought
+  during the year is not settled by the sources read; L7C asks about any time in 2026 (the stricter reading).
+- **Open:** submission-service and the client show the new rows and warnings generically; no client screen explains L1A
+  / L1B beyond the question help. A parent using a remainder relies on the amount the first parent tells them.
 
 ### 8. Payslips — finding 17
 
@@ -614,6 +656,7 @@ DX16. **Done (November 2026, see Details 9).** Questionnaire: employment questio
 DX17. **Done (November 2026, see Details 10).** Row labels from the 2025 editions: Appendix 3 rows 6–10 and Part I payers; Appendix 10 Parts VIII–XI; correct the form check's App. 1 row reference; re-check on the 2026 forms (files: `form.yaml`, `docs/legal/form-2001-check-2026-11.md`, `skills/tax-law/bg-form-2001-and-appendices`).
 DX18. **Done (November 2026, see Details 11).** Skills: fix `bg-source-documents` (sb_45_5, СИС fields, NRA statement fields, 2005/2006 signed by the claimant, payslips not accepted) and `bg-reliefs-and-deductions` (proof column) (files: the two SKILL.md files).
 DX19. **Done (November 2026, see Details 8).** Payslips: do not add a payslip document type; point users without a certificate to the NRA statement (files: `documents.yaml` help of `sb_45_1`, client copy).
+DX21. **Done (November 2026, see Details 7).** Children reliefs split with the other parent (чл. 22в, ал. 4; чл. 22г, ал. 4): the first parent's remainder with a warning naming it, the other parent's L1 "partly" with L1A / L1B (Part VI row 4, Part VII row 3), Part VI / VII / IX rows; young-family "only home" for the spouse and minor children (L7C, `relief_other_home`); goldens 69 to 71 (files: `questions.yaml` 2026.0.12, `form.yaml` 2026.9.0, `messages.yaml`, `documents.yaml`, `ReliefRules2026.kt`, `ReliefApplier2026.kt`, contracts, skills).
 
 ## Confirmed as correct
 
