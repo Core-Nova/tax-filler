@@ -28,3 +28,6 @@ export function conditionOf(bundle: Bundle, permission: Permission): Condition |
 export function permissionForScope(scope: string): Permission | undefined {
   return Object.hasOwn(DELEGATE_SCOPES, scope) ? DELEGATE_SCOPES[scope] : undefined;
 }
+
+export * from './model.js';
+export { decide, WRITE_PERMISSIONS } from './decide.js';

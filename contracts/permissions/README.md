@@ -34,8 +34,8 @@ differs; it runs in `pnpm lint`. Never edit a generated file: change `catalogue.
 ## Decision function
 
 `decide(subject, permission, resource, context) → Allow(relationship, bundle, needsSecondApprover) | Deny(reason)`.
-Kotlin: `CataloguePolicyDecider` in [libs/security](../../libs/security/README.md) (PV04); TypeScript and Python follow in
-PV05 and must pass the same [vectors](#decision-test-vectors). Not used by services yet.
+Kotlin: `CataloguePolicyDecider` in [libs/security](../../libs/security/README.md) (PV04); TypeScript (`packages/authz`, `decide.ts`) and Python (`docscan.authz.decide`) follow (PV05) and
+must pass the same [vectors](#decision-test-vectors). Not used by services yet.
 
 1. **Relationships** the subject has to the resource, in this order: `service` (a service token whose name is a
    `serviceSets` key; nothing else counts for it), `owner` (person, no actor, `sub` = resource owner), `delegate` (actor

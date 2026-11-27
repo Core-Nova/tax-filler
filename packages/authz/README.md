@@ -9,6 +9,10 @@ catalogue and run `pnpm authz:gen` from the repository root. `pnpm authz:check` 
 when the file is stale. `src/index.ts` re-exports it with a few helpers (`isPermission`,
 `bundlePermissions`, `conditionOf`, `permissionForScope`).
 
+`decide(subject, permission, resource, context)` (`src/decide.ts`, types in `src/model.ts`) is the TypeScript twin of the Kotlin
+`CataloguePolicyDecider` and runs every case of `contracts/permissions/vectors.yaml` (`test/vectors.test.ts`, plus seeded
+property tests). Pure: no I/O; time comes from `context.now()`.
+
 Nothing uses the package yet; the BFF switches to it in PV03.
 
 ## Test
