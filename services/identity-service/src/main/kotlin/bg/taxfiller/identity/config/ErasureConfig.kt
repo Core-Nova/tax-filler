@@ -13,10 +13,12 @@ import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.ErasureEvents
 import bg.taxfiller.messaging.IdentityEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
+import bg.taxfiller.messaging.OutboxDecisionRecorder
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxSettings
 import bg.taxfiller.messaging.OutboxStore
 import bg.taxfiller.messaging.TransactionRunner
+import bg.taxfiller.security.authz.DecisionRecorder
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -28,6 +30,7 @@ import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy
 import org.springframework.scheduling.annotation.EnableScheduling
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import java.time.Duration
@@ -73,6 +76,19 @@ class ErasureConfig {
         json: ObjectMapper,
         clock: Clock,
     ): UserEventRecorder = OutboxUserEventRecorder(outbox, json, clock)
+
+    /** Every access decision as `audit.decision.v1` through the outbox (PV08); refusals in a transaction of their own. */
+    @Bean
+    fun decisionRecorder(
+        @Qualifier("identityOutboxStore") outbox: OutboxStore,
+        transactions: PlatformTransactionManager,
+    ): DecisionRecorder =
+        OutboxDecisionRecorder(
+            outbox,
+            SpringTransactionRunner(
+                TransactionTemplate(transactions).apply { propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW },
+            ),
+        )
 
     @Bean
     fun expectedErasureServices(props: ErasureProperties): ExpectedErasureServices = ExpectedErasureServices(props.expectedServices)

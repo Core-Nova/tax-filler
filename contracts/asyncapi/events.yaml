@@ -23,6 +23,7 @@ info:
     | `FILING` | `case.>` | 7 days | filing-service |
     | `NOTIFY` | `notify.>` | 24 hours | notification-service |
     | `FLAGS` | `flags.>` | 24 hours | admin-service |
+    | `AUDIT` | `audit.>` | 30 days | every service that decides access (no consumer until audit-service is built) |
 
     **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
     stream de-duplicates within its window (120 s). Consumers are durable pull consumers with explicit
@@ -112,7 +113,13 @@ channels:
       changed: { $ref: '#/components/messages/CaseStatusChanged' }
   caseDataAccessed:
     address: case.data_accessed
-    description: Outbox event of filing-service (stream FILING), for audit. Written when a delegate (token with `act`) reads details, computation, documents or answers; one event per request, never a value.
+    description: |
+      **Deprecated since PV08**: `audit.decision.v1` records every access decision, delegates' reads included, so new
+      consumers read that instead. Still published (nothing removed in PV08): outbox event of filing-service (stream
+      FILING), written when a delegate (token with `act`) reads details, computation, documents or answers; one event per
+      request, never a value. Its only extra is `category`; the decision record has the permission and resource instead.
+      Producer: filing-service `OutboxCaseEventRecorder.delegateRead`. Consumers: none act on it (admin-service's durable
+      on `case.>` receives and ignores it).
     messages:
       accessed: { $ref: '#/components/messages/CaseDataAccessed' }
   caseAnswered:
@@ -150,6 +157,18 @@ channels:
     address: notify.email.failed
     messages:
       failed: { $ref: '#/components/messages/EmailDelivery' }
+  auditDecision:
+    address: audit.decision.v1
+    description: |
+      One record per access decision (PV08, details in `contracts/events/audit.md`): who (`sub`, `act.sub`), which
+      permission on which resource, allow or deny with the reason, the request id and the deciding service. Ids and codes
+      only. Kotlin services write it to their transactional outbox (a deny in a transaction of its own) and the relay
+      publishes it with the decision id as `Nats-Msg-Id`; document-service publishes it directly, same message id. Owners'
+      allows on their own data are sampled (reads 0.0, writes 1.0 by default); every other decision is recorded. When a
+      staff member's or a delegate's record cannot be written the request is refused with 503 `audit_unavailable`.
+      Consumer: none yet (audit-service).
+    messages:
+      decision: { $ref: '#/components/messages/DecisionRecord' }
   flagsChanged:
     address: flags.changed
     description: |
@@ -318,6 +337,30 @@ operations:
     action: receive
     channel: { $ref: '#/channels/notifyEmailFailed' }
     title: admin-service counts e-mails failed (durable `admin-service-usage-notify-failed`)
+  filingService_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: filing-service, every access decision (outbox; Nats-Msg-Id = decisionId)
+  identityService_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: identity-service, every access decision (outbox; Nats-Msg-Id = decisionId)
+  submissionService_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: submission-service, every access decision (outbox; Nats-Msg-Id = decisionId)
+  notificationService_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: notification-service, every access decision (outbox, relayed while erasure is enabled; Nats-Msg-Id = decisionId)
+  adminService_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: admin-service, every access decision (outbox since PV08, relayed while NATS is enabled; Nats-Msg-Id = decisionId)
+  documentService_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: document-service, every access decision (published directly, no outbox; Nats-Msg-Id = decisionId)
   adminService_publishFlagsChanged:
     action: send
     channel: { $ref: '#/channels/flagsChanged' }
@@ -378,6 +421,10 @@ components:
     FlagsChanged:
       name: flags.changed
       payload: { $ref: '#/components/schemas/FlagsChanged' }
+    DecisionRecord:
+      name: audit.decision.v1
+      title: Access decision record
+      payload: { $ref: '#/components/schemas/DecisionRecord' }
   schemas:
     DocumentScanJob:
       type: object
@@ -496,6 +543,7 @@ components:
             version: { type: integer, description: The case version at the change (a transition keeps it; an automatic drop carries the new one) }
             actorId: { type: string, format: uuid, description: 'Token `act.sub`, else `sub`' }
     CaseDataAccessed:
+      deprecated: true
       allOf:
         - $ref: '#/components/schemas/CaseEvent'
         - type: object
@@ -551,3 +599,72 @@ components:
         flagKey: { type: string }
         environment: { type: string }
         revision: { type: integer, format: int64 }
+    DecisionRecord:
+      type: object
+      description: |
+        Shared examples: `contracts/permissions/decision-records.yaml` (Kotlin, TypeScript and Python builders run them).
+        Every key is always present (null when it does not apply). No names, identifiers or amounts.
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - decisionId
+        - time
+        - service
+        - subject
+        - actor
+        - relationship
+        - bundle
+        - permission
+        - resourceType
+        - resourceId
+        - result
+        - reason
+        - needsSecondApprover
+        - requestId
+        - traceId
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+          description: Additive changes keep 1; a breaking change is a new subject (`audit.decision.v2`)
+        decisionId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header and the outbox row id }
+        time:
+          type: string
+          format: date-time
+          description: When it was decided, UTC with milliseconds (`2026-11-29T10:15:30.123Z`)
+        service: { type: string, description: 'The deciding service: filing-service, identity-service, ...' }
+        subject:
+          type: string
+          description: Token `sub` (whose data the token is for); a service token is named by its client id
+        actor: { type: [string, 'null'], description: 'Token `act.sub`: who acts for the subject; null without a delegate' }
+        relationship:
+          type: [string, 'null']
+          enum: [owner, delegate, staff, service, null]
+          description: Why the caller may touch the record; null on a deny
+        bundle:
+          type: [string, 'null']
+          description: 'The bundle that allowed it: owner, delegate, a staff role name or a service name; null on a deny'
+        permission: { type: string, description: A key of contracts/permissions/catalogue.yaml }
+        resourceType: { type: string, description: 'case, document, preparation, account, platform, ...' }
+        resourceId:
+          type: [string, 'null']
+          format: uuid
+          description: The record's id when it is a UUID, else null (a path value that is not one is never copied)
+        result: { type: string, enum: [allow, deny] }
+        reason:
+          type: [string, 'null']
+          enum:
+            - not_found
+            - permission_missing
+            - owner_in_person_required
+            - second_factor_required
+            - grant_expired
+            - grant_year_mismatch
+            - staff_role_required
+            - break_glass_required
+            - case_locked
+            - null
+          description: The deny reason (catalogue `denyReasons`); null on an allow
+        needsSecondApprover: { type: boolean, description: An allow that still needs the second-approver workflow }
+        requestId: { type: [string, 'null'], description: The request's `X-Request-Id` }
+        traceId: { type: [string, 'null'], description: The trace id when the service runs a tracer (none does yet) }

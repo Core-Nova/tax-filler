@@ -24,10 +24,17 @@ class PreparationAccess(
         preparation: Preparation,
         code: String,
     ): Preparation {
-        val resource = Resource("preparation", preparation.id.toString(), preparation.taxpayerSub.toString(), preparation.taxYear)
+        val resource = Resource(PREPARATION, preparation.id.toString(), preparation.taxpayerSub.toString(), preparation.taxYear)
         guard.require(principal, Permission.FILING_PREPARE, resource, code)
         return preparation
     }
+
+    /** A preparation that does not exist: the attempt is recorded as a refusal (PV08), then answered 404 [code]. */
+    fun missing(
+        principal: Principal,
+        id: UUID,
+        code: String,
+    ): Nothing = guard.requireFound(principal, listOf(Permission.FILING_PREPARE), PREPARATION, id.toString(), code)
 
     /** The token subject (the taxpayer) as an id; a subject that is not one is not a token of ours. */
     fun subject(principal: Principal): UUID = id(principal.subject)
@@ -36,4 +43,8 @@ class PreparationAccess(
     fun actor(principal: Principal): UUID = id(principal.auditActor)
 
     private fun id(value: String): UUID = runCatching { UUID.fromString(value) }.getOrElse { throw UnauthorizedException("invalid_token") }
+
+    private companion object {
+        const val PREPARATION = "preparation"
+    }
 }

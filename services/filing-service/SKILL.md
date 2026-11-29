@@ -135,8 +135,11 @@ the accountant may have the same case open.
 
 Consumes: `document.extracted`, `filing.recorded`, `delegation.revoked`,
 `user.deleted`.
-Publishes (outbox, I15): `case.created`, `case.status_changed`, `case.data_accessed` (for audit),
-`user.erasure_completed`; planned: `case.approved`.
+Publishes (outbox, I15): `case.created`, `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
+still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every access decision, written by libs/web's
+`PermissionGuard` through `OutboxDecisionRecorder` on this outbox; a missing case is recorded as `not_found` by
+`CaseAccessService`; the relay's publisher also makes sure of the `AUDIT` stream; see
+[contracts/events/audit.md](../../contracts/events/audit.md)); planned: `case.approved`.
 
 **Erasure (I16, M14).** `user.deleted {userId}` (durable `filing-user-deleted` on stream IDENTITY,
 `UserDeletedConsumer` → `UserErasureService`) deletes every case of that taxpayer in one transaction;

@@ -31,3 +31,13 @@ export function permissionForScope(scope: string): Permission | undefined {
 
 export * from './model.js';
 export { decide, WRITE_PERMISSIONS } from './decide.js';
+export {
+  DEFAULT_SAMPLING,
+  failsClosed,
+  isReadPermission,
+  keepsRecord,
+  toDecisionRecord,
+  type DecisionRecord,
+  type DecisionRecordInput,
+  type DecisionSampling,
+} from './record.js';

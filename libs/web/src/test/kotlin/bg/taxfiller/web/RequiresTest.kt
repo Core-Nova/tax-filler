@@ -5,6 +5,8 @@ import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
 import bg.taxfiller.security.authz.AuthorizedRecord
 import bg.taxfiller.security.authz.CataloguePolicyDecider
+import bg.taxfiller.security.authz.DecisionRecord
+import bg.taxfiller.security.authz.DecisionRecorder
 import bg.taxfiller.security.authz.DenyReason
 import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.security.authz.OwnedResource
@@ -16,6 +18,7 @@ import bg.taxfiller.security.authz.ResourceTypes
 import bg.taxfiller.web.authz.AccessDeniedListener
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -79,6 +82,16 @@ class BoxController {
 @TestConfiguration
 class AuthzTestConfig {
     val denials = CopyOnWriteArrayList<String>()
+    val records = CopyOnWriteArrayList<DecisionRecord>()
+
+    @Volatile var recorderDown = false
+
+    @Bean
+    fun decisionRecorder(): DecisionRecorder =
+        DecisionRecorder {
+            check(!recorderDown) { "outbox down" }
+            records.add(it)
+        }
 
     @Bean
     fun policyDecider(): PolicyDecider = CataloguePolicyDecider()
@@ -121,7 +134,11 @@ class RequiresTest {
     @Autowired lateinit var config: AuthzTestConfig
 
     @BeforeEach
-    fun clear() = config.denials.clear()
+    fun clear() {
+        config.denials.clear()
+        config.records.clear()
+        config.recorderDown = false
+    }
 
     private fun owner() = "Bearer ${tokens.user("owner-1")}"
 
@@ -216,5 +233,43 @@ class RequiresTest {
     fun `no token is a 401 and an endpoint without @Requires is left alone`() {
         mvc.get("/boxes/b-1").andExpect { status { isUnauthorized() } }
         mvc.get("/open/estimate").andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `every decision but an owner's own read leaves a decision record with the request id`() {
+        mvc.get("/boxes/b-1") { header("Authorization", owner()) }.andExpect { status { isOk() } }
+        config.records.shouldBeEmpty()
+        mvc
+            .get("/boxes/b-1") {
+                header("Authorization", delegate(setOf("case:read")))
+                header("X-Request-Id", "req-delegate-1")
+            }.andExpect { status { isOk() } }
+        mvc.post("/boxes/b-locked") { header("Authorization", owner()) }.andExpect { status { isForbidden() } }
+        mvc.get("/boxes/nope") { header("Authorization", owner()) }.andExpect { status { isNotFound() } }
+        config.records.map {
+            "${it.permission} ${it.result} ${it.relationship} ${it.reason} ${it.actor} ${it.requestId != null}"
+        } shouldContainExactly
+            listOf(
+                "case.read allow delegate null acc-1 true",
+                "document.upload deny null case_locked null true",
+                "case.write deny null case_locked null true",
+                "case.read deny null not_found null true",
+            )
+        config.records[0].requestId shouldBe "req-delegate-1"
+        config.records.map { it.service }.toSet() shouldBe setOf("unknown")
+    }
+
+    @Test
+    fun `a record that cannot be written refuses staff and delegates with 503 and lets the owner through`() {
+        config.recorderDown = true
+        mvc.get("/boxes/b-1") { header("Authorization", delegate(setOf("case:read"))) }.andExpect {
+            status { isServiceUnavailable() }
+            jsonPath("$.code") { value("audit_unavailable") }
+        }
+        mvc.get("/staff/users") { header("Authorization", "Bearer ${tokens.user("s-1", setOf(Role.SUPPORT))}") }.andExpect {
+            status { isServiceUnavailable() }
+        }
+        mvc.post("/boxes/b-1") { header("Authorization", owner()) }.andExpect { status { isOk() } }
+        config.records.shouldBeEmpty()
     }
 }

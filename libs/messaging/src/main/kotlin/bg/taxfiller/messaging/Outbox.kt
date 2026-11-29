@@ -18,12 +18,8 @@ data class OutboxMessage(
     val attempts: Int,
 )
 
-/**
- * Storage of a transactional outbox: a row is written in the transaction of the change it announces and
- * published by [OutboxRelay] afterwards, so a rolled-back change announces nothing and a committed one is
- * announced at least once.
- */
-interface OutboxStore {
+/** The write side of an outbox, for code that only adds rows (a service with its own outbox repository adapts it). */
+fun interface OutboxWriter {
     /** Joins the caller's transaction: the row exists only if that transaction commits. */
     fun add(
         id: UUID,
@@ -31,7 +27,14 @@ interface OutboxStore {
         payloadJson: String,
         createdAt: Instant,
     )
+}
 
+/**
+ * Storage of a transactional outbox: a row is written in the transaction of the change it announces and
+ * published by [OutboxRelay] afterwards, so a rolled-back change announces nothing and a committed one is
+ * announced at least once.
+ */
+interface OutboxStore : OutboxWriter {
     /** Due, unpublished rows in creation order, locked so two relays never take the same row. Call inside a transaction. */
     fun claimDue(
         now: Instant,

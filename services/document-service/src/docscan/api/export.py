@@ -10,6 +10,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
 
+from docscan.authz import Allow, Deny, Resource
+
+from .audit import DecisionAuditor
 from .auth import InvalidTokenError, Principal
 from .db import Database
 from .logs import actor_var, ctx
@@ -30,12 +33,25 @@ def _iso(value: Any) -> str:
 class ExportService:
     """Lists the documents of one owner with a pre-signed GET link to each stored original."""
 
-    def __init__(self, db: Database, storage: Storage, link_ttl_seconds: int):
-        self.db, self.storage, self.ttl = db, storage, link_ttl_seconds
+    def __init__(
+        self,
+        db: Database,
+        storage: Storage,
+        link_ttl_seconds: int,
+        audit: DecisionAuditor | None = None,
+    ):
+        self.db, self.storage, self.ttl, self.audit = db, storage, link_ttl_seconds, audit
 
     def export(self, principal: Principal) -> dict[str, Any]:
-        if principal.is_delegated:
-            raise ProblemError(403, "owner_in_person_required", "Not allowed")
+        # account.export is in person: a delegate is refused; either way a decision record (PV08)
+        decision = (
+            Deny("owner_in_person_required") if principal.is_delegated else Allow("owner", "owner")
+        )
+        if self.audit is not None:
+            account = Resource("account", principal.subject, principal.subject)
+            self.audit.record(principal, "account.export", account, decision)
+        if isinstance(decision, Deny):
+            raise ProblemError(403, decision.reason, "Not allowed")
         rows = sorted(
             self.db.documents_of_owner(principal.subject),
             key=lambda d: (d["created_at"], str(d["id"])),
@@ -91,4 +107,4 @@ def export_my_data(
 ) -> dict[str, Any]:
     c = request.app.state.c
     response.headers["Cache-Control"] = "no-store"
-    return ExportService(c.db, c.storage, c.settings.export_url_ttl).export(who)
+    return ExportService(c.db, c.storage, c.settings.export_url_ttl, c.audit).export(who)

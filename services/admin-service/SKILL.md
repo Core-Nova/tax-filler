@@ -54,6 +54,14 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
   `invalid_date`, `invalid_range`, `range_too_long`, `invalid_tax_year`).
 - Never log or store a payload, user id, case id, email or field value in the usage path.
 
+## Decision records (PV08)
+
+- Every access decision (`@Requires` on the flag and usage endpoints) is written by libs/web's `PermissionGuard` to the
+  service's outbox (`outbox_event`, migration `V3__outbox.sql`, libs/messaging `JdbcOutboxStore` and
+  `OutboxDecisionRecorder`; `config/AuditOutboxConfig.kt`) and published by the relay to `audit.decision.v1` on the
+  `AUDIT` stream while `taxfiller.admin.nats.enabled` is true. Every caller here is staff, so a record that cannot be
+  written refuses the request with 503 `audit_unavailable` ([contracts/events/audit.md](../../contracts/events/audit.md)).
+
 ## Tests
 
 `FlagApiTest` (MockMvc against the dev PostgreSQL, test tokens from `libs/security` testFixtures),

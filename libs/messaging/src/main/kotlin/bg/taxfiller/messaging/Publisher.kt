@@ -29,6 +29,8 @@ class JetStreamCommandPublisher(
     private val url: String,
     private val clientName: String,
     private val stream: StreamSpec,
+    /** More streams to make sure of, for a relay that publishes beyond its own stream (`audit.decision.v1` on AUDIT). */
+    private val alsoStreams: List<StreamSpec> = emptyList(),
 ) : CommandPublisher,
     AutoCloseable {
     private var connection: Connection? = null
@@ -37,7 +39,7 @@ class JetStreamCommandPublisher(
     private fun connected(): Connection {
         connection?.let { return it }
         val created = Bus.connect(url, clientName)
-        Bus.ensureStream(created, stream.name, stream.subjects, stream.maxAge)
+        (listOf(stream) + alsoStreams).forEach { Bus.ensureStream(created, it.name, it.subjects, it.maxAge) }
         connection = created
         return created
     }

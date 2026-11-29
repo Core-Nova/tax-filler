@@ -1,0 +1,352 @@
+# Shared examples for the decision record (event audit.decision.v1, PV08). Every implementation of the record builder
+# (Kotlin libs/security DecisionRecords, TypeScript packages/authz toDecisionRecord, Python docscan.authz
+# to_decision_record) builds `expect.record` from the inputs of each case, and its sampling and fail-closed rules give
+# `expect.recorded` and `expect.failsClosed`. Shape and meaning: README.md next to this file, section "Decision records".
+# Plain YAML (no anchors, no tags, times as quoted strings). Synthetic ids only, no personal data.
+version: 1
+
+# Defaults for every case; a case's own `service`, `time` or `sampling` replaces them.
+defaults:
+  service: filing-service
+  time: '2026-11-29T10:15:30.123Z'
+  sampling: { ownerReadRate: 0.0, ownerWriteRate: 1.0 }
+
+# Named subjects: `sub`, `actor` (optional), `roles`; or `service` (a service set key) for a service token.
+subjects:
+  owner: { sub: 00000000-0000-4000-8000-0000000000a1, roles: [TAX_USER] }
+  stranger: { sub: 00000000-0000-4000-8000-0000000000a2, roles: [TAX_USER] }
+  delegate: { sub: 00000000-0000-4000-8000-0000000000a1, actor: 00000000-0000-4000-8000-0000000000b1, roles: [TAX_USER] }
+  support: { sub: 00000000-0000-4000-8000-0000000000c1, roles: [SUPPORT] }
+  admin: { sub: 00000000-0000-4000-8000-0000000000c2, roles: [ADMIN] }
+  filing: { service: filing-service }
+
+# Named resources: `type`, `id`, `owner` (optional), `taxYear` (optional).
+resources:
+  case-2025: { type: case, id: 00000000-0000-4000-8000-0000000000d1, owner: 00000000-0000-4000-8000-0000000000a1, taxYear: 2025 }
+  typed-id: { type: case, id: '8001010000' }
+  platform: { type: platform, id: '-' }
+  rulepack: { type: rulepack, id: 00000000-0000-4000-8000-0000000000e1 }
+
+# Each case: `subject`, `permission`, `resource` (names above), `decision` (as `expect` in vectors.yaml), `decisionId`,
+# optional `requestId`, `traceId`, `service`, `time`, `sampling`; `draw` is the random number in [0, 1) the sampling
+# compares with the rate (kept when draw < rate). `expect.record` is the JSON payload, every key present.
+cases:
+  - name: an owner reading their own case is sampled out at the default read rate
+    subject: owner
+    permission: case.read
+    resource: case-2025
+    decision: { decision: allow, relationship: owner, bundle: owner }
+    decisionId: 10000000-0000-4000-8000-000000000001
+    requestId: req-00000001
+    draw: 0.0
+    expect:
+      recorded: false
+      failsClosed: false
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000001
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000a1
+        actor: null
+        relationship: owner
+        bundle: owner
+        permission: case.read
+        resourceType: case
+        resourceId: 00000000-0000-4000-8000-0000000000d1
+        result: allow
+        reason: null
+        needsSecondApprover: false
+        requestId: req-00000001
+        traceId: null
+
+  - name: an owner read is kept when the draw falls under a configured read rate
+    subject: owner
+    permission: document.read
+    resource: case-2025
+    decision: { decision: allow, relationship: owner, bundle: owner }
+    decisionId: 10000000-0000-4000-8000-000000000002
+    sampling: { ownerReadRate: 0.25, ownerWriteRate: 1.0 }
+    draw: 0.1
+    expect:
+      recorded: true
+      failsClosed: false
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000002
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000a1
+        actor: null
+        relationship: owner
+        bundle: owner
+        permission: document.read
+        resourceType: case
+        resourceId: 00000000-0000-4000-8000-0000000000d1
+        result: allow
+        reason: null
+        needsSecondApprover: false
+        requestId: null
+        traceId: null
+
+  - name: an owner write is always kept at the default write rate
+    subject: owner
+    permission: case.write
+    resource: case-2025
+    decision: { decision: allow, relationship: owner, bundle: owner }
+    decisionId: 10000000-0000-4000-8000-000000000003
+    requestId: req-00000003
+    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+    draw: 0.999
+    expect:
+      recorded: true
+      failsClosed: false
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000003
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000a1
+        actor: null
+        relationship: owner
+        bundle: owner
+        permission: case.write
+        resourceType: case
+        resourceId: 00000000-0000-4000-8000-0000000000d1
+        result: allow
+        reason: null
+        needsSecondApprover: false
+        requestId: req-00000003
+        traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+
+  - name: revealing personal identifiers counts as a write for sampling
+    subject: owner
+    permission: case.personal.reveal
+    resource: case-2025
+    decision: { decision: allow, relationship: owner, bundle: owner }
+    decisionId: 10000000-0000-4000-8000-000000000004
+    sampling: { ownerReadRate: 0.0, ownerWriteRate: 0.5 }
+    draw: 0.75
+    expect:
+      recorded: false
+      failsClosed: false
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000004
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000a1
+        actor: null
+        relationship: owner
+        bundle: owner
+        permission: case.personal.reveal
+        resourceType: case
+        resourceId: 00000000-0000-4000-8000-0000000000d1
+        result: allow
+        reason: null
+        needsSecondApprover: false
+        requestId: null
+        traceId: null
+
+  - name: a delegate's read is always kept and fails closed
+    subject: delegate
+    permission: case.read
+    resource: case-2025
+    decision: { decision: allow, relationship: delegate, bundle: delegate }
+    decisionId: 10000000-0000-4000-8000-000000000005
+    requestId: req-00000005
+    draw: 0.999
+    expect:
+      recorded: true
+      failsClosed: true
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000005
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000a1
+        actor: 00000000-0000-4000-8000-0000000000b1
+        relationship: delegate
+        bundle: delegate
+        permission: case.read
+        resourceType: case
+        resourceId: 00000000-0000-4000-8000-0000000000d1
+        result: allow
+        reason: null
+        needsSecondApprover: false
+        requestId: req-00000005
+        traceId: null
+
+  - name: a delegate refused outside the grant years is kept and fails closed
+    subject: delegate
+    permission: case.write
+    resource: case-2025
+    decision: { decision: deny, reason: grant_year_mismatch }
+    decisionId: 10000000-0000-4000-8000-000000000006
+    service: document-service
+    draw: 0.5
+    expect:
+      recorded: true
+      failsClosed: true
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000006
+        time: '2026-11-29T10:15:30.123Z'
+        service: document-service
+        subject: 00000000-0000-4000-8000-0000000000a1
+        actor: 00000000-0000-4000-8000-0000000000b1
+        relationship: null
+        bundle: null
+        permission: case.write
+        resourceType: case
+        resourceId: 00000000-0000-4000-8000-0000000000d1
+        result: deny
+        reason: grant_year_mismatch
+        needsSecondApprover: false
+        requestId: null
+        traceId: null
+
+  - name: a stranger's refusal is kept, does not fail closed, and drops an id that is not a UUID
+    subject: stranger
+    permission: case.read
+    resource: typed-id
+    decision: { decision: deny, reason: not_found }
+    decisionId: 10000000-0000-4000-8000-000000000007
+    requestId: req-00000007
+    draw: 0.5
+    expect:
+      recorded: true
+      failsClosed: false
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000007
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000a2
+        actor: null
+        relationship: null
+        bundle: null
+        permission: case.read
+        resourceType: case
+        resourceId: null
+        result: deny
+        reason: not_found
+        needsSecondApprover: false
+        requestId: req-00000007
+        traceId: null
+
+  - name: a staff allow on a platform record is kept and fails closed
+    subject: support
+    permission: admin.users.read
+    resource: platform
+    decision: { decision: allow, relationship: staff, bundle: SUPPORT }
+    decisionId: 10000000-0000-4000-8000-000000000008
+    service: identity-service
+    time: '2026-11-29T10:15:30Z'
+    draw: 0.5
+    expect:
+      recorded: true
+      failsClosed: true
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000008
+        time: '2026-11-29T10:15:30.000Z'
+        service: identity-service
+        subject: 00000000-0000-4000-8000-0000000000c1
+        actor: null
+        relationship: staff
+        bundle: SUPPORT
+        permission: admin.users.read
+        resourceType: platform
+        resourceId: null
+        result: allow
+        reason: null
+        needsSecondApprover: false
+        requestId: null
+        traceId: null
+
+  - name: a second-approver allow carries the flag
+    subject: admin
+    permission: admin.rulepacks.publish
+    resource: rulepack
+    decision: { decision: allow, relationship: staff, bundle: ADMIN, needsSecondApprover: true }
+    decisionId: 10000000-0000-4000-8000-000000000009
+    service: admin-service
+    draw: 0.5
+    expect:
+      recorded: true
+      failsClosed: true
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000009
+        time: '2026-11-29T10:15:30.123Z'
+        service: admin-service
+        subject: 00000000-0000-4000-8000-0000000000c2
+        actor: null
+        relationship: staff
+        bundle: ADMIN
+        permission: admin.rulepacks.publish
+        resourceType: rulepack
+        resourceId: 00000000-0000-4000-8000-0000000000e1
+        result: allow
+        reason: null
+        needsSecondApprover: true
+        requestId: null
+        traceId: null
+
+  - name: a staff refusal fails closed
+    subject: support
+    permission: case.read
+    resource: case-2025
+    decision: { decision: deny, reason: break_glass_required }
+    decisionId: 10000000-0000-4000-8000-000000000010
+    draw: 0.5
+    expect:
+      recorded: true
+      failsClosed: true
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000010
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000c1
+        actor: null
+        relationship: null
+        bundle: null
+        permission: case.read
+        resourceType: case
+        resourceId: 00000000-0000-4000-8000-0000000000d1
+        result: deny
+        reason: break_glass_required
+        needsSecondApprover: false
+        requestId: null
+        traceId: null
+
+  - name: a service is named by its client id, always kept, does not fail closed
+    subject: filing
+    permission: case.read
+    resource: case-2025
+    decision: { decision: allow, relationship: service, bundle: filing-service }
+    decisionId: 10000000-0000-4000-8000-000000000011
+    service: submission-service
+    draw: 0.999
+    expect:
+      recorded: true
+      failsClosed: false
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000011
+        time: '2026-11-29T10:15:30.123Z'
+        service: submission-service
+        subject: taxfiller-filing-service
+        actor: null
+        relationship: service
+        bundle: filing-service
+        permission: case.read
+        resourceType: case
+        resourceId: 00000000-0000-4000-8000-0000000000d1
+        result: allow
+        reason: null
+        needsSecondApprover: false
+        requestId: null
+        traceId: null

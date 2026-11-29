@@ -31,6 +31,10 @@ class Bus:
         self.nc = await nats.connect(self.s.nats_url, connect_timeout=5, max_reconnect_attempts=-1)
         self.js = self.nc.jetstream()
         await self.ensure_stream(self.s.stream, self.s.stream_subjects, max_age=7 * DAY)
+        # decision records (audit.decision.v1); same settings as libs/messaging AuditEvents
+        await self.ensure_stream(
+            self.s.audit_stream, self.s.audit_stream_subjects, max_age=30 * DAY
+        )
 
     async def close(self) -> None:
         if self.nc is not None and not self.nc.is_closed:

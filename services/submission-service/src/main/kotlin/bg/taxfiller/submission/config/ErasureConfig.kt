@@ -1,5 +1,6 @@
 package bg.taxfiller.submission.config
 
+import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
@@ -7,9 +8,11 @@ import bg.taxfiller.messaging.ErasureEvents
 import bg.taxfiller.messaging.IdentityEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
+import bg.taxfiller.messaging.OutboxDecisionRecorder
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxStore
 import bg.taxfiller.messaging.TransactionRunner
+import bg.taxfiller.security.authz.DecisionRecorder
 import bg.taxfiller.submission.event.ErasureEventRecorder
 import bg.taxfiller.submission.event.OutboxErasureEventRecorder
 import bg.taxfiller.submission.event.OutboxScheduler
@@ -26,6 +29,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy
 import org.springframework.scheduling.annotation.EnableScheduling
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import javax.sql.DataSource
@@ -53,10 +57,26 @@ class ErasureConfig {
         json: ObjectMapper,
     ): ErasureEventRecorder = OutboxErasureEventRecorder(outbox, json)
 
-    /** Publishes on the IDENTITY stream (`user.>`), creating it if it is missing. Connects on first use. */
+    /** Every access decision as `audit.decision.v1` through the outbox (PV08); refusals in a transaction of their own. */
+    @Bean
+    fun decisionRecorder(
+        outbox: OutboxStore,
+        transactions: PlatformTransactionManager,
+    ): DecisionRecorder =
+        OutboxDecisionRecorder(
+            outbox,
+            SpringTransactionRunner(
+                TransactionTemplate(transactions).apply { propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW },
+            ),
+        )
+
+    /**
+     * Publishes on the IDENTITY stream (`user.>`), creating it if it is missing, and on AUDIT for the decision records.
+     * Connects on first use.
+     */
     @Bean(destroyMethod = "close")
     fun identityStreamPublisher(props: SubmissionProperties): JetStreamCommandPublisher =
-        JetStreamCommandPublisher(props.natsUrl, "submission-service-erasure", IdentityEvents.streamSpec)
+        JetStreamCommandPublisher(props.natsUrl, "submission-service-erasure", IdentityEvents.streamSpec, listOf(AuditEvents.streamSpec))
 
     @Bean
     fun outboxRelay(

@@ -23,6 +23,14 @@ legacy `tessdata` files) and expect lower accuracy on photos.
 - [openapi/document.yaml](../../contracts/openapi/document.yaml): upload, scan and page images
 - [documents/README.md](../../contracts/documents/README.md): the upload and scan flow end to end
 - [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml): the events it publishes and consumes
+- [events/audit.md](../../contracts/events/audit.md): every access decision (document create, read, list, pages,
+  complete, delete; the export) becomes an `audit.decision.v1` record (PV08). `services/` decides with the same rules as
+  before (`scope_decision`, `document_decision`: owner, or a delegate within scope and years; someone else's document is
+  `not_found`) and hands each decision to `api/audit.py` `DecisionAuditor`, which builds the record with
+  `docscan.authz.to_decision_record` and publishes it straight to NATS (subject `audit.decision.v1`, stream `AUDIT`,
+  `Nats-Msg-Id` = decision id): this service has no transactional outbox. Owners' own reads are sampled
+  (`AUDIT_OWNER_READ_SAMPLE_RATE`, default 0.0; writes `AUDIT_OWNER_WRITE_SAMPLE_RATE`, 1.0). When the record cannot be
+  published a delegate gets 503 `audit_unavailable`; an owner goes on and `DecisionAuditor.counts["lost"]` grows.
 
 ## Responsibilities
 

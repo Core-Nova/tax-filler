@@ -7,6 +7,10 @@ import bg.taxfiller.filing.event.OutboxScheduler
 import bg.taxfiller.filing.event.OutboxSettings
 import bg.taxfiller.filing.repository.OutboxRepository
 import bg.taxfiller.messaging.CommandPublisher
+import bg.taxfiller.messaging.OutboxDecisionRecorder
+import bg.taxfiller.messaging.OutboxWriter
+import bg.taxfiller.messaging.TransactionRunner
+import bg.taxfiller.security.authz.DecisionRecorder
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -16,6 +20,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.annotation.EnableScheduling
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import java.time.Duration
@@ -31,7 +36,18 @@ data class OutboxProperties(
     val retentionDays: Long = 7,
 )
 
-/** Wiring of the transactional outbox (I15). */
+/** [TransactionRunner] that always starts a new transaction (Spring `REQUIRES_NEW`), for records of refusals. */
+class NewTransactionRunner(
+    transactions: PlatformTransactionManager,
+) : TransactionRunner {
+    private val template =
+        TransactionTemplate(transactions).apply { propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <T> inTransaction(block: () -> T): T = template.execute { block() } as T
+}
+
+/** Wiring of the transactional outbox (I15) and of the access decision records written to it (PV08). */
 @Configuration
 @EnableConfigurationProperties(OutboxProperties::class)
 class OutboxConfig {
@@ -41,6 +57,13 @@ class OutboxConfig {
         json: ObjectMapper,
         clock: Clock,
     ): CaseEventRecorder = OutboxCaseEventRecorder(outbox, json, clock)
+
+    /** Every access decision as `audit.decision.v1`, through the same outbox and relay as the case events. */
+    @Bean
+    fun decisionRecorder(
+        outbox: OutboxRepository,
+        transactions: PlatformTransactionManager,
+    ): DecisionRecorder = OutboxDecisionRecorder(OutboxWriter(outbox::add), NewTransactionRunner(transactions))
 
     @Bean
     fun outboxRelay(

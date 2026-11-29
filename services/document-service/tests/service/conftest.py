@@ -87,6 +87,8 @@ def settings() -> Settings:
         erasure_completed_subject=f"t{u}.user.erasure_completed",
         identity_stream_subjects=f"t{u}.user.>",
         consumer_prefix=f"c{u}",
+        audit_stream=f"AUD_{u}",
+        audit_subject_prefix=f"t{u}.audit",
         issuer=ISSUER,
         audience=AUDIENCE,
     )
@@ -101,7 +103,7 @@ async def comps(settings, rsa_key) -> Components:
     try:
         yield c
     finally:
-        for name in (settings.stream, settings.identity_stream):
+        for name in (settings.stream, settings.identity_stream, settings.audit_stream):
             with contextlib.suppress(Exception):
                 await c.bus.js.delete_stream(name)
         await c.bus.close()

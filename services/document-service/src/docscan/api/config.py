@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+from docscan.authz.record import DecisionSampling
+
 MB = 1024 * 1024
 
 
@@ -61,6 +63,16 @@ class Settings:
     max_scan_attempts: int = 3
     sweep_interval_seconds: int = 60
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
+    # decision records (PV08): the AUDIT stream and the sampling of owners' own allows
+    service_name: str = "document-service"
+    audit_stream: str = field(default_factory=lambda: _env("AUDIT_STREAM", "AUDIT"))
+    audit_subject_prefix: str = field(default_factory=lambda: _env("AUDIT_SUBJECT_PREFIX", "audit"))
+    owner_read_sample_rate: float = field(
+        default_factory=lambda: float(_env("AUDIT_OWNER_READ_SAMPLE_RATE", "0.0"))
+    )
+    owner_write_sample_rate: float = field(
+        default_factory=lambda: float(_env("AUDIT_OWNER_WRITE_SAMPLE_RATE", "1.0"))
+    )
 
     @property
     def signing_endpoint(self) -> str:
@@ -77,3 +89,15 @@ class Settings:
     @property
     def stream_subjects(self) -> list[str]:
         return [f"{self.subject_prefix}.>"]
+
+    @property
+    def audit_stream_subjects(self) -> list[str]:
+        return [f"{self.audit_subject_prefix}.>"]
+
+    @property
+    def decision_subject(self) -> str:
+        return f"{self.audit_subject_prefix}.decision.v1"
+
+    @property
+    def decision_sampling(self) -> DecisionSampling:
+        return DecisionSampling(self.owner_read_sample_rate, self.owner_write_sample_rate)

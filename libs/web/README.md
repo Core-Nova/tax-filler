@@ -15,3 +15,10 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   the record from the service's one `ResourceOwnerLoader`. `not_found` is 404 with the loader's code, other reasons 403
   with the reason as `code`, both in the problem body; `AccessDeniedListener` beans hear every refusal (identity-service
   writes its `audit.admin` line). Tests: `RequiresTest`.
+- Decision records (PV08, [contracts/events/audit.md](../../contracts/events/audit.md)): `PermissionGuard` hands every
+  decision (one per permission) to the `DecisionAudit` bean, built from the service's `DecisionRecorder` bean (none:
+  every record is lost), `taxfiller.audit.decisions.*` (`service`, default `spring.application.name`;
+  `owner-read-sample-rate` 0.0, `owner-write-sample-rate` 1.0) and, with a `MeterRegistry`, the counter
+  `taxfiller.authz.decision.records{service,outcome}`. A record that does not exist is recorded through
+  `notFound`/`requireFound`. When a staff member's or delegate's record cannot be written the guard throws
+  `AuditUnavailableException` (503 `audit_unavailable`). Request id and trace id come from the log context (MDC).

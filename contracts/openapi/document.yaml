@@ -51,6 +51,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
     get:
       operationId: listDocuments
       x-permission: document.read
@@ -74,6 +75,7 @@ paths:
                     items: { $ref: '#/components/schemas/Document' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /documents/{documentId}/complete:
     post:
       operationId: completeUpload
@@ -107,7 +109,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503':
-          description: "`queue_unavailable`: call complete again"
+          description: "`queue_unavailable`: call complete again; or `audit_unavailable` (see AuditUnavailable)"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -125,6 +127,7 @@ paths:
               schema: { $ref: '#/components/schemas/Document' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
     delete:
       operationId: deleteDocument
       x-permission: document.upload
@@ -134,6 +137,7 @@ paths:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /documents/{documentId}/pages/{page}.png:
     get:
       operationId: getPageImage
@@ -158,6 +162,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /health/live:
     get:
       operationId: live
@@ -213,6 +218,7 @@ paths:
               schema: { $ref: '#/components/schemas/DocumentExport' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -223,6 +229,11 @@ components:
       required: true
       schema: { type: string, format: uuid }
   responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
       description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
       content:

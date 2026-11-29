@@ -1,15 +1,21 @@
 package bg.taxfiller.web
 
 import bg.taxfiller.security.TokenVerifier
+import bg.taxfiller.security.authz.DecisionAudit
+import bg.taxfiller.security.authz.DecisionMetrics
+import bg.taxfiller.security.authz.DecisionRecorder
 import bg.taxfiller.security.authz.PolicyDecider
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.web.authz.AccessDeniedListener
 import bg.taxfiller.web.authz.AuthorizedRecordResolver
+import bg.taxfiller.web.authz.DecisionAuditProperties
+import bg.taxfiller.web.authz.MicrometerDecisionMetrics
 import bg.taxfiller.web.authz.PermissionGuard
 import bg.taxfiller.web.authz.PrincipalSubjectResolver
 import bg.taxfiller.web.authz.RequiresInterceptor
 import bg.taxfiller.web.authz.SubjectResolver
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.micrometer.core.instrument.MeterRegistry
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
@@ -20,6 +26,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.core.Ordered
+import org.springframework.core.env.Environment
 import org.springframework.web.method.support.HandlerMethodArgumentResolver
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
@@ -36,7 +43,7 @@ data class SecurityProperties(
 )
 
 @AutoConfiguration
-@EnableConfigurationProperties(SecurityProperties::class)
+@EnableConfigurationProperties(SecurityProperties::class, DecisionAuditProperties::class)
 class WebAutoConfiguration {
     @Bean
     fun problemHandler(): ProblemHandler = ProblemHandler()
@@ -75,14 +82,40 @@ class WebAutoConfiguration {
     @ConditionalOnMissingBean
     fun subjectResolver(): SubjectResolver = PrincipalSubjectResolver()
 
-    /** The decision function with its clock; present when the service wires a PolicyDecider in its config. */
+    /**
+     * Records every decision (PV08) through the service's [DecisionRecorder] bean (its outbox). A service without one
+     * loses every record, so its staff and delegate requests are refused with 503 `audit_unavailable`.
+     */
+    @Bean
+    @ConditionalOnBean(PolicyDecider::class)
+    @ConditionalOnMissingBean
+    fun decisionAudit(
+        props: DecisionAuditProperties,
+        recorder: ObjectProvider<DecisionRecorder>,
+        registry: ObjectProvider<MeterRegistry>,
+        clock: ObjectProvider<Clock>,
+        environment: Environment,
+    ): DecisionAudit {
+        val service = props.service ?: environment.getProperty("spring.application.name", "unknown")
+        val metrics: DecisionMetrics = registry.ifUnique?.let { MicrometerDecisionMetrics(it, service) } ?: DecisionMetrics.NONE
+        return DecisionAudit(
+            recorder.getIfUnique { DecisionRecorder.UNAVAILABLE },
+            service,
+            props.sampling(),
+            metrics,
+            clock.getIfUnique { Clock.systemUTC() },
+        )
+    }
+
+    /** The decision function with its clock and audit; present when the service wires a PolicyDecider in its config. */
     @Bean
     @ConditionalOnBean(PolicyDecider::class)
     @ConditionalOnMissingBean
     fun permissionGuard(
         decider: PolicyDecider,
         clock: ObjectProvider<Clock>,
-    ): PermissionGuard = PermissionGuard(decider, clock.getIfUnique { Clock.systemUTC() })
+        audit: DecisionAudit,
+    ): PermissionGuard = PermissionGuard(decider, clock.getIfUnique { Clock.systemUTC() }, audit = audit)
 
     /** Enforces `@Requires` on every controller method that carries it. */
     @Bean

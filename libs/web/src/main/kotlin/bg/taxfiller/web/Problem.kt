@@ -55,6 +55,12 @@ class ConflictException(
     title: String = "Conflict",
 ) : ProblemException(HttpStatus.CONFLICT, code, title)
 
+/**
+ * 503 `audit_unavailable`: the decision record of a staff member's or a delegate's request could not be written, so
+ * the request is refused rather than run unaudited (PV08). Not a deny reason; the client asks to try again shortly.
+ */
+class AuditUnavailableException : ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "audit_unavailable", "Try again shortly")
+
 class UnauthorizedException(
     code: String = "unauthenticated",
 ) : ProblemException(HttpStatus.UNAUTHORIZED, code, "Sign in required")

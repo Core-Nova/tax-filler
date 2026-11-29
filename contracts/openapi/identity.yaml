@@ -222,6 +222,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
     delete:
       tags: [accounts]
       operationId: deleteMe
@@ -285,6 +286,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /users/me/export:
     get:
       tags: [accounts]
@@ -309,6 +311,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /users/me/mfa:
     get:
       tags: [mfa]
@@ -323,6 +326,7 @@ paths:
               schema: { $ref: '#/components/schemas/MfaStatus' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /users/me/mfa/enrol:
     post:
       tags: [mfa]
@@ -343,6 +347,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /users/me/mfa/activate:
     post:
       tags: [mfa]
@@ -373,6 +378,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /users/me/mfa/recovery-codes:
     post:
       tags: [mfa]
@@ -402,6 +408,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /users/me/sessions:
     get:
       tags: [sessions]
@@ -428,6 +435,7 @@ paths:
                     items: { $ref: '#/components/schemas/MySession' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /users/me/sessions/{sessionId}:
     delete:
       tags: [sessions]
@@ -448,6 +456,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /users/me/sessions/sign-out-everywhere:
     post:
       tags: [sessions]
@@ -458,6 +467,7 @@ paths:
         '204': { description: All sessions ended }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /admin/users:
     get:
       tags: [admin]
@@ -492,6 +502,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /admin/users/{id}/lock:
     post:
       tags: [admin]
@@ -510,6 +521,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /admin/users/{id}/unlock:
     post:
       tags: [admin]
@@ -522,6 +534,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /admin/users/{id}/resend-verification:
     post:
       tags: [admin]
@@ -539,6 +552,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /admin/users/{id}/sign-out-everywhere:
     post:
       tags: [admin]
@@ -551,6 +565,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /admin/users/{id}/roles:
     put:
       tags: [admin]
@@ -592,6 +607,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /admin/users/{id}/sessions:
     get:
       tags: [admin]
@@ -614,6 +630,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /users/{id}/erasure:
     get:
       tags: [admin]
@@ -639,6 +656,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /login:
     get:
       tags: [login]
@@ -956,6 +974,11 @@ components:
       description: Account id (UUID). A value that is not a UUID names no account (404 `user_not_found`).
       schema: { type: string }
   responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
       description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
       content:

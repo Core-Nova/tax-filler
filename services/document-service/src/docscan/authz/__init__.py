@@ -1,4 +1,7 @@
-"""Permission catalogue and decision function (contracts/permissions); catalogue.py is generated."""
+"""Permission catalogue, decision function and decision records (contracts/permissions).
+
+catalogue.py is generated.
+"""
 
 from docscan.authz.decide import WRITE_PERMISSIONS, decide
 from docscan.authz.model import (
@@ -13,12 +16,22 @@ from docscan.authz.model import (
     Service,
     Subject,
 )
+from docscan.authz.record import (
+    DecisionMeta,
+    DecisionSampling,
+    fails_closed,
+    is_read_permission,
+    keeps_record,
+    to_decision_record,
+)
 
 __all__ = [
     "WRITE_PERMISSIONS",
     "Allow",
     "Decision",
     "DecisionContext",
+    "DecisionMeta",
+    "DecisionSampling",
     "Deny",
     "Grant",
     "Person",
@@ -27,4 +40,8 @@ __all__ = [
     "Service",
     "Subject",
     "decide",
+    "fails_closed",
+    "is_read_permission",
+    "keeps_record",
+    "to_decision_record",
 ]

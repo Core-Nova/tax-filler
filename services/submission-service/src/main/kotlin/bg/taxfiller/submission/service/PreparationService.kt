@@ -10,7 +10,6 @@ import bg.taxfiller.submission.render.FormPdfRenderer
 import bg.taxfiller.submission.render.RenderFailedException
 import bg.taxfiller.submission.repository.PreparationRepository
 import bg.taxfiller.web.ConflictException
-import bg.taxfiller.web.NotFoundException
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.util.UUID
@@ -53,7 +52,7 @@ class PreparationService(
         principal: Principal,
         id: UUID,
     ): Preparation {
-        val entity = repository.find(id) ?: throw NotFoundException("preparation_not_found")
+        val entity = repository.find(id) ?: access.missing(principal, id, "preparation_not_found")
         return access.check(principal, mapper.toModel(entity), "preparation_not_found")
     }
 

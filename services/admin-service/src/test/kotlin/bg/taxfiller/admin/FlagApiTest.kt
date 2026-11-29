@@ -187,6 +187,20 @@ class FlagApiTest {
     }
 
     @Test
+    fun `every staff decision, allowed or refused, is written to the outbox as a decision record`() {
+        jdbc.update("delete from outbox_event")
+        put("documents.qr_handoff", """{"everyone":true}""").andExpect { status { isNoContent() } }
+        put("documents.qr_handoff", """{"everyone":true}""", token = tokens.user("user-1")).andExpect { status { isForbidden() } }
+        val rows =
+            jdbc.queryForList(
+                "select payload->>'result' || ' ' || coalesce(payload->>'bundle', '-') || ' ' || coalesce(payload->>'reason', '-') " +
+                    "from outbox_event where subject = 'audit.decision.v1' and payload->>'permission' = 'admin.flags.write' order by created_at",
+                String::class.java,
+            )
+        rows shouldBe listOf("allow ADMIN -", "deny - staff_role_required")
+    }
+
+    @Test
     fun `only an admin may list flags or read history`() {
         mvc.get("/admin/flags") { header("Authorization", "Bearer ${tokens.user("user-1")}") }.andExpect { status { isForbidden() } }
         // a token with an actor never gets a staff permission (staff only without actor), nor does staff without a second factor

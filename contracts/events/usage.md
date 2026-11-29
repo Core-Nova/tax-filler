@@ -24,7 +24,7 @@ and payloads are the same; admin-service de-duplicates on `eventId`).
 | `FILING` | `case.documents_started` | filing-service | `caseId`, `taxYear` | the **first** document proposal of a case is confirmed or typed by hand (once per case) |
 | `FILING` | `case.proposal_confirmed` | filing-service | `caseId`, `taxYear`, `docType`, `fieldsTotal`, `fieldsCorrected` | a proposal is confirmed; `fieldsCorrected` = fields whose confirmed value differs from the proposed one |
 | `FILING` | `case.status_changed` | filing-service | `caseId`, `taxYear`, `from`, `to`, `version`, `actorId` | a status transition or the automatic drop to `in_progress`; outbox; not counted by admin-service |
-| `FILING` | `case.data_accessed` | filing-service | `caseId`, `taxYear`, `taxpayerId`, `actorId`, `category` | a delegate read details, computation, documents or answers (one per request, never a value); outbox, for audit; not counted by admin-service |
+| `FILING` | `case.data_accessed` | filing-service | `caseId`, `taxYear`, `taxpayerId`, `actorId`, `category` | a delegate read details, computation, documents or answers (one per request, never a value); outbox, for audit; not counted by admin-service; deprecated since PV08 in favour of `audit.decision.v1` ([audit.md](audit.md)) |
 | `FILING` | `case.review_opened` | filing-service | `caseId`, `taxYear` | reserved: published once review exists (phase M) |
 | `FILING` | `case.prepared` | filing-service | `caseId`, `taxYear` | reserved: published once the return can be prepared |
 | `DOCUMENT` (existing) | `document.extracted` | document-service | as in `contracts/documents/README.md` | admin-service reads only `docType` and the field confidences |

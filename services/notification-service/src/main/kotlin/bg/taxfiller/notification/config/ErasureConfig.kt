@@ -1,11 +1,13 @@
 package bg.taxfiller.notification.config
 
+import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.ErasureEvents
 import bg.taxfiller.messaging.IdentityEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
+import bg.taxfiller.messaging.OutboxDecisionRecorder
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxStore
 import bg.taxfiller.messaging.TransactionRunner
@@ -17,6 +19,7 @@ import bg.taxfiller.notification.event.UserDeletedListener
 import bg.taxfiller.notification.repository.ErasureRepository
 import bg.taxfiller.notification.repository.JdbcErasureRepository
 import bg.taxfiller.notification.service.UserErasureService
+import bg.taxfiller.security.authz.DecisionRecorder
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -26,6 +29,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy
 import org.springframework.scheduling.annotation.EnableScheduling
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import javax.sql.DataSource
@@ -71,10 +75,29 @@ class ErasureConfig {
         service: UserErasureService,
     ): UserDeletedListener = UserDeletedListener(json, service)
 
-    /** Publishes on the IDENTITY stream (`user.>`), creating it if it is missing. Connects on first use. */
+    /**
+     * Every access decision as `audit.decision.v1` through the outbox (PV08); refusals in a transaction of their own
+     * (not a bean of its own: the erasure service takes the one [TransactionRunner] bean).
+     */
+    @Bean
+    fun decisionRecorder(
+        outbox: OutboxStore,
+        transactions: PlatformTransactionManager,
+    ): DecisionRecorder =
+        OutboxDecisionRecorder(
+            outbox,
+            SpringTransactionRunner(
+                TransactionTemplate(transactions).apply { propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW },
+            ),
+        )
+
+    /**
+     * Publishes on the IDENTITY stream (`user.>`), creating it if it is missing, and on AUDIT for the decision records.
+     * Connects on first use.
+     */
     @Bean(destroyMethod = "close")
     fun identityStreamPublisher(props: NotificationProperties): JetStreamCommandPublisher =
-        JetStreamCommandPublisher(props.nats.url, "notification-service-erasure", IdentityEvents.streamSpec)
+        JetStreamCommandPublisher(props.nats.url, "notification-service-erasure", IdentityEvents.streamSpec, listOf(AuditEvents.streamSpec))
 
     @Bean
     fun outboxRelay(

@@ -1,5 +1,6 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CaseEvent
 import bg.taxfiller.messaging.CaseEvents
 import bg.taxfiller.messaging.CommandPublisher
@@ -133,7 +134,10 @@ object FieldCorrections {
         }
 }
 
-/** Wiring: a lazily connecting publisher on the FILING stream (created if missing, left alone if it exists). */
+/**
+ * Wiring: a lazily connecting publisher on the FILING stream (created if missing, left alone if it exists); the outbox
+ * relay also publishes decision records (`audit.decision.v1`), so it makes sure of the AUDIT stream too.
+ */
 @Configuration
 class UsageEventsConfig {
     @Bean
@@ -141,7 +145,7 @@ class UsageEventsConfig {
 
     @Bean(destroyMethod = "close")
     fun caseStreamPublisher(props: FilingProperties): JetStreamCommandPublisher =
-        JetStreamCommandPublisher(props.natsUrl, "filing-service-usage", CaseEvents.streamSpec)
+        JetStreamCommandPublisher(props.natsUrl, "filing-service-usage", CaseEvents.streamSpec, listOf(AuditEvents.streamSpec))
 
     @Bean
     fun caseUsageEvents(

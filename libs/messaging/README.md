@@ -15,6 +15,11 @@ service's own migration; pass a transaction-aware data source so `add` joins the
 and `OutboxRelay` (row id as message id, capped exponential backoff, purge after 7 days), driven through
 a `TransactionRunner`. `ConsumerRunner` connects in the background, ensures the stream and runs one
 `DurableConsumer` until closed (services wrap it in their lifecycle).
+`OutboxWriter` is the write side alone (a service with its own outbox repository adapts it). `AuditEvents` (stream
+`AUDIT`, `audit.>`, 30 days; subject `audit.decision.v1`) and `OutboxDecisionRecorder`, the `DecisionRecorder` of
+libs/security on the outbox: an allow joins the caller's transaction, a deny is written in a transaction of its own
+(PV08, [contracts/events/audit.md](../../contracts/events/audit.md)). `JetStreamCommandPublisher` takes more streams to
+make sure of (`alsoStreams`), so a relay can publish decision records beside its own events.
 Never log message data: events can carry personal data.
 
 - Build and test: `.\gradlew.bat :libs:messaging:build` (needs `pnpm infra:up`, NATS on localhost:4222)

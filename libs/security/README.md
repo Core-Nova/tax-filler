@@ -32,6 +32,12 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
   `@DecidedInService("<permission>", reason = ...)` for endpoints whose service decides with `PermissionGuard` (the
   record comes from another service, or a list is filtered; not enforced at runtime, compared with the contract by
   `pnpm contracts:check`), and `@AuthorizedRecord` for the parameter that receives the loaded record. Enforced by [libs/web](../web/README.md).
+- Decision records (PV08, [contracts/events/audit.md](../../contracts/events/audit.md)): `DecisionRecords.of(input, meta)`
+  builds the `audit.decision.v1` payload (`DecisionRecord`, `toJson`; resource id only when a UUID), `DecisionSampling`
+  keeps owners' own allows by rate (reads 0.0, writes 1.0 by default), `DecisionRecorder` writes a record (throws when it
+  cannot), `DecisionMetrics` counts outcomes, and `DecisionAudit` ties them together with the fail-closed rule
+  (`failsClosed`: staff and delegates). Spring-free; libs/web calls it from `PermissionGuard`, libs/messaging implements
+  the recorder on the outbox. `DecisionRecordsTest` runs `contracts/permissions/decision-records.yaml`.
 - Tests: `PolicyVectorsTest` runs the shared vectors `contracts/permissions/vectors.yaml` (the test task passes the
   folder as `permissions.dir`; read with SnakeYAML) and checks they cover every deny reason, relationship, in-person
   permission with an actor and service set; `PolicyPropertiesTest` (Kotest property, fixed seed) checks the invariants.

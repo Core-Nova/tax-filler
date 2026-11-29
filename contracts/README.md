@@ -8,9 +8,10 @@ client-facing API of the BFF, and the events on NATS.
 | [questions](questions/README.md) | The interview question format served by tax-engine rule packs | prose |
 | [computation](computation/README.md) | How tax-engine computes the result, form rows and the missing list (H13–H24) | prose |
 | [documents](documents/README.md) | The documents page end to end: needed documents, scanning, confirmation | prose |
-| [permissions](permissions/README.md) | Permission catalogue: permissions, role and relationship bundles, service sets, deny reasons; generated into Kotlin, TypeScript and Python (`pnpm authz:check`); shared decision test vectors (`vectors.yaml`); the [endpoint matrix](permissions/endpoints.md) (operation → permission, generated) | built (every Kotlin service decides with it; matrix checked in `pnpm contracts:check`) |
+| [permissions](permissions/README.md) | Permission catalogue: permissions, role and relationship bundles, service sets, deny reasons; generated into Kotlin, TypeScript and Python (`pnpm authz:check`); shared decision test vectors (`vectors.yaml`); shared decision-record examples (`decision-records.yaml`, PV08); the [endpoint matrix](permissions/endpoints.md) (operation → permission, generated) | built (every Kotlin service decides with it; matrix checked in `pnpm contracts:check`) |
 | [events/notify.md](events/notify.md) | The `notify.email.requested` command | prose |
 | [events/usage.md](events/usage.md) | Usage events and counters for the admin panel | prose |
+| [events/audit.md](events/audit.md) | `audit.decision.v1`: one record per access decision (PV08), sampling, transport per service, fail-closed rule, metrics | built (Kotlin services and document-service publish it; no consumer yet) |
 | [events/export.md](events/export.md) | "Download my data" (M14): the BFF fan-out to `GET /users/me/export` of five services, the file, limits, failure rules | prose |
 | [openapi/bff.yaml](openapi/bff.yaml) | Client-facing API of `apps/bff`: `/api/v1`, `/api/v1/flags`, `/api/admin/*` | built (from the code) |
 | [openapi/identity.yaml](openapi/identity.yaml) | identity-service: registration, `/users/me`, second factor, admin accounts, sign-in steps; standard OIDC endpoints listed | built (from the code) |
@@ -60,6 +61,9 @@ builds that, treat the files as reviewed documentation.
   `code`, optional `detail`, `requestId` and `errors` (`field`, `code`). Clients map `code` to text. From
   `libs/web` (`Problem.kt`), mirrored by document-service (`problems.py`) and the BFF (`routes/problem.ts`).
   One exception: identity-service answers a missing or invalid bearer token with Spring Security's plain 401.
+  Every checked operation may also answer **503 `audit_unavailable`** (`AuditUnavailable` in each file): the record of
+  a staff member's or a delegate's access decision could not be written, so the request was refused rather than run
+  unaudited ([events/audit.md](events/audit.md)). It is not a deny reason; the client asks to try again shortly.
 - **Services**: bearer JWT from identity-service (RS256, audience `taxfiller-api`). Authorize on the token
   `sub`, audit on `act.sub`. Each operation names what it needs in `x-permission`: catalogue keys from
   [permissions/catalogue.yaml](permissions/catalogue.yaml) (a list means all of them), or `none` with a short

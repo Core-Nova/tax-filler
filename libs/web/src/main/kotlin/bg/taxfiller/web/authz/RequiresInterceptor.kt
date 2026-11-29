@@ -70,7 +70,11 @@ class RequiresInterceptor(
         val subject = subjects.resolve(request) ?: throw UnauthorizedException()
         val target = target(requires, subject, request)
         val decision =
-            if (target == null) Decision.Deny(DenyReason.NOT_FOUND) else checker.decide(subject, permissions, target.resource)
+            if (target == null) {
+                checker.notFound(subject, permissions, requires.resource, pathVariable(request, requires.idParam) ?: "-")
+            } else {
+                checker.decide(subject, permissions, target.resource)
+            }
         if (decision is Decision.Deny) {
             listeners.orderedStream().forEach { it.denied(request, subject, permissions, decision.reason) }
             throw PermissionGuard.problemFor(decision.reason, notFoundCode(requires.resource))

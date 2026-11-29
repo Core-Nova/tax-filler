@@ -110,6 +110,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
     get:
       tags: [preparations]
       operationId: listPreparations
@@ -137,6 +138,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /preparations/{id}:
     get:
       tags: [preparations]
@@ -154,6 +156,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /preparations/{id}/form.pdf:
     get:
       tags: [preparations]
@@ -191,6 +194,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /actuator/health/liveness:
     get:
       operationId: healthLive
@@ -218,6 +222,7 @@ paths:
               schema: { $ref: '#/components/schemas/SubmissionExport' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
 components:
   securitySchemes:
     bearer:
@@ -232,6 +237,11 @@ components:
       required: true
       schema: { type: string, format: uuid }
   responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
       description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
       content:

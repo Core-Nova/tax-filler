@@ -77,6 +77,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Notify contract (email command)](../contracts/events/notify.md)
 - [Usage events contract (counters for the admin panel)](../contracts/events/usage.md)
 - [Data export contract ("Download my data")](../contracts/events/export.md)
+- [Audit events contract (`audit.decision.v1`, access decision records)](../contracts/events/audit.md)
 
 ## Deployment
 

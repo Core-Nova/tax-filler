@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from .audit import DecisionAuditor
 from .auth import InvalidTokenError, Principal, TokenVerifier
 from .bus import Bus
 from .config import Settings
@@ -37,6 +38,7 @@ class Components:
     bus: Bus
     verifier: TokenVerifier
     service: DocumentService
+    audit: DecisionAuditor | None = None
 
 
 def build_components(
@@ -45,7 +47,9 @@ def build_components(
     s = settings or Settings()
     db, storage, bus = Database(s.database_url, s.db_schema), Storage(s), Bus(s)
     verifier = verifier or TokenVerifier(s.issuer, s.audience, jwks_uri=s.jwks_uri)
-    return Components(s, db, storage, bus, verifier, DocumentService(s, db, storage, bus))
+    audit = DecisionAuditor(s, bus)
+    service = DocumentService(s, db, storage, bus, audit)
+    return Components(s, db, storage, bus, verifier, service, audit)
 
 
 class CreateDocument(BaseModel):

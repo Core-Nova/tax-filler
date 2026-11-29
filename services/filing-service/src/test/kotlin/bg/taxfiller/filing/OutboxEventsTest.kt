@@ -8,6 +8,7 @@ import bg.taxfiller.security.Scopes
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import com.fasterxml.jackson.databind.JsonNode
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -175,6 +176,49 @@ class OutboxEventsTest : StatusTestBase() {
         val writer = "Bearer ${tokens.delegated(owner, accountant(), setOf(Scopes.CASE_WRITE), setOf(2026))}"
         putAnswer(case.id, writer).andExpect { status { isOk() } }
         outbox("case.data_accessed", case.id) shouldHaveSize 0
+    }
+
+    private fun decisions(
+        resourceId: String,
+        permission: String = "case.read",
+    ): List<JsonNode> =
+        jdbc
+            .sql(
+                "select payload::text from outbox_event where subject = 'audit.decision.v1' and payload->>'resourceId' = ? and payload->>'permission' = ? order by created_at",
+            ).params(resourceId, permission)
+            .query(String::class.java)
+            .list()
+            .map { json.readTree(it) }
+
+    @Test
+    fun `a delegate's reads and refusals become decision records in the outbox, the owner's own reads do not`() {
+        val owner = user()
+        val accountant = accountant()
+        val case = newCase(owner)
+        mvc.get("/cases/${case.id}/details") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
+        val reader = "Bearer ${tokens.delegated(owner, accountant, setOf(Scopes.CASE_READ), setOf(2026))}"
+        mvc.get("/cases/${case.id}/details") { header("Authorization", reader) }.andExpect { status { isOk() } }
+        val otherYear = "Bearer ${tokens.delegated(owner, accountant, setOf(Scopes.CASE_READ), setOf(2025))}"
+        mvc.get("/cases/${case.id}/details") { header("Authorization", otherYear) }.andExpect { status { isForbidden() } }
+        val rows = decisions(case.id.toString())
+        // the endpoint's @Requires and the service's own check both decide, so the allow is recorded twice
+        rows.map { "${it["result"].asText()} ${it["relationship"].asText()} ${it["reason"].asText()}" }.distinct() shouldBe
+            listOf("allow delegate null", "deny null grant_year_mismatch")
+        rows.forEach {
+            it["service"].asText() shouldBe "filing-service"
+            it["subject"].asText() shouldBe owner
+            it["actor"].asText() shouldBe accountant
+            it["permission"].asText() shouldBe "case.read"
+            it["schemaVersion"].asInt() shouldBe 1
+        }
+    }
+
+    @Test
+    fun `a refusal is recorded even though the request rolls back`() {
+        val missing = UUID.randomUUID()
+        val auth = "Bearer ${tokens.delegated(user(), accountant(), setOf(Scopes.CASE_READ), setOf(2026))}"
+        mvc.get("/cases/$missing/computation") { header("Authorization", auth) }.andExpect { status { isNotFound() } }
+        decisions(missing.toString()).map { it["reason"].asText() } shouldBe listOf("not_found")
     }
 
     @Test

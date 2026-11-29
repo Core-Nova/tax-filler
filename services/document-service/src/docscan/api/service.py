@@ -16,9 +16,12 @@ import pypdfium2 as pdfium
 from anyio import to_thread
 from PIL import Image
 
+from docscan.authz import Allow, Decision, Deny, Resource
+from docscan.authz.catalogue import DELEGATE_SCOPES
 from docscan.pipeline import ScanError, sniff
 from docscan.templates import default_templates_dir
 
+from .audit import DecisionAuditor
 from .auth import DOCUMENTS_READ, DOCUMENTS_WRITE, Principal
 from .bus import Bus
 from .config import Settings
@@ -59,31 +62,69 @@ def _iso(dt) -> str:
     return dt.isoformat() if dt else ""
 
 
+def scope_decision(principal: Principal, scope: str, tax_year: int | None) -> Decision:
+    """The caller's own data (owner), or a delegate within the grant's scope and years."""
+    if not principal.is_delegated:
+        return Allow("owner", "owner")
+    if scope not in principal.scopes:
+        return Deny("permission_missing")
+    if tax_year is not None and tax_year not in principal.tax_years:
+        return Deny("grant_year_mismatch")
+    return Allow("delegate", "delegate")
+
+
+def document_decision(principal: Principal, doc: dict[str, Any] | None, scope: str) -> Decision:
+    """As :func:`scope_decision` on a stored document; someone else's or none: not_found."""
+    if doc is None or principal.subject != doc["owner_id"]:
+        return Deny("not_found")
+    return scope_decision(principal, scope, doc["tax_year"])
+
+
 class DocumentService:
-    def __init__(self, settings: Settings, db: Database, storage: Storage, bus: Bus | None):
-        self.s, self.db, self.storage, self.bus = settings, db, storage, bus
+    def __init__(
+        self,
+        settings: Settings,
+        db: Database,
+        storage: Storage,
+        bus: Bus | None,
+        audit: DecisionAuditor | None = None,
+    ):
+        self.s, self.db, self.storage, self.bus, self.audit = settings, db, storage, bus, audit
 
     # ---------------------------------------------------------------- authorization
+    def _record(
+        self, principal: Principal, scope: str, resource: Resource, decision: Decision
+    ) -> None:
+        """Every decision leaves a decision record (PV08); may refuse with 503 audit_unavailable."""
+        if self.audit is not None:
+            self.audit.record(principal, DELEGATE_SCOPES[scope], resource, decision)
+
     def _load(self, principal: Principal, doc_id: str, scope: str) -> dict[str, Any]:
         """Strangers and everything a delegate may not touch look the same: 404."""
         try:
             did = uuid.UUID(doc_id)
         except ValueError:
+            self._record(principal, scope, Resource("document", doc_id), Deny("not_found"))
             raise not_found() from None
         doc = self.db.get_document(did)
-        if doc is None or not principal.may_act(doc["owner_id"], scope, doc["tax_year"]):
+        resource = Resource(
+            "document",
+            str(did),
+            doc["owner_id"] if doc else None,
+            doc["tax_year"] if doc else None,
+        )
+        decision = document_decision(principal, doc, scope)
+        self._record(principal, scope, resource, decision)
+        if doc is None or isinstance(decision, Deny):
             raise not_found()
         return doc
 
-    @staticmethod
-    def _require_scope(principal: Principal, scope: str, tax_year: int | None = None) -> None:
+    def _require_scope(self, principal: Principal, scope: str, resource: Resource) -> None:
         """A delegate outside its grant: 403 with the catalogue's deny reason as `code` (PV07)."""
-        if not principal.is_delegated:
-            return
-        if scope not in principal.scopes:
-            raise ProblemError(403, "permission_missing", "Not allowed")
-        if tax_year is not None and tax_year not in principal.tax_years:
-            raise ProblemError(403, "grant_year_mismatch", "Not allowed")
+        decision = scope_decision(principal, scope, resource.tax_year)
+        self._record(principal, scope, resource, decision)
+        if isinstance(decision, Deny):
+            raise ProblemError(403, decision.reason, "Not allowed")
 
     # ---------------------------------------------------------------- create
     def create(
@@ -96,7 +137,8 @@ class DocumentService:
         content_type: str,
         size: int,
     ) -> dict[str, Any]:
-        self._require_scope(principal, DOCUMENTS_WRITE, tax_year)
+        case = Resource("case", case_id, principal.subject, tax_year)
+        self._require_scope(principal, DOCUMENTS_WRITE, case)
         if content_type not in ALLOWED_TYPES:
             raise invalid("unsupported_content_type", "Only PDF, JPEG and PNG are accepted")
         if size <= 0 or size > self.s.max_bytes:
@@ -236,7 +278,9 @@ class DocumentService:
         return self.public_view(self._load(principal, doc_id, DOCUMENTS_READ))
 
     def list(self, principal: Principal, case_id: str | None) -> list[dict[str, Any]]:
-        self._require_scope(principal, DOCUMENTS_READ)
+        self._require_scope(
+            principal, DOCUMENTS_READ, Resource("case", case_id or "-", principal.subject)
+        )
         years = set(principal.tax_years) if principal.is_delegated else None
         docs = self.db.list_documents(principal.subject, case_id, years)
         return [self.public_view(d, include_fields=False) for d in docs]

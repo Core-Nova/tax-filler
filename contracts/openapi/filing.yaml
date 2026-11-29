@@ -82,6 +82,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
     get:
       tags: [cases]
       operationId: listCases
@@ -99,6 +100,7 @@ paths:
                 items: { $ref: '#/components/schemas/Case' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}:
     get:
       tags: [cases]
@@ -115,6 +117,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/transitions:
     post:
       tags: [cases]
@@ -169,6 +172,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/interview:
     get:
       tags: [cases]
@@ -196,6 +200,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/answers/{key}:
     put:
       tags: [cases]
@@ -236,6 +241,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/documents/required:
     get:
       tags: [documents]
@@ -259,6 +265,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/documents:
     get:
       tags: [documents]
@@ -284,6 +291,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/proposals/{documentId}:
     get:
       tags: [documents]
@@ -309,6 +317,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/proposals/{documentId}/confirm:
     post:
       tags: [documents]
@@ -348,6 +357,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/documents/fields/{docType}:
     get:
       tags: [documents]
@@ -373,6 +383,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/documents/{documentId}/values:
     get:
       tags: [documents]
@@ -394,6 +405,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/documents/{documentId}:
     delete:
       tags: [documents]
@@ -418,6 +430,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/documents/{documentId}/manual:
     post:
       tags: [documents]
@@ -456,6 +469,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/details:
     get:
       tags: [details]
@@ -490,6 +504,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/DenyProblem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
     put:
       tags: [details]
       operationId: putDetails
@@ -547,6 +562,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/details/children:
     get:
       tags: [details]
@@ -570,6 +586,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /cases/{id}/computation:
     get:
       tags: [computation]
@@ -595,7 +612,7 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
         '503':
-          description: "`engine_unavailable`: tax-engine could not answer; nothing is stored, repeat the call"
+          description: "`engine_unavailable`: tax-engine could not answer; nothing is stored, repeat the call; or `audit_unavailable` (see AuditUnavailable)"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -623,7 +640,7 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
         '503':
-          description: "`engine_unavailable`"
+          description: "`engine_unavailable`; or `audit_unavailable` (see AuditUnavailable)"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -654,6 +671,7 @@ paths:
               schema: { $ref: '#/components/schemas/FilingExport' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
 components:
   securitySchemes:
     bearer:
@@ -690,6 +708,11 @@ components:
       description: 'The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`.'
       schema: { type: string }
   responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
       description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
       content:

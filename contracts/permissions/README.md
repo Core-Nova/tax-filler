@@ -18,7 +18,7 @@ agree; the BFF and document-service do not use the decision function yet.
 | `roles` | Exactly the role names of `Role` in [libs/security](../../libs/security/README.md) `Principal.kt` (a Kotlin test fails when they differ). User roles grant nothing by themselves; their data access comes from the relationships. Staff roles list their permissions; a `conditional` permission is held only while its condition holds. |
 | `relationships` | `owner`: the subject acting on their own data, holds every user permission. `delegate`: acts under a grant; each grant scope maps to one permission (`scopes`), and may revoke grants it holds. The grant's tax years still apply. |
 | `serviceSets` | What a service may do with its own client token. No such client is registered in identity-service yet: `clientId` is the planned id (`taxfiller-<service>`) and `registered: false`. |
-| `denyReasons` | Closed list of reason codes for a refused request. A record the caller may not know about is 404 with the record's own code; any other refusal is 403 with the reason as `code` (`DenyReason` in each OpenAPI file; the client shows a message per reason, `apps/client/src/i18n/errorMessages.ts`). |
+| `denyReasons` | Closed list of reason codes for a refused request (`audit_unavailable`, a 503, is not one). A record the caller may not know about is 404 with the record's own code; any other refusal is 403 with the reason as `code` (`DenyReason` in each OpenAPI file; the client shows a message per reason, `apps/client/src/i18n/errorMessages.ts`). |
 
 ## Generated code
 
@@ -75,6 +75,25 @@ ISO-8601 strings, grant scopes quoted), so any YAML 1.1 or 1.2 loader reads it t
 Unknown keys are an error. The Kotlin runner (`PolicyVectorsTest`) also fails when the file stops covering every deny
 reason, every relationship, every in-person permission asked with an actor, a locked case, a second-approver allow and
 every service set; add a case when the catalogue grows.
+
+## Decision records
+
+Since PV08 every decision becomes a decision record, event `audit.decision.v1` ([events/audit.md](../events/audit.md)):
+`PermissionGuard` (libs/web) hands each decision to `DecisionAudit` (libs/security), which samples owners' own allows,
+writes the rest through the service's outbox and refuses a staff member's or a delegate's request with 503
+`audit_unavailable` when the record cannot be written. The builders are `DecisionRecords` (Kotlin), `toDecisionRecord`
+(`packages/authz`, `src/record.ts`) and `docscan.authz.to_decision_record`.
+
+[decision-records.yaml](decision-records.yaml) holds the shared examples all three run (`DecisionRecordsTest`,
+`test/record.test.ts`, `tests/test_decision_records.py`); plain YAML, synthetic UUIDs only.
+
+| Key | Shape |
+| --- | --- |
+| `version` | `1` |
+| `defaults` | `service`, `time` (ISO-8601 instant), `sampling` (`ownerReadRate`, `ownerWriteRate`) for every case |
+| `subjects` | Map of name → `sub`, `actor` (optional), `roles`; or `service: <serviceSets key>` |
+| `resources` | Map of name → `type`, `id`, `owner` (optional), `taxYear` (optional) |
+| `cases` | `name`, `subject`, `permission`, `resource`, `decision` (as `expect` in `vectors.yaml`), `decisionId`, optional `requestId`, `traceId`, `service`, `time`, `sampling`; `draw` (the random number in `[0, 1)` the sampling compares, kept when `draw < rate`); `expect`: `recorded` (kept by sampling), `failsClosed` (a lost record refuses the request), `record` (the payload, every key present) |
 
 ## Endpoint matrix
 

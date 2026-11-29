@@ -8,7 +8,6 @@ import bg.taxfiller.security.authz.OwnedResource
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.security.authz.Subjects
-import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.authz.PermissionGuard
 import org.springframework.stereotype.Service
 import java.util.UUID
@@ -71,7 +70,7 @@ class CaseAccessService(
         principal: Principal,
         permissions: List<Permission>,
     ): TaxCase {
-        val case = cases.find(id) ?: throw NotFoundException(CaseResources.CASE_NOT_FOUND)
+        val case = cases.find(id) ?: guard.requireFound(principal, permissions, type, id.toString(), CaseResources.CASE_NOT_FOUND)
         guard.require(Subjects.of(principal), permissions, CaseResources.of(case, type), CaseResources.CASE_NOT_FOUND)
         return case
     }
