@@ -38,7 +38,7 @@ class HttpFilingClientTest {
             authSeen += exchange.requestHeaders.getFirst("Authorization")
             requestsSeen += exchange.requestURI.toString()
             val refused = revealStatus.takeIf { exchange.requestURI.query?.contains("reveal=egn") == true }
-            val bytes = (if (refused != null) """{"code":"reveal_owner_only"}""" else body).toByteArray()
+            val bytes = (if (refused != null) """{"code":"owner_in_person_required"}""" else body).toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(refused ?: status, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }

@@ -1,0 +1,181 @@
+# Endpoint permissions
+
+<!-- GENERATED from contracts/openapi/*.yaml and the Kotlin controllers by scripts/check-contracts.mjs.
+     Do not edit: change the contract (`x-permission`) or the controller and run `pnpm contracts:matrix`. -->
+
+What every operation needs, from `x-permission` in each contract ([rules](README.md#endpoint-matrix)).
+"(in person)": the owner only, never a delegate or staff. "Declared in code" is what the Kotlin controller
+declares (`pnpm contracts:check` fails when it differs from the contract): `@Requires` (checked before the
+handler), `@DecidedInService` (checked in the service, which needs the record from elsewhere or filters a list),
+`@NoPermission`, "framework" (served by Spring: actuator, OIDC, form login), "not compared" (BFF, document-service).
+
+## tax-filler BFF ([bff.yaml](../openapi/bff.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/api/v1/health` | none (liveness or readiness probe; no data) | not compared |
+| GET | `/api/v1/flags` | none (client flag values; the same for everyone in a segment, no stored user data) | not compared |
+| POST | `/api/v1/estimate` | none (anonymous: public estimate without an account; nothing stored) | not compared |
+| GET | `/api/v1/home` | `case.read` | not compared |
+| GET | `/api/v1/auth/login` | none (anonymous: starts the sign-in redirect) | not compared |
+| GET | `/api/v1/auth/callback` | none (anonymous: finishes the sign-in redirect) | not compared |
+| POST | `/api/v1/auth/logout` | none (ends the caller's own session) | not compared |
+| POST | `/api/v1/auth/register` | none (anonymous: relays registration to identity-service) | not compared |
+| POST | `/api/v1/auth/verify-email` | none (anonymous: the e-mail link token is the proof) | not compared |
+| POST | `/api/v1/auth/password-reset/requests` | none (anonymous: always answers the same) | not compared |
+| POST | `/api/v1/auth/password-reset/confirm` | none (anonymous: the reset link token is the proof) | not compared |
+| GET | `/api/v1/me` | none (the caller's own session (who is signed in, CSRF token); no stored user data) | not compared |
+| GET | `/api/v1/cases` | `case.read` | not compared |
+| POST | `/api/v1/cases` | `case.manage` (in person) | not compared |
+| GET | `/api/v1/cases/{id}` | `case.read` | not compared |
+| GET | `/api/v1/cases/{id}/interview` | `case.read` | not compared |
+| PUT | `/api/v1/cases/{id}/answers/{key}` | `case.write` | not compared |
+| GET | `/api/v1/cases/{id}/documents` | `document.read` | not compared |
+| POST | `/api/v1/cases/{id}/documents` | `document.upload` | not compared |
+| GET | `/api/v1/cases/{id}/documents/required` | `document.read` | not compared |
+| GET | `/api/v1/cases/{id}/documents/{documentId}` | `document.read` | not compared |
+| DELETE | `/api/v1/cases/{id}/documents/{documentId}` | `case.write` + `document.upload` | not compared |
+| POST | `/api/v1/cases/{id}/documents/{documentId}/complete` | `document.upload` | not compared |
+| GET | `/api/v1/cases/{id}/documents/{documentId}/pages/{file}` | `document.read` | not compared |
+| GET | `/api/v1/cases/{id}/proposals/{documentId}` | `document.read` | not compared |
+| POST | `/api/v1/cases/{id}/proposals/{documentId}/confirm` | `case.write` + `document.upload` | not compared |
+| GET | `/api/v1/cases/{id}/documents/fields/{docType}` | `document.read` | not compared |
+| GET | `/api/v1/cases/{id}/documents/{documentId}/values` | `document.read` | not compared |
+| POST | `/api/v1/cases/{id}/documents/{documentId}/manual` | `case.write` + `document.upload` | not compared |
+| GET | `/api/v1/cases/{id}/details` | `case.read`; `?reveal=egn` also needs `case.personal.reveal` (in person) | not compared |
+| PUT | `/api/v1/cases/{id}/details` | `case.write` | not compared |
+| GET | `/api/v1/cases/{id}/missing` | `case.read` | not compared |
+| GET | `/api/v1/cases/{id}/review` | `case.read` | not compared |
+| POST | `/api/v1/cases/{id}/prepare` | `filing.prepare` | not compared |
+| GET | `/api/v1/cases/{id}/preparations/{preparationId}/form.pdf` | `filing.prepare` | not compared |
+| GET | `/api/admin/auth/login` | none (anonymous: starts the admin sign-in redirect) | not compared |
+| GET | `/api/admin/auth/callback` | none (anonymous: finishes the admin sign-in redirect) | not compared |
+| GET | `/api/admin/me` | none (the admin session's own identity and CSRF token) | not compared |
+| POST | `/api/admin/auth/logout` | none (ends the caller's own admin session) | not compared |
+| GET | `/api/admin/flags` | `admin.flags.write` | not compared |
+| PUT | `/api/admin/flags/{key}` | `admin.flags.write` | not compared |
+| GET | `/api/admin/flags/{key}/history` | `admin.flags.write` | not compared |
+| GET | `/api/admin/flags/{key}/evaluate` | `admin.flags.write` | not compared |
+| GET | `/api/admin/users` | `admin.users.read` | not compared |
+| GET | `/api/admin/users/{id}/sessions` | `admin.users.read` | not compared |
+| PUT | `/api/admin/users/{id}/roles` | `admin.users.roles` | not compared |
+| POST | `/api/admin/users/{id}/{action}` | `admin.users.read` | not compared |
+| GET | `/api/admin/usage/summary` | `usage.read` | not compared |
+| GET | `/api/admin/usage/daily` | `usage.read` | not compared |
+| GET | `/api/admin/usage/funnel` | `usage.read` | not compared |
+| GET | `/api/v1/account/sessions` | `account.manage` (in person) | not compared |
+| DELETE | `/api/v1/account/sessions/{id}` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/sessions/sign-out-everywhere` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/deletion` | `account.delete` (in person) | not compared |
+| GET | `/api/v1/account/export` | `account.export` (in person) | not compared |
+
+## document-service ([document.yaml](../openapi/document.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/documents` | `document.read` | not compared |
+| POST | `/documents` | `document.upload` | not compared |
+| POST | `/documents/{documentId}/complete` | `document.upload` | not compared |
+| GET | `/documents/{documentId}` | `document.read` | not compared |
+| DELETE | `/documents/{documentId}` | `document.upload` | not compared |
+| GET | `/documents/{documentId}/pages/{page}.png` | `document.read` | not compared |
+| GET | `/health/live` | none (liveness or readiness probe; no data) | not compared |
+| GET | `/health/ready` | none (liveness or readiness probe; no data) | not compared |
+| GET | `/users/me/export` | `account.export` (in person) | not compared |
+
+## filing-service ([filing.yaml](../openapi/filing.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/cases` | `case.read`; decided case by case; a delegate sees only the granted tax years | @DecidedInService |
+| POST | `/cases` | `case.manage` (in person); a delegated token gets 403 `owner_in_person_required` | @Requires |
+| GET | `/cases/{id}` | `case.read` | @Requires |
+| POST | `/cases/{id}/transitions` | `case.write`; `abandoned` also needs `case.manage` (in person); `ready_for_review` reads the missing list (`case.read`) | @Requires |
+| GET | `/cases/{id}/interview` | `case.read` | @Requires |
+| PUT | `/cases/{id}/answers/{key}` | `case.write` | @Requires |
+| GET | `/cases/{id}/documents/required` | `document.read` | @Requires |
+| GET | `/cases/{id}/documents` | `document.read` | @Requires |
+| GET | `/cases/{id}/proposals/{documentId}` | `document.read` | @Requires |
+| POST | `/cases/{id}/proposals/{documentId}/confirm` | `case.write` + `document.upload` | @Requires |
+| GET | `/cases/{id}/documents/fields/{docType}` | `document.read` | @Requires |
+| GET | `/cases/{id}/documents/{documentId}/values` | `document.read` | @Requires |
+| DELETE | `/cases/{id}/documents/{documentId}` | `case.write` + `document.upload` | @Requires |
+| POST | `/cases/{id}/documents/{documentId}/manual` | `case.write` + `document.upload` | @Requires |
+| GET | `/cases/{id}/details` | `case.read`; `?reveal=egn` also needs `case.personal.reveal` (in person) | @Requires |
+| PUT | `/cases/{id}/details` | `case.write` | @Requires |
+| GET | `/cases/{id}/details/children` | `case.read` | @Requires |
+| GET | `/cases/{id}/computation` | `case.read` | @Requires |
+| GET | `/cases/{id}/missing` | `case.read` | @Requires |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/users/me/export` | `account.export` (in person) | @Requires |
+
+## identity-service ([identity.yaml](../openapi/identity.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| POST | `/users` | none (anonymous: registration creates an account and reads no stored data) | @NoPermission |
+| POST | `/users/verify` | none (anonymous: the e-mail link token is the proof) | @NoPermission |
+| POST | `/password-reset/requests` | none (anonymous: always answers the same, whether the e-mail exists or not) | @NoPermission |
+| POST | `/password-reset/confirm` | none (anonymous: the reset link token is the proof) | @NoPermission |
+| GET | `/users/me` | `account.manage` (in person) | @Requires |
+| DELETE | `/users/me` | `account.delete` (in person) | @Requires |
+| GET | `/users/me/export` | `account.export` (in person) | @Requires |
+| GET | `/users/me/mfa` | `account.manage` (in person) | @Requires |
+| POST | `/users/me/mfa/enrol` | `account.manage` (in person) | @Requires |
+| POST | `/users/me/mfa/activate` | `account.manage` (in person) | @Requires |
+| POST | `/users/me/mfa/recovery-codes` | `account.manage` (in person) | @Requires |
+| GET | `/users/me/sessions` | `account.manage` (in person) | @Requires |
+| DELETE | `/users/me/sessions/{sessionId}` | `account.manage` (in person) | @Requires |
+| POST | `/users/me/sessions/sign-out-everywhere` | `account.manage` (in person) | @Requires |
+| GET | `/admin/users` | `admin.users.read` | @Requires |
+| POST | `/admin/users/{id}/lock` | `admin.users.read` | @Requires |
+| POST | `/admin/users/{id}/unlock` | `admin.users.read` | @Requires |
+| POST | `/admin/users/{id}/resend-verification` | `admin.users.read` | @Requires |
+| POST | `/admin/users/{id}/sign-out-everywhere` | `admin.users.read` | @Requires |
+| PUT | `/admin/users/{id}/roles` | `admin.users.roles` | @Requires |
+| GET | `/admin/users/{id}/sessions` | `admin.users.read` | @Requires |
+| GET | `/users/{id}/erasure` | `admin.users.read` | @Requires |
+| GET | `/login` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| POST | `/login` | none (sign-in form post handled by Spring Security; no token yet) | framework (no controller) |
+| GET | `/login/otp` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| POST | `/login/otp` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| GET | `/login/otp/enrol` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| POST | `/login/otp/enrol` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| POST | `/login/otp/done` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| GET | `/logout` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| GET | `/.well-known/openid-configuration` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |
+| GET | `/oauth2/authorize` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |
+| POST | `/oauth2/token` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |
+| GET | `/oauth2/jwks` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |
+| POST | `/oauth2/revoke` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |
+| POST | `/oauth2/introspect` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |
+| GET | `/userinfo` | none (OpenID Connect: the claims of the presented token itself) | framework (no controller) |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+
+## submission-service ([submission.yaml](../openapi/submission.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/preparations` | `filing.prepare`; decided in the service on the case filing-service returns | @DecidedInService |
+| POST | `/preparations` | `filing.prepare`; decided in the service on the case filing-service returns | @DecidedInService |
+| GET | `/preparations/{id}` | `filing.prepare`; decided in the service on the stored taxpayer and tax year | @DecidedInService |
+| GET | `/preparations/{id}/form.pdf` | `filing.prepare`; decided in the service on the stored taxpayer and tax year | @DecidedInService |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/users/me/export` | `account.export` (in person) | @Requires |
+
+## tax-engine ([tax-engine.yaml](../openapi/tax-engine.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| POST | `/v1/{year}/interview/next` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| POST | `/v1/{year}/interview/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| GET | `/v1/{year}/questions` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| POST | `/v1/{year}/documents/required` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| GET | `/v1/{year}/documents/fields/{docType}` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| POST | `/v1/{year}/compute` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| POST | `/v1/{year}/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| POST | `/v1/{year}/missing` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| POST | `/v1/estimate` | none (anonymous: public estimate without an account; no case, no principal, no storage) | @NoPermission |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+
+Back to [permissions](README.md).

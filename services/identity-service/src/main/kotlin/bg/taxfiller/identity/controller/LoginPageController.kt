@@ -1,12 +1,16 @@
 package bg.taxfiller.identity.controller
 
 import bg.taxfiller.identity.IdentityProperties
+import bg.taxfiller.security.authz.NoPermission
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.web.csrf.CsrfToken
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
+
+/** Why the sign-in pages need no permission (the authorization matrix reads it). */
+private const val SIGN_IN_PAGE = "sign-in page: an HTML form before any token, no stored data"
 
 /**
  * The sign-in form and the sign-out confirmation (D20). The form itself is handled by Spring Security
@@ -18,6 +22,7 @@ class LoginPageController(
     private val props: IdentityProperties,
 ) {
     @GetMapping("/login")
+    @NoPermission(SIGN_IN_PAGE)
     fun login(
         request: HttpServletRequest,
         csrf: CsrfToken,
@@ -35,6 +40,7 @@ class LoginPageController(
         )
 
     @GetMapping("/logout")
+    @NoPermission(SIGN_IN_PAGE)
     fun logoutConfirmation(
         request: HttpServletRequest,
         csrf: CsrfToken,

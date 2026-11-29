@@ -3,6 +3,7 @@ package bg.taxfiller.identity.service
 import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.identity.model.DeletionRequester
 import bg.taxfiller.identity.repository.AccountErasureRepository
+import bg.taxfiller.security.authz.DenyReason
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.ForbiddenException
 import bg.taxfiller.web.NotFoundException
@@ -37,7 +38,7 @@ class AccountDeletionService(
         requester: DeletionRequester,
         password: String,
     ): Instant {
-        if (requester.delegated) throw ForbiddenException("delegated_token_refused")
+        if (requester.delegated) throw ForbiddenException(DenyReason.OWNER_IN_PERSON_REQUIRED.code)
         val account = accounts.find(requester.userId) ?: throw NotFoundException("user_not_found")
         if (account.status == STATUS_DELETED) throw ConflictException("already_deleted", "This account is already deleted")
         val now = clock.instant()

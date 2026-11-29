@@ -10,7 +10,8 @@ export interface AdminPrincipal {
   roles: string[];
 }
 
-const FORBIDDEN: UpstreamResponse = { status: 403, body: { code: 'forbidden' } };
+/** The BFF's own role check refused: the same deny reason the services give (catalogue `staff_role_required`). */
+const FORBIDDEN: UpstreamResponse = { status: 403, body: { code: 'staff_role_required' } };
 
 /** Forwards admin calls to admin-service and identity after the BFF's own role check (defence in depth). */
 export class AdminProxyService {

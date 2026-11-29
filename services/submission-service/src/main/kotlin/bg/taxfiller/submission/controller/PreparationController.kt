@@ -1,6 +1,7 @@
 package bg.taxfiller.submission.controller
 
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.DecidedInService
 import bg.taxfiller.submission.dto.PreparationListResponse
 import bg.taxfiller.submission.dto.PreparationResponse
 import bg.taxfiller.submission.dto.PrepareRequest
@@ -33,6 +34,7 @@ class PreparationController(
     private val mapper: PreparationMapper,
 ) {
     @PostMapping
+    @DecidedInService("filing.prepare", reason = FROM_FILING)
     fun prepare(
         @Valid @RequestBody body: PrepareRequest,
         @RequestHeader(name = "Idempotency-Key", required = false) idempotencyKey: String?,
@@ -49,6 +51,7 @@ class PreparationController(
     }
 
     @GetMapping
+    @DecidedInService("filing.prepare", reason = FROM_FILING)
     fun list(
         @RequestParam caseId: UUID,
         principal: Principal,
@@ -56,12 +59,14 @@ class PreparationController(
     ): PreparationListResponse = mapper.toResponse(service.list(principal, request.bearer(), caseId))
 
     @GetMapping("/{id}")
+    @DecidedInService("filing.prepare", reason = STORED_OWNER)
     fun get(
         @PathVariable id: UUID,
         principal: Principal,
     ): PreparationResponse = mapper.toResponse(service.get(principal, id))
 
     @GetMapping("/{id}/form.pdf", produces = [MediaType.APPLICATION_PDF_VALUE, MediaType.APPLICATION_PROBLEM_JSON_VALUE])
+    @DecidedInService("filing.prepare", reason = STORED_OWNER)
     fun form(
         @PathVariable id: UUID,
         principal: Principal,
@@ -82,5 +87,7 @@ class PreparationController(
     private companion object {
         val KEY_LENGTH = 8..100
         const val BEARER_PREFIX = 7
+        const val FROM_FILING = "the case comes from filing-service with the caller's token; decided on the owner it reports"
+        const val STORED_OWNER = "decided on the taxpayer and tax year stored with the preparation"
     }
 }

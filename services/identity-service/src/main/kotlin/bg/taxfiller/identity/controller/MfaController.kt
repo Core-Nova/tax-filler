@@ -10,6 +10,8 @@ import bg.taxfiller.identity.model.CodeOutcome
 import bg.taxfiller.identity.service.MfaAlreadyEnabledException
 import bg.taxfiller.identity.service.SecondFactorService
 import bg.taxfiller.identity.service.TotpEnrolmentService
+import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.ProblemException
 import jakarta.validation.Valid
@@ -31,12 +33,14 @@ class MfaController(
     private val mapper: AdminMapper,
 ) {
     @GetMapping
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun status(
         @AuthenticationPrincipal jwt: Jwt,
     ): MfaStatusDto = mapper.toDto(secondFactor.status(mapper.self(jwt)))
 
     /** Returns the same pending secret until it is confirmed; 409 once a second factor is active. */
     @PostMapping("/enrol")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun enrol(
         @AuthenticationPrincipal jwt: Jwt,
     ): MfaEnrolmentDto =
@@ -48,12 +52,14 @@ class MfaController(
 
     /** Confirms the first code; the response carries the ten recovery codes, shown only this once. */
     @PostMapping("/activate")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun activate(
         @AuthenticationPrincipal jwt: Jwt,
         @Valid @RequestBody body: MfaCodeRequest,
     ): RecoveryCodesDto = codes(secondFactor.activate(mapper.self(jwt), body.code))
 
     @PostMapping("/recovery-codes")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun regenerate(
         @AuthenticationPrincipal jwt: Jwt,
         @Valid @RequestBody body: MfaCodeRequest,

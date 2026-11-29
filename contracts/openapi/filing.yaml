@@ -61,7 +61,8 @@ paths:
       description: |
         Answers 200 with the existing case when one exists for this taxpayer and year, else creates it
         (also 200, not 201). Records `case.created` in the outbox once.
-      x-subject-rule: The taxpayer in person. A delegated token gets 404 `case_not_found`.
+      x-permission: case.manage
+      x-permission-note: 'a delegated token gets 403 `owner_in_person_required`'
       requestBody:
         required: true
         content:
@@ -79,13 +80,15 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
     get:
       tags: [cases]
       operationId: listCases
       summary: The caller's cases
       description: A delegate sees only the tax years the client granted. The answer is a bare array.
-      x-scopes: [case:read]
+      x-permission: case.read
+      x-permission-note: 'decided case by case; a delegate sees only the granted tax years'
       responses:
         '200':
           description: Cases
@@ -95,12 +98,13 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Case' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /cases/{id}:
     get:
       tags: [cases]
       operationId: getCase
       summary: One case
-      x-scopes: [case:read]
+      x-permission: case.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -109,6 +113,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Case' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /cases/{id}/transitions:
     post:
@@ -131,8 +136,8 @@ paths:
         An abandoned case is final and refuses data writes with 409 `case_not_editable`.
 
         Publishes `case.status_changed` through the outbox.
-      x-scopes: [case:write]
-      x-subject-rule: "`abandoned` needs the taxpayer in person. A delegate also needs `case:read` for `ready_for_review` (the missing list is read)."
+      x-permission: case.write
+      x-permission-note: '`abandoned` also needs `case.manage` (in person); `ready_for_review` reads the missing list (`case.read`)'
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/IfMatch' }
@@ -157,7 +162,7 @@ paths:
           description: "`owner_in_person_required`: only the taxpayer in person may abandon a case; a delegate outside its grant gets `permission_missing` or `grant_year_mismatch`; a locked case `case_locked` (PV06)"
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+              schema: { $ref: '#/components/schemas/DenyProblem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`case_changed`, `illegal_transition` or `case_not_complete`"
@@ -173,7 +178,7 @@ paths:
         Asks tax-engine what comes next. Stored answers that no longer apply (`step.obsolete`) are
         deleted. When the engine's `packVersion` differs from the one stored on the case, the stored
         version moves up; answers stay and the case `version` is not bumped.
-      x-scopes: [case:read]
+      x-permission: case.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - name: at
@@ -189,6 +194,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InterviewResponse' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /cases/{id}/answers/{key}:
     put:
@@ -199,7 +205,7 @@ paths:
         The value is validated by tax-engine first; a refusal is 400 with the engine's code as `code`
         (`not_an_option`, `too_large`, `not_a_date`, ...). Publishes `case.answered` once per case
         (the first answer).
-      x-scopes: [case:write]
+      x-permission: case.write
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - name: key
@@ -227,6 +233,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
   /cases/{id}/documents/required:
@@ -235,7 +242,7 @@ paths:
       operationId: requiredDocuments
       summary: Documents the case's answers make necessary
       description: Calls tax-engine `POST /v1/{year}/documents/required` with the stored answers and returns its body unchanged.
-      x-scopes: [documents:read]
+      x-permission: document.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -250,6 +257,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/RequiredDocument' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /cases/{id}/documents:
     get:
@@ -259,7 +267,7 @@ paths:
       description: |
         One entry per document with a proposal or stored values. A document scanned and then typed by
         hand is `TYPED` / `confirmed`; a typed document with no upload is listed too.
-      x-scopes: [documents:read]
+      x-permission: document.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -274,6 +282,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/CaseDocument' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /cases/{id}/proposals/{documentId}:
     get:
@@ -283,7 +292,7 @@ paths:
       description: |
         Fields the scanner did not find are listed with no value and confidence 0 so they can be
         typed. `warnings` is always present (possibly empty).
-      x-scopes: [documents:read]
+      x-permission: document.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -294,6 +303,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Proposal' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: "`case_not_found` or `proposal_not_found`"
           content:
@@ -309,7 +319,7 @@ paths:
         values are skipped, required ones must be present. Stores items with source = document id and
         `confirmed_by` = actor, bumps the case `version`, publishes `case.proposal_confirmed` (counts only)
         and, the first time in the case, `case.documents_started`.
-      x-scopes: [documents:write, case:write]
+      x-permission: [document.upload, case.write]
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -327,6 +337,7 @@ paths:
               schema: { $ref: '#/components/schemas/Items' }
         '400': { $ref: '#/components/responses/FieldProblem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: "`case_not_found` or `proposal_not_found`"
           content:
@@ -345,7 +356,7 @@ paths:
       description: |
         Calls tax-engine `GET /v1/{year}/documents/fields/{docType}` and returns its body unchanged: labels in both
         languages, types, which fields are required and, for a `choice` field, its `options` (J08).
-      x-scopes: [documents:read]
+      x-permission: document.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { name: docType, in: path, required: true, schema: { type: string } }
@@ -356,6 +367,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: "`case_not_found` or `document_type_unknown`"
           content:
@@ -369,7 +381,7 @@ paths:
       description: |
         Typed or confirmed values of one document, never cached. A delegate's read is recorded as
         `case.data_accessed` (category `documents`). 404 `document_not_found` when nothing is stored for it.
-      x-scopes: [documents:read]
+      x-permission: document.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -380,6 +392,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DocumentValues' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /cases/{id}/documents/{documentId}:
     delete:
@@ -390,7 +403,7 @@ paths:
         Removes the items and any proposal of the document (employer, sold property, donation, any other). It is case
         data: the version moves, a stale `If-Match` is 409 `case_changed`, and a prepared return drops back to
         `in_progress`. 404 `document_not_found` when the case holds nothing for the document (J08).
-      x-scopes: [documents:write, case:write]
+      x-permission: [document.upload, case.write]
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -402,6 +415,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Case' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
   /cases/{id}/documents/{documentId}/manual:
@@ -413,7 +427,7 @@ paths:
         "I do not have it" or "it could not be read". Typed values become items with source `typed`; a
         pending proposal for the same document is set aside (`discarded`). `documentId` is chosen by the
         caller (a new UUID for a document never uploaded).
-      x-scopes: [documents:write, case:write]
+      x-permission: [document.upload, case.write]
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -435,6 +449,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`proposal_already_confirmed` or `case_changed`"
@@ -448,12 +463,13 @@ paths:
       summary: The taxpayer's details (names, personal number, IBAN, address, contact, computation inputs)
       description: |
         `stored` is what is saved. The personal number is masked to its last four digits (`******1234`) unless
-        the **owner in person** adds `?reveal=egn`; a delegate who asks to reveal gets 403 `owner_in_person_required` (PV06; formerly `reveal_owner_only`).
+        the **owner in person** adds `?reveal=egn`; a delegate who asks to reveal gets 403 `owner_in_person_required` (PV06).
         The IBAN and address are returned whole to the owner and to a delegate with `case:read`. While nothing is
         stored, `suggested` holds values read from confirmed documents (employee or recipient name, personal
         number, payout IBAN), not stored; it is null otherwise. For anyone but the owner in person the suggested personal number and IBAN are masked to their last four characters. The response is `Cache-Control: no-store`.
         The personal number, IBAN and address are field-encrypted at rest (AES-256-GCM, key id per row).
-      x-scopes: [case:read]
+      x-permission: case.read
+      x-permission-note: '`?reveal=egn` also needs `case.personal.reveal` (in person)'
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - name: reveal
@@ -472,7 +488,7 @@ paths:
           description: "`owner_in_person_required`: a delegate asked for the whole personal number; `permission_missing` / `grant_year_mismatch`: a delegate outside its grant (PV06)"
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+              schema: { $ref: '#/components/schemas/DenyProblem' }
         '404': { $ref: '#/components/responses/Problem' }
     put:
       tags: [details]
@@ -500,7 +516,7 @@ paths:
         required when given, `postcode` four digits. An empty object is "not given". Both are field-encrypted at rest as
         one JSON value each and never sent to tax-engine (it reads the answer L7B for the spouse). Every problem is
         reported at once, by field path.
-      x-scopes: [case:write]
+      x-permission: case.write
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/IfMatch' }
@@ -528,6 +544,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
   /cases/{id}/details/children:
@@ -541,7 +558,7 @@ paths:
         person** (`whole: true`); a delegate with `case:read` gets them masked to the last four characters, and the read
         is recorded like any delegate read of the details. `personalIdKind` (`EGN` or `LNCH`, form code 1 or 3) is told
         from the whole number. Not relayed by the BFF. `Cache-Control: no-store`; never logged.
-      x-scopes: [case:read]
+      x-permission: case.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
       responses:
@@ -551,6 +568,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ChildrenDeclaration' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /cases/{id}/computation:
     get:
@@ -564,7 +582,7 @@ paths:
         result is returned without calling the engine; a result of an older version is never returned: any change
         to answers, items or details bumps the version and the next read computes again. The pack version in the
         stored result is the one the engine used at that time.
-      x-scopes: [case:read]
+      x-permission: case.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -573,6 +591,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ComputationResponse' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
         '503':
@@ -591,7 +610,7 @@ paths:
         `egn`, `address`, and `iban` only when the computation result is a refund. The client opens a question by
         `/interview/<key>`, a document tile, or the details field named by `key`. Uses the stored computation of the
         current version (computing it when needed).
-      x-scopes: [case:read]
+      x-permission: case.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -600,6 +619,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MissingResponse' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
         '503':
@@ -612,6 +632,8 @@ paths:
       operationId: healthLive
       summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
       security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
       responses:
         '200': { description: Up }
         '503': { description: Down }
@@ -623,7 +645,7 @@ paths:
         Cases with answers, the details opened (decrypted) for the owner, the confirmed document values by
         document, and the last stored computation. Personal values are in clear: it is the owner's own copy.
         The caller's token `sub` is the only filter. `Cache-Control: no-store`. Only counts are logged.
-      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`, whatever its scopes.
+      x-permission: account.export
       responses:
         '200':
           description: The caller's cases (an empty list when there are none)
@@ -631,7 +653,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/FilingExport' }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     bearer:
@@ -668,6 +690,11 @@ components:
       description: 'The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`.'
       schema: { type: string }
   responses:
+    Forbidden:
+      description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
     Problem:
       description: Error (problem details with a stable `code`)
       content:
@@ -688,6 +715,20 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    DenyReason:
+      type: string
+      description: |
+        Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
+        record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, break_glass_required, case_locked]
+    DenyProblem:
+      description: A 403 from the permission check
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
     FilingExport:
       type: object
       required: [cases]

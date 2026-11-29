@@ -98,6 +98,8 @@ paths:
       operationId: health
       summary: Liveness
       security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
       responses:
         '200':
           description: Up
@@ -123,6 +125,8 @@ paths:
         - {}
         - sessionCookie: []
         - bearer: []
+      x-permission: none
+      x-permission-reason: 'client flag values; the same for everyone in a segment, no stored user data'
       responses:
         '200':
           description: Flag values and the snapshot revision
@@ -150,6 +154,8 @@ paths:
         request counts, valid or not. Over the limit: 429 `rate_limited` with `Retry-After` in seconds. If the
         counter store is down the call is let through (the landing page keeps working).
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: public estimate without an account; nothing stored'
       requestBody:
         required: true
         content:
@@ -206,6 +212,7 @@ paths:
         open, else the first `missing` entry (`documents`, `details` or `interview` with its `key`), else `review`,
         or `prepared` once prepared. Without a case: `case` and `progress` are null, every stage `not_started`, `next`
         is `interview`. The documents read is best effort; when it fails the home still opens.
+      x-permission: case.read
       responses:
         '200':
           description: The home view
@@ -213,6 +220,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/HomeView' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -223,6 +231,8 @@ paths:
       summary: Start sign-in (redirect to identity-service, code flow with PKCE)
       description: Sets the short-lived `tf_login` cookie (10 minutes, path `/api/v1/auth`) that binds the attempt to this browser.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: starts the sign-in redirect'
       responses:
         '302': { description: Redirect to the authorize endpoint }
         '404': { $ref: '#/components/responses/Problem' }
@@ -235,6 +245,8 @@ paths:
         Exchanges the code, creates a new session (a new id every time: an id planted earlier is useless),
         sets the session cookie and redirects to the web app.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: finishes the sign-in redirect'
       parameters:
         - name: code
           in: query
@@ -265,6 +277,8 @@ paths:
         - {}
         - sessionCookie: []
         - bearer: []
+      x-permission: none
+      x-permission-reason: 'ends the caller''s own session'
       parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
       responses:
         '204': { description: Signed out; the cookie is cleared }
@@ -280,6 +294,8 @@ paths:
         Passes identity-service's `POST /users`. The answer is the same whether or not the address existed.
         Public: no session, no CSRF token.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: relays registration to identity-service'
       requestBody:
         required: true
         content:
@@ -308,6 +324,8 @@ paths:
       summary: Confirm an e-mail address with the token from the link
       description: "Public: no session, no CSRF token."
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the e-mail link token is the proof'
       requestBody:
         required: true
         content:
@@ -338,6 +356,8 @@ paths:
         `TRUST_PROXY`) goes to identity in `X-Client-Ip` for its per-address limit; an `X-Client-Ip` header sent by
         the browser is ignored. The link in the mail is valid once, for 30 minutes. Address and token are never logged.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: always answers the same'
       requestBody:
         required: true
         content:
@@ -371,6 +391,8 @@ paths:
         Passes identity-service's `POST /password-reset/confirm`. Public: no session, no CSRF token. On success every
         session of the account is ended (the person signs in again). A weak password does not spend the link.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the reset link token is the proof'
       requestBody:
         required: true
         content:
@@ -397,6 +419,8 @@ paths:
       description: |
         `csrfToken` and `sessionExpiresAt` are present only for a cookie session (a bearer caller has no
         session). The browser sends `csrfToken` back in `X-CSRF-Token` on changing requests.
+      x-permission: none
+      x-permission-reason: 'the caller''s own session (who is signed in, CSRF token); no stored user data'
       responses:
         '200':
           description: The caller
@@ -411,6 +435,7 @@ paths:
       operationId: createCase
       summary: Start (or get) the case for a tax year
       description: filing-service `POST /cases`. One case per taxpayer and year; the answer is 200 either way. `taxYear` defaults to 2026.
+      x-permission: case.manage
       parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
       requestBody:
         required: false
@@ -430,7 +455,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
     get:
@@ -438,6 +463,7 @@ paths:
       operationId: listCases
       summary: The caller's cases
       description: A bare array, as filing-service returns it.
+      x-permission: case.read
       responses:
         '200':
           description: Cases
@@ -447,6 +473,7 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Case' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}:
@@ -454,6 +481,7 @@ paths:
       tags: [cases]
       operationId: getCase
       summary: One case
+      x-permission: case.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -462,6 +490,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Case' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -473,6 +502,7 @@ paths:
       description: |
         filing-service `GET /cases/{id}/interview`. The step is rendered by the client from data only
         (`contracts/questions/README.md`; the schema is `InterviewStep` in `tax-engine.yaml`).
+      x-permission: case.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - name: at
@@ -488,6 +518,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InterviewResponse' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -496,6 +527,7 @@ paths:
       tags: [cases]
       operationId: putAnswer
       summary: Save the answer to a question; returns the next step
+      x-permission: case.write
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - name: key
@@ -530,7 +562,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -548,6 +580,7 @@ paths:
         `{documentId, status: "done", docType, source: "TYPED", typed: true, createdAt, updatedAt}`.
         The client builds tile state from this alone. When one half is missing the other is returned with
         `partial: true`. A 403 or 404 from either is never softened.
+      x-permission: document.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -557,7 +590,7 @@ paths:
               schema: { $ref: '#/components/schemas/DocumentsPage' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
     post:
@@ -568,6 +601,7 @@ paths:
         Looks up the case (for its tax year), then document-service `POST /documents`. The client then `PUT`s the
         bytes to `uploadUrl` directly (not through the BFF) and calls `complete`. The BFF does not rewrite
         `uploadUrl`.
+      x-permission: document.upload
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/CsrfToken' }
@@ -589,7 +623,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/documents/required:
@@ -597,6 +631,7 @@ paths:
       tags: [documents]
       operationId: getRequiredDocuments
       summary: Documents the case's answers make necessary
+      x-permission: document.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -611,6 +646,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/RequiredDocument' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -620,6 +656,7 @@ paths:
       operationId: getDocument
       summary: Status, document type and extracted fields (when done)
       description: "document-service `GET /documents/{id}`; the case id in the path is validated for shape only, the service checks ownership."
+      x-permission: document.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -630,6 +667,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Document' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -644,6 +682,7 @@ paths:
         reached it). When filing-service knows nothing of the document (a scan nobody confirmed) only document-service
         is asked and the answer is 204. When document-service fails after filing-service removed the values the answer
         is 502; trying again removes the file (filing-service then answers 404, which is fine).
+      x-permission: [document.upload, case.write]
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -663,7 +702,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/documents/{documentId}/complete:
@@ -671,6 +710,7 @@ paths:
       tags: [documents]
       operationId: completeUpload
       summary: Check the uploaded object and queue the scan (idempotent)
+      x-permission: document.upload
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -688,7 +728,7 @@ paths:
                   status: { $ref: '#/components/schemas/DocumentStatus' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`upload_missing`: nothing was uploaded yet"
@@ -709,6 +749,7 @@ paths:
       description: |
         `file` is `<zero-based page>.png`. The page holds personal data, so the BFF answers
         `Cache-Control: private, max-age=300` (this browser only, briefly), not document-service's `no-store`.
+      x-permission: document.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -723,6 +764,7 @@ paths:
             image/png:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404':
           description: "`page_not_found` (name not `<n>.png`) or the service's `document_not_found` / `page_not_found`"
@@ -735,6 +777,7 @@ paths:
       tags: [documents]
       operationId: getProposal
       summary: The scanner's proposed fields, with labels
+      x-permission: document.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -745,6 +788,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Proposal' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -753,6 +797,7 @@ paths:
       tags: [documents]
       operationId: confirmProposal
       summary: Store the values a person confirmed
+      x-permission: [document.upload, case.write]
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -783,7 +828,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`proposal_already_confirmed`, `proposal_not_confirmable` or `case_changed`"
@@ -797,6 +842,7 @@ paths:
       operationId: getDocumentFields
       summary: The fields of a document type, to type one by hand (J08)
       description: filing-service `GET /cases/{id}/documents/fields/{docType}` relayed unchanged (labels, types, required, `choice` options).
+      x-permission: document.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { name: docType, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
@@ -807,6 +853,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404':
           description: "`document_type_unknown` (also for a malformed type or case id) or `case_not_found`"
@@ -820,6 +867,7 @@ paths:
       operationId: getDocumentValues
       summary: The values stored for one document, to edit them (J08)
       description: "filing-service `GET /cases/{id}/documents/{documentId}/values` relayed unchanged; `Cache-Control: no-store`. 404 `document_not_found` when nothing is stored for it."
+      x-permission: document.read
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -830,6 +878,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -839,6 +888,7 @@ paths:
       operationId: enterDocumentManually
       summary: Type the values of a document instead of scanning it
       description: The BFF does not forward `If-Match` on this call (the code passes only the body); filing-service therefore skips the version check.
+      x-permission: [document.upload, case.write]
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/DocumentId' }
@@ -868,7 +918,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`proposal_already_confirmed`"
@@ -884,8 +934,10 @@ paths:
       description: |
         filing-service `GET /cases/{id}/details`, relayed unchanged (`DetailsResponse` in `filing.yaml`): `stored`
         with the personal number masked, and `suggested` values from confirmed documents while nothing is
-        stored. `?reveal=egn` is passed on (owner in person only; a delegate gets 403 `reveal_owner_only`).
+        stored. `?reveal=egn` is passed on (owner in person only; a delegate gets 403 `owner_in_person_required`).
         `Cache-Control: no-store`. The BFF never logs the body.
+      x-permission: case.read
+      x-permission-note: '`?reveal=egn` also needs `case.personal.reveal` (in person)'
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - name: reveal
@@ -900,7 +952,7 @@ paths:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
     put:
@@ -911,6 +963,7 @@ paths:
         filing-service `PUT /cases/{id}/details` with `If-Match`. A 400 `validation_failed` is relayed with its
         `errors[{field, code}]` so the screen can mark each field; values are never echoed. A save bumps the case
         version (the returned `case.version` is the one to send next).
+      x-permission: case.write
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/IfMatch' }
@@ -929,7 +982,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -944,6 +997,7 @@ paths:
         DOCUMENT → `{screen: "documents", key}` (the tile of that document type), DETAIL → `{screen: "details",
         key}` (the field). An empty `missing` means the review can open. filing's 503 `engine_unavailable` becomes
         503 with the same code (the screen offers "try again").
+      x-permission: case.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -952,6 +1006,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MissingPage' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503':
@@ -984,6 +1039,7 @@ paths:
         document type with one best-effort `GET /cases/{id}/documents` (2 s; on failure the key is the item id);
         reads that disagree on the case version give 409 `case_changed`; submission-service down → the review
         still opens with `preparation: null`.
+      x-permission: case.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -992,6 +1048,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Review' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503':
@@ -1019,6 +1076,7 @@ paths:
         before unacknowledged warnings (409).
         If step 4 fails after step 3, the case stays `ready_for_review` (harmless; any edit drops it back to
         `in_progress`) and the error is relayed.
+      x-permission: filing.prepare
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/IfMatch' }
@@ -1050,7 +1108,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`case_changed`, `case_not_complete`, `warnings_not_acknowledged`, `illegal_transition`"
@@ -1069,6 +1127,7 @@ paths:
         preparation belongs to this case (else 404). `Cache-Control: private, no-store`,
         `Content-Disposition: attachment; filename="form-2001-<year>.pdf"` (`?inline=1` → `inline`, for the
         in-app viewer). The body is never logged or buffered to disk.
+      x-permission: filing.prepare
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - name: preparationId
@@ -1086,6 +1145,7 @@ paths:
             application/pdf:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
@@ -1099,6 +1159,8 @@ paths:
         Answers only to the admin app origin (else 404). Identity refuses the admin client to anyone who is
         not staff or did not use a second factor. Sets `tf_admin_login` (10 minutes, path `/api/admin/auth`).
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: starts the admin sign-in redirect'
       responses:
         '302': { description: Redirect to the authorize endpoint }
         '404': { $ref: '#/components/responses/Problem' }
@@ -1111,6 +1173,8 @@ paths:
         On success sets the admin session cookie and redirects to the admin app. A refused sign-in redirects to
         the admin app with `?signin_error=<reason>`.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: finishes the admin sign-in redirect'
       parameters:
         - name: code
           in: query
@@ -1139,6 +1203,8 @@ paths:
       summary: The signed-in admin
       security:
         - adminCookie: []
+      x-permission: none
+      x-permission-reason: 'the admin session''s own identity and CSRF token'
       responses:
         '200':
           description: The admin session
@@ -1155,6 +1221,8 @@ paths:
       summary: End the admin session
       security:
         - adminCookie: []
+      x-permission: none
+      x-permission-reason: 'ends the caller''s own admin session'
       parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
       responses:
         '204': { description: Signed out; the cookie is cleared }
@@ -1168,7 +1236,7 @@ paths:
       operationId: adminListFlags
       summary: Every flag with its targeting for one environment
       description: admin-service `GET /admin/flags`.
-      x-roles: [ADMIN]
+      x-permission: admin.flags.write
       security:
         - adminCookie: []
       parameters: [{ $ref: '#/components/parameters/Environment' }]
@@ -1181,7 +1249,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/admin/flags/{key}:
@@ -1190,7 +1258,7 @@ paths:
       operationId: adminUpdateFlag
       summary: Replace the rule of one flag in one environment
       description: The whole rule replaces the previous one. Unknown properties are rejected (400 `validation_failed`).
-      x-roles: [ADMIN]
+      x-permission: admin.flags.write
       security:
         - adminCookie: []
       parameters:
@@ -1207,7 +1275,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: "`flag_not_found` (or the admin gate's `not_found`)"
           content:
@@ -1219,7 +1287,7 @@ paths:
       tags: [admin-flags]
       operationId: adminFlagHistory
       summary: Who changed a flag, when, from what to what
-      x-roles: [ADMIN]
+      x-permission: admin.flags.write
       security:
         - adminCookie: []
       parameters:
@@ -1236,7 +1304,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/admin/flags/{key}/evaluate:
@@ -1244,7 +1312,7 @@ paths:
       tags: [admin-flags]
       operationId: adminEvaluateFlag
       summary: Dry run, the value a subject would get now
-      x-roles: [ADMIN]
+      x-permission: admin.flags.write
       security:
         - adminCookie: []
       parameters:
@@ -1273,7 +1341,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/admin/users:
@@ -1282,7 +1350,7 @@ paths:
       operationId: adminFindUser
       summary: Find an account by exact e-mail address
       description: identity `GET /admin/users?email=`. Exact match only. The address is a query parameter; the admin app keeps it out of its own URL.
-      x-roles: [SUPPORT, ADMIN]
+      x-permission: admin.users.read
       security:
         - adminCookie: []
       parameters:
@@ -1305,7 +1373,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/admin/users/{id}/sessions:
@@ -1313,7 +1381,7 @@ paths:
       tags: [admin-users]
       operationId: adminUserSessions
       summary: Signed-in clients of an account
-      x-roles: [SUPPORT, ADMIN]
+      x-permission: admin.users.read
       security:
         - adminCookie: []
       parameters: [{ $ref: '#/components/parameters/UserId' }]
@@ -1338,7 +1406,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/admin/users/{id}/roles:
@@ -1347,7 +1415,7 @@ paths:
       operationId: adminSetRoles
       summary: Replace the roles of an account
       description: "Role names must match `^[A-Z][A-Z_]{1,39}$`; identity rejects unknown ones with `unknown_role`. `TAX_USER` is always kept."
-      x-roles: [ADMIN]
+      x-permission: admin.users.roles
       security:
         - adminCookie: []
       parameters:
@@ -1374,7 +1442,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`cannot_remove_own_admin`"
@@ -1390,7 +1458,7 @@ paths:
       description: |
         `action` is one of `lock`, `unlock`, `resend-verification`, `sign-out-everywhere`; anything else is 400
         `validation_failed`. SUPPORT may not act on an ADMIN account.
-      x-roles: [SUPPORT, ADMIN]
+      x-permission: admin.users.read
       security:
         - adminCookie: []
       parameters:
@@ -1405,7 +1473,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`cannot_lock_self` or `already_verified`"
@@ -1418,7 +1486,7 @@ paths:
       tags: [admin-usage]
       operationId: adminUsageSummary
       summary: Totals per metric for today, 7 days and 30 days
-      x-roles: [ANALYST, ADMIN]
+      x-permission: usage.read
       security:
         - adminCookie: []
       responses:
@@ -1429,7 +1497,7 @@ paths:
               schema: { $ref: '#/components/schemas/UsageSummary' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/admin/usage/daily:
@@ -1437,7 +1505,7 @@ paths:
       tags: [admin-usage]
       operationId: adminUsageDaily
       summary: Counters per day, every day of the range present
-      x-roles: [ANALYST, ADMIN]
+      x-permission: usage.read
       security:
         - adminCookie: []
       parameters:
@@ -1453,7 +1521,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/admin/usage/funnel:
@@ -1461,7 +1529,7 @@ paths:
       tags: [admin-usage]
       operationId: adminUsageFunnel
       summary: The six funnel steps in order
-      x-roles: [ANALYST, ADMIN]
+      x-permission: usage.read
       security:
         - adminCookie: []
       parameters:
@@ -1477,7 +1545,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/account/sessions:
@@ -1489,6 +1557,7 @@ paths:
       security:
         - sessionCookie: []
         - bearer: []
+      x-permission: account.manage
       responses:
         '200':
           description: Sessions
@@ -1496,7 +1565,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AccountSessions' }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/account/sessions/{id}:
     delete:
@@ -1507,13 +1576,14 @@ paths:
       security:
         - sessionCookie: []
         - bearer: []
+      x-permission: account.manage
       parameters:
         - { $ref: '#/components/parameters/CsrfToken' }
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '204': { description: Signed out }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/account/sessions/sign-out-everywhere:
@@ -1525,11 +1595,12 @@ paths:
       security:
         - sessionCookie: []
         - bearer: []
+      x-permission: account.manage
       parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
       responses:
         '204': { description: All sessions ended }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/account/deletion:
     post:
@@ -1539,12 +1610,13 @@ paths:
       description: |
         Passed on to identity-service `DELETE /users/me` (owner in person, current password typed again).
         On 202 the BFF session is destroyed and the cookie cleared; the services erase their data on
-        `user.deleted`. Errors keep identity's code: 403 `wrong_password`, 403 `delegated_token_refused`,
+        `user.deleted`. Errors keep identity's code: 403 `wrong_password`, 403 `owner_in_person_required`,
         429 `too_many_attempts`, 409 `already_deleted`. The password is never logged. It is a POST with a
         body, not a DELETE, because some proxies drop DELETE bodies.
       security:
         - sessionCookie: []
         - bearer: []
+      x-permission: account.delete
       parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
       requestBody:
         required: true
@@ -1568,7 +1640,14 @@ paths:
                   deletedAt: { type: string, format: date-time }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: "A deny reason (`owner_in_person_required` for a delegate), `csrf_token_invalid` or `wrong_password`"
+          content:
+            application/problem+json:
+              schema:
+                anyOf:
+                  - { $ref: '#/components/schemas/DenyProblem' }
+                  - { $ref: '#/components/schemas/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
@@ -1589,6 +1668,7 @@ paths:
       security:
         - sessionCookie: []
         - bearer: []
+      x-permission: account.export
       responses:
         '200':
           description: The file, as an attachment named `taxfiller-export-<date>.json`
@@ -1598,7 +1678,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AccountExportFile' }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/Problem' }
         '502':
           description: A part could not be read; no file
@@ -1700,6 +1780,11 @@ components:
       description: Limits metrics that have a tax year to it
       schema: { type: integer, minimum: 2000, maximum: 2100 }
   responses:
+    Forbidden:
+      description: Refused by the permission check (`code` a deny reason) or a missing CSRF token (`csrf_token_invalid`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
     Problem:
       description: Error (problem details with a stable `code` and `requestId`)
       content:
@@ -1718,6 +1803,28 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    DenyReason:
+      type: string
+      description: |
+        Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
+        record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, break_glass_required, case_locked]
+    DenyProblem:
+      description: A 403 from the permission check, or the BFF's own CSRF refusal
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/ForbiddenCode' }
+    ForbiddenCode:
+      description: |
+        A deny reason, or `csrf_token_invalid`: a cookie session's changing request without a valid
+        `X-CSRF-Token` (BFF only, before any permission check).
+      anyOf:
+        - $ref: '#/components/schemas/DenyReason'
+        - type: string
+          enum: [csrf_token_invalid]
     AccountSessions:
       type: object
       required: [sessions]
@@ -1757,11 +1864,13 @@ components:
           description: |
             Stable. BFF's own: unauthenticated, invalid_token, csrf_token_invalid, validation_failed,
             malformed_request, login_state_invalid, login_failed, weak_password, invalid_or_expired_link,
-            case_not_found, document_not_found, page_not_found, not_found, forbidden, upstream_error,
+            case_not_found, document_not_found, page_not_found, not_found, staff_role_required (admin routes, the
+            BFF's own role check), upstream_error,
             upstream_unavailable (admin routes), session_refresh_busy (503), request_failed (a service error without a code),
-            internal_error. Relayed from services unchanged: the codes of filing.yaml, document.yaml,
+            internal_error. Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
+            (see `Forbidden`). Relayed from services unchanged: the codes of filing.yaml, document.yaml,
             identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
-            admin_role_required, analyst_role_required, missing_from, missing_to, invalid_date,
+            missing_from, missing_to, invalid_date,
             invalid_range, range_too_long, invalid_tax_year, ...). Finish routes (phase M): warnings_not_acknowledged
             (BFF), and relayed case_not_complete, computation_has_errors, engine_unavailable, illegal_transition,
             case_not_editable, render_failed, preparation_not_found, idempotency_key_reused.

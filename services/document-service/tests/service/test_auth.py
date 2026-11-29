@@ -84,10 +84,10 @@ async def test_delegate_write_rules(client, token, sample):
     doc_id = await upload(client, ok, sample.pdf)
     no_scope = token("alice", act={"sub": "acc"}, scope="documents:read", tax_years=[2025])
     r = await client.post("/documents", json=BODY, headers=auth(no_scope))
-    assert r.status_code == 403 and r.json()["code"] == "insufficient_scope"
+    assert r.status_code == 403 and r.json()["code"] == "permission_missing"
     wrong_year = token("alice", act={"sub": "acc"}, scope="documents:write", tax_years=[2024])
     r = await client.post("/documents", json=BODY, headers=auth(wrong_year))
-    assert r.status_code == 403
+    assert r.status_code == 403 and r.json()["code"] == "grant_year_mismatch"
     assert (await client.delete(f"/documents/{doc_id}", headers=auth(no_scope))).status_code == 404
     assert (await client.delete(f"/documents/{doc_id}", headers=auth(ok))).status_code == 204
 

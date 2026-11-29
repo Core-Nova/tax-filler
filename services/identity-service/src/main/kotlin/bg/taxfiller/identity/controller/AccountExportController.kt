@@ -4,6 +4,8 @@ import bg.taxfiller.identity.dto.AccountExportDto
 import bg.taxfiller.identity.mapper.AdminMapper
 import bg.taxfiller.identity.mapper.ExportMapper
 import bg.taxfiller.identity.service.AccountExportService
+import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
@@ -18,6 +20,7 @@ class AccountExportController(
     private val mapper: ExportMapper,
 ) {
     @GetMapping("/users/me/export")
+    @Requires("account.export", resource = ResourceTypes.SELF)
     fun export(
         @AuthenticationPrincipal jwt: Jwt,
         response: HttpServletResponse,

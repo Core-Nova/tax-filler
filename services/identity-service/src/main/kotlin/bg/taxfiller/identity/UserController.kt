@@ -1,5 +1,8 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.security.authz.NoPermission
+import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import jakarta.validation.Valid
@@ -39,6 +42,7 @@ class UserController(
 ) {
     /** Always answers 202 with the same body, whether or not the address was already registered. */
     @PostMapping("/users")
+    @NoPermission("anonymous: registration creates an account and reads no stored data")
     fun register(
         @Valid @RequestBody body: RegisterRequest,
     ): ResponseEntity<Map<String, String>> {
@@ -51,6 +55,7 @@ class UserController(
     }
 
     @PostMapping("/users/verify")
+    @NoPermission("anonymous: the e-mail link token is the proof")
     fun verify(
         @Valid @RequestBody body: VerifyRequest,
     ): ResponseEntity<Void> {
@@ -61,6 +66,7 @@ class UserController(
     }
 
     @GetMapping("/users/me")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun me(
         @AuthenticationPrincipal jwt: Jwt,
     ): MeResponse {

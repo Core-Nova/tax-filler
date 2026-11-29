@@ -13,7 +13,9 @@ info:
     Authorization: bearer access token issued by identity (RS256, audience `taxfiller-api`).
     Data is authorized against the token `sub` (owner); a delegate (`act.sub`) needs scope
     `documents:read` / `documents:write` and the tax year in `tax_years`. Anyone who may not see a
-    document gets 404 `document_not_found`, never 403.
+    document gets 404 `document_not_found`, never 403. Each operation names its catalogue permission in
+    `x-permission`; a delegate outside its grant who asks to upload gets 403 with the deny reason
+    (`permission_missing` or `grant_year_mismatch`, see `DenyReason`).
     Page numbers are zero-based and match the `page` of each field.
 
     Checked against the code (`services/document-service/src/docscan/api`) in B17. Idempotency: no
@@ -30,8 +32,7 @@ paths:
     post:
       operationId: createDocument
       summary: Register a document and get a pre-signed upload URL
-      x-scopes: [documents:write]
-      x-subject-rule: The upload is owned by the token `sub`. A delegate needs `documents:write` and the tax year in `tax_years`, else 403 `insufficient_scope`.
+      x-permission: document.upload
       requestBody:
         required: true
         content:
@@ -49,10 +50,10 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     get:
       operationId: listDocuments
-      x-scopes: [documents:read]
+      x-permission: document.read
       summary: Documents of the caller (a delegate sees only the granted tax years)
       parameters:
         - name: caseId
@@ -72,11 +73,11 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Document' }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /documents/{documentId}/complete:
     post:
       operationId: completeUpload
-      x-scopes: [documents:write]
+      x-permission: document.upload
       summary: Check the uploaded object and queue the scan (idempotent)
       parameters: [{ $ref: '#/components/parameters/DocumentId' }]
       responses:
@@ -113,7 +114,7 @@ paths:
   /documents/{documentId}:
     get:
       operationId: getDocument
-      x-scopes: [documents:read]
+      x-permission: document.read
       summary: Status, document type and extracted fields (when done)
       parameters: [{ $ref: '#/components/parameters/DocumentId' }]
       responses:
@@ -126,7 +127,7 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
     delete:
       operationId: deleteDocument
-      x-scopes: [documents:write]
+      x-permission: document.upload
       summary: Delete the original, page images and extraction
       parameters: [{ $ref: '#/components/parameters/DocumentId' }]
       responses:
@@ -136,7 +137,7 @@ paths:
   /documents/{documentId}/pages/{page}.png:
     get:
       operationId: getPageImage
-      x-scopes: [documents:read]
+      x-permission: document.read
       summary: Page image for the confirm screen (the straightened page the fields refer to)
       parameters:
         - { $ref: '#/components/parameters/DocumentId' }
@@ -162,6 +163,8 @@ paths:
       operationId: live
       summary: Liveness
       security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
       responses:
         '200':
           description: Process is up
@@ -176,6 +179,8 @@ paths:
       operationId: ready
       summary: Readiness
       security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
       responses:
         '200':
           description: Database, storage and NATS are reachable
@@ -199,7 +204,7 @@ paths:
         The bytes are never inline, and no extracted value or OCR text is returned (confirmed values are in
         filing-service's export). `Cache-Control: no-store`: the links are secrets until they expire.
         Only a count is logged.
-      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      x-permission: account.export
       responses:
         '200':
           description: The caller's documents (an empty list when there are none)
@@ -207,7 +212,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DocumentExport' }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -218,12 +223,31 @@ components:
       required: true
       schema: { type: string, format: uuid }
   responses:
+    Forbidden:
+      description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
     Problem:
       description: Error (RFC 9457 problem details with a stable `code`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    DenyReason:
+      type: string
+      description: |
+        Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
+        record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, break_glass_required, case_locked]
+    DenyProblem:
+      description: A 403 from the permission check
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
     DocumentExport:
       type: object
       required: [documents]
@@ -258,7 +282,8 @@ components:
         code:
           type: string
           description: >
-            Stable. Includes unauthenticated, invalid_token, insufficient_scope,
+            Stable. Includes unauthenticated, invalid_token, permission_missing and grant_year_mismatch
+            (deny reasons: a delegate outside its grant asks to upload; see DenyReason),
             document_not_found, page_not_found, validation_failed, unsupported_content_type,
             file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file,
             too_many_pages, queue_unavailable, not_found, method_not_allowed, http_error,

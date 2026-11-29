@@ -77,11 +77,13 @@ class DocumentService:
 
     @staticmethod
     def _require_scope(principal: Principal, scope: str, tax_year: int | None = None) -> None:
-        if principal.is_delegated and (
-            scope not in principal.scopes
-            or (tax_year is not None and tax_year not in principal.tax_years)
-        ):
-            raise ProblemError(403, "insufficient_scope", "Not allowed")
+        """A delegate outside its grant: 403 with the catalogue's deny reason as `code` (PV07)."""
+        if not principal.is_delegated:
+            return
+        if scope not in principal.scopes:
+            raise ProblemError(403, "permission_missing", "Not allowed")
+        if tax_year is not None and tax_year not in principal.tax_years:
+            raise ProblemError(403, "grant_year_mismatch", "Not allowed")
 
     # ---------------------------------------------------------------- create
     def create(

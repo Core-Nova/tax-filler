@@ -13,6 +13,7 @@ export type Permission =
   | 'filing.submit'
   | 'account.delete'
   | 'account.export'
+  | 'account.manage'
   | 'grant.create'
   | 'grant.revoke'
   | 'audit.read.own'
@@ -115,6 +116,11 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
   },
   'account.export': {
     description: 'Download all data of the account',
+    audience: 'user',
+    inPerson: true,
+  },
+  'account.manage': {
+    description: 'Read and change own sign-in settings (profile, second factor, sessions)',
     audience: 'user',
     inPerson: true,
   },
@@ -221,6 +227,7 @@ export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate', Bundle>> = {
       'filing.submit',
       'account.delete',
       'account.export',
+      'account.manage',
       'grant.create',
       'grant.revoke',
       'audit.read.own',

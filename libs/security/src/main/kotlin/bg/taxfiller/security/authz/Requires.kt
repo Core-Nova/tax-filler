@@ -35,6 +35,21 @@ annotation class NoPermission(
     val reason: String,
 )
 
+/**
+ * Marks an endpoint whose permission check runs in its service, through `PermissionGuard`, instead of before the
+ * handler: the record comes from another service (submission reads the case from filing-service) or a list is
+ * filtered record by record. [value] are the catalogue keys decided there; [reason] says why it cannot be a
+ * [Requires]. Nothing enforces it at runtime: the authorization matrix (`pnpm contracts:check`) compares it with the
+ * contract's `x-permission`, and the service's own tests prove the check.
+ */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+@MustBeDocumented
+annotation class DecidedInService(
+    vararg val value: String,
+    val reason: String,
+)
+
 /** Marks the controller parameter that receives the record a [Requires] check loaded (the loader's `record`). */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.RUNTIME)

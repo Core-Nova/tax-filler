@@ -5,6 +5,7 @@ import bg.taxfiller.identity.dto.PasswordResetConfirmRequest
 import bg.taxfiller.identity.dto.PasswordResetRequest
 import bg.taxfiller.identity.service.PasswordResetService
 import bg.taxfiller.identity.service.WeakPasswordForReset
+import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.web.ProblemException
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
@@ -23,6 +24,7 @@ class PasswordResetController(
 ) {
     /** Always 202 with the same body, whether or not the address has an account and whether or not a limit was hit. */
     @PostMapping("/requests")
+    @NoPermission("anonymous: always answers the same, whether the e-mail exists or not")
     fun request(
         @Valid @RequestBody body: PasswordResetRequest,
         http: HttpServletRequest,
@@ -32,6 +34,7 @@ class PasswordResetController(
     }
 
     @PostMapping("/confirm")
+    @NoPermission("anonymous: the reset link token is the proof")
     fun confirm(
         @Valid @RequestBody body: PasswordResetConfirmRequest,
     ): ResponseEntity<Void> {

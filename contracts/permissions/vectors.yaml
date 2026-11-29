@@ -92,6 +92,7 @@ cases:
   - { name: owner submits an approved case, subject: owner, permission: filing.submit, resource: case-locked, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner deletes the account, subject: owner, permission: account.delete, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner exports the account, subject: owner, permission: account.export, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner manages own sign-in settings, subject: owner, permission: account.manage, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner creates a grant, subject: owner, permission: grant.create, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner revokes a grant they gave, subject: owner, permission: grant.revoke, resource: grant-other, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner reads own audit trail, subject: owner, permission: audit.read.own, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
@@ -123,6 +124,7 @@ cases:
   - { name: delegate cannot submit, subject: delegate-full, permission: filing.submit, resource: case-2025, expect: { decision: deny, reason: owner_in_person_required } }
   - { name: delegate cannot delete the account, subject: delegate-full, permission: account.delete, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
   - { name: delegate cannot export the account, subject: delegate-full, permission: account.export, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: delegate cannot manage the sign-in settings, subject: delegate-full, permission: account.manage, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
   - { name: delegate cannot create a grant, subject: delegate-full, permission: grant.create, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
   - { name: delegate outside the granted year, subject: delegate-full, permission: case.read, resource: case-2024, expect: { decision: deny, reason: grant_year_mismatch } }
   - { name: delegate with an expired grant, subject: delegate-expired, permission: case.read, resource: case-2025, expect: { decision: deny, reason: grant_expired } }

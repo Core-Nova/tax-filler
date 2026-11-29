@@ -9,8 +9,11 @@ Helper scripts, run from the repository root. Scripts named `vm-*.sh` run inside
 | `ci-affected.mjs`          | `pnpm ci:affected`: the jobs CI runs for a set of changed files, from the real dependency graphs (README, "Continuous integration")                          |
 | `ci-affected.test.mjs`     | Node tests for `ci-affected.mjs` and a check of `.github/workflows/ci.yml` (`pnpm ci:test`)                                                                  |
 | `check-code-shape.py`      | Python code-shape check (functions over 120 lines, nested defs) against `services/document-service/code-shape-baseline.txt`; `pnpm lint:python` runs it      |
-| `check-contracts.mjs`      | `pnpm contracts:check`: offline parse of every OpenAPI and AsyncAPI file (unique keys, one paths/components block, local $refs resolve); part of `pnpm lint` |
+| `check-contracts.mjs`      | `pnpm contracts:check`: offline parse of every OpenAPI and AsyncAPI file (unique keys, one paths/components block, local $refs resolve) and the endpoint permission matrix; part of `pnpm lint` |
 | `check-contracts.test.mjs` | Node tests for `check-contracts.mjs`                                                                                                                         |
+| `contract-permissions.mjs`      | The endpoint permission matrix for `check-contracts.mjs`: `x-permission` against the catalogue and the Kotlin controllers; writes `contracts/permissions/endpoints.md` (`pnpm contracts:matrix`) |
+| `contract-permissions.test.mjs` | Node tests for `contract-permissions.mjs` and `kotlin-endpoints.mjs` (run by `pnpm contracts:check`) |
+| `kotlin-endpoints.mjs`          | Scanner that reads Spring controller endpoints and their `@Requires` / `@DecidedInService` / `@NoPermission` from Kotlin source |
 | `check-docs.mjs`           | `pnpm docs:check`: every README and SKILL is linked from `docs/README.md`, no broken relative links                                                          |
 | `check-docs.test.mjs`      | Node tests for `check-docs.mjs`                                                                                                                              |
 | `check-secrets.mjs`        | `pnpm check:secrets`: refuses staged changes that look like real secrets                                                                                     |

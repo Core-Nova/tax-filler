@@ -6,6 +6,7 @@ import bg.taxfiller.identity.model.CodeOutcome
 import bg.taxfiller.identity.service.MfaAlreadyEnabledException
 import bg.taxfiller.identity.service.SecondFactorService
 import bg.taxfiller.identity.service.TotpEnrolmentService
+import bg.taxfiller.security.authz.NoPermission
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
@@ -17,6 +18,9 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+
+/** Why the second sign-in step needs no permission (the authorization matrix reads it). */
+private const val SIGN_IN_STEP = "sign-in step: only the session that just passed the password, before any token"
 
 /**
  * The second step of the browser sign-in: enter a code, or enrol first (staff accounts must have a
@@ -30,6 +34,7 @@ class MfaLoginController(
     private val languages: PageLanguages,
 ) {
     @GetMapping("/login/otp")
+    @NoPermission(SIGN_IN_STEP)
     fun verifyPage(
         request: HttpServletRequest,
         response: HttpServletResponse,
@@ -43,6 +48,7 @@ class MfaLoginController(
     }
 
     @PostMapping("/login/otp")
+    @NoPermission(SIGN_IN_STEP)
     fun verify(
         request: HttpServletRequest,
         response: HttpServletResponse,
@@ -59,6 +65,7 @@ class MfaLoginController(
     }
 
     @GetMapping("/login/otp/enrol")
+    @NoPermission(SIGN_IN_STEP)
     fun enrolPage(
         request: HttpServletRequest,
         response: HttpServletResponse,
@@ -70,6 +77,7 @@ class MfaLoginController(
     }
 
     @PostMapping("/login/otp/enrol")
+    @NoPermission(SIGN_IN_STEP)
     fun enrol(
         request: HttpServletRequest,
         response: HttpServletResponse,
@@ -91,6 +99,7 @@ class MfaLoginController(
 
     /** "I saved them": finishes the sign-in that enrolment started. */
     @PostMapping("/login/otp/done")
+    @NoPermission(SIGN_IN_STEP)
     fun done(
         request: HttpServletRequest,
         response: HttpServletResponse,

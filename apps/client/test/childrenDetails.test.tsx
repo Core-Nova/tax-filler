@@ -355,7 +355,7 @@ describe('children on Your details: the questionnaire and the whole numbers', ()
     const original = globalThis.fetch;
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
       url.includes('reveal=egn')
-        ? respond({ status: 403, body: { code: 'reveal_owner_only' } })
+        ? respond({ status: 403, body: { code: 'owner_in_person_required' } })
         : original(url, init),
     );
     click('details-save');

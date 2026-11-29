@@ -8,6 +8,7 @@ import bg.taxfiller.identity.mapper.ErasureMapper
 import bg.taxfiller.identity.service.AccountDeletionService
 import bg.taxfiller.identity.service.ErasureStatusService
 import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -27,6 +28,7 @@ class AccountDeletionController(
     private val admin: AdminMapper,
 ) {
     @DeleteMapping("/users/me")
+    @Requires("account.delete", resource = ResourceTypes.SELF)
     fun delete(
         @AuthenticationPrincipal jwt: Jwt,
         @Valid @RequestBody body: DeleteAccountRequest,

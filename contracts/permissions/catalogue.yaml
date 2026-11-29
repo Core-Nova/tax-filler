@@ -10,7 +10,7 @@
 #   roles           exactly the role names of `Role` in libs/security Principal.kt
 #   relationships   bundles that follow from whose data it is (owner) or a grant (delegate)
 #   serviceSets     what a service may do when it calls with its own client token
-#   denyReasons     closed list of reason codes for a refused request (audit and logs, never the client)
+#   denyReasons     closed list of reason codes for a refused request (audit, logs and the 403 `code`)
 version: 1
 
 permissions:
@@ -51,6 +51,10 @@ permissions:
     inPerson: true
   account.export:
     description: Download all data of the account
+    audience: user
+    inPerson: true
+  account.manage:
+    description: Read and change own sign-in settings (profile, second factor, sessions)
     audience: user
     inPerson: true
   grant.create:
@@ -132,6 +136,7 @@ relationships:
       - filing.submit
       - account.delete
       - account.export
+      - account.manage
       - grant.create
       - grant.revoke
       - audit.read.own

@@ -4,6 +4,7 @@
  * from the server with each question.
  */
 import { accountMessages } from './accountMessages';
+import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { homeMessages } from './homeMessages';
 
@@ -224,6 +225,7 @@ export const messages = {
     ...finishMessages.bg,
     ...homeMessages.bg,
     ...accountMessages.bg,
+    ...errorMessages.bg,
   },
   en: {
     'app.name': 'Danak',
@@ -440,6 +442,7 @@ export const messages = {
     ...finishMessages.en,
     ...homeMessages.en,
     ...accountMessages.en,
+    ...errorMessages.en,
   },
 } as const;
 

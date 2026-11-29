@@ -143,7 +143,7 @@ renews an access token (within 60 s of expiry) exactly once per session, through
 `routes/account.ts` (deps `account` in `buildApp`): `GET /api/v1/account/sessions`,
 `DELETE /api/v1/account/sessions/:id`, `POST /api/v1/account/sessions/sign-out-everywhere` (also destroys the
 BFF session), `POST /api/v1/account/deletion` (`{password}`; on 202 destroys the BFF session; identity's codes
-`wrong_password`, `too_many_attempts`, `delegated_token_refused` pass through) and
+`wrong_password`, `too_many_attempts`, `owner_in_person_required` pass through) and
 `GET /api/v1/account/export`. The export asks the five services for `GET /users/me/export` with the user's own
 token, all at once, joins the answers (`services/accountExport.ts`, `accountExportShape.ts`) and sends one JSON
 attachment `taxfiller-export-<date>.json`. All or nothing: any part failing is 502 `export_incomplete` with

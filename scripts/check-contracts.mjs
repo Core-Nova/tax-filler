@@ -2,11 +2,16 @@
 // contracts/asyncapi parses with unique keys, has one top-level `paths` (OpenAPI) or `channels`
 // (AsyncAPI) block and one `components` block, and every local `$ref` resolves.
 // Catches a spliced or truncated file in milliseconds, without the network (`pnpm contracts:lint`
-// does the full lint). Usage: node scripts/check-contracts.mjs      (pnpm contracts:check)
-import { readdirSync, readFileSync } from 'node:fs';
+// does the full lint). Also the endpoint permission matrix (scripts/contract-permissions.mjs): every operation has
+// `x-permission` with catalogue keys, the Kotlin controllers declare the same, contracts/permissions/endpoints.md
+// is up to date.
+// Usage: node scripts/check-contracts.mjs                  (pnpm contracts:check)
+//        node scripts/check-contracts.mjs --write-matrix   writes endpoints.md (pnpm contracts:matrix)
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDocument } from 'yaml';
+import { MATRIX, permissionMatrix } from './contract-permissions.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIRS = [
@@ -93,11 +98,30 @@ export function checkContracts(root = ROOT) {
   );
 }
 
+/** Permission problems of every contract, plus a stale endpoints.md; `write` rewrites the matrix instead. */
+export function checkPermissions(root = ROOT, write = false) {
+  const { problems, matrix } = permissionMatrix(root);
+  if (write) {
+    writeFileSync(join(root, MATRIX), matrix);
+    return problems;
+  }
+  let committed = '';
+  try {
+    committed = readFileSync(join(root, MATRIX), 'utf8').replace(/\r\n/g, '\n');
+  } catch {
+    committed = '';
+  }
+  const stale =
+    committed === matrix ? [] : [`${MATRIX}: out of date, run \`pnpm contracts:matrix\``];
+  return [...problems, ...stale];
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const problems = checkContracts();
+  const write = process.argv.includes('--write-matrix');
+  const problems = [...checkContracts(), ...checkPermissions(ROOT, write)];
   if (problems.length > 0) {
     console.error(problems.map((p) => `  ${p}`).join('\n'));
     process.exit(1);
   }
-  console.log('contracts ok');
+  console.log(write ? `contracts ok, ${MATRIX} written` : 'contracts ok');
 }

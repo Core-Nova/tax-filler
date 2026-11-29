@@ -3,6 +3,8 @@ package bg.taxfiller.identity.controller
 import bg.taxfiller.identity.dto.SessionListDto
 import bg.taxfiller.identity.mapper.AdminMapper
 import bg.taxfiller.identity.service.OwnSessionService
+import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
@@ -21,6 +23,7 @@ class OwnSessionController(
     private val mapper: AdminMapper,
 ) {
     @GetMapping
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun list(
         @AuthenticationPrincipal jwt: Jwt,
     ): SessionListDto {
@@ -29,6 +32,7 @@ class OwnSessionController(
     }
 
     @DeleteMapping("/{id}")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun signOut(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -38,6 +42,7 @@ class OwnSessionController(
     }
 
     @PostMapping("/sign-out-everywhere")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun signOutEverywhere(
         @AuthenticationPrincipal jwt: Jwt,
     ): ResponseEntity<Void> {

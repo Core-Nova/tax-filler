@@ -8,7 +8,7 @@ client-facing API of the BFF, and the events on NATS.
 | [questions](questions/README.md) | The interview question format served by tax-engine rule packs | prose |
 | [computation](computation/README.md) | How tax-engine computes the result, form rows and the missing list (H13–H24) | prose |
 | [documents](documents/README.md) | The documents page end to end: needed documents, scanning, confirmation | prose |
-| [permissions](permissions/README.md) | Permission catalogue: permissions, role and relationship bundles, service sets, deny reasons; generated into Kotlin, TypeScript and Python (`pnpm authz:check`); shared decision test vectors (`vectors.yaml`) | built (generated code and the Kotlin decision function, not yet used by services) |
+| [permissions](permissions/README.md) | Permission catalogue: permissions, role and relationship bundles, service sets, deny reasons; generated into Kotlin, TypeScript and Python (`pnpm authz:check`); shared decision test vectors (`vectors.yaml`); the [endpoint matrix](permissions/endpoints.md) (operation → permission, generated) | built (every Kotlin service decides with it; matrix checked in `pnpm contracts:check`) |
 | [events/notify.md](events/notify.md) | The `notify.email.requested` command | prose |
 | [events/usage.md](events/usage.md) | Usage events and counters for the admin panel | prose |
 | [events/export.md](events/export.md) | "Download my data" (M14): the BFF fan-out to `GET /users/me/export` of five services, the file, limits, failure rules | prose |
@@ -33,9 +33,12 @@ Be clear about what exists today:
 - **The YAML files are written by hand, from the code.** There is no generator, in either direction:
   no DTO is generated from a contract and no contract is generated from code. DTOs (Kotlin data classes,
   zod schemas in the BFF, pydantic models in document-service) are written by hand to match.
-- **Nothing compares the files to the code automatically.** The only automatic check is the lint
-  (`pnpm contracts:lint`, below), which checks that each file is valid OpenAPI 3.1 or AsyncAPI 3.0 and
-  follows the recommended style rules. A contract and its code can drift apart without any test failing.
+- **Shapes are not compared with the code automatically.** The lint (`pnpm contracts:lint`, below) checks
+  that each file is valid OpenAPI 3.1 or AsyncAPI 3.0 and follows the recommended style rules; a DTO and its
+  contract can drift apart without any test failing. The one exception is access: `pnpm contracts:check`
+  (part of `pnpm lint`) fails when an operation's `x-permission` differs from what the Kotlin controller
+  declares, or when a controller endpoint is missing from the contract (filing, identity, submission,
+  tax-engine; see [permissions](permissions/README.md#endpoint-matrix)).
 - **Some tests do check shapes**, but against hand-written expectations, not against these files:
   `apps/client/test/rulepack-contract.test.ts` (rule pack against what the client renders),
   `services/tax-engine/.../DocumentsTest.kt` (required documents "in the contract shape"), the usage event
@@ -58,8 +61,13 @@ builds that, treat the files as reviewed documentation.
   `libs/web` (`Problem.kt`), mirrored by document-service (`problems.py`) and the BFF (`routes/problem.ts`).
   One exception: identity-service answers a missing or invalid bearer token with Spring Security's plain 401.
 - **Services**: bearer JWT from identity-service (RS256, audience `taxfiller-api`). Authorize on the token
-  `sub`, audit on `act.sub`. Roles and delegation scopes are marked per operation (`x-roles`, `x-scopes`,
-  `x-subject-rule`). Someone who may not see a record gets 404, not 403.
+  `sub`, audit on `act.sub`. Each operation names what it needs in `x-permission`: catalogue keys from
+  [permissions/catalogue.yaml](permissions/catalogue.yaml) (a list means all of them), or `none` with a short
+  `x-permission-reason` (public, anonymous, no user data); `x-permission-note` may add a condition (such as
+  `?reveal=egn` needing `case.personal.reveal`). `pnpm contracts:check` enforces it, compares it with the Kotlin
+  controllers and keeps the [endpoint matrix](permissions/endpoints.md) current. Someone who may not see a record
+  gets 404, not 403; any other permission refusal is 403 with a deny reason as `code` (`DenyReason` in each file,
+  equal to the catalogue's `denyReasons`; response `Forbidden`).
 - **BFF**: cookie session (`__Host-` prefix behind TLS) plus the `X-CSRF-Token` header on changing
   requests; bearer tokens for the mobile app. The admin API has its own cookie and origin.
 - **Concurrency**: the case `version` in the body, sent back in `If-Match`; a stale value is 409

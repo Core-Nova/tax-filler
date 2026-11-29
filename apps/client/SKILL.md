@@ -101,6 +101,11 @@ client. Moving on "as if saved" is therefore not done.
   older adults: large tap targets, no time limits, plain Bulgarian.
 - Every tax term gets a one-sentence explanation in place. No article numbers in
   primary copy; they live behind "why?".
+- Problem codes become text through `errorText(code)` (`error.<code>` keys). Every deny reason of a 403 (the
+  catalogue's `denyReasons`, type `ForbiddenCode` from `@taxfiller/api-types`) has its Bulgarian and English line in
+  `i18n/errorMessages.ts`; the file stops compiling when the contract gains a reason. In the questionnaire,
+  `grant_expired`, `grant_year_mismatch` and `permission_missing` count like `case_not_found`
+  (`model/caseAccess.ts`): the remembered case is dropped and the screen offers the way back to the start (journey 10).
 
 ## Design language
 

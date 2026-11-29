@@ -28,8 +28,10 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
   revoked grant ends with its 5-minute token. `Principal.mayAct` and `isOwnerInPerson` are gone: decide with the decider.
 - `authz/Requires.kt`: the Spring-free `@Requires("case.write", resource = "case")` (all listed permissions needed;
   `resource` is `platform` by default, `self` for the caller's own data, or a type the service's `ResourceOwnerLoader`
-  loads from the path variable `idParam`), `@NoPermission(reason)` for endpoints without stored user data, and
-  `@AuthorizedRecord` for the parameter that receives the loaded record. Enforced by [libs/web](../web/README.md).
+  loads from the path variable `idParam`), `@NoPermission(reason)` for endpoints without stored user data,
+  `@DecidedInService("<permission>", reason = ...)` for endpoints whose service decides with `PermissionGuard` (the
+  record comes from another service, or a list is filtered; not enforced at runtime, compared with the contract by
+  `pnpm contracts:check`), and `@AuthorizedRecord` for the parameter that receives the loaded record. Enforced by [libs/web](../web/README.md).
 - Tests: `PolicyVectorsTest` runs the shared vectors `contracts/permissions/vectors.yaml` (the test task passes the
   folder as `permissions.dir`; read with SnakeYAML) and checks they cover every deny reason, relationship, in-person
   permission with an actor and service set; `PolicyPropertiesTest` (Kotest property, fixed seed) checks the invariants.

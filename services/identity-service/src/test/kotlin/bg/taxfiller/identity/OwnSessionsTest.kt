@@ -117,12 +117,23 @@ class OwnSessionsTest : IdentityTestBase() {
     }
 
     @Test
-    fun `a delegated token is refused on all three endpoints, and so is a missing token`() {
+    fun `a delegated token is refused on the session, profile and second-factor endpoints, and so is a missing token`() {
         val (id, _) = createUser()
-        val delegated = jwt().jwt { it.subject(id.toString()).claim("act", mapOf("sub" to UUID.randomUUID().toString())) }
+        val delegated =
+            jwt().jwt {
+                it
+                    .subject(id.toString())
+                    .claim("act", mapOf("sub" to UUID.randomUUID().toString()))
+                    .claim("delegation_id", "grant-1")
+            }
         mvc.get("/users/me/sessions") { with(delegated) }.andExpect { status { isForbidden() } }
         mvc.delete("/users/me/sessions/${UUID.randomUUID()}") { with(delegated) }.andExpect { status { isForbidden() } }
         mvc.post("/users/me/sessions/sign-out-everywhere") { with(delegated) }.andExpect { status { isForbidden() } }
+        mvc.get("/users/me") { with(delegated) }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("owner_in_person_required") }
+        }
+        mvc.get("/users/me/mfa") { with(delegated) }.andExpect { status { isForbidden() } }
         mvc.get("/users/me/sessions").andExpect { status { isUnauthorized() } }
     }
 

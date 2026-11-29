@@ -68,8 +68,8 @@ paths:
       operationId: prepareReturn
       summary: Prepare a return from a complete case
       description: Stores the immutable snapshot and renders the PDF. Preconditions are in the API description.
-      x-scopes: [filing:prepare]
-      x-subject-rule: The taxpayer in person, or a delegate with `filing:prepare` for the case's tax year.
+      x-permission: filing.prepare
+      x-permission-note: 'decided in the service on the case filing-service returns'
       parameters:
         - name: Idempotency-Key
           in: header
@@ -93,6 +93,7 @@ paths:
               schema: { $ref: '#/components/schemas/Preparation' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`case_not_complete` or `case_changed`"
@@ -113,7 +114,8 @@ paths:
       tags: [preparations]
       operationId: listPreparations
       summary: Preparations of a case, newest first
-      x-scopes: [filing:prepare]
+      x-permission: filing.prepare
+      x-permission-note: 'decided in the service on the case filing-service returns'
       parameters:
         - name: caseId
           in: query
@@ -133,13 +135,15 @@ paths:
                     items: { $ref: '#/components/schemas/Preparation' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /preparations/{id}:
     get:
       tags: [preparations]
       operationId: getPreparation
       summary: One preparation
-      x-scopes: [filing:prepare]
+      x-permission: filing.prepare
+      x-permission-note: 'decided in the service on the stored taxpayer and tax year'
       parameters: [{ $ref: '#/components/parameters/PreparationId' }]
       responses:
         '200':
@@ -148,6 +152,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Preparation' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /preparations/{id}/form.pdf:
     get:
@@ -164,7 +169,8 @@ paths:
         spouse (Part V т. 3 and т. 6) and the repaired home's address (Part VIII т. 3) from "Your details", read from
         filing-service at each download with the caller's token (never stored in the snapshot); a number masked for a
         delegate, data of another case version or filing not answering give blank lines, and the PDF is still served.
-      x-scopes: [filing:prepare]
+      x-permission: filing.prepare
+      x-permission-note: 'decided in the service on the stored taxpayer and tax year'
       parameters: [{ $ref: '#/components/parameters/PreparationId' }]
       responses:
         '200':
@@ -178,6 +184,7 @@ paths:
             application/pdf:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`render_failed`: the snapshot could not be rendered; nothing is changed, try again or report it"
@@ -189,6 +196,8 @@ paths:
       operationId: healthLive
       summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
       security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
       responses:
         '200': { description: Up }
         '503': { description: Down }
@@ -200,7 +209,7 @@ paths:
         Every preparation of the caller (newest first) without the stored snapshot: id, case, year,
         currency, version, rule pack, status, time, channels and `pdfPath` (the PDF's path in this
         service; the BFF replaces it with its own `pdfLink`). `Cache-Control: no-store`. Only a count is logged.
-      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      x-permission: account.export
       responses:
         '200':
           description: The caller's preparations (an empty list when there are none)
@@ -208,7 +217,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SubmissionExport' }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     bearer:
@@ -223,12 +232,31 @@ components:
       required: true
       schema: { type: string, format: uuid }
   responses:
+    Forbidden:
+      description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
     Problem:
       description: Error (problem details with a stable `code`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    DenyReason:
+      type: string
+      description: |
+        Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
+        record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, break_glass_required, case_locked]
+    DenyProblem:
+      description: A 403 from the permission check
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
     SubmissionExport:
       type: object
       required: [preparations]

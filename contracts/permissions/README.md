@@ -4,7 +4,10 @@
 permission and why a request is refused. Its shape is [catalogue.schema.json](catalogue.schema.json).
 The [decision function](#decision-function) evaluates it, checked by shared [test vectors](#decision-test-vectors).
 Every Kotlin service decides with it since PV06: endpoints declare `@Requires("<permission>")` (or
-`@NoPermission(reason)`), enforced by [libs/web](../../libs/web/README.md); the BFF and document-service follow (PV07).
+`@NoPermission(reason)`), enforced by [libs/web](../../libs/web/README.md); an endpoint whose service decides itself
+(the record comes from another service, or a list is filtered) declares `@DecidedInService("<permission>", reason)`.
+Since PV07 every contract operation names its permission and the [endpoint matrix](#endpoint-matrix) checks the two
+agree; the BFF and document-service do not use the decision function yet.
 
 ## What is in it
 
@@ -15,7 +18,7 @@ Every Kotlin service decides with it since PV06: endpoints declare `@Requires("<
 | `roles` | Exactly the role names of `Role` in [libs/security](../../libs/security/README.md) `Principal.kt` (a Kotlin test fails when they differ). User roles grant nothing by themselves; their data access comes from the relationships. Staff roles list their permissions; a `conditional` permission is held only while its condition holds. |
 | `relationships` | `owner`: the subject acting on their own data, holds every user permission. `delegate`: acts under a grant; each grant scope maps to one permission (`scopes`), and may revoke grants it holds. The grant's tax years still apply. |
 | `serviceSets` | What a service may do with its own client token. No such client is registered in identity-service yet: `clientId` is the planned id (`taxfiller-<service>`) and `registered: false`. |
-| `denyReasons` | Closed list of reason codes for a refused request, for the audit trail and logs. The client still gets 404 for a record it may not know about, 403 otherwise; it never sees the code. |
+| `denyReasons` | Closed list of reason codes for a refused request. A record the caller may not know about is 404 with the record's own code; any other refusal is 403 with the reason as `code` (`DenyReason` in each OpenAPI file; the client shows a message per reason, `apps/client/src/i18n/errorMessages.ts`). |
 
 ## Generated code
 
@@ -72,6 +75,31 @@ ISO-8601 strings, grant scopes quoted), so any YAML 1.1 or 1.2 loader reads it t
 Unknown keys are an error. The Kotlin runner (`PolicyVectorsTest`) also fails when the file stops covering every deny
 reason, every relationship, every in-person permission asked with an actor, a locked case, a second-approver allow and
 every service set; add a case when the catalogue grows.
+
+## Endpoint matrix
+
+Every operation in [contracts/openapi](../openapi) says what it needs (PV07, which absorbs P01):
+
+- `x-permission`: a catalogue key, or a list of keys (all are needed), or `none`;
+- `x-permission-reason`: required with `none`, one short line (public, anonymous, a sign-in step, no user data);
+- `x-permission-note` (optional): a condition the key alone does not say, such as `?reveal=egn` needing
+  `case.personal.reveal`;
+- the 403 of a checked operation is `#/components/responses/Forbidden` (code a `DenyReason`), never the generic
+  problem; every file with a checked operation defines `DenyReason` equal to `denyReasons` here.
+
+`pnpm contracts:check` (in `pnpm lint`; [scripts/contract-permissions.mjs](../../scripts/contract-permissions.mjs))
+fails when an operation lacks `x-permission`, names an unknown key, still carries `x-scopes`, `x-roles` or
+`x-subject-rule`, or a contract names a retired error code. For the Kotlin services it also reads the controllers
+([scripts/kotlin-endpoints.mjs](../../scripts/kotlin-endpoints.mjs)) and matches them to operations by HTTP method and
+path (path variables by position): each controller endpoint must be in the contract and declare the same keys
+(`@Requires` or `@DecidedInService`) or `@NoPermission` for `none`; an operation without a controller is allowed
+only with `none` (actuator, OIDC and form login are served by Spring). [endpoints.md](endpoints.md) is the generated
+matrix; `pnpm contracts:matrix` rewrites it and the check fails when it is stale.
+
+Limits of the scanner (it reports, never guesses): mapping paths and permission keys must be string literals, a
+method-level `@RequestMapping` needs `method = [...]`, and routes added outside annotated controllers are not seen.
+The BFF, document-service, admin-service and notification-service are not compared with code (admin-service is
+described through the BFF's `/api/admin` routes; notification-service has no contract file).
 
 ## Change rule
 

@@ -81,7 +81,13 @@ class AccountExportTest : IdentityTestBase() {
     @Test
     fun `a delegated token and a missing token are refused, a deleted account is not found`() {
         val (id, _) = createUser()
-        val delegated = jwt().jwt { it.subject(id.toString()).claim("act", mapOf("sub" to UUID.randomUUID().toString())) }
+        val delegated =
+            jwt().jwt {
+                it
+                    .subject(id.toString())
+                    .claim("act", mapOf("sub" to UUID.randomUUID().toString()))
+                    .claim("delegation_id", "grant-1")
+            }
         mvc.get("/users/me/export") { with(delegated) }.andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("owner_in_person_required") }

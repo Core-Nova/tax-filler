@@ -51,6 +51,8 @@ paths:
         A pure function of the pack and the answers: same input, same step. `at` revisits an answered
         (or the current) question; an unknown, non-applicable or not yet reachable key is ignored.
         `outcome` is evaluated only when no applicable question is left unanswered.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
       parameters: [{ $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
@@ -76,6 +78,8 @@ paths:
         Codes: unknown_question, required, not_an_option, not_a_list, duplicate_option, exclusive_option,
         not_a_number, too_small, too_large, too_many_decimals, not_a_whole_number, not_a_country,
         not_text, too_long, invalid_characters, not_a_date, out_of_range.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
       parameters: [{ $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
@@ -96,6 +100,8 @@ paths:
       tags: [interview]
       operationId: getRulePack
       summary: The whole questions rule pack of the year (blocks, questions, outcomes)
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
       parameters: [{ $ref: '#/components/parameters/Year' }]
       responses:
         '200':
@@ -110,6 +116,8 @@ paths:
       tags: [documents]
       operationId: requiredDocuments
       summary: Which documents the answers make necessary
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
       parameters: [{ $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
@@ -136,6 +144,8 @@ paths:
       tags: [documents]
       operationId: documentFields
       summary: The fields of one document type, with labels and answer types
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
       parameters:
         - { $ref: '#/components/parameters/Year' }
         - name: docType
@@ -164,6 +174,8 @@ paths:
         Money is a string with 2 decimals; the currency follows the year (EUR from 2026). `formRows` are filled
         from the year's `form.yaml` (code, label, value, provenance `refs`; 2 places half-up, except form rows 11 and 12,
         which the form cuts down to whole units); `appendices` is form Part III. `verify` lists every provisional parameter and form appendix the result used.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
       parameters: [{ $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
@@ -184,6 +196,8 @@ paths:
       tags: [computation]
       operationId: validateCase
       summary: Only the issues of a case (cheap, used on every answer)
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
       parameters: [{ $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
@@ -212,6 +226,8 @@ paths:
       operationId: missing
       summary: What is still needed to complete the case
       description: Unanswered questions, documents with too few items, and details the questionnaire does not collect.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
       parameters: [{ $ref: '#/components/parameters/Year' }]
       requestBody:
         required: true
@@ -246,6 +262,8 @@ paths:
         numbers; `low` and `high` are `result` minus and plus `estimate.band_percent` (provisional) of the tax due,
         so the UI says "about". `verify` always contains `estimate.band_percent`.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: public estimate without an account; no case, no principal, no storage'
       requestBody:
         required: true
         content:
@@ -273,6 +291,8 @@ paths:
       operationId: healthLive
       summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
       security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
       responses:
         '200': { description: Up }
         '503': { description: Down }

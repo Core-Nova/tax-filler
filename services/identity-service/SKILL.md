@@ -86,6 +86,12 @@ publishes `delegation.revoked` so services can drop open sessions.
 - `POST /authz/check` — `{actor, subject, action, tax_year}` → allow/deny, for
   services that need a fresh answer rather than a token claim
 
+**Access per endpoint (PV07).** Every controller method declares it, and `pnpm contracts:check` compares it with
+`x-permission` in identity.yaml ([endpoint matrix](../../contracts/permissions/endpoints.md)): the account itself
+(`GET /users/me`, second factor, own sessions) is `@Requires("account.manage", resource = SELF)`, held by the owner in
+person only (a delegated token gets 403 `owner_in_person_required`); `DELETE /users/me` is `account.delete`, the export
+`account.export`; registration, e-mail verification, password reset and the sign-in pages are `@NoPermission`.
+
 ## Events published
 
 `user.registered`, `user.verified`, `user.deleted`, `user.login_failed` (the design name is `login.failed`, for abuse
@@ -195,8 +201,8 @@ admin-service's durable consumers keep working; only the delivery changed: the r
 
 ## Account deletion and erasure (M14)
 
-- `DELETE /users/me {password}`: the owner in person only (a token with `act` gets 403
-  `delegated_token_refused`); the current password is typed again because access tokens carry no
+- `DELETE /users/me {password}`: the owner in person only, `@Requires("account.delete")` (a delegated token gets 403
+  `owner_in_person_required`, PV07; formerly `delegated_token_refused`); the current password is typed again because access tokens carry no
   `auth_time`. Wrong passwords count like failed sign-ins (five lock it for 15 minutes, 429).
   Answers 202 `{status: "erasure_started", deletedAt}`; 409 `already_deleted` on a repeat.
 - One transaction: `app_user` becomes a tombstone (status `deleted`, `deleted_at`, email

@@ -11,30 +11,33 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 
 private const val WEB = "org.springframework.web.bind.annotation."
 private val MAPPINGS = listOf("GetMapping", "PostMapping", "PutMapping", "DeleteMapping", "PatchMapping", "RequestMapping").map { WEB + it }
-private val ACCESS = listOf("bg.taxfiller.security.authz.Requires", "bg.taxfiller.security.authz.NoPermission")
+private val ACCESS =
+    listOf("Requires", "DecidedInService", "NoPermission").map { "bg.taxfiller.security.authz." + it }
 
 /** True when the method answers HTTP: a request mapping on a method of a `@RestController`. */
 private fun isEndpoint(method: JavaMethod): Boolean =
     method.owner.isAnnotatedWith(WEB + "RestController") && MAPPINGS.any { method.isAnnotatedWith(it) }
 
 private val declaresAccess =
-    object : ArchCondition<JavaMethod>("declare @Requires or @NoPermission") {
+    object : ArchCondition<JavaMethod>("declare @Requires, @DecidedInService or @NoPermission") {
         override fun check(
             method: JavaMethod,
             events: ConditionEvents,
         ) {
             if (!isEndpoint(method) || ACCESS.any { method.isAnnotatedWith(it) }) return
-            events.add(SimpleConditionEvent.violated(method, "${method.fullName} declares neither @Requires nor @NoPermission"))
+            val message = "${method.fullName} declares neither @Requires, @DecidedInService nor @NoPermission"
+            events.add(SimpleConditionEvent.violated(method, message))
         }
     }
 
 /**
- * PV06: every endpoint says what it needs, a permission of the catalogue (`@Requires`) or why it needs none
- * (`@NoPermission`). Annotations are matched by name, so this library needs neither Spring nor libs/security.
+ * PV06: every endpoint says what it needs, a permission of the catalogue (`@Requires`, or `@DecidedInService` when
+ * its service decides it) or why it needs none (`@NoPermission`). Annotations are matched by name, so this library
+ * needs neither Spring nor libs/security.
  */
 fun endpointAccessRule(): ArchRule = methods().should(declaresAccess).allowEmptyShould(true)
 
-/** Fails when a controller method in [basePackage] declares neither `@Requires` nor `@NoPermission`. */
+/** Fails when a controller method in [basePackage] declares none of `@Requires`, `@DecidedInService`, `@NoPermission`. */
 fun assertEveryEndpointDeclaresAccess(basePackage: String) {
     val classes =
         ClassFileImporter()

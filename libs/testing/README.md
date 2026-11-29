@@ -9,8 +9,8 @@ The rules run in freeze mode: violations already recorded in the module's
 `src/test/resources/archunit_store` are tolerated, new ones fail. Each service has an
 `ArchitectureTest` that calls the helper.
 
-`assertEveryEndpointDeclaresAccess(basePackage)` (PV06) fails when a controller method declares neither `@Requires`
-nor `@NoPermission` (matched by annotation name, no Spring or libs/security dependency); tax-engine and
+`assertEveryEndpointDeclaresAccess(basePackage)` (PV06) fails when a controller method declares none of `@Requires`,
+`@DecidedInService` and `@NoPermission` (matched by annotation name, no Spring or libs/security dependency); tax-engine and
 notification-service run it.
 
 - Build and test: `.\gradlew.bat :libs:testing:build`

@@ -49,7 +49,6 @@ export const accountMessages = {
       'Изтриваме данните ти от всички наши системи. Излязохме от всички устройства. Можеш да създадеш нов профил по всяко време.',
     'error.wrong_password': 'Паролата не е вярна.',
     'error.too_many_attempts': 'Твърде много опити. Опитай по-късно.',
-    'error.owner_in_person_required': 'Това може да го направи само собственикът на профила.',
     'error.session_not_found': 'Това устройство вече не е в списъка.',
     'error.export_rate_limited': 'Данните могат да се свалят до 3 пъти на час. Опитай по-късно.',
   },
@@ -98,7 +97,6 @@ export const accountMessages = {
       'We are deleting your data from all our systems. We signed you out of all devices. You can create a new account at any time.',
     'error.wrong_password': 'The password is not right.',
     'error.too_many_attempts': 'Too many attempts. Try again later.',
-    'error.owner_in_person_required': 'Only the owner of the account can do this.',
     'error.session_not_found': 'That device is no longer in the list.',
     'error.export_rate_limited':
       'You can download your data up to 3 times an hour. Try again later.',

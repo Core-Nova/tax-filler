@@ -6,6 +6,7 @@ import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.SavedOutcome
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.AuthorizedRecord
+import bg.taxfiller.security.authz.DecidedInService
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
@@ -86,6 +87,7 @@ class CaseController(
     }
 
     @GetMapping("/cases")
+    @DecidedInService("case.read", reason = "a list: each case is decided on its own, a delegate sees its granted years")
     fun list(principal: Principal): List<CaseResponse> {
         val all = cases.listFor(UUID.fromString(principal.subject))
         // a delegate sees only the years the client granted

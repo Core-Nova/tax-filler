@@ -8,6 +8,10 @@ type Schemas = components['schemas'];
 export type Me = Schemas['Me'];
 export type ClientFlags = Schemas['ClientFlags'];
 export type Problem = Schemas['Problem'];
+/** Why the permission check refused (contracts/permissions/catalogue.yaml `denyReasons`). */
+export type DenyReason = Schemas['DenyReason'];
+/** The `code` of a 403: a deny reason or the BFF's own `csrf_token_invalid`. */
+export type ForbiddenCode = Schemas['ForbiddenCode'];
 export type Localized = Schemas['Localized'];
 export type EditTarget = Schemas['EditTarget'];
 export type Case = Schemas['Case'];

@@ -1,0 +1,38 @@
+/**
+ * Text for every reason the permission check gives for a refusal (the `code` of a 403, the
+ * catalogue's `denyReasons` in contracts/permissions/catalogue.yaml) and the BFF's own
+ * `csrf_token_invalid`. One map for the whole app: screens show these through `errorText(code)`.
+ * The type below fails to compile when the contract gains a reason this map does not cover.
+ * Merged into `messages` in messages.ts. The tone is "ти", plain and calm.
+ */
+import type { ForbiddenCode } from '@taxfiller/api-types';
+
+type ForbiddenKey = `error.${ForbiddenCode}`;
+
+const bg = {
+  'error.not_found': 'Не намерихме това.',
+  'error.permission_missing': 'Нямаш права за това действие.',
+  'error.owner_in_person_required': 'Това може да го направи само собственикът на профила.',
+  'error.second_factor_required': 'Влез отново с код от приложението за удостоверяване.',
+  'error.grant_expired': 'Достъпът ти до тази декларация е изтекъл или е отнет.',
+  'error.grant_year_mismatch': 'Достъпът ти не включва тази данъчна година.',
+  'error.staff_role_required': 'Това е само за служители на платформата.',
+  'error.break_glass_required': 'Поддръжката вижда тези данни само при отворен случай.',
+  'error.case_locked': 'Декларацията е одобрена и вече не може да се променя.',
+  'error.csrf_token_invalid': 'Сесията трябва да се опресни. Зареди страницата отново.',
+} as const satisfies Record<ForbiddenKey, string>;
+
+const en = {
+  'error.not_found': 'We could not find this.',
+  'error.permission_missing': 'You do not have permission to do this.',
+  'error.owner_in_person_required': 'Only the owner of the account can do this.',
+  'error.second_factor_required': 'Sign in again with a code from your authenticator app.',
+  'error.grant_expired': 'Your access to this return has ended or was withdrawn.',
+  'error.grant_year_mismatch': 'Your access does not cover this tax year.',
+  'error.staff_role_required': 'This is for platform staff only.',
+  'error.break_glass_required': 'Support can see this data only in an open support case.',
+  'error.case_locked': 'The return is approved and can no longer be changed.',
+  'error.csrf_token_invalid': 'Your session needs a refresh. Reload the page.',
+} as const satisfies Record<ForbiddenKey, string>;
+
+export const errorMessages = { bg, en };

@@ -148,12 +148,19 @@ class AccountDeletionTest : IdentityTestBase() {
         val (id, _) = createUser()
         mvc
             .delete("/users/me") {
-                with(jwt().jwt { it.subject(id.toString()).claim("act", mapOf("sub" to UUID.randomUUID().toString())) })
+                with(
+                    jwt().jwt {
+                        it
+                            .subject(id.toString())
+                            .claim("act", mapOf("sub" to UUID.randomUUID().toString()))
+                            .claim("delegation_id", "grant-1")
+                    },
+                )
                 contentType = MediaType.APPLICATION_JSON
                 content = json.writeValueAsString(mapOf("password" to PASSWORD))
             }.andExpect {
                 status { isForbidden() }
-                jsonPath("$.code") { value("delegated_token_refused") }
+                jsonPath("$.code") { value("owner_in_person_required") }
             }
         deleteMe(id, "not the password at all").andExpect {
             status { isForbidden() }

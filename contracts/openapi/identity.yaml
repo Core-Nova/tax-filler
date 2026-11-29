@@ -22,9 +22,10 @@ info:
 
     Authorization rule everywhere: authorize on the token `sub`, audit on `act.sub` when present.
     Admin operations here take the audit actor from `act.sub`, else `sub`, and read the staff roles
-    from the `roles` claim. Credentials (second factor) are managed by the account owner in
-    person only: a token with `act` gets 403 `owner_in_person_required`; so does the owner's own
-    session list (`/users/me/sessions`).
+    from the `roles` claim. Each operation names its catalogue permission in `x-permission`
+    (contracts/permissions/endpoints.md). The account itself (`/users/me`, second factor, own
+    sessions) is `account.manage`, held by the owner in person only: a delegated token gets 403
+    `owner_in_person_required`, like deleting (`account.delete`) and exporting (`account.export`).
 
     **Refresh tokens** rotate on every use. A refresh token that was already rotated, presented
     again, is answered `invalid_grant` and revokes the whole authorization (every token of that
@@ -73,6 +74,8 @@ paths:
         requested through notification-service (`notify.email.requested`). Publishes `user.registered`.
         Public: no token, exempt from CSRF.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: registration creates an account and reads no stored data'
       requestBody:
         required: true
         content:
@@ -100,6 +103,8 @@ paths:
       summary: Confirm an e-mail address with the token from the link
       description: Public. Publishes `user.verified` the first time a link is used.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the e-mail link token is the proof'
       requestBody:
         required: true
         content:
@@ -132,6 +137,8 @@ paths:
         nothing is sent and the answer is unchanged. The client address is taken from the `X-Client-Ip` header
         (set by the BFF), else the caller's own address. Publishes no user event.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: always answers the same, whether the e-mail exists or not'
       parameters:
         - name: X-Client-Ip
           in: header
@@ -177,6 +184,8 @@ paths:
         session of the account is revoked (refresh tokens; access tokens already issued live out their
         10 minutes). An account with a second factor still needs it at the next sign-in. Publishes no user event.
       security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: the reset link token is the proof'
       requestBody:
         required: true
         content:
@@ -199,7 +208,7 @@ paths:
       tags: [accounts]
       operationId: getMe
       summary: The account the token belongs to
-      x-subject-rule: Reads the account of the token `sub`.
+      x-permission: account.manage
       responses:
         '200':
           description: The account
@@ -207,6 +216,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: "`user_not_found`: the token names no account"
           content:
@@ -229,7 +239,7 @@ paths:
         10 minutes) but no longer find the account here. Services erase their data on `user.deleted`
         and confirm with `user.erasure_completed`; `GET /users/{id}/erasure` shows the progress.
         Signing in afterwards fails like an unknown account; the address can be registered again.
-      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `delegated_token_refused`.
+      x-permission: account.delete
       requestBody:
         required: true
         content:
@@ -253,10 +263,13 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: "`delegated_token_refused` or `wrong_password`"
+          description: "`owner_in_person_required` (a delegated token, a deny reason) or `wrong_password`"
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+              schema:
+                anyOf:
+                  - { $ref: '#/components/schemas/DenyProblem' }
+                  - { $ref: '#/components/schemas/Problem' }
         '404':
           description: "`user_not_found`: the token names no account"
           content:
@@ -282,7 +295,7 @@ paths:
         (`contracts/events/export.md`). Holds the account, its consents, a summary of the signed-in devices
         (device label and times, no session id, no address) and whether a second factor is set up as yes or
         no. Never the password hash, the second-factor secret, recovery codes or any token. `no-store`.
-      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      x-permission: account.export
       responses:
         '200':
           description: The account's data
@@ -290,7 +303,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AccountExport' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: "`user_not_found`: the token names no account (deleted)"
           content:
@@ -301,7 +314,7 @@ paths:
       tags: [mfa]
       operationId: getMfaStatus
       summary: Whether a second factor is active and how many recovery codes are left
-      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      x-permission: account.manage
       responses:
         '200':
           description: Status
@@ -309,14 +322,14 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MfaStatus' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /users/me/mfa/enrol:
     post:
       tags: [mfa]
       operationId: beginMfaEnrolment
       summary: Start enrolling an authenticator app
       description: Returns the same pending secret until it is confirmed. The client draws the QR code from `otpauthUri`.
-      x-subject-rule: Owner in person.
+      x-permission: account.manage
       responses:
         '200':
           description: Pending secret
@@ -324,7 +337,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MfaEnrolment' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409':
           description: "`mfa_already_enabled`"
           content:
@@ -336,7 +349,7 @@ paths:
       operationId: activateMfa
       summary: Confirm the first code and receive the recovery codes
       description: The ten recovery codes are shown only in this response.
-      x-subject-rule: Owner in person.
+      x-permission: account.manage
       requestBody:
         required: true
         content:
@@ -354,7 +367,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '429':
           description: "`too_many_attempts`"
           content:
@@ -365,7 +378,7 @@ paths:
       tags: [mfa]
       operationId: regenerateRecoveryCodes
       summary: Replace the recovery codes (needs a current code)
-      x-subject-rule: Owner in person.
+      x-permission: account.manage
       requestBody:
         required: true
         content:
@@ -383,7 +396,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '429':
           description: "`too_many_attempts`"
           content:
@@ -400,7 +413,7 @@ paths:
         User-Agent when the sign-in began. No IP address and no raw User-Agent are kept or returned.
         `current` marks the session the presented access token belongs to (its `sid` claim).
         Sessions live in memory: a restart of identity-service ends them all.
-      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      x-permission: account.manage
       responses:
         '200':
           description: Sessions, oldest first
@@ -414,7 +427,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/MySession' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /users/me/sessions/{sessionId}:
     delete:
       tags: [sessions]
@@ -423,13 +436,13 @@ paths:
       description: |
         Revokes the session's refresh tokens. Access tokens already issued stay valid until they expire
         (at most 10 minutes). A session id of another account is "not found" like an unknown one.
-      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      x-permission: account.manage
       parameters:
         - { name: sessionId, in: path, required: true, schema: { type: string } }
       responses:
         '204': { description: Ended }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: "`session_not_found`"
           content:
@@ -440,11 +453,11 @@ paths:
       tags: [sessions]
       operationId: signOutMyEverywhere
       summary: Sign out everywhere, the current session included
-      x-subject-rule: Owner in person; a delegated token (`act`) gets 403 `owner_in_person_required`.
+      x-permission: account.manage
       responses:
         '204': { description: All sessions ended }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/users:
     get:
       tags: [admin]
@@ -454,7 +467,7 @@ paths:
         Exact match only (no listing, no prefix search). The e-mail is a query parameter here because
         this is service-to-service; the BFF keeps it out of the browser URL history on its side.
         Audited (`user.search`) whether allowed or not.
-      x-roles: [SUPPORT, ADMIN]
+      x-permission: admin.users.read
       parameters:
         - name: email
           in: query
@@ -478,19 +491,19 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/users/{id}/lock:
     post:
       tags: [admin]
       operationId: lockUser
       summary: Lock an account and end its sessions
-      x-roles: [SUPPORT, ADMIN]
+      x-permission: admin.users.read
       description: SUPPORT may not act on an ADMIN account (`admin_account_protected`). Cannot lock yourself.
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       responses:
         '204': { description: Locked; every refresh token revoked }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`cannot_lock_self`"
@@ -502,24 +515,24 @@ paths:
       tags: [admin]
       operationId: unlockUser
       summary: Unlock an account
-      x-roles: [SUPPORT, ADMIN]
+      x-permission: admin.users.read
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       responses:
         '204': { description: Unlocked }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /admin/users/{id}/resend-verification:
     post:
       tags: [admin]
       operationId: resendVerification
       summary: Send a new verification link
-      x-roles: [SUPPORT, ADMIN]
+      x-permission: admin.users.read
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       responses:
         '204': { description: Requested }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`already_verified`"
@@ -531,12 +544,12 @@ paths:
       tags: [admin]
       operationId: signOutEverywhere
       summary: Revoke every refresh token of the account
-      x-roles: [SUPPORT, ADMIN]
+      x-permission: admin.users.read
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       responses:
         '204': { description: Sessions ended }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /admin/users/{id}/roles:
     put:
@@ -546,7 +559,7 @@ paths:
       description: |
         `TAX_USER` is always added. Removing a role ends the account's sessions. An ADMIN cannot
         remove their own `ADMIN` role.
-      x-roles: [ADMIN]
+      x-permission: admin.users.roles
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       requestBody:
         required: true
@@ -572,7 +585,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
           description: "`cannot_remove_own_admin`"
@@ -584,7 +597,7 @@ paths:
       tags: [admin]
       operationId: listUserSessions
       summary: Signed-in clients of an account (refresh-token sessions)
-      x-roles: [SUPPORT, ADMIN]
+      x-permission: admin.users.read
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       responses:
         '200':
@@ -599,7 +612,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Session' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
   /users/{id}/erasure:
     get:
@@ -611,7 +624,7 @@ paths:
         filing-service, submission-service, document-service, notification-service), with the time its
         `user.erasure_completed` arrived or null. `complete` is true when every service confirmed.
         Audited like the other admin calls (action `user.erasure_status`).
-      x-roles: [SUPPORT, ADMIN]
+      x-permission: admin.users.read
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       responses:
         '200':
@@ -620,7 +633,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErasureStatus' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: "`erasure_not_found`: no deleted account with this id"
           content:
@@ -632,6 +645,8 @@ paths:
       operationId: loginPage
       summary: Sign-in form (Spring Security default form login, HTML)
       security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
       responses:
         '200':
           description: HTML form
@@ -648,6 +663,8 @@ paths:
         second factor are held at `/login/otp` or `/login/otp/enrol`; others continue to the
         authorize request. Five wrong passwords lock the account for 15 minutes.
       security: []
+      x-permission: none
+      x-permission-reason: 'sign-in form post handled by Spring Security; no token yet'
       requestBody:
         required: true
         content:
@@ -669,6 +686,8 @@ paths:
       summary: Enter a second-factor code (HTML)
       security: []
       description: Needs the pending sign-in session cookie; otherwise 302 to `/login`.
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
       responses:
         '200':
           description: HTML form
@@ -681,6 +700,8 @@ paths:
       operationId: submitOtp
       summary: Check a code (6-digit TOTP or a recovery code)
       security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
       requestBody:
         required: true
         content:
@@ -710,6 +731,8 @@ paths:
       operationId: otpEnrolPage
       summary: Enrol an authenticator during sign-in (HTML; staff accounts must)
       security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
       responses:
         '200':
           description: HTML with the key and setup link
@@ -722,6 +745,8 @@ paths:
       operationId: submitOtpEnrol
       summary: Confirm the first code; shows the recovery codes once
       security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
       requestBody:
         required: true
         content:
@@ -755,15 +780,33 @@ paths:
       operationId: otpDone
       summary: Finish the sign-in after the recovery codes were saved
       security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
       responses:
         '200': { description: Sign-in finished }
         '302': { description: Redirect when this step is not pending }
+  /logout:
+    get:
+      tags: [login]
+      operationId: logoutPage
+      summary: Sign-out confirmation page (HTML form that posts to Spring Security's `POST /logout`)
+      security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
+      responses:
+        '200':
+          description: HTML form
+          content:
+            text/html:
+              schema: { type: string }
   /.well-known/openid-configuration:
     get:
       tags: [oidc]
       operationId: oidcDiscovery
       summary: OpenID Connect discovery document (standard)
       security: []
+      x-permission: none
+      x-permission-reason: 'OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server'
       responses:
         '200': { description: Discovery metadata }
         '404': { $ref: '#/components/responses/Problem' }
@@ -777,6 +820,8 @@ paths:
         `taxfiller-admin` (admin panel; refused with `access_denied` unless the account has a staff role
         and used a second factor). Redirect URIs are registered per client.
       security: []
+      x-permission: none
+      x-permission-reason: 'OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server'
       responses:
         '302': { description: Redirect to `/login` or back to the client with `code` }
         '400': { $ref: '#/components/responses/Problem' }
@@ -789,6 +834,8 @@ paths:
         `client_credentials` is used by `taxfiller-bff-service` for scope `flags:read`.
         Client authentication: `client_secret_basic` or `client_secret_post`; the mobile client is public (PKCE).
       security: []
+      x-permission: none
+      x-permission-reason: 'OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server'
       requestBody:
         required: true
         content:
@@ -825,6 +872,8 @@ paths:
       operationId: oauthJwks
       summary: Public signing keys (standard). Other services verify tokens against this.
       security: []
+      x-permission: none
+      x-permission-reason: 'OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server'
       responses:
         '200':
           description: JWK set (RS256; generated at start, so it changes on restart until D08)
@@ -838,6 +887,8 @@ paths:
       operationId: oauthRevoke
       summary: Token revocation (standard)
       security: []
+      x-permission: none
+      x-permission-reason: 'OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server'
       requestBody:
         required: true
         content:
@@ -852,6 +903,8 @@ paths:
       operationId: oauthIntrospect
       summary: Token introspection (standard; client authentication required)
       security: []
+      x-permission: none
+      x-permission-reason: 'OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server'
       requestBody:
         required: true
         content:
@@ -869,6 +922,8 @@ paths:
       tags: [oidc]
       operationId: oidcUserinfo
       summary: UserInfo endpoint (standard)
+      x-permission: none
+      x-permission-reason: 'OpenID Connect: the claims of the presented token itself'
       responses:
         '200':
           description: Claims for the token
@@ -881,6 +936,8 @@ paths:
       operationId: healthLive
       summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
       security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
       responses:
         '200': { description: Up }
         '503': { description: Down }
@@ -899,6 +956,11 @@ components:
       description: Account id (UUID). A value that is not a UUID names no account (404 `user_not_found`).
       schema: { type: string }
   responses:
+    Forbidden:
+      description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
     Problem:
       description: Error (problem details with a stable `code`)
       content:
@@ -909,6 +971,20 @@ components:
       headers:
         WWW-Authenticate: { schema: { type: string } }
   schemas:
+    DenyReason:
+      type: string
+      description: |
+        Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
+        record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, break_glass_required, case_locked]
+    DenyProblem:
+      description: A 403 from the permission check
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
     Problem:
       type: object
       required: [type, title, status, code]

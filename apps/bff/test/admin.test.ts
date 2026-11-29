@@ -350,7 +350,7 @@ describe('admin roles', () => {
       const res = await call(await signIn(role), method, url);
       expect(res.statusCode).toBe(403);
       expect(res.headers['content-type']).toContain('application/problem+json');
-      expect(res.json()).toMatchObject({ code: 'forbidden' });
+      expect(res.json()).toMatchObject({ code: 'staff_role_required' });
     }
     expect(upstream.calls).toHaveLength(0);
     expect((await call(await signIn('ADMIN'), method, url)).statusCode).toBe(200);

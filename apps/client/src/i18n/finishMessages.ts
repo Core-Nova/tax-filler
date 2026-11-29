@@ -155,7 +155,6 @@ export const finishMessages = {
     'error.illegal_transition': 'Тази декларация не може да се подготви сега.',
     'error.preparation_not_found': 'Не намерихме подготвената декларация.',
     'error.render_failed': 'Не успяхме да направим PDF файла. Опитай отново.',
-    'error.reveal_owner_only': 'Само ти можеш да видиш целия номер.',
   },
   en: {
     'home.finish': 'Finish my return',
@@ -311,6 +310,5 @@ export const finishMessages = {
     'error.illegal_transition': 'This return cannot be prepared right now.',
     'error.preparation_not_found': 'We could not find the prepared return.',
     'error.render_failed': 'We could not make the PDF. Try again.',
-    'error.reveal_owner_only': 'Only you can see the whole number.',
   },
 } as const;

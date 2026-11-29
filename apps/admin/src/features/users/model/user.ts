@@ -65,9 +65,7 @@ const PROBLEMS: Record<string, string> = {
   already_verified: 'This email address is already verified.',
   user_not_found: 'This account no longer exists.',
   email_required: 'Enter the exact email address.',
-  admin_required: 'Only an administrator may change roles.',
-  support_or_admin_required: 'Your role may not use the Users section.',
-  // codes of the shared decision function (PV06); the two above are the codes from before it
+  // refusals of the shared decision function (catalogue deny reasons)
   staff_role_required: 'Your role may not use this section.',
   second_factor_required: 'Sign in again with your authenticator code to use this section.',
 };

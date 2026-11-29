@@ -77,11 +77,11 @@ describe('details', () => {
     expect(log.filter((c) => c.op === 'details').map((c) => c.args[1])).toEqual([true, false]);
   });
 
-  it('relays reveal_owner_only as 403 with its code', async () => {
-    filing.by.details = { status: 403, body: { code: 'reveal_owner_only' } };
+  it('relays owner_in_person_required as 403 with its code', async () => {
+    filing.by.details = { status: 403, body: { code: 'owner_in_person_required' } };
     const res = await app.inject({ method: 'GET', url: `${base}/details?reveal=egn`, headers });
     expect(res.statusCode).toBe(403);
-    expect(res.json().code).toBe('reveal_owner_only');
+    expect(res.json().code).toBe('owner_in_person_required');
   });
 
   it('saves with If-Match, sends the body on, and relays the new case version', async () => {

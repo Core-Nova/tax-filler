@@ -6,6 +6,7 @@ import { useAuth } from '../../../providers';
 import { errorCodeOf, fetchBlockStep, isConflict } from '../api/interviewLoader';
 import { isSameBlock } from '../model/blockPage';
 import { atFor, interviewPath, pathOf, redirectFor } from '../model/routing';
+import { isCaseAccessLost } from '../model/caseAccess';
 import { forgetCase, putHandoff, takeHandoff } from '../model/stepMemory';
 import type { Load } from './useInterviewStep';
 
@@ -100,7 +101,7 @@ export function useBlockPage(routeKey: string | undefined) {
 
   const fail = useCallback((e: unknown) => {
     const code = errorCodeOf(e);
-    if (code === 'case_not_found') forgetCase();
+    if (isCaseAccessLost(code)) forgetCase();
     setLoad({ status: 'error', code });
   }, []);
 
@@ -139,7 +140,7 @@ export function useBlockPage(routeKey: string | undefined) {
         } catch (e2) {
           fail(e2);
         }
-      } else if (errorCodeOf(e) === 'case_not_found') fail(e);
+      } else if (isCaseAccessLost(errorCodeOf(e))) fail(e);
       else setErrors((prev) => ({ ...prev, [key]: errorCodeOf(e) }));
     },
     [api, routeKey, commit, fail],

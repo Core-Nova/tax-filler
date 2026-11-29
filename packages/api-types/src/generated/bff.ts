@@ -582,7 +582,7 @@ export interface paths {
          * Your details (M07)
          * @description filing-service `GET /cases/{id}/details`, relayed unchanged (`DetailsResponse` in `filing.yaml`): `stored`
          *     with the personal number masked, and `suggested` values from confirmed documents while nothing is
-         *     stored. `?reveal=egn` is passed on (owner in person only; a delegate gets 403 `reveal_owner_only`).
+         *     stored. `?reveal=egn` is passed on (owner in person only; a delegate gets 403 `owner_in_person_required`).
          *     `Cache-Control: no-store`. The BFF never logs the body.
          */
         get: operations["getDetails"];
@@ -1070,7 +1070,7 @@ export interface paths {
          * Delete the account and its data everywhere
          * @description Passed on to identity-service `DELETE /users/me` (owner in person, current password typed again).
          *     On 202 the BFF session is destroyed and the cookie cleared; the services erase their data on
-         *     `user.deleted`. Errors keep identity's code: 403 `wrong_password`, 403 `delegated_token_refused`,
+         *     `user.deleted`. Errors keep identity's code: 403 `wrong_password`, 403 `owner_in_person_required`,
          *     429 `too_many_attempts`, 409 `already_deleted`. The password is never logged. It is a POST with a
          *     body, not a DELETE, because some proxies drop DELETE bodies.
          */
@@ -1112,6 +1112,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+         *     (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
+         *     record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
+         * @enum {string}
+         */
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "break_glass_required" | "case_locked";
+        /** @description A 403 from the permission check, or the BFF's own CSRF refusal */
+        DenyProblem: components["schemas"]["Problem"] & {
+            code?: components["schemas"]["ForbiddenCode"];
+        };
+        /**
+         * @description A deny reason, or `csrf_token_invalid`: a cookie session's changing request without a valid
+         *     `X-CSRF-Token` (BFF only, before any permission check).
+         */
+        ForbiddenCode: components["schemas"]["DenyReason"] | "csrf_token_invalid";
         AccountSessions: {
             sessions: {
                 id: string;
@@ -1147,11 +1163,13 @@ export interface components {
             /**
              * @description Stable. BFF's own: unauthenticated, invalid_token, csrf_token_invalid, validation_failed,
              *     malformed_request, login_state_invalid, login_failed, weak_password, invalid_or_expired_link,
-             *     case_not_found, document_not_found, page_not_found, not_found, forbidden, upstream_error,
+             *     case_not_found, document_not_found, page_not_found, not_found, staff_role_required (admin routes, the
+             *     BFF's own role check), upstream_error,
              *     upstream_unavailable (admin routes), session_refresh_busy (503), request_failed (a service error without a code),
-             *     internal_error. Relayed from services unchanged: the codes of filing.yaml, document.yaml,
+             *     internal_error. Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
+             *     (see `Forbidden`). Relayed from services unchanged: the codes of filing.yaml, document.yaml,
              *     identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
-             *     admin_role_required, analyst_role_required, missing_from, missing_to, invalid_date,
+             *     missing_from, missing_to, invalid_date,
              *     invalid_range, range_too_long, invalid_tax_year, ...). Finish routes (phase M): warnings_not_acknowledged
              *     (BFF), and relayed case_not_complete, computation_has_errors, engine_unavailable, illegal_transition,
              *     case_not_editable, render_failed, preparation_not_found, idempotency_key_reused.
@@ -1579,6 +1597,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description Refused by the permission check (`code` a deny reason) or a missing CSRF token (`csrf_token_invalid`) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["DenyProblem"];
+            };
+        };
         /** @description Error (problem details with a stable `code` and `requestId`) */
         Problem: {
             headers: {
@@ -1759,6 +1786,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2027,6 +2055,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
         };
@@ -2069,7 +2098,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2097,6 +2126,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2129,6 +2159,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2188,7 +2219,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             409: components["responses"]["CaseChanged"];
             502: components["responses"]["Problem"];
@@ -2217,7 +2248,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2264,7 +2295,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2294,6 +2325,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2322,6 +2354,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2367,7 +2400,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             /** @description `case_changed` */
             409: {
@@ -2415,7 +2448,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             /** @description `upload_missing`: nothing was uploaded yet */
             409: {
@@ -2463,6 +2496,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             /** @description `page_not_found` (name not `<n>.png`) or the service's `document_not_found` / `page_not_found` */
             404: {
                 headers: {
@@ -2499,6 +2533,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2553,7 +2588,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             /** @description `proposal_already_confirmed`, `proposal_not_confirmable` or `case_changed` */
             409: {
@@ -2593,6 +2628,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             /** @description `document_type_unknown` (also for a malformed type or case id) or `case_not_found` */
             404: {
                 headers: {
@@ -2631,6 +2667,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2683,7 +2720,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             /** @description `proposal_already_confirmed` */
             409: {
@@ -2722,7 +2759,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -2763,7 +2800,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             409: components["responses"]["CaseChanged"];
             502: components["responses"]["Problem"];
@@ -2792,6 +2829,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             /** @description `session_refresh_busy` (the session is kept, retry shortly) or the service is unavailable */
@@ -2827,6 +2865,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             /** @description `session_refresh_busy` (the session is kept, retry shortly) or the service is unavailable */
@@ -2887,7 +2926,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             /** @description `case_changed`, `case_not_complete`, `warnings_not_acknowledged`, `illegal_transition` */
             409: {
@@ -2928,6 +2967,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
@@ -3058,7 +3098,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -3097,7 +3137,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             /** @description `flag_not_found` (or the admin gate's `not_found`) */
             404: {
                 headers: {
@@ -3136,7 +3176,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -3173,7 +3213,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -3203,7 +3243,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -3239,7 +3279,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -3279,7 +3319,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             /** @description `cannot_remove_own_admin` */
             409: {
@@ -3321,7 +3361,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             /** @description `cannot_lock_self` or `already_verified` */
             409: {
@@ -3355,7 +3395,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -3388,7 +3428,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -3421,7 +3461,7 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
@@ -3446,7 +3486,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             502: components["responses"]["Problem"];
         };
     };
@@ -3475,7 +3515,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
@@ -3503,7 +3543,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             502: components["responses"]["Problem"];
         };
     };
@@ -3544,7 +3584,15 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            /** @description A deny reason (`owner_in_person_required` for a delegate), `csrf_token_invalid` or `wrong_password` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DenyProblem"] | components["schemas"]["Problem"];
+                };
+            };
             409: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
@@ -3571,7 +3619,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["Problem"];
             /** @description A part could not be read; no file */
             502: {

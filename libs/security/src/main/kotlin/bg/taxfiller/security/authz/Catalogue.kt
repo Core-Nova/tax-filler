@@ -47,6 +47,9 @@ enum class Permission(
     /** Download all data of the account */
     ACCOUNT_EXPORT("account.export", Audience.USER, true),
 
+    /** Read and change own sign-in settings (profile, second factor, sessions) */
+    ACCOUNT_MANAGE("account.manage", Audience.USER, true),
+
     /** Give an accountant access to own cases */
     GRANT_CREATE("grant.create", Audience.USER, true),
 
@@ -230,6 +233,7 @@ object Relationships {
                     Permission.FILING_SUBMIT,
                     Permission.ACCOUNT_DELETE,
                     Permission.ACCOUNT_EXPORT,
+                    Permission.ACCOUNT_MANAGE,
                     Permission.GRANT_CREATE,
                     Permission.GRANT_REVOKE,
                     Permission.AUDIT_READ_OWN,

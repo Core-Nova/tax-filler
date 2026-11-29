@@ -6,6 +6,7 @@ import { useAuth } from '../../../providers';
 import { atFor, redirectFor } from '../model/routing';
 import { useAnswerSubmit } from './useAnswerSubmit';
 import { useStepNavigation } from './useStepNavigation';
+import { isCaseAccessLost } from '../model/caseAccess';
 import { forgetCase, putHandoff, takeHandoff } from '../model/stepMemory';
 
 type Restore = (caseId: string, key: string | undefined) => Promise<void>;
@@ -31,7 +32,7 @@ export function useInterviewStep(routeKey: string | undefined) {
 
   const fail = useCallback((e: unknown) => {
     const code = errorCodeOf(e);
-    if (code === 'case_not_found') forgetCase();
+    if (isCaseAccessLost(code)) forgetCase();
     setLoad({ status: 'error', code });
   }, []);
 
@@ -91,7 +92,7 @@ export function useInterviewStep(routeKey: string | undefined) {
         await reloadAfterConflict(caseId, 'case_changed');
         return;
       }
-      if (errorCodeOf(e) === 'case_not_found') fail(e);
+      if (isCaseAccessLost(errorCodeOf(e))) fail(e);
       else setServerError(errorCodeOf(e));
       setBusy(false);
     },
