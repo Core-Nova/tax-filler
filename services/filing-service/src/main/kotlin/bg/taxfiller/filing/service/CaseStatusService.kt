@@ -6,9 +6,8 @@ import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
 import bg.taxfiller.security.Principal
-import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ConflictException
-import bg.taxfiller.web.ForbiddenException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
@@ -38,8 +37,9 @@ class CaseStatusService(
         bearerToken: String,
     ): TaxCase {
         val to = CaseStatus.fromWire(target) ?: throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_status", "Unknown status")
-        val case = access.authorize(id, principal, Scopes.CASE_WRITE)
-        if (to == CaseStatus.ABANDONED && !principal.isOwnerInPerson(case.taxpayerId.toString())) throw ForbiddenException("owner_only")
+        val case = access.authorizeStatusChange(id, principal, Permission.CASE_WRITE)
+        // abandoning is the taxpayer's own decision: `case.manage` is in-person (a delegate gets owner_in_person_required)
+        if (to == CaseStatus.ABANDONED) access.require(case, principal, Permission.CASE_MANAGE)
         requireVersion(case, expectedVersion)
         requireEndpointTransition(case.status, to)
         val checkedVersion = requireCompleteWhenNeeded(case, to, principal, bearerToken)

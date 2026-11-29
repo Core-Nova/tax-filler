@@ -4,6 +4,8 @@ import bg.taxfiller.notification.dto.NotificationExportDto
 import bg.taxfiller.notification.mapper.MessageExportMapper
 import bg.taxfiller.notification.service.MessageLogExportService
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
@@ -15,6 +17,7 @@ class AccountExportController(
     private val mapper: MessageExportMapper,
 ) {
     @GetMapping("/users/me/export")
+    @Requires("account.export", resource = ResourceTypes.SELF)
     fun export(
         principal: Principal,
         response: HttpServletResponse,

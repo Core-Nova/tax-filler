@@ -25,6 +25,8 @@ import bg.taxfiller.admin.service.UsageRequestGate
 import bg.taxfiller.flags.registry.FlagRegistry
 import bg.taxfiller.messaging.FlagsContract
 import bg.taxfiller.messaging.JetStreamCommandPublisher
+import bg.taxfiller.security.authz.CataloguePolicyDecider
+import bg.taxfiller.security.authz.PolicyDecider
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -42,6 +44,10 @@ class AdminConfig {
 
     @Bean
     fun clock(): Clock = Clock.systemUTC()
+
+    /** The shared decision function (permission catalogue); libs/web builds the guard and the `@Requires` check on it. */
+    @Bean
+    fun policyDecider(): PolicyDecider = CataloguePolicyDecider()
 
     /** The registry is read once at start; a malformed registry stops the service. */
     @Bean

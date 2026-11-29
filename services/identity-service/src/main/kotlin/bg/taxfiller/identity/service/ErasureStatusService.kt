@@ -25,7 +25,6 @@ data class ExpectedErasureServices(
 class ErasureStatusService(
     private val accounts: AccountErasureRepository,
     private val expected: ExpectedErasureServices,
-    private val access: AdminAccessPolicy,
     private val audit: AdminAudit,
 ) {
     private val log = LoggerFactory.getLogger(ErasureStatusService::class.java)
@@ -49,13 +48,12 @@ class ErasureStatusService(
         accounts.confirm(userId, service, at)
     }
 
-    /** For SUPPORT and ADMIN; 404 unless the account exists and is deleted. Audited like the other admin calls. */
+    /** For staff holding `admin.users.read` (declared on the controller); 404 unless the account exists and is deleted. Audited. */
     fun status(
         caller: Caller,
         userId: UUID,
     ): ErasureStatus {
         try {
-            access.requireAccountAccess(caller)
             val account = accounts.find(userId)
             val deletedAt = account?.deletedAt ?: throw NotFoundException("erasure_not_found")
             val confirmed = accounts.confirmations(userId).associate { it.service to it.confirmedAt }

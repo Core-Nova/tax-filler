@@ -173,13 +173,13 @@ class DocumentsTest : DocumentsTestBase() {
             jsonPath("$.documents[0].count") { value(2) }
         }
         (engine.tokensSeen.last() == auth.removePrefix("Bearer ")) shouldBe true
-        // a stranger, and a delegate without documents:read, get 404
+        // a stranger gets 404; a delegate without documents:read gets 403 permission_missing
         mvc.get("/cases/${case.id}/documents/required") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
         val accountant = user()
         mvc
             .get("/cases/${case.id}/documents/required") {
                 header("Authorization", delegated(owner, accountant, Scopes.CASE_READ))
-            }.andExpect { status { isNotFound() } }
+            }.andExpect { status { isForbidden() } }
         mvc
             .get("/cases/${case.id}/documents/required") {
                 header("Authorization", delegated(owner, accountant, Scopes.DOCUMENTS_READ))
@@ -440,9 +440,10 @@ class DocumentsTest : DocumentsTestBase() {
         intake.handle("document.extracted", extractedEvent(case, doc))
         val body = """{"employer_eik":"${synthetic.eik()}","taxable_income":"5"}"""
         confirm(delegated(client, accountant, Scopes.DOCUMENTS_READ, Scopes.DOCUMENTS_WRITE), case.id, doc, body).andExpect {
-            status { isNotFound() }
+            status { isForbidden() }
+            jsonPath("$.code") { value("permission_missing") }
         }
-        confirm(delegated(client, accountant, Scopes.CASE_WRITE), case.id, doc, body).andExpect { status { isNotFound() } }
+        confirm(delegated(client, accountant, Scopes.CASE_WRITE), case.id, doc, body).andExpect { status { isForbidden() } }
         confirm(bearer(user()), case.id, doc, body).andExpect { status { isNotFound() } }
         confirm(
             delegated(client, accountant, Scopes.DOCUMENTS_WRITE, Scopes.CASE_WRITE),
@@ -525,7 +526,7 @@ class DocumentsTest : DocumentsTestBase() {
         manual(auth, case.id, doc, "other", """{"amount":"1"}""").andExpect { jsonPath("$.code") { value("required") } }
         manual(bearer(user()), case.id, doc, "other", """{"description":"x"}""").andExpect { status { isNotFound() } }
         manual(delegated(owner, user(), Scopes.DOCUMENTS_WRITE), case.id, doc, "other", """{"description":"x"}""").andExpect {
-            status { isNotFound() }
+            status { isForbidden() }
         }
         itemCount(case.id) shouldBe 0
         manual(auth, case.id, doc, "other", """{"description":"x","iban":"${synthetic.bulgarianIban()}"}""").andExpect { status { isOk() } }
@@ -731,7 +732,7 @@ class DocumentsTest : DocumentsTestBase() {
         mvc
             .delete("/cases/${case.id}/documents/$keep") {
                 header("Authorization", delegated(owner, user(), Scopes.DOCUMENTS_READ))
-            }.andExpect { status { isNotFound() } }
+            }.andExpect { status { isForbidden() } }
     }
 
     @Test
@@ -742,7 +743,7 @@ class DocumentsTest : DocumentsTestBase() {
 
         fun get(auth: String) = mvc.get("/cases/${case.id}/documents") { header("Authorization", auth) }
         get(bearer(user())).andExpect { status { isNotFound() } }
-        get(delegated(owner, accountant, Scopes.CASE_READ)).andExpect { status { isNotFound() } }
+        get(delegated(owner, accountant, Scopes.CASE_READ)).andExpect { status { isForbidden() } }
         get(delegated(owner, accountant, Scopes.DOCUMENTS_READ)).andExpect { status { isOk() } }
         mvc.get("/cases/${UUID.randomUUID()}/documents") { header("Authorization", bearer(owner)) }.andExpect { status { isNotFound() } }
         mvc.get("/cases/${case.id}/documents").andExpect { status { isUnauthorized() } }

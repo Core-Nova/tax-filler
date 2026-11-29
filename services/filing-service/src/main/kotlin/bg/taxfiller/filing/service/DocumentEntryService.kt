@@ -9,7 +9,7 @@ import bg.taxfiller.filing.dto.DocumentValuesResponse
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.security.Principal
-import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.NotFoundException
 import com.fasterxml.jackson.databind.JsonNode
@@ -37,7 +37,7 @@ class DocumentEntryService(
         principal: Principal,
         bearerToken: String,
     ): JsonNode {
-        val case = access.authorize(caseId, principal, Scopes.DOCUMENTS_READ)
+        val case = access.authorize(caseId, principal, Permission.DOCUMENT_READ)
         return engine.documentFields(case.taxYear, docType, bearerToken) ?: throw NotFoundException("document_type_unknown")
     }
 
@@ -47,7 +47,7 @@ class DocumentEntryService(
         documentId: UUID,
         principal: Principal,
     ): DocumentValuesResponse {
-        val case = access.authorize(caseId, principal, Scopes.DOCUMENTS_READ)
+        val case = access.authorize(caseId, principal, Permission.DOCUMENT_READ)
         events.delegateRead(case, principal, DataCategory.DOCUMENTS)
         val rows = items.forCase(case.id).filter { it.documentId == documentId }
         val first = rows.firstOrNull() ?: throw NotFoundException("document_not_found")
@@ -66,8 +66,7 @@ class DocumentEntryService(
         expectedVersion: Int?,
         principal: Principal,
     ): TaxCase {
-        val case = access.authorize(caseId, principal, Scopes.DOCUMENTS_WRITE)
-        access.authorize(caseId, principal, Scopes.CASE_WRITE)
+        val case = access.authorize(caseId, principal, Permission.DOCUMENT_UPLOAD, Permission.CASE_WRITE)
         val hadItems = items.deleteForDocument(case.id, documentId)
         val hadProposal = proposals.delete(case.id, documentId)
         if (!hadItems && !hadProposal) throw NotFoundException("document_not_found")

@@ -32,13 +32,17 @@ data class PrepareCommand(
     val idempotencyKey: String?,
 )
 
-/** The case as filing-service reports it (`GET /cases/{id}`). */
+/**
+ * The case as filing-service reports it (`GET /cases/{id}`). [taxpayerId] is whose case it is; an older filing-service
+ * that does not send it leaves it null, and then nobody may prepare (the decision has no owner: 404).
+ */
 data class FilingCase(
     val id: UUID,
     val taxYear: Int,
     val currency: String,
     val status: String,
     val version: Int,
+    val taxpayerId: UUID? = null,
 )
 
 /** filing-service's `GET /cases/{id}/computation`: tax-engine's computation for one case version. */

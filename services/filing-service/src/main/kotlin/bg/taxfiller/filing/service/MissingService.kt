@@ -7,7 +7,7 @@ import bg.taxfiller.filing.model.MissingEntry
 import bg.taxfiller.filing.model.MissingResult
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
 import bg.taxfiller.security.Principal
-import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.authz.Permission
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.stereotype.Service
@@ -28,7 +28,7 @@ class MissingService(
         principal: Principal,
         bearerToken: String,
     ): MissingResult {
-        val case = access.authorize(id, principal, Scopes.CASE_READ)
+        val case = access.authorize(id, principal, Permission.CASE_READ)
         // the IBAN is needed only when the result is a refund, so the computation of this version comes first
         val refund = computations.forCase(case, bearerToken).isRefund
         val fromEngine =

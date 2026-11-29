@@ -1,9 +1,11 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.filing.event.CaseEventRecorder
+import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.security.Principal
-import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.authz.AuthorizedRecord
+import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
@@ -17,7 +19,6 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
 import java.util.UUID
@@ -99,14 +100,11 @@ class DocumentController(
     private val events: CaseEventRecorder,
 ) {
     @GetMapping("/cases/{id}/documents/required")
+    @Requires("document.read", resource = CaseResources.CASE)
     fun required(
-        @PathVariable id: UUID,
-        principal: Principal,
+        @AuthorizedRecord case: TaxCase,
         request: HttpServletRequest,
-    ): JsonNode {
-        val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
-        return engine.requiredDocuments(case.taxYear, cases.answers(case.id), request.bearer())
-    }
+    ): JsonNode = engine.requiredDocuments(case.taxYear, cases.answers(case.id), request.bearer())
 
     /**
      * The documents that have a proposal or stored values in this case, by source. Typed-by-hand documents
@@ -114,12 +112,12 @@ class DocumentController(
      * short `label` (the value of the type's `labelField`, e.g. an employer or recipient name).
      */
     @GetMapping("/cases/{id}/documents")
+    @Requires("document.read", resource = CaseResources.CASE)
     fun documents(
-        @PathVariable id: UUID,
+        @AuthorizedRecord case: TaxCase,
         principal: Principal,
         request: HttpServletRequest,
     ): CaseDocumentsResponse {
-        val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
         events.delegateRead(case, principal, DataCategory.DOCUMENTS)
         val stored = items.documentsForCase(case.id)
         val byDocument = proposals.forCase(case.id).associateBy { it.documentId }
@@ -176,13 +174,13 @@ class DocumentController(
     }
 
     @GetMapping("/cases/{id}/proposals/{documentId}")
+    @Requires("document.read", resource = CaseResources.CASE)
     fun proposal(
-        @PathVariable id: UUID,
+        @AuthorizedRecord case: TaxCase,
         @PathVariable documentId: UUID,
         principal: Principal,
         request: HttpServletRequest,
     ): ProposalResponse {
-        val case = authorized(id, principal, Scopes.DOCUMENTS_READ)
         events.delegateRead(case, principal, DataCategory.DOCUMENTS)
         val p = proposals.find(case.id, documentId) ?: throw NotFoundException("proposal_not_found")
         val labels = p.docType?.let { engine.documentFields(case.taxYear, it, request.bearer()) }
@@ -190,16 +188,15 @@ class DocumentController(
     }
 
     @PostMapping("/cases/{id}/proposals/{documentId}/confirm")
+    @Requires("document.upload", "case.write", resource = CaseResources.CASE)
     @Transactional
     fun confirm(
-        @PathVariable id: UUID,
+        @AuthorizedRecord case: TaxCase,
         @PathVariable documentId: UUID,
         @RequestBody body: ConfirmRequest,
-        @RequestHeader(name = "If-Match", required = false) ifMatch: String?,
         principal: Principal,
         request: HttpServletRequest,
     ): ItemsResponse {
-        val case = authorizedToWrite(id, principal)
         val p = proposals.find(case.id, documentId) ?: throw NotFoundException("proposal_not_found")
         when (p.status) {
             "pending" -> Unit
@@ -208,7 +205,7 @@ class DocumentController(
         }
         val docType = p.docType ?: throw ConflictException("proposal_not_confirmable")
         val values = validated(case, docType, body.fields, request.bearer())
-        store(case, documentId, docType, documentId.toString(), values, ifMatch, principal)
+        store(case, documentId, docType, documentId.toString(), values, request.getHeader("If-Match"), principal)
         proposals.setStatus(documentId, "confirmed")
         announceDocuments(case)
         usage.proposalConfirmed(case, docType, FieldCorrections.count(p.fields, values))
@@ -216,23 +213,22 @@ class DocumentController(
     }
 
     @PostMapping("/cases/{id}/documents/{documentId}/manual")
+    @Requires("document.upload", "case.write", resource = CaseResources.CASE)
     @Transactional
     fun manual(
-        @PathVariable id: UUID,
+        @AuthorizedRecord case: TaxCase,
         @PathVariable documentId: UUID,
         @RequestBody body: ManualRequest,
-        @RequestHeader(name = "If-Match", required = false) ifMatch: String?,
         principal: Principal,
         request: HttpServletRequest,
     ): ItemsResponse {
-        val case = authorizedToWrite(id, principal)
         val docType =
             body.docType?.takeIf { it.isNotBlank() }
                 ?: throw ProblemException(HttpStatus.BAD_REQUEST, "doc_type_required", "A document type is required")
         val existing = proposals.find(case.id, documentId)
         if (existing?.status == "confirmed") throw ConflictException("proposal_already_confirmed")
         val values = validated(case, docType, body.fields, request.bearer())
-        store(case, documentId, docType, SOURCE_TYPED, values, ifMatch, principal)
+        store(case, documentId, docType, SOURCE_TYPED, values, request.getHeader("If-Match"), principal)
         // the user typed it instead: a waiting proposal for this document is set aside
         if (existing?.status == "pending") proposals.setStatus(documentId, "discarded")
         announceDocuments(case)
@@ -346,30 +342,9 @@ class DocumentController(
         checks = f?.get("checks")?.takeIf { !it.isNull },
     )
 
-    /** Reading needs `documents:read`; a stranger's or missing case is a 404. */
-    private fun authorized(
-        id: UUID,
-        principal: Principal,
-        scope: String,
-    ): TaxCase {
-        val case = cases.find(id) ?: throw NotFoundException("case_not_found")
-        if (!principal.mayAct(case.taxpayerId.toString(), scope, case.taxYear)) throw NotFoundException("case_not_found")
-        return case
-    }
-
-    /** Confirming and typing change the case, so a delegate needs both `documents:write` and `case:write`. */
-    private fun authorizedToWrite(
-        id: UUID,
-        principal: Principal,
-    ): TaxCase {
-        val case = authorized(id, principal, Scopes.DOCUMENTS_WRITE)
-        if (!principal.mayAct(case.taxpayerId.toString(), Scopes.CASE_WRITE, case.taxYear)) throw NotFoundException("case_not_found")
-        return case
-    }
-
     private fun HttpServletRequest.bearer(): String = getHeader("Authorization").substring(7).trim()
 
-    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version, outcome)
+    private fun TaxCase.toResponse() = CaseResponse.of(this)
 
     private companion object {
         const val SOURCE_TYPED = "typed"

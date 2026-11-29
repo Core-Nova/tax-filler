@@ -1,13 +1,17 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.filing.event.CaseEventRecorder
+import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.SavedOutcome
 import bg.taxfiller.security.Principal
-import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.authz.AuthorizedRecord
+import bg.taxfiller.security.authz.Permission
+import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
 import bg.taxfiller.web.ConflictException
-import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
+import bg.taxfiller.web.authz.PermissionGuard
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -20,7 +24,6 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
@@ -37,7 +40,14 @@ data class CaseResponse(
     val version: Int,
     /** Where the interview ended in a stop screen (reason, deciding question, pack version); null while questions are open. */
     val outcome: SavedOutcome? = null,
-)
+    /** Whose case it is (token `sub` of the owner), so a service holding the caller's token can decide on it. */
+    val taxpayerId: UUID? = null,
+) {
+    companion object {
+        fun of(case: TaxCase) =
+            CaseResponse(case.id, case.taxYear, case.currency.name, case.status, case.version, case.outcome, case.taxpayerId)
+    }
+}
 
 data class AnswerRequest(
     val value: Any?,
@@ -59,14 +69,15 @@ class CaseController(
     private val props: FilingProperties,
     private val usage: CaseUsageEvents,
     private val events: CaseEventRecorder,
+    private val guard: PermissionGuard,
 ) {
+    /** Opening a case is the taxpayer's own act (`case.manage` is in-person): a delegate is refused. */
     @PostMapping("/cases")
+    @Requires("case.manage", resource = ResourceTypes.SELF)
     fun create(
         @RequestBody body: CreateCaseRequest,
         principal: Principal,
     ): ResponseEntity<CaseResponse> {
-        // creating a case is the taxpayer's own act: never done by a delegate
-        if (principal.isDelegated) throw NotFoundException("case_not_found")
         if (body.taxYear !in props.supportedYears) {
             throw ProblemException(HttpStatus.BAD_REQUEST, "tax_year_not_supported", "This tax year is not supported")
         }
@@ -78,48 +89,47 @@ class CaseController(
     fun list(principal: Principal): List<CaseResponse> {
         val all = cases.listFor(UUID.fromString(principal.subject))
         // a delegate sees only the years the client granted
-        return all.filter { principal.mayAct(it.taxpayerId.toString(), Scopes.CASE_READ, it.taxYear) }.map { it.toResponse() }
+        return all.filter { guard.allows(principal, Permission.CASE_READ, CaseResources.of(it)) }.map { it.toResponse() }
     }
 
     @GetMapping("/cases/{id}")
+    @Requires("case.read", resource = CaseResources.CASE)
     fun get(
-        @PathVariable id: UUID,
-        principal: Principal,
-    ): CaseResponse = authorized(id, principal, Scopes.CASE_READ).toResponse()
+        @AuthorizedRecord case: TaxCase,
+    ): CaseResponse = case.toResponse()
 
     @GetMapping("/cases/{id}/interview")
+    @Requires("case.read", resource = CaseResources.CASE)
     @Transactional
     fun interview(
-        @PathVariable id: UUID,
+        @AuthorizedRecord case: TaxCase,
         principal: Principal,
         request: HttpServletRequest,
         @RequestParam(name = "at", required = false) at: String?,
         @RequestParam(name = "view", required = false) view: String?,
     ): InterviewResponse {
-        val case = authorized(id, principal, Scopes.CASE_READ)
         events.delegateRead(case, principal, DataCategory.ANSWERS)
         // an invalid `at` is ignored, as the engine ignores an unknown one
         return step(case, request.bearer(), at?.takeIf { KEY.matches(it) }, view.takeIf { it == VIEW_BLOCK })
     }
 
     @PutMapping("/cases/{id}/answers/{key}")
+    @Requires("case.write", resource = CaseResources.CASE)
     @Transactional
     fun answer(
-        @PathVariable id: UUID,
+        @AuthorizedRecord case: TaxCase,
         @PathVariable key: String,
         @RequestBody body: AnswerRequest,
-        @RequestHeader(name = "If-Match", required = false) ifMatch: String?,
         principal: Principal,
         request: HttpServletRequest,
     ): InterviewResponse {
-        val case = authorized(id, principal, Scopes.CASE_WRITE)
         if (!KEY.matches(key)) throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_question", "Unknown question")
         val token = request.bearer()
 
         val problem = engine.validate(case.taxYear, key, body.value, token)
         if (problem != null) throw ProblemException(HttpStatus.BAD_REQUEST, problem, "The answer is not valid")
 
-        val expected = ifMatch?.trim('"')?.toIntOrNull()
+        val expected = request.getHeader("If-Match")?.trim('"')?.toIntOrNull()
         cases.saveAnswer(case.id, key, body.value!!, UUID.fromString(principal.auditActor), expected, null)
             ?: throw ConflictException("case_changed", "Someone else changed this return")
         if (cases.claimFirst(case.id, UsageMarker.FIRST_ANSWER)) usage.answered(case)
@@ -202,23 +212,9 @@ class CaseController(
         }
     }
 
-    /**
-     * Loads the case and checks the caller may do [scope] on it. A case the caller has no
-     * relationship to is reported as missing, so its existence is not revealed.
-     */
-    private fun authorized(
-        id: UUID,
-        principal: Principal,
-        scope: String,
-    ): TaxCase {
-        val case = cases.find(id) ?: throw NotFoundException("case_not_found")
-        if (!principal.mayAct(case.taxpayerId.toString(), scope, case.taxYear)) throw NotFoundException("case_not_found")
-        return case
-    }
-
     private fun HttpServletRequest.bearer(): String = getHeader("Authorization").substring(7).trim()
 
-    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version, outcome)
+    private fun TaxCase.toResponse() = CaseResponse.of(this)
 
     companion object {
         private const val VIEW_BLOCK = "block"

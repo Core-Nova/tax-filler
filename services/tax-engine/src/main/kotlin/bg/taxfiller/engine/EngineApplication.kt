@@ -1,7 +1,9 @@
 package bg.taxfiller.engine
 
 import bg.taxfiller.engine.form.FormModel
+import bg.taxfiller.engine.model.EngineAccess
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.web.NotFoundException
 import com.fasterxml.jackson.annotation.JsonUnwrapped
 import jakarta.annotation.PostConstruct
@@ -118,6 +120,7 @@ class InterviewController(
     private val packs: RulePacks,
 ) {
     @PostMapping("/v1/{year}/interview/next")
+    @NoPermission(EngineAccess.STATELESS)
     fun next(
         @PathVariable year: Int,
         @RequestBody body: NextRequest,
@@ -125,6 +128,7 @@ class InterviewController(
     ): InterviewStep = packs.interview(year).next(body.answers, body.at, body.view)
 
     @PostMapping("/v1/{year}/interview/validate")
+    @NoPermission(EngineAccess.STATELESS)
     fun validate(
         @PathVariable year: Int,
         @RequestBody body: ValidateRequest,
@@ -136,6 +140,7 @@ class InterviewController(
         }
 
     @GetMapping("/v1/{year}/questions")
+    @NoPermission(EngineAccess.RULE_PACK)
     fun questions(
         @PathVariable year: Int,
         @Suppress("UNUSED_PARAMETER") principal: Principal,
@@ -152,6 +157,7 @@ class DocumentsController(
     private val packs: RulePacks,
 ) {
     @PostMapping("/v1/{year}/documents/required")
+    @NoPermission(EngineAccess.STATELESS)
     fun required(
         @PathVariable year: Int,
         @RequestBody body: RequiredDocumentsRequest,
@@ -159,6 +165,7 @@ class DocumentsController(
     ): RequiredDocuments = RequiredDocuments(packs.documents(year).required(body.answers))
 
     @GetMapping("/v1/{year}/documents/fields/{docType}")
+    @NoPermission(EngineAccess.RULE_PACK)
     fun fields(
         @PathVariable year: Int,
         @PathVariable docType: String,

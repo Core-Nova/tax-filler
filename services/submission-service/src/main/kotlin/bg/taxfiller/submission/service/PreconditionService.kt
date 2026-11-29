@@ -1,7 +1,8 @@
 package bg.taxfiller.submission.service
 
 import bg.taxfiller.security.Principal
-import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.authz.Permission
+import bg.taxfiller.security.authz.Resource
 import bg.taxfiller.submission.client.FilingCaseNotFoundException
 import bg.taxfiller.submission.client.FilingClient
 import bg.taxfiller.submission.client.FilingConflictException
@@ -11,6 +12,7 @@ import bg.taxfiller.submission.model.FilingCase
 import bg.taxfiller.submission.model.FilingComputation
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.NotFoundException
+import bg.taxfiller.web.authz.PermissionGuard
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -27,15 +29,19 @@ data class VerifiedCase(
 @Service
 class PreconditionService(
     private val filing: FilingClient,
+    private val guard: PermissionGuard,
 ) {
-    /** The case, when the caller may prepare it; otherwise 404 `case_not_found`. */
+    /**
+     * The case, when the caller may prepare it (`filing.prepare` on the case, decided by the shared decision function
+     * with the owner filing-service reports): 404 `case_not_found` for no relationship, else 403 with the reason.
+     */
     fun visibleCase(
         principal: Principal,
         bearerToken: String,
         caseId: UUID,
     ): FilingCase {
         val case = upstream { filing.case(caseId, bearerToken) }
-        if (!principal.mayAct(principal.subject, Scopes.FILING_PREPARE, case.taxYear)) throw NotFoundException("case_not_found")
+        guard.require(principal, Permission.FILING_PREPARE, resourceOf(case), CASE_NOT_FOUND)
         return case
     }
 
@@ -67,7 +73,7 @@ class PreconditionService(
         try {
             call()
         } catch (_: FilingCaseNotFoundException) {
-            throw NotFoundException("case_not_found")
+            throw NotFoundException(CASE_NOT_FOUND)
         } catch (_: FilingUnavailableException) {
             throw upstreamUnavailable()
         } catch (_: FilingConflictException) {
@@ -75,4 +81,20 @@ class PreconditionService(
         }
 
     private fun changed() = ConflictException("case_changed", "Someone else changed this return")
+
+    private companion object {
+        const val CASE_NOT_FOUND = "case_not_found"
+
+        /** Approved or submitted cases are locked (`case_locked`), as filing-service locks them. */
+        val LOCKED_STATUSES = setOf("approved", "filing", "filed", "closed")
+
+        fun resourceOf(case: FilingCase): Resource =
+            Resource(
+                type = "case",
+                id = case.id.toString(),
+                owner = case.taxpayerId?.toString(),
+                taxYear = case.taxYear,
+                locked = case.status in LOCKED_STATUSES,
+            )
+    }
 }

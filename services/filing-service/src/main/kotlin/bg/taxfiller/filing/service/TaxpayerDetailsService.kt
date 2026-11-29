@@ -1,6 +1,7 @@
 package bg.taxfiller.filing.service
 
 import bg.taxfiller.filing.CaseRepository
+import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
 import bg.taxfiller.filing.model.ChildDetails
@@ -12,9 +13,8 @@ import bg.taxfiller.filing.model.Masking
 import bg.taxfiller.filing.model.TaxpayerDetails
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
 import bg.taxfiller.security.Principal
-import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ConflictException
-import bg.taxfiller.web.ForbiddenException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -39,12 +39,12 @@ class TaxpayerDetailsService(
         principal: Principal,
         revealEgn: Boolean,
     ): DetailsView {
-        val case = access.authorize(id, principal, Scopes.CASE_READ)
+        val case = access.authorize(id, principal, Permission.CASE_READ)
         events.delegateRead(case, principal, DataCategory.DETAILS)
-        if (revealEgn && !principal.isOwnerInPerson(case.taxpayerId.toString())) throw ForbiddenException("reveal_owner_only")
+        if (revealEgn) access.require(case, principal, Permission.CASE_PERSONAL_REVEAL)
         val stored = stored(case.id)
         val suggested = if (stored.isEmpty) suggestions.forCase(case.id) else null
-        return DetailsView(case, stored, suggested, revealEgn, principal.isOwnerInPerson(case.taxpayerId.toString()))
+        return DetailsView(case, stored, suggested, revealEgn, whole(case, principal))
     }
 
     /**
@@ -58,13 +58,13 @@ class TaxpayerDetailsService(
         expectedVersion: Int?,
         principal: Principal,
     ): DetailsView {
-        val case = access.authorize(id, principal, Scopes.CASE_WRITE)
+        val case = access.authorize(id, principal, Permission.CASE_WRITE)
         val validated = validator.validate(keepStoredNumbers(input, stored(case.id)))
         val version =
             cases.bumpVersion(case.id, expectedVersion, UUID.fromString(principal.auditActor))
                 ?: throw ConflictException("case_changed", "Someone else changed this return")
         repository.save(mapper.toRow(case.id, validated, UUID.fromString(principal.auditActor)))
-        return DetailsView(case.copy(version = version), validated, null, false, principal.isOwnerInPerson(case.taxpayerId.toString()))
+        return DetailsView(case.copy(version = version), validated, null, false, whole(case, principal))
     }
 
     /**
@@ -76,10 +76,16 @@ class TaxpayerDetailsService(
         id: UUID,
         principal: Principal,
     ): DeclarationsView {
-        val case = access.authorize(id, principal, Scopes.CASE_READ)
+        val case = access.authorize(id, principal, Permission.CASE_READ)
         events.delegateRead(case, principal, DataCategory.DETAILS)
-        return DeclarationsView(case, stored(case.id), principal.isOwnerInPerson(case.taxpayerId.toString()))
+        return DeclarationsView(case, stored(case.id), whole(case, principal))
     }
+
+    /** Whether the caller may see personal numbers whole (`case.personal.reveal`: the owner in person); else masked. */
+    private fun whole(
+        case: TaxCase,
+        principal: Principal,
+    ): Boolean = access.allows(case, principal, Permission.CASE_PERSONAL_REVEAL)
 
     private fun stored(caseId: UUID): TaxpayerDetails = repository.find(caseId)?.let(mapper::toModel) ?: TaxpayerDetails()
 

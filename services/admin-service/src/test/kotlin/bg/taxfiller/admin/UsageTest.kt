@@ -5,7 +5,6 @@ import bg.taxfiller.admin.model.UsageMetric
 import bg.taxfiller.admin.service.UsageEventHandler
 import bg.taxfiller.admin.service.UsageRecorder
 import bg.taxfiller.admin.service.UsageRequestGate
-import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.web.ProblemException
@@ -156,11 +155,6 @@ class UsageRequestGateTest {
         year: String?,
     ) = shouldThrow<ProblemException> { gate.range(from, to, year) }.code
 
-    private fun principal(
-        role: Role,
-        actor: String? = null,
-    ) = Principal("u", actor, setOf(role), emptySet(), emptySet(), null, null)
-
     @Test
     fun `a range is at most 366 days and in order`() {
         gate.range("2026-01-01", "2027-01-01", null).taxYear shouldBe null
@@ -177,15 +171,6 @@ class UsageRequestGateTest {
         code("01.02.2026", "2026-03-01", null) shouldBe "invalid_date"
         code("2026-01-01", "2026-01-02", "abc") shouldBe "invalid_tax_year"
         code("2026-01-01", "2026-01-02", "99999") shouldBe "invalid_tax_year"
-    }
-
-    @Test
-    fun `only analysts and admins in person may read`() {
-        gate.requireAnalyst(principal(Role.ANALYST))
-        gate.requireAnalyst(principal(Role.ADMIN))
-        shouldThrow<ProblemException> { gate.requireAnalyst(principal(Role.SUPPORT)) }.status.value() shouldBe 403
-        shouldThrow<ProblemException> { gate.requireAnalyst(principal(Role.TAX_USER)) }.status.value() shouldBe 403
-        shouldThrow<ProblemException> { gate.requireAnalyst(principal(Role.ANALYST, actor = "acc")) }.status.value() shouldBe 403
     }
 }
 
@@ -417,13 +402,21 @@ class UsageCountingTest {
     }
 
     @Test
-    fun `ANALYST and ADMIN may read, SUPPORT and others get 403, no token 401`() {
+    fun `the staff roles holding usage read may read, others get 403, no token 401`() {
         val query = "?from=2026-11-14&to=2026-11-16"
         for (path in listOf("/usage/summary", "/usage/daily$query", "/usage/funnel$query")) {
             get(path, tokens.user("a", setOf(Role.ANALYST))).andExpect { status { isOk() } }
             get(path, tokens.user("b", setOf(Role.ADMIN))).andExpect { status { isOk() } }
-            get(path, tokens.user("c", setOf(Role.SUPPORT))).andExpect { status { isForbidden() } }
-            get(path, tokens.user("d", setOf(Role.TAX_USER))).andExpect { status { isForbidden() } }
+            // the permission catalogue gives SUPPORT `usage.read` (PV06 follows the catalogue; before, SUPPORT got 403)
+            get(path, tokens.user("c", setOf(Role.SUPPORT))).andExpect { status { isOk() } }
+            get(path, tokens.withAmr("e", setOf(Role.ANALYST), listOf("pwd"))).andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("second_factor_required") }
+            }
+            get(path, tokens.user("d", setOf(Role.TAX_USER))).andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("staff_role_required") }
+            }
             get(path, tokens.service("svc", setOf("flags:read"))).andExpect { status { isForbidden() } }
             mvc.get(path).andExpect { status { isUnauthorized() } }
         }

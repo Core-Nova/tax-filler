@@ -133,7 +133,7 @@ class OwnSessionsTest : IdentityTestBase() {
         bffTokens(email, chrome)
         mvc
             .get("/admin/users/$target/sessions") {
-                with(jwt().jwt { it.subject(support.toString()).claim("roles", listOf("SUPPORT", "TAX_USER")) })
+                with(jwt().jwt { it.subject(support.toString()).claim("roles", listOf("SUPPORT", "TAX_USER")).claim("amr", listOf("otp")) })
             }.andExpect {
                 status { isOk() }
                 jsonPath("$.sessions[0].device") { value("Chrome on Windows") }

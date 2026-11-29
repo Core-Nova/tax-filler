@@ -19,8 +19,17 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
   `DecisionContext.clock`, revoked grants passed in. Inputs: `Subject.Person` (`sub`, `act.sub`, roles, grant id, scopes,
   years and end, `amr`, `azp`, break-glass ticket) or `Subject.Service` (service-set name); `Resource` (type, id,
   owner, tax year, locked). Order and rules: [permission catalogue, "Decision function"](../../contracts/permissions/README.md#decision-function).
-  `needsSecondApprover` is not enforced here: the caller runs the approval workflow. There is no `Subject.from(principal)`
-  yet: `Principal` lacks `amr`, `azp` and the grant end (PV06). Not used by services yet.
+  `needsSecondApprover` is not enforced here: the caller runs the approval workflow.
+- `authz/Subjects.of(principal)` (PV06) turns a verified token into the decision subject. `Principal` carries `amr`, `azp`
+  and `grantExpiresAt` (claim `grant_exp`, not issued by identity-service yet). Missing `amr` is no second factor; missing
+  `grant_exp` is an open grant; an actor without `delegation_id` has no grant (decision: `not_found`). A client token
+  (`sub` = `azp`, no roles, no actor) whose client id is a catalogue service set's `clientId` is a `Subject.Service`; none
+  is registered yet. No service tracks revoked grants (`delegation.revoked`) yet: the context's revoked set is empty and a
+  revoked grant ends with its 5-minute token. `Principal.mayAct` and `isOwnerInPerson` are gone: decide with the decider.
+- `authz/Requires.kt`: the Spring-free `@Requires("case.write", resource = "case")` (all listed permissions needed;
+  `resource` is `platform` by default, `self` for the caller's own data, or a type the service's `ResourceOwnerLoader`
+  loads from the path variable `idParam`), `@NoPermission(reason)` for endpoints without stored user data, and
+  `@AuthorizedRecord` for the parameter that receives the loaded record. Enforced by [libs/web](../web/README.md).
 - Tests: `PolicyVectorsTest` runs the shared vectors `contracts/permissions/vectors.yaml` (the test task passes the
   folder as `permissions.dir`; read with SnakeYAML) and checks they cover every deny reason, relationship, in-person
   permission with an actor and service set; `PolicyPropertiesTest` (Kotest property, fixed seed) checks the invariants.

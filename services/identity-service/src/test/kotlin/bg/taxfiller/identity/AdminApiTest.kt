@@ -41,7 +41,9 @@ class AdminApiTest : IdentityTestBase() {
     private fun token(
         id: UUID,
         vararg roles: Role,
-    ) = jwt().jwt { it.subject(id.toString()).claim("roles", roles.map { r -> r.name } + "TAX_USER") }
+    ) = jwt().jwt {
+        it.subject(id.toString()).claim("roles", roles.map { r -> r.name } + "TAX_USER").claim("amr", listOf("pwd", "otp", "mfa"))
+    }
 
     private fun search(
         caller: UUID,
@@ -126,6 +128,38 @@ class AdminApiTest : IdentityTestBase() {
                 with(jwt().jwt { it.subject("taxfiller-bff-service").claim("scope", "flags:read") })
             }.andExpect { status { isForbidden() } }
         mvc.get("/admin/users?email=$email").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `a delegated token and a staff session without a second factor are refused, and the refusal is audited`() {
+        val (admin, _) = createUser(Role.ADMIN)
+        val (_, email) = createUser()
+        val actor = UUID.randomUUID()
+        mvc
+            .get("/admin/users?email=$email") {
+                with(
+                    jwt().jwt {
+                        it
+                            .subject(admin.toString())
+                            .claim("roles", listOf("ADMIN", "TAX_USER"))
+                            .claim("amr", listOf("pwd", "otp"))
+                            .claim("act", mapOf("sub" to actor.toString()))
+                            .claim("delegation_id", "dlg-1")
+                    },
+                )
+            }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("staff_role_required") }
+            }
+        mvc
+            .get("/admin/users?email=$email") {
+                with(jwt().jwt { it.subject(admin.toString()).claim("roles", listOf("ADMIN", "TAX_USER")).claim("amr", listOf("pwd")) })
+            }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("second_factor_required") }
+            }
+        val messages = lines.list.map { it.formattedMessage }
+        messages shouldContain "admin_action actor=$actor action=admin.users.read target=- outcome=refused:staff_role_required"
     }
 
     @Test
@@ -288,7 +322,7 @@ class AdminApiTest : IdentityTestBase() {
         val messages = lines.list.map { it.formattedMessage }
         messages shouldContain "admin_action actor=$support action=user.search target=- outcome=ok"
         messages shouldContain "admin_action actor=$support action=user.lock target=$target outcome=ok"
-        messages shouldContain "admin_action actor=$analyst action=user.search target=- outcome=refused:support_or_admin_required"
+        messages shouldContain "admin_action actor=$analyst action=admin.users.read target=- outcome=refused:staff_role_required"
         messages.forEach { it shouldNotContain email }
         messages.forEach { it shouldContain "actor=" }
     }

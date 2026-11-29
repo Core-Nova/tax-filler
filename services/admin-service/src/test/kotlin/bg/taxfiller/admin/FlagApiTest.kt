@@ -189,6 +189,17 @@ class FlagApiTest {
     @Test
     fun `only an admin may list flags or read history`() {
         mvc.get("/admin/flags") { header("Authorization", "Bearer ${tokens.user("user-1")}") }.andExpect { status { isForbidden() } }
+        // a token with an actor never gets a staff permission (staff only without actor), nor does staff without a second factor
+        val delegated = tokens.delegated("client-1", "acc-1", setOf("case:read"), setOf(2026))
+        mvc.get("/admin/flags") { header("Authorization", "Bearer $delegated") }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("staff_role_required") }
+        }
+        val noOtp = tokens.withAmr("admin-2", setOf(Role.ADMIN), listOf("pwd"))
+        mvc.get("/admin/flags") { header("Authorization", "Bearer $noOtp") }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("second_factor_required") }
+        }
         mvc
             .get(
                 "/admin/flags/documents.qr_handoff/history",

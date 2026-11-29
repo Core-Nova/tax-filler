@@ -46,19 +46,8 @@ class TokenVerifier(
                 // never include the token itself in the message
                 throw InvalidTokenException("token rejected: ${e.javaClass.simpleName}", e)
             }
-        return toPrincipal(claims)
+        return TokenClaims.principal(claims.claims)
     }
-
-    private fun toPrincipal(claims: JWTClaimsSet): Principal =
-        Principal(
-            subject = claims.subject,
-            actor = TokenClaims.actor(claims.getClaim("act")),
-            roles = TokenClaims.roles(claims.getClaim("roles")),
-            scopes = TokenClaims.scopes(claims.getClaim("scope")),
-            taxYears = TokenClaims.taxYears(claims.getClaim("tax_years")),
-            sessionId = claims.getStringClaim("sid"),
-            delegationId = claims.getStringClaim("delegation_id"),
-        )
 
     companion object {
         /** Verifier that fetches and caches the signing keys from identity-service. */

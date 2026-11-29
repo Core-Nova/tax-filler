@@ -202,7 +202,8 @@ class ChildrenDetailsTest : CaseApiTestBase() {
         theirs["children"][0]["person"]["personalIdKind"].asText() shouldBe "EGN"
 
         getJson("/cases/${case.id}/details/children", bearer(user())).andExpect { status { isNotFound() } }
-        getJson("/cases/${case.id}/details/children", delegated(owner, Scopes.DOCUMENTS_READ)).andExpect { status { isNotFound() } }
+        // a delegate without case:read is refused with the decision reason (PV06)
+        getJson("/cases/${case.id}/details/children", delegated(owner, Scopes.DOCUMENTS_READ)).andExpect { status { isForbidden() } }
     }
 
     @Test

@@ -24,6 +24,10 @@ permissions:
     description: See personal identifiers in full (EGN, IBAN) instead of masked
     audience: user
     inPerson: true
+  case.manage:
+    description: Open a new tax case or abandon one
+    audience: user
+    inPerson: true
   document.read:
     description: Read uploaded documents, their pages and scan results
     audience: user
@@ -120,6 +124,7 @@ relationships:
       - case.read
       - case.write
       - case.personal.reveal
+      - case.manage
       - document.read
       - document.upload
       - filing.prepare

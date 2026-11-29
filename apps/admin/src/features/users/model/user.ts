@@ -67,6 +67,9 @@ const PROBLEMS: Record<string, string> = {
   email_required: 'Enter the exact email address.',
   admin_required: 'Only an administrator may change roles.',
   support_or_admin_required: 'Your role may not use the Users section.',
+  // codes of the shared decision function (PV06); the two above are the codes from before it
+  staff_role_required: 'Your role may not use this section.',
+  second_factor_required: 'Sign in again with your authenticator code to use this section.',
 };
 
 /** Plain-words text for a failed call, from the stable problem code. */

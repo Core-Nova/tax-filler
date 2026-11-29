@@ -2,9 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
-    <ID>LongParameterList:CaseController.kt$CaseController$( @PathVariable id: UUID, @PathVariable key: String, @RequestBody body: AnswerRequest, @RequestHeader(name = "If-Match", required = false) ifMatch: String?, principal: Principal, request: HttpServletRequest, )</ID>
-    <ID>LongParameterList:DocumentController.kt$DocumentController$( @PathVariable id: UUID, @PathVariable documentId: UUID, @RequestBody body: ConfirmRequest, @RequestHeader(name = "If-Match", required = false) ifMatch: String?, principal: Principal, request: HttpServletRequest, )</ID>
-    <ID>LongParameterList:DocumentController.kt$DocumentController$( @PathVariable id: UUID, @PathVariable documentId: UUID, @RequestBody body: ManualRequest, @RequestHeader(name = "If-Match", required = false) ifMatch: String?, principal: Principal, request: HttpServletRequest, )</ID>
     <ID>LongParameterList:DocumentController.kt$DocumentController$( case: TaxCase, documentId: UUID, docType: String, source: String, values: Map&lt;String, Any&gt;, ifMatch: String?, principal: Principal, )</ID>
     <ID>LongParameterList:FilingApplication.kt$CaseRepository$( caseId: UUID, key: String, value: Any, answeredBy: UUID, expectedVersion: Int?, rulePackVersion: String?, )</ID>
     <ID>LongParameterList:Proposals.kt$ItemRepository$( caseId: UUID, documentId: UUID, docType: String, source: String, values: Map&lt;String, Any&gt;, confirmedBy: UUID, )</ID>

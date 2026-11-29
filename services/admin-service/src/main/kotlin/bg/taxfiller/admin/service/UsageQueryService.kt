@@ -12,7 +12,7 @@ import bg.taxfiller.security.Principal
 import java.time.Clock
 import java.time.LocalDate
 
-/** Reads the counters for the admin panel. Every call checks the role itself. */
+/** Reads the counters for the admin panel. The controller declares `usage.read`. */
 class UsageQueryService(
     private val gate: UsageRequestGate,
     private val counters: UsageCounterReader,
@@ -20,7 +20,6 @@ class UsageQueryService(
 ) {
     /** Totals of today, the last 7 and the last 30 days (today included), in Europe/Sofia days. */
     fun summary(principal: Principal): UsageSummary {
-        gate.requireAnalyst(principal)
         val today = LocalDate.now(clock.withZone(UsageRecorder.SOFIA))
         val periods = linkedMapOf("today" to 1L, "7d" to 7L, "30d" to 30L)
         return UsageSummary(periods.mapValues { (_, days) -> total(counters.between(today.minusDays(days - 1), today, null)) })
@@ -31,10 +30,7 @@ class UsageQueryService(
         from: String?,
         to: String?,
         taxYear: String?,
-    ): List<DailyUsage> {
-        gate.requireAnalyst(principal)
-        return perDay(gate.range(from, to, taxYear))
-    }
+    ): List<DailyUsage> = perDay(gate.range(from, to, taxYear))
 
     fun funnel(
         principal: Principal,
@@ -42,7 +38,6 @@ class UsageQueryService(
         to: String?,
         taxYear: String?,
     ): List<FunnelStep> {
-        gate.requireAnalyst(principal)
         val range = gate.range(from, to, taxYear)
         val totals = total(counters.between(range.from, range.to, range.taxYear))
         return UsageMetric.FUNNEL.map { FunnelStep(it, totals.getValue(it)) }

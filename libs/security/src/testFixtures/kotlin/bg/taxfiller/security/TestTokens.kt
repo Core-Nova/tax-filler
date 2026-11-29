@@ -29,13 +29,28 @@ class TestTokens(
 
     fun verifier(): TokenVerifier = TokenVerifier(ImmutableJWKSet<SecurityContext>(jwkSet), issuer, audience)
 
+    /**
+     * A person's token. `amr` is what identity-service issues a staff member (who must use a second factor):
+     * `pwd otp mfa` when [roles] hold a staff role, else `pwd`; [withAmr] sets it explicitly.
+     */
     fun user(
         subject: String,
         roles: Set<Role> = setOf(Role.TAX_USER),
         expiresAt: Instant = Instant.now().plusSeconds(600),
         issuer: String = this.issuer,
         audience: String = this.audience,
-    ): String = sign(baseClaims(subject, roles, expiresAt, issuer, audience).build())
+    ): String = sign(baseClaims(subject, roles, expiresAt, issuer, audience).claim("amr", defaultAmr(roles)).build())
+
+    /** A person's token with the sign-in methods [amr] given (an empty list leaves the claim out). */
+    fun withAmr(
+        subject: String,
+        roles: Set<Role>,
+        amr: List<String>,
+    ): String {
+        val claims = baseClaims(subject, roles, Instant.now().plusSeconds(600), issuer, audience)
+        if (amr.isNotEmpty()) claims.claim("amr", amr)
+        return sign(claims.build())
+    }
 
     /** A token for a calling service (a machine subject) with the given scopes and no roles. */
     fun service(
@@ -48,13 +63,14 @@ class TestTokens(
                 .build(),
         )
 
-    /** A token for an accountant acting in a client's case. */
+    /** A token for an accountant acting in a client's case; [grantExpiresAt] sets `grant_exp` (not issued by identity yet). */
     fun delegated(
         clientId: String,
         accountantId: String,
         scopes: Set<String>,
         taxYears: Set<Int>,
         expiresAt: Instant = Instant.now().plusSeconds(300),
+        grantExpiresAt: Instant? = null,
     ): String =
         sign(
             baseClaims(clientId, setOf(Role.TAX_USER), expiresAt, issuer, audience)
@@ -62,6 +78,8 @@ class TestTokens(
                 .claim("scope", scopes.joinToString(" "))
                 .claim("tax_years", taxYears.toList())
                 .claim("delegation_id", "dlg-test")
+                .claim("amr", listOf("pwd"))
+                .apply { grantExpiresAt?.let { claim(TokenClaims.GRANT_EXPIRES_AT, it.epochSecond) } }
                 .build(),
         )
 
@@ -77,6 +95,8 @@ class TestTokens(
                 .build()
         return SignedJWT(header, claims).apply { sign(if (signingKey === key) signer else RSASSASigner(signingKey)) }.serialize()
     }
+
+    private fun defaultAmr(roles: Set<Role>): List<String> = if (Roles.hasStaffRole(roles)) listOf("pwd", "otp", "mfa") else listOf("pwd")
 
     private fun baseClaims(
         subject: String,

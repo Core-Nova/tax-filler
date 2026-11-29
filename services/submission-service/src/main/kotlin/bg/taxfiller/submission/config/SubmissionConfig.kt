@@ -1,5 +1,7 @@
 package bg.taxfiller.submission.config
 
+import bg.taxfiller.security.authz.CataloguePolicyDecider
+import bg.taxfiller.security.authz.PolicyDecider
 import bg.taxfiller.submission.client.FilingClient
 import bg.taxfiller.submission.client.HttpFilingClient
 import bg.taxfiller.submission.render.FormPdfRenderer
@@ -36,6 +38,10 @@ data class SubmissionProperties(
 class SubmissionConfig {
     @Bean
     fun clock(): Clock = Clock.systemUTC()
+
+    /** The shared decision function (permission catalogue); libs/web builds the guard and the `@Requires` check on it. */
+    @Bean
+    fun policyDecider(): PolicyDecider = CataloguePolicyDecider()
 
     @Bean
     fun preparationRepository(jdbc: JdbcClient): JdbcPreparationRepository = JdbcPreparationRepository(jdbc)

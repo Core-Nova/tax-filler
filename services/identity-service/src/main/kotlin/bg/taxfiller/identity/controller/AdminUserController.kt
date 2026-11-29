@@ -6,6 +6,7 @@ import bg.taxfiller.identity.dto.SessionListDto
 import bg.taxfiller.identity.dto.SetRolesRequest
 import bg.taxfiller.identity.mapper.AdminMapper
 import bg.taxfiller.identity.service.AdminUserService
+import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.web.ProblemException
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -21,7 +22,11 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
-/** Admin API for accounts (X10). Who may do what is decided in the service; the roles come from the access token. */
+/**
+ * Admin API for accounts (X10). Each endpoint declares its staff permission (`admin.users.read`; roles:
+ * `admin.users.roles`); the shared decision function refuses other roles, a session without a second factor and any
+ * token with `act`. The service adds the rule on the target (support never acts on an admin).
+ */
 @RestController
 @RequestMapping("/admin/users")
 class AdminUserController(
@@ -29,6 +34,7 @@ class AdminUserController(
     private val mapper: AdminMapper,
 ) {
     @GetMapping
+    @Requires("admin.users.read")
     fun find(
         @AuthenticationPrincipal jwt: Jwt,
         @RequestParam(required = false) email: String?,
@@ -38,6 +44,7 @@ class AdminUserController(
     }
 
     @PostMapping("/{id}/lock")
+    @Requires("admin.users.read")
     fun lock(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -47,6 +54,7 @@ class AdminUserController(
     }
 
     @PostMapping("/{id}/unlock")
+    @Requires("admin.users.read")
     fun unlock(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -56,6 +64,7 @@ class AdminUserController(
     }
 
     @PostMapping("/{id}/resend-verification")
+    @Requires("admin.users.read")
     fun resendVerification(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -65,6 +74,7 @@ class AdminUserController(
     }
 
     @PostMapping("/{id}/sign-out-everywhere")
+    @Requires("admin.users.read")
     fun signOutEverywhere(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -74,6 +84,7 @@ class AdminUserController(
     }
 
     @PutMapping("/{id}/roles")
+    @Requires("admin.users.roles")
     fun setRoles(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,
@@ -84,6 +95,7 @@ class AdminUserController(
     }
 
     @GetMapping("/{id}/sessions")
+    @Requires("admin.users.read")
     fun sessions(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,

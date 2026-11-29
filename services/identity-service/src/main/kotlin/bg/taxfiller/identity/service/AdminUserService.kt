@@ -45,19 +45,25 @@ class AdminAudit {
     ) {
         log.info("admin_action actor={} action={} target={} outcome={}", actor, action, target ?: "-", outcome)
     }
+
+    /** A call the decision function refused before the service ran (`@Requires`); the actor may not be an account id. */
+    fun refused(
+        actor: String,
+        action: String,
+        target: UUID?,
+        reason: String,
+    ) {
+        log.info("admin_action actor={} action={} target={} outcome=refused:{}", actor, action, target ?: "-", reason)
+    }
 }
 
-/** Who may call which admin operation. SUPPORT and ADMIN work with accounts, only ADMIN changes roles, ANALYST gets none of it. */
+/**
+ * The admin rule the permission catalogue cannot express, because it depends on the target account. Who may call an
+ * admin operation at all is declared on the controllers (`@Requires("admin.users.read")`, `admin.users.roles`) and
+ * decided by the shared decision function: a staff role holding it, a second factor, and never a token with `act`.
+ */
 @Service
 class AdminAccessPolicy {
-    fun requireAccountAccess(caller: Caller) {
-        if (!caller.has(Role.SUPPORT) && !caller.has(Role.ADMIN)) throw ForbiddenException("support_or_admin_required")
-    }
-
-    fun requireAdmin(caller: Caller) {
-        if (!caller.has(Role.ADMIN)) throw ForbiddenException("admin_required")
-    }
-
     /** Support staff must not be able to lock out or sign out administrators. */
     fun requireMayActOn(
         caller: Caller,
@@ -82,7 +88,6 @@ class AdminUserService(
         email: String,
     ): List<AdminUser> =
         audited(caller, "user.search", null) {
-            access.requireAccountAccess(caller)
             listOfNotNull(users.findByEmail(email)).map(::toModel)
         }
 
@@ -131,7 +136,6 @@ class AdminUserService(
         requested: Set<Role>,
     ): AdminUser =
         audited(caller, "user.set_roles", id) {
-            access.requireAdmin(caller)
             val target = users.findById(id) ?: throw NotFoundException("user_not_found")
             val roles = requested + Role.TAX_USER
             if (target.id == caller.id && Role.ADMIN !in roles) throw ConflictException("cannot_remove_own_admin")
@@ -155,7 +159,6 @@ class AdminUserService(
         caller: Caller,
         id: UUID,
     ): AdminUserEntity {
-        access.requireAccountAccess(caller)
         val target = users.findById(id) ?: throw NotFoundException("user_not_found")
         access.requireMayActOn(caller, users.roles(id))
         return target

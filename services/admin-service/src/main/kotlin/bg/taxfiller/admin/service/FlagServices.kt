@@ -33,7 +33,7 @@ class FlagSnapshotService(
     }
 }
 
-/** The admin panel's view: list, change, history and a dry-run evaluation. Everything needs ADMIN. */
+/** The admin panel's view: list, change, history and a dry-run evaluation. The controller declares `admin.flags.write`. */
 class FlagAdminService(
     private val gate: FlagRequestGate,
     private val loader: FlagStateLoader,
@@ -45,7 +45,6 @@ class FlagAdminService(
         principal: Principal,
         environment: String?,
     ): Pair<String, List<FlagListing>> {
-        gate.requireAdmin(principal)
         val env = gate.environment(environment)
         val overrides = loader.overrides(env)
         val listings =
@@ -62,7 +61,6 @@ class FlagAdminService(
         environment: String?,
         rule: FlagRule,
     ) {
-        gate.requireAdmin(principal)
         admin.change(definition(flagKey), gate.environment(environment), principal.auditActor, rule)
     }
 
@@ -71,7 +69,6 @@ class FlagAdminService(
         flagKey: String,
         environment: String?,
     ): List<FlagChange> {
-        gate.requireAdmin(principal)
         val key = definition(flagKey).key
         return history.forFlag(key, gate.environment(environment), HISTORY_LIMIT).map(mapper::toChange)
     }
@@ -83,7 +80,6 @@ class FlagAdminService(
         environment: String?,
         context: EvalContext,
     ): Pair<String, Any> {
-        gate.requireAdmin(principal)
         val definition = definition(flagKey)
         val env = gate.environment(environment)
         return env to FlagEvaluator.evaluate(definition, loader.overrides(env)[definition.key]?.rule, context)

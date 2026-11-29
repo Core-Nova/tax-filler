@@ -252,7 +252,9 @@ class AccountDeletionTest : IdentityTestBase() {
         val (id, _) = createUser()
         val (support, _) = createUser(Role.SUPPORT)
         val (analyst, _) = createUser(Role.ANALYST)
-        val staff = { who: UUID, role: Role -> jwt().jwt { it.subject(who.toString()).claim("roles", listOf(role.name, "TAX_USER")) } }
+        val staff = { who: UUID, role: Role ->
+            jwt().jwt { it.subject(who.toString()).claim("roles", listOf(role.name, "TAX_USER")).claim("amr", listOf("pwd", "otp")) }
+        }
 
         mvc.get("/users/$id/erasure") { with(staff(support, Role.SUPPORT)) }.andExpect {
             status { isNotFound() }
@@ -306,7 +308,7 @@ class AccountDeletionTest : IdentityTestBase() {
             .query(Int::class.java)
             .single() shouldBe 0
 
-        val auth = jwt().jwt { it.subject(support.toString()).claim("roles", listOf("SUPPORT", "TAX_USER")) }
+        val auth = jwt().jwt { it.subject(support.toString()).claim("roles", listOf("SUPPORT", "TAX_USER")).claim("amr", listOf("otp")) }
         mvc.get("/users/$id/erasure") { with(auth) }.andExpect {
             jsonPath("$.complete") { value(false) }
             jsonPath("$.services[?(@.service == 'filing-service')].confirmedAt") { value("2026-11-17T10:00:00Z") }

@@ -3,8 +3,10 @@ package bg.taxfiller.filing.controller
 import bg.taxfiller.filing.CaseResponse
 import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.dto.TransitionRequest
+import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.service.CaseStatusService
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.Requires
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -19,6 +21,7 @@ class CaseTransitionController(
     private val statuses: CaseStatusService,
 ) {
     @PostMapping("/cases/{id}/transitions")
+    @Requires("case.write", resource = CaseResources.CASE_STATUS)
     fun transition(
         @PathVariable id: UUID,
         @RequestBody body: TransitionRequest,
@@ -30,5 +33,5 @@ class CaseTransitionController(
         return statuses.transition(id, body.to, ifMatch?.trim('"')?.toIntOrNull(), principal, bearer).toResponse()
     }
 
-    private fun TaxCase.toResponse() = CaseResponse(id, taxYear, currency.name, status, version, outcome)
+    private fun TaxCase.toResponse() = CaseResponse.of(this)
 }

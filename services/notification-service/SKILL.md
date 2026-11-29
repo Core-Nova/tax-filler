@@ -109,7 +109,9 @@ outbox (`libs/messaging` `JdbcOutboxStore`, relayed every 2 s) the first time on
 never an address, a body, a provider id, failure text or another person's row. It is the service's first
 authenticated endpoint: `taxfiller.security.*` (`IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`) makes every path need a
 bearer token except the health probes and `/dev/**` (which exists only in the `dev` and `local` profiles).
-Owner in person only (403 `owner_in_person_required` for a delegate). Service `MessageLogExportService`,
+Owner in person only (403 `owner_in_person_required` for a delegate; `@Requires("account.export", resource = "self")`,
+PV06). The dev template preview declares `@NoPermission` (dev and local profiles only); `EndpointAccessTest` checks every
+endpoint declares one or the other. Service `MessageLogExportService`,
 read-only `MessageLogExportRepository`, mapper `MessageExportMapper`; test `AccountExportTest`. The k3s
 deployment needs `IDENTITY_JWKS_URI` in its config like the other services (`deploy/k8s/base`). Flow and file:
 [contracts/events/export.md](../../contracts/events/export.md).

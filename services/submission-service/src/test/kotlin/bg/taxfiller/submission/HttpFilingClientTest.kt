@@ -52,7 +52,11 @@ class HttpFilingClientTest {
     @Test
     fun `reads the case, the missing count and the computation and forwards the caller's token`() {
         body = """{"id":"$caseId","taxYear":2026,"currency":"EUR","status":"in_progress","version":7}"""
+        client().case(caseId, "tok").taxpayerId shouldBe null
+        val owner = UUID.randomUUID()
+        body = """{"id":"$caseId","taxYear":2026,"currency":"EUR","status":"in_progress","version":7,"taxpayerId":"$owner"}"""
         val case = client().case(caseId, "tok")
+        case.taxpayerId shouldBe owner
         case.version shouldBe 7
         case.taxYear shouldBe 2026
         case.currency shouldBe "EUR"

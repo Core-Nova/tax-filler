@@ -10,6 +10,7 @@ import bg.taxfiller.admin.service.FlagAdminService
 import bg.taxfiller.admin.service.FlagSnapshotService
 import bg.taxfiller.flags.model.EvalContext
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.Requires
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -19,7 +20,10 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
-/** What other services read: every flag with its targeting for one environment. */
+/**
+ * What other services read: every flag with its targeting for one environment. Guarded by the `flags:read` client
+ * scope in the service, not by a catalogue permission: no service set of the catalogue covers it yet.
+ */
 @RestController
 class SnapshotController(
     private val snapshots: FlagSnapshotService,
@@ -32,7 +36,7 @@ class SnapshotController(
     ): FlagSnapshotDto = mapper.toDto(snapshots.snapshot(principal, environment))
 }
 
-/** The admin panel's flag endpoints. Each one requires the ADMIN role (checked in the service). */
+/** The admin panel's flag endpoints. Each declares `admin.flags.write` (only ADMIN holds it); there is no separate read permission. */
 @RestController
 @RequestMapping("/admin/flags")
 class AdminFlagController(
@@ -40,6 +44,7 @@ class AdminFlagController(
     private val mapper: FlagDtoMapper,
 ) {
     @GetMapping
+    @Requires("admin.flags.write")
     fun list(
         principal: Principal,
         @RequestParam(required = false) environment: String?,
@@ -50,6 +55,7 @@ class AdminFlagController(
 
     /** Replaces the rule of one flag in one environment; an unknown key is a 404. */
     @PutMapping("/{key}")
+    @Requires("admin.flags.write")
     fun update(
         principal: Principal,
         @PathVariable key: String,
@@ -61,6 +67,7 @@ class AdminFlagController(
     }
 
     @GetMapping("/{key}/history")
+    @Requires("admin.flags.write")
     fun history(
         principal: Principal,
         @PathVariable key: String,
@@ -69,6 +76,7 @@ class AdminFlagController(
 
     /** Dry run: the value this subject (and roles, comma separated) would get now. */
     @GetMapping("/{key}/evaluate")
+    @Requires("admin.flags.write")
     fun evaluate(
         principal: Principal,
         @PathVariable key: String,

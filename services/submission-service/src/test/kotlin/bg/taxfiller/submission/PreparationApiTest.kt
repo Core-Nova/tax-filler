@@ -130,15 +130,26 @@ class PreparationApiTest {
     }
 
     @Test
-    fun `a delegate without filing prepare, or for another year, gets 404 and nothing is stored`() {
+    fun `a delegate without filing prepare, or for another year, gets 403 with the reason and nothing is stored`() {
         val client = user()
         val caseId = filing.add(client)
 
         prepare(caseId, 3, delegated(client, scopes = setOf(Scopes.CASE_READ))).andExpect {
-            status { isNotFound() }
-            jsonPath("$.code") { value("case_not_found") }
+            status { isForbidden() }
+            jsonPath("$.code") { value("permission_missing") }
         }
         prepare(caseId, 3, delegated(client, years = setOf(2025))).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("grant_year_mismatch") }
+        }
+        count(caseId) shouldBe 0
+    }
+
+    @Test
+    fun `a case filing-service reports without an owner is 404, whoever asks`() {
+        val owner = user()
+        val caseId = filing.add(owner) { anonymous = true }
+        prepare(caseId, 3, bearer(owner)).andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("case_not_found") }
         }
@@ -387,7 +398,8 @@ class PreparationApiTest {
 
         // a delegate who lost the scope is refused on the very next request
         mvc.get("/preparations/$id/form.pdf") { header("Authorization", delegated(owner, scopes = setOf(Scopes.CASE_READ))) }.andExpect {
-            status { isNotFound() }
+            status { isForbidden() }
+            jsonPath("$.code") { value("permission_missing") }
         }
         mvc.get("/preparations/$id/form.pdf") { header("Authorization", delegated(owner)) }.andExpect { status { isOk() } }
     }

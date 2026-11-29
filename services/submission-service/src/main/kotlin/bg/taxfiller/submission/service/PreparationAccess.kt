@@ -1,25 +1,31 @@
 package bg.taxfiller.submission.service
 
 import bg.taxfiller.security.Principal
-import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.authz.Permission
+import bg.taxfiller.security.authz.Resource
 import bg.taxfiller.submission.model.Preparation
-import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.UnauthorizedException
+import bg.taxfiller.web.authz.PermissionGuard
 import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Who may touch a preparation: the taxpayer in person, or a delegate with `filing:prepare` for the tax year.
- * Anyone else is told it does not exist (404, never 403). Checked on every request.
+ * Who may touch a preparation, decided by the shared decision function: `filing.prepare` on a record owned by the
+ * taxpayer, so the taxpayer in person or a delegate whose grant holds `filing:prepare` for the tax year. Anyone with no
+ * relationship is told it does not exist (404 [code]); a delegate outside the grant gets 403 with the reason. A
+ * preparation is an immutable snapshot, so it is never locked. Checked on every request.
  */
 @Component
-class PreparationAccess {
+class PreparationAccess(
+    private val guard: PermissionGuard,
+) {
     fun check(
         principal: Principal,
         preparation: Preparation,
         code: String,
     ): Preparation {
-        if (!principal.mayAct(preparation.taxpayerSub.toString(), Scopes.FILING_PREPARE, preparation.taxYear)) throw NotFoundException(code)
+        val resource = Resource("preparation", preparation.id.toString(), preparation.taxpayerSub.toString(), preparation.taxYear)
+        guard.require(principal, Permission.FILING_PREPARE, resource, code)
         return preparation
     }
 

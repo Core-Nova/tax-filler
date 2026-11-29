@@ -2,6 +2,7 @@ package bg.taxfiller.security
 
 import bg.taxfiller.security.authz.CatalogueRole
 import bg.taxfiller.security.authz.RoleKind
+import java.time.Instant
 
 /**
  * Roles a user can hold: the roles of the permission catalogue (contracts/permissions/catalogue.yaml),
@@ -32,6 +33,14 @@ object Roles {
  * For an ordinary call [actor] is null and the caller is the subject. When an accountant works in a
  * client's case, the token carries the client as subject and the accountant as actor, with the
  * scopes and tax years the client granted.
+ *
+ * [amr] is how the session signed in (`pwd`, `otp`, `mfa`); a token without it counts as no second factor.
+ * [azp] is the client the token was issued to. [grantExpiresAt] is the end of the grant a delegated token was
+ * exchanged under (claim `grant_exp`); identity-service does not issue it yet, and a token without it is
+ * treated as an open grant (the token's own 5-minute life still limits it).
+ *
+ * Access decisions are not made here: turn the principal into a decision subject (`authz.Subjects.of`) and ask the
+ * shared `PolicyDecider` (PV06 removed the old `mayAct` and `isOwnerInPerson`).
  */
 data class Principal(
     val subject: String,
@@ -41,6 +50,9 @@ data class Principal(
     val taxYears: Set<Int>,
     val sessionId: String?,
     val delegationId: String?,
+    val amr: Set<String> = emptySet(),
+    val azp: String? = null,
+    val grantExpiresAt: Instant? = null,
 ) {
     /** The person to record in the audit trail. */
     val auditActor: String get() = actor ?: subject
@@ -48,24 +60,6 @@ data class Principal(
     val isDelegated: Boolean get() = actor != null
 
     fun hasRole(role: Role): Boolean = role in roles
-
-    /**
-     * May this caller perform [scope] on data owned by [ownerId] for [taxYear]?
-     * The owner always may. A delegate may only inside the granted scopes and years.
-     */
-    fun mayAct(
-        ownerId: String,
-        scope: String,
-        taxYear: Int? = null,
-    ): Boolean {
-        if (subject != ownerId) return false
-        if (!isDelegated) return true
-        if (scope !in scopes) return false
-        return taxYear == null || taxYear in taxYears
-    }
-
-    /** Only the owner in person, never a delegate: approving a return, changing credentials. */
-    fun isOwnerInPerson(ownerId: String): Boolean = subject == ownerId && !isDelegated
 }
 
 object Scopes {

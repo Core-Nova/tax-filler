@@ -3,9 +3,11 @@ package bg.taxfiller.filing.controller
 import bg.taxfiller.filing.dto.ComputationResponse
 import bg.taxfiller.filing.dto.MissingResponse
 import bg.taxfiller.filing.mapper.DetailsDtoMapper
+import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.service.ComputationService
 import bg.taxfiller.filing.service.MissingService
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.Requires
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -20,6 +22,7 @@ class ComputationController(
     private val mapper: DetailsDtoMapper,
 ) {
     @GetMapping("/cases/{id}/computation")
+    @Requires("case.read", resource = CaseResources.CASE)
     fun computation(
         @PathVariable id: UUID,
         principal: Principal,
@@ -27,6 +30,7 @@ class ComputationController(
     ): ComputationResponse = mapper.toResponse(computations.latest(id, principal, request.bearer()))
 
     @GetMapping("/cases/{id}/missing")
+    @Requires("case.read", resource = CaseResources.CASE)
     fun missing(
         @PathVariable id: UUID,
         principal: Principal,

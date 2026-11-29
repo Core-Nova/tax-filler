@@ -87,6 +87,5 @@ class DetailsDtoMapper {
         )
     }
 
-    private fun caseResponse(case: TaxCase) =
-        CaseResponse(case.id, case.taxYear, case.currency.name, case.status, case.version, case.outcome)
+    private fun caseResponse(case: TaxCase) = CaseResponse.of(case)
 }

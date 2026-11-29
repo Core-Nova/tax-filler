@@ -55,6 +55,12 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="user",
         in_person=True,
     ),
+    "case.manage": Permission(
+        key="case.manage",
+        description="Open a new tax case or abandon one",
+        audience="user",
+        in_person=True,
+    ),
     "document.read": Permission(
         key="document.read",
         description="Read uploaded documents, their pages and scan results",
@@ -192,7 +198,7 @@ ROLE_NAMES: Final[frozenset[str]] = frozenset(ROLES)
 RELATIONSHIPS: Final[dict[str, Bundle]] = {
     "owner": Bundle(
         description="The caller is the subject whose data it is and acts without a delegate",
-        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "grant.create", "grant.revoke", "audit.read.own"}),
+        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "case.manage", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "grant.create", "grant.revoke", "audit.read.own"}),
         conditional={},
     ),
     "delegate": Bundle(

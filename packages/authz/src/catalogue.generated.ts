@@ -5,6 +5,7 @@ export type Permission =
   | 'case.read'
   | 'case.write'
   | 'case.personal.reveal'
+  | 'case.manage'
   | 'document.read'
   | 'document.upload'
   | 'filing.prepare'
@@ -74,6 +75,11 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
   },
   'case.personal.reveal': {
     description: 'See personal identifiers in full (EGN, IBAN) instead of masked',
+    audience: 'user',
+    inPerson: true,
+  },
+  'case.manage': {
+    description: 'Open a new tax case or abandon one',
     audience: 'user',
     inPerson: true,
   },
@@ -207,6 +213,7 @@ export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate', Bundle>> = {
       'case.read',
       'case.write',
       'case.personal.reveal',
+      'case.manage',
       'document.read',
       'document.upload',
       'filing.prepare',

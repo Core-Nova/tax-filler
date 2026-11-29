@@ -30,8 +30,10 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
 - Flags never decide authorization or which tax rule applies.
 - No personal data in flag rules or logs: allow lists hold opaque subject ids, log lines hold
   flag key, environment, actor id and the size of the allow list, never its content.
-- Every endpoint checks for itself: the snapshot needs the scope `flags:read`, `/admin/**` the
-  role `ADMIN` in person (no delegated tokens). Both checks live in `FlagRequestGate`.
+- Every endpoint checks for itself: the snapshot needs the scope `flags:read` (`FlagRequestGate`; no catalogue
+  service set covers it yet), `/admin/flags/**` declares `@Requires("admin.flags.write")` (PV06: only ADMIN holds it, with
+  a second factor, never a delegated token; 403 `staff_role_required` / `second_factor_required`, formerly
+  `admin_role_required`).
 - A failed publish never fails or rolls back a change; readers poll every 30 s as a safety net.
 - Adding a flag is an entry in `flags/registry.yaml`, no code and no migration here.
 - Time comes from an injected `Clock`.
@@ -47,8 +49,9 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
   8 days are deleted hourly.
 - document-service events carry no `eventId` or `occurredAt`: the id is derived from `Nats-Msg-Id`, the time is
   the moment of receipt. `scans_read` needs every confidence at least 0.90, else `scans_needs_review`.
-- `/usage/**`: role ANALYST or ADMIN in person (SUPPORT and delegates 403), checked in `UsageRequestGate`
-  with the range (from, to required, at most 366 days, 400 problem codes `missing_from`, `missing_to`,
+- `/usage/**`: `@Requires("usage.read")` (PV06): the staff roles whose catalogue bundle holds it, which since the
+  catalogue are ANALYST, ADMIN **and SUPPORT** (SUPPORT got 403 before), in person with a second factor; `UsageRequestGate`
+  checks the range (from, to required, at most 366 days, 400 problem codes `missing_from`, `missing_to`,
   `invalid_date`, `invalid_range`, `range_too_long`, `invalid_tax_year`).
 - Never log or store a payload, user id, case id, email or field value in the usage path.
 

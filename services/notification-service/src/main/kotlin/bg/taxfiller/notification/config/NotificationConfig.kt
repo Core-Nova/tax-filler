@@ -27,6 +27,8 @@ import bg.taxfiller.notification.service.MessageLogExportService
 import bg.taxfiller.notification.service.ParamValidator
 import bg.taxfiller.notification.service.TemplatePreviewService
 import bg.taxfiller.notification.service.TemplateRenderer
+import bg.taxfiller.security.authz.CataloguePolicyDecider
+import bg.taxfiller.security.authz.PolicyDecider
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -44,6 +46,10 @@ import java.time.Duration
 class NotificationConfig {
     @Bean
     fun clock(): Clock = Clock.systemUTC()
+
+    /** The shared decision function (permission catalogue); libs/web builds the guard and the `@Requires` check on it. */
+    @Bean
+    fun policyDecider(): PolicyDecider = CataloguePolicyDecider()
 
     @Bean
     fun templateRepository(resolver: ResourcePatternResolver): TemplateRepository =

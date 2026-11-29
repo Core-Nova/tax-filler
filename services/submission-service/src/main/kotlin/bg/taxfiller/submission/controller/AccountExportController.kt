@@ -1,6 +1,8 @@
 package bg.taxfiller.submission.controller
 
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
 import bg.taxfiller.submission.dto.SubmissionExportDto
 import bg.taxfiller.submission.mapper.ExportMapper
 import bg.taxfiller.submission.service.PreparationExportService
@@ -15,6 +17,7 @@ class AccountExportController(
     private val mapper: ExportMapper,
 ) {
     @GetMapping("/users/me/export")
+    @Requires("account.export", resource = ResourceTypes.SELF)
     fun export(
         principal: Principal,
         response: HttpServletResponse,

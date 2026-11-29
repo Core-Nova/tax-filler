@@ -7,6 +7,7 @@ import bg.taxfiller.identity.mapper.AdminMapper
 import bg.taxfiller.identity.mapper.ErasureMapper
 import bg.taxfiller.identity.service.AccountDeletionService
 import bg.taxfiller.identity.service.ErasureStatusService
+import bg.taxfiller.security.authz.Requires
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -35,6 +36,7 @@ class AccountDeletionController(
     }
 
     @GetMapping("/users/{id}/erasure")
+    @Requires("admin.users.read")
     fun erasure(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: String,

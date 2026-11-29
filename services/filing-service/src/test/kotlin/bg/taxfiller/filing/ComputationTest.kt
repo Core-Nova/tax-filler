@@ -151,7 +151,10 @@ class ComputationTest : CaseApiTestBase() {
                 status { isNotFound() }
                 jsonPath("$.code") { value("case_not_found") }
             }
-            getJson("/cases/${case.id}/$path", delegated(owner, Scopes.DOCUMENTS_READ)).andExpect { status { isNotFound() } }
+            getJson("/cases/${case.id}/$path", delegated(owner, Scopes.DOCUMENTS_READ)).andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("permission_missing") }
+            }
             getJson("/cases/${case.id}/$path", delegated(owner, Scopes.CASE_READ)).andExpect { status { isOk() } }
             getJson("/cases/${UUID.randomUUID()}/$path", bearer(owner)).andExpect { status { isNotFound() } }
             mvc.get("/cases/${case.id}/$path").andExpect { status { isUnauthorized() } }

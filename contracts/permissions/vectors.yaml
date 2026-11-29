@@ -88,6 +88,7 @@ cases:
   - { name: owner reveals identifiers, subject: owner, permission: case.personal.reveal, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner uploads a document, subject: owner, permission: document.upload, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner approves, subject: owner, permission: filing.approve, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner abandons a case, subject: owner, permission: case.manage, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner submits an approved case, subject: owner, permission: filing.submit, resource: case-locked, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner deletes the account, subject: owner, permission: account.delete, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner exports the account, subject: owner, permission: account.export, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
@@ -117,6 +118,7 @@ cases:
   - { name: read-only delegate cannot write, subject: delegate-read, permission: case.write, resource: case-2025, expect: { decision: deny, reason: permission_missing } }
   - { name: delegate without expiry on a case without year, subject: delegate-no-expiry, permission: case.read, resource: case-no-year, expect: { decision: allow, relationship: delegate, bundle: delegate } }
   - { name: delegate cannot reveal identifiers, subject: delegate-full, permission: case.personal.reveal, resource: case-2025, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: delegate cannot open or abandon a case, subject: delegate-full, permission: case.manage, resource: case-2025, expect: { decision: deny, reason: owner_in_person_required } }
   - { name: delegate cannot approve, subject: delegate-full, permission: filing.approve, resource: case-2025, expect: { decision: deny, reason: owner_in_person_required } }
   - { name: delegate cannot submit, subject: delegate-full, permission: filing.submit, resource: case-2025, expect: { decision: deny, reason: owner_in_person_required } }
   - { name: delegate cannot delete the account, subject: delegate-full, permission: account.delete, resource: account, expect: { decision: deny, reason: owner_in_person_required } }

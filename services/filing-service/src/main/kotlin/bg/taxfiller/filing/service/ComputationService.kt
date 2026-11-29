@@ -10,7 +10,7 @@ import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.StoredComputation
 import bg.taxfiller.filing.repository.ComputationRepository
 import bg.taxfiller.security.Principal
-import bg.taxfiller.security.Scopes
+import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
@@ -37,7 +37,7 @@ class ComputationService(
         principal: Principal,
         bearerToken: String,
     ): StoredComputation {
-        val case = access.authorize(id, principal, Scopes.CASE_READ)
+        val case = access.authorize(id, principal, Permission.CASE_READ)
         events.delegateRead(case, principal, DataCategory.COMPUTATION)
         return forCase(case, bearerToken)
     }

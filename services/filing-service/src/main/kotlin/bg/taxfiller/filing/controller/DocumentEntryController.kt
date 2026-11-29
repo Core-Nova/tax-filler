@@ -2,8 +2,10 @@ package bg.taxfiller.filing.controller
 
 import bg.taxfiller.filing.CaseResponse
 import bg.taxfiller.filing.dto.DocumentValuesResponse
+import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.service.DocumentEntryService
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.Requires
 import com.fasterxml.jackson.databind.JsonNode
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -20,6 +22,7 @@ class DocumentEntryController(
     private val service: DocumentEntryService,
 ) {
     @GetMapping("/cases/{id}/documents/fields/{docType}")
+    @Requires("document.read", resource = CaseResources.CASE)
     fun fields(
         @PathVariable id: UUID,
         @PathVariable docType: String,
@@ -28,6 +31,7 @@ class DocumentEntryController(
     ): JsonNode = service.fields(id, docType, principal, request.bearer())
 
     @GetMapping("/cases/{id}/documents/{documentId}/values")
+    @Requires("document.read", resource = CaseResources.CASE)
     fun values(
         @PathVariable id: UUID,
         @PathVariable documentId: UUID,
@@ -39,6 +43,7 @@ class DocumentEntryController(
     }
 
     @DeleteMapping("/cases/{id}/documents/{documentId}")
+    @Requires("document.upload", "case.write", resource = CaseResources.CASE)
     fun remove(
         @PathVariable id: UUID,
         @PathVariable documentId: UUID,
@@ -46,7 +51,7 @@ class DocumentEntryController(
         principal: Principal,
     ): CaseResponse {
         val case = service.remove(id, documentId, ifMatch?.trim('"')?.toIntOrNull(), principal)
-        return CaseResponse(case.id, case.taxYear, case.currency.name, case.status, case.version, case.outcome)
+        return CaseResponse.of(case)
     }
 
     private fun HttpServletRequest.bearer(): String = getHeader("Authorization").substring(7).trim()

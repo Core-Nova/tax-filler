@@ -72,10 +72,10 @@ filed → correcting → filed
   - `in_progress` to `ready_for_review` only when `GET /cases/{id}/missing` is empty, else 409 `case_not_complete`
     (the delegate then also needs `case:read`);
   - `ready_for_review` to `prepared`;
-  - `in_progress`, `ready_for_review` or `prepared` to `abandoned`: the taxpayer in person only (delegate: 403
-    `owner_only`). `abandoned` is terminal.
-  - Authorization is as for other writes (owner, or a delegate with `case:write` for that year). An unknown status is 400
-    `unknown_status`.
+  - `in_progress`, `ready_for_review` or `prepared` to `abandoned`: the taxpayer in person only (`case.manage`, in-person;
+    delegate: 403 `owner_in_person_required`). `abandoned` is terminal.
+  - Authorization: `case.write` on resource type `case.status` (owner, or a delegate with `case:write` for that year; the
+    data lock does not apply to a status change). An unknown status is 400 `unknown_status`.
 - **A transition does not bump the case `version`.** The version pins the case data (answers, items, details); the status is
   not data. A reviewed version V stays V through `ready_for_review` and `prepared`, so submission-service's
   `case_changed` check compares against the same V it saw at review. Writing the status is a separate update that holds the
@@ -150,6 +150,16 @@ idempotency store (the erasure itself is idempotent).
 ## Rules
 
 - Authorize on the token's `sub` = `taxpayer_id`; record `act` as `answered_by`.
+- **Authorization (PV06).** Every case endpoint declares its permission with `@Requires(..., resource = "case")`
+  (`case.read`, `case.write`, `document.read`, `document.upload` + `case.write` for confirm, typed entry and delete;
+  `case.manage` for `POST /cases`; `account.export` for the export). `CaseAccessService` is the `ResourceOwnerLoader`
+  (`model/CaseResources`: owner `taxpayer_id`, year, locked when `approved`, `filing`, `filed` or `closed`) and the
+  service-level check for internal calls (missing list, reveal, abandon). Answers: a case the caller has no relationship
+  to, or that does not exist, is 404 `case_not_found`; a delegate outside its grant 403 `permission_missing` or
+  `grant_year_mismatch` (before PV06 these were 404); a write to a locked case 403 `case_locked` (before: 409
+  `case_not_editable` for filing/filed/closed; `approved` drops on change in the status machine above: the two rules
+  conflict for phase N, see the PV06 report). `GET /cases` lists only the cases the decision allows to read.
+  `Case.taxpayerId` carries the owner for submission-service.
 - The service never computes tax. If a number is needed it calls tax-engine.
 - Answers are keyed by stable question keys defined in the rule pack; never by
   screen position.
@@ -188,8 +198,8 @@ idempotency store (the erasure itself is idempotent).
   holds the computation inputs the questionnaire does not collect (`children.count`, `children.disabled_count`,
   `relief.*`, `advance.freelance`: keys in `contracts/computation/README.md`).
 - Read needs `case:read`, write `case:write` (a delegate may do both within the granted scopes and years). The
-  personal number is masked (`******1234`) unless the owner in person asks `?reveal=egn` (a delegate gets 403
-  `reveal_owner_only`). Echoing the masked number in a PUT keeps the stored one.
+  personal number is masked (`******1234`) unless the owner in person asks `?reveal=egn` (`case.personal.reveal`;
+  a delegate gets 403 `owner_in_person_required`). Echoing the masked number in a PUT keeps the stored one.
 - A PUT replaces the whole set, bumps the case version (`If-Match`, 409 `case_changed`) and returns every
   validation problem at once as `validation_failed` with `errors[{field, code}]`. IBAN must be Bulgarian.
 - While nothing is stored, GET adds `suggested` from confirmed items (`employee_name`/`recipient_name`,

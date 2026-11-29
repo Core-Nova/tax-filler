@@ -4,6 +4,7 @@ import bg.taxfiller.notification.dto.TemplateSummaryDto
 import bg.taxfiller.notification.mapper.TemplateSummaryMapper
 import bg.taxfiller.notification.model.TemplateLocale
 import bg.taxfiller.notification.service.TemplatePreviewService
+import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.web.NotFoundException
 import org.springframework.context.annotation.Profile
 import org.springframework.http.MediaType
@@ -24,10 +25,12 @@ class DevTemplateController(
     private val mapper: TemplateSummaryMapper,
 ) {
     @GetMapping("/dev/templates")
+    @NoPermission(DEV_ONLY)
     fun list(): List<TemplateSummaryDto> = previews.list().map(mapper::toDto)
 
     /** `format=txt` returns the plain-text version instead of the HTML one. */
     @GetMapping("/dev/templates/{name}/{locale}")
+    @NoPermission(DEV_ONLY)
     fun preview(
         @PathVariable name: String,
         @PathVariable locale: String,
@@ -43,6 +46,7 @@ class DevTemplateController(
     }
 
     private companion object {
+        const val DEV_ONLY = "dev and local profiles only; template text with sample values, no user data"
         val HTML = MediaType("text", "html", Charsets.UTF_8)
         val PLAIN = MediaType("text", "plain", Charsets.UTF_8)
     }

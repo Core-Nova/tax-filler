@@ -9,15 +9,14 @@ import bg.taxfiller.filing.model.DocumentExport
 import bg.taxfiller.filing.repository.ComputationRepository
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
 import bg.taxfiller.security.Principal
-import bg.taxfiller.web.ForbiddenException
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.util.UUID
 
 /**
  * "Export my data" (M14, art. 15 and 20): every case of the caller with its answers, details (opened for the
- * owner), confirmed document values and the last computation. The owner in person only; a delegate is refused.
- * Only counts are logged.
+ * owner), confirmed document values and the last computation. The owner in person only: the controller declares
+ * `account.export` (in-person), so a delegate is refused before this runs. Only counts are logged.
  */
 @Service
 class AccountExportService(
@@ -30,7 +29,6 @@ class AccountExportService(
     private val log = LoggerFactory.getLogger(AccountExportService::class.java)
 
     fun export(principal: Principal): List<CaseExport> {
-        if (principal.isDelegated) throw ForbiddenException("owner_in_person_required")
         val owner = UUID.fromString(principal.subject)
         val result = cases.listFor(owner).map(::exportCase)
         log.info("data exported user={} cases={}", owner, result.size)

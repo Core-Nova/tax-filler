@@ -81,6 +81,10 @@ older ones that cases may have started on are kept in `rulepacks/<year>/history/
 ## API
 
 All calls are internal (bearer JWT, no ownership to check: every call carries what it needs), except `POST /v1/estimate`.
+**PV06:** every endpoint declares `@NoPermission` (reasons in `model/EngineAccess`): tax-engine stores and reads no user
+data, and the case is authorized in filing-service, which calls with the caller's token; a permission here would have no
+record to decide on and would refuse narrower grants filing allows. `ArchitectureTest` fails for an endpoint that declares
+neither. The decider bean is wired (`config/AuthzConfig`) for a future `admin.rulepacks.publish` endpoint.
 
 - `POST /v1/{taxYear}/interview/next`, `POST /v1/{taxYear}/interview/validate`
 - `POST /v1/{taxYear}/compute` body `CaseInput` -> `Computation` (incomes, reliefs, tax, `steps` = the

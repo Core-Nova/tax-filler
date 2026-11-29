@@ -1,0 +1,46 @@
+package bg.taxfiller.security.authz
+
+import bg.taxfiller.security.Principal
+
+/**
+ * Turns a verified token ([Principal]) into the [Subject] the [PolicyDecider] reads, so every service builds it alike.
+ *
+ * - A client-credentials token (no actor, no roles, `sub` = `azp`) whose client id is the `clientId` of a catalogue
+ *   service set is that [Subject.Service]. No such client is registered yet, so today every token is a person.
+ * - Any other token is a [Subject.Person]. With an actor (`act.sub`) and a `delegation_id` it carries a [Grant] built
+ *   from `delegation_id`, `scope`, `tax_years` and `grant_exp`; a missing `grant_exp` is an open grant. An actor
+ *   without `delegation_id` (identity-service always sets it on an exchanged token) has no grant, so the decider
+ *   answers `not_found` for every record.
+ * - A missing `amr` is an empty set: no second factor.
+ */
+object Subjects {
+    fun of(principal: Principal): Subject = serviceOf(principal) ?: personOf(principal)
+
+    private fun serviceOf(principal: Principal): Subject.Service? {
+        val client = principal.azp ?: return null
+        if (principal.actor != null || principal.roles.isNotEmpty() || principal.subject != client) return null
+        val set = ServiceSets.ALL.firstOrNull { it.clientId == client } ?: return null
+        return Subject.Service(set.service)
+    }
+
+    private fun personOf(principal: Principal): Subject.Person =
+        Subject.Person(
+            sub = principal.subject,
+            actor = principal.actor,
+            roles = principal.roles,
+            grant = principal.delegationId?.takeIf { principal.actor != null }?.let { grantOf(principal, it) },
+            amr = principal.amr,
+            azp = principal.azp,
+        )
+
+    private fun grantOf(
+        principal: Principal,
+        id: String,
+    ): Grant =
+        Grant(
+            id = id,
+            scopes = principal.scopes,
+            taxYears = principal.taxYears,
+            expiresAt = principal.grantExpiresAt,
+        )
+}

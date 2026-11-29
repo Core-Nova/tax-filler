@@ -29,7 +29,10 @@ token. Failures: 404 `case_not_found`, 409 `case_changed` (version differs), 409
 (Flyway V1) holds the snapshot as JSONB with its SHA-256, unique per (case, version), and a trigger refuses update, delete and
 truncate. The PDF is rendered from the snapshot on every download (PDFBox, bundled DejaVu fonts) after the hash is checked
 (409 `render_failed` if it does not match or rendering fails). Delegates need `filing:prepare` here and `case:read` for
-filing-service, which sees the same token.
+filing-service, which sees the same token. **Authorization (PV06):** `filing.prepare` decided by the shared decision
+function: on the case with the owner filing-service reports (`Case.taxpayerId`; missing: 404) and on each preparation
+(owner `taxpayer_sub`, never locked). No relationship: 404 (`case_not_found` / `preparation_not_found`); a delegate outside
+its grant: 403 `permission_missing` or `grant_year_mismatch` (before PV06: 404). The export declares `account.export`.
 
 ## Filing routes and attachments (FX08, FX12)
 

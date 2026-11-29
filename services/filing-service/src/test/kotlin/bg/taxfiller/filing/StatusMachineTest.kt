@@ -310,16 +310,16 @@ class StatusMachineTest : StatusTestBase() {
         val delegate = "Bearer ${tokens.delegated(owner, accountant(), setOf(Scopes.CASE_WRITE, Scopes.CASE_READ), setOf(2026))}"
         transition(case.id, delegate, "abandoned")
             .andExpect { status { isForbidden() } }
-            .andExpect { jsonPath("$.code") { value("owner_only") } }
+            .andExpect { jsonPath("$.code") { value("owner_in_person_required") } }
         statusOf(case.id) shouldBe "in_progress"
     }
 
     @Test
-    fun `a delegate with write and read scope may move a complete case to ready for review, one without write gets 404`() {
+    fun `a delegate with write and read scope may move a complete case to ready for review, one without write gets 403`() {
         val owner = user()
         val case = completeCase(owner)
         val reader = "Bearer ${tokens.delegated(owner, accountant(), setOf(Scopes.CASE_READ), setOf(2026))}"
-        transition(case.id, reader, "ready_for_review").andExpect { status { isNotFound() } }
+        transition(case.id, reader, "ready_for_review").andExpect { status { isForbidden() } }
         val writer = "Bearer ${tokens.delegated(owner, accountant(), setOf(Scopes.CASE_WRITE, Scopes.CASE_READ), setOf(2026))}"
         transition(case.id, writer, "ready_for_review").andExpect { status { isOk() } }
         transition(case.id, bearer(user()), "prepared").andExpect { status { isNotFound() } }
@@ -336,6 +336,22 @@ class StatusMachineTest : StatusTestBase() {
             .andExpect { status { isConflict() } }
             .andExpect { jsonPath("$.code") { value("case_not_editable") } }
         statusOf(case.id) shouldBe "abandoned"
+        version(case.id) shouldBe case.version
+    }
+
+    @Test
+    fun `an approved or submitted case is locked for data writes by the decision function, reads still work`() {
+        val owner = user()
+        val case = newCase(owner)
+        val auth = bearer(owner)
+        for (locked in listOf(CaseStatus.APPROVED, CaseStatus.FILING, CaseStatus.FILED, CaseStatus.CLOSED)) {
+            setStatus(case.id, locked)
+            putAnswer(case.id, auth)
+                .andExpect { status { isForbidden() } }
+                .andExpect { jsonPath("$.code") { value("case_locked") } }
+            putDetails(case.id, auth).andExpect { status { isForbidden() } }
+            statusOf(case.id) shouldBe locked.wire
+        }
         version(case.id) shouldBe case.version
     }
 

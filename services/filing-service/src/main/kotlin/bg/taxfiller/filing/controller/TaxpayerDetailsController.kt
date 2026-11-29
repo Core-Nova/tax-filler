@@ -4,8 +4,10 @@ import bg.taxfiller.filing.dto.ChildrenDeclarationResponse
 import bg.taxfiller.filing.dto.DetailsResponse
 import bg.taxfiller.filing.dto.PutDetailsRequest
 import bg.taxfiller.filing.mapper.DetailsDtoMapper
+import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.service.TaxpayerDetailsService
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.Requires
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -23,6 +25,7 @@ class TaxpayerDetailsController(
     private val mapper: DetailsDtoMapper,
 ) {
     @GetMapping("/cases/{id}/details")
+    @Requires("case.read", resource = CaseResources.CASE)
     fun get(
         @PathVariable id: UUID,
         @RequestParam(name = "reveal", required = false) reveal: String?,
@@ -35,6 +38,7 @@ class TaxpayerDetailsController(
 
     /** For forms 2005 and 2006 (submission-service): the declarant and the children, numbers whole for the owner in person. */
     @GetMapping("/cases/{id}/details/children")
+    @Requires("case.read", resource = CaseResources.CASE)
     fun children(
         @PathVariable id: UUID,
         principal: Principal,
@@ -45,6 +49,7 @@ class TaxpayerDetailsController(
     }
 
     @PutMapping("/cases/{id}/details")
+    @Requires("case.write", resource = CaseResources.CASE)
     fun put(
         @PathVariable id: UUID,
         @RequestBody body: PutDetailsRequest,

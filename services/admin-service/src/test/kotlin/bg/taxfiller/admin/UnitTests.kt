@@ -68,13 +68,6 @@ class FlagRequestGateTest {
     ) = Principal("s", actor, roles, scopes, emptySet(), null, null)
 
     @Test
-    fun `an admin in person passes, a delegated admin does not`() {
-        gate.requireAdmin(principal(setOf(Role.ADMIN)))
-        shouldThrow<ProblemException> { gate.requireAdmin(principal(setOf(Role.ADMIN), actor = "someone")) }
-        shouldThrow<ProblemException> { gate.requireAdmin(principal(setOf(Role.SUPPORT))) }
-    }
-
-    @Test
     fun `the snapshot needs the scope`() {
         gate.requireSnapshotReader(principal(scopes = setOf("flags:read")))
         shouldThrow<ProblemException> { gate.requireSnapshotReader(principal(setOf(Role.ADMIN))) }

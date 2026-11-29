@@ -616,15 +616,21 @@ class FilingServiceTest {
         // read-only grant: may read, may not write
         val readOnly = delegated(setOf(Scopes.CASE_READ))
         mvc.get("/cases/$id") { header("Authorization", readOnly) }.andExpect { status { isOk() } }
-        answer(readOnly, id, "Q1", "\"a\"").andExpect { status { isNotFound() } }
+        answer(readOnly, id, "Q1", "\"a\"").andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("permission_missing") }
+        }
 
         // grant for another year: nothing
         val wrongYear = delegated(setOf(Scopes.CASE_READ, Scopes.CASE_WRITE), setOf(2025))
-        mvc.get("/cases/$id") { header("Authorization", wrongYear) }.andExpect { status { isNotFound() } }
+        mvc.get("/cases/$id") { header("Authorization", wrongYear) }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("grant_year_mismatch") }
+        }
         mvc.get("/cases") { header("Authorization", wrongYear) }.andExpect { jsonPath("$.length()") { value(0) } }
 
         // no scopes at all: nothing
-        mvc.get("/cases/$id") { header("Authorization", delegated(emptySet())) }.andExpect { status { isNotFound() } }
+        mvc.get("/cases/$id") { header("Authorization", delegated(emptySet())) }.andExpect { status { isForbidden() } }
 
         // read and write: works, and the answer records the accountant, not the client
         val full = delegated(setOf(Scopes.CASE_READ, Scopes.CASE_WRITE))
@@ -642,7 +648,10 @@ class FilingServiceTest {
                 header("Authorization", full)
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"taxYear":2026}"""
-            }.andExpect { status { isNotFound() } }
+            }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("owner_in_person_required") }
+            }
     }
 
     @Test

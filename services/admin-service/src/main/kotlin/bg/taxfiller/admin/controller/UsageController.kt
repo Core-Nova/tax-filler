@@ -6,6 +6,7 @@ import bg.taxfiller.admin.dto.UsageSummaryDto
 import bg.taxfiller.admin.mapper.UsageDtoMapper
 import bg.taxfiller.admin.service.UsageQueryService
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.Requires
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -22,9 +23,11 @@ class UsageController(
     private val mapper: UsageDtoMapper,
 ) {
     @GetMapping("/summary")
+    @Requires("usage.read")
     fun summary(principal: Principal): UsageSummaryDto = mapper.toDto(usage.summary(principal))
 
     @GetMapping("/daily")
+    @Requires("usage.read")
     fun daily(
         principal: Principal,
         @RequestParam(required = false) from: String?,
@@ -33,6 +36,7 @@ class UsageController(
     ): UsageDailyDto = mapper.toDto(usage.daily(principal, from, to, taxYear))
 
     @GetMapping("/funnel")
+    @Requires("usage.read")
     fun funnel(
         principal: Principal,
         @RequestParam(required = false) from: String?,

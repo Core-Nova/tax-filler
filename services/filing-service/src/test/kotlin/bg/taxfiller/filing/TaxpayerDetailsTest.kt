@@ -173,12 +173,12 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
         body(getJson("/cases/${case.id}/details", auth))["stored"]["egn"].asText() shouldBe "******" + person.egn.takeLast(4)
         getJson("/cases/${case.id}/details?reveal=egn", auth).andExpect {
             status { isForbidden() }
-            jsonPath("$.code") { value("reveal_owner_only") }
+            jsonPath("$.code") { value("owner_in_person_required") }
         }
     }
 
     @Test
-    fun `another user gets 404 for every details call and a delegate without the scope too`() {
+    fun `another user gets 404 for every details call and a delegate without the scope 403`() {
         val owner = user()
         val case = newCase(owner)
         val stranger = bearer(user())
@@ -189,8 +189,8 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
         putDetails(case.id, stranger, fullDetails()).andExpect { status { isNotFound() } }
         getJson("/cases/${UUID.randomUUID()}/details", stranger).andExpect { status { isNotFound() } }
         // a delegate may read with case:read but not write
-        putDetails(case.id, delegated(owner, Scopes.CASE_READ), fullDetails()).andExpect { status { isNotFound() } }
-        getJson("/cases/${case.id}/details", delegated(owner, Scopes.DOCUMENTS_READ)).andExpect { status { isNotFound() } }
+        putDetails(case.id, delegated(owner, Scopes.CASE_READ), fullDetails()).andExpect { status { isForbidden() } }
+        getJson("/cases/${case.id}/details", delegated(owner, Scopes.DOCUMENTS_READ)).andExpect { status { isForbidden() } }
         putDetails(case.id, delegated(owner, Scopes.CASE_WRITE), fullDetails()).andExpect { status { isOk() } }
     }
 

@@ -1,22 +1,17 @@
 package bg.taxfiller.admin.service
 
 import bg.taxfiller.admin.model.UsageRange
-import bg.taxfiller.security.Principal
-import bg.taxfiller.security.Role
-import bg.taxfiller.web.ForbiddenException
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
-/** Who may read usage (ANALYST and ADMIN in person, never SUPPORT or a delegate) and whether a range makes sense. */
+/**
+ * Whether a usage range makes sense. Who may read usage is declared on the controller (`@Requires("usage.read")`) and
+ * decided by the shared decision function: the staff roles whose catalogue bundle holds it, in person with a second factor.
+ */
 class UsageRequestGate {
-    fun requireAnalyst(principal: Principal) {
-        val allowed = principal.hasRole(Role.ANALYST) || principal.hasRole(Role.ADMIN)
-        if (!allowed || principal.isDelegated) throw ForbiddenException("analyst_role_required")
-    }
-
     /** Parses and checks `from`, `to` and `taxYear`; every failure is a 400 with its own code. */
     fun range(
         from: String?,

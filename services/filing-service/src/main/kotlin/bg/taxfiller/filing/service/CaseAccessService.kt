@@ -2,24 +2,77 @@ package bg.taxfiller.filing.service
 
 import bg.taxfiller.filing.CaseRepository
 import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.OwnedResource
+import bg.taxfiller.security.authz.Permission
+import bg.taxfiller.security.authz.ResourceOwnerLoader
+import bg.taxfiller.security.authz.Subjects
 import bg.taxfiller.web.NotFoundException
+import bg.taxfiller.web.authz.PermissionGuard
 import org.springframework.stereotype.Service
 import java.util.UUID
 
-/** Loads a case for a caller and checks the caller may do [scope] on it: the owner in person, or a delegate with that scope and year. */
+/**
+ * Who may do what with a case, decided by the shared decision function (libs/security `PolicyDecider`): the owner in
+ * person, or a delegate within the grant's scopes and years. As [ResourceOwnerLoader] it answers `@Requires` on the
+ * case endpoints ([CaseResources.CASE], [CaseResources.CASE_STATUS]); service code that loads a case itself calls
+ * [authorize] or [require]. A case the caller has no relationship to is reported as missing (404 `case_not_found`), so
+ * its existence is not revealed.
+ */
 @Service
 class CaseAccessService(
     private val cases: CaseRepository,
-) {
-    /** A case the caller has no relationship to is reported as missing, so its existence is not revealed. */
+    private val guard: PermissionGuard,
+) : ResourceOwnerLoader {
+    override fun load(
+        type: String,
+        id: String,
+    ): OwnedResource? {
+        if (type != CaseResources.CASE && type != CaseResources.CASE_STATUS) return null
+        val caseId = runCatching { UUID.fromString(id) }.getOrNull() ?: return null
+        return cases.find(caseId)?.let { OwnedResource(CaseResources.of(it, type), it) }
+    }
+
+    override fun notFoundCode(type: String): String = CaseResources.CASE_NOT_FOUND
+
+    /** Loads the case and checks every one of [permissions] on it as a [CaseResources.CASE]; the first refusal wins. */
     fun authorize(
         id: UUID,
         principal: Principal,
-        scope: String,
+        vararg permissions: Permission,
+    ): TaxCase = authorizeAs(CaseResources.CASE, id, principal, permissions.toList())
+
+    /** As [authorize], for a status change: the data lock does not apply (the status machine decides). */
+    fun authorizeStatusChange(
+        id: UUID,
+        principal: Principal,
+        permission: Permission,
+    ): TaxCase = authorizeAs(CaseResources.CASE_STATUS, id, principal, listOf(permission))
+
+    /** Checks one more permission on a case already loaded (reveal, abandon). */
+    fun require(
+        case: TaxCase,
+        principal: Principal,
+        permission: Permission,
+    ) {
+        guard.require(principal, permission, CaseResources.of(case), CaseResources.CASE_NOT_FOUND)
+    }
+
+    fun allows(
+        case: TaxCase,
+        principal: Principal,
+        permission: Permission,
+    ): Boolean = guard.allows(principal, permission, CaseResources.of(case))
+
+    private fun authorizeAs(
+        type: String,
+        id: UUID,
+        principal: Principal,
+        permissions: List<Permission>,
     ): TaxCase {
-        val case = cases.find(id) ?: throw NotFoundException("case_not_found")
-        if (!principal.mayAct(case.taxpayerId.toString(), scope, case.taxYear)) throw NotFoundException("case_not_found")
+        val case = cases.find(id) ?: throw NotFoundException(CaseResources.CASE_NOT_FOUND)
+        guard.require(Subjects.of(principal), permissions, CaseResources.of(case, type), CaseResources.CASE_NOT_FOUND)
         return case
     }
 }

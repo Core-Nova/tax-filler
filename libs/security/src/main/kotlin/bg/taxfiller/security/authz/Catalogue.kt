@@ -23,6 +23,9 @@ enum class Permission(
     /** See personal identifiers in full (EGN, IBAN) instead of masked */
     CASE_PERSONAL_REVEAL("case.personal.reveal", Audience.USER, true),
 
+    /** Open a new tax case or abandon one */
+    CASE_MANAGE("case.manage", Audience.USER, true),
+
     /** Read uploaded documents, their pages and scan results */
     DOCUMENT_READ("document.read", Audience.USER, false),
 
@@ -219,6 +222,7 @@ object Relationships {
                     Permission.CASE_READ,
                     Permission.CASE_WRITE,
                     Permission.CASE_PERSONAL_REVEAL,
+                    Permission.CASE_MANAGE,
                     Permission.DOCUMENT_READ,
                     Permission.DOCUMENT_UPLOAD,
                     Permission.FILING_PREPARE,

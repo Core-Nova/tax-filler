@@ -921,7 +921,7 @@ components:
           description: |
             Stable. Seen here: validation_failed, malformed_request, weak_password,
             invalid_or_expired_link, user_not_found, email_required, unknown_role,
-            owner_in_person_required, forbidden, support_or_admin_required, admin_required,
+            owner_in_person_required, forbidden, staff_role_required, second_factor_required (admin API, PV06),
             admin_account_protected, cannot_lock_self, cannot_remove_own_admin, already_verified,
             mfa_already_enabled, session_not_found, invalid_code, too_many_attempts, not_found, method_not_allowed,
             internal_error.

@@ -3,8 +3,8 @@
 [catalogue.yaml](catalogue.yaml) is the one list of what a caller may do on the platform, who holds each
 permission and why a request is refused. Its shape is [catalogue.schema.json](catalogue.schema.json).
 The [decision function](#decision-function) evaluates it, checked by shared [test vectors](#decision-test-vectors).
-Today the services still decide with their own role and scope checks. Phase "Permissions and
-versioning" moves them onto it (PV03 replaces the hand-written role lists with the generated code).
+Every Kotlin service decides with it since PV06: endpoints declare `@Requires("<permission>")` (or
+`@NoPermission(reason)`), enforced by [libs/web](../../libs/web/README.md); the BFF and document-service follow (PV07).
 
 ## What is in it
 
@@ -35,7 +35,8 @@ differs; it runs in `pnpm lint`. Never edit a generated file: change `catalogue.
 
 `decide(subject, permission, resource, context) → Allow(relationship, bundle, needsSecondApprover) | Deny(reason)`.
 Kotlin: `CataloguePolicyDecider` in [libs/security](../../libs/security/README.md) (PV04); TypeScript (`packages/authz`, `decide.ts`) and Python (`docscan.authz.decide`) follow (PV05) and
-must pass the same [vectors](#decision-test-vectors). Not used by services yet.
+must pass the same [vectors](#decision-test-vectors). Kotlin services use it through `@Requires` (PV06): `not_found` is
+answered 404 (with the record's own code, such as `case_not_found`), every other reason 403 with the reason as `code`.
 
 1. **Relationships** the subject has to the resource, in this order: `service` (a service token whose name is a
    `serviceSets` key; nothing else counts for it), `owner` (person, no actor, `sub` = resource owner), `delegate` (actor

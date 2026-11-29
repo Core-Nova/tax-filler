@@ -1,7 +1,16 @@
 package bg.taxfiller.web
 
 import bg.taxfiller.security.TokenVerifier
+import bg.taxfiller.security.authz.PolicyDecider
+import bg.taxfiller.security.authz.ResourceOwnerLoader
+import bg.taxfiller.web.authz.AccessDeniedListener
+import bg.taxfiller.web.authz.AuthorizedRecordResolver
+import bg.taxfiller.web.authz.PermissionGuard
+import bg.taxfiller.web.authz.PrincipalSubjectResolver
+import bg.taxfiller.web.authz.RequiresInterceptor
+import bg.taxfiller.web.authz.SubjectResolver
 import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -12,7 +21,9 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.core.Ordered
 import org.springframework.web.method.support.HandlerMethodArgumentResolver
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
+import java.time.Clock
 
 @ConfigurationProperties("taxfiller.security")
 data class SecurityProperties(
@@ -55,6 +66,35 @@ class WebAutoConfiguration {
         object : WebMvcConfigurer {
             override fun addArgumentResolvers(resolvers: MutableList<HandlerMethodArgumentResolver>) {
                 resolvers.add(PrincipalArgumentResolver())
+                resolvers.add(AuthorizedRecordResolver())
+            }
+        }
+
+    /** The caller as a decision subject; a service with its own authentication (identity-service) defines its own. */
+    @Bean
+    @ConditionalOnMissingBean
+    fun subjectResolver(): SubjectResolver = PrincipalSubjectResolver()
+
+    /** The decision function with its clock; present when the service wires a PolicyDecider in its config. */
+    @Bean
+    @ConditionalOnBean(PolicyDecider::class)
+    @ConditionalOnMissingBean
+    fun permissionGuard(
+        decider: PolicyDecider,
+        clock: ObjectProvider<Clock>,
+    ): PermissionGuard = PermissionGuard(decider, clock.getIfUnique { Clock.systemUTC() })
+
+    /** Enforces `@Requires` on every controller method that carries it. */
+    @Bean
+    fun requiresConfigurer(
+        guard: ObjectProvider<PermissionGuard>,
+        subjects: SubjectResolver,
+        loaders: ObjectProvider<ResourceOwnerLoader>,
+        listeners: ObjectProvider<AccessDeniedListener>,
+    ): WebMvcConfigurer =
+        object : WebMvcConfigurer {
+            override fun addInterceptors(registry: InterceptorRegistry) {
+                registry.addInterceptor(RequiresInterceptor(guard, subjects, loaders, listeners))
             }
         }
 }
