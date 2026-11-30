@@ -79,6 +79,40 @@ class NotifyPasswordResetNotifier(
     }
 }
 
+/**
+ * Asks for the invitation e-mail to an accountant (template `delegation_invitation`, params `link` and `date`, the last
+ * day the code works). The invited person may have no account yet, so the message is filed under the inviting client's
+ * id ([clientUserId]); the address is used to deliver only, as for every e-mail.
+ */
+interface DelegationInvitationNotifier {
+    fun requestInvitation(
+        clientUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    )
+}
+
+class NotifyDelegationInvitationNotifier(
+    publisher: CommandPublisher,
+    json: ObjectMapper,
+    props: IdentityProperties,
+) : DelegationInvitationNotifier {
+    private val sender = EmailCommandSender(publisher, json, props, "delegation invitation email")
+
+    override fun requestInvitation(
+        clientUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    ) = sender.requestAfterCommit(TEMPLATE, clientUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
+
+    companion object {
+        const val TEMPLATE = "delegation_invitation"
+        const val REASON = "delegation.invited"
+    }
+}
+
 /** Wiring for the email command: a lazily connecting publisher, so the service starts without NATS. */
 @Configuration
 class NotifyConfig {
@@ -102,4 +136,11 @@ class NotifyConfig {
         json: ObjectMapper,
         props: IdentityProperties,
     ): PasswordResetNotifier = NotifyPasswordResetNotifier(publisher, json, props)
+
+    @Bean
+    fun delegationInvitationNotifier(
+        @Qualifier("notifyPublisher") publisher: JetStreamCommandPublisher,
+        json: ObjectMapper,
+        props: IdentityProperties,
+    ): DelegationInvitationNotifier = NotifyDelegationInvitationNotifier(publisher, json, props)
 }

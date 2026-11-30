@@ -121,6 +121,24 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="user",
         in_person=False,
     ),
+    "grant.read.own": Permission(
+        key="grant.read.own",
+        description="List the grants and invitations one gave or holds",
+        audience="user",
+        in_person=False,
+    ),
+    "grant.accept": Permission(
+        key="grant.accept",
+        description="Accept an invitation to act for a client (accountant in person)",
+        audience="user",
+        in_person=True,
+    ),
+    "grant.use": Permission(
+        key="grant.use",
+        description="Act for the client under a grant (exchange for a delegated token)",
+        audience="user",
+        in_person=False,
+    ),
     "audit.read.own": Permission(
         key="audit.read.own",
         description="Read the audit trail of own data",
@@ -168,7 +186,7 @@ PERMISSIONS: Final[dict[str, Permission]] = {
 CONDITIONS: Final[dict[str, str]] = {
     "secondApprover": "A second staff member approves before the action takes effect",
     "breakGlass": "Only during a recorded break-glass session tied to a support ticket, read only",
-    "ownGrant": "Only on grants the caller holds or gave",
+    "ownGrant": "Only on the grant the caller's delegated token was exchanged under",
 }
 
 ROLES: Final[dict[str, Bundle]] = {
@@ -204,13 +222,13 @@ ROLE_NAMES: Final[frozenset[str]] = frozenset(ROLES)
 RELATIONSHIPS: Final[dict[str, Bundle]] = {
     "owner": Bundle(
         description="The caller is the subject whose data it is and acts without a delegate",
-        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "case.manage", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "account.manage", "grant.create", "grant.revoke", "audit.read.own"}),
+        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "case.manage", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "account.manage", "grant.create", "grant.revoke", "grant.read.own", "grant.accept", "grant.use", "audit.read.own"}),
         conditional={},
     ),
     "delegate": Bundle(
         description="The caller acts for the subject under a grant, within its scopes and tax years",
         permissions=frozenset({}),
-        conditional={"grant.revoke": "ownGrant"},
+        conditional={"grant.revoke": "ownGrant", "grant.use": "ownGrant"},
     ),
 }
 

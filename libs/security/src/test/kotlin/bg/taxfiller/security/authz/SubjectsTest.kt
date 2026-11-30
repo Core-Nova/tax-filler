@@ -44,6 +44,20 @@ class SubjectsTest {
     }
 
     @Test
+    fun `a delegated token carries the countries of its grant, Bulgaria when it names none`() {
+        val token = tokens.delegatedIn(listOf("bg", "RO"), "client-1", "acc-1")
+        val principal = verifier.verify(token)
+        principal.countries shouldBe setOf("BG", "RO")
+        Subjects
+            .of(principal)
+            .shouldBeInstanceOf<Subject.Person>()
+            .grant
+            ?.countries shouldBe setOf("BG", "RO")
+        val none = Subjects.of(verifier.verify(tokens.delegated("client-1", "acc-1", setOf("case:read"), setOf(2026))))
+        none.shouldBeInstanceOf<Subject.Person>().grant?.countries shouldBe Grant.DEFAULT_COUNTRIES
+    }
+
+    @Test
     fun `missing grant end means an open grant, a missing delegation id no grant at all`() {
         val open = Principal("client-1", "acc-1", setOf(Role.TAX_USER), setOf("case:read"), setOf(2026), null, "dlg-1")
         val subject = Subjects.of(open).shouldBeInstanceOf<Subject.Person>()

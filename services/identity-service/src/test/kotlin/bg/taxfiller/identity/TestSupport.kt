@@ -94,6 +94,33 @@ class CapturingResetNotifier : PasswordResetNotifier {
             .substringAfter("token=")
 }
 
+/** Captures the delegation invitation emails identity-service would have asked notification-service to send. */
+class CapturingInvitationNotifier : DelegationInvitationNotifier {
+    data class Sent(
+        val clientUserId: UUID,
+        val email: String,
+        val link: String,
+        val lastDay: java.time.LocalDate,
+    )
+
+    val sent = CopyOnWriteArrayList<Sent>()
+
+    override fun requestInvitation(
+        clientUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    ) {
+        sent.add(Sent(clientUserId, email, link, lastDay))
+    }
+
+    fun codeFor(email: String): String =
+        sent
+            .last { it.email == email }
+            .link
+            .substringAfter("code=")
+}
+
 /** A clock the tests move by hand, so the resend limits can be checked without waiting. */
 class MutableClock(
     private var now: Instant = Instant.now(),
@@ -123,6 +150,10 @@ class TestBeans {
     @Bean
     @Primary
     fun capturingResetNotifier(): CapturingResetNotifier = CapturingResetNotifier()
+
+    @Bean
+    @Primary
+    fun capturingInvitationNotifier(): CapturingInvitationNotifier = CapturingInvitationNotifier()
 
     @Bean
     @Primary

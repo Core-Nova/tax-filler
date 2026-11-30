@@ -8,8 +8,11 @@ import java.util.Date
  * value (as any JWT library returns it), so the verifier here and Spring resource servers parse alike.
  */
 object TokenClaims {
-    /** Claim with the end of the grant a delegated token was exchanged under. Not issued by identity-service yet. */
+    /** Claim with the end of the grant a delegated token was exchanged under (identity-service token exchange). */
     const val GRANT_EXPIRES_AT = "grant_exp"
+
+    /** Claim with the countries (ISO 3166-1 alpha-2) the grant of a delegated token covers. */
+    const val COUNTRIES = "countries"
 
     /** `act.sub`: the person acting for the subject, or null for an ordinary token. */
     fun actor(act: Any?): String? = (act as? Map<*, *>)?.get("sub") as? String
@@ -32,6 +35,15 @@ object TokenClaims {
 
     /** `tax_years`: a list of numbers; anything else is no years. */
     fun taxYears(raw: Any?): Set<Int> = (raw as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }?.toSet() ?: emptySet()
+
+    /** `countries`: a list of country codes, upper-cased; anything else is none. */
+    fun countries(raw: Any?): Set<String> =
+        (raw as? List<*>)
+            .orEmpty()
+            .filterIsInstance<String>()
+            .filter { it.isNotBlank() }
+            .map { it.uppercase() }
+            .toSet()
 
     /** `amr`: the sign-in methods (RFC 8176), a list of names; missing means none, so no second factor. */
     fun amr(raw: Any?): Set<String> = scopes(raw)
@@ -61,5 +73,6 @@ object TokenClaims {
             amr = amr(claims["amr"]),
             azp = claims["azp"] as? String,
             grantExpiresAt = instant(claims[GRANT_EXPIRES_AT]),
+            countries = countries(claims[COUNTRIES]),
         )
 }

@@ -22,7 +22,8 @@ class TemplateContentTest {
 
     @Test
     fun `the required templates exist`() {
-        repo.all().map { it.name } shouldContainAll listOf("verify_email", "welcome", "password_reset", "password_changed")
+        repo.all().map { it.name } shouldContainAll
+            listOf("verify_email", "welcome", "password_reset", "password_changed", "delegation_invitation")
     }
 
     @Test

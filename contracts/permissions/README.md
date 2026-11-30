@@ -16,7 +16,7 @@ agree; the BFF and document-service do not use the decision function yet.
 | `permissions` | `<resource>.<action>` keys with a one-line description, an `audience` (`user` or `staff`) and `inPerson`. An in-person permission is held only by the owner acting without a delegate (approve, submit, delete or export the account, create a grant, reveal personal identifiers). Services in `serviceSets` are not people and are exempt. |
 | `conditions` | Closed list of extra checks a bundle may attach to one permission: `secondApprover`, `breakGlass` (support reads user data only in a recorded break-glass session, read only), `ownGrant`. |
 | `roles` | Exactly the role names of `Role` in [libs/security](../../libs/security/README.md) `Principal.kt` (a Kotlin test fails when they differ). User roles grant nothing by themselves; their data access comes from the relationships. Staff roles list their permissions; a `conditional` permission is held only while its condition holds. |
-| `relationships` | `owner`: the subject acting on their own data, holds every user permission. `delegate`: acts under a grant; each grant scope maps to one permission (`scopes`), and may revoke grants it holds. The grant's tax years still apply. |
+| `relationships` | `owner`: the subject acting on their own data, holds every user permission. `delegate`: acts under a grant; each grant scope maps to one permission (`scopes`), and may revoke and use (`grant.use`, the token exchange) only the grant it acts under (`ownGrant`). The grant's tax years still apply. |
 | `serviceSets` | What a service may do with its own client token. No such client is registered in identity-service yet: `clientId` is the planned id (`taxfiller-<service>`) and `registered: false`. |
 | `denyReasons` | Closed list of reason codes for a refused request (`audit_unavailable`, a 503, is not one). A record the caller may not know about is 404 with the record's own code; any other refusal is 403 with the reason as `code` (`DenyReason` in each OpenAPI file; the client shows a message per reason, `apps/client/src/i18n/errorMessages.ts`). |
 
@@ -53,7 +53,7 @@ answered 404 (with the record's own code, such as `case_not_found`), every other
 3. **Conditions** of the chosen candidate: delegate grant revoked (id in the context's revoked set) or ended
    (`now` ≥ `expiresAt`; no end means open) → `grant_expired`; resource tax year set and not in the grant years →
    `grant_year_mismatch`; staff session without `otp` or `mfa` in `amr` → `second_factor_required`; `breakGlass` without
-   a ticket → `break_glass_required`; `ownGrant` (delegate `grant.revoke`) on a grant other than its own (resource id ≠
+   a ticket → `break_glass_required`; `ownGrant` (delegate `grant.revoke`, `grant.use`) on a grant other than its own (resource id ≠
    grant id) → `permission_missing`; `case.write`, `document.upload` or `filing.prepare` on a locked resource →
    `case_locked` (for every relationship, services included).
 4. **Allow** with the relationship and bundle name (`owner`, `delegate`, the role name or the service name).

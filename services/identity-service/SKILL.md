@@ -34,9 +34,10 @@ role_assignment(user_id, role)            -- TAX_USER | ACCOUNTANT | SUPPORT | A
 user_totp(user_id, secret_cipher, confirmed, last_step, failed_attempts, locked_until)
 recovery_code(id, user_id, code_hash, used_at)
 accountant_profile(user_id, firm_name, eik, verified_at, verified_by)
-invitation(id, accountant_id, code_hash, expires_at, accepted_by)
-delegation(id, taxpayer_id, accountant_id, scopes[], tax_years[],
-           granted_at, expires_at, revoked_at)
+delegation_invitation(id, client_user_id, accountant_email_hash, code_hash, scopes[], tax_years[], countries[],
+                      grant_expires_at, expires_at, status, created_at, accepted_at, grant_id)      -- V8, PV10
+delegation_grant(id, client_user_id, accountant_user_id, scopes[], tax_years[], countries[], expires_at,
+                 status, created_at, revoked_at, revoked_by, invitation_id)                          -- V8, PV10
 consent(user_id, kind, version, given_at)
 ```
 
@@ -80,11 +81,10 @@ publishes `delegation.revoked` so services can drop open sessions.
 - `POST /users`, `GET /users/me`, `DELETE /users/me`
 - `POST /password-reset/requests`, `POST /password-reset/confirm`: public, password reset (D12)
 - `GET /users/me/sessions`, `DELETE /users/me/sessions/{id}`, `POST /users/me/sessions/sign-out-everywhere` — own sessions (D11)
-- `POST /accountants/verification`, `GET /accountants/me/clients`
-- `POST /invitations`, `POST /invitations/{code}/accept`
-- `GET/POST/DELETE /delegations` — taxpayer creates and revokes; accountant reads
-- `POST /authz/check` — `{actor, subject, action, tax_year}` → allow/deny, for
-  services that need a fresh answer rather than a token claim
+- `POST /accountants/verification` (not built yet)
+- Delegation (PV10, section "Delegation" below): `POST /delegations/invitations`, `DELETE /delegations/invitations/{id}`,
+  `POST /delegations/invitations/accept`, `GET /delegations`, `DELETE /delegations/{id}`; token exchange at `/oauth2/token`
+- `POST /authz/check` (D18): `{permission, resource}` -> the decision for the caller's own token
 
 **Access per endpoint (PV07).** Every controller method declares it, and `pnpm contracts:check` compares it with
 `x-permission` in identity.yaml ([endpoint matrix](../../contracts/permissions/endpoints.md)): the account itself
@@ -95,8 +95,9 @@ person only (a delegated token gets 403 `owner_in_person_required`); `DELETE /us
 ## Events published
 
 `user.registered`, `user.verified`, `user.deleted`, `user.login_failed` (the design name is `login.failed`, for abuse
-detection), `accountant.verified`, `delegation.granted`, `delegation.revoked`. The first four are outbox events (see "Account
-events: the outbox").
+detection), `identity.grant.created.v1`, `identity.grant.revoked.v1` (PV10; the design names were `delegation.granted` and
+`delegation.revoked`; stream `GRANTS`), `accountant.verified` (not built). All but the last are outbox events (see "Account events:
+the outbox").
 
 ## Email
 
@@ -181,6 +182,53 @@ deliver (see `scripts/smoke-identity.mjs`).
   wherever `authz/check` is used; measured end to end.
 - OIDC conformance suite against the provider.
 - See `skills/design/testing` for the cross-tenant access suite.
+
+## Delegation (PV10: N02 invitations, N03 grants, N04 token exchange, D18 authz check)
+
+Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantService` -> `DelegationInvitationRepository`,
+`DelegationGrantRepository` (V8); `DelegatedTokenService` and `config/TokenExchange.kt` (the exchange); `AuthzCheckController`
+-> `AuthzCheckService`; wiring in `config/DelegationConfig.kt`. Tests: `DelegationTest`. Settings `taxfiller.identity.delegation.*`
+(`invitation-days` 7, `max-grant-months` 15, `exchange-token-minutes` 5, `expiry-interval` 5 min, `zone` Europe/Sofia,
+`accept-path`).
+
+- **Invite** `POST /delegations/invitations {email, scopes, taxYears, countries?, lastDay}` (`grant.create`, owner in person):
+  scopes from `Scopes.ALL_DELEGABLE`, at least one year (2020 to 2100), countries two letters (default `BG`, carried, not decided on
+  yet: AC04), `lastDay` from today up to 15 months ahead; the grant ends at the start of the next day in Europe/Sofia. Not oneself
+  (`cannot_invite_self`). The code is 32 random bytes, single use, 7 days; only its SHA-256 is stored, and the address only as the
+  SHA-256 of its trimmed lower-case form. The mail is `notify.email.requested` template `delegation_invitation` (`link` to
+  `<PUBLIC_BASE_URL>/accountant/invitations/accept?code=...`, `date` the last day), after commit, filed under the client's id (the
+  accountant may have no account yet). The answer is the same whether or not the address has an account.
+- **Cancel** `DELETE /delegations/invitations/{id}` (`grant.create` on the invitation record, loaded by `InvitationOwnerLoader`;
+  another person's is 404 `invitation_not_found`).
+- **Accept** `POST /delegations/invitations/accept {code}` (`grant.accept`, in person). The code is in the body, not in the path the
+  design named, so it never lands in access logs. Needs the ACCOUNTANT role (403 `permission_missing`); the account's address must
+  hash to the invited one; an unknown, used, cancelled or run-out code, or one sent to someone else, is 404 `invitation_not_found`.
+  The invitation row is locked (`for update`), so a code makes one grant. Writes `identity.grant.created.v1`.
+- **List** `GET /delegations` (`grant.read.own`): `given` (as client), `held` (as accountant), open `invitations`.
+- **Revoke** `DELETE /delegations/{id}` (`@DecidedInService("grant.revoke")`): the client (in person, or a delegate under this very
+  grant: `ownGrant`) or the accountant who holds it with their own token (decided as the delegate of that grant). Anyone else: 404
+  `grant_not_found`, recorded as a `not_found` decision. Already ended: 204, nothing written. Writes `identity.grant.revoked.v1`
+  (`reason` `revoked`, `revokedBy`). Deleting an account ends every grant it gave or holds the same way.
+- **Expiry**: `GrantExpiryJob` (every replica, `for update skip locked`) marks grants past their end `expired` and writes
+  `identity.grant.revoked.v1` with `reason` `expired`. Tests switch it off (`expiry-enabled=false`).
+- **Token exchange** (RFC 8693) at `/oauth2/token`, only for `taxfiller-bff` (registered with the token-exchange grant type; others get
+  `unauthorized_client`): `subject_token` (the accountant's own access token: still in the authorization store, issued to the same
+  client, no `act`), `subject_token_type=urn:ietf:params:oauth:token-type:access_token`, `delegation_id` (the grant), optional
+  `scope` (a subset). `DelegatedTokenService` decides `grant.use` for the grant's delegate (the shared decider: `grant_expired` when
+  revoked or ended), plus: the grant is the caller's (else `not_found`), the caller still holds ACCOUNTANT and the scopes are in the
+  grant (else `permission_missing`); every answer is a decision record; a lost one refuses (`temporarily_unavailable`). The token:
+  `sub` client, `act.sub` accountant, `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp`, `azp`, the
+  accountant's `amr`, `roles` []; 5 minutes and never past the grant's end; no refresh token, no stored authorization. Refusals are
+  400 `invalid_grant` with the deny reason (or `subject_token_invalid`) as `error_description`. The provider is built inside
+  `SecurityConfig` and is not a bean: a single `AuthenticationProvider` bean would replace the sign-in form's user-details
+  authentication. Token times use the wall clock (as Spring Authorization Server's own tokens); grant decisions use the injected
+  `Clock`.
+- **Revocation in identity's own decisions**: identity defines its own `PermissionGuard` whose revoked set is every grant ended
+  before its planned end (`endedEarlyIds`), so `@Requires` checks and `POST /authz/check` refuse a delegated token at once. Other
+  services learn it from `identity.grant.revoked.v1` (their cache is PV11); until then the 5-minute token is the limit.
+- **`POST /authz/check`** (D18, `@NoPermission`: it answers about the caller's own token and reads no stored record): body
+  `{permission, resource {type, id, owner?, taxYear?, country?, locked?}}`, answer `{decision, relationship, bundle,
+  needsSecondApprover, reason}` (always 200); unknown permission 400 `unknown_permission`. Recorded like every decision.
 
 ## Account events: the outbox (D17)
 

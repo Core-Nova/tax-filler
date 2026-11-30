@@ -1,11 +1,14 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.config.AdminClientGuardFilter
+import bg.taxfiller.identity.config.DelegationExchangeConverter
+import bg.taxfiller.identity.config.DelegationExchangeProvider
 import bg.taxfiller.identity.config.LoginFailureRedirect
 import bg.taxfiller.identity.config.MfaAuthenticationSuccessHandler
 import bg.taxfiller.identity.config.MfaGateFilter
 import bg.taxfiller.identity.config.MfaLoginSession
 import bg.taxfiller.identity.config.SecurityHeaders
+import bg.taxfiller.identity.config.TokenExchangeTools
 import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.messaging.LoginFailureReason
 import com.nimbusds.jose.jwk.source.JWKSource
@@ -59,9 +62,16 @@ class SecurityConfig(
         http: HttpSecurity,
         mfa: MfaLoginSession,
         users: UserRepository,
+        exchangeTools: TokenExchangeTools,
     ): SecurityFilterChain {
+        // built here, not a bean: a lone AuthenticationProvider bean would take over the sign-in form's authentication
+        val exchangeProvider = DelegationExchangeProvider(exchangeTools, props)
         OAuth2AuthorizationServerConfiguration.applyDefaultSecurity(http)
-        http.getConfigurer(OAuth2AuthorizationServerConfigurer::class.java).oidc(Customizer.withDefaults())
+        http
+            .getConfigurer(OAuth2AuthorizationServerConfigurer::class.java)
+            .oidc(Customizer.withDefaults())
+            // the delegation token exchange (RFC 8693, PV10): our converter and provider come before the built-in ones
+            .tokenEndpoint { it.accessTokenRequestConverter(DelegationExchangeConverter()).authenticationProvider(exchangeProvider) }
         http
             .exceptionHandling {
                 it.defaultAuthenticationEntryPointFor(

@@ -18,7 +18,8 @@ info:
     Tokens: RS256 access tokens, audience `taxfiller-api`, 10 minutes. Claims added by
     `AccessTokenClaims`: `aud`, `azp` (client), `roles` (people: from the account; machines: empty),
     `amr` (`["pwd"]` or `["pwd","otp","mfa"]`), `sid`, and for client-credentials tokens `scope`
-    (the client's registered scopes, e.g. `flags:read`). Delegation tokens carry `act.sub`.
+    (the client's registered scopes, e.g. `flags:read`). Delegation tokens (token exchange, PV10) carry `act.sub`,
+    `delegation_id`, `tax_years`, `countries` and `grant_exp`.
 
     Authorization rule everywhere: authorize on the token `sub`, audit on `act.sub` when present.
     Admin operations here take the audit actor from `act.sub`, else `sub`, and read the staff roles
@@ -58,6 +59,8 @@ tags:
     description: Server-rendered second step of the browser sign-in (HTML, session cookie, CSRF form field)
   - name: admin
     description: Admin API for accounts; used through the BFF admin proxy
+  - name: delegation
+    description: Invitations, grants and the decision function as a call (PV10, D18; bearer token)
   - name: oidc
     description: Standard OpenID Connect endpoints (listed, not fully described)
 security:
@@ -657,6 +660,168 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /delegations:
+    get:
+      tags: [delegation]
+      operationId: listMyDelegations
+      summary: My grants as a client and as an accountant, and my open invitations (PV10)
+      description: |
+        `given`: grants the caller gave (as a client); `held`: grants the caller holds (as an accountant); `invitations`:
+        invitations the caller sent that are still open. Account ids only, no names or addresses. Newest first.
+        A delegated token is refused (`grant.read.own` is not in the delegate bundle).
+      x-permission: grant.read.own
+      responses:
+        '200':
+          description: The caller's delegations
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyDelegations' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /delegations/{id}:
+    delete:
+      tags: [delegation]
+      operationId: revokeDelegation
+      summary: End a grant (client, or the accountant who holds it)
+      description: |
+        The client may end it (in person, or as a delegate acting under this very grant: condition `ownGrant`); so may
+        the accountant who holds it, with their own token (decided as the delegate of that grant). Anyone else gets 404
+        `grant_not_found`. A grant that already ended is left as it is (204). Ending writes `identity.grant.revoked.v1`
+        (reason `revoked`, `revokedBy` the person) to the outbox; new exchanges under it are refused at once, and
+        identity's own decisions (`POST /authz/check`) refuse tokens that carry it (`grant_expired`).
+      x-permission: grant.revoke
+      x-permission-note: decided in the service per record (the accountant holding the grant may end it too)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Ended (or already ended) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`grant_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /delegations/invitations:
+    post:
+      tags: [delegation]
+      operationId: createDelegationInvitation
+      summary: Invite an accountant (client in person)
+      description: |
+        Stores an invitation and asks notification-service for the mail (`delegation_invitation`, after commit) with a
+        link to `<web app>/accountant/invitations/accept?code=...`. The code is single use and works for 7 days; only its
+        SHA-256 and the SHA-256 of the normalized address are stored. Terms: `scopes` from the delegable scopes
+        (`case:read`, `case:write`, `documents:read`, `documents:write`, `filing:prepare`), at least one tax year,
+        `countries` (default `["BG"]`, carried, not decided on yet), `lastDay` (the grant's last day, Europe/Sofia, from
+        today up to 15 months ahead). The answer is the same whether or not the address has an account.
+      x-permission: grant.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvitationCreate' }
+      responses:
+        '201':
+          description: Invitation stored, mail requested
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invitation' }
+        '400':
+          description: "`validation_failed`, `scope_not_delegable`, `tax_years_invalid`, `countries_invalid`, `grant_end_out_of_range`, `cannot_invite_self`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /delegations/invitations/{id}:
+    delete:
+      tags: [delegation]
+      operationId: cancelDelegationInvitation
+      summary: Cancel an invitation I sent
+      description: An open invitation stops working; one already accepted, cancelled or run out is left as it is (204).
+      x-permission: grant.create
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Cancelled (or not open any more) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`invitation_not_found`: no such invitation of the caller"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /delegations/invitations/accept:
+    post:
+      tags: [delegation]
+      operationId: acceptDelegationInvitation
+      summary: Accept an invitation (accountant in person)
+      description: |
+        The code travels in the body, never in a URL (paths end up in access logs). Needs the ACCOUNTANT role (else 403
+        `permission_missing`) and an account whose address is the invited one. A code that is unknown, used, cancelled,
+        run out, or sent to another address is 404 `invitation_not_found`, all alike. Creates the grant and writes
+        `identity.grant.created.v1` to the outbox.
+      x-permission: grant.accept
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 200 }
+      responses:
+        '201':
+          description: The new grant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Grant' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`invitation_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /authz/check:
+    post:
+      tags: [delegation]
+      operationId: authzCheck
+      summary: Run the shared decision function for the caller's own token (D18)
+      description: |
+        For the admin panel and callers that cannot embed the decision library. The subject is the presented token
+        (person, delegate or service); the body names the permission and the record. identity-service knows the grants,
+        so a grant ended before its planned end is refused here at once (`grant_expired`), unlike in a service that only
+        reads the token. `resource.country` is carried for the multi-country design and not decided on yet. Every answer
+        is a decision record (`audit.decision.v1`); a lost record of a staff member or a delegate is 503. Always 200 with
+        the decision, allow or deny.
+      x-permission: none
+      x-permission-reason: "asks about the caller's own token; reads no stored record and answers only allow or deny"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthzCheckRequest' }
+      responses:
+        '200':
+          description: The decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthzDecision' }
+        '400':
+          description: "`validation_failed`, `unknown_permission`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /login:
     get:
       tags: [login]
@@ -847,9 +1012,22 @@ paths:
     post:
       tags: [oidc]
       operationId: oauthToken
-      summary: Token endpoint (standard; authorization_code, refresh_token, client_credentials)
+      summary: Token endpoint (standard; authorization_code, refresh_token, client_credentials, token-exchange)
       description: |
         `client_credentials` is used by `taxfiller-bff-service` for scope `flags:read`.
+
+        **Token exchange (RFC 8693, PV10)**, only for `taxfiller-bff` (others: `unauthorized_client`):
+        `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, `subject_token` = the accountant's own access token
+        (still in the authorization store, issued to the same client, without `act`),
+        `subject_token_type=urn:ietf:params:oauth:token-type:access_token`, `delegation_id` = the grant id (it names the
+        client), optional `scope` (a subset of the grant's scopes; default all). Checks: the grant is the caller's, active
+        and not past its end, the caller still holds ACCOUNTANT, the scopes are in the grant; decided as `grant.use` by the
+        grant's delegate and recorded as a decision (`audit.decision.v1`). Answer: `access_token` (5 minutes, never past
+        the grant's end), `issued_token_type`, `token_type`, `expires_in`; no refresh token. Claims: `sub` = client,
+        `act.sub` = accountant, `scope` (list), `delegation_id`, `tax_years`, `countries`, `grant_exp` (epoch seconds),
+        `azp`, `amr` (the accountant's), `roles` = []. Refusal: 400 `invalid_grant` with the deny reason as
+        `error_description` (`not_found`, `grant_expired`, `permission_missing`) or `subject_token_invalid`; a lost
+        decision record is 400 `temporarily_unavailable` with `audit_unavailable`.
         Client authentication: `client_secret_basic` or `client_secret_post`; the mobile client is public (PKCE).
       security: []
       x-permission: none
@@ -862,12 +1040,17 @@ paths:
               type: object
               required: [grant_type]
               properties:
-                grant_type: { type: string, enum: [authorization_code, refresh_token, client_credentials] }
+                grant_type:
+                  type: string
+                  enum: [authorization_code, refresh_token, client_credentials, 'urn:ietf:params:oauth:grant-type:token-exchange']
                 code: { type: string }
                 code_verifier: { type: string }
                 redirect_uri: { type: string }
                 refresh_token: { type: string }
                 scope: { type: string }
+                subject_token: { type: string, description: token exchange only }
+                subject_token_type: { type: string, description: 'token exchange only: urn:ietf:params:oauth:token-type:access_token' }
+                delegation_id: { type: string, description: "token exchange only: the grant to act under" }
       responses:
         '200':
           description: access_token, refresh_token (not for client_credentials), id_token (openid scope), expires_in, token_type
@@ -1023,7 +1206,8 @@ components:
             owner_in_person_required, forbidden, staff_role_required, second_factor_required (admin API, PV06),
             admin_account_protected, cannot_lock_self, cannot_remove_own_admin, already_verified,
             mfa_already_enabled, session_not_found, invalid_code, too_many_attempts, not_found, method_not_allowed,
-            internal_error.
+            internal_error, scope_not_delegable, tax_years_invalid, countries_invalid, grant_end_out_of_range,
+            cannot_invite_self, invitation_not_found, grant_not_found, unknown_permission, permission_missing.
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -1031,6 +1215,76 @@ components:
           items:
             type: object
             properties: { field: { type: string }, code: { type: string } }
+    Grant:
+      type: object
+      required: [id, clientUserId, accountantUserId, scopes, taxYears, countries, expiresAt, status, createdAt, revokedAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientUserId: { type: string, format: uuid }
+        accountantUserId: { type: string, format: uuid }
+        scopes: { type: array, items: { type: string } }
+        taxYears: { type: array, items: { type: integer } }
+        countries: { type: array, items: { type: string } }
+        expiresAt: { type: string, format: date-time, description: "The grant's end (start of the day after `lastDay`, Europe/Sofia)" }
+        status: { type: string, enum: [active, revoked, expired] }
+        createdAt: { type: string, format: date-time }
+        revokedAt: { type: [string, 'null'], format: date-time }
+    InvitationCreate:
+      type: object
+      required: [email, scopes, taxYears, lastDay]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { type: string, enum: ['case:read', 'case:write', 'documents:read', 'documents:write', 'filing:prepare'] }
+        taxYears: { type: array, minItems: 1, maxItems: 10, items: { type: integer } }
+        countries: { type: array, maxItems: 10, items: { type: string, pattern: '^[A-Za-z]{2}$' }, description: 'Default ["BG"]' }
+        lastDay: { type: string, format: date, description: "Last day the grant works, at most 15 months ahead" }
+    Invitation:
+      type: object
+      required: [id, status, scopes, taxYears, countries, grantExpiresAt, expiresAt, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [open, accepted, cancelled] }
+        scopes: { type: array, items: { type: string } }
+        taxYears: { type: array, items: { type: integer } }
+        countries: { type: array, items: { type: string } }
+        grantExpiresAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time, description: When the code stops working (7 days) }
+        createdAt: { type: string, format: date-time }
+    MyDelegations:
+      type: object
+      required: [given, held, invitations]
+      properties:
+        given: { type: array, items: { $ref: '#/components/schemas/Grant' } }
+        held: { type: array, items: { $ref: '#/components/schemas/Grant' } }
+        invitations: { type: array, items: { $ref: '#/components/schemas/Invitation' } }
+    AuthzCheckRequest:
+      type: object
+      required: [permission, resource]
+      properties:
+        permission: { type: string, description: A key of contracts/permissions/catalogue.yaml }
+        resource:
+          type: object
+          required: [type, id]
+          properties:
+            type: { type: string, maxLength: 40 }
+            id: { type: string, maxLength: 100 }
+            owner: { type: [string, 'null'], maxLength: 100, description: Whose data it is; absent for platform records }
+            taxYear: { type: [integer, 'null'] }
+            country: { type: [string, 'null'], maxLength: 2 }
+            locked: { type: boolean, default: false }
+    AuthzDecision:
+      type: object
+      required: [decision, needsSecondApprover]
+      properties:
+        decision: { type: string, enum: [allow, deny] }
+        relationship: { type: [string, 'null'], enum: [owner, delegate, staff, service, null] }
+        bundle: { type: [string, 'null'] }
+        needsSecondApprover: { type: boolean }
+        reason: { oneOf: [{ $ref: '#/components/schemas/DenyReason' }, { type: 'null' }] }
     Role:
       type: string
       enum: [TAX_USER, ACCOUNTANT, SUPPORT, ADMIN, ANALYST]

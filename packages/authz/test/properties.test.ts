@@ -159,7 +159,8 @@ describe('decision properties (seeded)', () => {
       if (decision.decision !== 'allow') continue;
       expect(decision.relationship).toBe('delegate');
       const mapped = grant.scopes.map(permissionForScope);
-      const ownGrantRevoke = permission === 'grant.revoke' && resource.id === grant.id;
+      const ownGrantRevoke =
+        (permission === 'grant.revoke' || permission === 'grant.use') && resource.id === grant.id;
       expect(mapped.includes(permission) || ownGrantRevoke).toBe(true);
       expect(resource.taxYear === undefined || grant.taxYears.includes(resource.taxYear)).toBe(
         true,

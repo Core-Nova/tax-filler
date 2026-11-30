@@ -14,6 +14,23 @@ export interface Session {
   lastSeenAt: number;
 }
 
+/**
+ * An accountant working in a client's case (PV10): the exchanged access token (sub = client, act = accountant) and
+ * what it covers. Kept under its own key next to the session, never inside it: the session JSON is written by the
+ * token refresher alone, and the acting token is renewed on its own schedule (5 minutes). Never sent to the browser.
+ */
+export interface ActingContext {
+  grantId: string;
+  clientUserId: string;
+  accessToken: string;
+  /** epoch milliseconds: when the acting token ends */
+  expiresAt: number;
+  /** epoch milliseconds: when the grant ends, or null when the token does not say */
+  grantExpiresAt: number | null;
+  scopes: string[];
+  taxYears: number[];
+}
+
 export interface LoginAttempt {
   verifier: string;
   createdAt: number;
@@ -29,7 +46,12 @@ export interface SessionStore {
    * so a stale copy can never bring back a rotated-away refresh token. A missing session stays missing.
    */
   touch(id: string, lastSeenAt: number, ttlSeconds: number): Promise<void>;
+  /** Deletes the session and its acting context. */
   delete(id: string): Promise<void>;
+  /** The acting context of the session, if the accountant opened a client. */
+  getActing(sessionId: string): Promise<ActingContext | undefined>;
+  setActing(sessionId: string, acting: ActingContext, ttlSeconds: number): Promise<void>;
+  deleteActing(sessionId: string): Promise<void>;
   putLogin(state: string, attempt: LoginAttempt, ttlSeconds: number): Promise<void>;
   /** Returns the attempt and removes it: a state value works once. */
   takeLogin(state: string): Promise<LoginAttempt | undefined>;
@@ -42,6 +64,7 @@ export function randomId(bytes = 32): string {
 export class MemorySessionStore implements SessionStore {
   private sessions = new Map<string, { value: Session; expires: number }>();
   private logins = new Map<string, { value: LoginAttempt; expires: number }>();
+  private acting = new Map<string, { value: ActingContext; expires: number }>();
   constructor(private now: () => number = Date.now) {}
 
   async get(id: string) {
@@ -67,6 +90,21 @@ export class MemorySessionStore implements SessionStore {
   }
   async delete(id: string) {
     this.sessions.delete(id);
+    this.acting.delete(id);
+  }
+  async getActing(sessionId: string) {
+    const e = this.acting.get(sessionId);
+    if (!e || e.expires <= this.now()) return undefined;
+    return structuredClone(e.value);
+  }
+  async setActing(sessionId: string, acting: ActingContext, ttlSeconds: number) {
+    this.acting.set(sessionId, {
+      value: structuredClone(acting),
+      expires: this.now() + ttlSeconds * 1000,
+    });
+  }
+  async deleteActing(sessionId: string) {
+    this.acting.delete(sessionId);
   }
   async putLogin(state: string, attempt: LoginAttempt, ttlSeconds: number) {
     this.logins.set(state, { value: attempt, expires: this.now() + ttlSeconds * 1000 });
@@ -124,7 +162,22 @@ export class RedisSessionStore implements SessionStore {
     );
   }
   async delete(id: string) {
-    await this.redis.del(`${this.prefix}sess:${id}`);
+    await this.redis.del(`${this.prefix}sess:${id}`, `${this.prefix}acting:${id}`);
+  }
+  async getActing(sessionId: string) {
+    const raw = await this.redis.get(`${this.prefix}acting:${sessionId}`);
+    return raw ? (JSON.parse(raw) as ActingContext) : undefined;
+  }
+  async setActing(sessionId: string, acting: ActingContext, ttlSeconds: number) {
+    await this.redis.set(
+      `${this.prefix}acting:${sessionId}`,
+      JSON.stringify(acting),
+      'EX',
+      Math.max(1, Math.floor(ttlSeconds)),
+    );
+  }
+  async deleteActing(sessionId: string) {
+    await this.redis.del(`${this.prefix}acting:${sessionId}`);
   }
   async putLogin(state: string, attempt: LoginAttempt, ttlSeconds: number) {
     await this.redis.set(`${this.prefix}login:${state}`, JSON.stringify(attempt), 'EX', ttlSeconds);

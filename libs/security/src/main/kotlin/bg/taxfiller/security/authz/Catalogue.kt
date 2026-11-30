@@ -56,6 +56,15 @@ enum class Permission(
     /** End a grant of access */
     GRANT_REVOKE("grant.revoke", Audience.USER, false),
 
+    /** List the grants and invitations one gave or holds */
+    GRANT_READ_OWN("grant.read.own", Audience.USER, false),
+
+    /** Accept an invitation to act for a client (accountant in person) */
+    GRANT_ACCEPT("grant.accept", Audience.USER, true),
+
+    /** Act for the client under a grant (exchange for a delegated token) */
+    GRANT_USE("grant.use", Audience.USER, false),
+
     /** Read the audit trail of own data */
     AUDIT_READ_OWN("audit.read.own", Audience.USER, false),
 
@@ -96,7 +105,7 @@ enum class Condition(
     /** Only during a recorded break-glass session tied to a support ticket, read only */
     BREAK_GLASS("breakGlass"),
 
-    /** Only on grants the caller holds or gave */
+    /** Only on the grant the caller's delegated token was exchanged under */
     OWN_GRANT("ownGrant"),
 }
 
@@ -236,6 +245,9 @@ object Relationships {
                     Permission.ACCOUNT_MANAGE,
                     Permission.GRANT_CREATE,
                     Permission.GRANT_REVOKE,
+                    Permission.GRANT_READ_OWN,
+                    Permission.GRANT_ACCEPT,
+                    Permission.GRANT_USE,
                     Permission.AUDIT_READ_OWN,
                 ),
             conditional = emptyMap(),
@@ -249,6 +261,7 @@ object Relationships {
             conditional =
                 mapOf(
                     Permission.GRANT_REVOKE to Condition.OWN_GRANT,
+                    Permission.GRANT_USE to Condition.OWN_GRANT,
                 ),
         )
 

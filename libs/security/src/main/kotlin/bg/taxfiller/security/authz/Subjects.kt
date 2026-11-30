@@ -8,7 +8,8 @@ import bg.taxfiller.security.Principal
  * - A client-credentials token (no actor, no roles, `sub` = `azp`) whose client id is the `clientId` of a catalogue
  *   service set is that [Subject.Service]. No such client is registered yet, so today every token is a person.
  * - Any other token is a [Subject.Person]. With an actor (`act.sub`) and a `delegation_id` it carries a [Grant] built
- *   from `delegation_id`, `scope`, `tax_years` and `grant_exp`; a missing `grant_exp` is an open grant. An actor
+ *   from `delegation_id`, `scope`, `tax_years`, `grant_exp` and `countries`; a missing `grant_exp` is an open grant,
+ *   missing `countries` the default ([Grant.DEFAULT_COUNTRIES]). An actor
  *   without `delegation_id` (identity-service always sets it on an exchanged token) has no grant, so the decider
  *   answers `not_found` for every record.
  * - A missing `amr` is an empty set: no second factor.
@@ -42,5 +43,6 @@ object Subjects {
             scopes = principal.scopes,
             taxYears = principal.taxYears,
             expiresAt = principal.grantExpiresAt,
+            countries = principal.countries.ifEmpty { Grant.DEFAULT_COUNTRIES },
         )
 }

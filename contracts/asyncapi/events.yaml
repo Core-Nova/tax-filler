@@ -24,6 +24,7 @@ info:
     | `NOTIFY` | `notify.>` | 24 hours | notification-service |
     | `FLAGS` | `flags.>` | 24 hours | admin-service |
     | `AUDIT` | `audit.>` | 30 days | every service that decides access (no consumer until audit-service is built) |
+    | `GRANTS` | `identity.grant.>` | 30 days | identity-service (delegation grants, PV10) |
 
     **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
     stream de-duplicates within its window (120 s). Consumers are durable pull consumers with explicit
@@ -102,6 +103,25 @@ channels:
       (user, service) and shows them at `GET /users/{id}/erasure`. Ids and timestamps only.
     messages:
       completed: { $ref: '#/components/messages/ErasureCompleted' }
+  grantCreated:
+    address: identity.grant.created.v1
+    description: |
+      A client's invitation was accepted and a delegation grant exists (PV10, N03): the accountant may now exchange
+      their token for one that acts for the client (token exchange, `POST /oauth2/token`). Outbox event of
+      identity-service, written in the accepting transaction, relayed with the event id as `Nats-Msg-Id`. Ids, scopes,
+      years, countries and the end only; no name or address. No consumer yet.
+    messages:
+      created: { $ref: '#/components/messages/GrantCreated' }
+  grantRevoked:
+    address: identity.grant.revoked.v1
+    description: |
+      A grant ended (PV10): revoked by the client or by the accountant who held it (`reason` `revoked`, `revokedBy` the
+      person; also when either account is deleted), or past its end (`reason` `expired`, by identity's expiry job,
+      `revokedBy` null). Outbox event of identity-service, `Nats-Msg-Id` = eventId. Services keep a revoked-grant cache
+      from it (PV11) so a delegated token (5 minutes, claim `delegation_id`) stops working at once; an entry matters only
+      until `expiresAt` (tokens carry `grant_exp`). No consumer yet.
+    messages:
+      revoked: { $ref: '#/components/messages/GrantRevoked' }
   caseCreated:
     address: case.created
     messages:
@@ -222,6 +242,14 @@ operations:
     action: send
     channel: { $ref: '#/channels/userDeleted' }
     title: identity-service, an account was deleted by its owner (outbox, Nats-Msg-Id = eventId)
+  identityService_publishGrantCreated:
+    action: send
+    channel: { $ref: '#/channels/grantCreated' }
+    title: identity-service, an invitation was accepted and a grant created (outbox, Nats-Msg-Id = eventId)
+  identityService_publishGrantRevoked:
+    action: send
+    channel: { $ref: '#/channels/grantRevoked' }
+    title: identity-service, a grant was revoked or expired (outbox, Nats-Msg-Id = eventId)
   filingService_receiveUserDeleted:
     action: receive
     channel: { $ref: '#/channels/userDeleted' }
@@ -409,6 +437,12 @@ components:
     ErasureCompleted:
       name: user.erasure_completed
       payload: { $ref: '#/components/schemas/ErasureCompleted' }
+    GrantCreated:
+      name: identity.grant.created.v1
+      payload: { $ref: '#/components/schemas/GrantCreated' }
+    GrantRevoked:
+      name: identity.grant.revoked.v1
+      payload: { $ref: '#/components/schemas/GrantRevoked' }
     CaseEvent:
       name: case.created / case.answered / case.documents_started / case.review_opened / case.prepared
       payload: { $ref: '#/components/schemas/CaseEvent' }
@@ -515,6 +549,31 @@ components:
           description: |
             bad_credentials (wrong password or unknown address; the two are not told apart), unverified (e-mail not
             verified yet), locked (account locked, or second-factor checks locked), mfa_failed (wrong second-factor code)
+    GrantCreated:
+      type: object
+      required: [eventId, occurredAt, grantId, clientUserId, accountantUserId, scopes, taxYears, countries, expiresAt]
+      properties:
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header (the outbox row id) }
+        occurredAt: { type: string, format: date-time }
+        grantId: { type: string, format: uuid, description: The `delegation_id` of tokens exchanged under it }
+        clientUserId: { type: string, format: uuid }
+        accountantUserId: { type: string, format: uuid }
+        scopes: { type: array, items: { type: string, enum: ['case:read', 'case:write', 'documents:read', 'documents:write', 'filing:prepare'] } }
+        taxYears: { type: array, items: { type: integer } }
+        countries: { type: array, items: { type: string }, description: 'ISO 3166-1 alpha-2, default ["BG"]' }
+        expiresAt: { type: string, format: date-time, description: "The grant's planned end" }
+    GrantRevoked:
+      type: object
+      required: [eventId, occurredAt, grantId, clientUserId, accountantUserId, reason, revokedBy, expiresAt]
+      properties:
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header (the outbox row id) }
+        occurredAt: { type: string, format: date-time, description: When the grant ended }
+        grantId: { type: string, format: uuid }
+        clientUserId: { type: string, format: uuid }
+        accountantUserId: { type: string, format: uuid }
+        reason: { type: string, enum: [revoked, expired] }
+        revokedBy: { type: [string, 'null'], format: uuid, description: 'The person who ended it (client or accountant); null on expiry' }
+        expiresAt: { type: string, format: date-time, description: "The grant's planned end: a revoked-grant cache entry matters until then" }
     UserDeleted:
       type: object
       required: [eventId, occurredAt, userId]

@@ -10,6 +10,8 @@ and the NATS JetStream implementation (`Bus`, `DurableConsumer`). Commands are p
 `ErasureEvents` (`user.deleted`, `user.erasure_completed` on stream `IDENTITY`) with payloads
 `UserDeleted` and `ErasureCompleted` (M14).
 `IdentityEvents` also names `user.login_failed` with payload `LoginFailed` and `LoginFailureReason` codes (D17; no personal data).
+`GrantEvents` (PV10): stream `GRANTS` (`identity.grant.>`, 30 days), `identity.grant.created.v1` (`GrantCreated`) and
+`identity.grant.revoked.v1` (`GrantRevoked`, `GrantEndReason` `revoked` or `expired`); ids, scopes, years and times only.
 A transactional outbox for any service: `OutboxStore` / `JdbcOutboxStore` (table `outbox_event`, the
 service's own migration; pass a transaction-aware data source so `add` joins the caller's transaction)
 and `OutboxRelay` (row id as message id, capped exponential backoff, purge after 7 days), driven through

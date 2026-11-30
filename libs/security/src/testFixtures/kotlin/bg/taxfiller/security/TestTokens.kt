@@ -63,7 +63,7 @@ class TestTokens(
                 .build(),
         )
 
-    /** A token for an accountant acting in a client's case; [grantExpiresAt] sets `grant_exp` (not issued by identity yet). */
+    /** A token for an accountant acting in a client's case, shaped like the token exchange's; [grantExpiresAt] sets `grant_exp`. */
     fun delegated(
         clientId: String,
         accountantId: String,
@@ -80,6 +80,22 @@ class TestTokens(
                 .claim("delegation_id", "dlg-test")
                 .claim("amr", listOf("pwd"))
                 .apply { grantExpiresAt?.let { claim(TokenClaims.GRANT_EXPIRES_AT, it.epochSecond) } }
+                .build(),
+        )
+
+    /** A delegated token (scope `case:read`, year 2026) whose grant covers [countries] (claim `countries`). */
+    fun delegatedIn(
+        countries: List<String>,
+        clientId: String,
+        accountantId: String,
+    ): String =
+        sign(
+            baseClaims(clientId, setOf(Role.TAX_USER), Instant.now().plusSeconds(300), issuer, audience)
+                .claim("act", mapOf("sub" to accountantId))
+                .claim("scope", "case:read")
+                .claim("tax_years", listOf(2026))
+                .claim("delegation_id", "dlg-test")
+                .claim(TokenClaims.COUNTRIES, countries)
                 .build(),
         )
 

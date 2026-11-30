@@ -34,13 +34,22 @@ sealed interface Subject {
     }
 }
 
-/** The delegation a delegated token was exchanged under: its id, scopes, tax years and end. */
+/**
+ * The delegation a delegated token was exchanged under: its id, scopes, tax years and end. [countries] are the tax
+ * jurisdictions it covers (ISO 3166-1 alpha-2, default `BG`); carried for the multi-country design, no rule reads it yet.
+ */
 data class Grant(
     val id: String,
     val scopes: Set<String>,
     val taxYears: Set<Int>,
     val expiresAt: Instant?,
-)
+    val countries: Set<String> = DEFAULT_COUNTRIES,
+) {
+    companion object {
+        /** What a grant covers when its token names no country: Bulgaria, the only jurisdiction today. */
+        val DEFAULT_COUNTRIES: Set<String> = setOf("BG")
+    }
+}
 
 /**
  * What is asked about. [owner] is the subject whose data it is (null for platform records such as flags or

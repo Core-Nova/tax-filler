@@ -77,6 +77,14 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/account/deletion` | `account.delete` (in person) | not compared |
 | GET | `/api/v1/account/export` | `account.export` (in person) | not compared |
 | GET | `/api/v1/account/data-access` | `audit.read.own` | not compared |
+| GET | `/api/v1/delegations` | `grant.read.own` | not compared |
+| POST | `/api/v1/delegations/invitations` | `grant.create` (in person) | not compared |
+| DELETE | `/api/v1/delegations/invitations/{id}` | `grant.create` (in person) | not compared |
+| POST | `/api/v1/delegations/invitations/accept` | `grant.accept` (in person) | not compared |
+| DELETE | `/api/v1/delegations/{id}` | `grant.revoke`; decided by identity-service per record (the accountant holding the grant may end it too) | not compared |
+| GET | `/api/v1/clients` | `grant.read.own` | not compared |
+| POST | `/api/v1/clients/{grantId}/session` | `grant.use` | not compared |
+| DELETE | `/api/v1/clients/{grantId}/session` | none (drops the caller's own acting context in the BFF session; touches no stored user data) | not compared |
 
 ## document-service ([document.yaml](../openapi/document.yaml))
 
@@ -144,6 +152,12 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PUT | `/admin/users/{id}/roles` | `admin.users.roles` | @Requires |
 | GET | `/admin/users/{id}/sessions` | `admin.users.read` | @Requires |
 | GET | `/users/{id}/erasure` | `admin.users.read` | @Requires |
+| GET | `/delegations` | `grant.read.own` | @Requires |
+| DELETE | `/delegations/{id}` | `grant.revoke`; decided in the service per record (the accountant holding the grant may end it too) | @DecidedInService |
+| POST | `/delegations/invitations` | `grant.create` (in person) | @Requires |
+| DELETE | `/delegations/invitations/{id}` | `grant.create` (in person) | @Requires |
+| POST | `/delegations/invitations/accept` | `grant.accept` (in person) | @Requires |
+| POST | `/authz/check` | none (asks about the caller's own token; reads no stored record and answers only allow or deny) | @NoPermission |
 | GET | `/login` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | POST | `/login` | none (sign-in form post handled by Spring Security; no token yet) | framework (no controller) |
 | GET | `/login/otp` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |

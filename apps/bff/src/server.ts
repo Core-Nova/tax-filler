@@ -3,6 +3,7 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { HttpExportClient, HttpIdentityAccountClient } from './clients/account.js';
 import { HttpDataAccessClient } from './clients/dataAccess.js';
+import { HttpIdentityDelegationClient } from './clients/delegation.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpEstimateClient } from './clients/estimate.js';
@@ -13,6 +14,7 @@ import { HttpOidcClient, adminOidcSettings } from './oidc.js';
 import { AccountService } from './services/account.js';
 import { AccountExportService } from './services/accountExport.js';
 import { DataAccessService } from './services/dataAccess.js';
+import { ActingService, DelegationService } from './services/delegation.js';
 import { AdminProxyService } from './services/adminProxy.js';
 import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
@@ -33,9 +35,14 @@ const submission = new HttpSubmissionClient(config.SUBMISSION_URL);
 const refreshLock = new RedisRefreshLock(redis);
 const limiter = new RedisRateLimiter(redis);
 const adminStore = new RedisSessionStore(redis, 'bffadmin:');
+const store = new RedisSessionStore(redis);
+const identityDelegation = new HttpIdentityDelegationClient(config.IDENTITY_INTERNAL_URL, {
+  clientId: config.CLIENT_ID,
+  clientSecret: config.CLIENT_SECRET,
+});
 const app = await buildApp({
   config,
-  store: new RedisSessionStore(redis),
+  store,
   refresher: new SingleFlightSessionRefresher(new RedisSessionStore(redis), {
     idleSeconds: config.SESSION_IDLE_MINUTES * 60,
     lock: refreshLock,
@@ -63,6 +70,13 @@ const app = await buildApp({
       { limit: config.EXPORT_RATE_LIMIT, windowSeconds: config.EXPORT_RATE_WINDOW_SECONDS },
     ),
     dataAccess: new DataAccessService(new HttpDataAccessClient(config.AUDIT_URL)),
+  },
+  delegation: {
+    delegations: new DelegationService(identityDelegation),
+    acting: new ActingService(identityDelegation, store, {
+      idleSeconds: config.SESSION_IDLE_MINUTES * 60,
+      now: Date.now,
+    }),
   },
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {
     limit: config.ESTIMATE_RATE_LIMIT,

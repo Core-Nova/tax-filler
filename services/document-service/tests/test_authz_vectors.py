@@ -288,7 +288,7 @@ def test_property_delegate_allow_implies_scope_and_year() -> None:
         if isinstance(decision, Allow):
             assert decision.relationship == "delegate"
             mapped = {DELEGATE_SCOPES[s] for s in grant.scopes if s in DELEGATE_SCOPES}
-            own_revoke = permission == "grant.revoke" and resource.id == grant.id
+            own_revoke = permission in ("grant.revoke", "grant.use") and resource.id == grant.id
             assert permission in mapped or own_revoke
             assert resource.tax_year is None or resource.tax_year in grant.tax_years
 

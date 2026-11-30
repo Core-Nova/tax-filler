@@ -76,6 +76,7 @@ resources:
   case-locked: { type: case, id: case-3, owner: p-owner-1, taxYear: 2025, locked: true }
   case-no-year: { type: case, id: case-4, owner: p-owner-1 }
   account: { type: account, id: p-owner-1, owner: p-owner-1 }
+  account-accountant: { type: account, id: acct-1, owner: acct-1 }
   grant-held: { type: grant, id: g-2, owner: p-owner-1 }
   grant-other: { type: grant, id: g-9, owner: p-owner-1 }
   platform: { type: platform, id: platform }
@@ -96,6 +97,9 @@ cases:
   - { name: owner creates a grant, subject: owner, permission: grant.create, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner revokes a grant they gave, subject: owner, permission: grant.revoke, resource: grant-other, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner reads own audit trail, subject: owner, permission: audit.read.own, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner lists own grants, subject: owner, permission: grant.read.own, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: accountant accepts an invitation in person, subject: accountant-self, permission: grant.accept, resource: account-accountant, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: accountant lists the grants they hold, subject: accountant-self, permission: grant.read.own, resource: account-accountant, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner reads a locked case, subject: owner, permission: case.read, resource: case-locked, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner cannot write a locked case, subject: owner, permission: case.write, resource: case-locked, expect: { decision: deny, reason: case_locked } }
   - { name: owner cannot upload to a locked case, subject: owner, permission: document.upload, resource: case-locked, expect: { decision: deny, reason: case_locked } }
@@ -135,6 +139,13 @@ cases:
   - { name: delegate cannot write a locked case, subject: delegate-full, permission: case.write, resource: case-locked, expect: { decision: deny, reason: case_locked } }
   - { name: delegate revokes the grant it holds, subject: delegate-full, permission: grant.revoke, resource: grant-held, expect: { decision: allow, relationship: delegate, bundle: delegate } }
   - { name: delegate cannot revoke another grant, subject: delegate-full, permission: grant.revoke, resource: grant-other, expect: { decision: deny, reason: permission_missing } }
+  - { name: delegate exchanges under the grant it holds, subject: delegate-full, permission: grant.use, resource: grant-held, expect: { decision: allow, relationship: delegate, bundle: delegate } }
+  - { name: delegate cannot use another grant, subject: delegate-full, permission: grant.use, resource: grant-other, expect: { decision: deny, reason: permission_missing } }
+  - { name: delegate cannot use a revoked grant, subject: delegate-full, permission: grant.use, resource: grant-held, context: { revokedGrants: ['g-2'] }, expect: { decision: deny, reason: grant_expired } }
+  - { name: delegate cannot use an ended grant, subject: delegate-full, permission: grant.use, resource: grant-held, context: { now: '2026-07-01T00:00:00Z' }, expect: { decision: deny, reason: grant_expired } }
+  - { name: delegate cannot list the client's grants, subject: delegate-full, permission: grant.read.own, resource: account, expect: { decision: deny, reason: permission_missing } }
+  - { name: delegate cannot accept an invitation, subject: delegate-full, permission: grant.accept, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: accountant without token exchange cannot use a grant, subject: accountant-self, permission: grant.use, resource: grant-held, expect: { decision: deny, reason: not_found } }
   - { name: delegate cannot read the audit trail, subject: delegate-full, permission: audit.read.own, resource: account, expect: { decision: deny, reason: permission_missing } }
   - { name: delegate asks for a staff permission, subject: delegate-full, permission: admin.users.read, resource: account, expect: { decision: deny, reason: staff_role_required } }
 

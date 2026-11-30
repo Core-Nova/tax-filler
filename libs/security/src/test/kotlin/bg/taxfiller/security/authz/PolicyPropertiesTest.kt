@@ -69,8 +69,8 @@ class PolicyPropertiesTest {
                     decision.relationship shouldBe RelationshipKind.DELEGATE
                     val grant = requireNotNull(subject.grant)
                     val mapped = grant.scopes.mapNotNull { Relationships.DELEGATE_SCOPES[it] }
-                    val ownGrantRevoke = perm == Permission.GRANT_REVOKE && resource.id == grant.id
-                    (perm in mapped || ownGrantRevoke) shouldBe true
+                    val ownGrant = (perm == Permission.GRANT_REVOKE || perm == Permission.GRANT_USE) && resource.id == grant.id
+                    (perm in mapped || ownGrant) shouldBe true
                     (resource.taxYear == null || resource.taxYear in grant.taxYears) shouldBe true
                 }
             }

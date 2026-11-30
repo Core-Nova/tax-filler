@@ -15,7 +15,7 @@ import org.springframework.security.oauth2.server.authorization.settings.ClientS
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings
 import java.time.Duration
 
-/** The OAuth clients: the BFF (confidential), the admin panel (confidential, staff only), the mobile app (public) and the BFF's machine client. */
+/** The OAuth clients: the BFF (confidential; also token exchange), the admin panel (confidential, staff only), the mobile app (public) and the BFF's machine client. */
 @Configuration
 class ClientsConfig(
     private val props: IdentityProperties,
@@ -23,7 +23,7 @@ class ClientsConfig(
     @Bean
     fun registeredClientRepository(encoder: PasswordEncoder): RegisteredClientRepository =
         InMemoryRegisteredClientRepository(
-            confidentialUserClient("client-bff", props.clients.bff, encoder),
+            confidentialUserClient("client-bff", props.clients.bff, encoder, exchangesTokens = true),
             confidentialUserClient("client-admin", props.clients.admin, encoder),
             publicUserClient(),
             machineClient(encoder),
@@ -44,10 +44,12 @@ class ClientsConfig(
             .requireAuthorizationConsent(false)
             .build()
 
+    /** [exchangesTokens]: the BFF may also exchange an accountant's token for a delegated one (RFC 8693, PV10). */
     private fun confidentialUserClient(
         registrationId: String,
         client: IdentityProperties.Client,
         encoder: PasswordEncoder,
+        exchangesTokens: Boolean = false,
     ): RegisteredClient =
         RegisteredClient
             .withId(registrationId)
@@ -56,6 +58,7 @@ class ClientsConfig(
             .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
             .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
             .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
+            .apply { if (exchangesTokens) authorizationGrantType(AuthorizationGrantType.TOKEN_EXCHANGE) }
             .redirectUris { it.addAll(client.redirectUris) }
             .scope(OidcScopes.OPENID)
             .scope(OidcScopes.PROFILE)

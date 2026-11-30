@@ -20,7 +20,7 @@ import java.time.Instant
 /**
  * Deletes an account at its owner's request (M14). Only the owner in person, with a fresh password
  * confirmation; never a delegate. One transaction turns the account into a tombstone, removes everything
- * hanging off it and writes `user.deleted` to the outbox; then every session of the account is ended.
+ * hanging off it, ends its delegation grants and writes `user.deleted` to the outbox; then every session of the account is ended.
  */
 @Service
 class AccountDeletionService(
@@ -28,6 +28,7 @@ class AccountDeletionService(
     private val encoder: PasswordEncoder,
     private val events: UserEventRecorder,
     private val sessions: UserSessions,
+    private val grants: DelegationGrantService,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(AccountDeletionService::class.java)
@@ -52,6 +53,8 @@ class AccountDeletionService(
         if (!accounts.markDeleted(account.id, now)) throw ConflictException("already_deleted", "This account is already deleted")
         accounts.deleteDependents(account.id)
         events.userDeleted(account.id, now)
+        // grants given or held end with the account (identity.grant.revoked.v1 for each)
+        grants.endAllOf(account.id)
         // in-memory sessions: ended now; access tokens already issued expire within their 10 minutes
         sessions.revokeAll(account.id)
         log.info("account deleted {}", account.id)

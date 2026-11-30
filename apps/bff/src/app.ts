@@ -15,6 +15,7 @@ import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
 import { isAdminPath } from './routes/adminGate.js';
 import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
 import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
+import { type DelegationDeps, registerDelegationRoutes } from './routes/delegation.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerFlagRoutes } from './routes/flags.js';
 import { registerPasswordResetRoutes } from './routes/passwordReset.js';
@@ -32,6 +33,8 @@ declare module 'fastify' {
       /** Access token to present to internal services. Never sent to the browser. */
       token: string;
       session?: Session;
+      /** Set on case routes while an accountant acts for a client: `token` is then the exchanged one (PV10). */
+      acting?: { grantId: string; clientUserId: string };
     };
   }
 }
@@ -52,6 +55,8 @@ export interface Deps {
   estimate?: EstimateService;
   /** Sessions, "Download my data" and account deletion; when absent those routes do not exist. */
   account?: Omit<AccountDeps, 'endSession'>;
+  /** Invitations, grants and "acting as" a client (PV10); when absent those routes do not exist. */
+  delegation?: DelegationDeps;
   /** Where the logger writes (tests capture it); standard output when absent. */
   logStream?: NodeJS.WritableStream;
   /** Keeps access tokens fresh; defaults to in-process single flight (production adds the Redis lock). */
@@ -232,6 +237,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   });
 
   app.get('/api/v1/health', async () => ({ status: 'UP' }));
+  // after the authentication hook: its own hook swaps in the acting token on case routes (finish and prepare too, so before them)
+  if (deps.delegation) registerDelegationRoutes(app, deps.delegation);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);
@@ -354,6 +361,11 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       // the browser sends this back in the x-csrf-token header on changing requests
       csrfToken: session?.csrfToken,
       sessionExpiresAt: session ? new Date(session.createdAt + maxMs).toISOString() : undefined,
+      // the client an accountant currently acts for, if any (no token)
+      acting:
+        session && deps.delegation
+          ? ((await deps.delegation.acting.current(session.id)) ?? null)
+          : null,
     };
   });
 

@@ -16,6 +16,9 @@ export type Permission =
   | 'account.manage'
   | 'grant.create'
   | 'grant.revoke'
+  | 'grant.read.own'
+  | 'grant.accept'
+  | 'grant.use'
   | 'audit.read.own'
   | 'admin.users.read'
   | 'admin.users.roles'
@@ -130,6 +133,21 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     inPerson: true,
   },
   'grant.revoke': { description: 'End a grant of access', audience: 'user', inPerson: false },
+  'grant.read.own': {
+    description: 'List the grants and invitations one gave or holds',
+    audience: 'user',
+    inPerson: false,
+  },
+  'grant.accept': {
+    description: 'Accept an invitation to act for a client (accountant in person)',
+    audience: 'user',
+    inPerson: true,
+  },
+  'grant.use': {
+    description: 'Act for the client under a grant (exchange for a delegated token)',
+    audience: 'user',
+    inPerson: false,
+  },
   'audit.read.own': {
     description: 'Read the audit trail of own data',
     audience: 'user',
@@ -170,7 +188,7 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
 export const CONDITIONS: Readonly<Record<Condition, string>> = {
   secondApprover: 'A second staff member approves before the action takes effect',
   breakGlass: 'Only during a recorded break-glass session tied to a support ticket, read only',
-  ownGrant: 'Only on grants the caller holds or gave',
+  ownGrant: "Only on the grant the caller's delegated token was exchanged under",
 };
 
 export const ROLES: Readonly<Record<RoleName, RoleBundle>> = {
@@ -230,6 +248,9 @@ export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate', Bundle>> = {
       'account.manage',
       'grant.create',
       'grant.revoke',
+      'grant.read.own',
+      'grant.accept',
+      'grant.use',
       'audit.read.own',
     ],
     conditional: {},
@@ -237,7 +258,7 @@ export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate', Bundle>> = {
   delegate: {
     description: 'The caller acts for the subject under a grant, within its scopes and tax years',
     permissions: [],
-    conditional: { 'grant.revoke': 'ownGrant' },
+    conditional: { 'grant.revoke': 'ownGrant', 'grant.use': 'ownGrant' },
   },
 };
 

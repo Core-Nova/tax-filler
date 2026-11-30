@@ -20,12 +20,14 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
   years and end, `amr`, `azp`, break-glass ticket) or `Subject.Service` (service-set name); `Resource` (type, id,
   owner, tax year, locked). Order and rules: [permission catalogue, "Decision function"](../../contracts/permissions/README.md#decision-function).
   `needsSecondApprover` is not enforced here: the caller runs the approval workflow.
-- `authz/Subjects.of(principal)` (PV06) turns a verified token into the decision subject. `Principal` carries `amr`, `azp`
-  and `grantExpiresAt` (claim `grant_exp`, not issued by identity-service yet). Missing `amr` is no second factor; missing
-  `grant_exp` is an open grant; an actor without `delegation_id` has no grant (decision: `not_found`). A client token
-  (`sub` = `azp`, no roles, no actor) whose client id is a catalogue service set's `clientId` is a `Subject.Service`; none
-  is registered yet. No service tracks revoked grants (`delegation.revoked`) yet: the context's revoked set is empty and a
-  revoked grant ends with its 5-minute token. `Principal.mayAct` and `isOwnerInPerson` are gone: decide with the decider.
+- `authz/Subjects.of(principal)` (PV06) turns a verified token into the decision subject. `Principal` carries `amr`, `azp`,
+  `grantExpiresAt` (claim `grant_exp`) and `countries` (claim `countries`, upper-cased), both issued by identity-service's
+  token exchange since PV10. Missing `amr` is no second factor; missing `grant_exp` is an open grant; missing `countries`
+  is the default `Grant.DEFAULT_COUNTRIES` (`BG`; carried, no rule reads it yet); an actor without `delegation_id` has no
+  grant (decision: `not_found`). A client token (`sub` = `azp`, no roles, no actor) whose client id is a catalogue service
+  set's `clientId` is a `Subject.Service`; none is registered yet. Only identity-service knows revoked grants today (its own
+  `PermissionGuard`); other services get `identity.grant.revoked.v1` (their cache is PV11), until then a revoked grant ends
+  with its 5-minute token. `Principal.mayAct` and `isOwnerInPerson` are gone: decide with the decider.
 - `authz/Requires.kt`: the Spring-free `@Requires("case.write", resource = "case")` (all listed permissions needed;
   `resource` is `platform` by default, `self` for the caller's own data, or a type the service's `ResourceOwnerLoader`
   loads from the path variable `idParam`), `@NoPermission(reason)` for endpoints without stored user data,

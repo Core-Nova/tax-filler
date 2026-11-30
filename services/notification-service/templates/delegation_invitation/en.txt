@@ -1,0 +1,7 @@
+Hello,
+
+a Tax Filler client invites you to help with their tax return as their accountant. Open the link and sign in with your accountant account to accept:
+
+{{link}}
+
+The invitation is valid until {{date}} inclusive and can be accepted once. The client chose what you may see and do and can end your access at any time. If you did not expect this invitation, ignore this message.

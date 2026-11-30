@@ -64,6 +64,16 @@ permissions:
   grant.revoke:
     description: End a grant of access
     audience: user
+  grant.read.own:
+    description: List the grants and invitations one gave or holds
+    audience: user
+  grant.accept:
+    description: Accept an invitation to act for a client (accountant in person)
+    audience: user
+    inPerson: true
+  grant.use:
+    description: Act for the client under a grant (exchange for a delegated token)
+    audience: user
   audit.read.own:
     description: Read the audit trail of own data
     audience: user
@@ -92,7 +102,7 @@ conditions:
   breakGlass:
     description: Only during a recorded break-glass session tied to a support ticket, read only
   ownGrant:
-    description: Only on grants the caller holds or gave
+    description: Only on the grant the caller's delegated token was exchanged under
 
 roles:
   TAX_USER:
@@ -139,12 +149,16 @@ relationships:
       - account.manage
       - grant.create
       - grant.revoke
+      - grant.read.own
+      - grant.accept
+      - grant.use
       - audit.read.own
   delegate:
     description: The caller acts for the subject under a grant, within its scopes and tax years
     permissions: []
     conditional:
       grant.revoke: ownGrant
+      grant.use: ownGrant
     scopes:
       case:read: case.read
       case:write: case.write

@@ -158,3 +158,23 @@ audit-service `GET /v1/audit/me` (`AUDIT_URL`, default `http://localhost:8090`) 
 characters, nothing else; else 400 `validation_failed`); only the contract's fields are passed on, an item that does
 not fit is dropped; audit-service's codes pass through, an outage is 502. Nothing is logged. Test
 `test/dataAccess.test.ts`.
+
+## Delegation and acting for a client (PV10)
+
+`routes/delegation.ts` (dep `delegation` in `buildApp`: `DelegationService`, `ActingService`; client
+`clients/delegation.ts` to `IDENTITY_INTERNAL_URL`). Client side: `GET /api/v1/delegations`,
+`POST /api/v1/delegations/invitations`, `DELETE /api/v1/delegations/invitations/:id`, `DELETE /api/v1/delegations/:id`.
+Accountant side: `POST /api/v1/delegations/invitations/accept` (`{code}` in the body), `GET /api/v1/clients` (active
+grants held), `POST /api/v1/clients/:grantId/session` and `DELETE /api/v1/clients/:grantId/session`. All pass the
+user's own token to identity-service, which decides; its codes pass through.
+
+"Acting as": opening a client exchanges the accountant's access token at identity's token endpoint (RFC 8693, as the
+`CLIENT_ID` client, `delegation_id` = grant) for a 5-minute token with `sub` = client, `act.sub` = accountant. It is
+kept in Redis under its own key `bff:acting:<session id>` (idle TTL of the session; deleted with the session), never
+inside the session JSON (the refresher alone writes that) and never sent to the browser. A preHandler registered after
+authentication swaps it in as `req.auth.token` on `/api/v1/cases...` routes only (case, documents, finish, prepare);
+every other route keeps the accountant's own token. 30 s before its end it is exchanged again; a refusal (grant revoked
+or ended: 403 `grant_expired`, 404 `grant_not_found`) drops the context and answers the refusal, a passing failure
+(502, 503 `audit_unavailable`) keeps it. `GET /api/v1/me` shows `acting` (grant, client id, ends; no token). Cookie
+sessions only (a bearer caller gets 409 `session_required`). Logged: user id and grant id when acting starts; never a
+token or code. Test `test/delegation.test.ts`. No client screens yet (AC/N phases).

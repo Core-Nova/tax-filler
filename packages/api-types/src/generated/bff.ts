@@ -1133,6 +1133,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delegations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My grants as a client and as an accountant, and my open invitations (PV10)
+         * @description identity-service `GET /delegations` with the caller's own token, passed on unchanged. Ids only.
+         */
+        get: operations["listDelegations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delegations/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite an accountant (client in person)
+         * @description identity-service `POST /delegations/invitations`; identity sends the mail with the single-use code (7 days).
+         *     The BFF checks the shape (delegable scopes, 1 to 10 years, `lastDay` as a date); identity checks the rest
+         *     (end at most 15 months ahead, not oneself) and answers its own codes (`scope_not_delegable`,
+         *     `grant_end_out_of_range`, `cannot_invite_self`, ...).
+         */
+        post: operations["createDelegationInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delegations/invitations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel an invitation I sent */
+        delete: operations["cancelDelegationInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delegations/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation (accountant in person)
+         * @description identity-service `POST /delegations/invitations/accept`. The code from the mail goes in the body, never in a
+         *     URL. 403 `permission_missing` without the ACCOUNTANT role; 404 `invitation_not_found` for a code that does not
+         *     work (unknown, used, cancelled, run out, or sent to another address).
+         */
+        post: operations["acceptDelegationInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delegations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a grant (the client, or the accountant who holds it)
+         * @description identity-service `DELETE /delegations/{id}`; 404 `grant_not_found` for anyone else. 204 also when it had already ended.
+         */
+        delete: operations["revokeDelegation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The clients an accountant may open (active grants they hold)
+         * @description From identity-service `GET /delegations` (`held`, status `active` only). Account ids, no names.
+         */
+        get: operations["listMyClients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{grantId}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Act for a client ("acting as")
+         * @description Exchanges the accountant's token at identity-service (RFC 8693 token exchange, `grant.use`) for a 5-minute token
+         *     with `sub` = client and `act.sub` = accountant, and keeps it in Redis next to the browser session (key
+         *     `bff:acting:<session id>`, never sent to the browser). From then on the case routes (`/api/v1/cases...`, the
+         *     finish and prepare routes included) call the services with that token, which authorize on the client and
+         *     audit on the accountant; every other route keeps the accountant's own token. The BFF exchanges again shortly
+         *     before the token ends; identity refuses as soon as the grant is revoked or past its end, and the case route
+         *     then answers 403 `grant_expired` (or 404 `grant_not_found`) and acting ends. Cookie sessions only: a bearer
+         *     caller gets 409 `session_required`. Refusals: 404 `grant_not_found` (not the caller's grant), 403
+         *     `grant_expired`, `permission_missing`; 503 `audit_unavailable` (the decision record could not be written).
+         */
+        post: operations["openClientSession"];
+        /**
+         * Switch back to my own account
+         * @description Ends acting under this grant; case routes use the accountant's own token again. 204 also when not acting under it.
+         */
+        delete: operations["closeClientSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1251,6 +1405,86 @@ export interface components {
             email: string;
             password: string;
         };
+        Acting: {
+            /** Format: uuid */
+            grantId: string;
+            /** Format: uuid */
+            clientUserId: string;
+            /**
+             * Format: date-time
+             * @description End of the current acting token; the BFF renews it while the grant lasts
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            grantExpiresAt: string | null;
+            scopes: string[];
+            taxYears: number[];
+        };
+        ClientEntry: {
+            /** Format: uuid */
+            grantId: string;
+            /** Format: uuid */
+            clientUserId: string;
+            scopes: string[];
+            taxYears: number[];
+            countries: string[];
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        Grant: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientUserId: string;
+            /** Format: uuid */
+            accountantUserId: string;
+            scopes: string[];
+            taxYears: number[];
+            countries: string[];
+            /** Format: date-time */
+            expiresAt: string;
+            /** @enum {string} */
+            status: "active" | "revoked" | "expired";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        Invitation: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "open" | "accepted" | "cancelled";
+            scopes: string[];
+            taxYears: number[];
+            countries: string[];
+            /** Format: date-time */
+            grantExpiresAt: string;
+            /**
+             * Format: date-time
+             * @description When the code stops working (7 days)
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        InvitationCreate: {
+            /** Format: email */
+            email: string;
+            scopes: ("case:read" | "case:write" | "documents:read" | "documents:write" | "filing:prepare")[];
+            taxYears: number[];
+            countries?: string[];
+            /**
+             * Format: date
+             * @description The grant's last day (Europe/Sofia), at most 15 months ahead
+             */
+            lastDay: string;
+        };
+        MyDelegations: {
+            given: components["schemas"]["Grant"][];
+            held: components["schemas"]["Grant"][];
+            invitations: components["schemas"]["Invitation"][];
+        };
         Me: {
             /** Format: uuid */
             id: string;
@@ -1264,6 +1498,8 @@ export interface components {
              * @description Cookie sessions only (absolute maximum)
              */
             sessionExpiresAt?: string;
+            /** @description The client an accountant currently acts for (PV10), null when none or without delegation routes */
+            acting?: components["schemas"]["Acting"] | null;
         };
         AdminMe: {
             user: {
@@ -3711,6 +3947,246 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             502: components["responses"]["Problem"];
+        };
+    };
+    listDelegations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's delegations (identity.yaml `MyDelegations`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDelegations"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    createDelegationInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCreate"];
+            };
+        };
+        responses: {
+            /** @description Invitation stored, mail requested */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    cancelDelegationInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled (or not open any more) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    acceptDelegationInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new grant */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grant"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    revokeDelegation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    listMyClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Clients */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        clients: components["schemas"]["ClientEntry"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    openClientSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Now acting for the client */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Acting"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    closeClientSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Back to the own account */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
         };
     };
 }

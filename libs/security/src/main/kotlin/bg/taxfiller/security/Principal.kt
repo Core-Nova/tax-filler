@@ -36,8 +36,9 @@ object Roles {
  *
  * [amr] is how the session signed in (`pwd`, `otp`, `mfa`); a token without it counts as no second factor.
  * [azp] is the client the token was issued to. [grantExpiresAt] is the end of the grant a delegated token was
- * exchanged under (claim `grant_exp`); identity-service does not issue it yet, and a token without it is
- * treated as an open grant (the token's own 5-minute life still limits it).
+ * exchanged under (claim `grant_exp`, issued by identity-service's token exchange since PV10); a token without it is
+ * treated as an open grant (the token's own 5-minute life still limits it). [countries] is the grant's `countries`
+ * claim (empty when the token has none).
  *
  * Access decisions are not made here: turn the principal into a decision subject (`authz.Subjects.of`) and ask the
  * shared `PolicyDecider` (PV06 removed the old `mayAct` and `isOwnerInPerson`).
@@ -53,6 +54,7 @@ data class Principal(
     val amr: Set<String> = emptySet(),
     val azp: String? = null,
     val grantExpiresAt: Instant? = null,
+    val countries: Set<String> = emptySet(),
 ) {
     /** The person to record in the audit trail. */
     val auditActor: String get() = actor ?: subject

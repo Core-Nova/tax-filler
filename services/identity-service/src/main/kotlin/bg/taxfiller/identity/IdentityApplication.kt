@@ -26,6 +26,7 @@ data class IdentityProperties(
     val sessions: Sessions = Sessions(),
     val devSeed: DevSeed = DevSeed(),
     val passwordReset: PasswordReset = PasswordReset(),
+    val delegation: Delegation = Delegation(),
 ) {
     data class Clients(
         val bff: Client,
@@ -84,6 +85,22 @@ data class IdentityProperties(
         val perAddressLimit: Int = 3,
         val perIpLimit: Int = 10,
         val windowMinutes: Long = 60,
+    )
+
+    /**
+     * Delegation (PV10): an invitation code works for [invitationDays] and once; a grant ends at most [maxGrantMonths]
+     * after it is created, at the end of the chosen day in [zone]; an exchanged token lives [exchangeTokenMinutes];
+     * the expiry job marks ended grants every [expiryInterval] (tests switch it off with [expiryEnabled]). The mail
+     * links to the web app's [acceptPath] on `publicBaseUrl`.
+     */
+    data class Delegation(
+        val invitationDays: Long = 7,
+        val maxGrantMonths: Long = 15,
+        val exchangeTokenMinutes: Long = 5,
+        val expiryInterval: java.time.Duration = java.time.Duration.ofMinutes(5),
+        val expiryEnabled: Boolean = true,
+        val zone: String = "Europe/Sofia",
+        val acceptPath: String = "/accountant/invitations/accept",
     )
 
     /** Development-only staff accounts, see DevSeedRunner. Active only with profile dev or local. */

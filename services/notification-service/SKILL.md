@@ -50,7 +50,9 @@ Services never send email themselves and never hold SMTP settings. They publish
   `dev` and `local`.
 
 Templates in place: `verify_email` and `password_reset` (both used by identity-service; reset link valid 30 minutes, param
-`link`), `welcome` and `password_changed` (templates only until their flows exist).
+`link`), `delegation_invitation` (identity-service, PV10: a client invites an accountant; params `link` to the web app's
+accept page with the code, `date` the last day the code works; filed under the inviting client's id), `welcome` and
+`password_changed` (templates only until their flows exist).
 
 ## Triggers
 
