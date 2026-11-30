@@ -1,13 +1,16 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Outcome } from '../models/finish.js';
-import { DeleteAccountBody, SessionParams } from '../schemas/account.js';
+import { DataAccessQuery, DeleteAccountBody, SessionParams } from '../schemas/account.js';
 import type { AccountService } from '../services/account.js';
 import type { AccountExportService } from '../services/accountExport.js';
+import type { DataAccessService } from '../services/dataAccess.js';
 import { invalid, problem, problemWith } from './problem.js';
 
 export interface AccountDeps {
   account: AccountService;
   export: AccountExportService;
+  /** "Who saw my data" (audit-service); when absent the route does not exist. */
+  dataAccess?: DataAccessService;
   /** Ends the BFF session of the request and clears its cookie (after sign-out everywhere or deletion). */
   endSession: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
 }
@@ -81,9 +84,19 @@ function registerExportRoute(app: FastifyInstance, { export: exporter }: Account
   });
 }
 
-/** The account and privacy routes: own sessions, "Download my data" and "Delete my account". */
+function registerDataAccessRoute(app: FastifyInstance, dataAccess: DataAccessService): void {
+  app.get('/api/v1/account/data-access', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const query = DataAccessQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    return send(req, reply, await dataAccess.list(req.auth.token, query.data));
+  });
+}
+
+/** The account and privacy routes: own sessions, "Download my data", "Delete my account" and "Who saw my data". */
 export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): void {
   registerSessionRoutes(app, deps);
   registerDeletionRoute(app, deps);
   registerExportRoute(app, deps);
+  if (deps.dataAccess) registerDataAccessRoute(app, deps.dataAccess);
 }

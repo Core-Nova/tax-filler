@@ -1,0 +1,279 @@
+package bg.taxfiller.audit
+
+import bg.taxfiller.audit.model.ChainProblem
+import bg.taxfiller.audit.model.IngestOutcome
+import bg.taxfiller.audit.repository.JdbcDecisionRecordRepository
+import bg.taxfiller.audit.service.ChainVerificationService
+import bg.taxfiller.audit.service.DecisionIngestService
+import bg.taxfiller.audit.service.DecisionRecordService
+import bg.taxfiller.audit.service.ErasureService
+import bg.taxfiller.audit.service.HashChain
+import bg.taxfiller.security.Role
+import bg.taxfiller.security.TestTokens
+import bg.taxfiller.security.authz.DecisionRecords
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
+
+/** Each test writes on a day of its own, so the chains of different tests never mix (rows cannot be deleted). */
+private val nextDay = AtomicLong(LocalDate.of(2026, 1, 1).toEpochDay())
+
+private fun freshDay(): LocalDate = LocalDate.ofEpochDay(nextDay.getAndIncrement())
+
+@SpringBootTest(properties = ["taxfiller.audit.nats.enabled=false", "taxfiller.audit.jobs.enabled=false"])
+@AutoConfigureMockMvc
+@Import(TestBeans::class)
+class AuditTrailTest {
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun database(registry: DynamicPropertyRegistry) = databaseProperties(registry)
+    }
+
+    @Autowired lateinit var records: DecisionRecordService
+
+    @Autowired lateinit var ingest: DecisionIngestService
+
+    @Autowired lateinit var chains: ChainVerificationService
+
+    @Autowired lateinit var repository: JdbcDecisionRecordRepository
+
+    @Autowired lateinit var erasure: ErasureService
+
+    @Autowired lateinit var jdbc: JdbcTemplate
+
+    @Autowired lateinit var clock: MutableClock
+
+    @Autowired lateinit var mvc: MockMvc
+
+    @Autowired lateinit var tokens: TestTokens
+
+    private fun on(day: LocalDate) {
+        clock.now = day.atTime(12, 0).toInstant(java.time.ZoneOffset.UTC)
+    }
+
+    /** The database's own message (Spring wraps it). */
+    private fun refused(sql: String): String =
+        generateSequence<Throwable>(shouldThrow<Exception> { jdbc.execute(sql) }) { it.cause }.joinToString(" | ") { it.message ?: "" }
+
+    @Test
+    fun `records form a chain per day, idempotent on the decision id`() {
+        val day = freshDay()
+        on(day)
+        val first = record(someone(), actor = someone())
+        records.append(first) shouldBe IngestOutcome.STORED
+        records.append(record(someone())) shouldBe IngestOutcome.STORED
+        records.append(first) shouldBe IngestOutcome.DUPLICATE
+        val rows = repository.page(day, 0, 10)
+        rows.map { it.seq } shouldContainExactly listOf(1L, 2L)
+        rows[0].prevHash shouldBe HashChain.GENESIS
+        rows[1].prevHash shouldBe rows[0].hash
+        rows[0].hash shouldBe HashChain.hash(HashChain.GENESIS, first)
+        val report = chains.verify(day)
+        report.ok shouldBe true
+        report.records shouldBe 2
+        report.lastHash shouldBe rows[1].hash
+    }
+
+    @Test
+    fun `the consumer path stores a published payload and drops an unsupported one`() {
+        on(freshDay())
+        val sample = record(someone(), actor = someone())
+        ingest.ingest(DecisionRecords.toJson(sample).toByteArray()) shouldBe IngestOutcome.STORED
+        ingest.ingest(DecisionRecords.toJson(sample).toByteArray()) shouldBe IngestOutcome.DUPLICATE
+        ingest.ingest(DecisionRecords.toJson(sample).replace("\"schemaVersion\":1", "\"schemaVersion\":9").toByteArray()) shouldBe null
+        repository.exists(UUID.fromString(sample.decisionId)) shouldBe true
+    }
+
+    @Test
+    fun `update, delete and truncate are refused by the database`() {
+        val day = freshDay()
+        on(day)
+        records.append(record(someone()))
+        refused("update decision_record set result = 'deny' where day = '$day'") shouldContain "append-only"
+        refused("delete from decision_record where day = '$day'") shouldContain "append-only"
+        refused("truncate decision_record") shouldContain "append-only"
+        refused("select set_config('taxfiller.audit_purge', 'on', true); delete from decision_record where day = '$day'") shouldContain
+            "append-only"
+        chains.verify(day).records shouldBe 1
+    }
+
+    @Test
+    fun `a row slipped in with a wrong hash or a broken link is found`() {
+        val day = freshDay()
+        on(day)
+        records.append(record(someone()))
+        val row = repository.page(day, 0, 1).single()
+        repository.insert(row.copy(decisionId = UUID.randomUUID(), seq = 2, prevHash = row.hash, result = "allow", hash = "f".repeat(64)))
+        val report = chains.verify(day)
+        report.ok shouldBe false
+        report.brokenAtSeq shouldBe 2
+        report.problem shouldBe ChainProblem.HASH_MISMATCH
+
+        val other = freshDay()
+        on(other)
+        records.append(record(someone()))
+        val head = repository.page(other, 0, 1).single()
+        repository.insert(head.copy(decisionId = UUID.randomUUID(), seq = 3, prevHash = head.hash))
+        chains.verify(other).problem shouldBe ChainProblem.SEQ_GAP
+    }
+
+    @Test
+    fun `retention purges only days before the legal floor`() {
+        val old = LocalDate.of(2015, 3, 1)
+        on(old)
+        records.append(record(someone()))
+        refused("select purge_decision_records(current_date)") shouldContain "retention period"
+        jdbc.queryForObject("select purge_decision_records('2016-01-01')", Long::class.java) shouldBe 1L
+        chains.verify(old).records shouldBe 0
+    }
+
+    @Test
+    fun `a deleted account is noted once and its records stay`() {
+        val subject = someone()
+        on(freshDay())
+        records.append(record(subject, actor = someone()))
+        erasure.subjectDeleted(subject, Instant.parse("2026-11-29T10:00:00Z")) shouldBe true
+        erasure.subjectDeleted(subject, Instant.parse("2026-11-29T10:00:00Z")) shouldBe false
+        jdbc.queryForObject("select count(*) from decision_record where subject = ?", Long::class.java, subject) shouldBe 1L
+    }
+
+    @Test
+    fun `who saw my data lists others' actions on my records, newest first, paged, without my own`() {
+        val me = someone()
+        val accountant = someone()
+        on(freshDay())
+        records.append(record(me))
+        records.append(record(me, actor = me))
+        records.append(record(someone(), actor = accountant))
+        val older = record(me, actor = accountant, time = "2026-11-29T08:00:00.000Z")
+        val newer = record(me, actor = accountant, time = "2026-11-29T09:30:00.000Z")
+        val refusal = record(me, actor = someone(), time = "2026-11-29T09:45:00.000Z", result = "deny")
+        listOf(older, newer, refusal).forEach { records.append(it) }
+        // a payload published before `owner` existed (no key at all) is still read and listed
+        ingest.ingest(
+            DecisionRecords
+                .toJson(
+                    record(me, actor = accountant, time = "2026-11-29T07:00:00.000Z"),
+                ).replace("\"owner\":null,", "")
+                .toByteArray(),
+        )
+        val token = tokens.user(me)
+
+        val first = mvc.get("/v1/audit/me?limit=2") { header("Authorization", "Bearer $token") }
+        first.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[0].decisionId") { value(refusal.decisionId) }
+            jsonPath("$.items[0].result") { value("deny") }
+            jsonPath("$.items[0].actor.relationship") { doesNotExist() }
+            jsonPath("$.items[1].decisionId") { value(newer.decisionId) }
+            jsonPath("$.items[1].actor.relationship") { value("delegate") }
+            jsonPath("$.items[1].actor.id") { value(accountant) }
+            jsonPath("$.items[1].time") { value("2026-11-29T09:30:00.000Z") }
+            jsonPath("$.items[1].permission") { value("case.read") }
+            jsonPath("$.items[1].resourceType") { value("case") }
+            jsonPath("$.items[1].resourceId") { doesNotExist() }
+        }
+        val cursor =
+            com.jayway.jsonpath.JsonPath
+                .read<String>(first.andReturn().response.contentAsString, "$.nextCursor")
+        mvc.get("/v1/audit/me?limit=2&cursor=$cursor") { header("Authorization", "Bearer $token") }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[0].decisionId") { value(older.decisionId) }
+            jsonPath("$.items[1].time") { value("2026-11-29T07:00:00.000Z") }
+            jsonPath("$.nextCursor") { value(null as Any?) }
+        }
+    }
+
+    @Test
+    fun `staff and services on my data are listed through owner, my own actions are not`() {
+        val me = someone()
+        val supporter = someone()
+        on(freshDay())
+        val staff = record(supporter, relationship = "staff", time = "2026-11-29T09:00:00.000Z").copy(bundle = "SUPPORT", owner = me)
+        val service =
+            record("taxfiller-filing-service", relationship = "service", time = "2026-11-29T08:00:00.000Z")
+                .copy(bundle = "filing-service", owner = me)
+        listOf(staff, service, record(me).copy(owner = me), record(someone()).copy(owner = someone())).forEach { records.append(it) }
+        mvc.get("/v1/audit/me") { header("Authorization", "Bearer ${tokens.user(me)}") }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[0].decisionId") { value(staff.decisionId) }
+            jsonPath("$.items[0].actor.relationship") { value("staff") }
+            jsonPath("$.items[0].actor.bundle") { value("SUPPORT") }
+            jsonPath("$.items[0].actor.id") { value(supporter) }
+            jsonPath("$.items[1].actor.relationship") { value("service") }
+            jsonPath("$.items[1].actor.id") { value("taxfiller-filing-service") }
+        }
+        val stored = repository.page(LocalDate.ofInstant(clock.now, java.time.ZoneOffset.UTC), 0, 10)
+        stored.first { it.decisionId.toString() == staff.decisionId }.owner shouldBe me
+    }
+
+    @Test
+    fun `the list needs a signed-in owner and valid paging`() {
+        val me = someone()
+        mvc.get("/v1/audit/me").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/audit/me") { header("Authorization", "Bearer ${tokens.user(me)}") }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(0) }
+        }
+        val delegated = tokens.delegated(me, someone(), setOf("case:read"), setOf(2026))
+        mvc.get("/v1/audit/me") { header("Authorization", "Bearer $delegated") }.andExpect { status { is4xxClientError() } }
+        for (query in listOf("limit=0", "limit=101", "limit=x")) {
+            mvc.get("/v1/audit/me?$query") { header("Authorization", "Bearer ${tokens.user(me)}") }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("invalid_limit") }
+            }
+        }
+        mvc.get("/v1/audit/me?cursor=nope") { header("Authorization", "Bearer ${tokens.user(me)}") }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("invalid_cursor") }
+        }
+    }
+
+    @Test
+    fun `the chain check is for admins, and their read is itself recorded`() {
+        val day = freshDay()
+        on(day)
+        records.append(record(someone()))
+        mvc.get("/audit/chain/$day") { header("Authorization", "Bearer ${tokens.user(someone())}") }.andExpect { status { isForbidden() } }
+        val admin = someone()
+        val bearer = "Bearer ${tokens.user(admin, setOf(Role.TAX_USER, Role.ADMIN))}"
+        mvc.get("/audit/chain/$day") { header("Authorization", bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.ok") { value(true) }
+            jsonPath("$.day") { value(day.toString()) }
+        }
+        mvc
+            .get("/audit/chain/yesterday") { header("Authorization", bearer) }
+            .andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("invalid_day") }
+            }
+        val own =
+            jdbc.queryForObject(
+                "select count(*) from decision_record where subject = ? and permission = 'audit.read.all' and service = 'audit-service'",
+                Long::class.java,
+                admin,
+            )
+        own shouldBe 2L
+        chains.verify(day).records shouldBe 4
+    }
+}

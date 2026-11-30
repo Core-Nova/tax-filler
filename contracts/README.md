@@ -19,6 +19,7 @@ client-facing API of the BFF, and the events on NATS.
 | [openapi/filing.yaml](openapi/filing.yaml) | filing-service: cases, answers, documents, proposals | built (from the code) |
 | [openapi/document.yaml](openapi/document.yaml) | document-service: upload, scan, pages | built (checked against the code) |
 | [openapi/submission.yaml](openapi/submission.yaml) | submission-service: prepare a return and download the PDF | **design only**, the service is not built |
+| [openapi/audit.yaml](openapi/audit.yaml) | audit-service: "who saw my data" (`/v1/audit/me`) and the hash-chain check (PV09) | built (from the code) |
 | [asyncapi/events.yaml](asyncapi/events.yaml) | Every event and command on NATS, with publishers and consumers (AsyncAPI 3.0) | built (from the code) |
 
 admin-service has no OpenAPI file of its own yet: its flag and usage endpoints are described as the BFF

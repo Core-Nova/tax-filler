@@ -67,7 +67,8 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Contracts overview](../contracts/README.md)
 - OpenAPI: [BFF](../contracts/openapi/bff.yaml) · [identity-service](../contracts/openapi/identity.yaml) ·
   [tax-engine](../contracts/openapi/tax-engine.yaml) · [filing-service](../contracts/openapi/filing.yaml) ·
-  [document-service](../contracts/openapi/document.yaml) · [submission-service (design)](../contracts/openapi/submission.yaml)
+  [document-service](../contracts/openapi/document.yaml) · [submission-service (design)](../contracts/openapi/submission.yaml) ·
+  [audit-service](../contracts/openapi/audit.yaml)
 - [Events (AsyncAPI)](../contracts/asyncapi/events.yaml)
 - [Contract lint settings](../contracts/redocly.yaml)
 - [Questions contract](../contracts/questions/README.md)

@@ -1,0 +1,36 @@
+package bg.taxfiller.audit.controller
+
+import bg.taxfiller.audit.dto.AccessPageDto
+import bg.taxfiller.audit.dto.ChainReportDto
+import bg.taxfiller.audit.mapper.AuditDtoMapper
+import bg.taxfiller.audit.service.AccessHistoryService
+import bg.taxfiller.audit.service.ChainVerificationService
+import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ResourceTypes
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+
+/** The audit trail over HTTP (contracts/openapi/audit.yaml). `limit` and `cursor` are strings so the service names the mistake. */
+@RestController
+class AuditController(
+    private val access: AccessHistoryService,
+    private val chains: ChainVerificationService,
+    private val mapper: AuditDtoMapper,
+) {
+    @GetMapping("/v1/audit/me")
+    @Requires("audit.read.own", resource = ResourceTypes.SELF)
+    fun me(
+        principal: Principal,
+        @RequestParam(required = false) cursor: String?,
+        @RequestParam(required = false) limit: String?,
+    ): AccessPageDto = mapper.toDto(access.forSubject(principal.subject, cursor, limit))
+
+    @GetMapping("/audit/chain/{day}")
+    @Requires("audit.read.all")
+    fun chain(
+        @PathVariable day: String,
+    ): ChainReportDto = mapper.toDto(chains.verify(day))
+}

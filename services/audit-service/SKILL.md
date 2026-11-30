@@ -1,63 +1,80 @@
 ---
 name: svc-audit-service
-description: Contract and rules for the audit trail — append-only record of who read or changed whose tax data. Use when adding an audited action or building the "who accessed my data" view.
+description: Contract and rules for the audit trail — append-only, hash-chained store of every access decision record (audit.decision.v1), the "who saw my data" endpoint and the chain check. Use when adding an audited action, reading the trail or building the "who accessed my data" view.
 ---
 
 # audit-service
 
-**Stack:** Kotlin, Spring Boot, PostgreSQL (append-only, partitioned by month).
-Consumes events from NATS JetStream. Starts as a module.
+**Stack:** Kotlin, Spring Boot, PostgreSQL (database `audit`), NATS JetStream. Port 8090.
 
-**Builds alone (once created):** `.\gradlew.bat :services:audit-service:check`; `libs/*` only, never another service; CI picks it up from `settings.gradle.kts` without a workflow edit.
+**Builds alone:** `.\gradlew.bat :services:audit-service:check`; `libs/*` only, never another service; CI picks it up
+from `settings.gradle.kts` without a workflow edit.
 
-## Responsibilities
+Contract: [openapi/audit.yaml](../../contracts/openapi/audit.yaml). Record shape and producers:
+[events/audit.md](../../contracts/events/audit.md), `DecisionRecord` in
+[asyncapi/events.yaml](../../contracts/asyncapi/events.yaml).
 
-- Persist an immutable record for every access to or change of personal tax data.
-- Serve the client-facing "activity on my data" view and the accountant's
-  "my actions" view.
-- Support investigations and GDPR accountability.
+## The record (PV09, as built)
 
-## Record
+`decision_record`: every field of `audit.decision.v1` (`decision_id` primary key, `decided_at`, `service`, `subject`,
+`actor`, `relationship`, `bundle`, `permission`, `resource_type`, `resource_id`, `result`, `reason`,
+`needs_second_approver`, `request_id`, `trace_id`, `schema_version`) plus `received_at`, `day` (UTC day of receipt),
+`seq` (1, 2, 3 … within the day), `prev_hash` (64 zeros for seq 1) and `hash` = sha256(prev_hash + canonical JSON).
+The canonical JSON is `DecisionRecords.toJson` (libs/security) of the record with its time normalised to UTC
+milliseconds. Ids and codes only: no names, e-mails, identifiers or values, ever.
 
-```
-audit_event(id, at, actor_id, actor_role, subject_id, delegation_id?,
-            action, resource_type, resource_id, service, request_id,
-            outcome, ip_hash, user_agent_hash)
-```
-
-`actor_id` comes from the token's `act` claim when present, else `sub`.
-`subject_id` is always the taxpayer whose data it is. No field values, ever —
-the audit log must not become a second copy of the tax data.
-
-## What is audited
-
-- Every read of a case, document, computation or filing by someone other than
-  the taxpayer.
-- Every write to those, by anyone.
-- Grants, revocations, logins, failed logins, credential changes, exports,
-  deletions, support sessions.
+`subject` is the token `sub` (whose data the token is for), `actor` the token `act.sub`, `owner` whose data the
+resource is (V2). This replaces the planned
+`audit_event` shape of the first draft of this page (IP and user-agent hashes are not collected).
 
 ## Rules
 
-- Append-only: the database role used by the service has `INSERT` and `SELECT`
-  only. Each row stores a hash of the previous row in its partition, so
-  tampering is detectable.
-- Producers publish audit events through an outbox in the same transaction as
-  the action; an action without its audit event is a defect.
-- Retention: keep for the statutory limitation period for tax matters (5 years
-  from the year after filing `[verify]`), then delete.
-- Erasure requests do not delete audit rows; they are pseudonymised.
+- **Append-only.** A trigger refuses UPDATE and TRUNCATE always and DELETE unless the retention function
+  `purge_decision_records(cutoff)` (SECURITY DEFINER) set its transaction-local flag, and even then only for days
+  before 1 January five years before the current year. The local setup has one owner role per database, so a REVOKE
+  would be undoable by that role; the trigger is the guard, and `AuditTrailTest` proves UPDATE, DELETE, TRUNCATE and a
+  hand-set flag are refused. An environment with a separate application role grants it SELECT and INSERT only.
+- **Serialised chain.** Each append runs in its own transaction holding `pg_advisory_xact_lock('AUDI', day)`, so the
+  consumer, a second replica and this service's own decisions never take the same `seq`.
+- **Idempotent** on `decisionId` (checked under the lock, backed by the primary key). Acknowledged after commit.
+- **Tolerant reader.** Unknown fields are ignored (and not hashed); `schemaVersion` other than 1, a missing required
+  field, an invalid time, result or decision id: dropped with a warning naming the reason, never the payload.
+- **Consumer** `audit-service-decisions` on `audit.decision.v1` (stream AUDIT): up to 10 000 deliveries with backoff up
+  to 2 minutes, so a database outage loses nothing within the stream's 30 days.
+- **Chain verification:** `ChainVerificationService` (pages of 1000 rows), the nightly job (previous UTC day, 01:30;
+  logs ok or the first broken `seq` and its code `seq_gap`, `prev_mismatch`, `hash_mismatch`) and
+  `GET /audit/chain/{day}` (`audit.read.all`).
+- **Retention** (design A-PV-5): the current year and the five before it; the nightly job (03:00 UTC) calls the purge
+  function with 1 January of (year − `retention-years`). Fewer than 5 years stops the start; the database refuses too.
+- **Erasure** (`user.deleted`, durable `audit-service-user-deleted`): records are **kept** for the legal period. They
+  carry only the opaque subject UUID, whose link to a person is erased in identity-service. The service notes the id in
+  `erased_subject` (purged with the same retention) and does not answer `user.erasure_completed`; identity does not
+  wait for it.
+- **Its own decisions** go straight into its trail through `LocalDecisionRecorder` (no outbox, no message back to this
+  service, so no loop: storing a record decides nothing). Staff reads of the chain are always recorded; an owner
+  reading their own list is sampled at `owner-read-sample-rate` (default 0, none kept), so looking at the trail does
+  not fill it.
 
 ## API
 
-- `GET /audit?subject={me}` — taxpayer view
-- `GET /audit?actor={me}` — accountant view
-- Internal query API for the security team, itself audited.
+- `GET /v1/audit/me?cursor=&limit=` (`audit.read.own`, the caller's own account, owner in person): records where
+  (`subject` = caller or `owner` = caller) and the acting person (`actor`, else `subject`) is not the caller, newest
+  first; allows and refusals. A delegate, a staff member or a service on the caller's data are listed; the caller
+  acting in person is not. Items:
+  `decisionId`, `time`, `actor {relationship, bundle, id}`, `service`, `permission`, `resourceType`, `result`. The
+  client shows a label from `relationship`/`bundle` ("your accountant", "support", "service filing-service").
+- `GET /audit/chain/{day}` (`audit.read.all`): `{day, records, ok, lastHash, brokenAtSeq, problem}`.
+- The BFF relays the first as `GET /api/v1/account/data-access`.
+
+**`owner`** (V2, nullable): the resource's owner, a minor additive field of `audit.decision.v1` filled by every builder
+from `Resource.owner`. The hash covers it only when set (`DecisionRecords.canonicalJson`), so rows stored before it
+existed verify unchanged; those rows match "who saw my data" on `subject` only.
+
+Not built yet: the accountant's "my actions" view, a security-team query API, monthly partitions.
 
 ## Tests
 
-- Coverage test: an end-to-end run as an accountant on a client case must yield
-  an audit row for every request that touched client data. Compare request ids
-  from the gateway log with audit rows.
-- Hash-chain verification job, run nightly and in CI on fixtures.
-- Permission test: the service's database role cannot `UPDATE` or `DELETE`.
+`UnitTests.kt` (hash, tolerant reader, cursor, retention cutoff, layers, every endpoint declares access) and
+`AuditTrailTest.kt` (chain and idempotency, consumer path, refused UPDATE/DELETE/TRUNCATE, tamper detection, retention
+floor, erasure, `/v1/audit/me` filtering and paging, the chain endpoint's permission and its own records). Fixtures use
+random UUIDs only.

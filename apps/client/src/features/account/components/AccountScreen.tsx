@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Screen } from '../../../components/ui';
@@ -64,6 +64,7 @@ function SignedInAccount() {
         onConfirm: () => void deletion.confirm(),
       }}
       onHome={goHome}
+      onDataAccess={() => router.push('/data-access' as Href)}
     />
   );
 }

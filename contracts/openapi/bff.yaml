@@ -1690,6 +1690,41 @@ paths:
                   - type: object
                     properties:
                       parts: { type: array, items: { type: string, enum: [identity, filing, documents, submission, notifications] } }
+  /api/v1/account/data-access:
+    get:
+      tags: [account]
+      operationId: listMyDataAccess
+      summary: Who saw or changed my data (PV09)
+      description: |
+        Passed on to audit-service `GET /v1/audit/me` with the caller's own token: the decision records on the
+        caller's data made by someone else (an accountant under a grant, a staff member, a service), newest first,
+        allows and refusals.
+        The caller's own actions are not listed. The BFF passes on only the fields below; an item that does not fit
+        is dropped. A delegated token is refused by audit-service (403). Paging: `limit` 1 to 100 (default 20) and
+        the opaque `cursor` from `nextCursor`; anything else is 400 `validation_failed`. `Cache-Control: no-store`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: audit.read.own
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataAccessPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     sessionCookie:
@@ -1840,6 +1875,32 @@ components:
               lastSeenAt: { type: string, format: date-time }
               device: { type: [string, 'null'] }
               current: { type: boolean }
+    DataAccessPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DataAccessEntry' }
+        nextCursor: { type: [string, 'null'], description: Cursor of the next page; null on the last }
+    DataAccessEntry:
+      type: object
+      description: One access to the caller's data by someone else. Codes and opaque ids only, no names.
+      required: [decisionId, time, actor, service, permission, resourceType, result]
+      properties:
+        decisionId: { type: string }
+        time: { type: string, format: date-time }
+        actor:
+          type: object
+          required: [relationship, bundle, id]
+          properties:
+            relationship: { type: [string, 'null'], description: '`delegate`, `staff` or `service`; null on a refusal' }
+            bundle: { type: [string, 'null'], description: '`delegate`, a staff role (`SUPPORT`) or a service name; null on a refusal' }
+            id: { type: string, description: The actor's opaque id }
+        service: { type: string, description: The service that decided }
+        permission: { type: string, description: 'Catalogue key, such as `case.read`' }
+        resourceType: { type: string, description: 'What was asked about, such as `case`' }
+        result: { type: string, enum: [allow, deny] }
     AccountExportFile:
       type: object
       required: [exportVersion, generatedAt, userId, identity, filing, documents, submission, notifications]

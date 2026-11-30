@@ -13,6 +13,7 @@ import type {
   UploadTicket,
 } from '../documents/types';
 import type { ExportDownload, SessionList } from '../features/account/model/types';
+import type { DataAccessPage } from '../features/account/model/dataAccess';
 import type {
   DetailsResponse,
   FieldError,
@@ -104,6 +105,12 @@ export class Api {
   /** The signed-in devices of the account; the one asking is marked `current`. */
   accountSessions(): Promise<SessionList> {
     return this.request('GET', '/api/v1/account/sessions');
+  }
+
+  /** "Who saw my data": accesses to the person's data by someone else, newest first; [cursor] for the next page. */
+  dataAccess(cursor?: string): Promise<DataAccessPage> {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    return this.request('GET', `/api/v1/account/data-access${query}`);
   }
 
   /** Ends one session (not the current one: that is a normal sign-out). */

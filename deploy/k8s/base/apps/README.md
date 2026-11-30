@@ -14,6 +14,7 @@ One folder per component, all in namespace `taxfiller`, each applicable alone (`
   `scripts/docker-build-all.sh --push notification-service`
 - `admin-web/`: Deployment, Service for the admin panel (static files, nginx); its Ingress is `ingress/admin-ingress.yaml`
 - `admin-service/`: Deployment, Service, ConfigMap; not yet listed in `base/kustomization.yaml` (add it once the image is built and the first service reads flags from it)
+- `audit-service/`: Deployment, Service, ConfigMap (port 8090, database `audit`); not yet listed in `base/kustomization.yaml` (add it with its overlay patches in `scripts/k8s-gen-overlays.mjs` and a NetworkPolicy hop from the BFF once the image is pushed)
 - `kong/`: DB-less Kong, declarative config in `kong.yml` (ConfigMap generated with a hash suffix)
 - `ingress/`: Ingress for `taxfiller.localhost` (TLS secret `taxfiller-tls`, class `nginx`)
 - `policies/`: NetworkPolicies (default deny ingress plus the allowed hops)

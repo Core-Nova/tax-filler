@@ -288,3 +288,10 @@ the text of the JSON; a phone cannot call the BFF with a session until native si
 names the missing parts and saves nothing. Deletion says what goes and that it cannot be undone, asks for the
 password in a second step (a wrong one shows "Паролата не е вярна."), then signs out and shows `/account-deleted`.
 Copy in `i18n/accountMessages.ts`. Test `test/account.test.tsx`; end to end `packages/e2e/tests/account.spec.ts`.
+
+"Кой е видял данните ми" / "Who saw my data" (PV09): route `/data-access`, opened from the account screen. Lists
+`GET /api/v1/account/data-access` newest first ("Твоят счетоводител отвори декларацията ти", the time, the actor's
+number, "Опитът беше отказан." on a refusal) with "Покажи още" for the next page; empty: "Никой освен теб не е
+отварял данните ти.". The label comes from `relationship`/`bundle` (`model/dataAccess.ts`: accountant, support, platform staff, service); names
+come later. Test
+`test/dataAccess.test.tsx`.

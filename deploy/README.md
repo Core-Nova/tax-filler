@@ -146,7 +146,8 @@ same for local-vm. Run the first before Argo CD syncs a release that needs new k
 stop at CreateContainerConfigError. Image: `scripts/docker-build-all.sh --push admin-web`.
 
 Not yet in the base: `admin-service` (the BFF's `ADMIN_URL` flag snapshot source) is still unlisted in
-`base/kustomization.yaml`, so the flag screens have nothing to call in the cluster until it is added.
+`base/kustomization.yaml`, so the flag screens have nothing to call in the cluster until it is added. The same holds for
+`audit-service` (PV09; the BFF's `AUDIT_URL` for "who saw my data"): base manifests exist, no environment lists it yet.
 
 ## Disk and what is not installed
 

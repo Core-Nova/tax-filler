@@ -15,6 +15,7 @@ const OPENAPI = 'contracts/openapi';
 const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head', 'options'];
 /** Contract file → the Kotlin sources of the service it describes. The others are not compared with code. */
 export const KOTLIN_SOURCES = {
+  'audit.yaml': 'services/audit-service/src/main/kotlin',
   'filing.yaml': 'services/filing-service/src/main/kotlin',
   'identity.yaml': 'services/identity-service/src/main/kotlin',
   'submission.yaml': 'services/submission-service/src/main/kotlin',

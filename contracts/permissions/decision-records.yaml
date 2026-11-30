@@ -29,7 +29,8 @@ resources:
 
 # Each case: `subject`, `permission`, `resource` (names above), `decision` (as `expect` in vectors.yaml), `decisionId`,
 # optional `requestId`, `traceId`, `service`, `time`, `sampling`; `draw` is the random number in [0, 1) the sampling
-# compares with the rate (kept when draw < rate). `expect.record` is the JSON payload, every key present.
+# compares with the rate (kept when draw < rate). `expect.record` is the JSON payload, every key present. `owner` is the
+# resource's owner (null for platform records and for records not found); added in schemaVersion 1 as a minor change.
 cases:
   - name: an owner reading their own case is sampled out at the default read rate
     subject: owner
@@ -54,6 +55,7 @@ cases:
         permission: case.read
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
+        owner: 00000000-0000-4000-8000-0000000000a1
         result: allow
         reason: null
         needsSecondApprover: false
@@ -83,6 +85,7 @@ cases:
         permission: document.read
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
+        owner: 00000000-0000-4000-8000-0000000000a1
         result: allow
         reason: null
         needsSecondApprover: false
@@ -113,6 +116,7 @@ cases:
         permission: case.write
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
+        owner: 00000000-0000-4000-8000-0000000000a1
         result: allow
         reason: null
         needsSecondApprover: false
@@ -142,6 +146,7 @@ cases:
         permission: case.personal.reveal
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
+        owner: 00000000-0000-4000-8000-0000000000a1
         result: allow
         reason: null
         needsSecondApprover: false
@@ -171,6 +176,7 @@ cases:
         permission: case.read
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
+        owner: 00000000-0000-4000-8000-0000000000a1
         result: allow
         reason: null
         needsSecondApprover: false
@@ -200,6 +206,7 @@ cases:
         permission: case.write
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
+        owner: 00000000-0000-4000-8000-0000000000a1
         result: deny
         reason: grant_year_mismatch
         needsSecondApprover: false
@@ -229,6 +236,7 @@ cases:
         permission: case.read
         resourceType: case
         resourceId: null
+        owner: null
         result: deny
         reason: not_found
         needsSecondApprover: false
@@ -259,6 +267,7 @@ cases:
         permission: admin.users.read
         resourceType: platform
         resourceId: null
+        owner: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -288,6 +297,7 @@ cases:
         permission: admin.rulepacks.publish
         resourceType: rulepack
         resourceId: 00000000-0000-4000-8000-0000000000e1
+        owner: null
         result: allow
         reason: null
         needsSecondApprover: true
@@ -316,6 +326,7 @@ cases:
         permission: case.read
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
+        owner: 00000000-0000-4000-8000-0000000000a1
         result: deny
         reason: break_glass_required
         needsSecondApprover: false
@@ -345,6 +356,7 @@ cases:
         permission: case.read
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
+        owner: 00000000-0000-4000-8000-0000000000a1
         result: allow
         reason: null
         needsSecondApprover: false

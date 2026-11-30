@@ -1,8 +1,46 @@
 # audit-service
 
-Not built yet; see [SKILL.md](SKILL.md).
+The audit trail (PV09): every access decision record (`audit.decision.v1`) stored once, append-only, in one hash chain
+per day; "who saw my data" for the person; a chain check for staff. Contract:
+[openapi/audit.yaml](../../contracts/openapi/audit.yaml); events: [events/audit.md](../../contracts/events/audit.md);
+rules: [SKILL.md](SKILL.md).
 
-Planned: the append-only record of who read or changed whose tax data.
+## Run, build, test
 
-When code lands, replace this page with build, run, test and configuration instructions and keep the
-[code guidelines](../../docs/engineering/code-guidelines.md) layout.
+| What | Command |
+| --- | --- |
+| Build, tests, ktlint, detekt, ArchUnit | `.\gradlew.bat :services:audit-service:check` (needs `pnpm infra:up`: PostgreSQL) |
+| Run locally (port **8090**) | `.\gradlew.bat :services:audit-service:bootRun` (PostgreSQL `audit`, NATS, identity-service JWKS on 8081) |
+| Image (build context: repository root) | `docker build -f services/audit-service/Dockerfile -t taxfiller/audit-service:dev .` |
+
+Tests run against the local PostgreSQL database `audit` (role `audit_svc`), each JVM in a throwaway schema; NATS
+and the scheduled jobs are switched off (`taxfiller.audit.nats.enabled=false`, `taxfiller.audit.jobs.enabled=false`).
+The database and role are created by `infra/postgres/init/01-service-databases.sh` (and by the cluster's postgres).
+
+## Configuration
+
+| Property / variable | Default | Meaning |
+| --- | --- | --- |
+| `AUDIT_DB_URL`, `AUDIT_DB_USER`, `AUDIT_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/audit`, `audit_svc`, `dev-service` | Database |
+| `NATS_URL` | `nats://localhost:4222` | JetStream |
+| `AUDIT_NATS_ENABLED` | `true` | The consumers `audit-service-decisions` (AUDIT) and `audit-service-user-deleted` (IDENTITY) |
+| `AUDIT_JOBS_ENABLED` | `true` | Nightly jobs: verify yesterday's chain (`AUDIT_VERIFY_CRON`, 01:30 UTC), retention (`AUDIT_RETENTION_CRON`, 03:00 UTC) |
+| `AUDIT_RETENTION_YEARS` | `5` | Years kept before the current one; fewer than 5 stops the start (the database refuses it too) |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER` | `http://localhost:8081/...` | Token verification |
+| `taxfiller.audit.decisions.owner-read-sample-rate` | `0.0` | Own decisions of this service: an owner reading their list is not recorded |
+
+## Layout
+
+`controller/` (`AuditController`), `service/` (append with hash chain, ingest, chain verification, access history,
+retention, erasure), `repository/` (`JdbcDecisionRecordRepository`, INSERT and SELECT only), `entity/`, `dto/`,
+`model/`, `mapper/` (event reader, row and DTO mappers, cursor codec), `event/` (consumers, nightly jobs, the local
+`DecisionRecorder`), `config/`. Migration: `src/main/resources/db/migration/V1__decision_record.sql`.
+
+## Deployment
+
+`deploy/k8s/base/apps/audit-service/` holds a ConfigMap, Deployment and Service (port 8090). Like admin-service it is
+not yet listed in `deploy/k8s/base/apps/kustomization.yaml`, so no environment runs it: list it there, add its
+ConfigMap patches (DB URL, NATS, issuer, JWKS) in `scripts/k8s-gen-overlays.mjs` and a NetworkPolicy hop from the BFF,
+then `pnpm k8s:gen`, once the image is pushed (`scripts/docker-build-all.sh --push audit-service`).
+
+Back to [services](../README.md) · index: [docs/README.md](../../docs/README.md).

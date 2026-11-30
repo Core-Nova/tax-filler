@@ -13,7 +13,7 @@ only (enforced by `verifyModuleBoundaries`). Each builds, tests and ships alone.
 | [notification-service](notification-service/README.md) | Kotlin, Spring Boot | Not built yet | [SKILL](notification-service/SKILL.md) |
 | [submission-service](submission-service/README.md) | Kotlin, Spring Boot | Not built yet | [SKILL](submission-service/SKILL.md) |
 | [billing-service](billing-service/README.md) | Kotlin, Spring Boot | Not built yet | [SKILL](billing-service/SKILL.md) |
-| [audit-service](audit-service/README.md) | Kotlin, Spring Boot | Not built yet | [SKILL](audit-service/SKILL.md) |
+| [audit-service](audit-service/README.md) | Kotlin, Spring Boot | Built (PV09): decision trail, "who saw my data", chain check; port 8090 | [SKILL](audit-service/SKILL.md) |
 | [admin-service](admin-service/README.md) | Kotlin, Spring Boot | Built, port 8087 | [SKILL](admin-service/SKILL.md) |
 
 Kotlin services: `.\gradlew.bat :services:<name>:build` (compile, ktlint, detekt, tests).

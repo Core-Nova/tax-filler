@@ -1108,6 +1108,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/data-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who saw or changed my data (PV09)
+         * @description Passed on to audit-service `GET /v1/audit/me` with the caller's own token: the decision records on the
+         *     caller's data made by someone else (an accountant under a grant, a staff member, a service), newest first,
+         *     allows and refusals.
+         *     The caller's own actions are not listed. The BFF passes on only the fields below; an item that does not fit
+         *     is dropped. A delegated token is refused by audit-service (403). Paging: `limit` 1 to 100 (default 20) and
+         *     the opaque `cursor` from `nextCursor`; anything else is 400 `validation_failed`. `Cache-Control: no-store`.
+         */
+        get: operations["listMyDataAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1138,6 +1163,33 @@ export interface components {
                 device: string | null;
                 current: boolean;
             }[];
+        };
+        DataAccessPage: {
+            items: components["schemas"]["DataAccessEntry"][];
+            /** @description Cursor of the next page; null on the last */
+            nextCursor: string | null;
+        };
+        /** @description One access to the caller's data by someone else. Codes and opaque ids only, no names. */
+        DataAccessEntry: {
+            decisionId: string;
+            /** Format: date-time */
+            time: string;
+            actor: {
+                /** @description `delegate`, `staff` or `service`; null on a refusal */
+                relationship: string | null;
+                /** @description `delegate`, a staff role (`SUPPORT`) or a service name; null on a refusal */
+                bundle: string | null;
+                /** @description The actor's opaque id */
+                id: string;
+            };
+            /** @description The service that decided */
+            service: string;
+            /** @description Catalogue key, such as `case.read` */
+            permission: string;
+            /** @description What was asked about, such as `case` */
+            resourceType: string;
+            /** @enum {string} */
+            result: "allow" | "deny";
         };
         AccountExportFile: {
             /** @enum {integer} */
@@ -3632,6 +3684,33 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    listMyDataAccess: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataAccessPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
         };
     };
 }

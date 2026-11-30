@@ -2,6 +2,7 @@ import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { HttpExportClient, HttpIdentityAccountClient } from './clients/account.js';
+import { HttpDataAccessClient } from './clients/dataAccess.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpEstimateClient } from './clients/estimate.js';
@@ -11,6 +12,7 @@ import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
 import { HttpOidcClient, adminOidcSettings } from './oidc.js';
 import { AccountService } from './services/account.js';
 import { AccountExportService } from './services/accountExport.js';
+import { DataAccessService } from './services/dataAccess.js';
 import { AdminProxyService } from './services/adminProxy.js';
 import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
@@ -60,6 +62,7 @@ const app = await buildApp({
       limiter,
       { limit: config.EXPORT_RATE_LIMIT, windowSeconds: config.EXPORT_RATE_WINDOW_SECONDS },
     ),
+    dataAccess: new DataAccessService(new HttpDataAccessClient(config.AUDIT_URL)),
   },
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {
     limit: config.ESTIMATE_RATE_LIMIT,

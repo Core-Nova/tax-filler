@@ -151,3 +151,10 @@ attachment `taxfiller-export-<date>.json`. All or nothing: any part failing is 5
 `export_rate_limited`, `EXPORT_RATE_LIMIT`, `EXPORT_RATE_WINDOW_SECONDS`); `NOTIFICATION_URL` is the new
 upstream. The export is audited by a log line with the user id; nothing of the file or the password is logged.
 Test `test/account.test.ts`. Flow: [contracts/events/export.md](../../contracts/events/export.md).
+
+`GET /api/v1/account/data-access?cursor=&limit=` (PV09, "who saw my data", dep `account.dataAccess`): relays
+audit-service `GET /v1/audit/me` (`AUDIT_URL`, default `http://localhost:8090`) with the user's own token
+(`services/dataAccess.ts`, `clients/dataAccess.ts`). Paging is validated here (`limit` 1 to 100, `cursor` up to 200
+characters, nothing else; else 400 `validation_failed`); only the contract's fields are passed on, an item that does
+not fit is dropped; audit-service's codes pass through, an outage is 502. Nothing is logged. Test
+`test/dataAccess.test.ts`.

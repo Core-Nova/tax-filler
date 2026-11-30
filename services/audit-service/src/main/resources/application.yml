@@ -1,0 +1,40 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: audit-service
+  datasource:
+    url: ${AUDIT_DB_URL:jdbc:postgresql://localhost:5432/audit}
+    username: ${AUDIT_DB_USER:audit_svc}
+    password: ${AUDIT_DB_PASSWORD:dev-service}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+taxfiller:
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+  audit:
+    nats:
+      # the durable consumers of audit.decision.v1 (stream AUDIT) and user.deleted (stream IDENTITY)
+      enabled: ${AUDIT_NATS_ENABLED:true}
+      url: ${NATS_URL:nats://localhost:4222}
+    jobs:
+      # nightly chain verification of the previous UTC day and the retention purge
+      enabled: ${AUDIT_JOBS_ENABLED:true}
+      verify-cron: ${AUDIT_VERIFY_CRON:0 30 1 * * *}
+      retention-cron: ${AUDIT_RETENTION_CRON:0 0 3 * * *}
+    # design A-PV-5: keep the current year and the five before it; the database refuses anything shorter
+    retention-years: ${AUDIT_RETENTION_YEARS:5}

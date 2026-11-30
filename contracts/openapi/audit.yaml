@@ -1,0 +1,194 @@
+openapi: 3.1.0
+info:
+  title: audit-service
+  version: 0.1.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    The audit trail (PV09). audit-service stores every access decision record (`audit.decision.v1`,
+    [contracts/events/audit.md](../events/audit.md)) in an append-only table with one hash chain per day, and serves:
+
+    - `GET /v1/audit/me`: "who saw my data" for the signed-in person: decisions about their data (`subject` or
+      `owner` is them) made by someone else (their accountant, a staff member, a service), newest first. Their own
+      actions are left out.
+    - `GET /audit/chain/{day}`: recomputes one day's hash chain and says whether it is intact (staff).
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`); every operation is checked with the
+    shared decision function (`x-permission`). This service's own decision records are written straight into its
+    trail (no outbox); a staff request whose record cannot be written is refused with 503 `audit_unavailable`.
+
+    **No personal data.** Entries hold codes and opaque ids only: the actor's id is the token `sub` of the person or
+    the client id of the service; no name, e-mail, identifier or value. Errors are problem details
+    (`application/problem+json`, RFC 9457) with a stable `code`.
+servers:
+  - url: http://localhost:8090
+    description: Local development
+tags:
+  - name: audit
+    description: The audit trail of access decisions
+security:
+  - bearer: []
+paths:
+  /v1/audit/me:
+    get:
+      tags: [audit]
+      operationId: listMyDataAccess
+      summary: Who saw or changed my data (records of others acting on the caller's data)
+      description: |
+        Records where the caller's token `sub` is the record's `subject` or its `owner` (the resource's owner,
+        added to `audit.decision.v1`), and the acting person (`actor`, else `subject`) is not the caller, newest
+        first (by decision time, then decision id). So a delegate acting for the caller, a staff member or a service
+        touching the caller's data are listed; the caller acting in person is not. Allows and refusals are both
+        listed (`result`). The owner in person only: a delegated token is refused. Pages of `limit` entries (default
+        20, 1 to 100); `nextCursor` is null on the last page. Bad paging is 400 `invalid_limit` or `invalid_cursor`.
+        Records stored before `owner` existed match on `subject` only.
+      x-permission: audit.read.own
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page (opaque)
+          schema: { type: string, maxLength: 200 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /audit/chain/{day}:
+    get:
+      tags: [audit]
+      operationId: verifyAuditChain
+      summary: Recompute one day's hash chain (staff)
+      description: |
+        Reads the day's rows in `seq` order and checks that `seq` runs from 1 without gaps, that each `prev_hash` is the
+        previous row's hash (64 zeros for the first) and that each hash is sha256(prev_hash + canonical JSON of the
+        record). The same check runs nightly for the previous day. A day with no rows is `ok` with 0 records.
+        `day` is the UTC day of receipt, `yyyy-MM-dd` (else 400 `invalid_day`).
+      x-permission: audit.read.all
+      parameters:
+        - name: day
+          in: path
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: The outcome
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChainReport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /actuator/health/liveness:
+    get:
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from identity-service.
+  responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    DenyReason:
+      type: string
+      description: |
+        Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+        403 with the reason as `code`.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, break_glass_required, case_locked]
+    DenyProblem:
+      description: A 403 from the permission check
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
+    AccessPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AccessEntry' }
+        nextCursor: { type: [string, 'null'] }
+    AccessEntry:
+      type: object
+      required: [decisionId, time, actor, service, permission, resourceType, result]
+      properties:
+        decisionId: { type: string, format: uuid }
+        time: { type: string, format: date-time, description: 'When it was decided (UTC, milliseconds)' }
+        actor: { $ref: '#/components/schemas/AccessActor' }
+        service: { type: string, description: The deciding service (`filing-service`) }
+        permission: { type: string, description: Catalogue key (`case.read`) }
+        resourceType: { type: string, description: 'What was asked about (`case`, `document`)' }
+        result: { type: string, enum: [allow, deny] }
+    AccessActor:
+      type: object
+      description: Who acted. The client shows a label from `relationship` and `bundle` ("your accountant"); names come later.
+      required: [relationship, bundle, id]
+      properties:
+        relationship:
+          type: [string, 'null']
+          enum: [owner, delegate, staff, service, null]
+          description: Why it was allowed; null on a refusal
+        bundle: { type: [string, 'null'], description: '`delegate`, a staff role (`SUPPORT`) or a service name; null on a refusal' }
+        id: { type: string, description: 'The acting party: token `act.sub`, else the token `sub` (staff id or service client id)' }
+    ChainReport:
+      type: object
+      required: [day, records, ok, lastHash, brokenAtSeq, problem]
+      properties:
+        day: { type: string, format: date }
+        records: { type: integer, description: Rows checked before the first problem (all of them when ok) }
+        ok: { type: boolean }
+        lastHash: { type: [string, 'null'], description: The last row's hash when ok and the day has rows }
+        brokenAtSeq: { type: [integer, 'null'] }
+        problem: { type: [string, 'null'], enum: [seq_gap, prev_mismatch, hash_mismatch, null] }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: |
+            Stable: unauthenticated, invalid_token, invalid_limit, invalid_cursor, invalid_day, audit_unavailable,
+            a deny reason, internal_error.
+        detail: { type: string }
+        requestId: { type: string }

@@ -9,6 +9,14 @@ declares (`pnpm contracts:check` fails when it differs from the contract): `@Req
 handler), `@DecidedInService` (checked in the service, which needs the record from elsewhere or filters a list),
 `@NoPermission`, "framework" (served by Spring: actuator, OIDC, form login), "not compared" (BFF, document-service).
 
+## audit-service ([audit.yaml](../openapi/audit.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/v1/audit/me` | `audit.read.own` | @Requires |
+| GET | `/audit/chain/{day}` | `audit.read.all` | @Requires |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+
 ## tax-filler BFF ([bff.yaml](../openapi/bff.yaml))
 
 | Method | Path | Permission | Declared in code |
@@ -68,6 +76,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/account/sessions/sign-out-everywhere` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/deletion` | `account.delete` (in person) | not compared |
 | GET | `/api/v1/account/export` | `account.export` (in person) | not compared |
+| GET | `/api/v1/account/data-access` | `audit.read.own` | not compared |
 
 ## document-service ([document.yaml](../openapi/document.yaml))
 

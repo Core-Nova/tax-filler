@@ -166,7 +166,8 @@ channels:
       publishes it with the decision id as `Nats-Msg-Id`; document-service publishes it directly, same message id. Owners'
       allows on their own data are sampled (reads 0.0, writes 1.0 by default); every other decision is recorded. When a
       staff member's or a delegate's record cannot be written the request is refused with 503 `audit_unavailable`.
-      Consumer: none yet (audit-service).
+      Consumer: audit-service (durable `audit-service-decisions`, PV09): stores each record once (by `decisionId`) in its
+      append-only, hash-chained trail; tolerant reader, `schemaVersion` must be 1.
     messages:
       decision: { $ref: '#/components/messages/DecisionRecord' }
   flagsChanged:
@@ -233,6 +234,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/userDeleted' }
     title: notification-service erases the message log rows of that user (durable `notification-service-user-deleted`)
+  auditService_receiveUserDeleted:
+    action: receive
+    channel: { $ref: '#/channels/userDeleted' }
+    title: audit-service notes the subject as erased and keeps its records for the legal period (durable `audit-service-user-deleted`; no confirmation)
   filingService_publishErasureCompleted:
     action: send
     channel: { $ref: '#/channels/userErasureCompleted' }
@@ -361,6 +366,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/auditDecision' }
     title: document-service, every access decision (published directly, no outbox; Nats-Msg-Id = decisionId)
+  auditService_receiveDecision:
+    action: receive
+    channel: { $ref: '#/channels/auditDecision' }
+    title: audit-service appends the record to the day's hash chain, acknowledging after commit (durable `audit-service-decisions`)
   adminService_publishFlagsChanged:
     action: send
     channel: { $ref: '#/channels/flagsChanged' }
@@ -603,7 +612,8 @@ components:
       type: object
       description: |
         Shared examples: `contracts/permissions/decision-records.yaml` (Kotlin, TypeScript and Python builders run them).
-        Every key is always present (null when it does not apply). No names, identifiers or amounts.
+        Every key is present (null when it does not apply), except `owner`, which records published before it was added
+        lack. No names, identifiers or amounts.
       additionalProperties: false
       required:
         - schemaVersion
@@ -650,6 +660,12 @@ components:
           type: [string, 'null']
           format: uuid
           description: The record's id when it is a UUID, else null (a path value that is not one is never copied)
+        owner:
+          type: [string, 'null']
+          description: |
+            Whose data it is: the resource's owner (a token `sub`), null for platform records and records not found.
+            Optional: added to schemaVersion 1 as a minor, additive change (2026-11-30, PV09); producers send it, a
+            reader must accept a record without it. audit-service uses it for "who saw my data".
         result: { type: string, enum: [allow, deny] }
         reason:
           type: [string, 'null']

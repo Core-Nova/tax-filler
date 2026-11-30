@@ -2,6 +2,7 @@ package bg.taxfiller.security.authz
 
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
@@ -30,6 +31,28 @@ class DecisionRecordsTest {
             "draw",
             "expect",
         )
+
+    @Test
+    fun `the canonical form leaves out a null owner and keeps a set one`() {
+        val record =
+            DecisionRecords.of(
+                DecisionInput(
+                    Subject.Person("00000000-0000-4000-8000-0000000000a1"),
+                    Permission.CASE_READ,
+                    Resource("platform", "-", null),
+                    Decision.Deny(DenyReason.PERMISSION_MISSING),
+                ),
+                DecisionMeta(
+                    UUID.fromString("10000000-0000-4000-8000-000000000001"),
+                    Instant.parse("2026-11-29T10:15:30.123Z"),
+                    "filing-service",
+                ),
+            )
+        DecisionRecords.toJson(record).contains("\"owner\":null") shouldBe true
+        DecisionRecords.canonicalJson(record) shouldBe DecisionRecords.toJson(record).replace("\"owner\":null,", "")
+        val owned = record.copy(owner = "00000000-0000-4000-8000-0000000000a1")
+        DecisionRecords.canonicalJson(owned) shouldBe DecisionRecords.toJson(owned)
+    }
 
     @TestFactory
     fun `every shared example builds the expected record`(): List<DynamicTest> {

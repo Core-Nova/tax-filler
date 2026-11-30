@@ -12,7 +12,7 @@ object AuditEvents {
     const val STREAM = "AUDIT"
     const val DECISION = "audit.decision.v1"
 
-    /** Longer than the other streams: nothing consumes it until audit-service is built (phase PV/Y). */
+    /** Longer than the other streams, so audit-service (durable `audit-service-decisions`) can catch up after an outage. */
     val RETENTION: Duration = Duration.ofDays(30)
 
     val streamSpec = StreamSpec(STREAM, listOf("audit.>"), RETENTION)

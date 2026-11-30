@@ -1,6 +1,6 @@
-import { ScrollView } from 'react-native';
-import { LinkButton, Screen, Text } from '../../../components/ui';
-import { useI18n } from '../../../providers';
+import { ScrollView, View } from 'react-native';
+import { LinkButton, Screen, SecondaryButton, Text } from '../../../components/ui';
+import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import type { DeletionStep } from '../hooks/useAccountDeletion';
 import type { ExportState } from '../hooks/useDataExport';
@@ -29,10 +29,31 @@ export interface AccountViewProps {
     onConfirm: () => void;
   };
   onHome: () => void;
+  /** Opens "Who saw my data". */
+  onDataAccess: () => void;
 }
 
-/** The account and privacy screen: devices, "Download my data", "Delete my account". Separate from the route so a test can render it. */
-export function AccountView({ sessions, data, deletion, onHome }: AccountViewProps) {
+/** "Who saw my data": a short line and the way to the list. */
+function DataAccessSection({ onOpen }: { onOpen: () => void }) {
+  const { t } = useI18n();
+  const colors = useColors();
+  return (
+    <View style={{ gap: space.md }} testID="access-section">
+      <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
+        {t('account.access.title')}
+      </Text>
+      <Text>{t('account.access.intro')}</Text>
+      <SecondaryButton
+        testID="open-data-access"
+        label={t('account.access.open')}
+        onPress={onOpen}
+      />
+    </View>
+  );
+}
+
+/** The account and privacy screen: devices, "Download my data", "Who saw my data", "Delete my account". Separate from the route so a test can render it. */
+export function AccountView({ sessions, data, deletion, onHome, onDataAccess }: AccountViewProps) {
   const { t } = useI18n();
   return (
     <Screen
@@ -44,6 +65,7 @@ export function AccountView({ sessions, data, deletion, onHome }: AccountViewPro
         </Text>
         <SessionsSection {...sessions} />
         <ExportSection {...data} />
+        <DataAccessSection onOpen={onDataAccess} />
         <DeleteSection {...deletion} />
       </ScrollView>
     </Screen>

@@ -1,0 +1,62 @@
+package bg.taxfiller.audit.repository
+
+import bg.taxfiller.audit.entity.ChainHeadEntity
+import bg.taxfiller.audit.entity.DecisionRecordEntity
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+/** The write side of the trail: append one row to a day's chain, under that day's lock. */
+interface DecisionAppender {
+    /** Holds the day's chain lock until the transaction ends, so two writers never take the same `seq`. */
+    fun lockDay(day: LocalDate)
+
+    fun exists(decisionId: UUID): Boolean
+
+    /** The day's last row (`seq`, `hash`), or null when the day is empty. */
+    fun head(day: LocalDate): ChainHeadEntity?
+
+    /** Inserts the row; false when its decision id is already stored. */
+    fun insert(row: DecisionRecordEntity): Boolean
+}
+
+/** Reads a day's chain in order, in pages, for verification. */
+interface DecisionChainReader {
+    fun page(
+        day: LocalDate,
+        afterSeq: Long,
+        limit: Int,
+    ): List<DecisionRecordEntity>
+}
+
+/** Position in the newest-first list of a subject's records. */
+data class AccessQuery(
+    val subject: String,
+    val beforeTime: Instant?,
+    val beforeId: UUID?,
+    val limit: Int,
+)
+
+/**
+ * "Who saw my data": records about the person (`subject` or `owner` is them) made by someone else (the acting person,
+ * `actor` or else `subject`, is not them), newest first.
+ */
+interface DecisionAccessReader {
+    fun actedOnBySomeoneElse(query: AccessQuery): List<DecisionRecordEntity>
+}
+
+/** Removes days past the retention period, through the database's own purge function. */
+interface DecisionPurger {
+    fun purgeBefore(cutoff: LocalDate): Long
+}
+
+/** Accounts their owner deleted (`user.deleted`). */
+interface ErasedSubjectWriter {
+    /** False when the subject was already marked. */
+    fun markErased(
+        userId: String,
+        erasedAt: Instant,
+    ): Boolean
+
+    fun purgeErasedBefore(cutoff: Instant): Int
+}

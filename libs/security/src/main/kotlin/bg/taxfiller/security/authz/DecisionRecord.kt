@@ -10,6 +10,9 @@ import java.util.UUID
  * One access decision as the audit trail keeps it: event `audit.decision.v1` (contracts/asyncapi/events.yaml). Ids and
  * codes only, never a name, an identifier or an amount. [relationship] and [bundle] are null on a deny, [reason] on an
  * allow; [resourceId] is null unless it is a UUID (a path value that is not one could be anything a caller typed).
+ * [owner] is the resource's owner (`Resource.owner`: whose data it is), null for platform records and records not
+ * found; added to schemaVersion 1 as a minor, additive change, so audit-service can show staff and service access to
+ * the person whose data it was.
  */
 data class DecisionRecord(
     val schemaVersion: Int = SCHEMA_VERSION,
@@ -23,6 +26,7 @@ data class DecisionRecord(
     val permission: String,
     val resourceType: String,
     val resourceId: String?,
+    val owner: String? = null,
     val result: String,
     val reason: String?,
     val needsSecondApprover: Boolean,
@@ -80,6 +84,7 @@ object DecisionRecords {
             permission = input.permission.key,
             resourceType = input.resource.type,
             resourceId = input.resource.id.takeIf { UUID_PATTERN.matches(it) },
+            owner = input.resource.owner,
             result = if (allow != null) DecisionRecord.RESULT_ALLOW else DecisionRecord.RESULT_DENY,
             reason = (input.decision as? Decision.Deny)?.reason?.code,
             needsSecondApprover = allow?.needsSecondApprover ?: false,
@@ -98,8 +103,19 @@ object DecisionRecords {
             is Subject.Service -> ServiceSets.ALL.firstOrNull { it.service == subject.name }?.clientId ?: subject.name
         }
 
-    /** The event payload: a flat JSON object in a fixed key order. */
-    fun toJson(record: DecisionRecord): String =
+    /** The event payload: a flat JSON object in a fixed key order, every key present. */
+    fun toJson(record: DecisionRecord): String = render(fields(record))
+
+    /**
+     * The form audit-service hashes: [toJson] without `owner` when it is null, so a record stored before the field
+     * existed hashes the same as before.
+     */
+    fun canonicalJson(record: DecisionRecord): String = render(fields(record).filterNot { (key, value) -> key == "owner" && value == null })
+
+    private fun render(fields: List<Pair<String, Any?>>): String =
+        fields.joinToString(",", "{", "}") { (key, value) -> "${quote(key)}:${jsonValue(value)}" }
+
+    private fun fields(record: DecisionRecord): List<Pair<String, Any?>> =
         listOf(
             "schemaVersion" to record.schemaVersion,
             "decisionId" to record.decisionId,
@@ -112,12 +128,13 @@ object DecisionRecords {
             "permission" to record.permission,
             "resourceType" to record.resourceType,
             "resourceId" to record.resourceId,
+            "owner" to record.owner,
             "result" to record.result,
             "reason" to record.reason,
             "needsSecondApprover" to record.needsSecondApprover,
             "requestId" to record.requestId,
             "traceId" to record.traceId,
-        ).joinToString(",", "{", "}") { (key, value) -> "${quote(key)}:${jsonValue(value)}" }
+        )
 
     private fun jsonValue(value: Any?): String =
         when (value) {

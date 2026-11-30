@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+/** Paging of "who saw my data": an opaque cursor from the previous page and a page size of 1 to 100. */
+export const DataAccessQuery = z
+  .object({
+    cursor: z.string().min(1).max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .strict();
+
 export const SessionParams = z.object({ id: z.string().min(1).max(200) });
 
 /** The password typed again to delete the account; identity checks it, the BFF only bounds its size. */

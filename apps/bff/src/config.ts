@@ -24,6 +24,8 @@ const Schema = z.object({
   SUBMISSION_URL: z.string().url().default('http://localhost:8089'),
   /** notification-service: the owner's own message log, for "Download my data". */
   NOTIFICATION_URL: z.string().url().default('http://localhost:8086'),
+  /** audit-service: "who saw my data" (PV09). */
+  AUDIT_URL: z.string().url().default('http://localhost:8090'),
   /** "Download my data": exports allowed per user in one window. */
   EXPORT_RATE_LIMIT: z.coerce.number().int().positive().default(3),
   EXPORT_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(3600),

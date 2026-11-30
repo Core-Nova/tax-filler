@@ -17,6 +17,8 @@ export interface DecisionRecord {
   readonly permission: Permission;
   readonly resourceType: string;
   readonly resourceId: string | null;
+  /** Whose data it is (`Resource.owner`); null for platform records. Added to schemaVersion 1 (minor, additive). */
+  readonly owner: string | null;
   readonly result: 'allow' | 'deny';
   readonly reason: string | null;
   readonly needsSecondApprover: boolean;
@@ -72,6 +74,7 @@ export function toDecisionRecord(input: DecisionRecordInput): DecisionRecord {
     permission: input.permission,
     resourceType: input.resource.type,
     resourceId: UUID_PATTERN.test(input.resource.id) ? input.resource.id : null,
+    owner: input.resource.owner ?? null,
     result: allow ? 'allow' : 'deny',
     reason: deny?.reason ?? null,
     needsSecondApprover: allow?.needsSecondApprover ?? false,
