@@ -1,6 +1,8 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.common.Currency
+import bg.taxfiller.filing.crypto.EncryptedValue
+import bg.taxfiller.filing.crypto.FieldCipher
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
@@ -71,6 +73,7 @@ class CaseRepository(
     private val jdbc: JdbcClient,
     private val json: ObjectMapper,
     private val events: CaseEventRecorder,
+    private val cipher: FieldCipher,
 ) {
     /** Creates the case for this taxpayer and year, or returns the one that already exists. */
     @Transactional
@@ -217,18 +220,21 @@ class CaseRepository(
 
     /**
      * Moves the status from [from] to [to] without touching the version and sets the status note to [note] (null clears
-     * it); false when the status was no longer [from].
+     * it); false when the status was no longer [from]. The note is sealed with [FieldCipher] before it is stored.
      */
     fun setStatus(
         caseId: UUID,
         from: CaseStatus,
         to: CaseStatus,
         note: String? = null,
-    ): Boolean =
-        jdbc
-            .sql("update tax_case set status = ?, status_note = ?, updated_at = now() where id = ? and status = ?")
-            .params(to.wire, note, caseId, from.wire)
+    ): Boolean {
+        val sealed = note?.let { cipher.encrypt(it, caseId, STATUS_NOTE) }
+        return jdbc
+            .sql(
+                "update tax_case set status = ?, status_note_enc = ?, status_note_kid = ?, updated_at = now() where id = ? and status = ?",
+            ).params(to.wire, sealed?.payload, sealed?.keyId, caseId, from.wire)
             .update() == 1
+    }
 
     /** Remembers the pack version the case now runs on; the case version is not bumped (nobody's data changed). */
     fun setRulePackVersion(
@@ -293,8 +299,19 @@ class CaseRepository(
             rs.getString("outcome_key")?.let {
                 SavedOutcome(it, rs.getString("outcome_reason"), rs.getString("outcome_question"), rs.getString("outcome_pack_version"))
             },
-        statusNote = rs.getString("status_note"),
+        statusNote = openNote(rs),
     )
+
+    private fun openNote(rs: java.sql.ResultSet): String? {
+        val payload = rs.getString("status_note_enc") ?: return null
+        val value = EncryptedValue(rs.getString("status_note_kid"), payload)
+        return cipher.decrypt(value, rs.getObject("id", UUID::class.java), STATUS_NOTE)
+    }
+
+    private companion object {
+        /** Part of the associated data of the sealed note: renaming it makes stored notes unreadable. */
+        const val STATUS_NOTE = "status_note_enc"
+    }
 }
 
 /** What filing-service needs from tax-engine. An interface so tests can stand in for it. */

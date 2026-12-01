@@ -134,6 +134,13 @@ class ClientApprovalTest : StatusTestBase() {
             .andExpect { jsonPath("$.statusNote") { value("Please add the second employer.") } }
         outbox("case.status_changed", case.id).last()["to"].asText() shouldBe "in_progress"
         outbox("case.status_changed", case.id).none { it.has("note") || it.has("statusNote") } shouldBe true
+        val stored =
+            jdbc
+                .sql("select status_note_enc from tax_case where id = ?")
+                .param(case.id)
+                .query(String::class.java)
+                .single()
+        stored.contains("second employer") shouldBe false
 
         transition(case.id, accountantAuth, "ready_for_review").andExpect { status { isOk() } }
         cases.find(case.id)!!.statusNote shouldBe null

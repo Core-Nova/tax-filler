@@ -81,7 +81,7 @@ filed → correcting → filed
     also needs `case:read`); `awaiting_client_approval` to `approved`: `filing.approve`, in person (delegate: 403
     `owner_in_person_required`); `awaiting_client_approval` to `in_progress` ("send back"): `filing.approve` in person,
     with an optional `note` (at most 500 characters; a note with any other move is 400 `validation_failed`), stored in
-    `tax_case.status_note` (V12), returned as `Case.statusNote` and cleared by the next status change; never in an event
+    `tax_case.status_note_enc` (V12, sealed with `FieldCipher` since V13), returned as `Case.statusNote` and cleared by the next status change; never in an event
     or a log. The extra permissions are decided on resource type `case.status` (`CaseAccessService.requireStatusChange`);
   - `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval` or `approved` to `abandoned`: the taxpayer
     in person only (`case.manage`, in-person; delegate: 403 `owner_in_person_required`). `abandoned` is terminal.
