@@ -1183,7 +1183,7 @@ components:
         Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
         (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
         record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
-      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, break_glass_required, case_locked]
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked]
     DenyProblem:
       description: A 403 from the permission check
       allOf:
@@ -1204,6 +1204,7 @@ components:
             Stable. Seen here: validation_failed, malformed_request, weak_password,
             invalid_or_expired_link, user_not_found, email_required, unknown_role,
             owner_in_person_required, forbidden, staff_role_required, second_factor_required (admin API, PV06),
+            staff_client_required (admin API through a client other than taxfiller-admin, PV12),
             admin_account_protected, cannot_lock_self, cannot_remove_own_admin, already_verified,
             mfa_already_enabled, session_not_found, invalid_code, too_many_attempts, not_found, method_not_allowed,
             internal_error, scope_not_delegable, tax_years_invalid, countries_invalid, grant_end_out_of_range,

@@ -160,7 +160,8 @@ deliver (see `scripts/smoke-identity.mjs`).
   writes one `audit.admin` log line with actor, action, target id and outcome, never the email.
   **PV06:** the endpoints declare `@Requires("admin.users.read")` (`PUT .../roles`: `admin.users.roles`; also
   `GET /users/{id}/erasure`), decided by the shared decision function: a staff role holding it, a second factor in `amr`,
-  never a token with `act` (403 `staff_role_required`; no second factor: `second_factor_required`). A refusal there is
+  never a token with `act` (403 `staff_role_required`; no second factor: `second_factor_required`; a token not issued
+  to the admin client, `azp` ≠ `taxfiller-admin`: `staff_client_required`, PV12). A refusal there is
   audited by `AuthzConfig.adminDenialAudit` with the permission key as action (`action=admin.users.read ...
   outcome=refused:staff_role_required`); the old codes `support_or_admin_required` and `admin_required` are gone.
 - Sessions, refresh tokens and the signing keys are in the database and survive restarts and are shared by all replicas (see "Sessions and refresh tokens" and "Signing keys").

@@ -259,7 +259,7 @@ components:
         Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
         (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
         record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
-      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, break_glass_required, case_locked]
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked]
     DenyProblem:
       description: A 403 from the permission check
       allOf:

@@ -14,6 +14,7 @@ from docscan.authz.catalogue import (
     RELATIONSHIPS,
     ROLES,
     SERVICE_SETS,
+    STAFF_CLIENTS,
 )
 from docscan.authz.model import (
     Allow,
@@ -134,6 +135,13 @@ def _second_factor_reason(subject: Person, match: _Candidate) -> str | None:
     return None
 
 
+def _staff_client_reason(subject: Person, match: _Candidate) -> str | None:
+    """Staff permissions only through a staff client (the admin panel): azp in STAFF_CLIENTS."""
+    if match.kind == "staff" and subject.azp not in STAFF_CLIENTS:
+        return "staff_client_required"
+    return None
+
+
 def _conditional_reason(
     subject: Person, permission: str, resource: Resource, match: _Candidate
 ) -> str | None:
@@ -158,6 +166,7 @@ def _condition_reason(
         person_reason = (
             _grant_reason(subject, resource, context, match)
             or _second_factor_reason(subject, match)
+            or _staff_client_reason(subject, match)
             or _conditional_reason(subject, permission, resource, match)
         )
         if person_reason is not None:

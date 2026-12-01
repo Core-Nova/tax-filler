@@ -91,6 +91,17 @@ class SubjectsTest {
     }
 
     @Test
+    fun `staff permissions hold only in tokens of the admin client`() {
+        val platform = Resource(ResourceTypes.PLATFORM, "-", owner = null)
+        val viaApp = Subjects.of(verifier.verify(tokens.withClient("s-1", setOf(Role.ADMIN), TestTokens.APP_CLIENT)))
+        decider.decide(viaApp, Permission.ADMIN_USERS_READ, platform, context) shouldBe
+            Decision.Deny(DenyReason.STAFF_CLIENT_REQUIRED)
+        val noClient = Subjects.of(verifier.verify(tokens.withClient("s-1", setOf(Role.ADMIN), null)))
+        decider.decide(noClient, Permission.ADMIN_USERS_READ, platform, context) shouldBe
+            Decision.Deny(DenyReason.STAFF_CLIENT_REQUIRED)
+    }
+
+    @Test
     fun `a staff member acting for someone is refused staff permissions`() {
         val p = Principal("s-1", "acc-1", setOf(Role.ADMIN), emptySet(), emptySet(), null, "dlg-1", amr = setOf("otp"))
         decider.decide(Subjects.of(p), Permission.ADMIN_USERS_READ, Resource(ResourceTypes.PLATFORM, "-", null), context) shouldBe

@@ -10,6 +10,7 @@
 #   roles           exactly the role names of `Role` in libs/security Principal.kt
 #   relationships   bundles that follow from whose data it is (owner) or a grant (delegate)
 #   serviceSets     what a service may do when it calls with its own client token
+#   staffClients    OAuth clients (`azp`) through which staff permissions may be used
 #   denyReasons     closed list of reason codes for a refused request (audit, logs and the 403 `code`)
 version: 1
 
@@ -188,6 +189,10 @@ serviceSets:
     registered: false
     permissions: [audit.read.all]
 
+# Staff permissions hold only in tokens issued to these clients (the admin panel's client, through the BFF),
+# so a staff member signed in to the taxpayer app cannot use them. A second factor (`amr`) is required too.
+staffClients: [taxfiller-admin]
+
 denyReasons:
   not_found:
     description: The record does not exist or the caller may not know it exists (answered as 404)
@@ -203,6 +208,8 @@ denyReasons:
     description: The grant does not cover the tax year of the record
   staff_role_required:
     description: The action needs a staff role the caller does not hold
+  staff_client_required:
+    description: Staff permissions are used only through the admin client (azp), not another app
   break_glass_required:
     description: Support may read user data only inside a break-glass session
   case_locked:

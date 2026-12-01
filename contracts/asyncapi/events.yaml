@@ -791,6 +791,7 @@ components:
             - grant_expired
             - grant_year_mismatch
             - staff_role_required
+            - staff_client_required
             - break_glass_required
             - case_locked
             - null

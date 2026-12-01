@@ -7,8 +7,8 @@ import java.time.Instant
 sealed interface Subject {
     /**
      * A person's token. [sub] is whose data the token is for; [actor] (`act.sub`) is set when someone else acts
-     * under [grant]. [amr] says how the session signed in; [azp] is the client the token was issued to (carried for
-     * the audit trail, no rule reads it yet); [breakGlassTicket] is the support ticket of an open break-glass session.
+     * under [grant]. [amr] says how the session signed in; [azp] is the client the token was issued to (staff
+     * permissions need one of [StaffClients.ALL]); [breakGlassTicket] is the support ticket of an open break-glass session.
      */
     data class Person(
         val sub: String,

@@ -1371,7 +1371,7 @@ export interface components {
          *     record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
          * @enum {string}
          */
-        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "break_glass_required" | "case_locked";
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked";
         /** @description A 403 from the permission check, or the BFF's own CSRF refusal */
         DenyProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["ForbiddenCode"];

@@ -52,7 +52,8 @@ answered 404 (with the record's own code, such as `case_not_found`), every other
    services) `permission_missing`. A delegate holds the permissions its grant scopes map to (`relationships.delegate.scopes`).
 3. **Conditions** of the chosen candidate: delegate grant revoked (id in the context's revoked set) or ended
    (`now` ≥ `expiresAt`; no end means open) → `grant_expired`; resource tax year set and not in the grant years →
-   `grant_year_mismatch`; staff session without `otp` or `mfa` in `amr` → `second_factor_required`; `breakGlass` without
+   `grant_year_mismatch`; staff session without `otp` or `mfa` in `amr` → `second_factor_required`; staff session whose token was not
+   issued to a `staffClients` client (`azp`, today only `taxfiller-admin`) → `staff_client_required`; `breakGlass` without
    a ticket → `break_glass_required`; `ownGrant` (delegate `grant.revoke`, `grant.use`) on a grant other than its own (resource id ≠
    grant id) → `permission_missing`; `case.write`, `document.upload` or `filing.prepare` on a locked resource →
    `case_locked` (for every relationship, services included).

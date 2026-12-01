@@ -90,6 +90,14 @@ export function validateCatalogue(cat) {
   for (const [name, set] of Object.entries(cat.serviceSets)) {
     problems.push(...bundleProblems(cat, name, { permissions: set.permissions }));
   }
+  const clients = cat.staffClients;
+  if (
+    !Array.isArray(clients) ||
+    clients.length === 0 ||
+    clients.some((c) => typeof c !== 'string')
+  ) {
+    problems.push('staffClients must be a non-empty list of client ids');
+  }
   if (!cat.relationships.owner || !cat.relationships.delegate?.scopes) {
     problems.push('relationships need owner and delegate (with scopes)');
   }
@@ -276,6 +284,14 @@ ${vals}
 `;
 }
 
+function ktStaffClients(cat) {
+  return `/** OAuth clients (\`azp\`) through which staff permissions may be used. */
+object StaffClients {
+    val ALL: Set<String> = setOf(${cat.staffClients.map(ktString).join(', ')})
+}
+`;
+}
+
 /** The whole Catalogue.kt. */
 export function renderKotlin(cat) {
   const parts = [
@@ -289,6 +305,7 @@ export function renderKotlin(cat) {
     ktRoles(cat),
     ktBundles(cat),
     ktServiceSets(cat),
+    ktStaffClients(cat),
     ktKeyedEnum(
       'Why a request was refused: for audit and logs, never shown to the client.',
       'DenyReason',
@@ -390,6 +407,9 @@ export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate', Bundle>> = ${r
 export const DELEGATE_SCOPES: Readonly<Record<string, Permission>> = ${JSON.stringify(cat.relationships.delegate.scopes)};
 
 export const SERVICE_SETS: Readonly<Record<ServiceName, ServiceSet>> = ${services};
+
+/** OAuth clients (\`azp\`) through which staff permissions may be used. */
+export const STAFF_CLIENTS: readonly string[] = ${JSON.stringify(cat.staffClients)};
 
 /** Why a request was refused: for audit and logs, never shown to the client. */
 export const DENY_REASONS: Readonly<Record<DenyReason, string>> = ${tsDescribed(cat.denyReasons)};
@@ -521,6 +541,9 @@ ${scopes}}
 
 SERVICE_SETS: Final[dict[str, ServiceSet]] = {
 ${pyServiceSets(cat)}}
+
+# OAuth clients (azp) through which staff permissions may be used.
+STAFF_CLIENTS: Final[frozenset[str]] = frozenset({${cat.staffClients.map((c) => JSON.stringify(c)).join(', ')}})
 
 DENY_REASONS: Final[dict[str, str]] = {
 ${pyDescribed(cat.denyReasons)}}

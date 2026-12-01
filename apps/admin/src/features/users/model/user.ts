@@ -67,6 +67,7 @@ const PROBLEMS: Record<string, string> = {
   email_required: 'Enter the exact email address.',
   // refusals of the shared decision function (catalogue deny reasons)
   staff_role_required: 'Your role may not use this section.',
+  staff_client_required: 'Staff sections open only in the admin panel. Sign in here again.',
   second_factor_required: 'Sign in again with your authenticator code to use this section.',
 };
 

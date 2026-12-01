@@ -63,6 +63,10 @@ subjects:
   admin-no-mfa: { sub: s-admin-2, roles: [ADMIN], amr: [pwd], azp: taxfiller-admin }
   admin-owner: { sub: p-owner-1, roles: [TAX_USER, ADMIN], amr: [pwd], azp: taxfiller-bff }
   analyst: { sub: s-analyst-1, roles: [ANALYST], amr: [pwd, otp, mfa], azp: taxfiller-admin }
+  admin-taxpayer-app: { sub: s-admin-1, roles: [ADMIN], amr: [pwd, otp, mfa], azp: taxfiller-bff }
+  admin-no-client: { sub: s-admin-1, roles: [ADMIN], amr: [pwd, otp, mfa] }
+  support-ticket-taxpayer-app:
+    { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-mobile, breakGlassTicket: t-1 }
   svc-filing: { service: filing-service }
   svc-submission: { service: submission-service }
   svc-document: { service: document-service }
@@ -166,6 +170,10 @@ cases:
   - { name: staff member who owns the record still needs the factor for staff work, subject: admin-owner, permission: audit.read.all, resource: case-2025, expect: { decision: deny, reason: second_factor_required } }
   - { name: analyst reads usage, subject: analyst, permission: usage.read, resource: platform, expect: { decision: allow, relationship: staff, bundle: ANALYST } }
   - { name: analyst cannot read every audit trail, subject: analyst, permission: audit.read.all, resource: platform, expect: { decision: deny, reason: staff_role_required } }
+  - { name: admin signed in to the taxpayer app cannot use staff permissions, subject: admin-taxpayer-app, permission: admin.users.read, resource: platform, expect: { decision: deny, reason: staff_client_required } }
+  - { name: staff token without a client is refused, subject: admin-no-client, permission: admin.flags.write, resource: platform, expect: { decision: deny, reason: staff_client_required } }
+  - { name: break-glass only through the admin client, subject: support-ticket-taxpayer-app, permission: case.read, resource: case-2025, expect: { decision: deny, reason: staff_client_required } }
+  - { name: second factor is checked before the client, subject: admin-owner, permission: usage.read, resource: platform, expect: { decision: deny, reason: second_factor_required } }
 
   # service
   - { name: filing-service reads a case, subject: svc-filing, permission: case.read, resource: case-2025, expect: { decision: allow, relationship: service, bundle: filing-service } }

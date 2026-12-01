@@ -263,6 +263,9 @@ SERVICE_SETS: Final[dict[str, ServiceSet]] = {
     ),
 }
 
+# OAuth clients (azp) through which staff permissions may be used.
+STAFF_CLIENTS: Final[frozenset[str]] = frozenset({"taxfiller-admin"})
+
 DENY_REASONS: Final[dict[str, str]] = {
     "not_found": "The record does not exist or the caller may not know it exists (answered as 404)",
     "permission_missing": "No bundle of the caller holds the permission",
@@ -271,6 +274,7 @@ DENY_REASONS: Final[dict[str, str]] = {
     "grant_expired": "The grant the delegate acts under has ended or was revoked",
     "grant_year_mismatch": "The grant does not cover the tax year of the record",
     "staff_role_required": "The action needs a staff role the caller does not hold",
+    "staff_client_required": "Staff permissions are used only through the admin client (azp), not another app",
     "break_glass_required": "Support may read user data only inside a break-glass session",
     "case_locked": "The case is being filed or was filed and its data no longer changes",
 }

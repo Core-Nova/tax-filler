@@ -38,6 +38,7 @@ export type DenyReason =
   | 'grant_expired'
   | 'grant_year_mismatch'
   | 'staff_role_required'
+  | 'staff_client_required'
   | 'break_glass_required'
   | 'case_locked';
 
@@ -294,6 +295,9 @@ export const SERVICE_SETS: Readonly<Record<ServiceName, ServiceSet>> = {
   },
 };
 
+/** OAuth clients (`azp`) through which staff permissions may be used. */
+export const STAFF_CLIENTS: readonly string[] = ['taxfiller-admin'];
+
 /** Why a request was refused: for audit and logs, never shown to the client. */
 export const DENY_REASONS: Readonly<Record<DenyReason, string>> = {
   not_found: 'The record does not exist or the caller may not know it exists (answered as 404)',
@@ -303,6 +307,8 @@ export const DENY_REASONS: Readonly<Record<DenyReason, string>> = {
   grant_expired: 'The grant the delegate acts under has ended or was revoked',
   grant_year_mismatch: 'The grant does not cover the tax year of the record',
   staff_role_required: 'The action needs a staff role the caller does not hold',
+  staff_client_required:
+    'Staff permissions are used only through the admin client (azp), not another app',
   break_glass_required: 'Support may read user data only inside a break-glass session',
   case_locked: 'The case is being filed or was filed and its data no longer changes',
 };

@@ -10,7 +10,7 @@ export interface Grant {
 
 /**
  * A person's token. `sub` is whose data the token is for; `actor` (`act.sub`) is set when someone else acts under
- * `grant`. `amr` says how the session signed in; `azp` is carried for the audit trail (no rule reads it).
+ * `grant`. `amr` says how the session signed in; `azp` is the client the token was issued to (staff permissions need a staff client).
  */
 export interface PersonSubject {
   readonly kind: 'person';

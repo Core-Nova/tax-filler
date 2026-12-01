@@ -335,6 +335,11 @@ object ServiceSets {
     val ALL: List<ServiceSet> = listOf(FILING_SERVICE, SUBMISSION_SERVICE, DOCUMENT_SERVICE, AUDIT_SERVICE)
 }
 
+/** OAuth clients (`azp`) through which staff permissions may be used. */
+object StaffClients {
+    val ALL: Set<String> = setOf("taxfiller-admin")
+}
+
 /** Why a request was refused: for audit and logs, never shown to the client. */
 enum class DenyReason(
     val code: String,
@@ -359,6 +364,9 @@ enum class DenyReason(
 
     /** The action needs a staff role the caller does not hold */
     STAFF_ROLE_REQUIRED("staff_role_required"),
+
+    /** Staff permissions are used only through the admin client (azp), not another app */
+    STAFF_CLIENT_REQUIRED("staff_client_required"),
 
     /** Support may read user data only inside a break-glass session */
     BREAK_GLASS_REQUIRED("break_glass_required"),

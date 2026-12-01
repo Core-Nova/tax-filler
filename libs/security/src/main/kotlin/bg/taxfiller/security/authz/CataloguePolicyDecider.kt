@@ -5,7 +5,8 @@ package bg.taxfiller.security.authz
  *
  * Order: (1) the relationships the subject has to the resource (service, owner, delegate, staff roles), the first
  * one whose bundle holds the permission wins; none at all is `not_found`. (2) No bundle holds it: in-person,
- * staff-role or plain missing permission. (3) The conditions of the winning relationship. (4) Allow.
+ * staff-role or plain missing permission. (3) The conditions of the winning relationship (grant, second factor,
+ * staff client, conditional bundle entries, locked case). (4) Allow.
  */
 class CataloguePolicyDecider : PolicyDecider {
     override fun decide(
@@ -103,6 +104,7 @@ class CataloguePolicyDecider : PolicyDecider {
             val personReason =
                 grantReason(subject, resource, context, match)
                     ?: secondFactorReason(subject, match)
+                    ?: staffClientReason(subject, match)
                     ?: conditionalReason(subject, permission, resource, match)
             if (personReason != null) return personReason
         }
@@ -131,6 +133,17 @@ class CataloguePolicyDecider : PolicyDecider {
     ): DenyReason? =
         if (match.kind == RelationshipKind.STAFF && !subject.hasSecondFactor) {
             DenyReason.SECOND_FACTOR_REQUIRED
+        } else {
+            null
+        }
+
+    /** Staff permissions only through a staff client (the admin panel): `azp` must be in [StaffClients.ALL]. */
+    private fun staffClientReason(
+        subject: Subject.Person,
+        match: Candidate,
+    ): DenyReason? =
+        if (match.kind == RelationshipKind.STAFF && subject.azp !in StaffClients.ALL) {
+            DenyReason.STAFF_CLIENT_REQUIRED
         } else {
             null
         }

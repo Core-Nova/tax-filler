@@ -30,8 +30,9 @@ class TestTokens(
     fun verifier(): TokenVerifier = TokenVerifier(ImmutableJWKSet<SecurityContext>(jwkSet), issuer, audience)
 
     /**
-     * A person's token. `amr` is what identity-service issues a staff member (who must use a second factor):
-     * `pwd otp mfa` when [roles] hold a staff role, else `pwd`; [withAmr] sets it explicitly.
+     * A person's token. `amr` and `azp` are what identity-service issues: a staff member signs in to the admin
+     * panel with a second factor (`pwd otp mfa`, client `taxfiller-admin`), anyone else to the app (`pwd`,
+     * `taxfiller-bff`). [withAmr] sets `amr` explicitly, [withClient] sets `azp`.
      */
     fun user(
         subject: String,
@@ -39,7 +40,24 @@ class TestTokens(
         expiresAt: Instant = Instant.now().plusSeconds(600),
         issuer: String = this.issuer,
         audience: String = this.audience,
-    ): String = sign(baseClaims(subject, roles, expiresAt, issuer, audience).claim("amr", defaultAmr(roles)).build())
+    ): String =
+        sign(
+            baseClaims(subject, roles, expiresAt, issuer, audience)
+                .claim("amr", defaultAmr(roles))
+                .claim("azp", defaultAzp(roles))
+                .build(),
+        )
+
+    /** A person's token issued to the client [azp] (null leaves the claim out); `amr` as in [user]. */
+    fun withClient(
+        subject: String,
+        roles: Set<Role>,
+        azp: String?,
+    ): String {
+        val claims = baseClaims(subject, roles, Instant.now().plusSeconds(600), issuer, audience).claim("amr", defaultAmr(roles))
+        if (azp != null) claims.claim("azp", azp)
+        return sign(claims.build())
+    }
 
     /** A person's token with the sign-in methods [amr] given (an empty list leaves the claim out). */
     fun withAmr(
@@ -47,7 +65,7 @@ class TestTokens(
         roles: Set<Role>,
         amr: List<String>,
     ): String {
-        val claims = baseClaims(subject, roles, Instant.now().plusSeconds(600), issuer, audience)
+        val claims = baseClaims(subject, roles, Instant.now().plusSeconds(600), issuer, audience).claim("azp", defaultAzp(roles))
         if (amr.isNotEmpty()) claims.claim("amr", amr)
         return sign(claims.build())
     }
@@ -131,6 +149,8 @@ class TestTokens(
 
     private fun defaultAmr(roles: Set<Role>): List<String> = if (Roles.hasStaffRole(roles)) listOf("pwd", "otp", "mfa") else listOf("pwd")
 
+    private fun defaultAzp(roles: Set<Role>): String = if (Roles.hasStaffRole(roles)) ADMIN_CLIENT else APP_CLIENT
+
     private fun baseClaims(
         subject: String,
         roles: Set<Role>,
@@ -147,4 +167,12 @@ class TestTokens(
             .expirationTime(Date.from(expiresAt))
             .claim("roles", roles.map { it.name })
             .claim("sid", "session-test")
+
+    companion object {
+        /** The admin panel's client: staff permissions hold only in its tokens. */
+        const val ADMIN_CLIENT = "taxfiller-admin"
+
+        /** The taxpayer app's client (the BFF). */
+        const val APP_CLIENT = "taxfiller-bff"
+    }
 }

@@ -4,6 +4,7 @@ import {
   RELATIONSHIPS,
   ROLES,
   SERVICE_SETS,
+  STAFF_CLIENTS,
   type Condition,
   type DenyReason,
   type Permission,
@@ -142,6 +143,12 @@ function secondFactorReason(subject: PersonSubject, match: Candidate): DenyReaso
   return match.kind === 'staff' && !hasFactor ? 'second_factor_required' : undefined;
 }
 
+/** Staff permissions only through a staff client (the admin panel): `azp` must be one of STAFF_CLIENTS. */
+function staffClientReason(subject: PersonSubject, match: Candidate): DenyReason | undefined {
+  const viaStaffClient = subject.azp !== undefined && STAFF_CLIENTS.includes(subject.azp);
+  return match.kind === 'staff' && !viaStaffClient ? 'staff_client_required' : undefined;
+}
+
 function conditionalReason(
   subject: PersonSubject,
   permission: Permission,
@@ -170,6 +177,7 @@ function conditionReason(
     const personReason =
       grantReason(subject, resource, context, match) ??
       secondFactorReason(subject, match) ??
+      staffClientReason(subject, match) ??
       conditionalReason(subject, permission, resource, match);
     if (personReason !== undefined) return personReason;
   }

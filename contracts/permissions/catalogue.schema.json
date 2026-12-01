@@ -12,6 +12,7 @@
     "roles",
     "relationships",
     "serviceSets",
+    "staffClients",
     "denyReasons"
   ],
   "properties": {
@@ -47,6 +48,12 @@
       "type": "object",
       "propertyNames": { "pattern": "^[a-z]+(-[a-z]+)*$" },
       "additionalProperties": { "$ref": "#/$defs/serviceSet" }
+    },
+    "staffClients": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z]+(-[a-z]+)*$" }
     },
     "denyReasons": {
       "type": "object",

@@ -32,7 +32,8 @@ Layers as in the code guidelines; evaluation code comes from `libs/flags` and is
   flag key, environment, actor id and the size of the allow list, never its content.
 - Every endpoint checks for itself: the snapshot needs the scope `flags:read` (`FlagRequestGate`; no catalogue
   service set covers it yet), `/admin/flags/**` declares `@Requires("admin.flags.write")` (PV06: only ADMIN holds it, with
-  a second factor, never a delegated token; 403 `staff_role_required` / `second_factor_required`).
+  a second factor, through the admin client (`azp` `taxfiller-admin`, PV12), never a delegated token; 403
+  `staff_role_required` / `second_factor_required` / `staff_client_required`).
 - A failed publish never fails or rolls back a change; readers poll every 30 s as a safety net.
 - Adding a flag is an entry in `flags/registry.yaml`, no code and no migration here.
 - Time comes from an injected `Clock`.

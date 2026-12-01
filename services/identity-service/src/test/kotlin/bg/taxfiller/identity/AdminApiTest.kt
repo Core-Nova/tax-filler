@@ -42,7 +42,11 @@ class AdminApiTest : IdentityTestBase() {
         id: UUID,
         vararg roles: Role,
     ) = jwt().jwt {
-        it.subject(id.toString()).claim("roles", roles.map { r -> r.name } + "TAX_USER").claim("amr", listOf("pwd", "otp", "mfa"))
+        it
+            .subject(id.toString())
+            .claim("roles", roles.map { r -> r.name } + "TAX_USER")
+            .claim("amr", listOf("pwd", "otp", "mfa"))
+            .claim("azp", "taxfiller-admin")
     }
 
     private fun search(
@@ -153,13 +157,41 @@ class AdminApiTest : IdentityTestBase() {
             }
         mvc
             .get("/admin/users?email=$email") {
-                with(jwt().jwt { it.subject(admin.toString()).claim("roles", listOf("ADMIN", "TAX_USER")).claim("amr", listOf("pwd")) })
+                with(
+                    jwt().jwt {
+                        it.subject(admin.toString()).claim("roles", listOf("ADMIN", "TAX_USER")).claim("amr", listOf("pwd")).claim(
+                            "azp",
+                            "taxfiller-admin",
+                        )
+                    },
+                )
             }.andExpect {
                 status { isForbidden() }
                 jsonPath("$.code") { value("second_factor_required") }
             }
         val messages = lines.list.map { it.formattedMessage }
         messages shouldContain "admin_action actor=$actor action=admin.users.read target=- outcome=refused:staff_role_required"
+    }
+
+    @Test
+    fun `a staff member signed in to the taxpayer app cannot use the admin endpoints`() {
+        val (admin, _) = createUser(Role.ADMIN)
+        val (_, email) = createUser()
+        mvc
+            .get("/admin/users?email=$email") {
+                with(
+                    jwt().jwt {
+                        it
+                            .subject(admin.toString())
+                            .claim("roles", listOf("ADMIN", "TAX_USER"))
+                            .claim("amr", listOf("pwd", "otp", "mfa"))
+                            .claim("azp", "taxfiller-bff")
+                    },
+                )
+            }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("staff_client_required") }
+            }
     }
 
     @Test
