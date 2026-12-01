@@ -1,41 +1,21 @@
-// Brings the whole k3s stack up inside the WSL VM and checks it end to end.
+// Brings the whole k3s stack up on the Linux host (WSL, OrbStack, Lima or this Linux machine; see
+// scripts/lib/linux-host.mjs) and checks it end to end.
 //   pnpm k8s:up                   install, build and push images, data, apps, checks, smoke test
 //   pnpm k8s:up -- --skip-build   same, without rebuilding the images
-// Stops at the first failing step. A background `sleep` in the VM keeps it from stopping during the run.
-import { spawn, spawnSync } from 'node:child_process';
+// Stops at the first failing step. On WSL a background `sleep` keeps the VM from stopping during the run.
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { keepAlive, runRepoScript } from './lib/linux-host.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const VM = 'Ubuntu-24.04';
-const VM_SCRIPTS = '/mnt/c/Users/fiher/coding/tax-filler/scripts';
 const skipBuild = process.argv.slice(2).includes('--skip-build');
 let built = false;
 
-/** Runs scripts/<script> inside the VM with optional arguments. Returns the exit status. */
-function vm(script, args = []) {
-  const cmd = `tr -d '\\r' < ${VM_SCRIPTS}/${script} | bash -s -- ${args.join(' ')}`;
-  const r = spawnSync('wsl', ['-d', VM, '--', 'bash', '-c', cmd], { stdio: 'inherit' });
-  return r.status ?? 1;
-}
+/** Runs scripts/<script> on the Linux host with optional arguments. Returns the exit status. */
+const vm = (script, args = []) => runRepoScript(script, args);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function startKeepAlive() {
-  const p = spawn('wsl', ['-d', VM, '--', 'sleep', '86400'], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-  });
-  p.on('error', () => {});
-  p.unref();
-  return p;
-}
-
-function stopKeepAlive(p) {
-  p.kill();
-  spawnSync('wsl', ['-d', VM, '--', 'pkill', '-f', 'sleep 86400'], { stdio: 'ignore' });
-}
 
 const steps = [
   { name: 'install (k3s, cert-manager, ingress)', run: () => vm('vm-k8s-install.sh') },
@@ -70,7 +50,7 @@ const steps = [
 ];
 
 const results = steps.map((s) => ({ name: s.name, status: 'SKIP', secs: '-' }));
-const keepAlive = startKeepAlive();
+const stopKeepAlive = keepAlive();
 const started = Date.now();
 let failed = null;
 try {
@@ -89,7 +69,7 @@ try {
     }
   }
 } finally {
-  stopKeepAlive(keepAlive);
+  stopKeepAlive();
 }
 
 const width = Math.max(...results.map((r) => r.name.length));

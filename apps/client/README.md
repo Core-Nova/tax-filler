@@ -2,6 +2,23 @@
 
 Expo (React Native) app for iOS, Android and web, one codebase. Rules and contract: [SKILL.md](SKILL.md).
 
+## Run on macOS, Linux or Windows
+
+Web on port **8082**. Needs Node 22 and pnpm, `pnpm install` at the root, and the BFF on :8080 (`pnpm dev:stack` starts
+both). Never set `CI=1` for the web app: Expo then stops watching files.
+
+| Goal                         | Command                                                                                                                                                                           | Where                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Web app                      | `pnpm --filter @taxfiller/client web`                                                                                                                                             | any OS                                     |
+| iOS simulator                | `pnpm --filter @taxfiller/client ios`                                                                                                                                             | macOS with Xcode only                      |
+| Android emulator             | `pnpm --filter @taxfiller/client android`                                                                                                                                         | any OS with Android Studio and an emulator |
+| Real phone                   | `pnpm --filter @taxfiller/client start`, then scan the QR code with Expo Go; set `EXPO_PUBLIC_BFF_URL` to your computer's network address, for example `http://192.168.1.20:8080` | any OS                                     |
+| Tests and type check         | `pnpm --filter @taxfiller/client test`, `pnpm --filter @taxfiller/client typecheck`                                                                                               | any OS                                     |
+| Container image (web, way B) | `docker build -f apps/client/Dockerfile -t taxfiller/client:dev .` from the root; on Windows `pnpm vm docker-build-all.sh client`                                                 | any OS                                     |
+
+After adding route files, restart the web app with `--clear`. Set-up of the tools: [root README, Getting
+started](../../README.md#getting-started).
+
 ## Run
 
 ```

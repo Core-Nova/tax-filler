@@ -8,12 +8,13 @@
 // Needs: pnpm infra:up; identity-service :8081 and notification-service :8086 (mail). Optional, each
 // skipped (and said so) when not running: tax-engine :8083, filing :8084, document API :8085 + worker,
 // submission :8089. ERASURE_EXPECT=a,b limits the confirmations waited for. The confirmations
-// are read from identity's database in the VM (the admin API needs a
+// are read from identity's database in the container (the admin API needs a
 // staff sign-in with a second factor); notification-service has no API, so its message log is checked
 // there too. Only synthetic data: a generated address and a made-up personal number.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { forwardPorts, trustLocalCa } from './cluster-access.mjs';
+import { dockerArgv, linuxArgv } from './lib/linux-host.mjs';
 
 // ERASURE_TARGET=cluster runs the same checks against the k3s cluster: every service and Mailpit is reached
 // through `kubectl port-forward` started in the VM, tokens come from the public https address, and the
@@ -44,7 +45,6 @@ const url = {
   submission: process.env.SUBMISSION_URL ?? local('http://localhost:8089', 18089),
   mailpit: process.env.MAILPIT_URL ?? local('http://localhost:8025', 18025),
 };
-const vm = process.env.VM ?? 'Ubuntu-24.04';
 const pgContainer = process.env.PG_CONTAINER ?? 'taxfiller-postgres-1';
 const clientId = 'taxfiller-mobile';
 const redirectUri = 'http://localhost:8082/auth/callback';
@@ -73,13 +73,12 @@ function sql(db, user, query) {
   if (cluster) {
     // superuser over the local socket inside the pod (no password); the query goes in on stdin
     const run = `export KUBECONFIG=$HOME/.kube/config; kubectl -n taxfiller-data exec -i postgres-0 -- psql -U postgres -d ${db} -tA`;
-    return execFileSync('wsl', ['-d', vm, '--', 'bash', '-c', run], { input: query })
-      .toString()
-      .trim();
+    const [cmd, args] = linuxArgv(['bash', '-c', run]);
+    return execFileSync(cmd, args, { input: query }).toString().trim();
   }
-  const args = ['-d', vm, '-e', 'docker', 'exec', '-e', 'PGPASSWORD=dev-service', pgContainer];
+  const [cmd, args] = dockerArgv(['exec', '-e', 'PGPASSWORD=dev-service', pgContainer]);
   args.push('psql', '-h', 'localhost', '-U', user, '-d', db, '-tAc', query);
-  return execFileSync('wsl', args).toString().trim();
+  return execFileSync(cmd, args).toString().trim();
 }
 
 // --- sign-up and sign-in --------------------------------------------------------------------

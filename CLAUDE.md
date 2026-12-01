@@ -29,8 +29,10 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
 - Ports published by containers in the VM are reachable from Windows at `localhost`.
 - The repository is visible in the VM at `/mnt/c/Users/fiher/coding/tax-filler`.
 - Multi-line shell for the VM goes in a script file under `scripts/` and is run
-  with `wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/.../script.sh | bash"`;
-  inline quoting through PowerShell breaks. `scripts/vm-check.sh` verifies the VM.
+  with `pnpm vm <script>.sh [args]` (`scripts/lib/linux-host.mjs`; the same command works on macOS and Linux);
+  inline quoting through PowerShell breaks. `pnpm vm vm-check.sh` verifies the VM.
+- Other machines: the repository also runs on macOS and Linux (README, "Getting started"). Never hard-code
+  `/mnt/c/...` or `C:\...` paths in scripts; take them from `scripts/lib/linux-host.mjs` or `$REPO`.
 - Windows host: git 2.51, Node 22.20, npm, pnpm 12, JDK 21 (Temurin), Python 3.13,
   uv, k6, Tesseract 5.4 (Bulgarian data in `services/document-service/tessdata`,
   pass `--tessdata-dir`).

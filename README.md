@@ -1,42 +1,136 @@
 # tax-filler
 
-Guided tax-return application for Bulgarian individuals, with an accountant mode.
+Guided tax-return application for Bulgarian individuals (form 2001), with an accountant mode. One monorepo:
+Kotlin services, a Python document scanner, a TypeScript BFF, an Expo client (phone and web) and an admin panel.
 Design, task list and assumptions live in the design document linked from `CLAUDE.md`.
 
-## What runs where
+The repository runs on **macOS, Linux and Windows**. Pick one of three ways to run it:
 
-| Part                                                        | Where it runs                                                    |
-| ----------------------------------------------------------- | ---------------------------------------------------------------- |
-| Infrastructure (PostgreSQL, Redis, NATS, S3 store, Mailpit) | Docker Engine inside the Ubuntu WSL 2 VM                         |
-| Kotlin services, BFF, client                                | On the host during development; in containers for the full stack |
+| Way                           | What runs where                                                                                              | Use it for                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| **A. Local development**      | Data stores in Docker containers; every service, the BFF and the web app as normal processes on your machine | Day-to-day work, unit and end-to-end tests             |
+| **B. Container images**       | Each service as its own Docker image                                                                         | Checking a Dockerfile before deploying                 |
+| **C. Local Kubernetes (k3s)** | The whole stack in a single-node k3s cluster on a Linux host, with HTTPS, Kong, Argo CD and Gitea            | Testing deployment, GitOps and production-like set-ups |
 
-Docker Desktop is not used on this machine. See `CLAUDE.md`, section Environment.
+Most people only need **A**. It needs Docker for the data stores and nothing else from the container world.
 
-## First start
+## Getting started
+
+### 1. Install the tools
+
+| Tool                | Version | macOS (Homebrew)                                                                            | Linux (Ubuntu/Debian)                                    | Windows                                         |
+| ------------------- | ------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------- |
+| Git                 | 2.x     | `xcode-select --install`                                                                    | `sudo apt install git`                                   | `winget install Git.Git`                        |
+| Node.js             | 22+     | `brew install node@22`                                                                      | [nodejs.org](https://nodejs.org) or `nvm install 22`     | `winget install OpenJS.NodeJS.LTS`              |
+| pnpm                | 12      | `corepack enable` (the version comes from `package.json`)                                   | `corepack enable`                                        | `corepack enable`                               |
+| JDK                 | 21      | `brew install --cask temurin@21`                                                            | `sudo apt install openjdk-21-jdk`                        | `winget install EclipseAdoptium.Temurin.21.JDK` |
+| uv (Python 3.12)    | any     | `brew install uv`                                                                           | `curl -LsSf https://astral.sh/uv/install.sh \| sh`       | `winget install astral-sh.uv`                   |
+| Docker with Compose | 24+     | [OrbStack](https://orbstack.dev) (`brew install --cask orbstack`), Colima or Docker Desktop | [Docker Engine](https://docs.docker.com/engine/install/) | Docker Engine inside WSL 2 (see below)          |
+| Tesseract 5         | 5.x     | `brew install tesseract`                                                                    | `sudo apt install tesseract-ocr`                         | `winget install UB-Mannheim.TesseractOCR`       |
+
+Gradle is not installed: `./gradlew` (macOS, Linux) or `.\gradlew.bat` (Windows) downloads it. Python is not installed
+by hand either: `uv` fetches 3.12. Tesseract's Bulgarian and English language data is in the repository
+(`services/document-service/tessdata`), so only the program is needed; it is used by the document scanner and its tests.
+
+**Windows:** Docker runs inside WSL 2, not Docker Desktop: `wsl --install -d Ubuntu-24.04`, then install Docker Engine in
+that Ubuntu. `pnpm infra:*` calls `docker` through `wsl` (distribution name in `TAXFILLER_WSL_DISTRO`, default
+`Ubuntu-24.04`). Details for the owner's machine are in `CLAUDE.md`, section Environment.
+
+**Apple Silicon:** everything used here has arm64 builds (JDK, Node, uv, the container images, k3s). Not yet tried on a
+Mac by the team; report anything that differs.
+
+### 2. Clone and set up
 
 ```bash
+git clone https://github.com/Core-Nova/tax-filler.git
+cd tax-filler
 pnpm install
+pnpm setup
 ```
+
+`pnpm setup` does, in order:
+
+1. `pnpm setup:check`: checks every tool above and prints the install command for your system if one is missing.
+2. `pnpm infra:up`: starts PostgreSQL, Redis, NATS, the S3 store (SeaweedFS) and Mailpit in Docker, waits until each is
+   healthy and creates the S3 buckets. The databases, one per service with its own role, are created by
+   `infra/postgres` on first start.
+3. `pnpm infra:test`: nine checks (databases, isolation between service roles, passwords, buckets).
+4. `uv sync` in `services/document-service`: the Python environment.
+5. Installs Chromium for the Playwright end-to-end tests.
+
+Each step can also be run alone. Nothing needs a password or account: every credential is a development default from
+`.env.example`; override any of them in a git-ignored `.env.local`.
+
+### 3. Run everything (way A)
 
 ```bash
-pnpm infra:up
+pnpm dev:stack
 ```
 
-```bash
-pnpm infra:test
-```
+This builds the Kotlin services once, then starts every service, the BFF and the web app in one terminal, each line
+prefixed with its name. Open http://localhost:8082 when the web app says it is ready. Ctrl+C stops everything.
+Options: `-- --only identity,tax-engine,filing,bff,web` (just these), `-- --no-build` (reuse the last build),
+`-- --e2e` (raise identity's password-reset limit for repeated end-to-end runs).
 
-`infra:up` waits until every container is healthy and creates the buckets.
-`infra:test` runs nine checks (databases, isolation between service roles, password
-protection, buckets).
+To work on one part, start the rest with `dev:stack --only …` and run that part by hand, with the command in its
+README (table below).
+
+### 4. Test
+
+| What                         | Command                            | Needs                                                    |
+| ---------------------------- | ---------------------------------- | -------------------------------------------------------- |
+| Lint (TS, contracts, format) | `pnpm lint`                        | nothing running                                          |
+| TypeScript tests             | `pnpm test:ts`                     | nothing running                                          |
+| Kotlin tests (all)           | `pnpm test:kotlin`                 | `pnpm infra:up` (services test against PostgreSQL, NATS) |
+| One Kotlin service or lib    | `./gradlew :services:<name>:check` | `pnpm infra:up`                                          |
+| Python tests                 | `pnpm test:python`                 | Tesseract for the OCR tests                              |
+| Python lint                  | `pnpm lint:python`                 | nothing running                                          |
+| End-to-end (Playwright)      | `pnpm e2e`                         | the whole stack: `pnpm dev:stack -- --e2e`               |
+| Everything except end-to-end | `pnpm lint`, then `pnpm test`      | `pnpm infra:up`                                          |
+| What CI would run            | `pnpm ci:affected`                 | nothing running                                          |
+
+On Windows write `.\gradlew.bat` for `./gradlew`.
+
+### Troubleshooting
+
+- **A port is taken** (5432, 6379, 4222, 8025, 8333 or 8080–8090): another PostgreSQL or app is running. Stop it, or
+  move the container ports in `.env.local` (`POSTGRES_PORT=…`) and point the services at them.
+- **`docker` not found or not running**: start OrbStack, Colima or Docker Desktop (macOS) or the Docker service (Linux),
+  then `pnpm setup:check`.
+- **Start again from empty databases**: `pnpm infra:reset`, then `pnpm infra:up`.
+- **The web app shows an old screen after new route files**: stop it and run it with `--clear` (see `apps/client`).
+- **Permission denied on `./gradlew` or a script**: `chmod +x gradlew scripts/*.sh` (git keeps the executable bit; a
+  copy made without git may lose it).
+
+## The parts and their ports
+
+| Part                                                            | Language         | Port | README                                              |
+| --------------------------------------------------------------- | ---------------- | ---- | --------------------------------------------------- |
+| [BFF](apps/bff/README.md)                                       | TypeScript       | 8080 | API for the apps, sessions, calls the services      |
+| [identity-service](services/identity-service/README.md)         | Kotlin           | 8081 | accounts, sign-in, tokens                           |
+| [web app / client](apps/client/README.md)                       | TypeScript, Expo | 8082 | the taxpayer and accountant app (web, iOS, Android) |
+| [tax-engine](services/tax-engine/README.md)                     | Kotlin           | 8083 | questions and tax rules per year (stateless)        |
+| [filing-service](services/filing-service/README.md)             | Kotlin           | 8084 | tax cases, answers, details                         |
+| [document-service](services/document-service/README.md)         | Python           | 8085 | upload and scan documents (API and worker)          |
+| [notification-service](services/notification-service/README.md) | Kotlin           | 8086 | emails                                              |
+| [admin-service](services/admin-service/README.md)               | Kotlin           | 8087 | feature flags and admin data                        |
+| [admin panel](apps/admin/README.md)                             | TypeScript       | 8088 | staff web app                                       |
+| [submission-service](services/submission-service/README.md)     | Kotlin           | 8089 | prepared return (PDF, XML) and submission           |
+| [audit-service](services/audit-service/README.md)               | Kotlin           | 8090 | who saw or changed what                             |
+| [api-gateway](services/api-gateway/README.md)                   | Kong (config)    | –    | the edge in Kubernetes; not used in way A           |
+| [billing-service](services/billing-service/README.md)           | –                | –    | not built yet                                       |
+
+Shared code: `libs/` (Kotlin), `packages/` (TypeScript). Every folder's README is listed in [docs/README.md](docs/README.md).
 
 ## Everyday commands
 
 | Command                        | What it does                                      |
 | ------------------------------ | ------------------------------------------------- |
-| `pnpm infra:up` / `infra:down` | Start / stop infrastructure, keeping data         |
+| `pnpm infra:up` / `infra:down` | Start / stop the data stores, keeping data        |
 | `pnpm infra:reset`             | Stop and delete all local data                    |
 | `pnpm infra:status`            | List containers                                   |
+| `pnpm dev:stack`               | Run every service and the web app (way A)         |
+| `pnpm setup:check`             | Check the installed tools                         |
 | `pnpm lint`                    | ESLint and Prettier check                         |
 | `pnpm test`                    | TypeScript, Kotlin and Python tests               |
 | `pnpm check:secrets`           | Refuse staged changes that look like real secrets |
@@ -81,19 +175,42 @@ so shared code (`libs/`, `buildSrc/`) is copied into the build stage of each ser
 | `taxfiller/bff:dev`              | `apps/bff/Dockerfile`                                                     | 8080 |
 | `taxfiller/client:dev`           | `apps/client/Dockerfile` (nginx config: `infra/docker/client-nginx.conf`) | 8080 |
 
-Build inside the VM (all, or the named ones; `--push` also pushes to `localhost:5000` if a registry answers):
+**Way B.** Build on the Linux host (all images, or the named ones; `--push` also pushes to `localhost:5000` if a
+registry answers). On Linux that is this machine; on Windows and macOS see "The Linux host" below.
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/docker-build-all.sh | bash -s -- [--push] [name ...]"
+pnpm vm docker-build-all.sh [--push] [name ...]
 ```
 
 The client's API address is a build argument: `EXPO_PUBLIC_BFF_URL` (default empty = same origin).
 `scripts/docker-smoke.sh` runs all five images on ports 18080-18090 and checks their health.
 
-## Kubernetes (k3s in the VM)
+## Kubernetes (way C: k3s on the Linux host)
 
-A single-node k3s cluster runs inside the Ubuntu WSL 2 VM next to the Docker Compose
-infrastructure (which keeps its own ports; cluster data stores are ClusterIP only).
+A single-node k3s cluster runs on the Linux host next to the Docker Compose infrastructure (which keeps its own ports;
+cluster data stores are ClusterIP only).
+
+### The Linux host
+
+k3s needs Linux with systemd. Every Kubernetes command (`pnpm k8s:*`, `pnpm vm <script>`) runs its shell scripts there
+through `scripts/lib/linux-host.mjs`, chosen by `TAXFILLER_LINUX`:
+
+| Your machine | Linux host                                     | `TAXFILLER_LINUX` (default first) | Create it once                                                                                            |
+| ------------ | ---------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Linux        | this machine                                   | `local`                           | nothing                                                                                                   |
+| Windows      | WSL 2 distribution                             | `wsl:Ubuntu-24.04`                | `wsl --install -d Ubuntu-24.04`, enable systemd, install Docker Engine in it                              |
+| macOS        | [OrbStack](https://orbstack.dev) Linux machine | `orb:taxfiller`                   | `orb create ubuntu:noble taxfiller`, then in it: `curl -fsSL https://get.docker.com \| sudo sh`           |
+| macOS        | [Lima](https://lima-vm.io) instance            | `lima:taxfiller`                  | `limactl start --name taxfiller --mount-writable template://ubuntu-lts`, then install Docker Engine in it |
+
+The repository must be visible inside the Linux host at a path the helper knows: WSL sees `C:\…` as `/mnt/c/…`;
+OrbStack and Lima mount your home folder at the same path, so keep the clone under your home folder (Lima needs the
+mount to be writable, because the scripts write the git-ignored secret files). `pnpm vm --where` prints the target and
+path; `pnpm setup:check -- --k8s` checks that it answers. The cluster's ports 80 and 443 reach your `localhost` through
+WSL's or OrbStack's port forwarding. **The macOS set-ups are written from the tools' documentation and not yet tried by
+the team**; the Windows set-up is the one in daily use.
+
+Kubernetes extras on your machine: `kubectl` (for `pnpm k8s:render`); `kubeconform` is used from the Linux host when not
+installed locally.
 
 | Part                              | Choice                                                                                                                                                                                                                           |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -104,9 +221,9 @@ infrastructure (which keeps its own ports; cluster data stores are ClusterIP onl
 | Data (namespace `taxfiller-data`) | PostgreSQL 16, Redis 7, NATS 2.10 (JetStream), SeaweedFS 4.53 (S3, buckets `documents` and `returns`), Mailpit, all StatefulSets with local-path volumes and a default-deny NetworkPolicy that admits only namespace `taxfiller` |
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-install.sh | bash"
-wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-data.sh | bash"
-node scripts/k8s-check.mjs
+pnpm vm vm-k8s-install.sh
+pnpm vm vm-k8s-data.sh
+pnpm k8s:check
 ```
 
 One command brings the whole stack up and checks it end to end (install, build and push images, data,
@@ -122,13 +239,13 @@ pnpm k8s:check                # the check script alone
 pnpm k8s:smoke                # the sign-in smoke test alone
 ```
 
-`k8s:up` stops at the first failing step and keeps the VM awake (a background `sleep` in the VM) while it
+`k8s:up` stops at the first failing step and, on WSL, keeps the VM awake (a background `sleep` in the VM) while it
 runs. `k8s:down` deletes only what the per-app kustomizations under `deploy/k8s/base/apps/` contain
 (Deployments, Services, ConfigMaps, Ingress, Kong config, network policies); databases and stored
 files are kept unless `--data` is given.
 
 `vm-k8s-install.sh` and `vm-k8s-data.sh` are idempotent. `k8s-check.mjs` runs
-`vm-k8s-check.sh` in the VM and then checks that Windows `localhost:443` is forwarded.
+`vm-k8s-check.sh` on the Linux host and then checks that `localhost:443` on your machine is forwarded.
 `vm-k8s-uninstall.sh` removes k3s and the registry container (Docker Compose is untouched).
 
 Manifests: `deploy/k8s/base` (namespaces, issuers, data stores, apps) and `deploy/k8s/overlays/local-vm` (the overlay
@@ -158,10 +275,10 @@ bff -> identity (token, JWKS), filing-service -> tax-engine; tax-engine and fili
 ```
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/docker-build-all.sh | bash -s -- --push"
-wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-apps.sh | bash"            # add -s -- --restart after a rebuild
-wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-apps-check.sh | bash"
-node scripts/smoke-cluster.mjs      # full sign-in over HTTPS from Windows (wait a minute after the check script)
+pnpm vm docker-build-all.sh --push
+pnpm vm vm-k8s-apps.sh              # add --restart after a rebuild
+pnpm vm vm-k8s-apps-check.sh
+pnpm k8s:smoke                      # full sign-in over HTTPS from your machine (wait a minute after the check script)
 ```
 
 - One folder per service in `deploy/k8s/base/apps/<name>/` (Deployment, Service, ConfigMap), each
@@ -185,15 +302,18 @@ node scripts/smoke-cluster.mjs      # full sign-in over HTTPS from Windows (wait
 - Pod hardening: non-root, no privilege escalation, all capabilities dropped, read-only root
   filesystem (emptyDir on `/tmp`), RuntimeDefault seccomp, `enableServiceLinks: false` (a Service named
   `kong` would otherwise inject `KONG_PORT`, which Kong reads as configuration).
-- Mailpit is not exposed; `smoke-cluster.mjs` reaches it through `kubectl port-forward` run in the VM.
+- Mailpit is not exposed; `smoke-cluster.mjs` reaches it through `kubectl port-forward` run on the Linux host.
   Notes:
 
 - Ports 80 and 443 are held by a small systemd service (`taxfiller-port-holder`) because ServiceLB
-  only adds iptables rules and WSL forwards a port to Windows only when something listens on it.
+  only adds iptables rules and WSL (or OrbStack) forwards a port only when something listens on it.
 - The CA certificate is exported to `deploy/k8s/local-ca.crt` (public part, git-ignored). Trusting
-  it is a manual step: import it into the Windows "Trusted Root Certification Authorities" store
-  if you want browsers to accept `https://taxfiller.localhost`. Nothing is installed automatically.
-- Push images with `docker push localhost:5000/<name>:<tag>` inside the VM and reference them as
+  it is a manual step if you want browsers to accept `https://taxfiller.localhost`: on Windows import it into
+  "Trusted Root Certification Authorities"; on macOS
+  `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain deploy/k8s/local-ca.crt`;
+  on Ubuntu copy it to `/usr/local/share/ca-certificates/` and run `sudo update-ca-certificates`. Nothing is
+  installed automatically.
+- Push images with `docker push localhost:5000/<name>:<tag>` on the Linux host and reference them as
   `localhost:5000/taxfiller/<name>:dev` in manifests.
 
 ### Resource budget
@@ -230,8 +350,8 @@ not add up exactly.
 ## End-to-end tests
 
 Playwright journeys (sign-up and sign-in, employee, freelancer, back-and-change, validation) run
-in a real Chromium against the **already running** local stack: web app on :8082, BFF :8080,
-identity-service :8081, Mailpit :8025, plus tax-engine and filing-service. Each test registers a
+in a real Chromium against the **already running** local stack (`pnpm dev:stack -- --e2e`): web app on :8082,
+BFF :8080, identity-service :8081, Mailpit :8025, plus tax-engine and filing-service. Each test registers a
 fresh user, so tests are independent and need no clean-up.
 
 ```
@@ -240,15 +360,15 @@ pnpm e2e                                                        # mobile and des
 ```
 
 The same suite also runs against the k3s cluster at `https://taxfiller.localhost` (it must be up,
-see `node scripts/k8s-check.mjs`). One switch, `E2E_TARGET=local` (default) or `cluster`, derives
+see `pnpm k8s:check`). One switch, `E2E_TARGET=local` (default) or `cluster`, derives
 every URL, the session cookie name (`tf_session` vs `__Host-tf_session`, Secure) and Mailpit.
 
 ```
 pnpm --filter @taxfiller/e2e test:cluster
 ```
 
-In cluster mode Playwright's `globalSetup` starts `kubectl port-forward svc/mailpit 18025:8025` in
-the VM and stops it afterwards. The browser ignores certificate errors only because the CA is the
+In cluster mode Playwright's `globalSetup` starts `kubectl port-forward svc/mailpit 18025:8025` on
+the Linux host and stops it afterwards. The browser ignores certificate errors only because the CA is the
 local one (Chromium cannot use `NODE_EXTRA_CA_CERTS`); `tls.spec.ts` verifies the chain against
 `deploy/k8s/local-ca.crt` with Node. Kong allows 5 `/login` requests per minute per IP, so the
 cluster run uses one worker and the sign-in fixture paces itself (and retries on 429), which makes a

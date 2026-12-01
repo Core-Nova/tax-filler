@@ -4,6 +4,22 @@ Backend-for-frontend (TypeScript, Fastify, zod, Redis sessions): the only API th
 users in through identity-service, keeps the web session in a cookie plus Redis, and forwards calls to
 filing-service and document-service. Port 8080. Contract and rules: [SKILL.md](SKILL.md).
 
+## Run on macOS, Linux or Windows
+
+Port **8080**. Needs Node 22 and pnpm, `pnpm install` at the root, and `pnpm infra:up` (Redis for sessions). It calls
+identity-service (:8081) and the other services on their local ports; a service that is not running only breaks the
+screens that need it.
+
+| Goal                                | Command                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Run it with everything else (way A) | `pnpm dev:stack` from the root, or `pnpm dev:stack -- --only identity,bff`                                               |
+| Run it alone                        | `pnpm --filter @taxfiller/bff dev` (reloads on change)                                                                   |
+| Tests and type check                | `pnpm --filter @taxfiller/bff test` and `pnpm --filter @taxfiller/bff typecheck`                                         |
+| Container image (way B)             | `docker build -f apps/bff/Dockerfile -t taxfiller/bff:dev .` from the root; on Windows `pnpm vm docker-build-all.sh bff` |
+| Kubernetes (way C)                  | part of `pnpm k8s:up`; see the [root README](../../README.md#kubernetes-way-c-k3s-on-the-linux-host)                     |
+
+Set-up of the tools and the data stores: [root README, Getting started](../../README.md#getting-started).
+
 ## Run, test
 
 ```bash

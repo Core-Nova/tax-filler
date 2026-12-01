@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Checks the k3s cluster inside the VM. Exit code 0 = all checks passed.
-# Run from Windows:
-#   wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-check.sh | bash"
+# Run (any OS; see scripts/lib/linux-host.mjs):
+#   pnpm vm vm-k8s-check.sh
 export KUBECONFIG="$HOME/.kube/config"
-REPO=/mnt/c/Users/fiher/coding/tax-filler
+REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 CA="$REPO/deploy/k8s/local-ca.crt"
 FAIL=0
 WARNED=0

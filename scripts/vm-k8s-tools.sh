@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs small command-line tools in the VM under /usr/local/bin: kubeconform (manifest validation)
 # and k9s (terminal UI for the cluster). Idempotent; skips what is installed.
-#   wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/.../scripts/vm-k8s-tools.sh | bash"
+#   pnpm vm vm-k8s-tools.sh
 set -euo pipefail
 KUBECONFORM_VERSION="${KUBECONFORM_VERSION:-v0.7.0}"
 K9S_VERSION="${K9S_VERSION:-v0.50.18}"

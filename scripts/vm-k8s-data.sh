@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Applies the local-vm overlay and waits for the data stores and the bucket Job. Idempotent.
-# Run from Windows:
-#   wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-data.sh | bash"
+# Run (any OS; see scripts/lib/linux-host.mjs):
+#   pnpm vm vm-k8s-data.sh
 set -euo pipefail
 export KUBECONFIG="$HOME/.kube/config"
-REPO=/mnt/c/Users/fiher/coding/tax-filler
+REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 OVERLAY="$REPO/deploy/k8s/overlays/local-vm"
 
 if [ ! -f "$OVERLAY/secrets.env" ]; then

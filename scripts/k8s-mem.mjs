@@ -3,17 +3,10 @@
 //   pnpm k8s:mem -- -v      also every pod
 // Needs the metrics-server; if "kubectl top" says metrics are not available, see Y03 in
 // scripts/vm-k8s-install.sh (recreate the pod in kube-system).
-import { spawnSync } from 'node:child_process';
+import { linuxScript, linuxSync } from './lib/linux-host.mjs';
 
 const verbose = process.argv.includes('-v');
-const script = `
-export KUBECONFIG="$HOME/.kube/config"
-kubectl top pods -A --no-headers
-`;
-const r = spawnSync('wsl', ['-d', 'Ubuntu-24.04', '--', 'bash', '-s'], {
-  input: script,
-  encoding: 'utf8',
-});
+const r = linuxScript('kubectl top pods -A --no-headers', { encoding: 'utf8' });
 if (r.status !== 0) {
   console.error(r.stderr || 'kubectl top failed (metrics-server not ready?)');
   process.exit(1);
@@ -48,8 +41,8 @@ if (verbose) {
     console.log(`  ${p.ns}/${p.pod}  ${p.cpu}  ${p.mem}Mi`);
 }
 
-const vm = spawnSync('wsl', ['-d', 'Ubuntu-24.04', '--', 'free', '-m'], { encoding: 'utf8' });
-const mem = vm.stdout
+const vm = linuxSync(['free', '-m'], { encoding: 'utf8' });
+const mem = (vm.stdout ?? '')
   .split('\n')
   .find((l) => l.startsWith('Mem:'))
   ?.trim()

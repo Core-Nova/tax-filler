@@ -6,6 +6,24 @@ field extraction with no LLM and no cloud OCR. Package `docscan` in `src/docscan
 [contracts/openapi/document.yaml](../../contracts/openapi/document.yaml); flow:
 [documents contract](../../contracts/documents/README.md).
 
+## Run on macOS, Linux or Windows
+
+Port **8085** (API) plus a worker process. Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.12),
+Tesseract 5 on the PATH (`brew install tesseract`, `sudo apt install tesseract-ocr`, or the UB Mannheim build on
+Windows; or set `TESSERACT_CMD`) and, from the repository root, `pnpm infra:up` (PostgreSQL database `document`, NATS,
+the S3 store). The Bulgarian, English and orientation language data is in `tessdata/` here and used automatically
+(`TESSDATA_DIR` overrides it). Tokens are checked against identity-service on :8081.
+
+| Goal                                            | Command                                                                                                                                                             |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run API and worker with everything else (way A) | `pnpm dev:stack` from the root, or `pnpm dev:stack -- --only document-api,document-worker`                                                                          |
+| Run by hand                                     | in this folder: `uv sync`, then `uv run python -m docscan.api` and `uv run python -m docscan.worker`                                                                |
+| Tests and lint                                  | `pnpm test:python` and `pnpm lint:python` from the root, or the commands below                                                                                      |
+| Container image (way B)                         | `docker build -f services/document-service/Dockerfile -t taxfiller/document-service:dev .` from the root; on Windows `pnpm vm docker-build-all.sh document-service` |
+| Kubernetes (way C)                              | part of `pnpm k8s:up`; see the [root README](../../README.md#kubernetes-way-c-k3s-on-the-linux-host)                                                                |
+
+Set-up of the tools and the data stores: [root README, Getting started](../../README.md#getting-started).
+
 ## Real-world samples
 
 The templates in `templates/` use synthetic layouts. The official blank samples to compare wording and

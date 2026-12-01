@@ -2,17 +2,17 @@
 # Installs Argo CD (namespace argocd) from deploy/argocd/install, registers the in-cluster Gitea as its
 # repository and creates the AppProject and ApplicationSet. Idempotent. Refuses to start when the
 # free space on drive C: (which holds the VM disk) would drop under MIN_FREE_GB (default 3).
-#   wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/.../scripts/vm-k8s-argocd.sh | REPO=/mnt/c/... bash"
+#   pnpm vm vm-k8s-argocd.sh
 set -euo pipefail
 export KUBECONFIG="$HOME/.kube/config"
-REPO="${REPO:-/mnt/c/Users/fiher/coding/tax-filler}"
+REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 MIN_FREE_GB="${MIN_FREE_GB:-3}"
 A="$REPO/deploy/argocd"
 G="$REPO/deploy/platform/gitea"
 
-free_c="$(df -BG --output=avail /mnt/c | tail -1 | tr -dc '0-9')"
-echo "free on C: ${free_c} GB (minimum ${MIN_FREE_GB} GB after the images, about 1 GB)"
-if [ "$((free_c - 1))" -lt "$MIN_FREE_GB" ]; then echo "not enough disk space on C:, stopping" >&2; exit 1; fi
+free_c="$(df -BG --output=avail "$REPO" | tail -1 | tr -dc '0-9')"
+echo "free on the repository disk: ${free_c} GB (minimum ${MIN_FREE_GB} GB after the images, about 1 GB)"
+if [ "$((free_c - 1))" -lt "$MIN_FREE_GB" ]; then echo "not enough disk space on the repository disk, stopping" >&2; exit 1; fi
 
 kubectl apply -k "$REPO/deploy/platform/priorityclasses" >/dev/null
 kubectl kustomize "$A/install" | kubectl apply --server-side --force-conflicts -f - >/dev/null

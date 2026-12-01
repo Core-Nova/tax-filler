@@ -5,6 +5,14 @@ the platform. It is separate from the taxpayer app: its own pod, its own OIDC cl
 session cookie `tf_admin`, and it talks only to the `/api/admin/**` routes of the [BFF](../bff/README.md).
 Contract and rules for agents: [SKILL.md](SKILL.md). It never shows tax data.
 
+## Run on macOS, Linux or Windows
+
+Port **8088**. Needs Node 22 and pnpm, `pnpm install` at the root, `pnpm infra:up`, identity-service (:8081),
+admin-service (:8087) and the BFF started with `ADMIN_APP_ORIGIN=http://localhost:8088` (steps under "Run locally").
+`pnpm dev:stack` starts the services; start the BFF by hand with that variable, then `pnpm --filter @taxfiller/admin dev`.
+Container image: `docker build -f apps/admin/Dockerfile -t taxfiller/admin-web:dev .` from the root (Windows:
+`pnpm vm docker-build-all.sh admin-web`). Set-up of the tools: [root README, Getting started](../../README.md#getting-started).
+
 ## Roles and sections
 
 | Role      | May use                                                                                            |

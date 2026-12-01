@@ -1,8 +1,9 @@
 // Shared by the live smoke scripts that target the k3s cluster (smoke-cluster.mjs, smoke-documents.mjs).
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { linuxSpawn } from './lib/linux-host.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const caFile = path.resolve(here, '../deploy/k8s/local-ca.crt');
@@ -18,18 +19,16 @@ export function trustLocalCa(scriptUrl) {
 }
 
 /**
- * `kubectl port-forward` started inside the VM for each target {ns, svc, local, remote} (nothing is exposed
+ * `kubectl port-forward` started on the Linux host for each target {ns, svc, local, remote} (nothing is exposed
  * publicly); the forwards stop when the script exits. Resolves when every local port answers TCP.
  */
 export async function forwardPorts(targets) {
   const cmd = targets
     .map((t) => `kubectl -n ${t.ns} port-forward svc/${t.svc} ${t.local}:${t.remote} &`)
     .join(' ');
-  const forward = spawn(
-    'wsl',
-    ['-d', 'Ubuntu-24.04', '--', 'bash', '-c', `export KUBECONFIG=$HOME/.kube/config; ${cmd} wait`],
-    { stdio: 'ignore' },
-  );
+  const forward = linuxSpawn(['bash', '-c', `export KUBECONFIG=$HOME/.kube/config; ${cmd} wait`], {
+    stdio: 'ignore',
+  });
   process.on('exit', () => forward.kill());
   forward.unref(); // the script may end while the forward still runs; the exit handler stops it
   for (const t of targets) {

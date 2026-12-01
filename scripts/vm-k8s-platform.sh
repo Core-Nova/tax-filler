@@ -3,14 +3,14 @@
 # Headlamp (https://headlamp.taxfiller.localhost). Gitea and Argo CD have their own scripts
 # (vm-k8s-gitea.sh, vm-k8s-argocd.sh). Idempotent; refuses to pull images when drive C: would drop
 # under MIN_FREE_GB (default 3) afterwards.
-#   wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/.../scripts/vm-k8s-platform.sh | REPO=/mnt/c/... bash"
+#   pnpm vm vm-k8s-platform.sh
 set -euo pipefail
 export KUBECONFIG="$HOME/.kube/config"
-REPO="${REPO:-/mnt/c/Users/fiher/coding/tax-filler}"
+REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 MIN_FREE_GB="${MIN_FREE_GB:-3}"
 
-free_c="$(df -BG --output=avail /mnt/c | tail -1 | tr -dc '0-9')"
-echo "free on C: ${free_c} GB"
+free_c="$(df -BG --output=avail "$REPO" | tail -1 | tr -dc '0-9')"
+echo "free on the repository disk: ${free_c} GB"
 kubectl apply -k "$REPO/deploy/platform/priorityclasses"
 if ! kubectl get ns headlamp >/dev/null 2>&1 && [ "$((free_c - 1))" -lt "$MIN_FREE_GB" ]; then
   echo "not enough disk space on C: for the Headlamp image, stopping" >&2

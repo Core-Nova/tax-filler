@@ -1,6 +1,6 @@
 // Renders every Kustomize target (`kubectl kustomize`), scans the result for values that should have
-// been rewritten per environment, and validates it with kubeconform (installed in the VM by
-// scripts/vm-k8s-tools.sh; skipped with a notice when missing).
+// been rewritten per environment, and validates it with kubeconform (used from this machine when installed,
+// else from the Linux host, where scripts/vm-k8s-tools.sh installs it; skipped with a notice when missing).
 //   pnpm k8s:render            all targets
 //   pnpm k8s:render -- prod    targets whose path contains "prod"
 // CRDs (cert-manager, Argo CD) have no schema here and are skipped by kubeconform.
@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { linuxSync } from './lib/linux-host.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TARGETS = [
@@ -42,11 +43,10 @@ function render(dir) {
 }
 
 function conform(yaml) {
-  const r = spawnSync(
-    'wsl',
-    ['-d', 'Ubuntu-24.04', '--', 'kubeconform', '-strict', '-ignore-missing-schemas', '-summary'],
-    { input: yaml, encoding: 'utf8' },
-  );
+  const argv = ['kubeconform', '-strict', '-ignore-missing-schemas', '-summary'];
+  const options = { input: yaml, encoding: 'utf8' };
+  let r = spawnSync(argv[0], argv.slice(1), options);
+  if (r.error) r = linuxSync(argv, options);
   if (r.error || /not found/i.test(r.stderr ?? '')) return 'kubeconform not available, skipped';
   return `${r.status === 0 ? 'ok' : 'FAIL'}: ${(r.stdout + r.stderr).trim().split('\n').pop()}\n${r.status === 0 ? '' : r.stdout}`;
 }

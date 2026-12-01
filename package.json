@@ -7,6 +7,10 @@
     "node": ">=22"
   },
   "scripts": {
+    "setup:check": "node scripts/setup-check.mjs",
+    "setup": "node scripts/setup-check.mjs && pnpm infra:up && pnpm infra:test && uv sync --directory services/document-service && pnpm --filter @taxfiller/e2e exec playwright install chromium",
+    "dev:stack": "node scripts/dev-stack.mjs",
+    "vm": "node scripts/lib/linux-host.mjs",
     "infra:up": "node scripts/infra.mjs up",
     "infra:down": "node scripts/infra.mjs down",
     "infra:reset": "node scripts/infra.mjs reset",

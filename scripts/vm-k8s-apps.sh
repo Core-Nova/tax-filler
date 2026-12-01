@@ -2,11 +2,11 @@
 # Applies the local-vm overlay (data + applications) and waits for the app rollouts. Idempotent.
 #   vm-k8s-apps.sh [--restart]     --restart re-pulls the :dev images (rollout restart) after a rebuild
 # Build and push the images first: scripts/docker-build-all.sh --push
-# Run from Windows:
-#   wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-apps.sh | bash"
+# Run (any OS; see scripts/lib/linux-host.mjs):
+#   pnpm vm vm-k8s-apps.sh
 set -euo pipefail
 export KUBECONFIG="$HOME/.kube/config"
-REPO=/mnt/c/Users/fiher/coding/tax-filler
+REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 OVERLAY="$REPO/deploy/k8s/overlays/local-vm"
 APPS="identity-service tax-engine filing-service submission-service document-service document-worker notification-service bff client admin-web kong"
 

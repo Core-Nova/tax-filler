@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Installs the single-node k3s cluster foundation inside the Ubuntu WSL 2 VM. Idempotent.
-# Run from Windows:
-#   wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-k8s-install.sh | bash"
+# Installs the single-node k3s cluster foundation on the Linux host (WSL 2 VM, OrbStack or Lima machine, or Linux itself). Idempotent.
+# Run (any OS; see scripts/lib/linux-host.mjs):
+#   pnpm vm vm-k8s-install.sh
 set -euo pipefail
 
 K3S_VERSION="${K3S_VERSION:-v1.34.13+k3s1}"
@@ -92,9 +92,9 @@ done
 echo "ingress-nginx LoadBalancer: ${IP:-none}"
 
 # 6. Port holder. ServiceLB publishes 80/443 with iptables rules only, so no process listens on them
-# and WSL's localhost forwarding never opens them on Windows. A tiny systemd service holds listening
+# and the localhost forwarding of WSL (or OrbStack) never opens them on the host. A tiny systemd service holds listening
 # sockets on 80 and 443; traffic is still DNAT-ed to ingress-nginx before it reaches these sockets.
-log "port holder (80/443 -> Windows localhost forwarding)"
+log "port holder (80/443 -> host localhost forwarding)"
 sudo tee /usr/local/bin/taxfiller-port-holder.py >/dev/null <<'PY'
 import socket
 import time
@@ -111,7 +111,7 @@ while True:
 PY
 sudo tee /etc/systemd/system/taxfiller-port-holder.service >/dev/null <<'UNIT'
 [Unit]
-Description=Hold listening sockets on 80 and 443 so WSL forwards them to Windows localhost
+Description=Hold listening sockets on 80 and 443 so WSL or OrbStack forwards them to the host localhost
 After=network.target
 
 [Service]

@@ -7,6 +7,21 @@ in the [questions contract](../../contracts/questions/README.md) and the
 [documents contract](../../contracts/documents/README.md); the computation (`/compute`, `/validate`, `/missing`) is in the
 [computation contract](../../contracts/computation/README.md). Golden cases: `src/test/resources/golden/<year>/`.
 
+## Run on macOS, Linux or Windows
+
+Port **8083**. Needs JDK 21 only: tax-engine is stateless and uses no data store; it checks tokens with identity-service on :8081. Every command runs from
+the repository root; write `./gradlew` on macOS and Linux, `.\gradlew.bat` on Windows.
+
+| Goal                                | Command                                                                                                                             |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Run it with everything else (way A) | `pnpm dev:stack`, or `pnpm dev:stack -- --only tax-engine` for this service alone                                                   |
+| Run it from Gradle                  | `./gradlew :services:tax-engine:bootRun`                                                                                            |
+| Tests, ktlint, detekt, ArchUnit     | `./gradlew :services:tax-engine:check`                                                                                              |
+| Container image (way B)             | `docker build -f services/tax-engine/Dockerfile -t taxfiller/tax-engine:dev .`; on Windows `pnpm vm docker-build-all.sh tax-engine` |
+| Kubernetes (way C)                  | part of `pnpm k8s:up`; see the [root README](../../README.md#kubernetes-way-c-k3s-on-the-linux-host)                                |
+
+Set-up of the tools and the data stores: [root README, Getting started](../../README.md#getting-started).
+
 ## Build, run, test
 
 ```bash

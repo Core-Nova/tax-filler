@@ -9,6 +9,21 @@ forwarded), stores an immutable snapshot of what it reported, and `GET /preparat
 form 2001 with a "prepared, not filed" footer in Bulgarian and English on every page. The service never calculates
 or changes a value.
 
+## Run on macOS, Linux or Windows
+
+Port **8089**. Needs JDK 21 and, from the repository root, `pnpm infra:up` (PostgreSQL database `submission`, NATS). Reads cases from filing-service (:8084); identity-service (:8081) for token keys. Every command runs from
+the repository root; write `./gradlew` on macOS and Linux, `.\gradlew.bat` on Windows.
+
+| Goal                                | Command                                                                                                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run it with everything else (way A) | `pnpm dev:stack`, or `pnpm dev:stack -- --only submission` for this service alone                                                                           |
+| Run it from Gradle                  | `./gradlew :services:submission-service:bootRun`                                                                                                            |
+| Tests, ktlint, detekt, ArchUnit     | `./gradlew :services:submission-service:check` (needs `pnpm infra:up`)                                                                                      |
+| Container image (way B)             | `docker build -f services/submission-service/Dockerfile -t taxfiller/submission-service:dev .`; on Windows `pnpm vm docker-build-all.sh submission-service` |
+| Kubernetes (way C)                  | part of `pnpm k8s:up`; see the [root README](../../README.md#kubernetes-way-c-k3s-on-the-linux-host)                                                        |
+
+Set-up of the tools and the data stores: [root README, Getting started](../../README.md#getting-started).
+
 ## Build, run, test
 
 ```bash

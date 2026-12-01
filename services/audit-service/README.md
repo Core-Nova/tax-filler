@@ -5,13 +5,28 @@ per day; "who saw my data" for the person; a chain check for staff. Contract:
 [openapi/audit.yaml](../../contracts/openapi/audit.yaml); events: [events/audit.md](../../contracts/events/audit.md);
 rules: [SKILL.md](SKILL.md).
 
+## Run on macOS, Linux or Windows
+
+Port **8090**. Needs JDK 21 and, from the repository root, `pnpm infra:up` (PostgreSQL database `audit`, NATS). Every command runs from
+the repository root; write `./gradlew` on macOS and Linux, `.\gradlew.bat` on Windows.
+
+| Goal                                | Command                                                                                                                                      |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run it with everything else (way A) | `pnpm dev:stack`, or `pnpm dev:stack -- --only audit` for this service alone                                                                 |
+| Run it from Gradle                  | `./gradlew :services:audit-service:bootRun`                                                                                                  |
+| Tests, ktlint, detekt, ArchUnit     | `./gradlew :services:audit-service:check` (needs `pnpm infra:up`)                                                                            |
+| Container image (way B)             | `docker build -f services/audit-service/Dockerfile -t taxfiller/audit-service:dev .`; on Windows `pnpm vm docker-build-all.sh audit-service` |
+| Kubernetes (way C)                  | part of `pnpm k8s:up`; see the [root README](../../README.md#kubernetes-way-c-k3s-on-the-linux-host)                                         |
+
+Set-up of the tools and the data stores: [root README, Getting started](../../README.md#getting-started).
+
 ## Run, build, test
 
-| What | Command |
-| --- | --- |
-| Build, tests, ktlint, detekt, ArchUnit | `.\gradlew.bat :services:audit-service:check` (needs `pnpm infra:up`: PostgreSQL) |
-| Run locally (port **8090**) | `.\gradlew.bat :services:audit-service:bootRun` (PostgreSQL `audit`, NATS, identity-service JWKS on 8081) |
-| Image (build context: repository root) | `docker build -f services/audit-service/Dockerfile -t taxfiller/audit-service:dev .` |
+| What                                   | Command                                                                                                   |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Build, tests, ktlint, detekt, ArchUnit | `.\gradlew.bat :services:audit-service:check` (needs `pnpm infra:up`: PostgreSQL)                         |
+| Run locally (port **8090**)            | `.\gradlew.bat :services:audit-service:bootRun` (PostgreSQL `audit`, NATS, identity-service JWKS on 8081) |
+| Image (build context: repository root) | `docker build -f services/audit-service/Dockerfile -t taxfiller/audit-service:dev .`                      |
 
 Tests run against the local PostgreSQL database `audit` (role `audit_svc`), each JVM in a throwaway schema; NATS
 and the scheduled jobs are switched off (`taxfiller.audit.nats.enabled=false`, `taxfiller.audit.jobs.enabled=false`).
@@ -19,15 +34,15 @@ The database and role are created by `infra/postgres/init/01-service-databases.s
 
 ## Configuration
 
-| Property / variable | Default | Meaning |
-| --- | --- | --- |
-| `AUDIT_DB_URL`, `AUDIT_DB_USER`, `AUDIT_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/audit`, `audit_svc`, `dev-service` | Database |
-| `NATS_URL` | `nats://localhost:4222` | JetStream |
-| `AUDIT_NATS_ENABLED` | `true` | The consumers `audit-service-decisions` (AUDIT) and `audit-service-user-deleted` (IDENTITY) |
-| `AUDIT_JOBS_ENABLED` | `true` | Nightly jobs: verify yesterday's chain (`AUDIT_VERIFY_CRON`, 01:30 UTC), retention (`AUDIT_RETENTION_CRON`, 03:00 UTC) |
-| `AUDIT_RETENTION_YEARS` | `5` | Years kept before the current one; fewer than 5 stops the start (the database refuses it too) |
-| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER` | `http://localhost:8081/...` | Token verification |
-| `taxfiller.audit.decisions.owner-read-sample-rate` | `0.0` | Own decisions of this service: an owner reading their list is not recorded |
+| Property / variable                                  | Default                                                              | Meaning                                                                                                                |
+| ---------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `AUDIT_DB_URL`, `AUDIT_DB_USER`, `AUDIT_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/audit`, `audit_svc`, `dev-service` | Database                                                                                                               |
+| `NATS_URL`                                           | `nats://localhost:4222`                                              | JetStream                                                                                                              |
+| `AUDIT_NATS_ENABLED`                                 | `true`                                                               | The consumers `audit-service-decisions` (AUDIT) and `audit-service-user-deleted` (IDENTITY)                            |
+| `AUDIT_JOBS_ENABLED`                                 | `true`                                                               | Nightly jobs: verify yesterday's chain (`AUDIT_VERIFY_CRON`, 01:30 UTC), retention (`AUDIT_RETENTION_CRON`, 03:00 UTC) |
+| `AUDIT_RETENTION_YEARS`                              | `5`                                                                  | Years kept before the current one; fewer than 5 stops the start (the database refuses it too)                          |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`               | `http://localhost:8081/...`                                          | Token verification                                                                                                     |
+| `taxfiller.audit.decisions.owner-read-sample-rate`   | `0.0`                                                                | Own decisions of this service: an owner reading their list is not recorded                                             |
 
 ## Layout
 

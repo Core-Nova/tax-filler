@@ -5,11 +5,11 @@
 #     Secret gitea/gitea-admin and in the git-ignored file deploy/platform/gitea/admin.env
 #   - creates the organisation "taxfiller", the private repository taxfiller/tax-filler and the
 #     read-only user "argocd" (password in the git-ignored deploy/platform/gitea/argocd-reader.env)
-#   wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/.../scripts/vm-k8s-gitea.sh | REPO=/mnt/c/... bash"
+#   pnpm vm vm-k8s-gitea.sh
 set -euo pipefail
 export KUBECONFIG="$HOME/.kube/config"
-REPO="${REPO:-/mnt/c/Users/fiher/coding/tax-filler}"
-CA="${CA:-/mnt/c/Users/fiher/coding/tax-filler/deploy/k8s/local-ca.crt}"
+REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+CA="${CA:-$REPO/deploy/k8s/local-ca.crt}"
 G="$REPO/deploy/platform/gitea"
 HOST=git.taxfiller.localhost
 

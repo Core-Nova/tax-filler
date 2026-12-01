@@ -5,7 +5,7 @@
 //   pnpm k8s:unpark <env>
 // Argo CD ignores /spec/replicas (see deploy/argocd/apps/applicationset.yaml), so selfHeal does not
 // undo a park. Parking apps comes before data; unparking starts data first.
-import { spawnSync } from 'node:child_process';
+import { linuxScript } from './lib/linux-host.mjs';
 
 const NAMESPACES = {
   dev: { apps: 'taxfiller-dev', data: 'taxfiller-dev-data' },
@@ -20,10 +20,9 @@ if (!['park', 'unpark'].includes(mode) || !ns) {
   process.exit(2);
 }
 
-// Runs in the VM, script on stdin (no shell quoting needed).
+// Runs on the Linux host, script on stdin (no shell quoting needed).
 const script = `
 set -eu
-export KUBECONFIG="$HOME/.kube/config"
 ANN=taxfiller.io/parked-replicas
 park() { # namespace
   for kind in deployment statefulset; do
@@ -50,8 +49,5 @@ unpark() { # namespace
 if [ "${mode}" = park ]; then park "${ns.apps}"; park "${ns.data}"; else unpark "${ns.data}"; unpark "${ns.apps}"; fi
 `;
 
-const r = spawnSync('wsl', ['-d', 'Ubuntu-24.04', '--', 'bash', '-s'], {
-  input: script.replace(/\r/g, ''),
-  stdio: ['pipe', 'inherit', 'inherit'],
-});
+const r = linuxScript(script, { stdio: ['pipe', 'inherit', 'inherit'] });
 process.exit(r.status ?? 1);

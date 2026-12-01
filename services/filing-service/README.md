@@ -4,6 +4,21 @@ Tax cases per taxpayer and year: interview answers, documents, proposals and the
 Spring Boot, PostgreSQL with Flyway). Port 8084. Contract and rules: [SKILL.md](SKILL.md). It asks
 [tax-engine](../tax-engine/README.md) which questions and documents apply.
 
+## Run on macOS, Linux or Windows
+
+Port **8084**. Needs JDK 21 and, from the repository root, `pnpm infra:up` (PostgreSQL database `filing`, NATS). Calls tax-engine (:8083) and checks tokens with identity-service (:8081). Every command runs from
+the repository root; write `./gradlew` on macOS and Linux, `.\gradlew.bat` on Windows.
+
+| Goal                                | Command                                                                                                                                         |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run it with everything else (way A) | `pnpm dev:stack`, or `pnpm dev:stack -- --only filing` for this service alone                                                                   |
+| Run it from Gradle                  | `./gradlew :services:filing-service:bootRun`                                                                                                    |
+| Tests, ktlint, detekt, ArchUnit     | `./gradlew :services:filing-service:check` (needs `pnpm infra:up`)                                                                              |
+| Container image (way B)             | `docker build -f services/filing-service/Dockerfile -t taxfiller/filing-service:dev .`; on Windows `pnpm vm docker-build-all.sh filing-service` |
+| Kubernetes (way C)                  | part of `pnpm k8s:up`; see the [root README](../../README.md#kubernetes-way-c-k3s-on-the-linux-host)                                            |
+
+Set-up of the tools and the data stores: [root README, Getting started](../../README.md#getting-started).
+
 ## Build, run, test
 
 ```bash

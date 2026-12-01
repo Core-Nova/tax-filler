@@ -7,6 +7,21 @@ and sends it over SMTP. Contract and rules for agents: [SKILL.md](SKILL.md). Com
 
 Port 8086, database `notification` (role `notification_svc`, created by `infra/postgres/init`).
 
+## Run on macOS, Linux or Windows
+
+Port **8086**. Needs JDK 21 and, from the repository root, `pnpm infra:up` (PostgreSQL database `notification`, NATS, Mailpit for the mails at http://localhost:8025). Every command runs from
+the repository root; write `./gradlew` on macOS and Linux, `.\gradlew.bat` on Windows.
+
+| Goal                                | Command                                                                                                                                                           |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run it with everything else (way A) | `pnpm dev:stack`, or `pnpm dev:stack -- --only notification` for this service alone                                                                               |
+| Run it from Gradle                  | `./gradlew :services:notification-service:bootRun`                                                                                                                |
+| Tests, ktlint, detekt, ArchUnit     | `./gradlew :services:notification-service:check` (needs `pnpm infra:up`)                                                                                          |
+| Container image (way B)             | `docker build -f services/notification-service/Dockerfile -t taxfiller/notification-service:dev .`; on Windows `pnpm vm docker-build-all.sh notification-service` |
+| Kubernetes (way C)                  | part of `pnpm k8s:up`; see the [root README](../../README.md#kubernetes-way-c-k3s-on-the-linux-host)                                                              |
+
+Set-up of the tools and the data stores: [root README, Getting started](../../README.md#getting-started).
+
 ## What is in it
 
 ```

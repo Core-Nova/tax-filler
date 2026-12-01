@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks the tools inside the Ubuntu WSL 2 virtual machine.
-# Run from Windows:  wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/Users/fiher/coding/tax-filler/scripts/vm-check.sh | bash"
+# Checks the tools on the Linux host (WSL 2 VM, OrbStack or Lima machine, or Linux itself).
+# Run (any OS):  pnpm vm vm-check.sh
 echo "user: $(whoami)"
 echo "docker service: $(systemctl is-active docker)"
 docker --version

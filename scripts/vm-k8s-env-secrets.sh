@@ -3,12 +3,12 @@
 # Idempotent: the Secrets are re-applied from the env files. Values are random and kept in the git-ignored files
 # deploy/k8s/overlays/<env>/secrets.env and app-secrets.env (made from the .example files, every
 # CHANGE_ME replaced). The Secrets are not in git and Argo CD does not manage them.
-#   wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < /mnt/c/.../scripts/vm-k8s-env-secrets.sh | REPO=/mnt/c/... bash -s -- prod"
+#   pnpm vm vm-k8s-env-secrets.sh prod
 # REPO is the checkout that holds deploy/k8s/overlays (default: the main checkout).
 set -euo pipefail
 export KUBECONFIG="$HOME/.kube/config"
 ENV="${1:?usage: vm-k8s-env-secrets.sh dev|staging|prod}"
-REPO="${REPO:-/mnt/c/Users/fiher/coding/tax-filler}"
+REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 DIR="$REPO/deploy/k8s/overlays/$ENV"
 APP="taxfiller-$ENV"
 DATA="taxfiller-$ENV-data"
