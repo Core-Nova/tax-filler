@@ -54,6 +54,8 @@ data class TaxCase(
     val updatedAt: Instant,
     /** Where the interview ended in a stop screen; null while questions are open. */
     val outcome: SavedOutcome? = null,
+    /** Why the client sent the return back (PV11); cleared by the next status change. */
+    val statusNote: String? = null,
 )
 
 /** The once-per-case usage events and the column that remembers each was handed out. */
@@ -213,15 +215,19 @@ class CaseRepository(
             .optional()
             .orElse(null)
 
-    /** Moves the status from [from] to [to] without touching the version; false when the status was no longer [from]. */
+    /**
+     * Moves the status from [from] to [to] without touching the version and sets the status note to [note] (null clears
+     * it); false when the status was no longer [from].
+     */
     fun setStatus(
         caseId: UUID,
         from: CaseStatus,
         to: CaseStatus,
+        note: String? = null,
     ): Boolean =
         jdbc
-            .sql("update tax_case set status = ?, updated_at = now() where id = ? and status = ?")
-            .params(to.wire, caseId, from.wire)
+            .sql("update tax_case set status = ?, status_note = ?, updated_at = now() where id = ? and status = ?")
+            .params(to.wire, note, caseId, from.wire)
             .update() == 1
 
     /** Remembers the pack version the case now runs on; the case version is not bumped (nobody's data changed). */
@@ -287,6 +293,7 @@ class CaseRepository(
             rs.getString("outcome_key")?.let {
                 SavedOutcome(it, rs.getString("outcome_reason"), rs.getString("outcome_question"), rs.getString("outcome_pack_version"))
             },
+        statusNote = rs.getString("status_note"),
     )
 }
 

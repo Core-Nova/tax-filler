@@ -1034,7 +1034,7 @@ paths:
           `ackRequired: true`) and ERROR (block preparing; `blocking: true`).
         - `verify`: not empty → the client shows the not-legal-advice line.
         - `canPrepare`: no missing entries, no ERROR issues, status `in_progress`, `ready_for_review` or
-          `prepared`.
+          `prepared` (not while the return is with the client or approved, PV11).
         - `preparation`: the newest preparation for **this** case version, else null (an older version's
           preparation is listed in `previousPreparations` only).
         Viewing the review does not change the case status. As built: an `item:<id>` ref is turned into its
@@ -1072,7 +1072,8 @@ paths:
            `in_progress` (filing refuses with 409 `case_not_complete` while anything is missing).
         4. submission `POST /preparations {caseId, caseVersion}` with an `Idempotency-Key` derived from case id
            and version (a repeat returns the same preparation).
-        5. filing transition `to: prepared` when not already prepared.
+        5. filing transition `to: prepared` when not already prepared (a case `awaiting_client_approval` or `approved`
+           keeps its status, PV11).
         A transition does not change the case version, so the preparation's `caseVersion` is the reviewed one.
         Order of checks as built: missing or malformed `If-Match` → 400 `validation_failed`; ERROR issues (422)
         before unacknowledged warnings (409).
@@ -1119,6 +1120,115 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/send-to-client:
+    post:
+      tags: [finish]
+      operationId: sendToClient
+      summary: Send a complete return to the client for approval (PV11, accountant)
+      description: |
+        The accountant, acting for the client (acting session: the case call carries the delegated token), sends the
+        return to the client: filing `POST /cases/{id}/transitions {to: awaiting_client_approval}` with the version in
+        `If-Match`. filing-service allows it from `ready_for_review` or `prepared` when nothing is missing and the
+        caller holds `filing.prepare` (scope `filing:prepare`); filing records `case.awaiting_approval` so the client
+        can be told. Any later change to the return drops it back to `in_progress`.
+        Missing or malformed `If-Match`: 400 `validation_failed` (nothing is called).
+      x-permission: [case.write, filing.prepare]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The case, now `awaiting_client_approval` (same version)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`case_changed`, `case_not_complete`, `illegal_transition`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+  /api/v1/cases/{id}/approve:
+    post:
+      tags: [finish]
+      operationId: approveReturn
+      summary: Approve the return the accountant sent (PV11, the client in person)
+      description: |
+        filing `POST /cases/{id}/transitions {to: approved}` with the version in `If-Match`, so the approval is for
+        the version the client looked at (another version: 409 `case_changed`). Only the client in person may
+        approve (`filing.approve`, in person): an accountant acting for the client gets 403
+        `owner_in_person_required` from filing-service, relayed. filing records `case.approved`. A change after the
+        approval sends the case back to `in_progress` and voids the approval (journey 13).
+        Missing or malformed `If-Match`: 400 `validation_failed` (nothing is called).
+      x-permission: [case.write, filing.approve]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '200':
+          description: The case, now `approved` (same version)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`case_changed`, `illegal_transition` (the case is not awaiting approval)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+  /api/v1/cases/{id}/send-back:
+    post:
+      tags: [finish]
+      operationId: sendBackReturn
+      summary: Send the return back to the accountant with a note (PV11, the client in person)
+      description: |
+        filing `POST /cases/{id}/transitions {to: in_progress, note}` with the version in `If-Match`: the case goes
+        back to `in_progress` and the note shows on the case (`statusNote`) until its next status change. The note is
+        stored by filing-service only; it is never logged or put in an event. In person only, like approving.
+        Missing or malformed `If-Match`, a note over 500 characters or an unknown field: 400 `validation_failed`.
+      x-permission: [case.write, filing.approve]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note: { type: string, maxLength: 500, description: Why the client sends it back }
+      responses:
+        '200':
+          description: The case, now `in_progress`, with the note in `statusNote`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`case_changed`, `illegal_transition` (the case is not awaiting approval)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
   /api/v1/cases/{id}/preparations/{preparationId}/form.pdf:
     get:
       tags: [finish]
@@ -2276,8 +2386,12 @@ components:
         id: { type: string, format: uuid }
         taxYear: { type: integer }
         currency: { type: string, enum: [BGN, EUR] }
-        status: { type: string, enum: [in_progress, ready_for_review, prepared, abandoned] }
+        status: { type: string, enum: [in_progress, ready_for_review, prepared, awaiting_client_approval, approved, abandoned] }
         version: { type: integer }
+        statusNote:
+          type: string
+          maxLength: 500
+          description: Why the client sent the return back (PV11), until the next status change; absent otherwise
         outcome:
           oneOf:
             - { $ref: '#/components/schemas/SavedOutcome' }

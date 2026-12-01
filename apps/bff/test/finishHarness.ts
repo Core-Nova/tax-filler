@@ -5,6 +5,7 @@ import type { FinishFilingClient } from '../src/clients/finishFiling.js';
 import type { PdfResponse, SubmissionClient } from '../src/clients/submission.js';
 import { loadConfig, sessionCookieName } from '../src/config.js';
 import type { OidcClient } from '../src/oidc.js';
+import { ApprovalService } from '../src/services/approval.js';
 import { FinishService } from '../src/services/finish.js';
 import { HomeService } from '../src/services/home.js';
 import { PrepareService } from '../src/services/prepare.js';
@@ -57,8 +58,10 @@ export class FakeFiling extends Recorder implements FinishFilingClient {
   caseDocuments(_t: string, id: string) {
     return this.pick('caseDocuments', id);
   }
-  transition(_t: string, id: string, to: string, ifMatch: string) {
-    return this.pick('transition', id, to, ifMatch);
+  transition(_t: string, id: string, to: string, ifMatch: string, note?: string) {
+    return note === undefined
+      ? this.pick('transition', id, to, ifMatch)
+      : this.pick('transition', id, to, ifMatch, note);
   }
 }
 
@@ -250,6 +253,7 @@ export async function makeHarness(): Promise<Harness> {
       finish: new FinishService(filing, submission),
       prepare: new PrepareService(filing, submission),
       home: new HomeService(filing),
+      approval: new ApprovalService(filing),
     },
     logStream,
     now: () => clock,

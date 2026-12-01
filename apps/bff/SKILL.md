@@ -71,6 +71,9 @@ PUT  /api/v1/cases/{id}/details              → save (If-Match); 400 relays err
 GET  /api/v1/cases/{id}/missing              → what is still needed, each with a target {screen, key}
 GET  /api/v1/cases/{id}/review               → result, cards, warnings (ack), verify, notIncluded (saved handoff outcome, J20), canPrepare, preparation
 POST /api/v1/cases/{id}/prepare              → {acknowledged[]} + If-Match: transitions and submission, in order
+POST /api/v1/cases/{id}/send-to-client       → If-Match: filing transition to awaiting_client_approval (PV11, accountant acting)
+POST /api/v1/cases/{id}/approve              → If-Match: filing transition to approved (PV11, the client in person)
+POST /api/v1/cases/{id}/send-back            → {note?} + If-Match: filing transition back to in_progress (PV11, in person)
 GET  /api/v1/cases/{id}/preparations/{preparationId}/form.pdf   → streamed PDF; ?inline=1
 ```
 
@@ -84,6 +87,14 @@ still opens, with no preparation); the three filing reads must agree on one vers
 (409 `warnings_not_acknowledged` with `codes`), and skips a transition the case already went through; the
 idempotency key is `prepare-<caseId>-<version>`. The PDF route checks the preparation's `caseId` first
 (404 `preparation_not_found`). No body, PDF byte or personal value is logged.
+
+Client approval (PV11) lives in `routes/approval.ts` and `services/approval.ts`: each step is one filing transition
+with the caller's token (the acting token while an accountant acts for a client, since the routes are under
+`/api/v1/cases/`), the version from `If-Match` (missing or malformed: 400 `validation_failed`, nothing called) and, for
+the send-back, the optional note (at most 500 characters, never logged). filing-service decides who may: an accountant
+asking to approve or send back gets 403 `owner_in_person_required`, relayed. The answer is the case (`Case`, with
+`statusNote` after a send-back). Prepare leaves a case `awaiting_client_approval` or `approved` in its status. Tests:
+`test/finishApproval.test.ts`.
 
 Planned (phase M/N), not built, so the BFF does not serve them yet:
 

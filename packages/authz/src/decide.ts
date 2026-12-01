@@ -19,7 +19,7 @@ import type {
   Subject,
 } from './model.js';
 
-/** Permissions that change a case; refused once the case is approved or submitted. */
+/** Permissions that change a case; refused once the case is locked (being filed or filed; PV11). */
 export const WRITE_PERMISSIONS: readonly Permission[] = [
   'case.write',
   'document.upload',

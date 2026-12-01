@@ -49,7 +49,19 @@ class CaseAccessService(
         permission: Permission,
     ): TaxCase = authorizeAs(CaseResources.CASE_STATUS, id, principal, listOf(permission))
 
-    /** Checks one more permission on a case already loaded (reveal, abandon). */
+    /**
+     * Checks one more permission for a status change of a case already loaded (send to the client, approve, send back,
+     * abandon); as for [authorizeStatusChange] the data lock does not apply.
+     */
+    fun requireStatusChange(
+        case: TaxCase,
+        principal: Principal,
+        permission: Permission,
+    ) {
+        guard.require(principal, permission, CaseResources.of(case, CaseResources.CASE_STATUS), CaseResources.CASE_NOT_FOUND)
+    }
+
+    /** Checks one more permission on a case already loaded (reveal). */
     fun require(
         case: TaxCase,
         principal: Principal,

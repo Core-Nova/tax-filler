@@ -31,6 +31,13 @@ legacy `tessdata` files) and expect lower accuracy on photos.
   `Nats-Msg-Id` = decision id): this service has no transactional outbox. Owners' own reads are sampled
   (`AUDIT_OWNER_READ_SAMPLE_RATE`, default 0.0; writes `AUDIT_OWNER_WRITE_SAMPLE_RATE`, 1.0). When the record cannot be
   published a delegate gets 503 `audit_unavailable`; an owner goes on and `DecisionAuditor.counts["lost"]` grows.
+- Revoked grants (PV11): `api/revoked.py` keeps a `RevokedGrantCache` (grant id until the grant's planned end, at most 24
+  hours) fed by `RevokedGrantFollower`, an ordered (ephemeral) consumer per instance on `identity.grant.revoked.v1`
+  (stream `GRANTS`, `GRANTS_STREAM` / `GRANTS_SUBJECT_PREFIX`) that starts 10 minutes back, started in the API's lifespan
+  after NATS connects. A delegated token whose `delegation_id` is in the cache gets 403 `grant_expired` on every route
+  (`scope_decision`: after the scope check, before the year; a document is refused before it is looked up, so the answer
+  says nothing about it), recorded as a decision like any other. Tests: `tests/test_revoked_grants.py`,
+  `tests/service/test_revoked_grants.py`.
 
 ## Responsibilities
 

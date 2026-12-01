@@ -8,9 +8,11 @@ import {
   PutDetailsBody,
   RevealQuery,
 } from '../schemas/finish.js';
+import type { ApprovalService } from '../services/approval.js';
 import type { FinishService } from '../services/finish.js';
 import type { HomeService } from '../services/home.js';
 import type { PrepareService } from '../services/prepare.js';
+import { registerApprovalRoutes } from './approval.js';
 import { registerHomeRoute } from './home.js';
 import { invalid, problem, problemWith } from './problem.js';
 
@@ -19,6 +21,8 @@ export interface FinishDeps {
   prepare: PrepareService;
   /** `GET /api/v1/home`; absent in older wiring, then the route does not exist. */
   home?: HomeService;
+  /** Send to the client, approve, send back (PV11); absent in older wiring, then those routes do not exist. */
+  approval?: ApprovalService;
 }
 
 const ifMatchOf = (req: FastifyRequest) =>
@@ -110,10 +114,11 @@ function registerPrepareRoutes(app: FastifyInstance, { finish, prepare }: Finish
   });
 }
 
-/** The `finish` routes: details, to finish, review, prepare and the prepared PDF. */
+/** The `finish` routes: details, to finish, review, prepare, the prepared PDF and client approval. */
 export function registerFinishRoutes(app: FastifyInstance, deps: FinishDeps): void {
   registerDetailsRoutes(app, deps);
   registerReviewRoutes(app, deps);
   registerPrepareRoutes(app, deps);
   if (deps.home) registerHomeRoute(app, deps.home);
+  if (deps.approval) registerApprovalRoutes(app, deps.approval);
 }

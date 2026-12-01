@@ -1,5 +1,7 @@
 package bg.taxfiller.filing.model
 
+import bg.taxfiller.security.authz.Permission
+
 /** Every status a case can have (SKILL.md "Status machine"). [wire] is the value stored and sent. */
 enum class CaseStatus(
     val wire: String,
@@ -24,10 +26,11 @@ enum class CaseStatus(
 }
 
 /**
- * The transition table, in three layers, all unit-tested:
+ * The transition table, in four layers, all unit-tested:
  * - [ALLOWED]: the whole machine, including the target machine of phase N;
  * - [VIA_ENDPOINT]: what `POST /cases/{id}/transitions` may do today (a subset of [ALLOWED]);
- * - [DROPS_ON_CHANGE]: statuses a data write sends back to `in_progress` (each is an [ALLOWED] transition).
+ * - [DROPS_ON_CHANGE]: statuses a data write sends back to `in_progress` (each is an [ALLOWED] transition);
+ * - [permissionFor]: the permission a move needs on top of `case.write` (PV11: who sends, approves, submits).
  */
 object CaseTransitions {
     val DROPS_ON_CHANGE: Set<CaseStatus> =
@@ -43,7 +46,7 @@ object CaseTransitions {
             CaseStatus.IN_PROGRESS to setOf(CaseStatus.READY_FOR_REVIEW, CaseStatus.ABANDONED),
             CaseStatus.READY_FOR_REVIEW to
                 setOf(CaseStatus.PREPARED, CaseStatus.AWAITING_CLIENT_APPROVAL, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
-            CaseStatus.PREPARED to setOf(CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
+            CaseStatus.PREPARED to setOf(CaseStatus.AWAITING_CLIENT_APPROVAL, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
             CaseStatus.AWAITING_CLIENT_APPROVAL to setOf(CaseStatus.APPROVED, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
             CaseStatus.APPROVED to setOf(CaseStatus.FILING, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
             CaseStatus.FILING to setOf(CaseStatus.FILED),
@@ -56,9 +59,43 @@ object CaseTransitions {
     val VIA_ENDPOINT: Map<CaseStatus, Set<CaseStatus>> =
         mapOf(
             CaseStatus.IN_PROGRESS to setOf(CaseStatus.READY_FOR_REVIEW, CaseStatus.ABANDONED),
-            CaseStatus.READY_FOR_REVIEW to setOf(CaseStatus.PREPARED, CaseStatus.ABANDONED),
-            CaseStatus.PREPARED to setOf(CaseStatus.ABANDONED),
+            CaseStatus.READY_FOR_REVIEW to setOf(CaseStatus.PREPARED, CaseStatus.AWAITING_CLIENT_APPROVAL, CaseStatus.ABANDONED),
+            CaseStatus.PREPARED to setOf(CaseStatus.AWAITING_CLIENT_APPROVAL, CaseStatus.ABANDONED),
+            CaseStatus.AWAITING_CLIENT_APPROVAL to setOf(CaseStatus.APPROVED, CaseStatus.IN_PROGRESS, CaseStatus.ABANDONED),
+            CaseStatus.APPROVED to setOf(CaseStatus.ABANDONED),
         )
+
+    /**
+     * Moves that need more than `case.write`, by target status (a send-back is the one move keyed by its source too):
+     * sending to the client is preparing (`filing.prepare`, held by a delegate with `filing:prepare`); approving and
+     * sending back are the client's answer (`filing.approve`, in person); abandoning is `case.manage` (in person); the
+     * moves into filing are submitting (`filing.submit`, in person; no endpoint reaches them yet).
+     */
+    private val NEEDS: Map<CaseStatus, Permission> =
+        mapOf(
+            CaseStatus.AWAITING_CLIENT_APPROVAL to Permission.FILING_PREPARE,
+            CaseStatus.APPROVED to Permission.FILING_APPROVE,
+            CaseStatus.ABANDONED to Permission.CASE_MANAGE,
+            CaseStatus.FILING to Permission.FILING_SUBMIT,
+            CaseStatus.FILED to Permission.FILING_SUBMIT,
+        )
+
+    /** The permission [from] to [to] needs besides `case.write`, or null when `case.write` is enough. */
+    fun permissionFor(
+        from: CaseStatus,
+        to: CaseStatus,
+    ): Permission? =
+        if (from == CaseStatus.AWAITING_CLIENT_APPROVAL && to == CaseStatus.IN_PROGRESS) {
+            Permission.FILING_APPROVE
+        } else {
+            NEEDS[to]
+        }
+
+    /** The one move that takes a note: the client sends the return back to whoever prepared it. */
+    fun isSendBack(
+        from: CaseStatus,
+        to: CaseStatus,
+    ): Boolean = from == CaseStatus.AWAITING_CLIENT_APPROVAL && to == CaseStatus.IN_PROGRESS
 
     fun isAllowed(
         from: CaseStatus,

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import nats
@@ -94,5 +96,27 @@ class Bus:
                 deliver_policy=DeliverPolicy.ALL,
                 ack_wait=ack_wait,
                 max_deliver=max_deliver,
+            ),
+        )
+
+    async def follow_from(
+        self,
+        stream: str,
+        stream_subjects: list[str],
+        subject: str,
+        start: datetime,
+        cb: Callable[[Any], Awaitable[None]],
+    ):
+        """An ordered (ephemeral, per instance) consumer from ``start`` on; no acknowledgement."""
+        await self.ensure_stream(stream, stream_subjects, max_age=30 * DAY)
+        return await self.js.subscribe(
+            subject,
+            stream=stream,
+            cb=cb,
+            ordered_consumer=True,
+            idle_heartbeat=5.0,
+            config=ConsumerConfig(
+                deliver_policy=DeliverPolicy.BY_START_TIME,
+                opt_start_time=start.astimezone(UTC).isoformat().replace("+00:00", "Z"),
             ),
         )

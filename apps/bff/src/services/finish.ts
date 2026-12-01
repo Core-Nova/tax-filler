@@ -79,6 +79,7 @@ export function toCase(raw: unknown): CaseSummary | null {
     currency: c.currency,
     status: c.status,
     version: c.version,
+    ...(typeof c.statusNote === 'string' ? { statusNote: c.statusNote } : {}),
   };
 }
 

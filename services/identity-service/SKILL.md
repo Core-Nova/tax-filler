@@ -73,7 +73,8 @@ scope: case:read case:write ...   tax_years: [2025]   delegation_id: ...
 
 Downstream services then apply one rule: **authorize against `sub`, audit
 against `act`.** Revoking the delegation stops new exchanges immediately and
-publishes `delegation.revoked` so services can drop open sessions.
+publishes `identity.grant.revoked.v1` (the design's `delegation.revoked`); services that decide on delegated tokens
+keep a revoked-grant cache from it (PV11) and refuse the grant at once with `grant_expired`.
 
 ## API (internal unless noted)
 
@@ -225,7 +226,9 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
   `Clock`.
 - **Revocation in identity's own decisions**: identity defines its own `PermissionGuard` whose revoked set is every grant ended
   before its planned end (`endedEarlyIds`), so `@Requires` checks and `POST /authz/check` refuse a delegated token at once. Other
-  services learn it from `identity.grant.revoked.v1` (their cache is PV11); until then the 5-minute token is the limit.
+  services learn it from `identity.grant.revoked.v1` (PV11): filing- and submission-service through libs/messaging's
+  `RevokedGrantCache`/`RevokedGrantFeed`, document-service through `docscan.api.revoked`; each instance replays the last 10
+  minutes on start. admin-, audit- and notification-service decide no permission a delegate can hold, so they do not follow it.
 - **`POST /authz/check`** (D18, `@NoPermission`: it answers about the caller's own token and reads no stored record): body
   `{permission, resource {type, id, owner?, taxYear?, country?, locked?}}`, answer `{decision, relationship, bundle,
   needsSecondApprover, reason}` (always 200); unknown permission 400 `unknown_permission`. Recorded like every decision.

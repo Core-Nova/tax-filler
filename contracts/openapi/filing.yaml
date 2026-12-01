@@ -124,23 +124,35 @@ paths:
       operationId: transitionCase
       summary: Move the case to another status
       description: |
-        Moves the case along the status machine. Reachable today: `in_progress` to `ready_for_review`
-        (only when `GET /cases/{id}/missing` is empty, else 409 `case_not_complete`), `ready_for_review`
-        to `prepared`, and `in_progress`, `ready_for_review` or `prepared` to `abandoned` (owner in
-        person only, `case.manage`: a delegated token gets 403 `owner_in_person_required`). Every other pair, including the status the
-        case already has, is 409 `illegal_transition` with `detail` `from=<status> to=<status>`. An unknown
-        status is 400 `unknown_status`. The drop of `ready_for_review` and `prepared` back to `in_progress`
+        Moves the case along the status machine. Reachable today:
+        - `in_progress` to `ready_for_review` (only when `GET /cases/{id}/missing` is empty, else 409 `case_not_complete`);
+        - `ready_for_review` to `prepared`;
+        - `ready_for_review` or `prepared` to `awaiting_client_approval` ("send to the client", PV11): also needs
+          `filing.prepare` (a delegate with scope `filing:prepare`, or the owner) and an empty missing list
+          (409 `case_not_complete`); records `case.awaiting_approval`;
+        - `awaiting_client_approval` to `approved`: also needs `filing.approve`, the taxpayer **in person** (a
+          delegated token gets 403 `owner_in_person_required`); records `case.approved`;
+        - `awaiting_client_approval` to `in_progress` ("send back"): also `filing.approve` in person; the body may
+          carry a `note` (at most 500 characters, else 400 `validation_failed`), returned as `Case.statusNote` until
+          the next status change; a note with any other move is 400 `validation_failed`;
+        - `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval` or `approved` to `abandoned`
+          (owner in person only, `case.manage`: a delegated token gets 403 `owner_in_person_required`).
+        The moves into `filing` and `filed` will need `filing.submit` in person; no endpoint reaches them yet.
+        Every other pair, including the status the case already has, is 409 `illegal_transition` with `detail`
+        `from=<status> to=<status>` (checked before the extra permission). An unknown status is 400 `unknown_status`.
+        The drop of `ready_for_review`, `prepared`, `awaiting_client_approval` and `approved` back to `in_progress`
         is not requested here: it happens by itself in every write of answers, items, proposals confirmation,
-        typed documents or details.
+        typed documents or details (journey 13: a change voids the approval). Only `filing`, `filed` and
+        `closed` are locked for data writes (403 `case_locked`).
 
         **A transition does not change the case `version`.** The version pins the case data; the status is
         not data, so a reviewed version keeps its number through `ready_for_review` and `prepared`. The
         call still needs the current version in `If-Match` when given (stale: 409 `case_changed`).
         An abandoned case is final and refuses data writes with 409 `case_not_editable`.
 
-        Publishes `case.status_changed` through the outbox.
+        Publishes `case.status_changed` through the outbox (plus `case.awaiting_approval` or `case.approved`).
       x-permission: case.write
-      x-permission-note: '`abandoned` also needs `case.manage` (in person); `ready_for_review` reads the missing list (`case.read`)'
+      x-permission-note: '`awaiting_client_approval` also needs `filing.prepare`; `approved` and the send-back `filing.approve` (in person); `abandoned` `case.manage` (in person); `ready_for_review` and `awaiting_client_approval` read the missing list (`case.read`)'
       parameters:
         - { $ref: '#/components/parameters/CaseId' }
         - { $ref: '#/components/parameters/IfMatch' }
@@ -162,7 +174,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403':
-          description: "`owner_in_person_required`: only the taxpayer in person may abandon a case; a delegate outside its grant gets `permission_missing` or `grant_year_mismatch`; a locked case `case_locked` (PV06)"
+          description: "`owner_in_person_required`: only the taxpayer in person may approve, send back or abandon; a delegate outside its grant gets `permission_missing` (also without `filing:prepare` when sending to the client), `grant_year_mismatch` or `grant_expired` (grant ended or revoked, PV11)"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/DenyProblem' }
@@ -856,7 +868,11 @@ components:
         status:
           type: string
           enum: [in_progress, ready_for_review, prepared, awaiting_client_approval, approved, filing, filed, correcting, closed, abandoned]
-          description: Today only in_progress, ready_for_review, prepared and abandoned are reachable; the rest belong to the filing phase (SKILL.md "Status machine").
+          description: Reachable today in_progress, ready_for_review, prepared, awaiting_client_approval, approved and abandoned; the rest belong to the filing phase (SKILL.md "Status machine").
+        statusNote:
+          type: [string, 'null']
+          maxLength: 500
+          description: Why the client sent the return back (`awaiting_client_approval` to `in_progress`, PV11); cleared by the next status change. Never in an event or a log
         version: { type: integer, description: "Bumped by every change of the case data (answers, items, details); a status transition does not bump it. Send it in If-Match" }
         outcome:
           oneOf:
@@ -879,6 +895,10 @@ components:
       required: [to]
       properties:
         to: { type: string, description: "A status name; see Case.status. Anything outside the transitions listed on the operation is 409 illegal_transition" }
+        note:
+          type: string
+          maxLength: 500
+          description: Only with the client's send-back (`awaiting_client_approval` to `in_progress`); blank is no note
     AnswerRequest:
       type: object
       required: [value]

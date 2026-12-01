@@ -55,25 +55,38 @@ any pre-filed state → abandoned
 filed → correcting → filed
 ```
 
-- `awaiting_client_approval` is entered only when `prepared_by` is an accountant.
-- (Target machine, phase N.) `approved` binds to one `computation_id`. Any later change to answers or items
-  drops the case back to `in_progress` and voids the approval.
-- Only the taxpayer (`sub` with no `act` claim) may approve.
+- `awaiting_client_approval` is meant for a return an accountant prepared ("send to the client"); since PV11 the
+  endpoint lets any holder of `filing.prepare` send it (an accountant's delegated token with `filing:prepare`, or the
+  owner), so `prepared_by` is not checked.
+- `approved` binds to one case version (the version pins the data, so the computation of that version). Any later
+  change to answers, items or details drops the case back to `in_progress` and voids the approval (PV11, journey 13).
+- Only the taxpayer in person (`filing.approve`: `sub` with no `act` claim) may approve or send back.
 
 ### Enforced today (I12)
 
 - Statuses (`CaseStatus`, migration V7 widened the check constraint; old rows keep their values):
-  `in_progress`, `ready_for_review`, `prepared`, `abandoned` are **reachable**; `awaiting_client_approval`, `approved`,
-  `filing`, `filed`, `correcting`, `closed` are defined with their transitions but **no endpoint reaches them yet** (phase N).
-- `CaseTransitions` holds three tables, all unit-tested: `ALLOWED` (the whole machine), `VIA_ENDPOINT` (what the
-  endpoint may do) and `DROPS_ON_CHANGE`. Everything outside the table is 409 `illegal_transition` with
-  `detail` `from=<status> to=<status>`, a move to the status the case already has included.
+  `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval`, `approved` (PV11) and `abandoned` are
+  **reachable**; `filing`, `filed`, `correcting`, `closed` are defined with their transitions but **no endpoint reaches
+  them yet** (phase N).
+- `CaseTransitions` holds four tables, all unit-tested: `ALLOWED` (the whole machine), `VIA_ENDPOINT` (what the
+  endpoint may do), `DROPS_ON_CHANGE` and `permissionFor` (what a move needs besides `case.write`). Everything outside
+  the endpoint table is 409 `illegal_transition` with `detail` `from=<status> to=<status>`, a move to the status the
+  case already has included; this is checked before the extra permission.
 - `POST /cases/{id}/transitions` `{ "to": "<status>" }`, `If-Match: "<version>"` (stale: 409 `case_changed`):
   - `in_progress` to `ready_for_review` only when `GET /cases/{id}/missing` is empty, else 409 `case_not_complete`
     (the delegate then also needs `case:read`);
   - `ready_for_review` to `prepared`;
-  - `in_progress`, `ready_for_review` or `prepared` to `abandoned`: the taxpayer in person only (`case.manage`, in-person;
-    delegate: 403 `owner_in_person_required`). `abandoned` is terminal.
+  - **client approval (PV11):** `ready_for_review` or `prepared` to `awaiting_client_approval` ("send to the client"):
+    `filing.prepare` (delegate scope `filing:prepare`) and an empty missing list (409 `case_not_complete`; the delegate
+    also needs `case:read`); `awaiting_client_approval` to `approved`: `filing.approve`, in person (delegate: 403
+    `owner_in_person_required`); `awaiting_client_approval` to `in_progress` ("send back"): `filing.approve` in person,
+    with an optional `note` (at most 500 characters; a note with any other move is 400 `validation_failed`), stored in
+    `tax_case.status_note` (V12), returned as `Case.statusNote` and cleared by the next status change; never in an event
+    or a log. The extra permissions are decided on resource type `case.status` (`CaseAccessService.requireStatusChange`);
+  - `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval` or `approved` to `abandoned`: the taxpayer
+    in person only (`case.manage`, in-person; delegate: 403 `owner_in_person_required`). `abandoned` is terminal.
+  - The moves into `filing` and `filed` will need `filing.submit` in person (`permissionFor`); no endpoint reaches them
+    yet, and submission-service only prepares (see its SKILL.md), so nothing marks a case filed today.
   - Authorization: `case.write` on resource type `case.status` (owner, or a delegate with `case:write` for that year; the
     data lock does not apply to a status change). An unknown status is 400 `unknown_status`.
 - **A transition does not bump the case `version`.** The version pins the case data (answers, items, details); the status is
@@ -82,11 +95,16 @@ filed → correcting → filed
   row lock and never touches `version`.
 - **Automatic drop:** every data write (answer, typed document, proposal confirmation, details save) goes through
   `CaseRepository.bumpAndDrop`, which locks the row, bumps the version and, for a case in `ready_for_review`, `prepared`,
-  `awaiting_client_approval` or `approved`, sets `in_progress` in the same transaction and records `case.status_changed`.
-  A case in `filing`, `filed`, `closed` or `abandoned` refuses data writes with 409 `case_not_editable`.
-- Explicit moves back to `in_progress` are not offered by the endpoint (only the drop does that).
-- Note for the target machine (phase N): `prepared` has no way forward yet except `abandoned` or a drop; filing starts from
-  `approved`.
+  `awaiting_client_approval` or `approved`, sets `in_progress` in the same transaction and records `case.status_changed`
+  (from `approved` this voids the approval, journey 13). A case in `abandoned` refuses data writes with 409
+  `case_not_editable`; one in `filing`, `filed` or `closed` is refused earlier by the decision function (403
+  `case_locked`).
+- **Lock decision (PV11).** `CaseResources.LOCKED` is `filing`, `filed`, `closed`: only a case being filed or filed is
+  locked for data writes. `awaiting_client_approval` and `approved` are **not** locked: a write by the owner or a
+  delegate with `case:write` is allowed and drops the case to `in_progress` (journey 13: approval voided, filing blocked
+  until approved again). Before PV11 `approved` was locked, which contradicted the drop rule.
+- The only explicit move back to `in_progress` is the client's send-back; otherwise the drop does that.
+- Note for the target machine (phase N): filing starts from `approved`.
 
 ### Outbox and events (I15)
 
@@ -104,7 +122,10 @@ filed → correcting → filed
   `case.status_changed` (`from`, `to`, `version`, `actorId` = `act.sub` else `sub`, `occurredAt`; transitions and automatic drops),
   `case.data_accessed` (`taxpayerId`, `actorId`, `category` = `details` | `computation` | `documents` | `answers`; only when
   a token with `act` reads `GET .../details`, `.../computation`, `.../documents`, `.../proposals/{id}` or `.../interview`; one
-  event per request, written before the read, never a value).
+  event per request, written before the read, never a value),
+  `case.awaiting_approval` and `case.approved` (PV11, `CaseApprovalStep`: `taxpayerId`, `version`, `actorId`; written
+  with the `case.status_changed` of the same move, never the note). notification-service is meant to e-mail the client
+  on `case.awaiting_approval` (no template yet).
 
 ## API
 
@@ -125,21 +146,28 @@ filed → correcting → filed
 - `GET /cases/{id}/computation` — the computation of the current case version, stored with its rule-pack
   version (I11); `GET /cases/{id}/missing` — the "to finish" list (I13). There is no separate `POST .../compute`
   or `computations/latest`: the GET computes when no result exists for the current version.
-- `POST /cases/{id}/transitions` — status change (I12), see "Status machine"
-- `POST /cases/{id}/submit-for-approval`, `POST /cases/{id}/approve`
+- `POST /cases/{id}/transitions` — status change (I12), see "Status machine"; client approval (send to the client,
+  approve, send back) is three moves of it (PV11), not separate routes
 
 Writes use optimistic concurrency (`If-Match` on `version`): the taxpayer and
 the accountant may have the same case open.
 
 ## Events
 
-Consumes: `document.extracted`, `filing.recorded`, `delegation.revoked`,
+Consumes: `document.extracted`, `filing.recorded` (planned), `identity.grant.revoked.v1` (PV11, see below),
 `user.deleted`.
 Publishes (outbox, I15): `case.created`, `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
 still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every access decision, written by libs/web's
 `PermissionGuard` through `OutboxDecisionRecorder` on this outbox; a missing case is recorded as `not_found` by
 `CaseAccessService`; the relay's publisher also makes sure of the `AUDIT` stream; see
-[contracts/events/audit.md](../../contracts/events/audit.md)); planned: `case.approved`.
+[contracts/events/audit.md](../../contracts/events/audit.md)), `case.awaiting_approval` and `case.approved` (PV11).
+
+**Revoked grants (PV11).** `RevokedGrantsConfig` wires libs/messaging's `RevokedGrantCache` (read by libs/web's
+`PermissionGuard` as the service's `RevokedGrants`) and `RevokedGrantFollower`, which runs a `RevokedGrantFeed`: an
+ordered, ephemeral consumer per instance on `identity.grant.revoked.v1` (stream GRANTS) that starts 10 minutes back, so
+a restart replays every revocation whose 5-minute delegated tokens may still be in use. A revoked grant is refused with
+403 `grant_expired` at once, though its token is still valid. Entries live until the grant's planned end, at most 24
+hours. Off with `taxfiller.filing.consumer-enabled=false` (tests fill the cache themselves).
 
 **Erasure (I16, M14).** `user.deleted {userId}` (durable `filing-user-deleted` on stream IDENTITY,
 `UserDeletedConsumer` → `UserErasureService`) deletes every case of that taxpayer in one transaction;
@@ -156,12 +184,12 @@ idempotency store (the erasure itself is idempotent).
 - **Authorization (PV06).** Every case endpoint declares its permission with `@Requires(..., resource = "case")`
   (`case.read`, `case.write`, `document.read`, `document.upload` + `case.write` for confirm, typed entry and delete;
   `case.manage` for `POST /cases`; `account.export` for the export). `CaseAccessService` is the `ResourceOwnerLoader`
-  (`model/CaseResources`: owner `taxpayer_id`, year, locked when `approved`, `filing`, `filed` or `closed`) and the
+  (`model/CaseResources`: owner `taxpayer_id`, year, locked when `filing`, `filed` or `closed`; PV11) and the
   service-level check for internal calls (missing list, reveal, abandon). Answers: a case the caller has no relationship
   to, or that does not exist, is 404 `case_not_found`; a delegate outside its grant 403 `permission_missing` or
-  `grant_year_mismatch` (before PV06 these were 404); a write to a locked case 403 `case_locked` (before: 409
-  `case_not_editable` for filing/filed/closed; `approved` drops on change in the status machine above: the two rules
-  conflict for phase N, see the PV06 report). `GET /cases` lists only the cases the decision allows to read.
+  `grant_year_mismatch` (before PV06 these were 404), a revoked grant 403 `grant_expired` (PV11); a write to a locked
+  case 403 `case_locked` (before PV06: 409 `case_not_editable` for filing/filed/closed; the PV06 conflict with the drop
+  of `approved` is settled in PV11, see "Lock decision"). `GET /cases` lists only the cases the decision allows to read.
   `Case.taxpayerId` carries the owner for submission-service.
 - The service never computes tax. If a number is needed it calls tax-engine.
 - Answers are keyed by stable question keys defined in the rule pack; never by
@@ -176,7 +204,8 @@ idempotency store (the erasure itself is idempotent).
 
 - State-machine tests (`StatusMachineTest`, `CaseTransitionTableTest`): every illegal transition is rejected (table-driven over all
   pairs), a data write drops ready and prepared cases to `in_progress`; approval is voided
-  by any change. Outbox tests (`OutboxEventsTest`): same-transaction rows, relay publish, retry, delegate-only `data_accessed`, no payload in logs.
+  by any change (`ClientApprovalTest`: send to the client, approve in person, send back with a note, the drop from
+  `awaiting_client_approval` and `approved`, a revoked grant refused with `grant_expired`). Outbox tests (`OutboxEventsTest`): same-transaction rows, relay publish, retry, delegate-only `data_accessed`, no payload in logs.
 - Concurrency test: two writers, one wins, the other gets 409 `case_changed`.
 - Contract tests (Pact) with bff as consumer and tax-engine as provider.
 - Encryption test: no ЕГН or IBAN appears in a raw database dump or in logs (`TaxpayerDetailsTest`,

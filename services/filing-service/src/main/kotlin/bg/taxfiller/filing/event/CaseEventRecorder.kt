@@ -1,6 +1,7 @@
 package bg.taxfiller.filing.event
 
 import bg.taxfiller.filing.TaxCase
+import bg.taxfiller.filing.model.CaseApprovalStep
 import bg.taxfiller.filing.model.CaseDataAccessed
 import bg.taxfiller.filing.model.CaseEventSubjects
 import bg.taxfiller.filing.model.CaseStatus
@@ -23,6 +24,17 @@ interface CaseEventRecorder {
     fun statusChanged(
         case: TaxCase,
         from: CaseStatus,
+        to: CaseStatus,
+        version: Int,
+        actor: UUID,
+    )
+
+    /**
+     * The approval steps (PV11), besides `case.status_changed`: `case.awaiting_approval` when the case went to the
+     * client, `case.approved` when the client approved; nothing for any other status.
+     */
+    fun approvalStep(
+        case: TaxCase,
         to: CaseStatus,
         version: Int,
         actor: UUID,
@@ -61,6 +73,17 @@ class OutboxCaseEventRecorder(
         )
     }
 
+    override fun approvalStep(
+        case: TaxCase,
+        to: CaseStatus,
+        version: Int,
+        actor: UUID,
+    ) {
+        val subject = APPROVAL_SUBJECTS[to] ?: return
+        val id = UUID.randomUUID()
+        add(id, subject, CaseApprovalStep(id, clock.instant(), case.id, case.taxYear, case.taxpayerId, version, actor))
+    }
+
     override fun delegateRead(
         case: TaxCase,
         principal: Principal,
@@ -81,4 +104,12 @@ class OutboxCaseEventRecorder(
         subject: String,
         payload: Any,
     ) = outbox.add(id, subject, json.writeValueAsString(payload), clock.instant())
+
+    private companion object {
+        val APPROVAL_SUBJECTS: Map<CaseStatus, String> =
+            mapOf(
+                CaseStatus.AWAITING_CLIENT_APPROVAL to CaseEventSubjects.AWAITING_APPROVAL,
+                CaseStatus.APPROVED to CaseEventSubjects.APPROVED,
+            )
+    }
 }

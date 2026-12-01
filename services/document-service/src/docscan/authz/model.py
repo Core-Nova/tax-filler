@@ -43,7 +43,7 @@ Subject = Person | Service
 
 @dataclass(frozen=True)
 class Resource:
-    """What is asked about; owner None is a platform record, locked once approved or submitted."""
+    """What is asked about; owner None is a platform record, locked once being filed or filed."""
 
     type: str
     id: str

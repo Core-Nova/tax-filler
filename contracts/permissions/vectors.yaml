@@ -90,7 +90,7 @@ cases:
   - { name: owner uploads a document, subject: owner, permission: document.upload, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner approves, subject: owner, permission: filing.approve, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner abandons a case, subject: owner, permission: case.manage, resource: case-2025, expect: { decision: allow, relationship: owner, bundle: owner } }
-  - { name: owner submits an approved case, subject: owner, permission: filing.submit, resource: case-locked, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: owner submits a locked case, subject: owner, permission: filing.submit, resource: case-locked, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner deletes the account, subject: owner, permission: account.delete, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner exports the account, subject: owner, permission: account.export, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner manages own sign-in settings, subject: owner, permission: account.manage, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
@@ -170,7 +170,7 @@ cases:
   # service
   - { name: filing-service reads a case, subject: svc-filing, permission: case.read, resource: case-2025, expect: { decision: allow, relationship: service, bundle: filing-service } }
   - { name: filing-service cannot write a case, subject: svc-filing, permission: case.write, resource: case-2025, expect: { decision: deny, reason: permission_missing } }
-  - { name: submission-service submits an approved case, subject: svc-submission, permission: filing.submit, resource: case-locked, expect: { decision: allow, relationship: service, bundle: submission-service } }
+  - { name: submission-service submits a locked case, subject: svc-submission, permission: filing.submit, resource: case-locked, expect: { decision: allow, relationship: service, bundle: submission-service } }
   - { name: submission-service reveals identifiers (services are exempt from in-person), subject: svc-submission, permission: case.personal.reveal, resource: case-2025, expect: { decision: allow, relationship: service, bundle: submission-service } }
   - { name: document-service reads documents, subject: svc-document, permission: document.read, resource: case-2025, expect: { decision: allow, relationship: service, bundle: document-service } }
   - { name: audit-service reads every audit trail, subject: svc-audit, permission: audit.read.all, resource: platform, expect: { decision: allow, relationship: service, bundle: audit-service } }

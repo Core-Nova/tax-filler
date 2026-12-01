@@ -26,6 +26,12 @@ object CaseEvents {
     const val PROPOSAL_CONFIRMED = "case.proposal_confirmed"
     const val REVIEW_OPENED = "case.review_opened"
     const val PREPARED = "case.prepared"
+
+    /** PV11: filing-service, a return was sent to the client for approval (payload ids and version only). */
+    const val AWAITING_APPROVAL = "case.awaiting_approval"
+
+    /** PV11: filing-service, the client approved a return in person. */
+    const val APPROVED = "case.approved"
     val RETENTION: Duration = Duration.ofDays(7)
 
     val streamSpec = StreamSpec(STREAM, listOf("case.>"), RETENTION)

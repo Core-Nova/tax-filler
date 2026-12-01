@@ -73,6 +73,12 @@ class Settings:
     owner_write_sample_rate: float = field(
         default_factory=lambda: float(_env("AUDIT_OWNER_WRITE_SAMPLE_RATE", "1.0"))
     )
+    # revoked-grant cache (PV11): identity's GRANTS stream, replayed this far back on start
+    grants_stream: str = field(default_factory=lambda: _env("GRANTS_STREAM", "GRANTS"))
+    grants_subject_prefix: str = field(
+        default_factory=lambda: _env("GRANTS_SUBJECT_PREFIX", "identity.grant")
+    )
+    revoked_replay_seconds: int = 600
 
     @property
     def signing_endpoint(self) -> str:
@@ -93,6 +99,14 @@ class Settings:
     @property
     def audit_stream_subjects(self) -> list[str]:
         return [f"{self.audit_subject_prefix}.>"]
+
+    @property
+    def grants_stream_subjects(self) -> list[str]:
+        return [f"{self.grants_subject_prefix}.>"]
+
+    @property
+    def grant_revoked_subject(self) -> str:
+        return f"{self.grants_subject_prefix}.revoked.v1"
 
     @property
     def decision_subject(self) -> str:

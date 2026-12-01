@@ -43,10 +43,21 @@ data class CaseResponse(
     val outcome: SavedOutcome? = null,
     /** Whose case it is (token `sub` of the owner), so a service holding the caller's token can decide on it. */
     val taxpayerId: UUID? = null,
+    /** Why the client sent the return back (PV11), until the next status change; null otherwise. */
+    val statusNote: String? = null,
 ) {
     companion object {
         fun of(case: TaxCase) =
-            CaseResponse(case.id, case.taxYear, case.currency.name, case.status, case.version, case.outcome, case.taxpayerId)
+            CaseResponse(
+                case.id,
+                case.taxYear,
+                case.currency.name,
+                case.status,
+                case.version,
+                case.outcome,
+                case.taxpayerId,
+                case.statusNote,
+            )
     }
 }
 

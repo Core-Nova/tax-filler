@@ -160,7 +160,7 @@ class CataloguePolicyDecider : PolicyDecider {
     }
 
     companion object {
-        /** Permissions that change a case; refused once the case is approved or submitted. */
+        /** Permissions that change a case; refused once the case is locked (being filed or filed; PV11). */
         val WRITE_PERMISSIONS: Set<Permission> =
             setOf(Permission.CASE_WRITE, Permission.DOCUMENT_UPLOAD, Permission.FILING_PREPARE)
 

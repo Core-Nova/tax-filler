@@ -22,6 +22,7 @@ from .export import router as export_router
 from .logs import actor_var, request_id_var
 from .logs import configure as configure_logging
 from .problems import ProblemError, install_handlers, not_found, unauthenticated
+from .revoked import RevokedGrantCache, RevokedGrantFollower
 from .service import DocumentService
 from .storage import Storage
 
@@ -39,6 +40,7 @@ class Components:
     verifier: TokenVerifier
     service: DocumentService
     audit: DecisionAuditor | None = None
+    revoked: RevokedGrantCache | None = None
 
 
 def build_components(
@@ -48,8 +50,9 @@ def build_components(
     db, storage, bus = Database(s.database_url, s.db_schema), Storage(s), Bus(s)
     verifier = verifier or TokenVerifier(s.issuer, s.audience, jwks_uri=s.jwks_uri)
     audit = DecisionAuditor(s, bus)
-    service = DocumentService(s, db, storage, bus, audit)
-    return Components(s, db, storage, bus, verifier, service, audit)
+    revoked = RevokedGrantCache()
+    service = DocumentService(s, db, storage, bus, audit, revoked)
+    return Components(s, db, storage, bus, verifier, service, audit, revoked)
 
 
 class CreateDocument(BaseModel):
@@ -71,6 +74,8 @@ def create_app(components: Components | None = None) -> FastAPI:
             configure_logging(c.settings.log_level)
             await to_thread.run_sync(c.db.open)
             await c.bus.connect()
+            if c.revoked is not None:
+                await RevokedGrantFollower(c.settings, c.bus, c.revoked).start()
         try:
             yield
         finally:

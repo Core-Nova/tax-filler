@@ -238,7 +238,10 @@ Errors are keyed by the server's path (`children[1].birthDate`); the section's o
 against L2). A masked number is kept by sending it back unchanged; the server matches it by place in the list, so
 when a removal moved a child with a masked number up, the save first reads the whole numbers (`?reveal=egn`, owner
 only; refused: nothing is sent and the screen says so). Values are never logged. Review: the prepare button
-needs `canPrepare` and every `ackRequired` warning ticked; amounts are only regrouped, never parsed. The PDF
+needs `canPrepare` and every `ackRequired` warning ticked; amounts are only regrouped, never parsed. While the return
+waits for the client (`awaiting_client_approval`, PV11) the button is "Approve" instead (`review-approve`,
+`api.approve` with the reviewed version, then the review reloads); the send-back with a note and the accountant's
+"send to the client" have no screen yet (N phase, AC11). The PDF
 buttons work on the web; on a phone a note shows until native sign-in sends tokens (TODO in `Screens.tsx`).
 
 The spouse (Appendix 10 Part V т. 3 and т. 6) and the address of the repaired home (Part VIII т. 3) are edited here too

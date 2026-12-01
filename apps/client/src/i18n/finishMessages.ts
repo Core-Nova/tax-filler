@@ -125,6 +125,7 @@ export const finishMessages = {
     'review.zero': 'Няма данък за доплащане или възстановяване',
     'review.ack': 'Видях това',
     'review.prepare': 'Подготви декларацията',
+    'review.approve': 'Одобрявам декларацията',
     'review.change': 'Промени',
     'review.notIncluded': 'Не е включено в тази декларация',
     'review.notIncludedLine': 'Тази част иска счетоводител и не влиза в декларацията тук.',
@@ -278,6 +279,7 @@ export const finishMessages = {
     'review.zero': 'Nothing to pay, nothing to get back',
     'review.ack': 'I have seen this',
     'review.prepare': 'Prepare my return',
+    'review.approve': 'I approve this return',
     'review.change': 'Change',
     'review.notIncluded': 'Not included in this return',
     'review.notIncludedLine':

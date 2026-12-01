@@ -118,8 +118,12 @@ channels:
       A grant ended (PV10): revoked by the client or by the accountant who held it (`reason` `revoked`, `revokedBy` the
       person; also when either account is deleted), or past its end (`reason` `expired`, by identity's expiry job,
       `revokedBy` null). Outbox event of identity-service, `Nats-Msg-Id` = eventId. Services keep a revoked-grant cache
-      from it (PV11) so a delegated token (5 minutes, claim `delegation_id`) stops working at once; an entry matters only
-      until `expiresAt` (tokens carry `grant_exp`). No consumer yet.
+      from it (PV11) so a delegated token (5 minutes, claim `delegation_id`) stops working at once (`grant_expired`);
+      an entry is kept until `expiresAt` and at most 24 hours. Consumers (PV11): filing-service and submission-service
+      (libs/messaging `RevokedGrantFeed` into `RevokedGrantCache`) and document-service (`docscan.api.revoked`), each
+      instance with its own ordered (ephemeral, not durable) consumer that starts 10 minutes back, so a restart replays
+      every revocation whose tokens may still be in use. admin-, audit- and notification-service decide no permission a
+      delegate can hold and do not follow it.
     messages:
       revoked: { $ref: '#/components/messages/GrantRevoked' }
   caseCreated:
@@ -131,6 +135,24 @@ channels:
     description: Outbox event of filing-service (stream FILING). Every transition, automatic drops to `in_progress` included. No answers, no amounts.
     messages:
       changed: { $ref: '#/components/messages/CaseStatusChanged' }
+  caseAwaitingApproval:
+    address: case.awaiting_approval
+    description: |
+      PV11: a preparer (an accountant acting for the client, or the owner) sent a complete return to the client for
+      approval (`awaiting_client_approval`). Outbox event of filing-service (stream FILING), written with the
+      `case.status_changed` of the same move. Meant for notification-service to e-mail the client (no template yet;
+      it would look up the address by `taxpayerId`). Ids and the version only.
+    messages:
+      awaiting: { $ref: '#/components/messages/CaseApprovalStep' }
+  caseApproved:
+    address: case.approved
+    description: |
+      PV11: the client approved the return in person (`approved`, at `version`). Outbox event of filing-service (stream
+      FILING), with the `case.status_changed` of the same move. A later change to the case sends it back to
+      `in_progress` (a `case.status_changed` from `approved`), which voids the approval. Planned consumers:
+      submission-service (the approval gate before filing) and notification-service (telling the accountant).
+    messages:
+      approved: { $ref: '#/components/messages/CaseApprovalStep' }
   caseDataAccessed:
     address: case.data_accessed
     description: |
@@ -326,6 +348,26 @@ operations:
     action: send
     channel: { $ref: '#/channels/caseStatusChanged' }
     title: filing-service, a status transition or an automatic drop to in_progress (outbox, Nats-Msg-Id = eventId)
+  filingService_publishAwaitingApproval:
+    action: send
+    channel: { $ref: '#/channels/caseAwaitingApproval' }
+    title: filing-service, a return was sent to the client for approval (outbox, Nats-Msg-Id = eventId)
+  filingService_publishApproved:
+    action: send
+    channel: { $ref: '#/channels/caseApproved' }
+    title: filing-service, the client approved a return in person (outbox, Nats-Msg-Id = eventId)
+  filingService_receiveGrantRevoked:
+    action: receive
+    channel: { $ref: '#/channels/grantRevoked' }
+    title: filing-service keeps a revoked-grant cache (ordered consumer per instance, replays 10 minutes)
+  submissionService_receiveGrantRevoked:
+    action: receive
+    channel: { $ref: '#/channels/grantRevoked' }
+    title: submission-service keeps a revoked-grant cache (ordered consumer per instance, replays 10 minutes)
+  documentService_receiveGrantRevoked:
+    action: receive
+    channel: { $ref: '#/channels/grantRevoked' }
+    title: document-service keeps a revoked-grant cache (ordered consumer per instance, replays 10 minutes)
   filingService_publishDataAccessed:
     action: send
     channel: { $ref: '#/channels/caseDataAccessed' }
@@ -449,6 +491,9 @@ components:
     CaseStatusChanged:
       name: case.status_changed
       payload: { $ref: '#/components/schemas/CaseStatusChanged' }
+    CaseApprovalStep:
+      name: case.awaiting_approval / case.approved
+      payload: { $ref: '#/components/schemas/CaseApprovalStep' }
     CaseDataAccessed:
       name: case.data_accessed
       payload: { $ref: '#/components/schemas/CaseDataAccessed' }
@@ -610,6 +655,16 @@ components:
             to: { type: string, description: The status after }
             version: { type: integer, description: The case version at the change (a transition keeps it; an automatic drop carries the new one) }
             actorId: { type: string, format: uuid, description: 'Token `act.sub`, else `sub`' }
+    CaseApprovalStep:
+      allOf:
+        - $ref: '#/components/schemas/CaseEvent'
+        - type: object
+          required: [taxpayerId, version, actorId]
+          description: '`occurredAt` is the time of the move. No answers, no amounts, never the client''s note.'
+          properties:
+            taxpayerId: { type: string, format: uuid, description: 'Whose case it is (the client to tell)' }
+            version: { type: integer, description: The case version sent or approved (a transition keeps it) }
+            actorId: { type: string, format: uuid, description: 'Token `act.sub`, else `sub`: the accountant who sent it, or the client who approved' }
     CaseDataAccessed:
       deprecated: true
       allOf:

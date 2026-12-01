@@ -83,6 +83,23 @@ class TestTokens(
                 .build(),
         )
 
+    /** A delegated token (year 2026) under the grant [grantId] (claim `delegation_id`), for revoked-grant tests. */
+    fun delegatedUnder(
+        grantId: String,
+        clientId: String,
+        accountantId: String,
+        scopes: Set<String>,
+    ): String =
+        sign(
+            baseClaims(clientId, setOf(Role.TAX_USER), Instant.now().plusSeconds(300), issuer, audience)
+                .claim("act", mapOf("sub" to accountantId))
+                .claim("scope", scopes.joinToString(" "))
+                .claim("tax_years", listOf(2026))
+                .claim("delegation_id", grantId)
+                .claim("amr", listOf("pwd"))
+                .build(),
+        )
+
     /** A delegated token (scope `case:read`, year 2026) whose grant covers [countries] (claim `countries`). */
     fun delegatedIn(
         countries: List<String>,

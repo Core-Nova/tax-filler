@@ -2,7 +2,7 @@ import { Synthetic } from '@taxfiller/test-data';
 import { describe, expect, it } from 'vitest';
 import { Api, ApiError } from '../src/api/client';
 import { nextAfter } from '../src/features/finish/api/loaders';
-import { runPrepare } from '../src/features/finish/api/prepare';
+import { runApprove, runPrepare } from '../src/features/finish/api/prepare';
 import {
   fieldForKey,
   loadForm,
@@ -222,6 +222,33 @@ describe('review gating and prepare', () => {
       ok: false,
       code: 'generic',
     });
+  });
+
+  it('approves the reviewed version and turns a refusal into its code (PV11)', async () => {
+    const calls: unknown[][] = [];
+    const api = {
+      approve: async (...args: unknown[]) => {
+        calls.push(args);
+        return { ...CASE, status: 'approved' };
+      },
+    };
+    expect(await runApprove(api, reviewOf())).toEqual({ ok: true });
+    expect(calls).toEqual([['c1', 4]]);
+    const refused = {
+      approve: async () => {
+        throw new ApiError(403, 'owner_in_person_required', 'r1', [], []);
+      },
+    };
+    expect(await runApprove(refused, reviewOf())).toEqual({
+      ok: false,
+      code: 'owner_in_person_required',
+    });
+    const broken = {
+      approve: async () => {
+        throw new Error('boom');
+      },
+    };
+    expect(await runApprove(broken, reviewOf())).toEqual({ ok: false, code: 'generic' });
   });
 });
 

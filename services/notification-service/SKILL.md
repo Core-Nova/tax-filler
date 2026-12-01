@@ -61,7 +61,8 @@ accept page with the code, `date` the last day the code works; filed under the i
 | `notify.email.requested` (`verify_email`, from identity-service) | Verify address | email |
 | `user.registered` | Verify address (SMS variant, later) | SMS |
 | `document.extracted` | "We read your document, please confirm" | push |
-| `case.status_changed → awaiting_client_approval` | "Your accountant finished your return" | push + email |
+| `case.awaiting_approval` (PV11; ids and version, the address looked up by `taxpayerId`; no template yet) | "Your accountant finished your return" | push + email |
+| `case.approved` (PV11; planned) | "Your client approved the return" (to the accountant) | email |
 | `delegation.granted` / `revoked` | Confirmation to both sides | email |
 | `filing.recorded` | Filing saved; payment or refund next steps | email |
 | Calendar: 1 March, 24 March, 30 March | Discount countdown, only if case not filed | push |

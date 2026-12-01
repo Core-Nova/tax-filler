@@ -5,6 +5,7 @@ import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
+import bg.taxfiller.filing.model.StatusChange
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ConflictException
@@ -17,9 +18,12 @@ import java.util.UUID
 
 /**
  * Moves a case along the status machine on request (`POST /cases/{id}/transitions`). A transition is not a data
- * change: the case version stays as it is, so a reviewed version keeps its number through `ready_for_review`
- * and `prepared`. The automatic drop back to `in_progress` lives in the data writes ([CaseRepository.saveAnswer],
- * [CaseRepository.bumpVersion]), which do bump the version.
+ * change: the case version stays as it is, so a reviewed version keeps its number through `ready_for_review`,
+ * `prepared`, `awaiting_client_approval` and `approved`. The automatic drop back to `in_progress` lives in the data
+ * writes ([CaseRepository.saveAnswer], [CaseRepository.bumpVersion]), which do bump the version.
+ *
+ * Client approval (PV11): a preparer (`filing.prepare`, an accountant's delegate token included) sends a complete case
+ * to the client; only the client in person (`filing.approve`) approves it or sends it back with a note.
  */
 @Service
 class CaseStatusService(
@@ -30,38 +34,51 @@ class CaseStatusService(
 ) {
     @Transactional
     fun transition(
-        id: UUID,
-        target: String?,
-        expectedVersion: Int?,
+        change: StatusChange,
         principal: Principal,
         bearerToken: String,
     ): TaxCase {
-        val to = CaseStatus.fromWire(target) ?: throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_status", "Unknown status")
-        val case = access.authorizeStatusChange(id, principal, Permission.CASE_WRITE)
-        // abandoning is the taxpayer's own decision: `case.manage` is in-person (a delegate gets owner_in_person_required)
-        if (to == CaseStatus.ABANDONED) access.require(case, principal, Permission.CASE_MANAGE)
-        requireVersion(case, expectedVersion)
-        requireEndpointTransition(case.status, to)
+        val to = CaseStatus.fromWire(change.target) ?: throw ProblemException(HttpStatus.BAD_REQUEST, "unknown_status", "Unknown status")
+        val note = noteOf(change.note)
+        val case = access.authorizeStatusChange(change.caseId, principal, Permission.CASE_WRITE)
+        requireVersion(case, change.expectedVersion)
+        val from = requireEndpointTransition(case.status, to)
+        // sending to the client, approving, sending back and abandoning each need their own permission (some in person)
+        CaseTransitions.permissionFor(from, to)?.let { access.requireStatusChange(case, principal, it) }
+        val sendBack = CaseTransitions.isSendBack(from, to)
+        if (note != null && !sendBack) throw invalidNote("a note goes only with sending a return back")
         val checkedVersion = requireCompleteWhenNeeded(case, to, principal, bearerToken)
 
-        val locked = cases.lockForUpdate(id) ?: throw NotFoundException("case_not_found")
-        requireVersion(locked, expectedVersion)
+        val locked = cases.lockForUpdate(change.caseId) ?: throw NotFoundException("case_not_found")
+        requireVersion(locked, change.expectedVersion)
         if (checkedVersion != null && locked.version != checkedVersion) throw caseChanged()
-        requireEndpointTransition(locked.status, to)
-        val from = CaseStatus.fromWire(locked.status)!!
-        if (!cases.setStatus(id, from, to)) throw caseChanged()
-        events.statusChanged(locked, from, to, locked.version, UUID.fromString(principal.auditActor))
-        return locked.copy(status = to.wire)
+        val current = requireEndpointTransition(locked.status, to)
+        if (current != from) throw caseChanged()
+        if (!cases.setStatus(change.caseId, from, to, note)) throw caseChanged()
+        val actor = UUID.fromString(principal.auditActor)
+        events.statusChanged(locked, from, to, locked.version, actor)
+        events.approvalStep(locked, to, locked.version, actor)
+        return locked.copy(status = to.wire, statusNote = note)
     }
 
-    /** `in_progress` to `ready_for_review` needs an empty missing list; returns the version it was checked on. */
+    /** A blank note is no note; a longer one than [StatusChange.NOTE_MAX] is 400 `validation_failed`. */
+    private fun noteOf(raw: String?): String? {
+        val note = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (note.length > StatusChange.NOTE_MAX) throw invalidNote("note longer than ${StatusChange.NOTE_MAX} characters")
+        return note
+    }
+
+    /**
+     * `in_progress` to `ready_for_review`, and sending to the client, need an empty missing list; returns the version it
+     * was checked on.
+     */
     private fun requireCompleteWhenNeeded(
         case: TaxCase,
         to: CaseStatus,
         principal: Principal,
         bearerToken: String,
     ): Int? {
-        if (to != CaseStatus.READY_FOR_REVIEW) return null
+        if (to != CaseStatus.READY_FOR_REVIEW && to != CaseStatus.AWAITING_CLIENT_APPROVAL) return null
         val result = missing.forCase(case.id, principal, bearerToken)
         if (result.missing.isNotEmpty()) throw ConflictException("case_not_complete", "The return still has missing items")
         return result.case.version
@@ -74,11 +91,14 @@ class CaseStatusService(
         if (expected != null && case.version != expected) throw caseChanged()
     }
 
-    /** A pair outside the endpoint's table, including "to the status it already has", is 409 `illegal_transition`. */
+    /**
+     * The current status when the endpoint may move it to [to]; a pair outside the endpoint's table, including "to the
+     * status it already has", is 409 `illegal_transition`.
+     */
     private fun requireEndpointTransition(
         currentStatus: String,
         to: CaseStatus,
-    ) {
+    ): CaseStatus {
         val from = CaseStatus.fromWire(currentStatus)
         if (from == null || !CaseTransitions.isViaEndpoint(from, to)) {
             throw ProblemException(
@@ -88,7 +108,10 @@ class CaseStatusService(
                 "from=$currentStatus to=${to.wire}",
             )
         }
+        return from
     }
+
+    private fun invalidNote(detail: String) = ProblemException(HttpStatus.BAD_REQUEST, "validation_failed", "Invalid note", detail)
 
     private fun caseChanged() = ConflictException("case_changed", "Someone else changed this return")
 }

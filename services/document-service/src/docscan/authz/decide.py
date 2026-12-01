@@ -28,7 +28,7 @@ from docscan.authz.model import (
     Subject,
 )
 
-# Permissions that change a case; refused once the case is approved or submitted.
+# Permissions that change a case; refused once the case is locked (being filed or filed; PV11).
 WRITE_PERMISSIONS: frozenset[str] = frozenset({"case.write", "document.upload", "filing.prepare"})
 
 # amr values that prove a second factor (RFC 8176).

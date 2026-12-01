@@ -12,6 +12,7 @@ import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.security.authz.PolicyDecider
 import bg.taxfiller.security.authz.RequestTrace
 import bg.taxfiller.security.authz.Resource
+import bg.taxfiller.security.authz.RevokedGrants
 import bg.taxfiller.security.authz.Subject
 import bg.taxfiller.security.authz.Subjects
 import bg.taxfiller.web.AuditUnavailableException
@@ -20,16 +21,6 @@ import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import org.slf4j.MDC
 import java.time.Clock
-
-/** The grants revoked since their tokens were issued; services that do not track revocations pass none. */
-fun interface RevokedGrants {
-    fun ids(): Set<String>
-
-    companion object {
-        /** No service tracks `delegation.revoked` yet: a revoked grant ends with its 5-minute token. */
-        val NONE: RevokedGrants = RevokedGrants { emptySet() }
-    }
-}
 
 /** The request a decision belongs to; the default reads the log context the request filter fills. */
 fun interface RequestTraceSource {

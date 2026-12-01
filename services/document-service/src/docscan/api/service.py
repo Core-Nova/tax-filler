@@ -28,6 +28,7 @@ from .config import Settings
 from .db import FINAL_STATUSES, Database
 from .logs import ctx
 from .problems import ProblemError, conflict, invalid, not_found
+from .revoked import RevokedGrantCache
 from .storage import ObjectMissingError, Storage
 
 log = logging.getLogger("docscan.service")
@@ -62,22 +63,35 @@ def _iso(dt) -> str:
     return dt.isoformat() if dt else ""
 
 
-def scope_decision(principal: Principal, scope: str, tax_year: int | None) -> Decision:
-    """The caller's own data (owner), or a delegate within the grant's scope and years."""
+def scope_decision(
+    principal: Principal,
+    scope: str,
+    tax_year: int | None,
+    revoked: frozenset[str] = frozenset(),
+) -> Decision:
+    """The caller's own data (owner), or a delegate within the grant's scope and years whose
+    grant was not revoked since the token was issued (PV11, ``grant_expired``)."""
     if not principal.is_delegated:
         return Allow("owner", "owner")
     if scope not in principal.scopes:
         return Deny("permission_missing")
+    if principal.delegation_id is not None and principal.delegation_id in revoked:
+        return Deny("grant_expired")
     if tax_year is not None and tax_year not in principal.tax_years:
         return Deny("grant_year_mismatch")
     return Allow("delegate", "delegate")
 
 
-def document_decision(principal: Principal, doc: dict[str, Any] | None, scope: str) -> Decision:
+def document_decision(
+    principal: Principal,
+    doc: dict[str, Any] | None,
+    scope: str,
+    revoked: frozenset[str] = frozenset(),
+) -> Decision:
     """As :func:`scope_decision` on a stored document; someone else's or none: not_found."""
     if doc is None or principal.subject != doc["owner_id"]:
         return Deny("not_found")
-    return scope_decision(principal, scope, doc["tax_year"])
+    return scope_decision(principal, scope, doc["tax_year"], revoked)
 
 
 class DocumentService:
@@ -88,8 +102,13 @@ class DocumentService:
         storage: Storage,
         bus: Bus | None,
         audit: DecisionAuditor | None = None,
+        revoked: RevokedGrantCache | None = None,
     ):
         self.s, self.db, self.storage, self.bus, self.audit = settings, db, storage, bus, audit
+        self.revoked = revoked
+
+    def _revoked_ids(self) -> frozenset[str]:
+        return self.revoked.ids() if self.revoked is not None else frozenset()
 
     # ---------------------------------------------------------------- authorization
     def _record(
@@ -99,8 +118,19 @@ class DocumentService:
         if self.audit is not None:
             self.audit.record(principal, DELEGATE_SCOPES[scope], resource, decision)
 
+    def _refuse_revoked_grant(self, principal: Principal, scope: str, doc_id: str) -> None:
+        """A delegate whose grant was revoked (PV11): 403 ``grant_expired`` for every document,
+        before any lookup, so the answer says nothing about the document."""
+        if not principal.is_delegated or principal.delegation_id not in self._revoked_ids():
+            return
+        resource = Resource("document", doc_id, principal.subject)
+        self._record(principal, scope, resource, Deny("grant_expired"))
+        raise ProblemError(403, "grant_expired", "Not allowed")
+
     def _load(self, principal: Principal, doc_id: str, scope: str) -> dict[str, Any]:
-        """Strangers and everything a delegate may not touch look the same: 404."""
+        """Strangers and everything a delegate may not touch look the same: 404; a revoked grant
+        is 403 ``grant_expired``."""
+        self._refuse_revoked_grant(principal, scope, doc_id)
         try:
             did = uuid.UUID(doc_id)
         except ValueError:
@@ -113,7 +143,7 @@ class DocumentService:
             doc["owner_id"] if doc else None,
             doc["tax_year"] if doc else None,
         )
-        decision = document_decision(principal, doc, scope)
+        decision = document_decision(principal, doc, scope, self._revoked_ids())
         self._record(principal, scope, resource, decision)
         if doc is None or isinstance(decision, Deny):
             raise not_found()
@@ -121,7 +151,7 @@ class DocumentService:
 
     def _require_scope(self, principal: Principal, scope: str, resource: Resource) -> None:
         """A delegate outside its grant: 403 with the catalogue's deny reason as `code` (PV07)."""
-        decision = scope_decision(principal, scope, resource.tax_year)
+        decision = scope_decision(principal, scope, resource.tax_year, self._revoked_ids())
         self._record(principal, scope, resource, decision)
         if isinstance(decision, Deny):
             raise ProblemError(403, decision.reason, "Not allowed")
@@ -213,9 +243,7 @@ class DocumentService:
         status = doc["status"]
         if status == "awaiting_upload":
             pages = await to_thread.run_sync(self.validate_upload, doc)
-            self.db.transition(
-                doc["id"], "uploaded", from_=("awaiting_upload",), page_count=pages
-            )
+            self.db.transition(doc["id"], "uploaded", from_=("awaiting_upload",), page_count=pages)
             status = "uploaded"
         elif status == "rejected":
             raise ProblemError(422, doc["failure_reason"] or "rejected", "Document rejected")
@@ -355,9 +383,7 @@ def render_page_png(data: bytes, n: int) -> bytes:
     return _png(Image.open(io.BytesIO(data)).convert("RGB"))
 
 
-async def requeue_if_stuck(
-    settings: Settings, db: Database, bus: Bus | None, doc_id: Any
-) -> str:
+async def requeue_if_stuck(settings: Settings, db: Database, bus: Bus | None, doc_id: Any) -> str:
     """Put a document that has been queued or reading for too long back on the scan subject with a
     new de-duplication id, or fail it with ``processing_timeout`` once its attempts are used up.
     Returns ``fresh`` | ``requeued`` | ``exhausted``."""

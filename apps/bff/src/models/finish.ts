@@ -16,6 +16,8 @@ export interface CaseSummary {
   currency: string;
   status: string;
   version: number;
+  /** Why the client sent the return back (PV11), until the next status change; absent otherwise. */
+  statusNote?: string;
 }
 
 /** The stop screen a case's interview ended in, as filing-service saves it (keys only). */

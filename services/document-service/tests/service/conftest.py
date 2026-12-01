@@ -89,6 +89,8 @@ def settings() -> Settings:
         consumer_prefix=f"c{u}",
         audit_stream=f"AUD_{u}",
         audit_subject_prefix=f"t{u}.audit",
+        grants_stream=f"GR_{u}",
+        grants_subject_prefix=f"t{u}.identity.grant",
         issuer=ISSUER,
         audience=AUDIENCE,
     )
@@ -103,7 +105,12 @@ async def comps(settings, rsa_key) -> Components:
     try:
         yield c
     finally:
-        for name in (settings.stream, settings.identity_stream, settings.audit_stream):
+        for name in (
+            settings.stream,
+            settings.identity_stream,
+            settings.audit_stream,
+            settings.grants_stream,
+        ):
             with contextlib.suppress(Exception):
                 await c.bus.js.delete_stream(name)
         await c.bus.close()
@@ -142,6 +149,8 @@ async def upload(client, tok, data: bytes, content_type="application/pdf", **bod
     assert r.status_code == 201, r.text
     created = r.json()
     async with httpx.AsyncClient() as raw:
-        put = await raw.put(created["uploadUrl"], content=data, headers={"Content-Type": content_type})
+        put = await raw.put(
+            created["uploadUrl"], content=data, headers={"Content-Type": content_type}
+        )
     assert put.status_code in (200, 201, 204), put.text
     return created["documentId"]

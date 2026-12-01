@@ -6,6 +6,7 @@ import bg.taxfiller.security.authz.DecisionMetrics
 import bg.taxfiller.security.authz.DecisionRecorder
 import bg.taxfiller.security.authz.PolicyDecider
 import bg.taxfiller.security.authz.ResourceOwnerLoader
+import bg.taxfiller.security.authz.RevokedGrants
 import bg.taxfiller.web.authz.AccessDeniedListener
 import bg.taxfiller.web.authz.AuthorizedRecordResolver
 import bg.taxfiller.web.authz.DecisionAuditProperties
@@ -107,7 +108,11 @@ class WebAutoConfiguration {
         )
     }
 
-    /** The decision function with its clock and audit; present when the service wires a PolicyDecider in its config. */
+    /**
+     * The decision function with its clock, audit and revoked grants; present when the service wires a PolicyDecider in
+     * its config. The revoked grants come from the service's [RevokedGrants] bean (PV11: libs/messaging
+     * `RevokedGrantCache`), else none are known.
+     */
     @Bean
     @ConditionalOnBean(PolicyDecider::class)
     @ConditionalOnMissingBean
@@ -115,7 +120,14 @@ class WebAutoConfiguration {
         decider: PolicyDecider,
         clock: ObjectProvider<Clock>,
         audit: DecisionAudit,
-    ): PermissionGuard = PermissionGuard(decider, clock.getIfUnique { Clock.systemUTC() }, audit = audit)
+        revoked: ObjectProvider<RevokedGrants>,
+    ): PermissionGuard =
+        PermissionGuard(
+            decider,
+            clock.getIfUnique { Clock.systemUTC() },
+            revoked.getIfUnique { RevokedGrants.NONE },
+            audit,
+        )
 
     /** Enforces `@Requires` on every controller method that carries it. */
     @Bean

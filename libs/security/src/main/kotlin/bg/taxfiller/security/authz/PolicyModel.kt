@@ -53,7 +53,7 @@ data class Grant(
 
 /**
  * What is asked about. [owner] is the subject whose data it is (null for platform records such as flags or
- * rule packs); [locked] is true once the case is approved or submitted. For a grant record [id] is the grant id.
+ * rule packs); [locked] is true once the case is being filed or filed (PV11; approved cases are not locked). For a grant record [id] is the grant id.
  */
 data class Resource(
     val type: String,

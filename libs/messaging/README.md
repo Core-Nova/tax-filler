@@ -12,6 +12,13 @@ and the NATS JetStream implementation (`Bus`, `DurableConsumer`). Commands are p
 `IdentityEvents` also names `user.login_failed` with payload `LoginFailed` and `LoginFailureReason` codes (D17; no personal data).
 `GrantEvents` (PV10): stream `GRANTS` (`identity.grant.>`, 30 days), `identity.grant.created.v1` (`GrantCreated`) and
 `identity.grant.revoked.v1` (`GrantRevoked`, `GrantEndReason` `revoked` or `expired`); ids, scopes, years and times only.
+Revoked-grant cache (PV11): `RevokedGrantCache` is libs/security's `RevokedGrants` (libs/web's `PermissionGuard` reads it);
+it keeps a revoked grant id until the grant's planned end, at most 24 hours after the revocation, and reads the event
+payload (ISO or numeric times). `RevokedGrantFeed` fills it: one ordered, ephemeral consumer per instance (every
+instance needs every revocation, so no durable) on `identity.grant.revoked.v1`, starting `replay` (default 10 minutes,
+longer than a 5-minute delegated token) back so a restart forgets nothing that matters; it connects in the background and
+retries. Services wrap it in their lifecycle (filing- and submission-service `RevokedGrantFollower`). `CaseEvents` also
+names `case.awaiting_approval` and `case.approved` (PV11, filing-service).
 A transactional outbox for any service: `OutboxStore` / `JdbcOutboxStore` (table `outbox_event`, the
 service's own migration; pass a transaction-aware data source so `add` joins the caller's transaction)
 and `OutboxRelay` (row id as message id, capped exponential backoff, purge after 7 days), driven through

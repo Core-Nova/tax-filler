@@ -206,4 +206,4 @@ denyReasons:
   break_glass_required:
     description: Support may read user data only inside a break-glass session
   case_locked:
-    description: The case is approved or submitted and no longer changes
+    description: The case is being filed or was filed and its data no longer changes

@@ -91,3 +91,6 @@ export const PutDetailsBody = z
 export const PrepareBody = z.object({
   acknowledged: z.array(z.string().min(1).max(80)).max(50),
 });
+
+/** `POST .../send-back`: why the client sends the return back (optional, at most 500 characters). */
+export const SendBackBody = z.object({ note: z.string().max(500).optional() }).strict();

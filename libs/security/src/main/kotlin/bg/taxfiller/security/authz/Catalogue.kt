@@ -363,6 +363,6 @@ enum class DenyReason(
     /** Support may read user data only inside a break-glass session */
     BREAK_GLASS_REQUIRED("break_glass_required"),
 
-    /** The case is approved or submitted and no longer changes */
+    /** The case is being filed or was filed and its data no longer changes */
     CASE_LOCKED("case_locked"),
 }

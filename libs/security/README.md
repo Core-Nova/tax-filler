@@ -25,9 +25,9 @@ turns them into a `Principal`. Rule everywhere: authorize on token `sub`, audit 
   token exchange since PV10. Missing `amr` is no second factor; missing `grant_exp` is an open grant; missing `countries`
   is the default `Grant.DEFAULT_COUNTRIES` (`BG`; carried, no rule reads it yet); an actor without `delegation_id` has no
   grant (decision: `not_found`). A client token (`sub` = `azp`, no roles, no actor) whose client id is a catalogue service
-  set's `clientId` is a `Subject.Service`; none is registered yet. Only identity-service knows revoked grants today (its own
-  `PermissionGuard`); other services get `identity.grant.revoked.v1` (their cache is PV11), until then a revoked grant ends
-  with its 5-minute token. `Principal.mayAct` and `isOwnerInPerson` are gone: decide with the decider.
+  set's `clientId` is a `Subject.Service`; none is registered yet. `RevokedGrants` (PV11, `authz/RevokedGrants.kt`, moved
+  here from libs/web) is the source of `DecisionContext.revokedGrantIds`: identity-service reads its own table, filing- and
+  submission-service a libs/messaging `RevokedGrantCache` fed by `identity.grant.revoked.v1`. `Principal.mayAct` and `isOwnerInPerson` are gone: decide with the decider.
 - `authz/Requires.kt`: the Spring-free `@Requires("case.write", resource = "case")` (all listed permissions needed;
   `resource` is `platform` by default, `self` for the caller's own data, or a type the service's `ResourceOwnerLoader`
   loads from the path variable `idParam`), `@NoPermission(reason)` for endpoints without stored user data,

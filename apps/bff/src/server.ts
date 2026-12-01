@@ -19,6 +19,7 @@ import { AdminProxyService } from './services/adminProxy.js';
 import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
 import { EstimateService } from './services/estimate.js';
+import { ApprovalService } from './services/approval.js';
 import { FinishService } from './services/finish.js';
 import { HomeService } from './services/home.js';
 import { PrepareService } from './services/prepare.js';
@@ -55,6 +56,7 @@ const app = await buildApp({
     finish: new FinishService(finishFiling, submission),
     prepare: new PrepareService(finishFiling, submission),
     home: new HomeService(finishFiling),
+    approval: new ApprovalService(finishFiling),
   },
   account: {
     account: new AccountService(new HttpIdentityAccountClient(config.IDENTITY_INTERNAL_URL)),

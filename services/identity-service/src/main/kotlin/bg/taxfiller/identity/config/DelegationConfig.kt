@@ -13,8 +13,8 @@ import bg.taxfiller.security.authz.OwnedResource
 import bg.taxfiller.security.authz.PolicyDecider
 import bg.taxfiller.security.authz.Resource
 import bg.taxfiller.security.authz.ResourceOwnerLoader
+import bg.taxfiller.security.authz.RevokedGrants
 import bg.taxfiller.web.authz.PermissionGuard
-import bg.taxfiller.web.authz.RevokedGrants
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier

@@ -17,8 +17,14 @@ export interface FinishFilingClient {
   computation(token: string, caseId: string): Promise<UpstreamResponse>;
   missing(token: string, caseId: string): Promise<UpstreamResponse>;
   caseDocuments(token: string, caseId: string): Promise<UpstreamResponse>;
-  /** A status change; it does not change the case version. */
-  transition(token: string, caseId: string, to: string, ifMatch: string): Promise<UpstreamResponse>;
+  /** A status change; it does not change the case version. `note` only with a send-back (PV11). */
+  transition(
+    token: string,
+    caseId: string,
+    to: string,
+    ifMatch: string,
+    note?: string,
+  ): Promise<UpstreamResponse>;
 }
 
 export class HttpFinishFilingClient implements FinishFilingClient {
@@ -51,8 +57,9 @@ export class HttpFinishFilingClient implements FinishFilingClient {
   caseDocuments(token: string, caseId: string) {
     return this.call(token, 'GET', path(caseId, '/documents'));
   }
-  transition(token: string, caseId: string, to: string, ifMatch: string) {
-    return this.call(token, 'POST', path(caseId, '/transitions'), { to }, ifMatch);
+  transition(token: string, caseId: string, to: string, ifMatch: string, note?: string) {
+    const body = note === undefined ? { to } : { to, note };
+    return this.call(token, 'POST', path(caseId, '/transitions'), body, ifMatch);
   }
 
   private call(token: string, method: string, path: string, body?: unknown, ifMatch?: string) {

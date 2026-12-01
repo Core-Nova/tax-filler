@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 import { useAuth, useI18n } from '../../../providers';
 import { fetchDetails, fetchMissing, fetchReview, nextAfter } from '../api/loaders';
-import { runPrepare } from '../api/prepare';
+import { runApprove, runPrepare } from '../api/prepare';
 import { useCaseData } from '../hooks/useCaseData';
 import { useDetailsForm } from '../hooks/useDetailsForm';
 import { fieldForKey } from '../model/details';
@@ -136,6 +136,16 @@ export function ReviewScreen() {
     if (outcome.code === 'case_changed' || outcome.code === 'case_not_complete') void reload(true);
   }, [api, errorText, load, open, reload, ticked]);
 
+  const onApprove = useCallback(async () => {
+    if (load.status !== 'ready') return;
+    setBusy(true);
+    setError(undefined);
+    const outcome = await runApprove(api, load.data);
+    setBusy(false);
+    if (!outcome.ok) setError(errorText(outcome.code));
+    void reload(true);
+  }, [api, errorText, load, reload]);
+
   if (load.status === 'loading') return <LoadingView />;
   if (load.status === 'error') {
     return <ErrorView code={load.code} onRetry={() => void reload()} onHome={home} />;
@@ -150,6 +160,7 @@ export function ReviewScreen() {
       onToggle={onToggle}
       onEdit={onEdit}
       onPrepare={() => void onPrepare()}
+      onApprove={() => void onApprove()}
       onFinish={() => open('/finish')}
       onOpenPrepared={() =>
         review.preparation &&

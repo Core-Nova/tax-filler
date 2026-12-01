@@ -304,5 +304,5 @@ export const DENY_REASONS: Readonly<Record<DenyReason, string>> = {
   grant_year_mismatch: 'The grant does not cover the tax year of the record',
   staff_role_required: 'The action needs a staff role the caller does not hold',
   break_glass_required: 'Support may read user data only inside a break-glass session',
-  case_locked: 'The case is approved or submitted and no longer changes',
+  case_locked: 'The case is being filed or was filed and its data no longer changes',
 };

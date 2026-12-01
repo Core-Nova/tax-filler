@@ -372,3 +372,26 @@ describe('review: not included in this return', () => {
     expect(html(<ReviewView {...reviewProps(reviewOf())} />)).not.toContain('Не е включено');
   });
 });
+
+describe('review view, client approval', () => {
+  it('offers Approve instead of Prepare while the return waits for the client (PV11)', () => {
+    const waiting = reviewOf({
+      case: { ...CASE, status: 'awaiting_client_approval' },
+      warnings: [],
+      canPrepare: false,
+    });
+    const out = html(<ReviewView {...reviewProps(waiting, { onApprove: noop })} />);
+    expect(out).toContain('data-testid="review-approve"');
+    expect(out).not.toContain('data-testid="review-prepare"');
+    expect(out).toContain('Одобрявам декларацията');
+    const desktop = html(
+      <ReviewView {...reviewProps(waiting, { onApprove: noop, width: 1400 })} />,
+    );
+    expect(desktop).toContain('data-testid="review-approve"');
+    // another status, or no approve handler: the prepare button as before
+    const ready = html(<ReviewView {...reviewProps(reviewOf(), { onApprove: noop })} />);
+    expect(ready).not.toContain('data-testid="review-approve"');
+    const noHandler = html(<ReviewView {...reviewProps(waiting)} />);
+    expect(noHandler).toContain('data-testid="review-prepare"');
+  });
+});

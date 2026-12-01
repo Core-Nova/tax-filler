@@ -27,6 +27,8 @@ export interface ReviewViewProps {
   onToggle: (code: string) => void;
   onEdit: (target: EditTarget) => void;
   onPrepare: () => void;
+  /** Shown instead of prepare while the return waits for the client's approval (PV11). */
+  onApprove?: (() => void) | undefined;
   onFinish: () => void;
   onOpenPrepared: () => void;
   onHome: () => void;
@@ -318,6 +320,16 @@ function ErrorLine({ error }: { error?: string | undefined }) {
 
 function PrepareButton({ props }: { props: ReviewViewProps }) {
   const { t } = useI18n();
+  if (props.onApprove && props.review.case.status === 'awaiting_client_approval') {
+    return (
+      <PrimaryButton
+        testID="review-approve"
+        label={t('review.approve')}
+        loading={props.busy}
+        onPress={props.onApprove}
+      />
+    );
+  }
   const ready = canSubmit(props.review, props.ticked);
   return (
     <PrimaryButton

@@ -126,6 +126,7 @@ class CaseTransitionTableTest {
                 "ready_for_review" to "awaiting_client_approval",
                 "ready_for_review" to "in_progress",
                 "ready_for_review" to "abandoned",
+                "prepared" to "awaiting_client_approval",
                 "prepared" to "in_progress",
                 "prepared" to "abandoned",
                 "awaiting_client_approval" to "approved",
@@ -147,7 +148,7 @@ class CaseTransitionTableTest {
             CaseStatus.entries.flatMap { from -> CaseStatus.entries.map { to -> from to to } }.filterNot { (from, to) ->
                 to in CaseTransitions.ALLOWED.getValue(from)
             }
-        refused.size shouldBe CaseStatus.entries.size * CaseStatus.entries.size - 18
+        refused.size shouldBe CaseStatus.entries.size * CaseStatus.entries.size - 19
         refused.none { (from, to) -> CaseTransitions.isAllowed(from, to) } shouldBe true
         CaseStatus.entries.none { CaseTransitions.isAllowed(it, it) } shouldBe true
         CaseTransitions.ALLOWED.getValue(CaseStatus.CLOSED) shouldBe emptySet()
@@ -224,7 +225,7 @@ class StatusMachineTest : StatusTestBase() {
                 refused++
             }
         }
-        refused shouldBe CaseStatus.entries.size * CaseStatus.entries.size - 5
+        refused shouldBe CaseStatus.entries.size * CaseStatus.entries.size - 11
     }
 
     @Test
@@ -340,11 +341,11 @@ class StatusMachineTest : StatusTestBase() {
     }
 
     @Test
-    fun `an approved or submitted case is locked for data writes by the decision function, reads still work`() {
+    fun `a case being filed or filed is locked for data writes by the decision function, reads still work`() {
         val owner = user()
         val case = newCase(owner)
         val auth = bearer(owner)
-        for (locked in listOf(CaseStatus.APPROVED, CaseStatus.FILING, CaseStatus.FILED, CaseStatus.CLOSED)) {
+        for (locked in listOf(CaseStatus.FILING, CaseStatus.FILED, CaseStatus.CLOSED)) {
             setStatus(case.id, locked)
             putAnswer(case.id, auth)
                 .andExpect { status { isForbidden() } }

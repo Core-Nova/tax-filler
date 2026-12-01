@@ -32,7 +32,17 @@ truncate. The PDF is rendered from the snapshot on every download (PDFBox, bundl
 filing-service, which sees the same token. **Authorization (PV06):** `filing.prepare` decided by the shared decision
 function: on the case with the owner filing-service reports (`Case.taxpayerId`; missing: 404) and on each preparation
 (owner `taxpayer_sub`, never locked). No relationship: 404 (`case_not_found` / `preparation_not_found`); a delegate outside
-its grant: 403 `permission_missing` or `grant_year_mismatch` (before PV06: 404). The export declares `account.export`.
+its grant: 403 `permission_missing` or `grant_year_mismatch` (before PV06: 404), a revoked grant 403 `grant_expired` (PV11:
+`RevokedGrantsConfig` wires libs/messaging's `RevokedGrantCache` and `RevokedGrantFollower`, an ordered consumer per instance
+on `identity.grant.revoked.v1` that replays 10 minutes; off with `consumer-enabled=false`). The export declares `account.export`.
+
+**Submitting is in person (PV11, checked).** This service has no submit or "mark as filed" endpoint: only preparations,
+which a delegate with `filing:prepare` may create (`filing.prepare`). The permission catalogue keeps `filing.submit`
+in person (an accountant's delegated token gets `owner_in_person_required`), and filing-service's status machine
+requires `filing.submit` for the moves into `filing` and `filed` (no endpoint reaches them yet). When `POST /filings` or a
+receipt route is built it must declare `@Requires("filing.submit", ...)` and, like approval, read the case status
+(`approved`, at the version being filed) from filing-service. A preparation of a case `awaiting_client_approval` or
+`approved` is allowed (same version, the status stays as it is; the BFF does not move it to `prepared`).
 
 ## Filing routes and attachments (FX08, FX12)
 

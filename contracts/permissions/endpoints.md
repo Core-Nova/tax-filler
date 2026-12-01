@@ -55,6 +55,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/cases/{id}/missing` | `case.read` | not compared |
 | GET | `/api/v1/cases/{id}/review` | `case.read` | not compared |
 | POST | `/api/v1/cases/{id}/prepare` | `filing.prepare` | not compared |
+| POST | `/api/v1/cases/{id}/send-to-client` | `case.write` + `filing.prepare` | not compared |
+| POST | `/api/v1/cases/{id}/approve` | `case.write` + `filing.approve` (in person) | not compared |
+| POST | `/api/v1/cases/{id}/send-back` | `case.write` + `filing.approve` (in person) | not compared |
 | GET | `/api/v1/cases/{id}/preparations/{preparationId}/form.pdf` | `filing.prepare` | not compared |
 | GET | `/api/admin/auth/login` | none (anonymous: starts the admin sign-in redirect) | not compared |
 | GET | `/api/admin/auth/callback` | none (anonymous: finishes the admin sign-in redirect) | not compared |
@@ -107,7 +110,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/cases` | `case.read`; decided case by case; a delegate sees only the granted tax years | @DecidedInService |
 | POST | `/cases` | `case.manage` (in person); a delegated token gets 403 `owner_in_person_required` | @Requires |
 | GET | `/cases/{id}` | `case.read` | @Requires |
-| POST | `/cases/{id}/transitions` | `case.write`; `abandoned` also needs `case.manage` (in person); `ready_for_review` reads the missing list (`case.read`) | @Requires |
+| POST | `/cases/{id}/transitions` | `case.write`; `awaiting_client_approval` also needs `filing.prepare`; `approved` and the send-back `filing.approve` (in person); `abandoned` `case.manage` (in person); `ready_for_review` and `awaiting_client_approval` read the missing list (`case.read`) | @Requires |
 | GET | `/cases/{id}/interview` | `case.read` | @Requires |
 | PUT | `/cases/{id}/answers/{key}` | `case.write` | @Requires |
 | GET | `/cases/{id}/documents/required` | `document.read` | @Requires |

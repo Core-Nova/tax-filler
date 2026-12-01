@@ -645,7 +645,7 @@ export interface paths {
          *       `ackRequired: true`) and ERROR (block preparing; `blocking: true`).
          *     - `verify`: not empty → the client shows the not-legal-advice line.
          *     - `canPrepare`: no missing entries, no ERROR issues, status `in_progress`, `ready_for_review` or
-         *       `prepared`.
+         *       `prepared` (not while the return is with the client or approved, PV11).
          *     - `preparation`: the newest preparation for **this** case version, else null (an older version's
          *       preparation is listed in `previousPreparations` only).
          *     Viewing the review does not change the case status. As built: an `item:<id>` ref is turned into its
@@ -681,7 +681,8 @@ export interface paths {
          *        `in_progress` (filing refuses with 409 `case_not_complete` while anything is missing).
          *     4. submission `POST /preparations {caseId, caseVersion}` with an `Idempotency-Key` derived from case id
          *        and version (a repeat returns the same preparation).
-         *     5. filing transition `to: prepared` when not already prepared.
+         *     5. filing transition `to: prepared` when not already prepared (a case `awaiting_client_approval` or `approved`
+         *        keeps its status, PV11).
          *     A transition does not change the case version, so the preparation's `caseVersion` is the reviewed one.
          *     Order of checks as built: missing or malformed `If-Match` → 400 `validation_failed`; ERROR issues (422)
          *     before unacknowledged warnings (409).
@@ -689,6 +690,79 @@ export interface paths {
          *     `in_progress`) and the error is relayed.
          */
         post: operations["prepareReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/send-to-client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a complete return to the client for approval (PV11, accountant)
+         * @description The accountant, acting for the client (acting session: the case call carries the delegated token), sends the
+         *     return to the client: filing `POST /cases/{id}/transitions {to: awaiting_client_approval}` with the version in
+         *     `If-Match`. filing-service allows it from `ready_for_review` or `prepared` when nothing is missing and the
+         *     caller holds `filing.prepare` (scope `filing:prepare`); filing records `case.awaiting_approval` so the client
+         *     can be told. Any later change to the return drops it back to `in_progress`.
+         *     Missing or malformed `If-Match`: 400 `validation_failed` (nothing is called).
+         */
+        post: operations["sendToClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the return the accountant sent (PV11, the client in person)
+         * @description filing `POST /cases/{id}/transitions {to: approved}` with the version in `If-Match`, so the approval is for
+         *     the version the client looked at (another version: 409 `case_changed`). Only the client in person may
+         *     approve (`filing.approve`, in person): an accountant acting for the client gets 403
+         *     `owner_in_person_required` from filing-service, relayed. filing records `case.approved`. A change after the
+         *     approval sends the case back to `in_progress` and voids the approval (journey 13).
+         *     Missing or malformed `If-Match`: 400 `validation_failed` (nothing is called).
+         */
+        post: operations["approveReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/send-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the return back to the accountant with a note (PV11, the client in person)
+         * @description filing `POST /cases/{id}/transitions {to: in_progress, note}` with the version in `If-Match`: the case goes
+         *     back to `in_progress` and the note shows on the case (`statusNote`) until its next status change. The note is
+         *     stored by filing-service only; it is never logged or put in an event. In person only, like approving.
+         *     Missing or malformed `If-Match`, a note over 500 characters or an unknown field: 400 `validation_failed`.
+         */
+        post: operations["sendBackReturn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1521,8 +1595,10 @@ export interface components {
             /** @enum {string} */
             currency: "BGN" | "EUR";
             /** @enum {string} */
-            status: "in_progress" | "ready_for_review" | "prepared" | "abandoned";
+            status: "in_progress" | "ready_for_review" | "prepared" | "awaiting_client_approval" | "approved" | "abandoned";
             version: number;
+            /** @description Why the client sent the return back (PV11), until the next status change; absent otherwise */
+            statusNote?: string;
             /** @description Interview and case reads only (filing-service `Case.outcome`, passed through); the stop screen the interview ended in, else null */
             outcome?: components["schemas"]["SavedOutcome"] | null;
         };
@@ -3226,6 +3302,151 @@ export interface operations {
                 };
             };
             422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    sendToClient: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case, now `awaiting_client_approval` (same version) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `case_changed`, `case_not_complete`, `illegal_transition` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    approveReturn: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case, now `approved` (same version) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `case_changed`, `illegal_transition` (the case is not awaiting approval) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    sendBackReturn: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Why the client sends it back */
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The case, now `in_progress`, with the note in `statusNote` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `case_changed`, `illegal_transition` (the case is not awaiting approval) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
         };

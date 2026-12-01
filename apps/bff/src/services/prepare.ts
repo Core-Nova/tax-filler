@@ -24,6 +24,12 @@ const fail = (status: number, code: string, extra: Partial<Failure> = {}): Failu
   ...extra,
 });
 
+/**
+ * Statuses a prepare leaves as they are: already prepared, or with the client for approval or approved (PV11), where
+ * a PDF of the same version is still wanted and filing-service has no move to `prepared`.
+ */
+const KEEPS_STATUS = ['prepared', 'awaiting_client_approval', 'approved'];
+
 /** The case version from an `If-Match` value such as `"7"`. */
 export function versionOf(ifMatch: string | undefined): number | null {
   const m = /^(?:W\/)?"?(\d{1,9})"?$/.exec(ifMatch?.trim() ?? '');
@@ -89,7 +95,7 @@ export class PrepareService {
       return failureOf(isSuccess(created) ? { status: 502, body: undefined } : created);
 
     let finalCase: CaseSummary = theCase;
-    if (theCase.status !== 'prepared') {
+    if (!KEEPS_STATUS.includes(theCase.status)) {
       const step = await this.transition(p, caseId, 'prepared', version);
       if (!step.ok) return step;
       finalCase = step.value ?? { ...theCase, status: 'prepared' };

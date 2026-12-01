@@ -31,7 +31,7 @@ export interface ServiceSubject {
 
 export type Subject = PersonSubject | ServiceSubject;
 
-/** What is asked about. `owner` is absent for platform records; `locked` once the case is approved or submitted. */
+/** What is asked about. `owner` is absent for platform records; `locked` once the case is being filed or filed. */
 export interface Resource {
   readonly type: string;
   readonly id: string;

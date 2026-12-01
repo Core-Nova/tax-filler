@@ -298,6 +298,13 @@ export class Api {
     );
   }
 
+  /** The client approves the return the accountant sent, at the version they reviewed (PV11, in person). */
+  approve(caseId: string, version: number): Promise<CaseInfo> {
+    return this.request('POST', `${this.caseBase(caseId)}/approve`, undefined, {
+      ifMatch: `"${version}"`,
+    });
+  }
+
   /** Address of the prepared PDF; the browser sends the session cookie. `inline` shows it instead of saving it. */
   preparedPdfUrl(caseId: string, preparationId: string, inline: boolean): string {
     const path = `${this.caseBase(caseId)}/preparations/${encodeURIComponent(preparationId)}/form.pdf`;
