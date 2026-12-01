@@ -13,6 +13,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Code guidelines](engineering/code-guidelines.md): layers, function shape, SOLID, feature flags, docs
 - [Form 2001 check, November 2026](legal/form-2001-check-2026-11.md): our form model and rules against the official form
 - [Documents check, November 2026](legal/documents-check-2026-11.md): the documents we ask for, their fields and where they land, against the official samples
+- [Clickable demo](demo/README.md): the client with no backend and switchable themes, for design feedback
 
 ## Main folders
 

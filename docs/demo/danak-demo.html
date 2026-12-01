@@ -1,0 +1,677 @@
+<meta charset="utf-8">
+<title>Danak Demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Manrope:wght@400;500;600;700;800&family=Nunito:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=Literata:opsz,wght@7..72,500;7..72,600&family=Golos+Text:wght@400;500;600;700&family=Rubik:wght@400;500;600;700&family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap">
+<style>
+/* Demo chrome (the toolbar around the app) follows the viewer's light or dark theme.
+   The app inside reads only --t-* variables, which the theme engine sets from the chosen theme. */
+:root {
+  --ch-bg: #EEF0F3;
+  --ch-panel: #FFFFFF;
+  --ch-fg: #1C2030;
+  --ch-muted: #5E6475;
+  --ch-line: #D7DAE2;
+  --ch-accent: #3B46C4;
+  --ch-stage: #E2E5EB;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ch-bg: #14161D; --ch-panel: #1D2029; --ch-fg: #E9EBF2; --ch-muted: #A0A5B6;
+    --ch-line: #303442; --ch-accent: #9EA8FF; --ch-stage: #0F1116; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ch-bg: #14161D; --ch-panel: #1D2029; --ch-fg: #E9EBF2; --ch-muted: #A0A5B6;
+  --ch-line: #303442; --ch-accent: #9EA8FF; --ch-stage: #0F1116; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--ch-bg); color: var(--ch-fg);
+  font: 14px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex; flex-direction: column;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ch-accent); outline-offset: 2px; }
+
+/* ---------- toolbar ---------- */
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
+  background: var(--ch-panel); border-bottom: 1px solid var(--ch-line);
+  padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--ch-panel); }
+.bar h1 { font-size: 14px; margin: 0; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+.bar h1 small { color: var(--ch-muted); font-weight: 500; margin-left: 6px; }
+.ctl { display: flex; align-items: center; gap: 6px; }
+.ctl label { color: var(--ch-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.seg { display: inline-flex; border: 1px solid var(--ch-line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 5px 10px; cursor: pointer; color: var(--ch-muted); }
+.seg button[aria-pressed="true"] { background: var(--ch-accent); color: var(--ch-panel); }
+.bar select { background: var(--ch-panel); border: 1px solid var(--ch-line); border-radius: 8px; padding: 5px 8px; }
+.bar .reset { border: 1px solid var(--ch-line); background: transparent; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+.bar .spacer { flex: 1; }
+
+/* ---------- theme strip ---------- */
+.themes {
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; gap: 10px; overflow-x: auto; border-bottom: 1px solid var(--ch-line);
+}
+.swatch {
+  flex: 0 0 auto; width: 168px; text-align: left; cursor: pointer;
+  border: 1px solid var(--ch-line); border-radius: 10px; padding: 8px 10px; background: var(--ch-panel);
+}
+.swatch[aria-pressed="true"] { border-color: var(--ch-accent); box-shadow: 0 0 0 1px var(--ch-accent); }
+.swatch b { display: block; font-size: 13px; }
+.swatch span { display: block; font-size: 11px; color: var(--ch-muted); margin-top: 2px; }
+.swatch .dots { display: flex; gap: 4px; margin-top: 6px; }
+.dots i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); }
+
+/* ---------- stage ---------- */
+.stage {
+  flex: 1; background: var(--ch-stage); display: flex; justify-content: center; align-items: flex-start;
+  padding-block: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  min-height: 0;
+}
+.device { background: var(--t-bg); color: var(--t-text); overflow: hidden; display: flex; flex-direction: column; }
+.device.phone { width: 390px; max-width: 100%; height: 800px; max-height: calc(100vh - 170px); min-height: 560px; border-radius: 36px; border: 10px solid #0d0f14; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.device.desktop { width: 100%; max-width: 1180px; height: calc(100vh - 170px); min-height: 560px; border-radius: 12px; border: 1px solid var(--ch-line); box-shadow: 0 10px 40px rgba(0,0,0,.12); }
+.notes { max-width: 1180px; margin: 0 auto; color: var(--ch-muted); font-size: 12px; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* =========================================================================
+   App (themed). Every value below comes from a --t-* token.
+   ========================================================================= */
+.app { font-family: var(--t-font-body); font-size: var(--t-fs-body); line-height: var(--t-lh-body); flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.app h2, .app h3 { margin: 0; font-family: var(--t-font-head); font-weight: var(--t-fw-head); letter-spacing: var(--t-ls-head); text-wrap: balance; }
+.app h2 { font-size: var(--t-fs-h1); line-height: 1.2; }
+.app h3 { font-size: var(--t-fs-h2); line-height: 1.25; }
+.app p { margin: 0; }
+.app .muted { color: var(--t-text2); }
+.app .small { font-size: var(--t-fs-small); }
+.app .num { font-variant-numeric: tabular-nums; }
+
+.topbar { display: flex; align-items: center; gap: var(--t-sp-2); padding: var(--t-sp-3) var(--t-sp-4); border-bottom: 1px solid var(--t-border); background: var(--t-surface); }
+.logo { display: flex; align-items: center; gap: 8px; font-family: var(--t-font-head); font-weight: var(--t-fw-head); font-size: var(--t-fs-h2); color: var(--t-text); cursor: pointer; background: none; border: 0; padding: 0; }
+.logo i { width: 26px; height: 26px; border-radius: var(--t-r-tile); background: var(--t-brand); color: var(--t-on-brand); display: grid; place-items: center; font-style: normal; font-size: 15px; font-weight: 800; }
+.topbar .grow { flex: 1; }
+.iconbtn { border: 1px solid var(--t-border); background: var(--t-surface); border-radius: var(--t-r-pill); padding: 6px 12px; cursor: pointer; color: var(--t-text); font-size: var(--t-fs-small); }
+.acting { background: var(--t-accent2-tint); color: var(--t-text); padding: var(--t-sp-2) var(--t-sp-4); display: flex; gap: var(--t-sp-2); align-items: center; font-size: var(--t-fs-small); border-bottom: 1px solid var(--t-border); }
+.acting b { font-weight: 700; }
+.acting button { margin-left: auto; }
+
+.layout { flex: 1; display: flex; min-height: 0; }
+.side { display: none; width: 240px; border-right: 1px solid var(--t-border); background: var(--t-surface); padding: var(--t-sp-4); flex-direction: column; gap: 4px; overflow-y: auto; }
+.desktop .side { display: flex; }
+.side button { text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: var(--t-r-input); cursor: pointer; color: var(--t-text2); display: flex; justify-content: space-between; gap: 8px; }
+.side button[aria-current="page"] { background: var(--t-brand-tint); color: var(--t-brand); font-weight: 600; }
+.side .label { font-size: var(--t-fs-small); color: var(--t-text2); text-transform: uppercase; letter-spacing: .06em; margin: var(--t-sp-3) 12px 4px; }
+.main { flex: 1; overflow-y: auto; min-width: 0; }
+.page { max-width: 640px; margin: 0 auto; padding: var(--t-sp-5) var(--t-sp-4) var(--t-sp-6); display: flex; flex-direction: column; gap: var(--t-sp-4); }
+.desktop .page { padding-top: var(--t-sp-6); }
+
+.tabbar { display: flex; border-top: 1px solid var(--t-border); background: var(--t-surface); }
+.desktop .tabbar { display: none; }
+.tabbar button { flex: 1; border: 0; background: none; padding: 10px 4px 12px; font-size: 11px; color: var(--t-text2); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tabbar button span { font-size: 18px; line-height: 1; }
+.tabbar button[aria-current="page"] { color: var(--t-brand); font-weight: 700; }
+
+.card { background: var(--t-surface); border: var(--t-card-border); border-radius: var(--t-r-card); box-shadow: var(--t-shadow); padding: var(--t-sp-4); display: flex; flex-direction: column; gap: var(--t-sp-3); }
+.card.flat { box-shadow: none; }
+.card.tint { background: var(--t-brand-tint); border-color: transparent; box-shadow: none; }
+.card.good { background: var(--t-good-tint); border-color: transparent; box-shadow: none; }
+
+.btn { border: 0; border-radius: var(--t-r-button); padding: var(--t-btn-pad); font-weight: 600; cursor: pointer; font-size: var(--t-fs-body); text-transform: var(--t-btn-case); letter-spacing: var(--t-btn-ls); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn.primary { background: var(--t-brand); color: var(--t-on-brand); }
+.btn.primary:hover { background: var(--t-brand-pressed); }
+.btn.secondary { background: transparent; color: var(--t-brand); border: 1.5px solid var(--t-brand); }
+.btn.ghost { background: transparent; color: var(--t-text2); }
+.btn.danger { background: transparent; color: var(--t-error); border: 1.5px solid var(--t-error); }
+.btn.block { width: 100%; }
+.row { display: flex; gap: var(--t-sp-2); flex-wrap: wrap; align-items: center; }
+.row.end { justify-content: flex-end; }
+.stack { display: flex; flex-direction: column; gap: var(--t-sp-2); }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: var(--t-fs-small); font-weight: 600; color: var(--t-text2); }
+.field input, .field textarea, .field select { background: var(--t-input-bg); border: 1.5px solid var(--t-border); border-radius: var(--t-r-input); padding: 12px 14px; font-size: var(--t-fs-body); color: var(--t-text); width: 100%; }
+.field input:focus, .field textarea:focus { outline: none; border-color: var(--t-brand); box-shadow: 0 0 0 3px var(--t-brand-tint); }
+
+.tiles { display: grid; gap: var(--t-sp-2); }
+.tile { text-align: left; background: var(--t-surface); border: 1.5px solid var(--t-border); border-radius: var(--t-r-tile); padding: var(--t-sp-3) var(--t-sp-4); cursor: pointer; display: flex; align-items: center; gap: var(--t-sp-3); font-size: var(--t-fs-tile); font-weight: 500; color: var(--t-text); box-shadow: var(--t-shadow); }
+.tile:hover { border-color: var(--t-brand); }
+.tile[aria-pressed="true"] { border-color: var(--t-brand); background: var(--t-brand-tint); }
+.tile .key { width: 28px; height: 28px; border-radius: var(--t-r-tile); border: 1px solid var(--t-border); display: grid; place-items: center; font-size: 13px; color: var(--t-text2); flex: 0 0 auto; }
+.tile[aria-pressed="true"] .key { background: var(--t-brand); color: var(--t-on-brand); border-color: var(--t-brand); }
+
+.progress { height: 6px; background: var(--t-border); border-radius: 99px; overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--t-brand); border-radius: 99px; transition: width .3s; }
+
+.guide { display: flex; gap: var(--t-sp-3); align-items: flex-start; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--t-accent2); color: var(--t-on-accent2); display: grid; place-items: center; font-family: var(--t-font-head); font-weight: 700; flex: 0 0 auto; }
+.bubble { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 4px var(--t-r-card) var(--t-r-card) var(--t-r-card); padding: var(--t-sp-3) var(--t-sp-4); }
+
+.steps { display: flex; flex-direction: column; gap: var(--t-sp-2); }
+.step { display: flex; align-items: center; gap: var(--t-sp-3); padding: var(--t-sp-3) var(--t-sp-4); background: var(--t-surface); border: var(--t-card-border); border-radius: var(--t-r-tile); cursor: pointer; text-align: left; width: 100%; box-shadow: var(--t-shadow); color: var(--t-text); }
+.step .dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--t-border); display: grid; place-items: center; font-size: 13px; flex: 0 0 auto; color: var(--t-text2); }
+.step.done .dot { background: var(--t-success); border-color: var(--t-success); color: var(--t-on-brand); }
+.step.current .dot { border-color: var(--t-brand); color: var(--t-brand); font-weight: 700; }
+.step .txt { flex: 1; display: flex; flex-direction: column; }
+
+.pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--t-r-pill); font-size: var(--t-fs-small); font-weight: 600; background: var(--t-brand-tint); color: var(--t-brand); white-space: nowrap; }
+.pill.ok { background: color-mix(in srgb, var(--t-success) 14%, transparent); color: var(--t-success); }
+.pill.warn { background: color-mix(in srgb, var(--t-warning) 14%, transparent); color: var(--t-warning); }
+.pill.gold { background: var(--t-good-tint); color: var(--t-text); }
+
+.amount { font-family: var(--t-font-num); font-size: var(--t-fs-amount); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.amount.good { color: var(--t-success); }
+.lines { display: flex; flex-direction: column; }
+.lines div { display: flex; justify-content: space-between; gap: var(--t-sp-3); padding: 10px 0; border-bottom: 1px solid var(--t-border); }
+.lines div:last-child { border-bottom: 0; }
+.lines span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+
+.drop { border: 2px dashed var(--t-border); border-radius: var(--t-r-card); padding: var(--t-sp-5) var(--t-sp-4); text-align: center; display: flex; flex-direction: column; gap: var(--t-sp-2); align-items: center; background: var(--t-surface); cursor: pointer; }
+.drop.over { border-color: var(--t-brand); background: var(--t-brand-tint); }
+.doc { display: flex; gap: var(--t-sp-3); align-items: center; }
+.doc .thumb { width: 40px; height: 52px; border-radius: 6px; background: var(--t-brand-tint); color: var(--t-brand); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: 0 0 auto; }
+.doc .grow { flex: 1; min-width: 0; }
+.doc .grow b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.paper { background: #fff; color: #1d1d1d; border: 1px solid #cfcfcf; border-radius: 4px; padding: 18px; font: 12px/1.45 "Times New Roman", serif; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.paper h4 { margin: 0 0 4px; font-size: 13px; text-align: center; }
+.paper table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.paper td { border: 1px solid #999; padding: 4px 6px; }
+.paper td:last-child { text-align: right; font-variant-numeric: tabular-nums; width: 30%; }
+
+.toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); background: var(--t-text); color: var(--t-bg); padding: 10px 16px; border-radius: var(--t-r-pill); font-size: var(--t-fs-small); box-shadow: var(--t-shadow); white-space: nowrap; z-index: 5; }
+.device { position: relative; }
+.spin { width: 18px; height: 18px; border: 3px solid var(--t-brand-tint); border-top-color: var(--t-brand); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } .progress i { transition: none; } }
+.center { text-align: center; align-items: center; }
+.hr { height: 1px; background: var(--t-border); }
+.slots { display: flex; gap: 4px; }
+.slots i { flex: 1; height: 8px; border-radius: 4px; background: var(--t-border); }
+.slots i.on { background: var(--t-accent2); }
+.note { border-left: 3px solid var(--t-warning); padding: var(--t-sp-2) var(--t-sp-3); background: color-mix(in srgb, var(--t-warning) 8%, var(--t-surface)); border-radius: 0 var(--t-r-input) var(--t-r-input) 0; }
+.check { display: flex; gap: 10px; align-items: flex-start; }
+.check input { width: 20px; height: 20px; accent-color: var(--t-brand); margin-top: 2px; }
+</style>
+
+<header class="bar">
+  <h1>Danak <small>clickable demo · no backend</small></h1>
+  <div class="ctl"><label for="dev">View</label>
+    <div class="seg" id="dev"><button data-dev="phone">Phone</button><button data-dev="desktop">Desktop</button></div></div>
+  <div class="ctl"><label for="mode">Mode</label>
+    <div class="seg" id="mode"><button data-mode="system">Auto</button><button data-mode="light">Light</button><button data-mode="dark">Dark</button></div></div>
+  <div class="ctl"><label for="lang">Language</label>
+    <div class="seg" id="lang"><button data-lang="bg">BG</button><button data-lang="en">EN</button></div></div>
+  <div class="ctl"><label for="role">Signed in as</label>
+    <select id="role"><option value="user">Taxpayer</option><option value="acc">Accountant</option></select></div>
+  <span class="spacer"></span>
+  <button class="reset" id="reset">Start over</button>
+</header>
+<nav class="themes" id="themes" aria-label="Themes"></nav>
+<main class="stage"><div class="device phone" id="device"></div></main>
+<p class="notes" id="themeNote"></p>
+
+<script>
+/* ======================================================================
+   THEMES. Each theme sets every design token. Colours have a light and a
+   dark set. Names describe the look; the sources are only inspiration.
+   ====================================================================== */
+const BASE = {
+  fontBody: 'Inter, system-ui, sans-serif', fontHead: '"Source Serif 4", Georgia, serif', fontNum: 'Inter, system-ui, sans-serif',
+  fwHead: 700, lsHead: '0', fsBody: '17px', lhBody: 1.45, fsSmall: '13px', fsTile: '17px', fsH1: '28px', fsH2: '20px', fsAmount: '34px',
+  sp: [4, 8, 12, 16, 24, 32, 48], rCard: '16px', rInput: '12px', rTile: '12px', rButton: '12px', rPill: '999px',
+  btnPad: '14px 22px', btnCase: 'none', btnLs: '0', cardBorder: '1px solid var(--t-border)', shadow: '0 4px 12px rgba(27,31,59,.06)',
+};
+const THEMES = [
+  { id: 'indigo', name: 'Indigo (today)', why: 'Today\'s tokens in apps/client: indigo brand, gold for good news, Source Serif questions over Inter. Calm and official.',
+    light: { bg: '#FAF9F6', surface: '#FFFFFF', text: '#1B1F3B', text2: '#585D70', brand: '#4338CA', brandPressed: '#3730A3', brandTint: '#EEF0FD', onBrand: '#FFFFFF', accent2: '#F4B740', onAccent2: '#1B1F3B', accent2Tint: '#FEF3D6', good: '#F4B740', goodTint: '#FEF3D6', success: '#15803D', warning: '#B45309', error: '#B91C1C', border: '#E3E5EC', inputBg: '#FFFFFF' },
+    dark: { bg: '#12131F', surface: '#1C1E2E', text: '#ECEDF7', text2: '#A3A6BD', brand: '#A5B4FC', brandPressed: '#C7D2FE', brandTint: '#272B52', onBrand: '#12131F', accent2: '#F4B740', onAccent2: '#12131F', accent2Tint: '#3A2E12', good: '#F4B740', goodTint: '#3A2E12', success: '#4ADE80', warning: '#FB923C', error: '#F87171', border: '#2E3150', inputBg: '#161827' } },
+  { id: 'fresh', name: 'Fresh green', why: 'Like Taxfix: one vivid green for every action, lilac, gold and blue as supporting colours, one rounded geometric sans, big friendly radii and plenty of white.',
+    t: { fontBody: 'Manrope, system-ui, sans-serif', fontHead: 'Manrope, system-ui, sans-serif', fontNum: 'Manrope, system-ui, sans-serif', fwHead: 800, lsHead: '-0.02em', fsH1: '30px', rCard: '24px', rInput: '14px', rTile: '18px', rButton: '999px', btnPad: '15px 26px', cardBorder: '0 solid transparent', shadow: '0 8px 24px rgba(10,60,40,.08)' },
+    light: { bg: '#F5F8F6', surface: '#FFFFFF', text: '#0F2A1F', text2: '#4E6259', brand: '#0A8F5A', brandPressed: '#077247', brandTint: '#E2F5EC', onBrand: '#FFFFFF', accent2: '#B9A6F2', onAccent2: '#1D1440', accent2Tint: '#EFEAFD', good: '#F2C94C', goodTint: '#FDF4D6', success: '#0A8F5A', warning: '#B7660B', error: '#C2362B', border: '#DCE6E1', inputBg: '#F7FAF8' },
+    dark: { bg: '#0D1512', surface: '#15201B', text: '#E6F2EC', text2: '#9DB3A8', brand: '#3DDC97', brandPressed: '#6BE8B1', brandTint: '#173327', onBrand: '#06140E', accent2: '#B9A6F2', onAccent2: '#1D1440', accent2Tint: '#2A2442', good: '#F2C94C', goodTint: '#3A3114', success: '#3DDC97', warning: '#F0A24B', error: '#FF7A6E', border: '#25332C', inputBg: '#111A16' } },
+  { id: 'leaf', name: 'Leaf and sun', why: 'Like Wundertax: friendly forest green with a warm sunny yellow, soft rounded Nunito, warm white background, chatty and reassuring.',
+    t: { fontBody: 'Nunito, system-ui, sans-serif', fontHead: 'Nunito, system-ui, sans-serif', fontNum: 'Nunito, system-ui, sans-serif', fwHead: 800, fsBody: '17px', rCard: '18px', rInput: '12px', rTile: '14px', rButton: '14px', shadow: '0 3px 0 rgba(46,110,70,.10)', cardBorder: '1.5px solid var(--t-border)' },
+    light: { bg: '#FFFDF5', surface: '#FFFFFF', text: '#22332A', text2: '#5B6B61', brand: '#2E7D4F', brandPressed: '#24653F', brandTint: '#E6F3EA', onBrand: '#FFFFFF', accent2: '#FFC93C', onAccent2: '#3A2C00', accent2Tint: '#FFF3CC', good: '#FFC93C', goodTint: '#FFF3CC', success: '#2E7D4F', warning: '#B8610A', error: '#C0392B', border: '#ECE7D6', inputBg: '#FFFFFF' },
+    dark: { bg: '#141A15', surface: '#1C241E', text: '#EEF3EC', text2: '#A8B6AA', brand: '#6CCB8E', brandPressed: '#8FDAA8', brandTint: '#1F3526', onBrand: '#0C1A10', accent2: '#FFC93C', onAccent2: '#2A2000', accent2Tint: '#3A3010', good: '#FFC93C', goodTint: '#3A3010', success: '#6CCB8E', warning: '#F5A54A', error: '#F27B6E', border: '#2C362E', inputBg: '#171E19' } },
+  { id: 'navy', name: 'Trust navy', why: 'Like TurboTax and H&R Block: deep navy text, strong blue buttons, IBM Plex Sans, tighter spacing and smaller radii. Looks like a bank or an office.',
+    t: { fontBody: '"IBM Plex Sans", system-ui, sans-serif', fontHead: '"IBM Plex Sans", system-ui, sans-serif', fontNum: '"IBM Plex Sans", system-ui, sans-serif', fwHead: 600, fsBody: '16px', fsTile: '16px', fsH1: '26px', fsH2: '19px', fsAmount: '32px', sp: [4, 6, 10, 14, 20, 28, 40], rCard: '8px', rInput: '6px', rTile: '6px', rButton: '6px', rPill: '6px', btnPad: '12px 20px', shadow: '0 1px 2px rgba(11,31,58,.08)' },
+    light: { bg: '#F3F6FA', surface: '#FFFFFF', text: '#0B1F3A', text2: '#4A5A70', brand: '#0B5CAB', brandPressed: '#08467F', brandTint: '#E5EEF8', onBrand: '#FFFFFF', accent2: '#00A5A8', onAccent2: '#FFFFFF', accent2Tint: '#DDF4F4', good: '#18A957', goodTint: '#E1F5E9', success: '#137A41', warning: '#A85A00', error: '#B3261E', border: '#D5DDE8', inputBg: '#FFFFFF' },
+    dark: { bg: '#0A1424', surface: '#112036', text: '#E7EEF8', text2: '#9DB0C8', brand: '#5AA3F0', brandPressed: '#8BC0F6', brandTint: '#16304F', onBrand: '#061222', accent2: '#3CCFD1', onAccent2: '#05201F', accent2Tint: '#0F3536', good: '#4CD38A', goodTint: '#123826', success: '#4CD38A', warning: '#F2A44A', error: '#F4776E', border: '#20344F', inputBg: '#0D1A2D' } },
+  { id: 'ink', name: 'Calm ink', why: 'Like Wealthsimple: near-black on a cool off-white, a bookish serif for headings, one ochre accent, square corners and lots of space. Quiet and premium.',
+    t: { fontBody: '"Golos Text", system-ui, sans-serif', fontHead: 'Literata, Georgia, serif', fontNum: '"Golos Text", system-ui, sans-serif', fwHead: 600, lsHead: '-0.01em', fsH1: '32px', fsH2: '21px', fsAmount: '38px', sp: [4, 8, 14, 20, 28, 40, 56], rCard: '4px', rInput: '4px', rTile: '4px', rButton: '4px', rPill: '4px', btnPad: '15px 24px', cardBorder: '1px solid var(--t-border)', shadow: 'none' },
+    light: { bg: '#F4F5F2', surface: '#FFFFFF', text: '#161616', text2: '#5C5F5A', brand: '#161616', brandPressed: '#3A3A3A', brandTint: '#E9EAE6', onBrand: '#FFFFFF', accent2: '#C8892B', onAccent2: '#FFFFFF', accent2Tint: '#F5EBDC', good: '#C8892B', goodTint: '#F5EBDC', success: '#2F6B3F', warning: '#9A5B12', error: '#A3281F', border: '#DADCD6', inputBg: '#FFFFFF' },
+    dark: { bg: '#121312', surface: '#1B1C1B', text: '#EDEDEA', text2: '#A6A8A2', brand: '#EDEDEA', brandPressed: '#FFFFFF', brandTint: '#2A2B29', onBrand: '#121312', accent2: '#E0A54C', onAccent2: '#1A1206', accent2Tint: '#3A2C16', good: '#E0A54C', goodTint: '#3A2C16', success: '#7CC48C', warning: '#E3A35A', error: '#EF7D72', border: '#2E302D', inputBg: '#171817' } },
+  { id: 'coral', name: 'Coral pop', why: 'Like Monzo and Revolut: a hot coral brand on deep navy, Rubik with bold weights, chunky cards and clear contrast. Young and energetic.',
+    t: { fontBody: 'Rubik, system-ui, sans-serif', fontHead: 'Rubik, system-ui, sans-serif', fontNum: 'Rubik, system-ui, sans-serif', fwHead: 700, fsH1: '30px', rCard: '20px', rInput: '14px', rTile: '16px', rButton: '16px', cardBorder: '0 solid transparent', shadow: '0 6px 0 rgba(20,35,60,.06)' },
+    light: { bg: '#F6F4F1', surface: '#FFFFFF', text: '#14233C', text2: '#56627A', brand: '#E2462F', brandPressed: '#C23722', brandTint: '#FDE8E3', onBrand: '#FFFFFF', accent2: '#14233C', onAccent2: '#FFFFFF', accent2Tint: '#E4E8F0', good: '#2BB673', goodTint: '#DFF5EA', success: '#1F8A56', warning: '#B5620B', error: '#C0281B', border: '#E6E1DA', inputBg: '#FFFFFF' },
+    dark: { bg: '#0E1626', surface: '#16213A', text: '#EEF1F7', text2: '#A3AEC4', brand: '#FF6B55', brandPressed: '#FF8E7D', brandTint: '#3A1F22', onBrand: '#1A0804', accent2: '#8FA6D6', onAccent2: '#0E1626', accent2Tint: '#22304F', good: '#47D08F', goodTint: '#13382A', success: '#47D08F', warning: '#F3A657', error: '#FF7B6E', border: '#25324F', inputBg: '#111B30' } },
+  { id: 'rose', name: 'Rose valley', why: 'A Bulgarian touch: deep rose red from the rose oil fields, a pine green second colour, Unbounded headings (made for Cyrillic) over Onest text.',
+    t: { fontBody: 'Onest, system-ui, sans-serif', fontHead: 'Unbounded, system-ui, sans-serif', fontNum: 'Onest, system-ui, sans-serif', fwHead: 600, lsHead: '-0.01em', fsH1: '25px', fsH2: '18px', fsAmount: '32px', rCard: '14px', rInput: '10px', rTile: '10px', rButton: '10px' },
+    light: { bg: '#FBF8F8', surface: '#FFFFFF', text: '#2A1A20', text2: '#6A5A60', brand: '#A3214A', brandPressed: '#841A3B', brandTint: '#F8E6EC', onBrand: '#FFFFFF', accent2: '#1F6F4A', onAccent2: '#FFFFFF', accent2Tint: '#E1F0E8', good: '#1F6F4A', goodTint: '#E1F0E8', success: '#1F6F4A', warning: '#A85C0C', error: '#B3261E', border: '#EADFE2', inputBg: '#FFFFFF' },
+    dark: { bg: '#170F12', surface: '#22171B', text: '#F4ECEF', text2: '#B7A6AD', brand: '#F2789E', brandPressed: '#F79DB9', brandTint: '#3D1E29', onBrand: '#1E070F', accent2: '#5CC08F', onAccent2: '#07170F', accent2Tint: '#16301F', good: '#5CC08F', goodTint: '#16301F', success: '#5CC08F', warning: '#F0A45A', error: '#F47B72', border: '#36262C', inputBg: '#1B1215' } },
+  { id: 'clear', name: 'Clear and large', why: 'For older users and low vision: 20px text, black on white, strong blue, thick borders, big touch targets, no shadows. Meets WCAG AAA contrast for text.',
+    t: { fontBody: '"Golos Text", system-ui, sans-serif', fontHead: '"Golos Text", system-ui, sans-serif', fontNum: '"Golos Text", system-ui, sans-serif', fwHead: 700, fsBody: '20px', fsSmall: '16px', fsTile: '20px', fsH1: '32px', fsH2: '24px', fsAmount: '40px', lhBody: 1.5, sp: [6, 10, 14, 20, 28, 36, 52], rCard: '8px', rInput: '8px', rTile: '8px', rButton: '8px', rPill: '8px', btnPad: '18px 26px', cardBorder: '2px solid var(--t-border)', shadow: 'none' },
+    light: { bg: '#FFFFFF', surface: '#FFFFFF', text: '#000000', text2: '#2B2B2B', brand: '#0033A0', brandPressed: '#00247A', brandTint: '#E3EBFA', onBrand: '#FFFFFF', accent2: '#0033A0', onAccent2: '#FFFFFF', accent2Tint: '#E3EBFA', good: '#005A1E', goodTint: '#E0F2E5', success: '#005A1E', warning: '#7A3E00', error: '#9B0000', border: '#5A5A5A', inputBg: '#FFFFFF' },
+    dark: { bg: '#000000', surface: '#0B0B0B', text: '#FFFFFF', text2: '#E0E0E0', brand: '#9CC0FF', brandPressed: '#C3D8FF', brandTint: '#0F2347', onBrand: '#000000', accent2: '#9CC0FF', onAccent2: '#000000', accent2Tint: '#0F2347', good: '#8EE6A8', goodTint: '#0E2E18', success: '#8EE6A8', warning: '#FFC27A', error: '#FF9B9B', border: '#BDBDBD', inputBg: '#000000' } },
+];
+
+function applyTheme(el, theme, dark) {
+  const t = Object.assign({}, BASE, theme.t || {});
+  const c = dark ? theme.dark : theme.light;
+  const v = {
+    'font-body': t.fontBody, 'font-head': t.fontHead, 'font-num': t.fontNum, 'fw-head': t.fwHead, 'ls-head': t.lsHead,
+    'fs-body': t.fsBody, 'lh-body': t.lhBody, 'fs-small': t.fsSmall, 'fs-tile': t.fsTile, 'fs-h1': t.fsH1, 'fs-h2': t.fsH2, 'fs-amount': t.fsAmount,
+    'r-card': t.rCard, 'r-input': t.rInput, 'r-tile': t.rTile, 'r-button': t.rButton, 'r-pill': t.rPill,
+    'btn-pad': t.btnPad, 'btn-case': t.btnCase, 'btn-ls': t.btnLs, 'card-border': t.cardBorder, shadow: dark ? 'none' : t.shadow,
+    bg: c.bg, surface: c.surface, text: c.text, text2: c.text2, brand: c.brand, 'brand-pressed': c.brandPressed, 'brand-tint': c.brandTint,
+    'on-brand': c.onBrand, accent2: c.accent2, 'on-accent2': c.onAccent2, 'accent2-tint': c.accent2Tint, good: c.good, 'good-tint': c.goodTint,
+    success: c.success, warning: c.warning, error: c.error, border: c.border, 'input-bg': c.inputBg,
+  };
+  t.sp.forEach((n, i) => { v['sp-' + (i + 1)] = n + 'px'; });
+  for (const k in v) el.style.setProperty('--t-' + k, v[k]);
+  el.style.colorScheme = dark ? 'dark' : 'light';
+}
+
+/* ======================================================================
+   STATE (all simulated, kept in memory; only view settings are remembered)
+   ====================================================================== */
+function store(k, v) { try { if (v === undefined) return localStorage.getItem('danak-demo-' + k); localStorage.setItem('danak-demo-' + k, v); } catch (e) { return null; } }
+const prefs = { dev: store('dev') || (innerWidth > 900 ? 'desktop' : 'phone'), mode: store('mode') || 'system', lang: store('lang') || 'bg', theme: store('theme') || 'indigo' };
+let S;
+function fresh() {
+  return {
+    signedIn: false, role: document.getElementById('role') ? document.getElementById('role').value : 'user', year: 2025,
+    answers: {}, q: 0, docs: [], details: { first: 'Мария', last: 'Иванова', egn: '', iban: '', addr: 'гр. Пловдив, ул. Примерна 1' },
+    status: 'in_progress', note: '', acting: null, submitted: false, toast: '',
+    clients: [
+      { id: 'c1', name: 'Мария Иванова', years: '2025', status: 'awaiting_client_approval' },
+      { id: 'c2', name: 'Георги Петров', years: '2024–2025', status: 'in_progress' },
+      { id: 'c3', name: 'Елена Димитрова', years: '2025', status: 'filed' },
+    ],
+    invites: [{ email: 'stefan@example.com', sent: '28.11.2026' }],
+    grants: [{ who: 'Счетоводна кантора „Пример“', scope: 'чете и попълва', years: '2025', until: '31.05.2026' }],
+  };
+}
+S = fresh();
+
+const L = (bg, en) => (prefs.lang === 'bg' ? bg : en);
+const money = n => n.toLocaleString(prefs.lang === 'bg' ? 'bg-BG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + L('лв.', 'BGN');
+
+/* Interview questions (made-up sample, tax year 2025, BGN). */
+const QUESTIONS = [
+  { key: 'employed', kind: 'yesno', bg: 'Работила ли си по трудов договор през 2025 г.?', en: 'Did you work on an employment contract in 2025?', help: ['Доходът от заплата е в Приложение 1 на декларацията.', 'Salary income goes in Appendix 1 of the return.'] },
+  { key: 'employers', kind: 'choice', bg: 'При колко работодатели?', en: 'For how many employers?', opts: [['Един', 'One'], ['Двама', 'Two'], ['Трима или повече', 'Three or more']] },
+  { key: 'children', kind: 'yesno', bg: 'Имаш ли деца под 18 години?', en: 'Do you have children under 18?', help: ['Може да ползваш облекчение за деца.', 'You may claim the relief for children.'] },
+  { key: 'childCount', kind: 'choice', bg: 'Колко деца?', en: 'How many children?', opts: [['Едно', 'One'], ['Две', 'Two'], ['Три или повече', 'Three or more']], when: a => a.children === 0 },
+  { key: 'rent', kind: 'yesno', bg: 'Отдаваше ли имот под наем?', en: 'Did you rent out a property?' },
+  { key: 'donation', kind: 'amount', bg: 'Колко дари на регистрирани организации?', en: 'How much did you donate to registered charities?', hint: ['Напиши 0, ако не си дарявала.', 'Write 0 if you did not donate.'] },
+];
+const visibleQ = () => QUESTIONS.filter(q => !q.when || q.when(S.answers));
+
+function compute() {
+  const income = S.answers.employers === 1 ? 48000 : 36000;
+  const withheld = income * 0.10 * 0.862;
+  const kids = S.answers.children === 0 ? (S.answers.childCount || 0) + 1 : 0;
+  const kidRelief = kids === 0 ? 0 : kids === 1 ? 6000 : kids === 2 ? 12000 : 18000;
+  const donation = Math.min(Number(S.answers.donation || 0), income * 0.05);
+  const base = income * 0.862 - kidRelief - donation;
+  const tax = Math.max(0, base * 0.10);
+  return { income, withheld, kidRelief, donation, base, tax, diff: withheld - tax };
+}
+
+/* ======================================================================
+   SCREENS. Each returns HTML. data-go="route" navigates, data-act runs an action.
+   ====================================================================== */
+const R = {};
+R.signin = () => `
+  <div class="page" style="max-width:420px">
+    <div class="stack center" style="margin-top:var(--t-sp-6)">
+      <div class="logo" style="font-size:var(--t-fs-h1)"><i>Д</i>${L('Данък', 'Danak')}</div>
+      <p class="muted">${L('Годишната данъчна декларация, стъпка по стъпка.', 'Your annual tax return, step by step.')}</p>
+    </div>
+    <form class="card" data-form="signin">
+      <div class="field"><label for="em">${L('Имейл', 'E-mail')}</label><input id="em" type="email" value="${S.role === 'acc' ? 'office@example.com' : 'maria@example.com'}" autocomplete="off"></div>
+      <div class="field"><label for="pw">${L('Парола', 'Password')}</label><input id="pw" type="password" value="demo-password" autocomplete="off"></div>
+      <button class="btn primary block" type="submit">${L('Вход', 'Sign in')}</button>
+      <p class="small muted center">${L('Демо: всеки имейл и парола влизат.', 'Demo: any e-mail and password sign in.')}</p>
+    </form>
+    <p class="small muted center">${L('Нямаш профил?', 'No account?')} <a href="#signin" data-act="toast:${L('В демото регистрацията е като входа.', 'In the demo sign-up works like sign-in.')}" style="color:var(--t-brand)">${L('Регистрация', 'Sign up')}</a></p>
+  </div>`;
+
+function stageState(n) {
+  const q = visibleQ(), answered = q.filter(x => S.answers[x.key] !== undefined).length;
+  return [
+    answered === q.length ? 'done' : answered ? 'current' : 'todo',
+    S.docs.length ? 'done' : answered === q.length ? 'current' : 'todo',
+    S.details.egn ? 'done' : S.docs.length ? 'current' : 'todo',
+    S.status !== 'in_progress' ? 'done' : S.details.egn ? 'current' : 'todo',
+    S.submitted ? 'done' : S.status !== 'in_progress' ? 'current' : 'todo',
+  ][n];
+}
+R.home = () => {
+  const st = [
+    [L('Въпроси', 'Questions'), L('около 5 минути', 'about 5 minutes'), 'interview'],
+    [L('Документи', 'Documents'), L('служебна бележка от работодателя', 'certificate from your employer'), 'documents'],
+    [L('Твоите данни', 'Your details'), L('ЕГН, адрес, IBAN', 'personal number, address, IBAN'), 'details'],
+    [L('Преглед', 'Review'), L('сума за връщане или за плащане', 'refund or amount due'), 'review'],
+    [L('Подаване', 'Submit'), L('одобри и подай в НАП', 'approve and submit to the NRA'), S.submitted ? 'receipt' : 'prepared'],
+  ];
+  const r = compute();
+  return `<div class="page">
+    <div class="guide"><div class="avatar">М</div><div class="bubble"><b>${L('Здравей, Мария!', 'Hello, Maria!')}</b><p class="muted">${L('Аз съм Мара. Ще минем заедно през декларацията за 2025 г.', 'I am Mara. We will go through your 2025 return together.')}</p></div></div>
+    <div class="row" style="justify-content:space-between"><h2>${L('Декларация 2025', 'Return 2025')}</h2><span class="pill">${L('чл. 50 ЗДДФЛ', 'Art. 50 PITA')}</span></div>
+    ${S.status === 'awaiting_client_approval' && S.role === 'user' ? `<div class="card good"><b>${L('Счетоводителят ти подготви декларацията.', 'Your accountant prepared your return.')}</b><p>${L('Прегледай я и я одобри или я върни с бележка.', 'Check it and approve it, or send it back with a note.')}</p><button class="btn primary" data-go="approve">${L('Прегледай', 'Review it')}</button></div>` : ''}
+    ${S.note && S.status === 'in_progress' ? `<div class="note small"><b>${L('Бележка от клиента:', 'Note from the client:')}</b> ${esc(S.note)}</div>` : ''}
+    <div class="steps">${st.map((s, i) => {
+      const k = stageState(i);
+      return `<button class="step ${k}" data-go="${s[2]}"><span class="dot">${k === 'done' ? '✓' : i + 1}</span><span class="txt"><b>${s[0]}</b><span class="small muted">${s[1]}</span></span><span class="pill ${k === 'done' ? 'ok' : ''}">${k === 'done' ? L('готово', 'done') : k === 'current' ? L('в процес', 'in progress') : L('предстои', 'to do')}</span></button>`;
+    }).join('')}</div>
+    ${Object.keys(S.answers).length ? `<div class="card good"><span class="small">${L('Предварителна сума', 'Provisional amount')}</span><div class="amount ${r.diff >= 0 ? 'good' : ''}">${r.diff >= 0 ? '+' : '−'}${money(Math.abs(r.diff))}</div><p class="small muted">${r.diff >= 0 ? L('Очакваме да ти върнат толкова.', 'We expect this to be refunded to you.') : L('Толкова ще доплатиш.', 'You will pay this much.')} ${L('Ще се промени, докато довършваш.', 'It changes as you finish.')}</p></div>` : ''}
+  </div>`;
+};
+
+R.interview = () => {
+  const qs = visibleQ();
+  if (S.q >= qs.length) return R.sectionDone();
+  const q = qs[S.q], a = S.answers[q.key];
+  const pct = Math.round((S.q / qs.length) * 100);
+  let body = '';
+  if (q.kind === 'yesno' || q.kind === 'choice') {
+    const opts = q.kind === 'yesno' ? [['Да', 'Yes'], ['Не', 'No']] : q.opts;
+    body = `<div class="tiles">${opts.map((o, i) => `<button class="tile" aria-pressed="${a === i}" data-act="answer:${i}"><span class="key">${i + 1}</span>${L(o[0], o[1])}</button>`).join('')}</div>`;
+  } else {
+    body = `<form class="stack" data-form="amount"><div class="field"><label for="amt">${L('Сума в лева', 'Amount in BGN')}</label><input id="amt" inputmode="decimal" value="${a ?? ''}" placeholder="0,00"></div><p class="small muted">${L(q.hint[0], q.hint[1])}</p><button class="btn primary" type="submit">${L('Напред', 'Next')}</button></form>`;
+  }
+  return `<div class="page">
+    <div class="row" style="justify-content:space-between"><button class="btn ghost" data-act="${S.q ? 'qback' : 'go:home'}">← ${S.q ? L('Назад', 'Back') : L('Начало', 'Home')}</button><span class="small muted num">${S.q + 1} / ${qs.length}</span></div>
+    <div class="progress"><i style="width:${pct}%"></i></div>
+    <div class="guide"><div class="avatar">М</div><h2>${L(q.bg, q.en)}</h2></div>
+    ${body}
+    ${q.help ? `<details class="card flat"><summary style="cursor:pointer;color:var(--t-brand);font-weight:600">${L('Защо питаме?', 'Why do we ask?')}</summary><p class="muted">${L(q.help[0], q.help[1])}</p></details>` : ''}
+    <p class="small muted center">🔒 ${L('Данните ти са криптирани', 'Your data is encrypted')}</p>
+  </div>`;
+};
+R.sectionDone = () => {
+  const r = compute();
+  return `<div class="page">
+    <div class="card center good" style="padding:var(--t-sp-6) var(--t-sp-4)"><div style="font-size:40px">✓</div><h2>${L('Готово с въпросите', 'Done with the questions')}</h2><p class="muted">${L('Отговорите ти са запазени. Следва: документи.', 'Your answers are saved. Next: documents.')}</p></div>
+    <h3>${L('Облекченията, които намерихме', 'The reliefs we found')}</h3>
+    <div class="card"><div class="lines">
+      ${r.kidRelief ? `<div><span>${L('Облекчение за деца', 'Relief for children')}</span><span>${money(r.kidRelief)}</span></div>` : ''}
+      ${r.donation ? `<div><span>${L('Дарения', 'Donations')}</span><span>${money(r.donation)}</span></div>` : ''}
+      ${!r.kidRelief && !r.donation ? `<div><span class="muted">${L('Не намерихме облекчения.', 'We found no reliefs.')}</span><span></span></div>` : ''}
+    </div></div>
+    <button class="btn primary block" data-go="documents">${L('Към документите', 'On to documents')}</button>
+  </div>`;
+};
+
+R.documents = () => `<div class="page">
+  <h2>${L('Документи', 'Documents')}</h2>
+  <p class="muted">${L('Качи служебната бележка от работодателя (PDF или снимка). Ще прочетем сумите вместо теб.', 'Upload the income certificate from your employer (PDF or photo). We read the amounts for you.')}</p>
+  <label class="drop" id="drop" for="file"><div style="font-size:30px">⬆</div><b>${L('Пусни файл тук или избери', 'Drop a file here or choose one')}</b><span class="small muted">${L('В демото всеки файл „се сканира“ успешно.', 'In the demo any file "scans" fine.')}</span><input id="file" type="file" hidden multiple></label>
+  <button class="btn secondary" data-act="sample">${L('Добави примерна бележка', 'Add a sample certificate')}</button>
+  ${S.docs.length ? `<div class="card">${S.docs.map((d, i) => `<div class="doc"><div class="thumb">${d.type}</div><div class="grow"><b>${esc(d.name)}</b><span class="small muted">${d.state === 'scanning' ? L('Сканираме…', 'Scanning…') : L('Служебна бележка · 2 полета за проверка', 'Income certificate · 2 fields to check')}</span></div>${d.state === 'scanning' ? '<div class="spin" role="status" aria-label="scanning"></div>' : d.checked ? `<span class="pill ok">✓ ${L('проверено', 'checked')}</span>` : `<button class="btn secondary" data-act="check:${i}">${L('Провери', 'Check')}</button>`}</div>${i < S.docs.length - 1 ? '<div class="hr"></div>' : ''}`).join('')}</div>` : ''}
+  ${S.docs.some(d => d.checked) ? `<button class="btn primary block" data-go="details">${L('Напред', 'Next')}</button>` : ''}
+</div>`;
+
+R.check = () => {
+  const i = S.checking, d = S.docs[i], r = compute();
+  return `<div class="page">
+    <button class="btn ghost" data-go="documents" style="align-self:flex-start">← ${L('Документи', 'Documents')}</button>
+    <h2>${L('Провери прочетеното', 'Check what we read')}</h2>
+    <p class="muted">${L('Сравни с документа. Поправи, ако нещо не съвпада.', 'Compare with the document. Fix anything that does not match.')}</p>
+    <div class="paper"><h4>СЛУЖЕБНА БЕЛЕЖКА</h4><div style="text-align:center">за доходи от трудови правоотношения · 2025</div>
+      <table><tr><td>Работодател</td><td>„Пример“ ЕООД</td></tr><tr><td>Облагаем доход</td><td style="background:#fff3b0">${r.income.toFixed(2)}</td></tr><tr><td>Удържан данък</td><td style="background:#fff3b0">${r.withheld.toFixed(2)}</td></tr></table></div>
+    <form class="card" data-form="check">
+      <div class="field"><label for="f1">${L('Облагаем доход', 'Taxable income')}</label><input id="f1" class="num" value="${r.income.toFixed(2)}"></div>
+      <div class="field"><label for="f2">${L('Удържан данък', 'Tax withheld')}</label><input id="f2" class="num" value="${r.withheld.toFixed(2)}"></div>
+      <button class="btn primary block" type="submit">${L('Всичко съвпада', 'Everything matches')}</button>
+    </form>
+  </div>`;
+};
+
+R.details = () => `<div class="page">
+  <h2>${L('Твоите данни', 'Your details')}</h2>
+  <form class="card" data-form="details">
+    <div class="row" style="gap:var(--t-sp-3)"><div class="field" style="flex:1;min-width:140px"><label for="d1">${L('Име', 'First name')}</label><input id="d1" value="${S.details.first}"></div><div class="field" style="flex:1;min-width:140px"><label for="d2">${L('Фамилия', 'Last name')}</label><input id="d2" value="${S.details.last}"></div></div>
+    <div class="field"><label for="d3">${L('ЕГН', 'Personal number (EGN)')}</label><input id="d3" class="num" value="${S.details.egn || '0000000000'}" inputmode="numeric"><span class="small muted">${L('Примерно число, не е истинско.', 'A sample number, not a real one.')}</span></div>
+    <div class="field"><label for="d4">${L('Постоянен адрес', 'Permanent address')}</label><input id="d4" value="${S.details.addr}"></div>
+    <div class="field"><label for="d5">${L('IBAN за връщане на данъка', 'IBAN for the refund')}</label><input id="d5" class="num" value="${S.details.iban || 'BG00 DEMO 0000 0000 0000 00'}"></div>
+    <button class="btn primary block" type="submit">${L('Запази и продължи', 'Save and continue')}</button>
+  </form>
+</div>`;
+
+R.review = () => {
+  const r = compute();
+  return `<div class="page">
+    <h2>${L('Преглед', 'Review')}</h2>
+    <div class="card good center"><span>${r.diff >= 0 ? L('Ще ти върнат', 'You get back') : L('Ще доплатиш', 'You pay')}</span><div class="amount ${r.diff >= 0 ? 'good' : ''}">${money(Math.abs(r.diff))}</div><span class="small muted">${L('Пример с измислени суми', 'Example with made-up amounts')}</span></div>
+    <div class="card"><h3>${L('Как се получава', 'How we got there')}</h3><div class="lines">
+      <div><span>${L('Доход от заплата', 'Salary income')}</span><span>${money(r.income)}</span></div>
+      <div><span>${L('Осигуровки (13,78%)', 'Social security (13.78%)')}</span><span>−${money(r.income * 0.1378)}</span></div>
+      ${r.kidRelief ? `<div><span>${L('Облекчение за деца', 'Relief for children')}</span><span>−${money(r.kidRelief)}</span></div>` : ''}
+      ${r.donation ? `<div><span>${L('Дарения', 'Donations')}</span><span>−${money(r.donation)}</span></div>` : ''}
+      <div><span>${L('Данъчна основа', 'Taxable base')}</span><span>${money(r.base)}</span></div>
+      <div><span>${L('Данък 10%', 'Tax 10%')}</span><span>${money(r.tax)}</span></div>
+      <div><span>${L('Вече удържан', 'Already withheld')}</span><span>${money(r.withheld)}</span></div>
+    </div></div>
+    ${S.role === 'acc' && S.acting ? `<button class="btn primary block" data-act="sendClient">${L('Изпрати на клиента за одобрение', 'Send to the client for approval')}</button>` : `<button class="btn primary block" data-act="prepare">${L('Подготви декларацията', 'Prepare the return')}</button>`}
+  </div>`;
+};
+
+R.prepared = () => {
+  const r = compute();
+  return `<div class="page">
+    <h2>${L('Подготвена декларация', 'Prepared return')}</h2>
+    <p class="muted">${L('Така ще изглежда формуляр 2001. Провери и одобри.', 'This is how form 2001 will look. Check it and approve it.')}</p>
+    <div class="paper"><h4>ГОДИШНА ДАНЪЧНА ДЕКЛАРАЦИЯ</h4><div style="text-align:center">по чл. 50 от ЗДДФЛ за 2025 г. · Приложение № 1</div>
+      <table><tr><td>Ред 1.1 Облагаем доход от трудови правоотношения</td><td>${r.income.toFixed(2)}</td></tr><tr><td>Ред 1.2 Удържан данък</td><td>${r.withheld.toFixed(2)}</td></tr>${r.kidRelief ? `<tr><td>Облекчение за деца (чл. 22в)</td><td>${r.kidRelief.toFixed(2)}</td></tr>` : ''}<tr><td>Данък за довнасяне / възстановяване</td><td>${(-r.diff).toFixed(2)}</td></tr></table>
+      <div style="margin-top:8px;color:#777">ОБРАЗЕЦ · ДЕМО</div></div>
+    <label class="check"><input type="checkbox" id="agree"><span>${L('Проверих данните и декларирам, че са верни.', 'I checked the data and declare that it is correct.')}</span></label>
+    <button class="btn primary block" data-act="submit">${L('Одобри и подай', 'Approve and submit')}</button>
+    <p class="small muted center">${L('Подаването изисква втори фактор. В демото е успешно.', 'Submitting needs a second factor. In the demo it succeeds.')}</p>
+  </div>`;
+};
+
+R.receipt = () => `<div class="page">
+  <div class="card center good" style="padding:var(--t-sp-6) var(--t-sp-4)"><div style="font-size:44px">🎉</div><h2>${L('Декларацията е подадена', 'Your return is submitted')}</h2><p class="muted">${L('Входящ номер', 'Reference number')} <b class="num">DEMO-2025-004217</b></p><p class="small muted">${L('НАП връща данъка до 30 дни след срока.', 'The NRA refunds within 30 days after the deadline.')}</p></div>
+  <button class="btn secondary block" data-go="home">${L('Към началото', 'Back to home')}</button>
+</div>`;
+
+R.approve = () => {
+  const r = compute();
+  return `<div class="page">
+    <h2>${L('Одобри декларацията', 'Approve your return')}</h2>
+    <p class="muted">${L('Подготви я Счетоводна кантора „Пример“. Само ти можеш да я одобриш и подадеш.', 'Prepared by Example Accounting. Only you can approve and submit it.')}</p>
+    <div class="card good center"><span>${L('Ще ти върнат', 'You get back')}</span><div class="amount good">${money(Math.abs(r.diff))}</div></div>
+    <button class="btn primary block" data-act="clientApprove">${L('Одобрявам', 'I approve')}</button>
+    <form class="card flat" data-form="sendback"><div class="field"><label for="nt">${L('Или върни с бележка', 'Or send it back with a note')}</label><textarea id="nt" rows="3" maxlength="500" placeholder="${L('Например: добави втория работодател.', 'For example: add the second employer.')}"></textarea></div><button class="btn secondary" type="submit">${L('Върни на счетоводителя', 'Send back to the accountant')}</button></form>
+  </div>`;
+};
+
+R.account = () => `<div class="page">
+  <h2>${L('Профил и поверителност', 'Profile and privacy')}</h2>
+  <div class="card"><div class="lines"><div><span>${L('Имейл', 'E-mail')}</span><span>maria@example.com</span></div><div><span>${L('Втори фактор', 'Second factor')}</span><span class="pill ok">${L('включен', 'on')}</span></div><div><span>${L('Език', 'Language')}</span><span>${L('Български', 'English')}</span></div></div></div>
+  <button class="step" data-go="grants"><span class="dot">🤝</span><span class="txt"><b>${L('Достъп на счетоводител', 'Accountant access')}</b><span class="small muted">${L('кой може да попълва вместо теб', 'who may fill in for you')}</span></span>›</button>
+  <button class="step" data-go="access"><span class="dot">👁</span><span class="txt"><b>${L('Кой видя данните ми', 'Who saw my data')}</b><span class="small muted">${L('всеки достъп от друг човек', 'every access by someone else')}</span></span>›</button>
+  <div class="row"><button class="btn secondary" data-act="toast:${L('Архивът се подготвя (демо).', 'Preparing your archive (demo).')}">${L('Изтегли данните си', 'Download your data')}</button><button class="btn danger" data-act="toast:${L('В демото нищо не се изтрива.', 'Nothing is deleted in the demo.')}">${L('Изтрий профила', 'Delete account')}</button></div>
+  <button class="btn ghost" data-act="signout">${L('Изход', 'Sign out')}</button>
+</div>`;
+
+R.access = () => `<div class="page">
+  <button class="btn ghost" data-go="account" style="align-self:flex-start">← ${L('Профил', 'Profile')}</button>
+  <h2>${L('Кой видя данните ми', 'Who saw my data')}</h2>
+  <div class="card"><div class="lines">
+    <div><span>${L('Счетоводна кантора „Пример“ промени отговори', 'Example Accounting changed answers')}<br><span class="small muted">29.11.2026 14:12</span></span><span class="pill">${L('счетоводител', 'accountant')}</span></div>
+    <div><span>${L('Счетоводна кантора „Пример“ прочете декларацията', 'Example Accounting read the return')}<br><span class="small muted">29.11.2026 14:02</span></span><span class="pill">${L('счетоводител', 'accountant')}</span></div>
+    <div><span>${L('Подаване към НАП прочете ЕГН', 'Submission to the NRA read the EGN')}<br><span class="small muted">12.03.2026 09:40</span></span><span class="pill gold">${L('услуга', 'service')}</span></div>
+  </div></div>
+</div>`;
+
+R.grants = () => `<div class="page">
+  <button class="btn ghost" data-go="account" style="align-self:flex-start">← ${L('Профил', 'Profile')}</button>
+  <h2>${L('Достъп на счетоводител', 'Accountant access')}</h2>
+  ${S.grants.map((g, i) => `<div class="card"><b>${g.who}</b><p class="small muted">${L('Може', 'May')}: ${L(g.scope, 'read and fill in')} · ${L('година', 'year')} ${g.years} · ${L('до', 'until')} ${g.until}</p><p class="small muted">${L('Не може да одобри или подаде вместо теб.', 'Cannot approve or submit for you.')}</p><button class="btn danger" data-act="revoke:${i}">${L('Спри достъпа', 'End access')}</button></div>`).join('') || `<p class="muted">${L('Никой няма достъп.', 'Nobody has access.')}</p>`}
+  <form class="card flat" data-form="grant"><div class="field"><label for="ge">${L('Покани счетоводител по имейл', 'Invite an accountant by e-mail')}</label><input id="ge" type="email" placeholder="office@example.com"></div><button class="btn secondary" type="submit">${L('Изпрати покана', 'Send invitation')}</button></form>
+</div>`;
+
+const STATUS = {
+  in_progress: ['в процес', 'in progress', ''], awaiting_client_approval: ['чака клиента', 'waiting for client', 'warn'],
+  approved: ['одобрена', 'approved', 'ok'], filed: ['подадена', 'filed', 'ok'],
+};
+R.clients = () => `<div class="page">
+  <div class="row" style="justify-content:space-between"><h2>${L('Клиенти', 'Clients')}</h2><span class="small muted num">${S.clients.length} ${L('от', 'of')} 10 ${L('места', 'slots')}</span></div>
+  <div class="slots">${Array.from({ length: 10 }, (_, i) => `<i class="${i < S.clients.length ? 'on' : ''}"></i>`).join('')}</div>
+  ${S.clients.map(c => `<button class="step" data-act="actFor:${c.id}"><span class="dot">${c.name[0]}</span><span class="txt"><b>${c.name}</b><span class="small muted">${L('години', 'years')} ${c.years}</span></span><span class="pill ${STATUS[c.status][2]}">${L(STATUS[c.status][0], STATUS[c.status][1])}</span></button>`).join('')}
+  <h3>${L('Покани', 'Invitations')}</h3>
+  ${S.invites.map(v => `<div class="card flat"><div class="row" style="justify-content:space-between"><span>${v.email}</span><span class="small muted">${L('изпратена', 'sent')} ${v.sent}</span></div></div>`).join('')}
+  <form class="card flat" data-form="invite"><div class="field"><label for="ie">${L('Помоли клиент за достъп', 'Ask a client for access')}</label><input id="ie" type="email" placeholder="client@example.com"></div><button class="btn secondary" type="submit">${L('Изпрати', 'Send')}</button></form>
+</div>`;
+
+/* ======================================================================
+   SHELL
+   ====================================================================== */
+function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
+function route() { return (location.hash || '').slice(1) || (S.signedIn ? (S.role === 'acc' && !S.acting ? 'clients' : 'home') : 'signin'); }
+function go(r) { if (location.hash.slice(1) === r) render(); else location.hash = r; }
+
+function nav(cur) {
+  const items = S.role === 'acc'
+    ? [['clients', '👥', L('Клиенти', 'Clients')], ['home', '🏠', L('Декларация', 'Return')], ['documents', '📄', L('Документи', 'Documents')], ['account', '⚙', L('Профил', 'Profile')]]
+    : [['home', '🏠', L('Начало', 'Home')], ['interview', '💬', L('Въпроси', 'Questions')], ['documents', '📄', L('Документи', 'Documents')], ['account', '👤', L('Профил', 'Profile')]];
+  const curOf = r => (cur === r || (r === 'interview' && cur === 'sectionDone') || (r === 'documents' && cur === 'check') || (r === 'account' && (cur === 'access' || cur === 'grants'))) ? 'page' : 'false';
+  return {
+    side: `<aside class="side"><div class="label">${L('Декларация 2025', 'Return 2025')}</div>${items.map(i => `<button data-go="${i[0]}" aria-current="${curOf(i[0])}"><span>${i[1]}&nbsp; ${i[2]}</span></button>`).join('')}</aside>`,
+    tabs: `<nav class="tabbar">${items.map(i => `<button data-go="${i[0]}" aria-current="${curOf(i[0])}"><span>${i[1]}</span>${i[2]}</button>`).join('')}</nav>`,
+  };
+}
+
+function render() {
+  const dev = document.getElementById('device');
+  dev.className = 'device ' + prefs.dev;
+  const dark = prefs.mode === 'dark' || (prefs.mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const theme = THEMES.find(t => t.id === prefs.theme) || THEMES[0];
+  applyTheme(dev, theme, dark);
+  let r = route();
+  if (!S.signedIn) r = 'signin';
+  if (!R[r]) r = 'home';
+  const screen = R[r]();
+  if (r === 'signin') {
+    dev.innerHTML = `<div class="app"><div class="main">${screen}</div></div>`;
+  } else {
+    const n = nav(r);
+    const acting = S.acting ? `<div class="acting">👤 ${L('Работиш от името на', 'Acting for')} <b>${S.acting}</b><button class="iconbtn" data-act="stopActing">${L('Край', 'Stop')}</button></div>` : '';
+    dev.innerHTML = `<div class="app"><div class="topbar"><button class="logo" data-go="${S.role === 'acc' && !S.acting ? 'clients' : 'home'}"><i>Д</i>${L('Данък', 'Danak')}</button><span class="grow"></span><button class="iconbtn" data-go="account">${S.role === 'acc' ? L('Кантора „Пример“', 'Example Accounting') : 'Мария'}</button></div>${acting}<div class="layout">${n.side}<div class="main" id="main">${screen}</div></div>${n.tabs}</div>`;
+  }
+  if (S.toast) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = S.toast; dev.appendChild(t); const msg = S.toast; setTimeout(() => { if (S.toast === msg) { S.toast = ''; t.remove(); } }, 2600); }
+  syncBar(theme);
+  wireDrop();
+}
+
+function toast(m) { S.toast = m; render(); }
+
+function addDocs(names) {
+  names.forEach(n => {
+    const d = { name: n, type: /\.pdf$/i.test(n) ? 'PDF' : 'IMG', state: 'scanning', checked: false };
+    S.docs.push(d);
+    setTimeout(() => { d.state = 'ready'; if (route() === 'documents') render(); }, 1600);
+  });
+  render();
+}
+function wireDrop() {
+  const drop = document.getElementById('drop'), file = document.getElementById('file');
+  if (!drop) return;
+  file.onchange = () => addDocs([...file.files].map(f => f.name));
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); addDocs([...e.dataTransfer.files].map(f => f.name)); };
+}
+
+const ACT = {
+  go: r => go(r),
+  toast: m => toast(m),
+  answer: i => {
+    const q = visibleQ()[S.q];
+    S.answers[q.key] = Number(i);
+    if (q.key === 'children' && Number(i) === 1) delete S.answers.childCount;
+    setTimeout(() => { S.q++; render(); }, 180); render();
+  },
+  qback: () => { S.q = Math.max(0, S.q - 1); render(); },
+  sample: () => addDocs([L('служебна-бележка-2025.pdf', 'income-certificate-2025.pdf')]),
+  check: i => { S.checking = Number(i); go('check'); },
+  prepare: () => { S.status = 'ready_for_review'; go('prepared'); },
+  submit: () => {
+    const a = document.getElementById('agree');
+    if (!a.checked) return toast(L('Отметни, че си проверила данните.', 'Tick that you checked the data.'));
+    S.submitted = true; S.status = 'filed'; go('receipt');
+  },
+  sendClient: () => { S.status = 'awaiting_client_approval'; const c = S.clients.find(x => x.name === S.acting); if (c) c.status = 'awaiting_client_approval'; S.toast = L('Изпратено на клиента.', 'Sent to the client.'); go('clients'); S.acting = null; render(); },
+  clientApprove: () => { S.status = 'approved'; S.note = ''; S.toast = L('Одобрено. Остава да я подадеш.', 'Approved. Now submit it.'); go('prepared'); },
+  actFor: id => { const c = S.clients.find(x => x.id === id); S.acting = c.name; S.status = c.status === 'filed' ? 'filed' : c.status; S.toast = L('Отваряме делото на клиента…', 'Opening the client\'s case…'); go('home'); },
+  stopActing: () => { S.acting = null; go('clients'); },
+  revoke: i => { S.grants.splice(Number(i), 1); toast(L('Достъпът е спрян веднага.', 'Access ended at once.')); },
+  signout: () => { S.signedIn = false; S.acting = null; go('signin'); },
+};
+const FORMS = {
+  signin: () => { S.signedIn = true; S.toast = L('Влезе успешно.', 'Signed in.'); go(S.role === 'acc' ? 'clients' : 'home'); },
+  amount: () => { const q = visibleQ()[S.q]; S.answers[q.key] = Number(String(document.getElementById('amt').value).replace(',', '.')) || 0; S.q++; render(); },
+  check: () => { S.docs[S.checking].checked = true; S.toast = L('Сумите са потвърдени.', 'Amounts confirmed.'); go('documents'); },
+  details: () => { S.details.first = val('d1'); S.details.last = val('d2'); S.details.egn = val('d3'); S.details.addr = val('d4'); S.details.iban = val('d5'); S.toast = L('Запазено.', 'Saved.'); go('review'); },
+  sendback: () => { S.note = val('nt').trim() || L('Моля, провери отново.', 'Please check again.'); S.status = 'in_progress'; S.toast = L('Върнато на счетоводителя.', 'Sent back to the accountant.'); go('home'); },
+  grant: () => { S.grants.push({ who: val('ge') || 'office@example.com', scope: 'чете и попълва', years: '2025', until: '31.05.2026' }); toast(L('Поканата е изпратена (демо).', 'Invitation sent (demo).')); },
+  invite: () => { S.invites.push({ email: val('ie') || 'client@example.com', sent: '01.12.2026' }); toast(L('Изпратено (демо).', 'Sent (demo).')); },
+};
+function val(id) { const e = document.getElementById(id); return e ? e.value : ''; }
+
+document.getElementById('device').addEventListener('click', e => {
+  const g = e.target.closest('[data-go]');
+  if (g) { e.preventDefault(); if (g.dataset.go === 'interview' && S.q >= visibleQ().length) S.q = 0; return go(g.dataset.go); }
+  const a = e.target.closest('[data-act]');
+  if (a) { e.preventDefault(); const s = a.dataset.act, k = s.indexOf(':'); const name = k < 0 ? s : s.slice(0, k), arg = k < 0 ? undefined : s.slice(k + 1); if (ACT[name]) ACT[name](arg); }
+});
+document.getElementById('device').addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (f) { e.preventDefault(); FORMS[f.dataset.form](); } });
+document.addEventListener('keydown', e => {
+  if (route() !== 'interview' || /input|textarea/i.test(e.target.tagName)) return;
+  const n = Number(e.key); const tiles = document.querySelectorAll('#device .tile');
+  if (n >= 1 && n <= tiles.length) ACT.answer(n - 1);
+});
+addEventListener('hashchange', () => { render(); const m = document.getElementById('main'); if (m) m.scrollTop = 0; });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+
+/* ---------- toolbar ---------- */
+function syncBar(theme) {
+  document.querySelectorAll('[data-dev]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dev === prefs.dev));
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === prefs.mode));
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === prefs.lang));
+  document.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === prefs.theme));
+  document.getElementById('themeNote').textContent = theme.name + ': ' + theme.why;
+}
+document.getElementById('themes').innerHTML = THEMES.map(t => {
+  const f = Object.assign({}, BASE, t.t || {});
+  return `<button class="swatch" data-theme="${t.id}"><b style="font-family:${f.fontHead.replace(/"/g, '&quot;')}">${t.name}</b><span>${f.fontBody.split(',')[0].replace(/"/g, '')} · ${f.rCard} ${'corners'}</span><span class="dots">${['bg', 'brand', 'accent2', 'good', 'text'].map(k => `<i style="background:${t.light[k]}"></i>`).join('')}</span></button>`;
+}).join('');
+document.querySelector('.bar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.dev) { prefs.dev = b.dataset.dev; store('dev', prefs.dev); }
+  if (b.dataset.mode) { prefs.mode = b.dataset.mode; store('mode', prefs.mode); }
+  if (b.dataset.lang) { prefs.lang = b.dataset.lang; store('lang', prefs.lang); }
+  if (b.id === 'reset') { S = fresh(); location.hash = ''; }
+  render();
+});
+document.getElementById('themes').addEventListener('click', e => { const b = e.target.closest('.swatch'); if (b) { prefs.theme = b.dataset.theme; store('theme', prefs.theme); render(); } });
+document.getElementById('role').addEventListener('change', e => { S = fresh(); S.role = e.target.value; if (S.role === 'user') S.status = 'awaiting_client_approval'; location.hash = ''; render(); });
+render();
+</script>
