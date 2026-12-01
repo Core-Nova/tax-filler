@@ -1,12 +1,28 @@
-# secrets and local config
+# secrets and local config: never commit real values; only the *.example templates are versioned
 .env
-.env.local
-.env.*.local
+.env.*
+*.env
+!.env.example
+!*.env.example
 # development staff accounts written by identity-service DevSeedRunner
 dev-admins.env
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
 secrets/
+kubeconfig*
+*.kubeconfig
+
+# a clone of the GitHub repository made inside this folder (remove it; this folder is the repository)
+/tax-filler/
+
+# Claude Code local files
+.claude/settings.local.json
+.claude/worktrees/
 
 # node
 node_modules/
@@ -53,5 +69,3 @@ expo-env.d.ts
 packages/e2e/playwright-report/
 packages/e2e/test-results/
 
-# Agent worktrees (Claude Code)
-.claude/worktrees/

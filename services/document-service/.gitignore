@@ -1,0 +1,25 @@
+# document-service (Python, uv)
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.import_linter_cache/
+.coverage
+htmlcov/
+*.log
+# OCR language data is downloaded, not versioned (see README)
+tessdata/*.traineddata
+
+# local secrets and config (only *.example templates are versioned)
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example
+*.pem
+*.key

@@ -1,0 +1,22 @@
+# audit-service
+# Gradle and Kotlin build output
+build/
+.gradle/
+.kotlin/
+out/
+bin/
+*.class
+*.log
+# IDE
+.idea/
+*.iml
+
+# local secrets and config (only *.example templates are versioned)
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example
+*.pem
+*.key
+dev-admins.env

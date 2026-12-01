@@ -1,0 +1,12 @@
+# Gradle convention plugins
+# Gradle and Kotlin build output
+build/
+.gradle/
+.kotlin/
+out/
+bin/
+*.class
+*.log
+# IDE
+.idea/
+*.iml
