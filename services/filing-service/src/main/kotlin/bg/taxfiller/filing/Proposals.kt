@@ -1,5 +1,8 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.event.CaseHistoryRecorder
+import bg.taxfiller.filing.model.HistoryChange
+import bg.taxfiller.filing.model.HistoryKind
 import bg.taxfiller.messaging.Bus
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.DurableConsumer
@@ -149,8 +152,14 @@ data class StoredDocument(
 class ItemRepository(
     private val jdbc: JdbcClient,
     private val json: ObjectMapper,
+    private val history: CaseHistoryRecorder,
 ) {
-    /** Replaces everything stored for this document with [values]; [source] is the document id or `typed`. */
+    /**
+     * Replaces everything stored for this document with [values]; [source] is the document id or `typed`. Writes one
+     * `document_confirmed` history entry (PV18) with the values before and after, at the case's current version: call it
+     * in the transaction of the version bump.
+     */
+    @Transactional
     fun replaceForDocument(
         caseId: UUID,
         documentId: UUID,
@@ -159,6 +168,7 @@ class ItemRepository(
         values: Map<String, Any>,
         confirmedBy: UUID,
     ) {
+        val before = valuesOf(caseId, documentId)
         jdbc.sql("delete from item where case_id = ? and document_id = ?").params(caseId, documentId).update()
         values.forEach { (key, value) ->
             jdbc
@@ -170,7 +180,25 @@ class ItemRepository(
                 ).params(UUID.randomUUID(), caseId, documentId, docType, key, json.writeValueAsString(value), source, confirmedBy)
                 .update()
         }
+        val version =
+            jdbc
+                .sql("select version from tax_case where id = ?")
+                .param(caseId)
+                .query(Int::class.java)
+                .single()
+        val change = HistoryChange(caseId, HistoryKind.DOCUMENT_CONFIRMED, "$docType:$documentId", confirmedBy, version, before, values)
+        history.record(change)
     }
+
+    /** What is stored for the document as field key to value, or null when nothing is. */
+    fun valuesOf(
+        caseId: UUID,
+        documentId: UUID,
+    ): Map<String, Any?>? =
+        forCase(caseId)
+            .filter { it.documentId == documentId }
+            .associate { it.key to it.value }
+            .takeIf { it.isNotEmpty() }
 
     /** Removes everything stored for a document of this case; true when there was something. */
     fun deleteForDocument(

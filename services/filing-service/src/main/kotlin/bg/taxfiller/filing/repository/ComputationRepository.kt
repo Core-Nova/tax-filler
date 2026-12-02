@@ -1,10 +1,14 @@
 package bg.taxfiller.filing.repository
 
+import bg.taxfiller.filing.event.CaseHistoryRecorder
+import bg.taxfiller.filing.model.HistoryChange
+import bg.taxfiller.filing.model.HistoryKind
 import bg.taxfiller.filing.model.StoredComputation
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
 import java.sql.ResultSet
 import java.util.UUID
 
@@ -13,6 +17,7 @@ import java.util.UUID
 class ComputationRepository(
     private val jdbc: JdbcClient,
     private val json: ObjectMapper,
+    private val history: CaseHistoryRecorder,
 ) {
     /** The result computed for exactly this version, if there is one. A result of another version is never returned. */
     fun find(
@@ -28,24 +33,32 @@ class ComputationRepository(
 
     /**
      * Stores the result with the pack version and, when the engine reported one, the pack checksum (PV17); when two
-     * requests computed the same version at once the first stays and is returned.
+     * requests computed the same version at once the first stays and is returned. The call that stores it writes the
+     * `computation_stored` history entry (PV18) in the same transaction: the rule-pack and case versions, never the result.
      */
+    @Transactional
     fun save(
         caseId: UUID,
         caseVersion: Int,
         rulePackVersion: String,
         rulePackChecksum: String?,
         result: JsonNode,
+        actor: UUID,
     ): StoredComputation {
-        jdbc
-            .sql(
-                """
-                insert into computation (case_id, case_version, rule_pack_version, rule_pack_checksum, result)
-                values (?, ?, ?, ?, ?::jsonb)
-                on conflict (case_id, case_version) do nothing
-                """.trimIndent(),
-            ).params(caseId, caseVersion, rulePackVersion, rulePackChecksum, json.writeValueAsString(result))
-            .update()
+        val inserted =
+            jdbc
+                .sql(
+                    """
+                    insert into computation (case_id, case_version, rule_pack_version, rule_pack_checksum, result)
+                    values (?, ?, ?, ?, ?::jsonb)
+                    on conflict (case_id, case_version) do nothing
+                    """.trimIndent(),
+                ).params(caseId, caseVersion, rulePackVersion, rulePackChecksum, json.writeValueAsString(result))
+                .update() == 1
+        if (inserted) {
+            val stored = mapOf("caseVersion" to caseVersion, "rulePackVersion" to rulePackVersion)
+            history.record(HistoryChange(caseId, HistoryKind.COMPUTATION_STORED, null, actor, caseVersion, null, stored))
+        }
         return find(caseId, caseVersion)!!
     }
 

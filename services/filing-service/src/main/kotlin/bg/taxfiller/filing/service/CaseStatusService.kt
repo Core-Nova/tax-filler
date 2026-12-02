@@ -57,6 +57,7 @@ class CaseStatusService(
         if (!cases.setStatus(change.caseId, from, to, note)) throw caseChanged()
         val actor = UUID.fromString(principal.auditActor)
         events.statusChanged(locked, from, to, locked.version, actor)
+        cases.recordStatus(locked.id, from, to, locked.version, actor)
         events.approvalStep(locked, to, locked.version, actor)
         return locked.copy(status = to.wire, statusNote = note)
     }

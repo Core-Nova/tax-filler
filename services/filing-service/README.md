@@ -28,7 +28,7 @@ Set-up of the tools and the data stores: [root README, Getting started](../../RE
 ```
 
 Image: `services/filing-service/Dockerfile` (build context is the repository root). Migrations:
-`src/main/resources/db/migration`.
+`src/main/resources/db/migration`. The history of every change to a case (`case_history`, sealed values) is described in SKILL.md, "Case history (PV18)".
 
 ## Configuration
 

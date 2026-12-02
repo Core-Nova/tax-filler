@@ -39,13 +39,14 @@ class ComputationService(
     ): StoredComputation {
         val case = access.authorize(id, principal, Permission.CASE_READ)
         events.delegateRead(case, principal, DataCategory.COMPUTATION)
-        return forCase(case, bearerToken)
+        return forCase(case, bearerToken, UUID.fromString(principal.auditActor))
     }
 
     /** The result for the case's current version: the stored one, or a fresh one from the engine. */
     fun forCase(
         case: TaxCase,
         bearerToken: String,
+        actor: UUID,
     ): StoredComputation {
         var current = case
         repeat(ATTEMPTS) {
@@ -53,7 +54,7 @@ class ComputationService(
             val input = builder.build(current)
             val fresh = cases.find(current.id) ?: throw NotFoundException("case_not_found")
             // data read while the version stayed the same belongs to that version; otherwise read again
-            if (fresh.version == current.version) return compute(current, input, bearerToken)
+            if (fresh.version == current.version) return compute(current, input, bearerToken, actor)
             current = fresh
         }
         throw ConflictException("case_changed", "Someone else changed this return")
@@ -63,6 +64,7 @@ class ComputationService(
         case: TaxCase,
         input: EngineCaseInput,
         bearerToken: String,
+        actor: UUID,
     ): StoredComputation {
         val result =
             try {
@@ -72,7 +74,7 @@ class ComputationService(
             }
         val pack = result["packVersion"]?.takeIf { !it.isNull }?.asText() ?: case.rulePackVersion ?: "unknown"
         val checksum = result["packChecksum"]?.takeIf { !it.isNull }?.asText()
-        return computations.save(case.id, case.version, pack, checksum, result)
+        return computations.save(case.id, case.version, pack, checksum, result, actor)
     }
 
     private companion object {

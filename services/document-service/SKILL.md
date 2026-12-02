@@ -120,6 +120,15 @@ Adding a layout:
 - `DELETE /documents/{id}`
 - `POST /imports/broker-csv` → structured import, no OCR
 
+## Extraction versions (PV18)
+
+`extraction` holds the current extraction of a document. When a document is scanned again (a changed template set, a
+requeue) `Database.save_result` first copies the extraction being replaced into `extraction_version(document_id, version,
+template_set_version, result_json, scanned_at, superseded_at)` in the same transaction (migration 3 in
+`src/docscan/api/db.py`), so earlier readings are kept, numbered from 1; `get_extraction_versions` lists them with the
+current one last. Earlier versions go with the document (`on delete cascade`: delete, `user.deleted`, retention). Nothing
+serves old versions over HTTP yet.
+
 ## Events
 
 Publishes `document.uploaded`, `document.extracted`, `document.failed`,

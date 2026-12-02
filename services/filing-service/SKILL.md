@@ -42,6 +42,31 @@ computation(case_id, case_version, rule_pack_version, rule_pack_checksum, result
 approval(case_id, computation_id, approved_by, approved_at)
 ```
 
+### Case history (PV18)
+
+`case_history(id, case_id, seq, kind, subject, actor_id, case_version, occurred_at, old_enc/old_kid, new_enc/new_kid)`
+(V16, expand-only, `on delete cascade` so erasure removes it). It is **not** the outbox (`outbox_event` carries events with
+ids and counts, never values); the table name `case_event` was left alone to avoid confusion with `CaseEventRecorder`.
+
+- **One row per change**, written by `CaseHistoryRecorder` (`event/`, `SealingCaseHistoryRecorder`) in the transaction of
+  the change, so a failed or rolled-back change leaves none. `CaseHistoryRepository.append` demands a transaction
+  (`MANDATORY`), takes the case row lock and numbers the entry `max(seq) + 1`: numbers are per case, gap-free, from 1
+  (unique `(case_id, seq)` as backstop).
+- Kinds (`HistoryKind`): `answer_set` (subject = question key; old and new value), `answer_obsoleted` (an answer the engine
+  reports obsolete is kept and marked, PV17; its value as old), `answer_cleared` (reserved for a real removal; none yet), `details_changed` (subject `details`; the whole details before and after),
+  `document_confirmed` (confirm of a proposal or typed entry; subject `docType:documentId`; values before and after),
+  `document_removed` (subject = document id; old values), `status_changed` (subject `status`; old and new status, for a
+  transition and for the automatic drop to `in_progress`; never the client's note), `computation_stored` (the call that
+  stored it; new = `{caseVersion, rulePackVersion}`, never the result).
+- `actor_id` is the token's `act.sub` else `sub`; `occurred_at` comes from the injected `Clock`; `case_version` is the
+  version after the change.
+- **Sealed:** old and new values are always stored sealed with `FieldCipher` (AES-GCM bound to case id and the column name
+  `old_enc` / `new_enc`; renaming a column makes stored values unreadable), whatever they are, because answers, details and
+  document values can carry personal data. The `subject` is a stable key and never a personal value.
+- **Read model:** `CaseHistoryService.events(caseId, principal)` returns the opened events in order. It needs `case.read`
+  and `case.personal.reveal` (the taxpayer in person), as it shows personal values whole. No endpoint yet (PV19).
+- Not recorded: the interview's outcome and rule-pack version (derived, no version bump), usage markers, reads.
+
 `currency` is derived from `tax_year` (BGN ≤ 2025, EUR ≥ 2026) and never editable.
 
 ## Status machine

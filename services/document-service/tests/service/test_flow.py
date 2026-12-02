@@ -399,11 +399,44 @@ async def test_stale_awaiting_upload_rows_are_cleaned(client, comps, token, samp
     assert not comps.storage.exists(comps.storage.original_key("alice", old))
 
 
+async def test_rescan_keeps_the_previous_extraction_as_an_earlier_version(
+    client, comps, worker, token, sample
+):
+    tok = token("alice")
+    doc_id = await upload(client, tok, sample.pdf)
+    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await run_worker(worker)
+    assert len(comps.db.get_extraction_versions(doc_id)) == 1  # first scan: nothing earlier
+    first = comps.db.get_extraction(doc_id)
+
+    # a changed template set means the document is read again; the first reading must stay
+    comps.db.transition(doc_id, "done", template_set_version="old-version")
+    await comps.bus.js.publish(
+        comps.settings.scan_subject, json.dumps({"documentId": doc_id}).encode()
+    )
+    await run_worker(worker)
+
+    versions = comps.db.get_extraction_versions(doc_id)
+    assert [v["version"] for v in versions] == [1, 2]
+    assert versions[0]["result_json"] == first["result_json"]
+    assert versions[0]["template_set_version"] == first["template_set_version"]
+    assert versions[1]["template_set_version"] == template_set_version()
+    # the current extraction is still the single row the API serves
+    assert comps.db.get_extraction(doc_id)["template_set_version"] == template_set_version()
+    with comps.db.pool.connection() as c:
+        assert c.execute("select count(*) as n from extraction").fetchone()["n"] == 1
+
+    # deleting the document removes the earlier versions with it
+    comps.db.delete_document(doc_id)
+    with comps.db.pool.connection() as c:
+        assert c.execute("select count(*) as n from extraction_version").fetchone()["n"] == 0
+
+
 async def test_migrations_are_idempotent(comps):
     comps.db.migrate()
     comps.db.migrate()
     with comps.db.pool.connection() as c:
-        assert c.execute("select version_num from alembic_version").fetchone()["version_num"] == "0002"
+        assert c.execute("select version_num from alembic_version").fetchone()["version_num"] == "0003"
 
 
 # ------------------------------------------------------------------------- stuck documents

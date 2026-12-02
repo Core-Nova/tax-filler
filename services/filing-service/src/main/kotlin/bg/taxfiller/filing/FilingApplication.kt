@@ -4,9 +4,12 @@ import bg.taxfiller.common.Currency
 import bg.taxfiller.filing.crypto.EncryptedValue
 import bg.taxfiller.filing.crypto.FieldCipher
 import bg.taxfiller.filing.event.CaseEventRecorder
+import bg.taxfiller.filing.event.CaseHistoryRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
 import bg.taxfiller.filing.model.EngineCaseInput
+import bg.taxfiller.filing.model.HistoryChange
+import bg.taxfiller.filing.model.HistoryKind
 import bg.taxfiller.filing.model.SavedOutcome
 import bg.taxfiller.web.ConflictException
 import com.fasterxml.jackson.databind.JsonNode
@@ -74,6 +77,7 @@ class CaseRepository(
     private val json: ObjectMapper,
     private val events: CaseEventRecorder,
     private val cipher: FieldCipher,
+    private val history: CaseHistoryRecorder,
 ) {
     /** Creates the case for this taxpayer and year, or returns the one that already exists. */
     @Transactional
@@ -143,8 +147,9 @@ class CaseRepository(
     /**
      * Saves an answer and bumps the case version. With [expectedVersion] the write succeeds only if
      * nobody else changed the case in between; returns the new version, or null on a conflict.
-     * A case past `in_progress` drops back to it in the same transaction (see [bumpAndDrop]).
+     * A case past `in_progress` drops back to it in the same transaction (see [bumpAndDrop]); so is the history entry.
      */
+    @Transactional
     fun saveAnswer(
         caseId: UUID,
         key: String,
@@ -154,6 +159,7 @@ class CaseRepository(
         rulePackVersion: String?,
     ): Int? {
         val bumped = bumpAndDrop(caseId, expectedVersion, rulePackVersion, answeredBy) ?: return null
+        val before = storedAnswer(caseId, key)
         jdbc
             .sql(
                 """
@@ -164,13 +170,27 @@ class CaseRepository(
                 """.trimIndent(),
             ).params(caseId, key, json.writeValueAsString(value), answeredBy)
             .update()
+        history.record(HistoryChange(caseId, HistoryKind.ANSWER_SET, key, answeredBy, bumped, before, value))
         return bumped
     }
+
+    private fun storedAnswer(
+        caseId: UUID,
+        key: String,
+    ): Any? =
+        jdbc
+            .sql("select value::text from answer where case_id = ? and question_key = ?")
+            .params(caseId, key)
+            .query(String::class.java)
+            .optional()
+            .map { json.readValue(it, Any::class.java) }
+            .orElse(null)
 
     /**
      * Bumps the case version for a data write by [actor]; with [expectedVersion] only if nobody else changed the
      * case. Null on a conflict. A case that was ready, prepared, awaiting approval or approved drops to `in_progress`.
      */
+    @Transactional
     fun bumpVersion(
         caseId: UUID,
         expectedVersion: Int?,
@@ -206,8 +226,25 @@ class CaseRepository(
                 .query(Int::class.java)
                 .optional()
                 .orElse(null) ?: return null
-        if (drops && from != null) events.statusChanged(locked, from, CaseStatus.IN_PROGRESS, version, actor)
+        if (drops && from != null) {
+            events.statusChanged(locked, from, CaseStatus.IN_PROGRESS, version, actor)
+            recordStatus(caseId, from, CaseStatus.IN_PROGRESS, version, actor)
+        }
         return version
+    }
+
+    /** Writes a history entry (PV18) in the caller's transaction, for changes whose data this repository does not store itself. */
+    fun recordHistory(change: HistoryChange) = history.record(change)
+
+    /** Writes the history entry of a status move (PV18) in the transaction of the move; the status values carry no personal data. */
+    fun recordStatus(
+        caseId: UUID,
+        from: CaseStatus,
+        to: CaseStatus,
+        version: Int,
+        actor: UUID,
+    ) {
+        history.record(HistoryChange(caseId, HistoryKind.STATUS_CHANGED, STATUS, actor, version, from.wire, to.wire))
     }
 
     /** Reads the case and holds its row lock until the surrounding transaction ends. */
@@ -276,16 +313,26 @@ class CaseRepository(
             ).update()
     }
 
-    /** PV17: answers that no longer apply are kept, marked obsolete and left out of [answers]; nothing is deleted. */
+    /**
+     * PV17: answers that no longer apply are kept, marked obsolete and left out of [answers]; nothing is deleted. Each
+     * newly marked answer writes an `answer_obsoleted` history entry (PV18) with its value.
+     */
+    @Transactional
     fun markAnswersObsolete(
         caseId: UUID,
         keys: Collection<String>,
+        actor: UUID,
     ) {
-        keys.forEach {
-            jdbc
-                .sql("update answer set obsolete_at = now() where case_id = ? and question_key = ? and obsolete_at is null")
-                .params(caseId, it)
-                .update()
+        keys.forEach { key ->
+            val before = storedAnswer(caseId, key)
+            val marked =
+                jdbc
+                    .sql("update answer set obsolete_at = now() where case_id = ? and question_key = ? and obsolete_at is null")
+                    .params(caseId, key)
+                    .update() > 0
+            if (marked) {
+                history.record(HistoryChange(caseId, HistoryKind.ANSWER_OBSOLETED, key, actor, versionOf(caseId), before, null))
+            }
         }
     }
 
@@ -297,6 +344,14 @@ class CaseRepository(
             .query { rs, _ -> rs.getString("question_key") }
             .list()
             .toSet()
+
+    private fun versionOf(caseId: UUID): Int? =
+        jdbc
+            .sql("select version from tax_case where id = ?")
+            .param(caseId)
+            .query(Int::class.java)
+            .optional()
+            .orElse(null)
 
     private fun map(
         rs: java.sql.ResultSet,
@@ -327,6 +382,9 @@ class CaseRepository(
     private companion object {
         /** Part of the associated data of the sealed note: renaming it makes stored notes unreadable. */
         const val STATUS_NOTE = "status_note_enc"
+
+        /** Subject of a status entry in the case history. */
+        const val STATUS = "status"
     }
 }
 

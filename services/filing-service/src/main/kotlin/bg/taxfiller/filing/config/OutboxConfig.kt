@@ -1,10 +1,14 @@
 package bg.taxfiller.filing.config
 
+import bg.taxfiller.filing.crypto.FieldCipher
 import bg.taxfiller.filing.event.CaseEventRecorder
+import bg.taxfiller.filing.event.CaseHistoryRecorder
 import bg.taxfiller.filing.event.OutboxCaseEventRecorder
 import bg.taxfiller.filing.event.OutboxRelay
 import bg.taxfiller.filing.event.OutboxScheduler
 import bg.taxfiller.filing.event.OutboxSettings
+import bg.taxfiller.filing.event.SealingCaseHistoryRecorder
+import bg.taxfiller.filing.repository.CaseHistoryRepository
 import bg.taxfiller.filing.repository.OutboxRepository
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.OutboxDecisionRecorder
@@ -57,6 +61,15 @@ class OutboxConfig {
         json: ObjectMapper,
         clock: Clock,
     ): CaseEventRecorder = OutboxCaseEventRecorder(outbox, json, clock)
+
+    /** The history of every change to a case (PV18): sealed values, written in the transaction of the change. */
+    @Bean
+    fun caseHistoryRecorder(
+        history: CaseHistoryRepository,
+        cipher: FieldCipher,
+        json: ObjectMapper,
+        clock: Clock,
+    ): CaseHistoryRecorder = SealingCaseHistoryRecorder(history, cipher, json, clock)
 
     /** Every access decision as `audit.decision.v1`, through the same outbox and relay as the case events. */
     @Bean

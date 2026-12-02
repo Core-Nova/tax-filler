@@ -30,7 +30,7 @@ class MissingService(
     ): MissingResult {
         val case = access.authorize(id, principal, Permission.CASE_READ)
         // the IBAN is needed only when the result is a refund, so the computation of this version comes first
-        val refund = computations.forCase(case, bearerToken).isRefund
+        val refund = computations.forCase(case, bearerToken, UUID.fromString(principal.auditActor)).isRefund
         val fromEngine =
             try {
                 engine.missing(case.taxYear, builder.build(case), bearerToken)

@@ -123,7 +123,16 @@ class CaseController(
     ): InterviewResponse {
         events.delegateRead(case, principal, DataCategory.ANSWERS)
         // an invalid `at` is ignored, as the engine ignores an unknown one
-        return step(case, request.bearer(), at?.takeIf { KEY.matches(it) }, view.takeIf { it == VIEW_BLOCK })
+        return step(
+            case,
+            request.bearer(),
+            UUID.fromString(principal.auditActor),
+            at?.takeIf { KEY.matches(it) },
+            view.takeIf {
+                it ==
+                    VIEW_BLOCK
+            },
+        )
     }
 
     @PutMapping("/cases/{id}/answers/{key}")
@@ -147,7 +156,16 @@ class CaseController(
             ?: throw ConflictException("case_changed", "Someone else changed this return")
         if (cases.claimFirst(case.id, UsageMarker.FIRST_ANSWER)) usage.answered(case)
 
-        return step(cases.find(case.id)!!, token, view = request.getParameter("view").takeIf { it == VIEW_BLOCK })
+        return step(
+            cases.find(case.id)!!,
+            token,
+            UUID.fromString(principal.auditActor),
+            view =
+                request.getParameter("view").takeIf {
+                    it ==
+                        VIEW_BLOCK
+                },
+        )
     }
 
     /**
@@ -159,6 +177,7 @@ class CaseController(
     private fun step(
         initial: TaxCase,
         token: String,
+        actor: UUID,
         at: String? = null,
         view: String? = null,
     ): InterviewResponse {
@@ -167,7 +186,7 @@ class CaseController(
         var step = engine.next(case.taxYear, answers, token, at, view)
         val obsolete = step["obsolete"]?.map { it.asText() } ?: emptyList()
         if (obsolete.isNotEmpty()) {
-            cases.markAnswersObsolete(case.id, obsolete)
+            cases.markAnswersObsolete(case.id, obsolete, actor)
             answers = answers - obsolete.toSet()
             step = engine.next(case.taxYear, answers, token, at, view)
         }

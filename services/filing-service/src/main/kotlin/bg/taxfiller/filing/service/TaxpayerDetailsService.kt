@@ -9,6 +9,8 @@ import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.DeclarationsView
 import bg.taxfiller.filing.model.DetailsInput
 import bg.taxfiller.filing.model.DetailsView
+import bg.taxfiller.filing.model.HistoryChange
+import bg.taxfiller.filing.model.HistoryKind
 import bg.taxfiller.filing.model.Masking
 import bg.taxfiller.filing.model.TaxpayerDetails
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
@@ -59,11 +61,16 @@ class TaxpayerDetailsService(
         principal: Principal,
     ): DetailsView {
         val case = access.authorize(id, principal, Permission.CASE_WRITE)
-        val validated = validator.validate(keepStoredNumbers(input, stored(case.id)))
+        val before = stored(case.id)
+        val validated = validator.validate(keepStoredNumbers(input, before))
+        val actor = UUID.fromString(principal.auditActor)
         val version =
-            cases.bumpVersion(case.id, expectedVersion, UUID.fromString(principal.auditActor))
+            cases.bumpVersion(case.id, expectedVersion, actor)
                 ?: throw ConflictException("case_changed", "Someone else changed this return")
-        repository.save(mapper.toRow(case.id, validated, UUID.fromString(principal.auditActor)))
+        repository.save(mapper.toRow(case.id, validated, actor))
+        cases.recordHistory(
+            HistoryChange(case.id, HistoryKind.DETAILS_CHANGED, DETAILS, actor, version, before.takeUnless { it.isEmpty }, validated),
+        )
         return DetailsView(case.copy(version = version), validated, null, false, whole(case, principal))
     }
 
@@ -115,4 +122,9 @@ class TaxpayerDetailsService(
         sent: String?,
         stored: String?,
     ): String? = if (stored != null && sent != null && Masking.isMaskOf(sent, stored)) stored else sent
+
+    private companion object {
+        /** Subject of a details entry in the case history. */
+        const val DETAILS = "details"
+    }
 }

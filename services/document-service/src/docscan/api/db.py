@@ -177,6 +177,18 @@ class Database:
     ) -> None:
         """Extraction row and status in one transaction (the worker acks after this commits)."""
         with self.pool.connection() as c, c.transaction():
+            # a rescan: the extraction being replaced becomes the next earlier version (row lock
+            # first, so two scans of one document number their versions one after the other)
+            c.execute(
+                """insert into extraction_version
+                     (document_id, version, template_set_version, result_json, scanned_at)
+                   select e.document_id,
+                          (select coalesce(max(v.version), 0) + 1 from extraction_version v
+                            where v.document_id = e.document_id),
+                          e.template_set_version, e.result_json, e.created_at
+                     from extraction e where e.document_id = %s for update of e""",
+                (doc_id,),
+            )
             c.execute(
                 """insert into extraction (document_id, template_set_version, result_json)
                    values (%s,%s,%s)
@@ -198,6 +210,25 @@ class Database:
                 (doc_id,),
             ).fetchone()
         return row
+
+    def get_extraction_versions(self, doc_id: uuid.UUID | str) -> list[dict[str, Any]]:
+        """Every extraction of the document, oldest first, numbered from 1; the last one is the
+        current one (what ``get_extraction`` returns)."""
+        with self.pool.connection() as c:
+            earlier = c.execute(
+                """select version, template_set_version, result_json, scanned_at
+                   from extraction_version where document_id = %s order by version""",
+                (doc_id,),
+            ).fetchall()
+            current = c.execute(
+                """select template_set_version, result_json, created_at as scanned_at
+                   from extraction where document_id = %s""",
+                (doc_id,),
+            ).fetchone()
+        if current is not None:
+            current["version"] = len(earlier) + 1
+            earlier.append(current)
+        return earlier
 
     def delete_document(self, doc_id: uuid.UUID | str) -> bool:
         with self.pool.connection() as c:

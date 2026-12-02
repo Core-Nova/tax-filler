@@ -7,7 +7,10 @@ import bg.taxfiller.filing.ProposalRepository
 import bg.taxfiller.filing.TaxCase
 import bg.taxfiller.filing.dto.DocumentValuesResponse
 import bg.taxfiller.filing.event.CaseEventRecorder
+import bg.taxfiller.filing.event.CaseHistoryRecorder
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.model.HistoryChange
+import bg.taxfiller.filing.model.HistoryKind
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ConflictException
@@ -29,6 +32,7 @@ class DocumentEntryService(
     private val proposals: ProposalRepository,
     private val engine: EngineClient,
     private val events: CaseEventRecorder,
+    private val history: CaseHistoryRecorder,
 ) {
     /** The engine's field list (labels, types, choices) of a document type; 404 `document_type_unknown`. */
     fun fields(
@@ -67,11 +71,17 @@ class DocumentEntryService(
         principal: Principal,
     ): TaxCase {
         val case = access.authorize(caseId, principal, Permission.DOCUMENT_UPLOAD, Permission.CASE_WRITE)
+        val before = items.valuesOf(case.id, documentId)
         val hadItems = items.deleteForDocument(case.id, documentId)
         val hadProposal = proposals.delete(case.id, documentId)
         if (!hadItems && !hadProposal) throw NotFoundException("document_not_found")
-        cases.bumpVersion(case.id, expectedVersion, UUID.fromString(principal.auditActor))
-            ?: throw ConflictException("case_changed", "Someone else changed this return")
+        val actor = UUID.fromString(principal.auditActor)
+        val version =
+            cases.bumpVersion(case.id, expectedVersion, actor)
+                ?: throw ConflictException("case_changed", "Someone else changed this return")
+        if (before != null) {
+            history.record(HistoryChange(case.id, HistoryKind.DOCUMENT_REMOVED, documentId.toString(), actor, version, before, null))
+        }
         return cases.find(case.id)!!
     }
 

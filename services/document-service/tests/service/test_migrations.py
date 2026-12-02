@@ -57,13 +57,14 @@ def test_upgrade_on_an_empty_schema_creates_the_tables(conninfo, schema):
         conninfo, schema, "document"
     )
     assert {"document_id", "result_json"} <= _columns(conninfo, schema, "extraction")
-    assert _version(conninfo, schema) == ["0002"]
+    assert {"document_id", "version"} <= _columns(conninfo, schema, "extraction_version")
+    assert _version(conninfo, schema) == ["0003"]
 
 
 def test_upgrade_twice_changes_nothing(conninfo, schema):
     upgrade(conninfo, schema)
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0002"]
+    assert _version(conninfo, schema) == ["0003"]
 
 
 def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo, schema):
@@ -77,7 +78,7 @@ def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo,
             "'image/png', 'a')"
         )
     upgrade(conninfo, schema)  # would fail with "relation already exists" if it recreated them
-    assert _version(conninfo, schema) == ["0002"]
+    assert _version(conninfo, schema) == ["0003"]
     with psycopg.connect(conninfo) as c:
         assert c.execute(f'select count(*) from "{schema}".document').fetchone()[0] == 1
         assert c.execute(f'select count(*) from "{schema}".schema_migrations').fetchone()[0] == 2
