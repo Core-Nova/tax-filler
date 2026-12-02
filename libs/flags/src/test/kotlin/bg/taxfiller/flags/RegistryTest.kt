@@ -33,7 +33,7 @@ class RegistryTest {
         """.trimIndent()
 
     @Test
-    fun `the packed registry has the first six flags`() {
+    fun `the packed registry has all the flags`() {
         val registry = FlagRegistry.fromClasspath()
         registry.definitions.map { it.key }.shouldContainExactlyInAnyOrder(
             "questionnaire.guide",
@@ -43,6 +43,9 @@ class RegistryTest {
             "email.reminders",
             "cookies.consent_banner",
             "accountant.network",
+            "client.min_version_ios",
+            "client.min_version_android",
+            "client.min_version_web",
         )
         registry.find("questionnaire.guide")!!.default shouldBe true
         registry.find("email.reminders")!!.client shouldBe false

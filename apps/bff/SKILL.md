@@ -139,6 +139,16 @@ renews an access token (within 60 s of expiry) exactly once per session, through
 - Backward compatibility: old mobile app versions live for months. Additive
   changes only within a version; the BFF absorbs downstream changes.
 
+## Client version (PV16)
+
+`clientVersion.ts` (onRequest hook, registered when the flag service exists) compares `X-Client-Version`
+with the minimum of `X-Client-Platform` (`ios`, `android`, `web`), read through the flag client from the
+variant flags `client.min_version_<platform>` (server-side only, `client: false`; default `0.0.0`). Older is
+**426** problem `client_update_required`. No header, an unparsable version or an unknown platform passes;
+`/api/v1/health`, `/flags` and `/version` are exempt. The CORS preflight allows both headers. To raise a
+minimum, override the flag in admin-service with one of the registry's `variants` (add the next version to
+`flags/registry.yaml` first).
+
 ## Tests
 
 - Consumer-driven contract tests (Pact): the client's expectations of the BFF,

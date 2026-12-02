@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import { Api, type Me } from './api/client';
 import { getAnswerQueue } from './features/questionnaire/api/answerQueueInstance';
+import { clientInfo } from './features/update/model/clientInfo';
 import { loadFlags } from './features/flags/api/loadFlags';
 import { type Language, type MessageKey, errorText, translate } from './i18n/messages';
 import { type Colors, palette } from './theme/tokens';
@@ -58,6 +59,12 @@ export function useAuth(): Auth {
   return v;
 }
 
+// ---- client version ----------------------------------------------------------------------
+
+const UpdateContext = createContext(false);
+/** True once the BFF answered 426 `client_update_required`. */
+export const useUpdateRequired = () => useContext(UpdateContext);
+
 const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? 'http://localhost:8080';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -76,7 +83,17 @@ export function Providers({ children }: { children: ReactNode }) {
     [lang],
   );
 
-  const api = useMemo(() => new Api({ baseUrl: BFF_URL }), []);
+  // Set when the BFF says this version is too old (426); the layout then shows the update screen.
+  const [updateRequired, setUpdateRequired] = useState(false);
+  const api = useMemo(
+    () =>
+      new Api({
+        baseUrl: BFF_URL,
+        clientInfo: clientInfo(),
+        onUpdateRequired: () => setUpdateRequired(true),
+      }),
+    [],
+  );
   const [state, setState] = useState<AuthState>({ status: 'loading' });
 
   // False once the provider unmounts: answers that arrive later are dropped, not applied.
@@ -129,7 +146,9 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeContext.Provider value={colors}>
       <I18nContext.Provider value={i18n}>
-        <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>
+        <UpdateContext.Provider value={updateRequired}>
+          <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>
+        </UpdateContext.Provider>
       </I18nContext.Provider>
     </ThemeContext.Provider>
   );

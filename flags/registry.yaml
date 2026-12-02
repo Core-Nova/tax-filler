@@ -64,3 +64,33 @@ flags:
     default: false
     client: true
     removeBy: '2027-09-30'
+
+  # Minimum client version per platform (PV16). Variant flags because the registry has no free
+  # string flags: the variants are the versions an operator may require; add the next one here
+  # when a release needs it. The BFF answers 426 client_update_required below the value.
+  client.min_version_ios:
+    description: Oldest iOS app version the BFF still serves; older apps get 426 client_update_required
+    owner: client
+    type: variant
+    variants: ['0.0.0', '0.1.0', '0.2.0', '0.3.0', '1.0.0']
+    default: '0.0.0'
+    client: false
+    removeBy: '2027-12-31'
+
+  client.min_version_android:
+    description: Oldest Android app version the BFF still serves; older apps get 426 client_update_required
+    owner: client
+    type: variant
+    variants: ['0.0.0', '0.1.0', '0.2.0', '0.3.0', '1.0.0']
+    default: '0.0.0'
+    client: false
+    removeBy: '2027-12-31'
+
+  client.min_version_web:
+    description: Oldest web build version the BFF still serves; older builds get 426 client_update_required
+    owner: client
+    type: variant
+    variants: ['0.0.0', '0.1.0', '0.2.0', '0.3.0', '1.0.0']
+    default: '0.0.0'
+    client: false
+    removeBy: '2027-12-31'

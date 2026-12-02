@@ -87,10 +87,13 @@ describe('shared test vectors (the same file libs/flags runs)', () => {
 });
 
 describe('registry', () => {
-  it('reads the repository registry with the first six flags', () => {
+  it('reads the repository registry with its flags', () => {
     const registry = FlagRegistry.fromFile(REPOSITORY_REGISTRY);
     expect(registry.definitions.map((d) => d.key).sort()).toEqual([
       'accountant.network',
+      'client.min_version_android',
+      'client.min_version_ios',
+      'client.min_version_web',
       'cookies.consent_banner',
       'documents.qr_handoff',
       'email.reminders',

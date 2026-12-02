@@ -25,6 +25,12 @@ matches, otherwise off. A variant flag with an override returns the rule's `vari
 them matches, otherwise its default. The bucket is the first four bytes of
 `sha256("<flagKey>:<subject>")` as an unsigned big-endian number, modulo 100.
 
+## Version flags
+
+`client.min_version_ios|android|web` are variant flags (`client: false`): the BFF reads them to answer 426
+`client_update_required` to older apps (see apps/bff/SKILL.md). The variants list the versions an operator
+may require; a release that needs a new minimum adds it to `variants` first.
+
 ## Checks
 
 - `pnpm flags:check` validates the schema and fails when a flag is past `removeBy`

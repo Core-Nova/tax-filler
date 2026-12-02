@@ -17,6 +17,7 @@ import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
 import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
 import { type DelegationDeps, registerDelegationRoutes } from './routes/delegation.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
+import { registerClientVersionCheck } from './clientVersion.js';
 import { registerFlagRoutes } from './routes/flags.js';
 import { registerPasswordResetRoutes } from './routes/passwordReset.js';
 import type { EstimateService } from './services/estimate.js';
@@ -158,12 +159,15 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       reply.header('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE');
       reply.header(
         'access-control-allow-headers',
-        'content-type,x-csrf-token,x-request-id,if-match',
+        'content-type,x-csrf-token,x-request-id,if-match,x-client-version,x-client-platform',
       );
       reply.header('access-control-max-age', '600');
       return reply.code(204).send();
     }
   });
+
+  // a client older than the minimum gets 426 before sign-in and routing (PV16)
+  if (deps.flags) registerClientVersionCheck(app, deps.flags);
 
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-request-id', req.id);

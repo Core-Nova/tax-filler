@@ -175,6 +175,13 @@ return with nothing answered. All of it sits behind flag `questionnaire.guide`
 (`features/flags/useFlag`: values from the BFF's `/api/v1/flags`, static defaults in
 `model/definitions.ts` while loading or offline; a test keeps them equal to `flags/registry.yaml`).
 
+**Client version (PV16)** — the API client sends `X-Client-Version` (`expo.version` of app.json via
+`expo-constants`) and `X-Client-Platform` (`ios`, `android`, `web`) on every request
+(`features/update/model/clientInfo.ts`). On a 426 `client_update_required` the API client calls
+`onUpdateRequired`; `Providers` sets `useUpdateRequired()` and the root layout's `UpdateGate` routes to
+`/update-app` (`app/update-app.tsx`, texts in `i18n/updateMessages.ts`): a phone opens its store page
+(`storeUrl`, overridable with `EXPO_PUBLIC_STORE_URL_IOS|ANDROID`), the web app reloads.
+
 **Answer tile** (`components/AnswerTile`) — full width, min 64, label centred Inter 18/24 500,
 2px Heather border, radius 12, soft shadow; selected = Indigo border, Lilac wash, tick at right;
 pressed = Deep indigo border; disabled faded. Single choice still advances 200 ms after the tap;

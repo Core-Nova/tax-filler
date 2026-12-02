@@ -35,3 +35,6 @@ export type UploadTicket = Schemas['UploadTicket'];
 export type Proposal = Schemas['Proposal'];
 export type EstimateRequest = Schemas['EstimateRequest'];
 export type EstimateResponse = Schemas['EstimateResponse'];
+
+/** `X-Client-Platform` values; a 426 problem has `code` `client_update_required` (type-only: the client keeps its own literals). */
+export type ClientPlatform = 'ios' | 'android' | 'web';

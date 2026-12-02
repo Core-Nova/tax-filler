@@ -41,6 +41,12 @@ info:
     failure becomes 502 `upstream_error` (taxpayer routes) or `upstream_unavailable` (admin routes), so
     nothing internal reaches the browser. The `title` of a relayed error is generic: clients map `code` to text.
 
+    **Client version (PV16).** The app sends `X-Client-Version` (semantic version, e.g. `0.1.0`) and
+    `X-Client-Platform` (`ios`, `android` or `web`). Below the minimum of that platform (feature flags
+    `client.min_version_ios|android|web`) every `/api/v1` route except health, flags and version answers
+    **426 `client_update_required`**; the app then shows its update screen. A request without the version
+    header, with a version that is not semantic or with another platform passes (older tools, probes).
+
     **Concurrency.** Changing case calls take `If-Match: "<case version>"` and pass it on; a stale version
     is **409 `case_changed`** (the BFF.SKILL mentions 412; the code relays filing-service's 409).
 
@@ -423,6 +429,9 @@ paths:
         session). The browser sends `csrfToken` back in `X-CSRF-Token` on changing requests.
       x-permission: none
       x-permission-reason: 'the caller''s own session (who is signed in, CSRF token); no stored user data'
+      parameters:
+        - { $ref: '#/components/parameters/ClientVersion' }
+        - { $ref: '#/components/parameters/ClientPlatform' }
       responses:
         '200':
           description: The caller
@@ -430,6 +439,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Problem' }
+        '426': { $ref: '#/components/responses/ClientUpdateRequired' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
   /api/v1/cases:
     post:
@@ -2072,6 +2082,21 @@ components:
         stored answer of each in `page.values`) for clients that show a block per page. Any other value
         is ignored.
       schema: { type: string, const: block }
+    ClientVersion:
+      name: X-Client-Version
+      in: header
+      required: false
+      description: |
+        The app's semantic version. Older than the platform's minimum is 426 `client_update_required`.
+        Absent or not a semantic version: not checked. Applies to every `/api/v1` route except
+        health, flags and version.
+      schema: { type: string, examples: ['0.1.0'] }
+    ClientPlatform:
+      name: X-Client-Platform
+      in: header
+      required: false
+      description: "`ios`, `android` or `web`; selects the minimum version. Anything else: not checked."
+      schema: { type: string, enum: [ios, android, web] }
     IfMatch:
       name: If-Match
       in: header
@@ -2129,6 +2154,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/DenyProblem' }
+    ClientUpdateRequired:
+      description: "`client_update_required`: the app is older than the minimum for its platform (`X-Client-Version`, `X-Client-Platform`); update it"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Problem:
       description: Error (problem details with a stable `code` and `requestId`)
       content:
@@ -2237,7 +2267,7 @@ components:
             case_not_found, document_not_found, page_not_found, not_found, staff_role_required (admin routes, the
             BFF's own role check), upstream_error,
             upstream_unavailable (admin routes), session_refresh_busy (503), request_failed (a service error without a code),
-            internal_error. Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
+            internal_error, client_update_required (426, the app is older than the minimum for its platform). Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
             (see `Forbidden`). Relayed from services unchanged: the codes of filing.yaml, document.yaml,
             identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
             missing_from, missing_to, invalid_date,

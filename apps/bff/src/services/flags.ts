@@ -37,6 +37,13 @@ export class ClientFlagService {
       revision: this.store.current().revision,
     };
   }
+
+  /** A server-side variant flag for everyone (not sent to the client); null when the flag is not in the registry. */
+  async variant(key: string): Promise<string | null> {
+    const flag = this.store.current().flags.find((f) => f.definition.key === key);
+    if (!flag || flag.definition.type !== 'variant') return null;
+    return this.client.getStringValue(key, flag.definition.default as string, { roles: [] });
+  }
 }
 
 /** The token the snapshot call presents: the fixed override if set, else a cached client-credentials token. */

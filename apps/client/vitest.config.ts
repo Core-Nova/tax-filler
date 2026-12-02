@@ -16,6 +16,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('./test/stubs/react-native-svg.tsx', import.meta.url)),
       },
       {
+        find: /^expo-constants$/,
+        replacement: fileURLToPath(new URL('./test/stubs/expo-constants.ts', import.meta.url)),
+      },
+      {
         find: /^react-native-safe-area-context$/,
         replacement: fileURLToPath(
           new URL('./test/stubs/react-native-safe-area-context.tsx', import.meta.url),

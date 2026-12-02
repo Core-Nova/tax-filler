@@ -51,6 +51,10 @@ export class ApiError extends Error {
 export interface ApiOptions {
   baseUrl: string;
   fetchImpl?: typeof fetch;
+  /** Sent as `X-Client-Version` and `X-Client-Platform` on every request (PV16); omitted when not set. */
+  clientInfo?: { version: string; platform: 'ios' | 'android' | 'web' };
+  /** Called once per answer of 426 `client_update_required`, before the error is thrown. */
+  onUpdateRequired?: () => void;
 }
 
 export class Api {
@@ -350,17 +354,24 @@ export class Api {
     if (extra?.ifMatch) headers['if-match'] = extra.ifMatch;
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (method !== 'GET' && this.csrfToken) headers['x-csrf-token'] = this.csrfToken;
+    const info = this.options.clientInfo;
+    if (info) {
+      headers['x-client-version'] = info.version;
+      headers['x-client-platform'] = info.platform;
+    }
 
     const abort = extra?.timeoutMs ? new AbortController() : undefined;
     const timer = abort ? setTimeout(() => abort.abort(), extra?.timeoutMs) : undefined;
     try {
-      return await this.fetchImpl(`${this.options.baseUrl}${path}`, {
+      const res = await this.fetchImpl(`${this.options.baseUrl}${path}`, {
         method,
         headers,
         credentials: 'include',
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         ...(abort ? { signal: abort.signal } : {}),
       });
+      if (res.status === 426) this.options.onUpdateRequired?.();
+      return res;
     } catch {
       throw new ApiError(0, 'network');
     } finally {

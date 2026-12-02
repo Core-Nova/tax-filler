@@ -1446,7 +1446,7 @@ export interface components {
              *     case_not_found, document_not_found, page_not_found, not_found, staff_role_required (admin routes, the
              *     BFF's own role check), upstream_error,
              *     upstream_unavailable (admin routes), session_refresh_busy (503), request_failed (a service error without a code),
-             *     internal_error. Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
+             *     internal_error, client_update_required (426, the app is older than the minimum for its platform). Every permission refusal, the BFF's or relayed, is a 403 whose code is a `DenyReason`
              *     (see `Forbidden`). Relayed from services unchanged: the codes of filing.yaml, document.yaml,
              *     identity.yaml and the admin-service flag and usage APIs (flag_not_found, unknown_environment,
              *     missing_from, missing_to, invalid_date,
@@ -1970,6 +1970,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["DenyProblem"];
             };
         };
+        /** @description `client_update_required`: the app is older than the minimum for its platform (`X-Client-Version`, `X-Client-Platform`); update it */
+        ClientUpdateRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Error (problem details with a stable `code` and `requestId`) */
         Problem: {
             headers: {
@@ -2008,6 +2017,14 @@ export interface components {
         CsrfToken: string;
         /** @description `block` adds `step.page` (every applicable question of the current question's block, with the stored answer of each in `page.values`) for clients that show a block per page. Any other value is ignored. */
         View: "block";
+        /**
+         * @description The app's semantic version. Older than the platform's minimum is 426 `client_update_required`.
+         *     Absent or not a semantic version: not checked. Applies to every `/api/v1` route except
+         *     health, flags and version.
+         */
+        ClientVersion: string;
+        /** @description `ios`, `android` or `web`; selects the minimum version. Anything else: not checked. */
+        ClientPlatform: "ios" | "android" | "web";
         /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
         IfMatch: string;
         /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
@@ -2381,7 +2398,16 @@ export interface operations {
     getMe: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The app's semantic version. Older than the platform's minimum is 426 `client_update_required`.
+                 *     Absent or not a semantic version: not checked. Applies to every `/api/v1` route except
+                 *     health, flags and version.
+                 */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description `ios`, `android` or `web`; selects the minimum version. Anything else: not checked. */
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2397,6 +2423,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            426: components["responses"]["ClientUpdateRequired"];
             503: components["responses"]["SessionRefreshBusy"];
         };
     };
