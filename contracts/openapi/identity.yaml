@@ -569,6 +569,108 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /admin/break-glass:
+    post:
+      tags: [admin]
+      operationId: requestBreakGlass
+      summary: Ask to read one user's data for a support ticket (PV13)
+      x-permission: breakglass.request
+      description: >-
+        SUPPORT files a request with an opaque ticket reference, a reason code and the user's account id. It waits for a
+        second staff member with `breakglass.approve`. Never on oneself (400 `self_target_not_allowed`) or on a staff
+        account (403 `staff_target_not_allowed`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BreakGlassRequest' }
+      responses:
+        '201':
+          description: Filed, status `pending`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassSession' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    get:
+      tags: [admin]
+      operationId: listPendingBreakGlass
+      summary: Requests waiting for approval (within 24 hours of being filed)
+      x-permission: breakglass.approve
+      responses:
+        '200':
+          description: Oldest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /admin/break-glass/{id}/approve:
+    post:
+      tags: [admin]
+      operationId: approveBreakGlass
+      summary: Approve another staff member's break-glass request
+      x-permission: breakglass.approve
+      description: >-
+        The approver is never the requester (403 `second_admin_required`). 409 `break_glass_not_pending` once decided,
+        `break_glass_lapsed` after 24 hours.
+      parameters: [{ $ref: '#/components/parameters/BreakGlassId' }]
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /admin/break-glass/{id}/reject:
+    post:
+      tags: [admin]
+      operationId: rejectBreakGlass
+      summary: Reject another staff member's break-glass request
+      x-permission: breakglass.approve
+      parameters: [{ $ref: '#/components/parameters/BreakGlassId' }]
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /admin/break-glass/{id}/token:
+    post:
+      tags: [admin]
+      operationId: openBreakGlass
+      summary: Open an approved session once and take its 30-minute read-only token
+      x-permission: breakglass.request
+      description: >-
+        Only the requester (another caller gets 404), within 4 hours of the approval, once (409
+        `break_glass_not_approved`). The token has the SUPPORT role only, no scopes, the caller's `amr`, `azp`
+        `taxfiller-admin` and the claim `bg` `{id, ticket, sub}`; services let it read (`case.read`, `document.read`)
+        only records owned by `bg.sub`. The user gets the e-mail `break_glass_opened`.
+      parameters: [{ $ref: '#/components/parameters/BreakGlassId' }]
+      responses:
+        '200':
+          description: The token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreakGlassToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /admin/users/{id}/roles:
     put:
       tags: [admin]
@@ -1156,6 +1258,12 @@ components:
       required: true
       description: Account id (UUID). A value that is not a UUID names no account (404 `user_not_found`).
       schema: { type: string }
+    BreakGlassId:
+      name: id
+      in: path
+      required: true
+      description: Break-glass session id (UUID); anything else is 404 `break_glass_not_found`.
+      schema: { type: string }
   responses:
     AuditUnavailable:
       description: "`audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md)"
@@ -1177,6 +1285,40 @@ components:
       headers:
         WWW-Authenticate: { schema: { type: string } }
   schemas:
+    BreakGlassRequest:
+      type: object
+      required: [ticket, reason, userId]
+      properties:
+        ticket: { type: string, maxLength: 64, pattern: '^[A-Za-z0-9._#-]+$', description: Opaque support ticket reference }
+        reason: { type: string, enum: [user_request, incident, data_correction, legal_request] }
+        userId: { type: string, description: Account id of the user whose data is needed }
+    BreakGlassSession:
+      type: object
+      required: [id, ticket, reason, requestedBy, userId, status, createdAt]
+      properties:
+        id: { type: string }
+        ticket: { type: string }
+        reason: { type: string, enum: [user_request, incident, data_correction, legal_request] }
+        requestedBy: { type: string }
+        userId: { type: string }
+        status: { type: string, enum: [pending, approved, rejected, opened] }
+        decidedBy: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        openedAt: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+    BreakGlassList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/BreakGlassSession' } }
+    BreakGlassToken:
+      type: object
+      required: [accessToken, tokenType, expiresAt]
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, enum: [Bearer] }
+        expiresAt: { type: string, format: date-time }
     DenyReason:
       type: string
       description: |

@@ -152,6 +152,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/admin/users/{id}/unlock` | `admin.users.read` | @Requires |
 | POST | `/admin/users/{id}/resend-verification` | `admin.users.read` | @Requires |
 | POST | `/admin/users/{id}/sign-out-everywhere` | `admin.users.read` | @Requires |
+| GET | `/admin/break-glass` | `breakglass.approve` | @Requires |
+| POST | `/admin/break-glass` | `breakglass.request` | @Requires |
+| POST | `/admin/break-glass/{id}/approve` | `breakglass.approve` | @Requires |
+| POST | `/admin/break-glass/{id}/reject` | `breakglass.approve` | @Requires |
+| POST | `/admin/break-glass/{id}/token` | `breakglass.request` | @Requires |
 | PUT | `/admin/users/{id}/roles` | `admin.users.roles` | @Requires |
 | GET | `/admin/users/{id}/sessions` | `admin.users.read` | @Requires |
 | GET | `/users/{id}/erasure` | `admin.users.read` | @Requires |

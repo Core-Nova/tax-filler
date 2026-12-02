@@ -54,7 +54,7 @@ answered 404 (with the record's own code, such as `case_not_found`), every other
    (`now` ≥ `expiresAt`; no end means open) → `grant_expired`; resource tax year set and not in the grant years →
    `grant_year_mismatch`; staff session without `otp` or `mfa` in `amr` → `second_factor_required`; staff session whose token was not
    issued to a `staffClients` client (`azp`, today only `taxfiller-admin`) → `staff_client_required`; `breakGlass` without
-   a ticket → `break_glass_required`; `ownGrant` (delegate `grant.revoke`, `grant.use`) on a grant other than its own (resource id ≠
+   a ticket, or with a session opened for another user than the record's owner → `break_glass_required`; `ownGrant` (delegate `grant.revoke`, `grant.use`) on a grant other than its own (resource id ≠
    grant id) → `permission_missing`; `case.write`, `document.upload` or `filing.prepare` on a locked resource →
    `case_locked` (for every relationship, services included).
 4. **Allow** with the relationship and bundle name (`owner`, `delegate`, the role name or the service name).
@@ -69,7 +69,7 @@ ISO-8601 strings, grant scopes quoted), so any YAML 1.1 or 1.2 loader reads it t
 | --- | --- |
 | `version` | `1` |
 | `context` | Defaults for every case: `now` (ISO-8601 instant), `revokedGrants` (grant ids). |
-| `subjects` | Map of name → subject. With `service: <serviceSets key>` it is a service token. Otherwise a person: `sub`, `actor` (optional, `act.sub`), `roles` (role names), `grant` (optional: `id`, `scopes`, `taxYears`, `expiresAt` optional), `amr`, `azp` (optional), `breakGlassTicket` (optional). |
+| `subjects` | Map of name → subject. With `service: <serviceSets key>` it is a service token. Otherwise a person: `sub`, `actor` (optional, `act.sub`), `roles` (role names), `grant` (optional: `id`, `scopes`, `taxYears`, `expiresAt` optional), `amr`, `azp` (optional), `breakGlassTicket` and `breakGlassSubject` (optional: the support ticket of an open break-glass session and the user it was opened for). |
 | `resources` | Map of name → `type`, `id`, `owner` (absent: platform record), `taxYear` (optional), `locked` (default false). |
 | `cases` | List of `name` (unique), `subject` and `resource` (names from the maps above), `permission` (catalogue key), `context` (optional; each field it names replaces the default), `expect`: `{decision: allow, relationship: owner\|delegate\|staff\|service, bundle, needsSecondApprover (default false)}` or `{decision: deny, reason: <denyReasons key>}`. |
 

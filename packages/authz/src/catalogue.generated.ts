@@ -22,6 +22,8 @@ export type Permission =
   | 'audit.read.own'
   | 'admin.users.read'
   | 'admin.users.roles'
+  | 'breakglass.request'
+  | 'breakglass.approve'
   | 'admin.flags.write'
   | 'admin.rulepacks.publish'
   | 'usage.read'
@@ -164,6 +166,16 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     audience: 'staff',
     inPerson: false,
   },
+  'breakglass.request': {
+    description: "Ask for a break-glass session on one user's data (ticket and reason)",
+    audience: 'staff',
+    inPerson: false,
+  },
+  'breakglass.approve': {
+    description: "Approve or reject another staff member's break-glass request",
+    audience: 'staff',
+    inPerson: false,
+  },
   'admin.flags.write': {
     description: 'Change feature flag overrides',
     audience: 'staff',
@@ -188,7 +200,7 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
 
 export const CONDITIONS: Readonly<Record<Condition, string>> = {
   secondApprover: 'A second staff member approves before the action takes effect',
-  breakGlass: 'Only during a recorded break-glass session tied to a support ticket, read only',
+  breakGlass: "Only in a recorded break-glass session for the record's owner, read only",
   ownGrant: "Only on the grant the caller's delegated token was exchanged under",
 };
 
@@ -208,7 +220,7 @@ export const ROLES: Readonly<Record<RoleName, RoleBundle>> = {
   SUPPORT: {
     kind: 'staff',
     description: 'Customer support',
-    permissions: ['admin.users.read', 'usage.read'],
+    permissions: ['admin.users.read', 'usage.read', 'breakglass.request'],
     conditional: { 'case.read': 'breakGlass', 'document.read': 'breakGlass' },
   },
   ADMIN: {
@@ -220,6 +232,7 @@ export const ROLES: Readonly<Record<RoleName, RoleBundle>> = {
       'admin.flags.write',
       'usage.read',
       'audit.read.all',
+      'breakglass.approve',
     ],
     conditional: { 'admin.rulepacks.publish': 'secondApprover' },
   },
@@ -309,6 +322,6 @@ export const DENY_REASONS: Readonly<Record<DenyReason, string>> = {
   staff_role_required: 'The action needs a staff role the caller does not hold',
   staff_client_required:
     'Staff permissions are used only through the admin client (azp), not another app',
-  break_glass_required: 'Support may read user data only inside a break-glass session',
+  break_glass_required: 'Support reads user data only in a break-glass session for its owner',
   case_locked: 'The case is being filed or was filed and its data no longer changes',
 };

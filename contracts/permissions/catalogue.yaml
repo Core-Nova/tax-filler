@@ -84,6 +84,12 @@ permissions:
   admin.users.roles:
     description: Change the roles of a user account
     audience: staff
+  breakglass.request:
+    description: Ask for a break-glass session on one user's data (ticket and reason)
+    audience: staff
+  breakglass.approve:
+    description: Approve or reject another staff member's break-glass request
+    audience: staff
   admin.flags.write:
     description: Change feature flag overrides
     audience: staff
@@ -101,7 +107,7 @@ conditions:
   secondApprover:
     description: A second staff member approves before the action takes effect
   breakGlass:
-    description: Only during a recorded break-glass session tied to a support ticket, read only
+    description: Only in a recorded break-glass session for the record's owner, read only
   ownGrant:
     description: Only on the grant the caller's delegated token was exchanged under
 
@@ -117,14 +123,14 @@ roles:
   SUPPORT:
     kind: staff
     description: Customer support
-    permissions: [admin.users.read, usage.read]
+    permissions: [admin.users.read, usage.read, breakglass.request]
     conditional:
       case.read: breakGlass
       document.read: breakGlass
   ADMIN:
     kind: staff
     description: Runs the platform (accounts, flags, rule packs)
-    permissions: [admin.users.read, admin.users.roles, admin.flags.write, usage.read, audit.read.all]
+    permissions: [admin.users.read, admin.users.roles, admin.flags.write, usage.read, audit.read.all, breakglass.approve]
     conditional:
       admin.rulepacks.publish: secondApprover
   ANALYST:
@@ -211,6 +217,6 @@ denyReasons:
   staff_client_required:
     description: Staff permissions are used only through the admin client (azp), not another app
   break_glass_required:
-    description: Support may read user data only inside a break-glass session
+    description: Support reads user data only in a break-glass session for its owner
   case_locked:
     description: The case is being filed or was filed and its data no longer changes

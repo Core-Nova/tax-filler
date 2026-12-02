@@ -27,6 +27,7 @@ data class IdentityProperties(
     val devSeed: DevSeed = DevSeed(),
     val passwordReset: PasswordReset = PasswordReset(),
     val delegation: Delegation = Delegation(),
+    val breakGlass: BreakGlass = BreakGlass(),
 ) {
     data class Clients(
         val bff: Client,
@@ -101,6 +102,17 @@ data class IdentityProperties(
         val expiryEnabled: Boolean = true,
         val zone: String = "Europe/Sofia",
         val acceptPath: String = "/accountant/invitations/accept",
+    )
+
+    /**
+     * Break-glass (PV13): a request waits at most [approvalHours] for a second admin, an approval is opened within
+     * [openHours], and the read-only token lives [tokenMinutes]. The user's mail links to [activityPath] on `publicBaseUrl`.
+     */
+    data class BreakGlass(
+        val approvalHours: Long = 24,
+        val openHours: Long = 4,
+        val tokenMinutes: Long = 30,
+        val activityPath: String = "/data-access",
     )
 
     /** Development-only staff accounts, see DevSeedRunner. Active only with profile dev or local. */

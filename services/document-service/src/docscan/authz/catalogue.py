@@ -157,6 +157,18 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="staff",
         in_person=False,
     ),
+    "breakglass.request": Permission(
+        key="breakglass.request",
+        description="Ask for a break-glass session on one user's data (ticket and reason)",
+        audience="staff",
+        in_person=False,
+    ),
+    "breakglass.approve": Permission(
+        key="breakglass.approve",
+        description="Approve or reject another staff member's break-glass request",
+        audience="staff",
+        in_person=False,
+    ),
     "admin.flags.write": Permission(
         key="admin.flags.write",
         description="Change feature flag overrides",
@@ -185,7 +197,7 @@ PERMISSIONS: Final[dict[str, Permission]] = {
 
 CONDITIONS: Final[dict[str, str]] = {
     "secondApprover": "A second staff member approves before the action takes effect",
-    "breakGlass": "Only during a recorded break-glass session tied to a support ticket, read only",
+    "breakGlass": "Only in a recorded break-glass session for the record's owner, read only",
     "ownGrant": "Only on the grant the caller's delegated token was exchanged under",
 }
 
@@ -202,12 +214,12 @@ ROLES: Final[dict[str, Bundle]] = {
     ),
     "SUPPORT": Bundle(
         description="Customer support",
-        permissions=frozenset({"admin.users.read", "usage.read"}),
+        permissions=frozenset({"admin.users.read", "usage.read", "breakglass.request"}),
         conditional={"case.read": "breakGlass", "document.read": "breakGlass"},
     ),
     "ADMIN": Bundle(
         description="Runs the platform (accounts, flags, rule packs)",
-        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "usage.read", "audit.read.all"}),
+        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "usage.read", "audit.read.all", "breakglass.approve"}),
         conditional={"admin.rulepacks.publish": "secondApprover"},
     ),
     "ANALYST": Bundle(
@@ -275,6 +287,6 @@ DENY_REASONS: Final[dict[str, str]] = {
     "grant_year_mismatch": "The grant does not cover the tax year of the record",
     "staff_role_required": "The action needs a staff role the caller does not hold",
     "staff_client_required": "Staff permissions are used only through the admin client (azp), not another app",
-    "break_glass_required": "Support may read user data only inside a break-glass session",
+    "break_glass_required": "Support reads user data only in a break-glass session for its owner",
     "case_locked": "The case is being filed or was filed and its data no longer changes",
 }

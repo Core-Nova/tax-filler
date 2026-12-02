@@ -1,0 +1,7 @@
+Hello,
+
+on {{date}} a member of Tax Filler support opened your data to deal with a support case. Access is read only, lasts at most 30 minutes and was approved by a second administrator.
+
+You can see every record they looked at here:
+
+{{link}}

@@ -13,6 +13,7 @@ import bg.taxfiller.security.Principal
  *   without `delegation_id` (identity-service always sets it on an exchanged token) has no grant, so the decider
  *   answers `not_found` for every record.
  * - A missing `amr` is an empty set: no second factor.
+ * - A `bg` claim (break-glass session, PV13) gives the ticket and the user it was opened for.
  */
 object Subjects {
     fun of(principal: Principal): Subject = serviceOf(principal) ?: personOf(principal)
@@ -32,6 +33,8 @@ object Subjects {
             grant = principal.delegationId?.takeIf { principal.actor != null }?.let { grantOf(principal, it) },
             amr = principal.amr,
             azp = principal.azp,
+            breakGlassTicket = principal.breakGlass?.ticket,
+            breakGlassSubject = principal.breakGlass?.subject,
         )
 
     private fun grantOf(

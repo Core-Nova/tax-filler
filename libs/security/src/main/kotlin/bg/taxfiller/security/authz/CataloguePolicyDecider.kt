@@ -155,12 +155,20 @@ class CataloguePolicyDecider : PolicyDecider {
         match: Candidate,
     ): DenyReason? =
         when (match.conditional[permission]) {
-            Condition.BREAK_GLASS ->
-                if (subject.breakGlassTicket.isNullOrBlank()) DenyReason.BREAK_GLASS_REQUIRED else null
+            Condition.BREAK_GLASS -> breakGlassReason(subject, resource)
             Condition.OWN_GRANT ->
                 if (resource.id == subject.grant?.id) null else DenyReason.PERMISSION_MISSING
             Condition.SECOND_APPROVER, null -> null
         }
+
+    /** A break-glass session counts only with its ticket and only on records of the user it was opened for. */
+    private fun breakGlassReason(
+        subject: Subject.Person,
+        resource: Resource,
+    ): DenyReason? {
+        val open = !subject.breakGlassTicket.isNullOrBlank() && !subject.breakGlassSubject.isNullOrBlank()
+        return if (open && resource.owner == subject.breakGlassSubject) null else DenyReason.BREAK_GLASS_REQUIRED
+    }
 
     /** One relationship the subject has to the resource, with what its bundle holds. */
     private data class Candidate(

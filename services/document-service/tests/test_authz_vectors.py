@@ -29,7 +29,17 @@ REPO = Path(__file__).resolve().parents[3]
 VECTORS_YAML = REPO / "contracts" / "permissions" / "vectors.yaml"
 CATALOGUE_YAML = REPO / "contracts" / "permissions" / "catalogue.yaml"
 
-SUBJECT_KEYS = {"sub", "actor", "roles", "grant", "amr", "azp", "breakGlassTicket", "service"}
+SUBJECT_KEYS = {
+    "sub",
+    "actor",
+    "roles",
+    "grant",
+    "amr",
+    "azp",
+    "breakGlassTicket",
+    "breakGlassSubject",
+    "service",
+}
 RESOURCE_KEYS = {"type", "id", "owner", "taxYear", "locked"}
 CASE_KEYS = {"name", "subject", "permission", "resource", "context", "expect"}
 GRANT_KEYS = {"id", "scopes", "taxYears", "expiresAt"}
@@ -83,6 +93,7 @@ def _subject(raw: dict[str, Any]) -> Subject:
         amr=frozenset(raw.get("amr", [])),
         azp=raw.get("azp"),
         break_glass_ticket=raw.get("breakGlassTicket"),
+        break_glass_subject=raw.get("breakGlassSubject"),
     )
 
 

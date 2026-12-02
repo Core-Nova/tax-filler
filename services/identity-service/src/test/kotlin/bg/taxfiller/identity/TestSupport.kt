@@ -121,6 +121,25 @@ class CapturingInvitationNotifier : DelegationInvitationNotifier {
             .substringAfter("code=")
 }
 
+/** Captures the break-glass notices (PV13) identity-service would have asked notification-service to send. */
+class CapturingBreakGlassNotifier : bg.taxfiller.identity.service.BreakGlassNotifier {
+    data class Sent(
+        val userId: UUID,
+        val email: String,
+        val at: Instant,
+    )
+
+    val sent = CopyOnWriteArrayList<Sent>()
+
+    override fun opened(
+        userId: UUID,
+        email: String,
+        at: Instant,
+    ) {
+        sent.add(Sent(userId, email, at))
+    }
+}
+
 /** A clock the tests move by hand, so the resend limits can be checked without waiting. */
 class MutableClock(
     private var now: Instant = Instant.now(),
@@ -154,6 +173,10 @@ class TestBeans {
     @Bean
     @Primary
     fun capturingInvitationNotifier(): CapturingInvitationNotifier = CapturingInvitationNotifier()
+
+    @Bean
+    @Primary
+    fun capturingBreakGlassNotifier(): CapturingBreakGlassNotifier = CapturingBreakGlassNotifier()
 
     @Bean
     @Primary

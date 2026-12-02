@@ -74,6 +74,12 @@ enum class Permission(
     /** Change the roles of a user account */
     ADMIN_USERS_ROLES("admin.users.roles", Audience.STAFF, false),
 
+    /** Ask for a break-glass session on one user's data (ticket and reason) */
+    BREAKGLASS_REQUEST("breakglass.request", Audience.STAFF, false),
+
+    /** Approve or reject another staff member's break-glass request */
+    BREAKGLASS_APPROVE("breakglass.approve", Audience.STAFF, false),
+
     /** Change feature flag overrides */
     ADMIN_FLAGS_WRITE("admin.flags.write", Audience.STAFF, false),
 
@@ -102,7 +108,7 @@ enum class Condition(
     /** A second staff member approves before the action takes effect */
     SECOND_APPROVER("secondApprover"),
 
-    /** Only during a recorded break-glass session tied to a support ticket, read only */
+    /** Only in a recorded break-glass session for the record's owner, read only */
     BREAK_GLASS("breakGlass"),
 
     /** Only on the grant the caller's delegated token was exchanged under */
@@ -176,6 +182,7 @@ object RoleBundles {
                 setOf(
                     Permission.ADMIN_USERS_READ,
                     Permission.USAGE_READ,
+                    Permission.BREAKGLASS_REQUEST,
                 ),
             conditional =
                 mapOf(
@@ -195,6 +202,7 @@ object RoleBundles {
                     Permission.ADMIN_FLAGS_WRITE,
                     Permission.USAGE_READ,
                     Permission.AUDIT_READ_ALL,
+                    Permission.BREAKGLASS_APPROVE,
                 ),
             conditional =
                 mapOf(
@@ -368,7 +376,7 @@ enum class DenyReason(
     /** Staff permissions are used only through the admin client (azp), not another app */
     STAFF_CLIENT_REQUIRED("staff_client_required"),
 
-    /** Support may read user data only inside a break-glass session */
+    /** Support reads user data only in a break-glass session for its owner */
     BREAK_GLASS_REQUIRED("break_glass_required"),
 
     /** The case is being filed or was filed and its data no longer changes */

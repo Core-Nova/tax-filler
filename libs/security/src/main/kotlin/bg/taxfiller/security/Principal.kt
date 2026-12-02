@@ -55,6 +55,7 @@ data class Principal(
     val azp: String? = null,
     val grantExpiresAt: Instant? = null,
     val countries: Set<String> = emptySet(),
+    val breakGlass: BreakGlassClaim? = null,
 ) {
     /** The person to record in the audit trail. */
     val auditActor: String get() = actor ?: subject
@@ -76,3 +77,10 @@ object Scopes {
 
     val ALL_DELEGABLE = setOf(CASE_READ, CASE_WRITE, DOCUMENTS_READ, DOCUMENTS_WRITE, FILING_PREPARE)
 }
+
+/** Claim `bg` of a break-glass token (PV13): the session [id], its support [ticket] and the user ([subject]) it covers. */
+data class BreakGlassClaim(
+    val id: String,
+    val ticket: String,
+    val subject: String,
+)

@@ -8,7 +8,8 @@ sealed interface Subject {
     /**
      * A person's token. [sub] is whose data the token is for; [actor] (`act.sub`) is set when someone else acts
      * under [grant]. [amr] says how the session signed in; [azp] is the client the token was issued to (staff
-     * permissions need one of [StaffClients.ALL]); [breakGlassTicket] is the support ticket of an open break-glass session.
+     * permissions need one of [StaffClients.ALL]); [breakGlassTicket] is the support ticket of an open break-glass session and
+     * [breakGlassSubject] the user it was opened for (token claim `bg`, PV13).
      */
     data class Person(
         val sub: String,
@@ -18,6 +19,7 @@ sealed interface Subject {
         val amr: Set<String> = emptySet(),
         val azp: String? = null,
         val breakGlassTicket: String? = null,
+        val breakGlassSubject: String? = null,
     ) : Subject {
         /** True when the session passed a second factor (identity-service puts `otp` and `mfa` in `amr`). */
         val hasSecondFactor: Boolean get() = amr.any { it in SECOND_FACTOR_METHODS }

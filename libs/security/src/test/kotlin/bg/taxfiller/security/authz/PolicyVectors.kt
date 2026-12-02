@@ -21,7 +21,7 @@ data class PolicyVector(
 /** Reads the shared decision vectors; the shape is documented in contracts/permissions/README.md. */
 @Suppress("UNCHECKED_CAST")
 object PolicyVectors {
-    private val SUBJECT_KEYS = setOf("sub", "actor", "roles", "grant", "amr", "azp", "breakGlassTicket", "service")
+    private val SUBJECT_KEYS = setOf("sub", "actor", "roles", "grant", "amr", "azp", "breakGlassTicket", "breakGlassSubject", "service")
     private val RESOURCE_KEYS = setOf("type", "id", "owner", "taxYear", "locked")
     private val CASE_KEYS = setOf("name", "subject", "permission", "resource", "context", "expect")
 
@@ -59,6 +59,7 @@ object PolicyVectors {
             amr = strings(raw["amr"]),
             azp = raw["azp"] as String?,
             breakGlassTicket = raw["breakGlassTicket"] as String?,
+            breakGlassSubject = raw["breakGlassSubject"] as String?,
         )
     }
 

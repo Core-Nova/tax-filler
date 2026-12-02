@@ -234,6 +234,21 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
   `{permission, resource {type, id, owner?, taxYear?, country?, locked?}}`, answer `{decision, relationship, bundle,
   needsSecondApprover, reason}` (always 200); unknown permission 400 `unknown_permission`. Recorded like every decision.
 
+## Break-glass (PV13)
+
+- `POST /admin/break-glass` (`breakglass.request`, SUPPORT): ticket (opaque reference, at most 64 of `A-Za-z0-9._#-`),
+  reason code (`user_request`, `incident`, `data_correction`, `legal_request`) and the user's id. Never on oneself
+  (400 `self_target_not_allowed`) or a staff account (403 `staff_target_not_allowed`). No free text is stored.
+- `GET /admin/break-glass`, `POST /admin/break-glass/{id}/approve|reject` (`breakglass.approve`, ADMIN): the approver is
+  never the requester (403 `second_admin_required`); a request lapses after 24 h (409 `break_glass_lapsed`).
+- `POST /admin/break-glass/{id}/token` (`breakglass.request`): only the requester (else 404), once, within 4 h of the
+  approval. The token: `sub` = the support member, roles `[SUPPORT]`, no scopes, the caller's `amr`, `azp`
+  `taxfiller-admin`, 30 minutes, claim `bg` `{id, ticket, sub}`. The decision function (`breakGlass` condition) lets it
+  read (`case.read`, `document.read`) only records whose owner is `bg.sub`; everything else is refused.
+- The user is mailed `break_glass_opened` (date and a link to `/data-access`) after the commit. Every call and every read
+  with the token is a decision record (`audit.decision.v1`), so the user's access history lists the reads.
+- Table `break_glass_session` (V9); times from `taxfiller.identity.break-glass.*`; tests in `BreakGlassTest`.
+
 ## Account events: the outbox (D17)
 
 `user.registered` (account created), `user.verified` (first successful use of the email link) and `user.login_failed` go through

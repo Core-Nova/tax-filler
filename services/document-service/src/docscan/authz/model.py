@@ -29,6 +29,7 @@ class Person:
     amr: frozenset[str] = frozenset()
     azp: str | None = None
     break_glass_ticket: str | None = None
+    break_glass_subject: str | None = None
 
 
 @dataclass(frozen=True)

@@ -14,6 +14,9 @@ object TokenClaims {
     /** Claim with the countries (ISO 3166-1 alpha-2) the grant of a delegated token covers. */
     const val COUNTRIES = "countries"
 
+    /** Break-glass session (PV13): `{id, ticket, sub}`. */
+    const val BREAK_GLASS = "bg"
+
     /** `act.sub`: the person acting for the subject, or null for an ordinary token. */
     fun actor(act: Any?): String? = (act as? Map<*, *>)?.get("sub") as? String
 
@@ -74,5 +77,13 @@ object TokenClaims {
             azp = claims["azp"] as? String,
             grantExpiresAt = instant(claims[GRANT_EXPIRES_AT]),
             countries = countries(claims[COUNTRIES]),
+            breakGlass = breakGlass(claims[BREAK_GLASS]),
         )
+
+    /** The `bg` claim, or null when it is missing or any of its parts is not a non-blank string. */
+    fun breakGlass(raw: Any?): BreakGlassClaim? {
+        val map = raw as? Map<*, *> ?: return null
+        val parts = listOf("id", "ticket", "sub").map { (map[it] as? String)?.takeIf(String::isNotBlank) ?: return null }
+        return BreakGlassClaim(parts[0], parts[1], parts[2])
+    }
 }

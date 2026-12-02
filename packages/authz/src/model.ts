@@ -21,6 +21,8 @@ export interface PersonSubject {
   readonly amr: readonly string[];
   readonly azp?: string | undefined;
   readonly breakGlassTicket?: string | undefined;
+  /** The user the break-glass session was opened for (token claim `bg.sub`). */
+  readonly breakGlassSubject?: string | undefined;
 }
 
 /** A service calling with its own client token; `name` is the key of its set in SERVICE_SETS. */

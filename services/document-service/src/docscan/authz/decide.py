@@ -142,13 +142,21 @@ def _staff_client_reason(subject: Person, match: _Candidate) -> str | None:
     return None
 
 
+def _break_glass_reason(subject: Person, resource: Resource) -> str | None:
+    """Break-glass counts only with its ticket, on records of the user it was opened for."""
+    ticket = (subject.break_glass_ticket or "").strip()
+    user = (subject.break_glass_subject or "").strip()
+    if ticket and user and resource.owner == subject.break_glass_subject:
+        return None
+    return "break_glass_required"
+
+
 def _conditional_reason(
     subject: Person, permission: str, resource: Resource, match: _Candidate
 ) -> str | None:
     condition = match.conditional.get(permission)
     if condition == "breakGlass":
-        ticket = subject.break_glass_ticket
-        return "break_glass_required" if ticket is None or not ticket.strip() else None
+        return _break_glass_reason(subject, resource)
     if condition == "ownGrant":
         own = subject.grant is not None and resource.id == subject.grant.id
         return None if own else "permission_missing"

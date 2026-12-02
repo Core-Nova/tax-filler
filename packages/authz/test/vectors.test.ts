@@ -36,6 +36,7 @@ const SUBJECT_KEYS = [
   'amr',
   'azp',
   'breakGlassTicket',
+  'breakGlassSubject',
   'service',
 ];
 const RESOURCE_KEYS = ['type', 'id', 'owner', 'taxYear', 'locked'];
@@ -78,6 +79,7 @@ function toSubject(raw: Raw): Subject {
     amr: strings(raw.amr),
     azp: raw.azp as string | undefined,
     breakGlassTicket: raw.breakGlassTicket as string | undefined,
+    breakGlassSubject: raw.breakGlassSubject as string | undefined,
   };
 }
 

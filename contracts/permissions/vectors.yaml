@@ -57,16 +57,20 @@ subjects:
   delegate-no-grant: { sub: p-owner-1, actor: acct-1, roles: [TAX_USER], amr: [pwd, otp, mfa] }
   support: { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-admin }
   support-ticket:
-    { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-admin, breakGlassTicket: t-1 }
-  support-no-mfa: { sub: s-support-2, roles: [SUPPORT], amr: [pwd], azp: taxfiller-admin, breakGlassTicket: t-2 }
+    { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-admin, breakGlassTicket: t-1, breakGlassSubject: p-owner-1 }
+  support-no-mfa: { sub: s-support-2, roles: [SUPPORT], amr: [pwd], azp: taxfiller-admin, breakGlassTicket: t-2, breakGlassSubject: p-owner-1 }
   admin: { sub: s-admin-1, roles: [ADMIN], amr: [pwd, otp, mfa], azp: taxfiller-admin }
   admin-no-mfa: { sub: s-admin-2, roles: [ADMIN], amr: [pwd], azp: taxfiller-admin }
   admin-owner: { sub: p-owner-1, roles: [TAX_USER, ADMIN], amr: [pwd], azp: taxfiller-bff }
   analyst: { sub: s-analyst-1, roles: [ANALYST], amr: [pwd, otp, mfa], azp: taxfiller-admin }
   admin-taxpayer-app: { sub: s-admin-1, roles: [ADMIN], amr: [pwd, otp, mfa], azp: taxfiller-bff }
   admin-no-client: { sub: s-admin-1, roles: [ADMIN], amr: [pwd, otp, mfa] }
+  support-ticket-other-user:
+    { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-admin, breakGlassTicket: t-3, breakGlassSubject: p-other-1 }
+  support-ticket-no-user:
+    { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-admin, breakGlassTicket: t-4 }
   support-ticket-taxpayer-app:
-    { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-mobile, breakGlassTicket: t-1 }
+    { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-mobile, breakGlassTicket: t-1, breakGlassSubject: p-owner-1 }
   svc-filing: { service: filing-service }
   svc-submission: { service: submission-service }
   svc-document: { service: document-service }
@@ -159,6 +163,12 @@ cases:
   - { name: support reads a case in break-glass, subject: support-ticket, permission: case.read, resource: case-2025, expect: { decision: allow, relationship: staff, bundle: SUPPORT } }
   - { name: support reads documents in break-glass, subject: support-ticket, permission: document.read, resource: case-2025, expect: { decision: allow, relationship: staff, bundle: SUPPORT } }
   - { name: break-glass is read only, subject: support-ticket, permission: case.write, resource: case-2025, expect: { decision: deny, reason: permission_missing } }
+  - { name: break-glass is bound to one user, subject: support-ticket-other-user, permission: case.read, resource: case-2025, expect: { decision: deny, reason: break_glass_required } }
+  - { name: break-glass without a user, subject: support-ticket-no-user, permission: document.read, resource: case-2025, expect: { decision: deny, reason: break_glass_required } }
+  - { name: support asks for break-glass, subject: support, permission: breakglass.request, resource: platform, expect: { decision: allow, relationship: staff, bundle: SUPPORT } }
+  - { name: admin approves break-glass, subject: admin, permission: breakglass.approve, resource: platform, expect: { decision: allow, relationship: staff, bundle: ADMIN } }
+  - { name: support cannot approve break-glass, subject: support, permission: breakglass.approve, resource: platform, expect: { decision: deny, reason: staff_role_required } }
+  - { name: admin approves only with a second factor, subject: admin-no-mfa, permission: breakglass.approve, resource: platform, expect: { decision: deny, reason: second_factor_required } }
   - { name: support without second factor, subject: support-no-mfa, permission: case.read, resource: case-2025, expect: { decision: deny, reason: second_factor_required } }
   - { name: support cannot approve, subject: support-ticket, permission: filing.approve, resource: case-2025, expect: { decision: deny, reason: owner_in_person_required } }
   - { name: support cannot write flags, subject: support, permission: admin.flags.write, resource: platform, expect: { decision: deny, reason: staff_role_required } }

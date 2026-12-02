@@ -149,6 +149,14 @@ function staffClientReason(subject: PersonSubject, match: Candidate): DenyReason
   return match.kind === 'staff' && !viaStaffClient ? 'staff_client_required' : undefined;
 }
 
+/** A break-glass session counts only with its ticket and only on records of the user it was opened for. */
+function breakGlassReason(subject: PersonSubject, resource: Resource): DenyReason | undefined {
+  const ticket = subject.breakGlassTicket?.trim() ?? '';
+  const user = subject.breakGlassSubject?.trim() ?? '';
+  const open = ticket !== '' && user !== '';
+  return open && resource.owner === subject.breakGlassSubject ? undefined : 'break_glass_required';
+}
+
 function conditionalReason(
   subject: PersonSubject,
   permission: Permission,
@@ -157,8 +165,7 @@ function conditionalReason(
 ): DenyReason | undefined {
   const condition = match.conditional[permission];
   if (condition === 'breakGlass') {
-    const ticket = subject.breakGlassTicket;
-    return ticket === undefined || ticket.trim() === '' ? 'break_glass_required' : undefined;
+    return breakGlassReason(subject, resource);
   }
   if (condition === 'ownGrant') {
     return resource.id === subject.grant?.id ? undefined : 'permission_missing';
