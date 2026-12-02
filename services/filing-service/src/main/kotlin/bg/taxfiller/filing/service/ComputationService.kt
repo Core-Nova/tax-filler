@@ -9,6 +9,7 @@ import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.StoredComputation
 import bg.taxfiller.filing.repository.ComputationRepository
+import bg.taxfiller.filing.repository.PackStamp
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ConflictException
@@ -74,7 +75,7 @@ class ComputationService(
             }
         val pack = result["packVersion"]?.takeIf { !it.isNull }?.asText() ?: case.rulePackVersion ?: "unknown"
         val checksum = result["packChecksum"]?.takeIf { !it.isNull }?.asText()
-        return computations.save(case.id, case.version, pack, checksum, result, actor)
+        return computations.save(case.id, case.version, PackStamp(pack, checksum), result, actor)
     }
 
     private companion object {

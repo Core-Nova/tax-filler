@@ -40,11 +40,12 @@ class ComputationRepository(
     fun save(
         caseId: UUID,
         caseVersion: Int,
-        rulePackVersion: String,
-        rulePackChecksum: String?,
+        pack: PackStamp,
         result: JsonNode,
         actor: UUID,
     ): StoredComputation {
+        val rulePackVersion = pack.version
+        val rulePackChecksum = pack.checksum
         val inserted =
             jdbc
                 .sql(
@@ -88,3 +89,9 @@ class ComputationRepository(
             "select case_id, case_version, rule_pack_version, rule_pack_checksum, result::text as result, computed_at from computation"
     }
 }
+
+/** The rule pack a result was computed with: its version and, when the engine reported one, its checksum (PV17). */
+data class PackStamp(
+    val version: String,
+    val checksum: String?,
+)
