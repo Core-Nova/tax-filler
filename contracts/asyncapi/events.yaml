@@ -451,65 +451,85 @@ operations:
 components:
   messages:
     DocumentScanJob:
+      x-schema-version: 1
       name: document.scan
       title: Scan job
       payload: { $ref: '#/components/schemas/DocumentScanJob' }
     DocumentUploaded:
+      x-schema-version: 1
       name: document.uploaded
       payload: { $ref: '#/components/schemas/DocumentBase' }
     DocumentExtracted:
+      x-schema-version: 1
       name: document.extracted
       summary: "Fields proposed for a document. A proposal only: nothing is confirmed until a person does it."
       payload: { $ref: '#/components/schemas/DocumentExtracted' }
     DocumentFailed:
+      x-schema-version: 1
       name: document.failed
       payload: { $ref: '#/components/schemas/DocumentFailed' }
     DocumentDeleted:
+      x-schema-version: 1
       name: document.deleted
       payload: { $ref: '#/components/schemas/DocumentBase' }
     UserEvent:
+      x-schema-version: 1
       name: user.registered / user.verified
       payload: { $ref: '#/components/schemas/UserEvent' }
     LoginFailed:
+      x-schema-version: 1
       name: user.login_failed
       payload: { $ref: '#/components/schemas/LoginFailed' }
     UserDeleted:
+      x-schema-version: 1
       name: user.deleted
       payload: { $ref: '#/components/schemas/UserDeleted' }
     ErasureCompleted:
+      x-schema-version: 1
       name: user.erasure_completed
       payload: { $ref: '#/components/schemas/ErasureCompleted' }
     GrantCreated:
+      x-schema-version: 1
       name: identity.grant.created.v1
       payload: { $ref: '#/components/schemas/GrantCreated' }
     GrantRevoked:
+      x-schema-version: 1
       name: identity.grant.revoked.v1
       payload: { $ref: '#/components/schemas/GrantRevoked' }
     CaseEvent:
+      x-schema-version: 1
       name: case.created / case.answered / case.documents_started / case.review_opened / case.prepared
       payload: { $ref: '#/components/schemas/CaseEvent' }
     CaseStatusChanged:
+      x-schema-version: 1
       name: case.status_changed
       payload: { $ref: '#/components/schemas/CaseStatusChanged' }
     CaseApprovalStep:
+      x-schema-version: 1
       name: case.awaiting_approval / case.approved
       payload: { $ref: '#/components/schemas/CaseApprovalStep' }
     CaseDataAccessed:
+      x-schema-version: 1
       name: case.data_accessed
       payload: { $ref: '#/components/schemas/CaseDataAccessed' }
     ProposalConfirmed:
+      x-schema-version: 1
       name: case.proposal_confirmed
       payload: { $ref: '#/components/schemas/ProposalConfirmed' }
     EmailRequested:
+      x-schema-version: 1
       name: notify.email.requested
       payload: { $ref: '#/components/schemas/EmailRequested' }
     EmailDelivery:
+      x-schema-version: 1
       name: notify.email.sent / notify.email.failed
       payload: { $ref: '#/components/schemas/EmailDelivery' }
     FlagsChanged:
+      x-schema-version: 1
       name: flags.changed
       payload: { $ref: '#/components/schemas/FlagsChanged' }
     DecisionRecord:
+      x-schema-version: 1
       name: audit.decision.v1
       title: Access decision record
       payload: { $ref: '#/components/schemas/DecisionRecord' }
@@ -518,12 +538,14 @@ components:
       type: object
       required: [documentId]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         documentId: { type: string, format: uuid }
     DocumentBase:
       type: object
       description: Common to every document event. `actorId` is the audit actor (token `act.sub`, else `sub`).
       required: [documentId, ownerId, caseId, taxYear, actorId]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         documentId: { type: string, format: uuid }
         ownerId: { type: string, description: Token `sub` of the owner }
         caseId: { type: string }
@@ -578,6 +600,7 @@ components:
       type: object
       required: [eventId, occurredAt, userId]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
         occurredAt: { type: string, format: date-time }
         userId: { type: string, format: uuid }
@@ -585,6 +608,7 @@ components:
       type: object
       required: [eventId, occurredAt, userId, reason]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header (the outbox row id) }
         occurredAt: { type: string, format: date-time }
         userId: { type: [string, 'null'], format: uuid, description: The account when the typed address matched one, else null }
@@ -598,6 +622,7 @@ components:
       type: object
       required: [eventId, occurredAt, grantId, clientUserId, accountantUserId, scopes, taxYears, countries, expiresAt]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header (the outbox row id) }
         occurredAt: { type: string, format: date-time }
         grantId: { type: string, format: uuid, description: The `delegation_id` of tokens exchanged under it }
@@ -611,6 +636,7 @@ components:
       type: object
       required: [eventId, occurredAt, grantId, clientUserId, accountantUserId, reason, revokedBy, expiresAt]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header (the outbox row id) }
         occurredAt: { type: string, format: date-time, description: When the grant ended }
         grantId: { type: string, format: uuid }
@@ -623,6 +649,7 @@ components:
       type: object
       required: [eventId, occurredAt, userId]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header (the outbox row id) }
         occurredAt: { type: string, format: date-time, description: When the account was deleted }
         userId: { type: string, format: uuid, description: Token `sub` of the deleted account }
@@ -630,6 +657,7 @@ components:
       type: object
       required: [eventId, occurredAt, userId, service]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid }
         occurredAt: { type: string, format: date-time, description: When the service erased the data }
         userId: { type: string, format: uuid }
@@ -640,6 +668,7 @@ components:
       type: object
       required: [eventId, occurredAt, caseId, taxYear]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
         occurredAt: { type: string, format: date-time }
         caseId: { type: string, format: uuid }
@@ -691,6 +720,7 @@ components:
       type: object
       required: [messageId, template, locale, recipient, params, reason]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         messageId:
           type: string
           pattern: '^[A-Za-z0-9._:-]{8,100}$'
@@ -712,6 +742,7 @@ components:
       type: object
       required: [eventId, occurredAt, template]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid }
         occurredAt: { type: string, format: date-time }
         template: { type: string, description: Template name only; never the recipient }
@@ -719,6 +750,7 @@ components:
       type: object
       required: [flagKey, environment, revision]
       properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         flagKey: { type: string }
         environment: { type: string }
         revision: { type: integer, format: int64 }

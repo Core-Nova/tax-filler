@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDocument } from 'yaml';
 import { MATRIX, permissionMatrix } from './contract-permissions.mjs';
+import { checkEventVersions } from './event-versions.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIRS = [
@@ -118,7 +119,11 @@ export function checkPermissions(root = ROOT, write = false) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const write = process.argv.includes('--write-matrix');
-  const problems = [...checkContracts(), ...checkPermissions(ROOT, write)];
+  const problems = [
+    ...checkContracts(),
+    ...checkPermissions(ROOT, write),
+    ...checkEventVersions(ROOT),
+  ];
   if (problems.length > 0) {
     console.error(problems.map((p) => `  ${p}`).join('\n'));
     process.exit(1);

@@ -1,0 +1,40 @@
+# Current payload schema version of every event and command on the bus (PV15). The one source for:
+#   - the publishers, which stamp `schemaVersion` into every payload they send (libs/messaging EventVersions,
+#     document-service docscan.api.bus EVENT_VERSIONS); a payload that already carries one keeps it
+#   - the catalogue (contracts/asyncapi/events.yaml: `x-schema-version` on each message, `schemaVersion` in each payload)
+# `pnpm contracts:check` fails when a channel of events.yaml is missing here or the numbers differ; the Kotlin and
+# Python tables are compared with this file by their own tests.
+#
+# Changing a payload: an additive change (a new optional field) keeps the version. A breaking change (a field removed,
+# renamed or retyped, a meaning changed) raises it by one AND ships an upcaster (libs/messaging EventUpcaster) that
+# turns the previous version into the new one, so a consumer always sees the version it was built for or a newer
+# one it reads tolerantly. Consumers ignore fields they do not know.
+version: 1
+events:
+  document.scan: 1
+  document.uploaded: 1
+  document.extracted: 1
+  document.failed: 1
+  document.deleted: 1
+  user.registered: 1
+  user.verified: 1
+  user.login_failed: 1
+  user.deleted: 1
+  user.erasure_completed: 1
+  identity.grant.created.v1: 1
+  identity.grant.revoked.v1: 1
+  case.created: 1
+  case.status_changed: 1
+  case.awaiting_approval: 1
+  case.approved: 1
+  case.data_accessed: 1
+  case.answered: 1
+  case.documents_started: 1
+  case.proposal_confirmed: 1
+  case.review_opened: 1
+  case.prepared: 1
+  notify.email.requested: 1
+  notify.email.sent: 1
+  notify.email.failed: 1
+  audit.decision.v1: 1
+  flags.changed: 1

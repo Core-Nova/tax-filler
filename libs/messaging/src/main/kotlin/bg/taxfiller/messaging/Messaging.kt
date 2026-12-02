@@ -22,7 +22,10 @@ class Event(
     val messageId: String?,
     /** 1 on the first delivery. */
     val deliveries: Long,
-)
+) {
+    /** The payload's `schemaVersion` after upcasting (PV15); 1 when it declares none. */
+    val schemaVersion: Int get() = EventVersions.of(data)
+}
 
 /** Remembers which events were handled, so a redelivery is acknowledged without running again. */
 interface IdempotencyStore {
@@ -139,6 +142,7 @@ data class ConsumerSettings(
  * A handler that throws gets the message back after a backoff; after [ConsumerSettings.maxDeliveries]
  * deliveries the message is terminated and [onGiveUp] is told (log without the payload).
  * With an [idempotency] store, a message whose id was already handled is acknowledged and skipped.
+ * [upcasters] (PV15) bring an older payload up to the version the handler knows before it runs.
  */
 class DurableConsumer(
     private val connection: Connection,
@@ -154,6 +158,7 @@ class DurableConsumer(
             t.javaClass.simpleName,
         )
     },
+    private val upcasters: Upcasters = Upcasters.NONE,
     private val handler: (Event) -> Unit,
 ) : AutoCloseable {
     private val log = LoggerFactory.getLogger(DurableConsumer::class.java)
@@ -223,7 +228,8 @@ class DurableConsumer(
 
     private fun process(msg: Message) {
         val deliveries = msg.metaData().deliveredCount()
-        val event = Event(msg.subject, msg.data, msg.headers?.getFirst("Nats-Msg-Id"), deliveries)
+        val data = upcasters.apply(msg.subject, msg.data)
+        val event = Event(msg.subject, data, msg.headers?.getFirst("Nats-Msg-Id"), deliveries)
         val id = idOf(event)
         val store = if (id != null) idempotency else null
         if (store != null && id != null && !store.firstTime(id)) {

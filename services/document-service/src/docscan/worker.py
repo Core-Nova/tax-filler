@@ -15,7 +15,6 @@ same de-duplication id (so subscribers see it once).
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import signal
 import uuid
@@ -27,6 +26,7 @@ from anyio import to_thread
 from nats.errors import TimeoutError as NatsTimeout
 
 from docscan import ocr
+from docscan.events import decode
 from docscan.pipeline import ScanError, ScanResult, scan
 
 from .api.bus import Bus
@@ -167,7 +167,7 @@ class Worker:
         deliveries = msg.metadata.num_delivered
         doc_id = None
         try:
-            doc_id = str(json.loads(msg.data)["documentId"])
+            doc_id = str(decode(getattr(msg, "subject", ""), msg.data)["documentId"])
             await self.process(doc_id)
             await msg.ack()
         except (ValueError, KeyError, TypeError):  # poison message: not retryable
@@ -318,7 +318,7 @@ class Worker:
     # ------------------------------------------------------------------ retention
     async def handle_user_deleted(self, msg: Any) -> None:
         try:
-            body = json.loads(msg.data)
+            body = decode(getattr(msg, "subject", ""), msg.data)
             user_id = next(
                 body[k]
                 for k in ("userId", "user_id", "subject", "sub")

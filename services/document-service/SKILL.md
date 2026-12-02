@@ -174,3 +174,8 @@ Alembic (`src/docscan/migrations/`), run at start by `Database.open()`; database
 not recreated. Add a revision, never edit an applied one. Expand then contract: a release only adds; a drop or rename
 of something the previous release reads goes in a later release with a `# contract: <reason>` comment
 (`pnpm migrations:check`). See the README section "Database migrations".
+
+## Event versions (PV15)
+
+`docscan.events` mirrors `contracts/events/versions.yaml` (`tests/test_events.py` compares them). `Bus.publish` stamps
+`schemaVersion`; the worker and the revoked-grant follower read payloads through `decode()`, which applies `UPCASTERS`.

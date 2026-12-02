@@ -35,3 +35,15 @@ Never log message data: events can carry personal data.
 - Source: `src/main/kotlin/bg/taxfiller/messaging`
 - Configuration: the NATS address is given by the service that uses it (local default
   `nats://localhost:4222`, see the [repository README](../../README.md)).
+
+## Event versions (PV15)
+
+- `EventVersions`: the table of [contracts/events/versions.yaml](../../contracts/events/versions.yaml), copied into the jar
+  at build time. `JetStreamCommandPublisher` stamps `schemaVersion` (the subject's current version) into every JSON-object
+  payload that has none, so every service's events carry it without code of their own.
+- `Upcasters` / `EventUpcaster`: steps from version n to n + 1 per subject. `DurableConsumer` and `ConsumerRunner` take
+  `upcasters` and apply them before the handler; `Event.schemaVersion` is the version after upcasting (1 when absent).
+  The ordered followers (`RevokedGrantFeed`, libs/flags `FlagsChangedSubscriber`) read their payloads tolerantly and
+  have no upcasters yet.
+- Rules: an additive change keeps the version; a breaking one raises it in `versions.yaml` and in the catalogue
+  (`x-schema-version`) and registers an upcaster in each consumer. Consumers ignore fields they do not know.

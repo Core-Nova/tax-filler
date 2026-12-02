@@ -18,6 +18,8 @@ from nats.js.api import (
 )
 from nats.js.errors import NotFoundError
 
+from docscan.events import stamp
+
 from .config import Settings
 
 DAY = 24 * 3600
@@ -72,7 +74,7 @@ class Bus:
         headers = {"Nats-Msg-Id": msg_id} if msg_id else None
         await self.js.publish(
             subject,
-            json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode(),
+            json.dumps(stamp(subject, payload), ensure_ascii=False, separators=(",", ":")).encode(),
             headers=headers,
             stream=self.s.stream if subject.startswith(self.s.subject_prefix + ".") else None,
         )

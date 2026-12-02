@@ -11,3 +11,12 @@ dependencies {
     // Reads the payload of identity.grant.revoked.v1 (RevokedGrantCache); the version Spring Boot also manages.
     implementation(libs.jackson.kotlin)
 }
+
+// PV15: the event version table ships inside the jar (EventVersions), so publishers stamp the contract's numbers.
+tasks.processResources {
+    from(rootProject.file("contracts/events/versions.yaml")) { into("events") }
+}
+
+tasks.test {
+    systemProperty("repo.root", rootProject.projectDir.absolutePath)
+}

@@ -380,7 +380,7 @@ async def test_user_deleted_is_confirmed_once_with_ids_only(client, comps, worke
     assert handled == 2
     confirmations = await erasure_confirmations(comps)
     assert len(confirmations) == 1
-    assert set(confirmations[0]) == {"eventId", "occurredAt", "userId", "service"}
+    assert set(confirmations[0]) == {"schemaVersion", "eventId", "occurredAt", "userId", "service"}
     assert confirmations[0]["userId"] == "carol"
     assert confirmations[0]["service"] == "document-service"
     assert comps.db.documents_of_owner("carol") == []

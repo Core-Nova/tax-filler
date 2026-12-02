@@ -14,8 +14,18 @@ class ConsumerRunner(
     private val clientName: String,
     private val stream: StreamSpec,
     private val settings: ConsumerSettings,
+    /** Brings older payloads up to the version [handler] knows (PV15). */
+    private val upcasters: Upcasters,
     private val handler: (Event) -> Unit,
 ) : AutoCloseable {
+    constructor(
+        url: String,
+        clientName: String,
+        stream: StreamSpec,
+        settings: ConsumerSettings,
+        handler: (Event) -> Unit,
+    ) : this(url, clientName, stream, settings, Upcasters.NONE, handler)
+
     private val log = LoggerFactory.getLogger(ConsumerRunner::class.java)
 
     @Volatile var running = false
@@ -63,7 +73,7 @@ class ConsumerRunner(
                 return
             }
             connection = nc
-            consumer = DurableConsumer(nc, settings, handler = handler).start()
+            consumer = DurableConsumer(nc, settings, upcasters = upcasters, handler = handler).start()
         }
     }
 

@@ -9,7 +9,6 @@ revocation. Same rules as libs/messaging ``RevokedGrantCache``. Never logs a pay
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 from collections.abc import Callable
@@ -17,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from ..events import decode
 from .bus import Bus
 from .config import Settings
 
@@ -66,7 +66,7 @@ class RevokedGrantCache:
     def record_event(self, data: bytes) -> bool:
         """Records the payload of ``identity.grant.revoked.v1``; False when it is not one."""
         try:
-            payload = json.loads(data)
+            payload = decode("identity.grant.revoked.v1", data)
         except (ValueError, UnicodeDecodeError):
             return False
         if not isinstance(payload, dict):

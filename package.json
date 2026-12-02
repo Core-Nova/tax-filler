@@ -40,7 +40,7 @@
     "e2e": "pnpm --filter @taxfiller/e2e test",
     "check:secrets": "node scripts/check-secrets.mjs",
     "flags:check": "node --test scripts/check-flags.test.mjs && node scripts/check-flags.mjs",
-    "contracts:check": "node --test scripts/check-contracts.test.mjs scripts/contract-permissions.test.mjs && node scripts/check-contracts.mjs",
+    "contracts:check": "node --test scripts/check-contracts.test.mjs scripts/contract-permissions.test.mjs scripts/event-versions.test.mjs && node scripts/check-contracts.mjs",
     "contracts:matrix": "node scripts/check-contracts.mjs --write-matrix",
     "rulepacks:release": "node scripts/rulepacks.mjs release",
     "rulepacks:check": "node --test scripts/rulepacks.test.mjs && node scripts/rulepacks.mjs check",

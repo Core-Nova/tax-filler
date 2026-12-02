@@ -22,7 +22,8 @@ data class StreamSpec(
 )
 
 /**
- * Publishes through JetStream. Connects on first use, so a service starts (and its tests run) without
+ * Publishes through JetStream. Every JSON-object payload gets `schemaVersion` (PV15, [EventVersions.stamp]) unless it
+ * declares one. Connects on first use, so a service starts (and its tests run) without
  * NATS; a publish while NATS is away throws and the caller decides what that means.
  */
 class JetStreamCommandPublisher(
@@ -54,7 +55,7 @@ class JetStreamCommandPublisher(
                 .builder()
                 .subject(subject)
                 .headers(Headers().add(MESSAGE_ID_HEADER, messageId))
-                .data(data)
+                .data(EventVersions.stamp(subject, data))
                 .build()
         connected().jetStream().publish(message)
     }
