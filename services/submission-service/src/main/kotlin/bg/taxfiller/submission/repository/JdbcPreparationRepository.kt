@@ -15,8 +15,9 @@ class JdbcPreparationRepository(
             .sql(
                 """
                 insert into preparation (id, case_id, case_version, tax_year, currency, rule_pack_version, taxpayer_sub,
-                                         prepared_by, idempotency_key, snapshot, snapshot_sha256, created_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
+                                         prepared_by, idempotency_key, snapshot, snapshot_sha256, created_at,
+                                         rule_pack_checksum)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
                 on conflict do nothing
                 """.trimIndent(),
             ).params(
@@ -32,6 +33,7 @@ class JdbcPreparationRepository(
                 entity.snapshot,
                 entity.snapshotSha256,
                 Timestamp.from(entity.createdAt),
+                entity.rulePackChecksum,
             ).update() == 1
 
     override fun find(id: UUID): PreparationEntity? =
@@ -94,11 +96,12 @@ class JdbcPreparationRepository(
         snapshot = rs.getString("snapshot_text"),
         snapshotSha256 = rs.getString("snapshot_sha256"),
         createdAt = rs.getTimestamp("created_at").toInstant(),
+        rulePackChecksum = rs.getString("rule_pack_checksum"),
     )
 
     private companion object {
         const val SELECT =
             "select id, case_id, case_version, tax_year, currency, rule_pack_version, taxpayer_sub, prepared_by, " +
-                "idempotency_key, snapshot::text as snapshot_text, snapshot_sha256, created_at from preparation"
+                "idempotency_key, snapshot::text as snapshot_text, snapshot_sha256, created_at, rule_pack_checksum from preparation"
     }
 }

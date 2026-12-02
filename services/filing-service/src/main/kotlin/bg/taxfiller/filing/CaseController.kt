@@ -151,7 +151,7 @@ class CaseController(
     }
 
     /**
-     * Asks the engine what comes next and drops stored answers that no longer apply. The engine
+     * Asks the engine what comes next and marks stored answers that no longer apply as obsolete (PV17: kept, not sent to the engine). The engine
      * always evaluates with the latest pack of the year (QX04): when its version differs from the one
      * stored on the case, the stored version moves up and the answers stay. Answers to questions the
      * pack no longer has are kept in storage and ignored by the engine.
@@ -167,7 +167,7 @@ class CaseController(
         var step = engine.next(case.taxYear, answers, token, at, view)
         val obsolete = step["obsolete"]?.map { it.asText() } ?: emptyList()
         if (obsolete.isNotEmpty()) {
-            cases.deleteAnswers(case.id, obsolete)
+            cases.markAnswersObsolete(case.id, obsolete)
             answers = answers - obsolete.toSet()
             step = engine.next(case.taxYear, answers, token, at, view)
         }

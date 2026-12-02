@@ -1,0 +1,192 @@
+# Every number the 2026 computation uses (contracts/computation/README.md). Calculator2026 reads
+# them by key and contains no rate, amount or percentage of its own.
+#
+#   key          what the number is (dotted, lower case)
+#   value        a decimal as text; null only together with provisional: true (amount not known yet)
+#   list         instead of value: an ordered list of keys (relief order, blocked reliefs)
+#   text         for a reference: the text it stands for (an appendix number)
+#   unit         EUR, percent, count, list, or reference (no number: the article or the text is wanted)
+#   article      the legal reference shown in the explanation
+#   provisional  true = marked verify in skills/tax-law, or converted from BGN: check against the
+#                2026 State Budget Act and the form instructions before the year opens
+#   validFrom/validTo  optional ISO dates for a number that changes during the year
+#
+# Amounts the skills give only in BGN are converted at the fixed rate 1 EUR = 1.95583 BGN, rounded to
+# 2 places, and marked provisional (converted from BGN, verify against the 2026 State Budget Act).
+taxYear: 2026
+currency: EUR
+parameters:
+  - { key: rate.annual, value: '10', unit: percent, article: 'ЗДДФЛ чл. 48, ал. 1', provisional: false }
+
+  # Statutory expenses by income code (skills/tax-law/bg-income-types-and-rates). Codes and rates are the code table of
+  # Appendix 3 (образец 2031, 2025 edition: "за доходи с код 301 и 3011 - 60 на сто; за доходи с код от 302 до 305 и 3061 -
+  # 40 на сто; за доходи с код 306 и 307 - 25 на сто") and of Appendix 4 (codes 401 to 403, чл. 31: 10%). The subsidy code
+  # of 302 is not in the copy we read and is not listed [verify]. 3061 is a lawyer's income: 40%, in the 302-305 column of
+  # Appendix 3 Part II although the certificate (образец № 3) puts it in its "306 и 307" column.
+  - { key: income.codes.business, list: ['301', '3011', '302', '303', '304', '305', '3061', '306', '307'], unit: list, article: 'ЗДДФЛ чл. 29; Приложение 3', provisional: false }
+  - { key: income.codes.rent, list: ['401', '402', '403'], unit: list, article: 'ЗДДФЛ чл. 31; Приложение 4', provisional: false }
+  - { key: expense.code.301, value: '60', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 1', provisional: false }
+  - { key: expense.code.3011, value: '60', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 1', provisional: false }
+  - { key: expense.code.302, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.303, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.304, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.305, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.3061, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.306, value: '25', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 3', provisional: false }
+  - { key: expense.code.307, value: '25', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 3', provisional: false }
+  - { key: expense.code.401, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
+  - { key: expense.code.402, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
+  - { key: expense.code.403, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
+  # The four columns of the certificate under чл. 45, ал. 5 (образец № 3, order ЗМФ-996, ДВ 94/2019; current edition
+  # [verify]): the codes each column holds. When neither the item nor the answers name the code, a column whose codes
+  # share one rate and hold no Part I code takes its first code; any other column keeps the rate of its first code and no
+  # code (warning income_code_unknown)
+  - { key: income.column.c301, list: ['301', '3011'], unit: list, article: 'Образец № 3 по чл. 45, ал. 5 ЗДДФЛ', provisional: false }
+  - { key: income.column.c302_305, list: ['302', '303', '304', '305'], unit: list, article: 'Образец № 3 по чл. 45, ал. 5 ЗДДФЛ', provisional: false }
+  - { key: income.column.c306_307, list: ['307', '306', '3061'], unit: list, article: 'Образец № 3 по чл. 45, ал. 5 ЗДДФЛ', provisional: false }
+  - { key: income.column.c401_403, list: ['401', '402', '403'], unit: list, article: 'Образец № 3 по чл. 45, ал. 5 ЗДДФЛ', provisional: false }
+  # Appendix 3 Part I lists the payers of these codes (an enterprise or self-insured payer one by one, others as a total)
+  - { key: appendix3.part1.codes, list: ['304', '307'], unit: list, article: 'Приложение 3, Част I', provisional: false }
+  # The code the answer F1 (the main kind of work) gives, and F1A for farming; used where a document does not name the
+  # code: typed income (F5), a column with several codes, a payment slip's expense rate shared by several codes
+  - { key: income.code.civil, unit: reference, text: '307', article: 'Приложение 3, код 307', provisional: false }
+  - { key: income.code.profession, unit: reference, text: '306', article: 'Приложение 3, код 306', provisional: false }
+  - { key: income.code.lawyer, unit: reference, text: '3061', article: 'Приложение 3, код 3061', provisional: false }
+  - { key: income.code.royalties, unit: reference, text: '304', article: 'Приложение 3, код 304', provisional: false }
+  - { key: income.code.farming.registered, unit: reference, text: '301', article: 'Приложение 3, код 301', provisional: false }
+  - { key: income.code.farming.other, unit: reference, text: '302', article: 'Приложение 3, код 302', provisional: false }
+  - { key: income.code.farming.forest, unit: reference, text: '303', article: 'Приложение 3, код 303', provisional: false }
+  # Income from other sources (чл. 35, Appendix 6): the codes of the certificate under чл. 45, ал. 7 (образец № 4, order
+  # ЗМФ-996, ДВ 94/2019): 601 compensation for lost profits and penalties of that kind, 603 interest (also in leasing
+  # instalments, except чл. 38, ал. 13), 604 production dividends of cooperatives, 605 intellectual property acquired by
+  # inheritance, 606 other sources not named in the law. The form has no 602 [verify on the 2026 Appendix 6 and образец
+  # № 4]. The taxable income is the gross amount, without statutory expenses (handbook 2026, fiche II.III.12)
+  - { key: income.codes.other, list: ['601', '603', '604', '605', '606'], unit: list, article: 'ЗДДФЛ чл. 35; Образец № 4 по чл. 45, ал. 7', provisional: true }
+  # rent a private person pays (answers R3/R4): the questionnaire asks about a property, so immovable property
+  - { key: income.code.rent, unit: reference, text: '401', article: 'Приложение 4, код 401', provisional: false }
+  # A payment slip (СИС, образец № 3а) names no code: row 2 is 10, 25, 40 or 60% of row 1 and tells the group. Within one
+  # unit of rounding; the rates are the expense.code values above.
+  - { key: slip.expense_rates, list: ['10', '25', '40', '60'], unit: list, article: 'Образец № 3а по чл. 45, ал. 4 ЗДДФЛ, ред 2', provisional: false }
+  - { key: slip.rate_tolerance, value: '1', unit: EUR, article: 'Образец № 3а по чл. 45, ал. 4 ЗДДФЛ, ред 2', provisional: false }
+
+  # Employment income of a seafarer (income code 103): the annual base is 10% of column 5 less the contributions
+  # (certificate образец № 1 row 5; Appendix 1 Part II row 6, column 5). Article number [verify]
+  - { key: employment.seafarer_base_percent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 25', provisional: true }
+  # income codes of the certificate (column 2): employment, a partner's personal work, a seafarer's work. The first is the
+  # code of a row that names none
+  - { key: employment.codes, list: ['101', '102', '103'], unit: list, article: 'Образец № 1 по чл. 45, ал. 1 ЗДДФЛ', provisional: false }
+  - { key: employment.code.seafarer, unit: reference, text: '103', article: 'Образец № 1 по чл. 45, ал. 1 ЗДДФЛ', provisional: false }
+
+  # Order the reliefs reduce the base. чл. 21 fixes only the first five, in this order: чл. 18 working_capacity,
+  # чл. 19 voluntary_pension and voluntary_insurance, чл. 20 pension_service, чл. 22в children, чл. 22г
+  # children_disabled. The law gives no place to donations (чл. 22), mortgage interest (чл. 22а) or home repair
+  # (чл. 22е): they follow, in this order, which is our choice and stays provisional. Percentage caps use the total
+  # base, so the order matters only when the base runs out.
+  - key: relief.order
+    list: [working_capacity, voluntary_pension, voluntary_insurance, pension_service, children, children_disabled, donations, mortgage_interest, home_repair]
+    unit: list
+    article: 'ЗДДФЛ чл. 18–22е'
+    provisional: true
+  # Reliefs a public debt subject to enforced collection blocks (чл. 23, ал. 2: every relief, the cashless relief and, in
+  # TaxStep2026, the discount). Lists every key of relief.order plus cashless_credit. A relief an employer already
+  # applied (certificate rows 7 to 14) is kept at the employer's amount even when blocked [verify].
+  - key: relief.blocked_by_public_debts
+    list: [working_capacity, voluntary_pension, voluntary_insurance, pension_service, donations, mortgage_interest, children, children_disabled, home_repair, cashless_credit]
+    unit: list
+    article: 'ЗДДФЛ чл. 23, ал. 2'
+    provisional: true
+
+  # Fixed-amount reliefs, converted from BGN
+  - { key: relief.working_capacity.amount, value: '4049.43', unit: EUR, article: 'ЗДДФЛ чл. 18', provisional: true } # 7 920 лв
+  - { key: relief.children.one, value: '3067.75', unit: EUR, article: 'ЗДДФЛ чл. 22в', provisional: true } # 6 000 лв
+  - { key: relief.children.two, value: '6135.50', unit: EUR, article: 'ЗДДФЛ чл. 22в', provisional: true } # 12 000 лв
+  - { key: relief.children.three_plus, value: '9203.25', unit: EUR, article: 'ЗДДФЛ чл. 22в', provisional: true } # 18 000 лв
+  - { key: relief.children.tier_max, value: '3', unit: count, article: 'ЗДДФЛ чл. 22в', provisional: true }
+  # per child with a disability of 50% or more; verify against the 2026 State Budget Act (NRA handbook 2026, fiche II.II.8)
+  - { key: relief.children_disabled.amount, value: '6135.50', unit: EUR, article: 'ЗДДФЛ чл. 22г', provisional: true }
+  # the cap is per home (not per person) and shared by all co-owners of that home: their reliefs together cannot exceed it
+  # (NRA handbook 2026, fiche II.II.10); a co-owner who shares it names his part in answer L9C
+  - { key: relief.home_repair.cap, value: '1022.58', unit: EUR, article: 'ЗДДФЛ чл. 22е', provisional: true } # 2 000 лв
+  - { key: relief.mortgage.principal_cap, value: '51129.19', unit: EUR, article: 'ЗДДФЛ чл. 22а', provisional: true } # 100 000 лв
+
+  # Reliefs capped by a share of the sum of the annual tax bases (form row 1, before any relief; чл. 19 and чл. 22)
+  - { key: relief.voluntary_pension.cap_percent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 19, ал. 1', provisional: false }
+  - { key: relief.voluntary_insurance.cap_percent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 19, ал. 2', provisional: false }
+  # donations by recipient class (low, mid, high = codes 01, 02, 03 of Appendix 10 Part IV, 2025 edition: 5% the list of
+  # чл. 22, ал. 1; 15% culture; 50% the National Health Insurance Fund for children's treatment or the Assisted
+  # Reproduction Centre) and all together
+  - { key: relief.donations.cap_percent.low, value: '5', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }
+  - { key: relief.donations.cap_percent.mid, value: '15', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }
+  - { key: relief.donations.cap_percent.high, value: '50', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }
+  - { key: relief.donations.cap_percent.total, value: '65', unit: percent, article: 'ЗДДФЛ чл. 22', provisional: false }
+  # bought-back pension service has no cap other than the base; the entry only carries the article
+  - { key: relief.pension_service, unit: reference, article: 'ЗДДФЛ чл. 20', provisional: false }
+
+  # Credit against the tax due (чл. 22д): 1% of the tax, capped at 500 лв [verify]
+  - { key: credit.cashless.rate, value: '1', unit: percent, article: 'ЗДДФЛ чл. 22д', provisional: true }
+  - { key: credit.cashless.cap, value: '255.65', unit: EUR, article: 'ЗДДФЛ чл. 22д', provisional: true } # 500 лв
+
+  # 5% early-filing discount: 5% of the whole tax to pay (form Part IV row 9), cap 500 лв / EUR 255.65; paragraph [verify]
+  - { key: discount.rate, value: '5', unit: percent, article: 'ЗДДФЛ чл. 53, ал. 6', provisional: true }
+  - { key: discount.cap, value: '255.65', unit: EUR, article: 'ЗДДФЛ чл. 53, ал. 6', provisional: true }
+
+  # Quick estimate (POST /v1/estimate): the range around the tax due the UI shows as "about"
+  - { key: estimate.band_percent, value: '10', unit: percent, article: 'Ориентировъчна оценка, не е правна норма', provisional: true }
+
+  # Appendix of form 2001 each income category goes to (numbering changes between years; the form
+  # model of H21 will replace this)
+  - { key: appendix.employment, unit: reference, text: '1', article: 'Образец 2001, приложение 1', provisional: false }
+  - { key: appendix.freelance, unit: reference, text: '3', article: 'Образец 2001, приложение 3', provisional: false }
+  - { key: appendix.rent, unit: reference, text: '4', article: 'Образец 2001, приложение 4', provisional: false }
+  - { key: appendix.transfer, unit: reference, text: '5', article: 'Образец 2001, приложение 5', provisional: false }
+  - { key: appendix.other, unit: reference, text: '6', article: 'Образец 2001, приложение 6', provisional: false }
+
+  # Sales (H18, DX13, DX14; skills/tax-law/bg-income-types-and-rates, чл. 13 and чл. 33, consolidated text read in November
+  # 2026). Gains are in the annual base at rate.annual.
+  # Property: the positive difference between sale price and acquisition price less 10% expenses (чл. 33, ал. 1; Appendix 5
+  # Table 1 column 6, codes 501, 502, 505)
+  - { key: sale.realestate.statutory_deduction, value: '10', unit: percent, article: 'ЗДДФЛ чл. 33, ал. 1', provisional: false }
+  # Price paid in instalments over several years (code 502): the year taxes (difference - 10%) x part received / price
+  - { key: sale.realestate.instalments, unit: reference, text: 'taxable gain times the part of the price received in the year', article: 'ЗДДФЛ чл. 33, ал. 7', provisional: false }
+  # Exempt without limit on tax: one home held over 3 years (т. 1, б. "а"), and up to two other properties held over 5 years
+  # (т. 1, б. "б"; agricultural and forest land: any number held over 5 years). The holding periods are the answer values of
+  # P2 (lt3, 3to5, gt5), or follow from the deed's two dates.
+  - { key: sale.realestate.exempt.home_max, value: '1', unit: count, article: 'ЗДДФЛ чл. 13, ал. 1, т. 1, б. "а"', provisional: false }
+  - { key: sale.realestate.exempt.other_max, value: '2', unit: count, article: 'ЗДДФЛ чл. 13, ал. 1, т. 1, б. "б"', provisional: false }
+  # The holding periods in years ("more than" between the date of acquisition and the date of sale), used when the deed's
+  # two dates are given
+  - { key: sale.realestate.exempt.home_years, value: '3', unit: count, article: 'ЗДДФЛ чл. 13, ал. 1, т. 1, б. "а"', provisional: false }
+  - { key: sale.realestate.exempt.other_years, value: '5', unit: count, article: 'ЗДДФЛ чл. 13, ал. 1, т. 1, б. "б"', provisional: false }
+  # Property acquired before this date: the documented acquisition price is updated with the consumer price index up to 1997
+  # (not computed: the person is warned to give the updated price)
+  - { key: sale.realestate.cost_index_before, unit: reference, text: '1998-01-01', article: 'ЗДДФЛ чл. 33, ал. 6, т. 7', provisional: false }
+  # Property acquired by inheritance or bequest, or restituted: its sale is not taxable at all (no holding period, no slot)
+  - { key: sale.realestate.exempt.inherited, unit: reference, text: 'inherited, bequeathed or restituted property', article: 'ЗДДФЛ чл. 13, ал. 1, т. 26', provisional: false }
+  # Appendix 5 income codes (образец 2051, 2025 edition; the 2026 edition is not published yet). Table 1: 501 real estate,
+  # 502 real estate paid in instalments over several tax years. Table 2: 508 shares, fund units, compensation instruments,
+  # investment bonds and other financial assets; 5082 virtual currencies and crypto-assets; 509 trading in foreign currency.
+  - { key: sale.code.realestate, unit: reference, text: '501', article: 'Образец 2051, Таблица 1', provisional: true }
+  - { key: sale.code.realestate_instalments, unit: reference, text: '502', article: 'Образец 2051, Таблица 1', provisional: true }
+  - { key: sale.code.financial, unit: reference, text: '508', article: 'Образец 2051, Таблица 2', provisional: true }
+  - { key: sale.code.crypto, unit: reference, text: '5082', article: 'Образец 2051, Таблица 2', provisional: true }
+  - { key: sale.code.forex, unit: reference, text: '509', article: 'Образец 2051, Таблица 2', provisional: true }
+  # Shares, fund units, rights and government securities traded on a regulated market (чл. 152, ал. 1 и 2 ЗПФИ: EU/EEA),
+  # fund redemptions and tender offers are exempt (§ 1, т. 11 ДР); not bonds of companies, derivatives, currency or crypto
+  - { key: sale.securities.exemption, unit: reference, text: 'regulated EU/EEA market', article: 'ЗДДФЛ чл. 13, ал. 1, т. 3; § 1, т. 11 ДР', provisional: false }
+  # Financial assets, crypto and currency: gains less losses of the year, each per trade, all three codes together (one
+  # sentence of ал. 3; Table 2 row 5 = row 4 col. 5 - col. 6, never below 0), less 10% expenses (Table 2 row 6). No carry forward.
+  - { key: sale.securities.statutory_deduction, value: '10', unit: percent, article: 'ЗДДФЛ чл. 33, ал. 3 и 4', provisional: false }
+
+  # Self-insured yearly balance (H16; skills/tax-law/bg-social-security-self-insured). Amounts per month,
+  # keyed by date range; every one comes from secondary sources, the August maximum is not seen in the official text.
+  - { key: selfinsured.income.min, value: '550.66', unit: EUR, article: 'КСО, минимален осигурителен доход на самоосигуряващите се', provisional: true, validFrom: '2026-01-01', validTo: '2026-07-31' }
+  - { key: selfinsured.income.min, value: '620.20', unit: EUR, article: 'КСО, минимален осигурителен доход на самоосигуряващите се', provisional: true, validFrom: '2026-08-01' }
+  - { key: selfinsured.income.max, value: '2111.64', unit: EUR, article: 'КСО, максимален месечен осигурителен доход', provisional: true, validFrom: '2026-01-01', validTo: '2026-07-31' }
+  - { key: selfinsured.income.max, value: '2300.00', unit: EUR, article: 'КСО, максимален месечен осигурителен доход', provisional: true, validFrom: '2026-08-01' }
+  # Pension: 19.8% (born before 1960), or 14.8% plus 5% universal fund: the same 19.8% in all. Optional sickness and
+  # maternity (3.5%) is not computed: the questionnaire does not ask whether the person chose it.
+  - { key: selfinsured.rate.pension, value: '19.8', unit: percent, article: 'КСО, вноска за пенсионно осигуряване', provisional: true }
+  - { key: selfinsured.rate.health, value: '8', unit: percent, article: 'ЗЗО, здравноосигурителна вноска', provisional: true }
+  # Insurable income from employment insured elsewhere counts towards the maximum; the minimum then does not apply.
+  # How the form instructions treat this is not confirmed.
+  - { key: selfinsured.employment_cap, unit: reference, text: 'employment income insured elsewhere reduces the maximum and lifts the minimum', article: 'КСО, общ максимален осигурителен доход', provisional: true }

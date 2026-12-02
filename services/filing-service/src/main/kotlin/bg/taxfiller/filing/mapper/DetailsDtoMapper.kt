@@ -46,7 +46,13 @@ class DetailsDtoMapper {
         )
 
     fun toResponse(computation: StoredComputation) =
-        ComputationResponse(computation.caseVersion, computation.rulePackVersion, computation.computedAt, computation.result)
+        ComputationResponse(
+            computation.caseVersion,
+            computation.rulePackVersion,
+            computation.rulePackChecksum,
+            computation.computedAt,
+            computation.result,
+        )
 
     fun toResponse(result: MissingResult) =
         MissingResponse(

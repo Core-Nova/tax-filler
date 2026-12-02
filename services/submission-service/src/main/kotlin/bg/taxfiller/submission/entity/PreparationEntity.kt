@@ -17,4 +17,5 @@ data class PreparationEntity(
     val snapshot: String,
     val snapshotSha256: String,
     val createdAt: Instant,
+    val rulePackChecksum: String? = null,
 )

@@ -1,0 +1,103 @@
+// Rule pack versions are reproducible (PV17). Commands, from the repository root:
+//   node scripts/rulepacks.mjs release [year ...]   snapshot the current pack into history/<version>/ and the manifest
+//   node scripts/rulepacks.mjs check                released versions unchanged, current version not released with other content
+//   node scripts/rulepacks.mjs golden               a changed golden case needs a changelog entry (see below)
+// pnpm: rulepacks:release, rulepacks:check, rulepacks:golden (both checks run in `pnpm lint`).
+// Base of the comparisons: `git merge-base HEAD main` (then origin/main), else HEAD. Details: services/tax-engine/README.md.
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import {
+  GOLDEN_REL,
+  PACKS_REL,
+  goldenChangelogProblems,
+  packYears,
+  parseManifest,
+  release,
+  verify,
+} from './lib/rulepacks.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+function git(args) {
+  return execFileSync('git', args, {
+    cwd: ROOT,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+}
+
+/** The commit changes are compared with: the merge base with main, or HEAD when there is no main. */
+function baseRef() {
+  for (const branch of ['main', 'origin/main']) {
+    try {
+      const base = git(['merge-base', 'HEAD', branch]).trim();
+      if (base) return base;
+    } catch {
+      // no such branch here: try the next one
+    }
+  }
+  return 'HEAD';
+}
+
+/** The manifest of a year as the base commit has it, or null. */
+function baseManifestOf(ref, year) {
+  try {
+    return parseManifest(git(['show', `${ref}:${PACKS_REL}/${year}/history/manifest.json`]));
+  } catch {
+    return null;
+  }
+}
+
+/** `[{ status, path }]` of tracked files that differ between the base and the working tree. */
+function changesSince(ref) {
+  const out = git(['diff', '--name-status', '--no-renames', ref, '--', GOLDEN_REL, PACKS_REL]);
+  return out
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [status, path] = line.split('\t');
+      return { status: status[0], path };
+    });
+}
+
+function report(problems, ok) {
+  if (problems.length === 0) {
+    console.log(ok);
+    return 0;
+  }
+  for (const problem of problems) console.error(`rulepacks: ${problem}`);
+  return 1;
+}
+
+function runRelease(args) {
+  const years = args.length > 0 ? args.map(Number) : packYears(ROOT);
+  for (const year of years) {
+    const { version, checksum, created } = release(ROOT, year);
+    console.log(
+      `${year}: ${version} ${created ? 'released' : 'was already released'} (${checksum})`,
+    );
+  }
+  return 0;
+}
+
+const [command, ...args] = process.argv.slice(2);
+let code;
+if (command === 'release') {
+  code = runRelease(args);
+} else if (command === 'check') {
+  const ref = baseRef();
+  code = report(
+    verify(ROOT, (year) => baseManifestOf(ref, year)),
+    'rulepacks: released versions are unchanged',
+  );
+} else if (command === 'golden') {
+  code = report(
+    goldenChangelogProblems(changesSince(baseRef())),
+    'rulepacks: golden cases and changelogs agree',
+  );
+} else {
+  console.error('usage: node scripts/rulepacks.mjs release [year ...] | check | golden');
+  code = 2;
+}
+process.exit(code);

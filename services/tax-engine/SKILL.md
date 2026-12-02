@@ -31,13 +31,15 @@ rulepacks/2026/
   parameters.yaml      # every number: rates, expense %, relief amounts and caps, discount; each with
                        # its article and `provisional` (= verify); reliefs order; appendix numbers; dated numbers (`validFrom`/`validTo`)
   messages.yaml        # bilingual texts of issues, missing details and steps
-  history/             # older versions of questions.yaml (QX04)
+  history/             # older versions of questions.yaml (QX04: <version>.yaml); released packs (PV17: <version>/ with all
+                       # five files, and manifest.json with one checksum per version)
+  CHANGELOG.md         # one entry per released version and per change of a golden result (PV17)
   form.yaml            # form 2001 (parts I-V as on the official form) and appendices as rows: code, label, `from` path into the computation, `formRow`, `round` (H21)
 src/test/resources/golden/2026/*.yaml   # worked cases, status: engineering until an accountant signs
 ```
 
-**Checksum (H02).** `PackChecksum.ofYear(year)` is the SHA-256 (hex) over every file under `rulepacks/<year>/`
-(history included), name and bytes, in name order. `RulePacks` computes it once per year, logs it at start
+**Checksum (H02).** `PackChecksum.ofYear(year)` is the SHA-256 (hex) over the pack's own files directly under `rulepacks/<year>/`
+(PV17: not `history/`, not `CHANGELOG.md`), name and bytes, in name order. `RulePacks` computes it once per year, logs it at start
 (`rule pack 2026 version ... checksum ...`) and returns it as `packChecksum` next to `packVersion` in the
 questions, interview step and computation responses. A changed pack changes the checksum, so a stored result can be
 tied to the exact pack bytes that produced it.
@@ -58,11 +60,19 @@ older ones that cases may have started on are kept in `rulepacks/<year>/history/
 - Every question has a stable `key`. **Rewording** (text, help, option labels) keeps the key, so
   stored answers stay valid. A **new** question gets a new key and is asked when next applicable.
   A **removed** key's stored answer is kept in storage and ignored (not listed in `obsolete`,
-  which means "an earlier answer made it not apply" and makes filing-service delete it).
+  which means "an earlier answer made it not apply" and makes filing-service mark it obsolete, PV17).
 - A **change of answer type** for a key is a pack-authoring error: change of type means a new key.
   `PackVersions.validate` checks every version of a year at startup and in tests; it fails the
   service start when two versions declare one key with different `type`.
 - Stored computations keep the version that produced them (rule 4 below is unchanged).
+
+**Released versions (PV17).** `pnpm rulepacks:release` snapshots the current pack to `history/<version>/` and records its
+checksum in `history/manifest.json`; the checksum equals `packChecksum`, so a stored computation (filing-service
+`computation.rule_pack_checksum`) or preparation (submission-service `preparation.rule_pack_checksum`) points at its
+exact pack. `pnpm rulepacks:check` keeps released versions frozen and refuses a current version that is already released
+with other content; `pnpm rulepacks:golden` demands a `CHANGELOG.md` entry whenever a golden case is changed or
+deleted. Rules and commands: [README](README.md#released-versions-pv17). Answers that stop applying are kept by
+filing-service, marked obsolete (see its SKILL.md).
 
 ## Rules for writing rules
 

@@ -7,6 +7,25 @@ in the [questions contract](../../contracts/questions/README.md) and the
 [documents contract](../../contracts/documents/README.md); the computation (`/compute`, `/validate`, `/missing`) is in the
 [computation contract](../../contracts/computation/README.md). Golden cases: `src/test/resources/golden/<year>/`.
 
+## Released versions (PV17)
+
+A pack version is reproducible: once released it is frozen and can be opened again.
+
+- `pnpm rulepacks:release` copies the current pack of each year (the five yaml files) to
+  `rulepacks/<year>/history/<version>/` and writes the SHA-256 of those files to `rulepacks/<year>/history/manifest.json`.
+  That is the same checksum the engine reports as `packChecksum` (history and `CHANGELOG.md` are not part of it), so the
+  checksum stored with a computation or preparation finds its snapshot. Run it when a version is final, before the
+  season it belongs to opens; the same content twice changes nothing.
+- `pnpm rulepacks:check` (in `pnpm lint`) fails when a snapshot is not in the manifest, differs from its checksum or is
+  missing, when the current `version` is already in the manifest with other content (fix: a new version id), or when a
+  released checksum differs from the one in the base commit (`git merge-base HEAD main`, else `HEAD`).
+- `pnpm rulepacks:golden` (in `pnpm lint`) fails when a golden case under `src/test/resources/golden/<year>/` is
+  changed or deleted compared with the base commit (working tree included) and `rulepacks/<year>/CHANGELOG.md` was not
+  changed in the same change. A new case needs no entry. Write what changed and why, per version.
+- The flat `history/<version>.yaml` files of QX04 (older question sets) are separate and unchanged.
+
+Code: `scripts/lib/rulepacks.mjs`, `scripts/rulepacks.mjs`, tests `scripts/rulepacks.test.mjs`.
+
 ## Run on macOS, Linux or Windows
 
 Port **8083**. Needs JDK 21 only: tax-engine is stateless and uses no data store; it checks tokens with identity-service on :8081. Every command runs from

@@ -17,6 +17,8 @@ data class Preparation(
     val createdAt: Instant,
     val snapshot: JsonNode,
     val snapshotSha256: String,
+    /** SHA-256 of the rule pack files of the computation (PV17); null for a preparation made before it was kept. */
+    val rulePackChecksum: String? = null,
 )
 
 /** The result of a prepare call: [created] is false when the preparation already existed. */
@@ -51,7 +53,11 @@ data class FilingComputation(
     val rulePackVersion: String,
     val computedAt: String,
     val computation: JsonNode,
-)
+) {
+    /** SHA-256 of the rule pack files, as tax-engine put it in the computation (PV17); null when absent. */
+    val rulePackChecksum: String?
+        get() = computation["packChecksum"]?.takeIf { !it.isNull }?.asText()
+}
 
 /** A rendered PDF and the file name to offer for it. */
 data class RenderedForm(

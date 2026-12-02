@@ -1196,6 +1196,9 @@ components:
       properties:
         caseVersion: { type: integer, description: The case version this result belongs to }
         rulePackVersion: { type: string }
+        rulePackChecksum:
+          type: [string, 'null']
+          description: SHA-256 of the rule pack files that produced the result (PV17); null for a result stored before it was kept
         computedAt: { type: string, format: date-time }
         computation:
           type: object

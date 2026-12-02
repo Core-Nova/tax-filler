@@ -25,6 +25,8 @@ data class StoredComputation(
     val caseId: UUID,
     val caseVersion: Int,
     val rulePackVersion: String,
+    /** SHA-256 of the pack files that produced it (PV17); null for results stored before the column existed. */
+    val rulePackChecksum: String?,
     val computedAt: Instant,
     val result: JsonNode,
 ) {

@@ -350,6 +350,9 @@ components:
         currency: { type: string, enum: [BGN, EUR] }
         caseVersion: { type: integer }
         rulePackVersion: { type: string, description: Rule pack that computed the snapshot }
+        rulePackChecksum:
+          type: [string, 'null']
+          description: SHA-256 of the rule pack files that produced the computation (PV17); null for a preparation made before it was kept
         status:
           type: string
           enum: [prepared]

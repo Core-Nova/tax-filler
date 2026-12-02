@@ -134,6 +134,8 @@ data class DetailsResponse(
 data class ComputationResponse(
     val caseVersion: Int,
     val rulePackVersion: String,
+    /** SHA-256 of the rule pack files (PV17); null for a result stored before it was kept. */
+    val rulePackChecksum: String?,
     val computedAt: Instant,
     /** tax-engine's `Computation` unchanged (contracts/computation/README.md). */
     val computation: JsonNode,

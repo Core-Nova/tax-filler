@@ -62,6 +62,9 @@ class FakeEngine : EngineClient {
     /** The pack version this stand-in reports; a test moves it to simulate a new pack going live. */
     @Volatile var packVersion = "test"
 
+    /** The pack checksum this stand-in reports in a computation (null: an engine that sends none). */
+    @Volatile var packChecksum: String? = "ab".repeat(32)
+
     /** The reason of the stand-in's outcome. */
     @Volatile var outcomeReason = "handoff"
 
@@ -180,6 +183,7 @@ class FakeEngine : EngineClient {
         down = false
         taxResult = "-100.00"
         packVersion = "test"
+        packChecksum = "ab".repeat(32)
         outcomeReason = "handoff"
         computeCalls.set(0)
         missingCalls.set(0)
@@ -199,6 +203,7 @@ class FakeEngine : EngineClient {
                 "taxYear" to taxYear,
                 "currency" to "EUR",
                 "packVersion" to packVersion,
+                "packChecksum" to packChecksum,
                 "answerCount" to input.answers.size,
                 "tax" to mapOf("result" to taxResult),
             ),
@@ -550,7 +555,7 @@ class FilingServiceTest {
     }
 
     @Test
-    fun `changing an earlier answer removes the answers that no longer apply`() {
+    fun `changing an earlier answer keeps the answers that no longer apply, marked obsolete and not served`() {
         val auth = bearer(user())
         val id = createCase(auth)["id"].asText()
         answer(auth, id, "Q1", "\"a\"")
@@ -559,12 +564,28 @@ class FilingServiceTest {
             jsonPath("$.step.question.key") { value("Q3") }
             jsonPath("$.answers.Q2") { doesNotExist() }
         }
-        jdbc
-            .sql("select count(*) from answer where case_id = ?")
-            .param(UUID.fromString(id))
-            .query(Int::class.java)
-            .single() shouldBe 1
+        rows(id, "true") shouldBe 2
+        rows(id, "obsolete_at is not null") shouldBe 1
+        rows(id, "question_key = 'Q2' and obsolete_at is not null") shouldBe 1
+
+        // the question applies again: the kept answer is not revived, it is asked afresh and the new answer clears the mark
+        answer(auth, id, "Q1", "\"a\"").andExpect {
+            jsonPath("$.step.question.key") { value("Q2") }
+            jsonPath("$.answers.Q2") { doesNotExist() }
+        }
+        answer(auth, id, "Q2", "\"y\"").andExpect { jsonPath("$.answers.Q2") { value("y") } }
+        rows(id, "obsolete_at is not null") shouldBe 0
+        rows(id, "true") shouldBe 2
     }
+
+    private fun rows(
+        caseId: String,
+        filter: String,
+    ) = jdbc
+        .sql("select count(*) from answer where case_id = ? and $filter")
+        .param(UUID.fromString(caseId))
+        .query(Int::class.java)
+        .single()
 
     @Test
     fun `invalid answers are refused with the engine's code and nothing is stored`() {

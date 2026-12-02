@@ -5,7 +5,8 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import java.security.MessageDigest
 
 /**
- * SHA-256 over every file in one tax year's rule pack folder (`rulepacks/<year>`, subfolders included), so a computation can
+ * SHA-256 over the pack files of one tax year (the files directly in `rulepacks/<year>`, not the `history/` snapshots and not `CHANGELOG.md`, PV17: they
+ * document the pack, they are not part of it, and releasing a snapshot must not change the current checksum), so a computation can
  * name the exact bytes it was made with (H02). Name and content of each file are hashed, separated
  * by a zero byte, in name order: the value does not depend on the order files are read in, and a
  * changed, added, removed or renamed file changes it.
@@ -20,9 +21,13 @@ object PackChecksum {
             PathMatchingResourcePatternResolver()
                 .getResources("classpath:" + prefix + "**")
                 .filter(::isFile)
+                .filter { res -> isPackFile(res.url.toString().substringAfter(prefix)) }
                 .map { res -> res.url.toString().substringAfter(prefix) to res.inputStream.use { it.readBytes() } }
         return of(files)
     }
+
+    /** Files that belong to the pack itself: the year folder's own files, not `history/` and not `CHANGELOG.md` (PV17). */
+    internal fun isPackFile(name: String): Boolean = !name.startsWith("history/") && name != "CHANGELOG.md"
 
     /** Checksum of named files; the order of [files] does not matter. */
     fun of(files: List<Pair<String, ByteArray>>): String {

@@ -134,7 +134,7 @@ class CaseRepository(
 
     fun answers(caseId: UUID): Map<String, Any?> =
         jdbc
-            .sql("select question_key, value::text as value from answer where case_id = ?")
+            .sql("select question_key, value::text as value from answer where case_id = ? and obsolete_at is null")
             .param(caseId)
             .query { rs, _ -> rs.getString("question_key") to json.readValue(rs.getString("value"), Any::class.java) }
             .list()
@@ -159,7 +159,8 @@ class CaseRepository(
                 """
                 insert into answer (case_id, question_key, value, answered_by) values (?, ?, ?::jsonb, ?)
                 on conflict (case_id, question_key)
-                do update set value = excluded.value, answered_by = excluded.answered_by, answered_at = now()
+                do update set value = excluded.value, answered_by = excluded.answered_by, answered_at = now(),
+                              obsolete_at = null
                 """.trimIndent(),
             ).params(caseId, key, json.writeValueAsString(value), answeredBy)
             .update()
@@ -275,12 +276,27 @@ class CaseRepository(
             ).update()
     }
 
-    fun deleteAnswers(
+    /** PV17: answers that no longer apply are kept, marked obsolete and left out of [answers]; nothing is deleted. */
+    fun markAnswersObsolete(
         caseId: UUID,
         keys: Collection<String>,
     ) {
-        keys.forEach { jdbc.sql("delete from answer where case_id = ? and question_key = ?").params(caseId, it).update() }
+        keys.forEach {
+            jdbc
+                .sql("update answer set obsolete_at = now() where case_id = ? and question_key = ? and obsolete_at is null")
+                .params(caseId, it)
+                .update()
+        }
     }
+
+    /** The keys of answers kept but marked obsolete (the engine never sees them). */
+    fun obsoleteAnswerKeys(caseId: UUID): Set<String> =
+        jdbc
+            .sql("select question_key from answer where case_id = ? and obsolete_at is not null")
+            .param(caseId)
+            .query { rs, _ -> rs.getString("question_key") }
+            .list()
+            .toSet()
 
     private fun map(
         rs: java.sql.ResultSet,

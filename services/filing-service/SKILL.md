@@ -35,10 +35,10 @@ tax_case(id, taxpayer_id, tax_year, currency, status, rule_pack_version,
          prepared_by, created_at, updated_at, version)
 taxpayer_details(case_id, names, egn_enc/egn_kid, iban_enc/iban_kid, address_enc/address_kid, phone, email, details_jsonb)
    -- replaces the planned taxpayer_identity; sealed columns, see "Field encryption"
-answer(case_id, question_key, value_jsonb, source, answered_by, answered_at)
+answer(case_id, question_key, value_jsonb, source, answered_by, answered_at, obsolete_at)   -- obsolete_at: PV17, kept but not used
 item(id, case_id, kind, payload_jsonb, source_document_id, confirmed_by, confirmed_at)
    -- kind: employment | freelance | rent | sale | dividend | relief_children | ...
-computation(case_id, case_version, rule_pack_version, result_jsonb, computed_at)   -- pk (case_id, case_version)
+computation(case_id, case_version, rule_pack_version, rule_pack_checksum, result_jsonb, computed_at)   -- pk (case_id, case_version)
 approval(case_id, computation_id, approved_by, approved_at)
 ```
 
@@ -196,7 +196,7 @@ idempotency store (the erasure itself is idempotent).
   screen position.
 - Opening a past year's case uses that year's rule pack and currency, always.
 - Stop screen (J20, migration V9): when an interview step ends in a rule pack outcome, `CaseController.step` saves `{key, reason, questionKey, packVersion}` on `tax_case` (`outcome_*` columns, keys only, no version bump) and returns it as `Case.outcome` in every case response; it is cleared when an answer change leaves a question unanswered, and a `?at=` revisit leaves it as it is.
-- Pack versions (QX04): on every interview step the case's stored `rule_pack_version` is replaced by the `packVersion` the engine returns (no case-version bump). Answers are never dropped for a version change; only the engine's `obsolete` list deletes answers, and answers to keys the pack no longer declares stay stored and are ignored.
+- Pack versions (QX04): on every interview step the case's stored `rule_pack_version` is replaced by the `packVersion` the engine returns (no case-version bump). Answers are never dropped for a version change. **Obsolete answers (PV17, V14):** an answer the engine lists in `obsolete` (an earlier answer made its question not apply) is no longer deleted: `answer.obsolete_at` is set, `CaseRepository.answers` leaves it out (so interview, documents, computation, export never see it) and `obsoleteAnswerKeys` lists it. Answering the question again replaces the value and clears the mark; a kept answer is never revived by itself. Answers to keys the pack no longer declares stay stored and are ignored, as before.
 - Deleting a user erases identity and answers but keeps a minimal filing record
   where the law requires retention (see `skills/design/design-considerations`).
 
@@ -267,7 +267,7 @@ idempotency store (the erasure itself is idempotent).
 
 - `ComputationService` builds `CaseInput` (`CaseInputBuilder`: answers, one item per document with fields of the
   `*_name`, `*_egn`, `*_iban` kinds left out, details) and calls tax-engine `compute`. The result is kept in
-  `computation` (V6) keyed `(case_id, case_version)` with the engine's `packVersion`; a read returns it only for the
+  `computation` (V6) keyed `(case_id, case_version)` with the engine's `packVersion` and `packChecksum` (PV17, V15 `rule_pack_checksum`, null for older rows; served as `rulePackChecksum`); a read returns it only for the
   current version, so a changed answer, item or detail always recomputes. Engine failure: 503 `engine_unavailable`,
   nothing stored. Past results stay in the table (history); a result is not re-run when only the pack changes.
 - `GET /cases/{id}/missing` = engine `missing` entries, then own `DETAIL` entries `name` (first and last name),

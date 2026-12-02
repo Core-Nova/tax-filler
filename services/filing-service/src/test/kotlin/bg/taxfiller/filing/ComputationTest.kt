@@ -54,6 +54,37 @@ class ComputationTest : CaseApiTestBase() {
     }
 
     @Test
+    fun `the pack checksum is stored next to the version and served, empty when the engine sent none`() {
+        val owner = user()
+        val case = newCase(owner)
+        val first = body(getJson("/cases/${case.id}/computation", bearer(owner)).andExpect { status { isOk() } })
+        first["rulePackChecksum"].asText() shouldBe "ab".repeat(32)
+        jdbc
+            .sql("select rule_pack_checksum from computation where case_id = ?")
+            .param(case.id)
+            .query(String::class.java)
+            .single() shouldBe "ab".repeat(32)
+
+        putAnswer(case.id, bearer(owner), "Q1", "b").andExpect { status { isOk() } }
+        engine.packChecksum = null
+        val second = body(getJson("/cases/${case.id}/computation", bearer(owner)).andExpect { status { isOk() } })
+        second["rulePackChecksum"].isNull shouldBe true
+    }
+
+    @Test
+    fun `an obsolete answer is kept but never sent to the engine`() {
+        val owner = user()
+        val case = newCase(owner)
+        putAnswer(case.id, bearer(owner), "Q1", "a").andExpect { status { isOk() } }
+        putAnswer(case.id, bearer(owner), "Q2", "x").andExpect { status { isOk() } }
+        putAnswer(case.id, bearer(owner), "Q1", "b").andExpect { status { isOk() } }
+
+        getJson("/cases/${case.id}/computation", bearer(owner)).andExpect { status { isOk() } }
+        engine.lastInput!!.answers shouldBe mapOf("Q1" to "b")
+        cases.obsoleteAnswerKeys(case.id) shouldBe setOf("Q2")
+    }
+
+    @Test
     fun `an answer change makes the next read compute again and an older result is never shown`() {
         val owner = user()
         val case = newCase(owner)

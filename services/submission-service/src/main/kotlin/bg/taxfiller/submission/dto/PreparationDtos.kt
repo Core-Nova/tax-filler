@@ -20,6 +20,8 @@ data class PreparationResponse(
     val currency: String,
     val caseVersion: Int,
     val rulePackVersion: String,
+    /** SHA-256 of the rule pack files (PV17); null for a preparation made before it was kept. */
+    val rulePackChecksum: String?,
     val status: String,
     val createdAt: Instant,
     val createdBy: UUID,

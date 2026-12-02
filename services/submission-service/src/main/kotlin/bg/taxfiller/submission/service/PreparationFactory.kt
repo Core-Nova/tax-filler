@@ -35,6 +35,7 @@ class PreparationFactory(
             createdAt = clock.instant().truncatedTo(ChronoUnit.MICROS),
             snapshot = snapshot,
             snapshotSha256 = hasher.sha256(snapshot),
+            rulePackChecksum = verified.computation.rulePackChecksum,
         )
     }
 

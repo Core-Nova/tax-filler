@@ -26,6 +26,7 @@ class PreparationMapper(
             createdAt = entity.createdAt,
             snapshot = json.readTree(entity.snapshot),
             snapshotSha256 = entity.snapshotSha256,
+            rulePackChecksum = entity.rulePackChecksum,
         )
 
     fun toEntity(
@@ -45,6 +46,7 @@ class PreparationMapper(
             snapshot = json.writeValueAsString(model.snapshot),
             snapshotSha256 = model.snapshotSha256,
             createdAt = model.createdAt,
+            rulePackChecksum = model.rulePackChecksum,
         )
 
     fun toResponse(model: Preparation): PreparationResponse {
@@ -56,6 +58,7 @@ class PreparationMapper(
             currency = model.currency,
             caseVersion = model.caseVersion,
             rulePackVersion = model.rulePackVersion,
+            rulePackChecksum = model.rulePackChecksum,
             status = STATUS_PREPARED,
             createdAt = model.createdAt,
             createdBy = model.preparedBy,

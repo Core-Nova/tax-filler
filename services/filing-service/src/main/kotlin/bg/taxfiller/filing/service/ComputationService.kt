@@ -71,7 +71,8 @@ class ComputationService(
                 throw engineUnavailable()
             }
         val pack = result["packVersion"]?.takeIf { !it.isNull }?.asText() ?: case.rulePackVersion ?: "unknown"
-        return computations.save(case.id, case.version, pack, result)
+        val checksum = result["packChecksum"]?.takeIf { !it.isNull }?.asText()
+        return computations.save(case.id, case.version, pack, checksum, result)
     }
 
     private companion object {

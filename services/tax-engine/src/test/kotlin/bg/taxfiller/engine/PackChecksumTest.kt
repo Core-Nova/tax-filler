@@ -1,5 +1,6 @@
 package bg.taxfiller.engine
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldMatch
@@ -50,5 +51,23 @@ class PackChecksumTest {
                 }
         PackChecksum.ofYear(2026) shouldBe PackChecksum.of(expected)
         PackChecksum.ofYear(2026) shouldBe PackChecksum.ofYear(2026)
+    }
+
+    @Test
+    fun `history snapshots and the changelog are not part of the checksum`() {
+        PackChecksum.isPackFile("questions.yaml") shouldBe true
+        PackChecksum.isPackFile("history/2026.0.12/questions.yaml") shouldBe false
+        PackChecksum.isPackFile("history/manifest.json") shouldBe false
+        PackChecksum.isPackFile("CHANGELOG.md") shouldBe false
+    }
+
+    @Test
+    fun `the released snapshot of the current version carries the checksum the engine reports (PV17)`() {
+        val current = RulePack.load(2026)
+        val manifest =
+            checkNotNull(javaClass.getResourceAsStream("/rulepacks/2026/history/manifest.json")) { "missing history manifest" }
+                .use { ObjectMapper().readTree(it) }
+        // a version is released before its season opens; until then it is absent from the manifest, never different
+        manifest["versions"][current.version]?.asText()?.let { PackChecksum.ofYear(2026) shouldBe it }
     }
 }

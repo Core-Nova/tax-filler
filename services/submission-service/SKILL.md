@@ -26,7 +26,7 @@ in `PreparationService`), payment and approval gates, filing channels.
 How it works: `PreconditionService` asks filing-service (`/cases/{id}`, `/missing`, `/computation`) with the caller's own
 token. Failures: 404 `case_not_found`, 409 `case_changed` (version differs), 409 `case_not_complete` (missing list not empty),
 422 `computation_has_errors` (ERROR issues in `errors`), 502 `upstream_unavailable` (nothing stored). The row in `preparation`
-(Flyway V1) holds the snapshot as JSONB with its SHA-256, unique per (case, version), and a trigger refuses update, delete and
+(Flyway V1; V3 adds the nullable `rule_pack_checksum`, the `packChecksum` of the computation, served as `rulePackChecksum`, PV17) holds the snapshot as JSONB with its SHA-256, unique per (case, version), and a trigger refuses update, delete and
 truncate. The PDF is rendered from the snapshot on every download (PDFBox, bundled DejaVu fonts) after the hash is checked
 (409 `render_failed` if it does not match or rendering fails). Delegates need `filing:prepare` here and `case:read` for
 filing-service, which sees the same token. **Authorization (PV06):** `filing.prepare` decided by the shared decision

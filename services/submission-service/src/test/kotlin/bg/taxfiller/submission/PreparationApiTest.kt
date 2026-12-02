@@ -6,6 +6,7 @@ import bg.taxfiller.submission.repository.PreparationRepository
 import bg.taxfiller.submission.service.SnapshotHasher
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.BeforeEach
@@ -115,6 +116,36 @@ class PreparationApiTest {
         stored["caseVersion"].asInt() shouldBe 3
         row.snapshotSha256 shouldBe hasher.sha256(stored)
         filing.tokensSeen.all { it == bearer(owner).removePrefix("Bearer ") } shouldBe true
+    }
+
+    @Test
+    fun `the rule pack checksum of the computation is stored on the preparation and served`() {
+        val owner = user()
+        val checksum = "ab".repeat(32)
+        val caseId =
+            filing.add(owner) {
+                computation = (SampleData.computation().deepCopy<JsonNode>() as ObjectNode).put("packChecksum", checksum)
+            }
+
+        val created = body(prepare(caseId, 3, bearer(owner)).andExpect { status { isCreated() } })
+        created["rulePackChecksum"].asText() shouldBe checksum
+        created["rulePackVersion"].asText() shouldBe "2026.0.4"
+
+        jdbc
+            .sql("select rule_pack_checksum from preparation where id = ?")
+            .param(UUID.fromString(created["id"].asText()))
+            .query(String::class.java)
+            .single() shouldBe checksum
+    }
+
+    @Test
+    fun `a computation without a checksum leaves the column and the field empty`() {
+        val owner = user()
+        val caseId = filing.add(owner)
+
+        val created = body(prepare(caseId, 3, bearer(owner)).andExpect { status { isCreated() } })
+        created["rulePackChecksum"].isNull shouldBe true
+        repository.find(UUID.fromString(created["id"].asText()))!!.rulePackChecksum shouldBe null
     }
 
     @Test
