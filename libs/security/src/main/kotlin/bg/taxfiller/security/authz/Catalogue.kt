@@ -83,6 +83,9 @@ enum class Permission(
     /** Change feature flag overrides */
     ADMIN_FLAGS_WRITE("admin.flags.write", Audience.STAFF, false),
 
+    /** Read the version of every service and any drift (no personal data) */
+    ADMIN_SYSTEM_VERSIONS("admin.system.versions", Audience.STAFF, false),
+
     /** Publish a tax-engine rule pack version */
     ADMIN_RULEPACKS_PUBLISH("admin.rulepacks.publish", Audience.STAFF, false),
 
@@ -200,6 +203,7 @@ object RoleBundles {
                     Permission.ADMIN_USERS_READ,
                     Permission.ADMIN_USERS_ROLES,
                     Permission.ADMIN_FLAGS_WRITE,
+                    Permission.ADMIN_SYSTEM_VERSIONS,
                     Permission.USAGE_READ,
                     Permission.AUDIT_READ_ALL,
                     Permission.BREAKGLASS_APPROVE,

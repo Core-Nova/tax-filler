@@ -114,6 +114,7 @@ Adding a layout:
 
 - `POST /documents` → `{documentId, uploadUrl}` (pre-signed PUT, 10 min)
 - `POST /documents/{id}/complete` → enqueue pipeline
+- `GET /version` → `{service, version, commit, builtAt}` from `TAXFILLER_VERSION`, `TAXFILLER_COMMIT`, `TAXFILLER_BUILT_AT` (defaults `dev`/`unknown`), no token (`docscan/api/version.py`, PV22)
 - `GET /documents/{id}` → status, `doc_type`, fields
 - `GET /documents/{id}/pages/{n}.png` → rendered page for the confirm screen
 - `DELETE /documents/{id}`

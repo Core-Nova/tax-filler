@@ -3,6 +3,7 @@ import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { type Config, sessionCookieName } from './config.js';
+import type { BuildInfo } from './models/version.js';
 import { type OidcClient, newPkce } from './oidc.js';
 import { type Session, type SessionStore, randomId } from './session.js';
 import {
@@ -13,6 +14,7 @@ import {
 } from './sessionRefresh.js';
 import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
 import { isAdminPath } from './routes/adminGate.js';
+import { registerVersionRoute } from './routes/version.js';
 import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
 import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
 import { type DelegationDeps, registerDelegationRoutes } from './routes/delegation.js';
@@ -48,6 +50,8 @@ export interface Deps {
   documents: DocumentClient;
   /** Evaluates the client feature flags; when absent `/api/v1/flags` does not exist. */
   flags?: ClientFlagService;
+  /** This BFF's own build for `GET /version`; defaults to the TAXFILLER_* environment variables. */
+  buildInfo?: () => BuildInfo;
   /** The admin panel's sign-in and proxies; when absent `/api/admin` does not exist. */
   admin?: AdminDeps;
   /** Details, to finish, review, prepare and the prepared PDF; when absent those routes do not exist. */
@@ -241,6 +245,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   });
 
   app.get('/api/v1/health', async () => ({ status: 'UP' }));
+  registerVersionRoute(app, deps.buildInfo);
   // after the authentication hook: its own hook swaps in the acting token on case routes (finish and prepare too, so before them)
   if (deps.delegation) registerDelegationRoutes(app, deps.delegation);
   if (deps.flags) registerFlagRoutes(app, deps.flags);

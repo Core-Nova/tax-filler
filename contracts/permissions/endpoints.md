@@ -16,6 +16,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/audit/me` | `audit.read.own` | @Requires |
 | GET | `/audit/chain/{day}` | `audit.read.all` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## tax-filler BFF ([bff.yaml](../openapi/bff.yaml))
 
@@ -88,6 +89,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/clients` | `grant.read.own` | not compared |
 | POST | `/api/v1/clients/{grantId}/session` | `grant.use` | not compared |
 | DELETE | `/api/v1/clients/{grantId}/session` | none (drops the caller's own acting context in the BFF session; touches no stored user data) | not compared |
+| GET | `/api/admin/system/versions` | `admin.system.versions` | not compared |
+| GET | `/version` | none (build identity only; no data) | not compared |
 
 ## document-service ([document.yaml](../openapi/document.yaml))
 
@@ -102,6 +105,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/health/live` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/health/ready` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/users/me/export` | `account.export` (in person) | not compared |
+| GET | `/version` | none (build identity only; no data) | not compared |
 
 ## filing-service ([filing.yaml](../openapi/filing.yaml))
 
@@ -128,6 +132,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/cases/{id}/missing` | `case.read` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/users/me/export` | `account.export` (in person) | @Requires |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## identity-service ([identity.yaml](../openapi/identity.yaml))
 
@@ -182,6 +187,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/oauth2/introspect` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |
 | GET | `/userinfo` | none (OpenID Connect: the claims of the presented token itself) | framework (no controller) |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## submission-service ([submission.yaml](../openapi/submission.yaml))
 
@@ -193,6 +199,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/preparations/{id}/form.pdf` | `filing.prepare`; decided in the service on the stored taxpayer and tax year | @DecidedInService |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/users/me/export` | `account.export` (in person) | @Requires |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## tax-engine ([tax-engine.yaml](../openapi/tax-engine.yaml))
 
@@ -208,5 +215,6 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/{year}/missing` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/estimate` | none (anonymous: public estimate without an account; no case, no principal, no storage) | @NoPermission |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 Back to [permissions](README.md).

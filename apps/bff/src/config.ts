@@ -53,6 +53,8 @@ const Schema = z.object({
   /** A fixed service token with the scope flags:read; when set it replaces the client-credentials fetch. */
   FLAGS_SERVICE_TOKEN: z.string().min(1).optional(),
   FLAGS_ENVIRONMENT: z.string().default('dev'),
+  /** Name of this environment on the admin System page (PV22); defaults to FLAGS_ENVIRONMENT. */
+  VERSION_ENVIRONMENT: z.string().optional(),
   FLAGS_REFRESH_SECONDS: z.coerce.number().int().positive().default(30),
   /** Path of flags/registry.yaml when it is not at its place in the repository. */
   FLAGS_REGISTRY_PATH: z.string().optional(),

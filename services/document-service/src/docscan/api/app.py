@@ -25,6 +25,7 @@ from .problems import ProblemError, install_handlers, not_found, unauthenticated
 from .revoked import RevokedGrantCache, RevokedGrantFollower
 from .service import DocumentService
 from .storage import Storage
+from .version import router as version_router
 
 log = logging.getLogger("docscan.http")
 
@@ -87,6 +88,7 @@ def create_app(components: Components | None = None) -> FastAPI:
     app.state.c = c
     install_handlers(app)
     app.include_router(export_router)
+    app.include_router(version_router)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

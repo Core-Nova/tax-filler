@@ -54,6 +54,8 @@ Environment variables, parsed with zod in `src/config.ts` (defaults are for loca
 | `ADMIN_SESSION_IDLE_MINUTES`, `ADMIN_SESSION_MAX_HOURS` | `15`, `8`                           | Admin session lifetime                                                                          |
 | `IDENTITY_ADMIN_URL`                                    | `IDENTITY_INTERNAL_URL`             | Identity's `/admin/users` API                                                                   |
 | `FLAGS_ENVIRONMENT`, `FLAGS_REFRESH_SECONDS`            | `dev`, `30`                         | Flag environment and refresh period                                                             |
+| `VERSION_ENVIRONMENT`                                   | `FLAGS_ENVIRONMENT`                 | Environment name on the admin System page (PV22)                                                |
+| `TAXFILLER_VERSION`, `TAXFILLER_COMMIT`, `TAXFILLER_BUILT_AT` | `dev`, `unknown`, `unknown`   | This build, answered by `GET /version` (set by the image build or the deployment)               |
 | `FLAGS_REGISTRY_PATH`                                   | `flags/registry.yaml` in the repo   | Registry file when it is elsewhere                                                              |
 | `REDIS_URL`                                             | `redis://:dev-redis@localhost:6379` | Session store                                                                                   |
 | `AUDIENCE`                                              | `taxfiller-api`                     | Expected token audience                                                                         |

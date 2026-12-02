@@ -22,6 +22,9 @@ client-facing API of the BFF, and the events on NATS.
 | [openapi/audit.yaml](openapi/audit.yaml) | audit-service: "who saw my data" (`/v1/audit/me`) and the hash-chain check (PV09) | built (from the code) |
 | [asyncapi/events.yaml](asyncapi/events.yaml) | Every event and command on NATS, with publishers and consumers (AsyncAPI 3.0) | built (from the code) |
 
+Every service and the BFF answer `GET /version` without a token (`{service, version, commit, builtAt}`, PV22): it is in
+each OpenAPI file above; the BFF adds `GET /api/admin/system/versions` for the admin System page.
+
 admin-service has no OpenAPI file of its own yet: its flag and usage endpoints are described as the BFF
 exposes them (`/api/admin/flags*`, `/api/admin/usage*` in `bff.yaml`) and in `events/usage.md`.
 notification-service has only a development endpoint (`/dev/templates`) and `GET /users/me/export` (described in `events/export.md`); it has no contract file.

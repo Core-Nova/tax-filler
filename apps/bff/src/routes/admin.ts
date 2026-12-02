@@ -5,6 +5,8 @@ import type { AdminSessionService } from '../services/adminSession.js';
 import { adminAuthHook, registerAdminLogin, registerAdminSessionRoutes } from './adminAuth.js';
 import { registerAdminFlagRoutes } from './adminFlags.js';
 import { registerAdminGate } from './adminGate.js';
+import type { SystemVersionsService } from '../services/systemVersions.js';
+import { registerAdminSystemRoutes } from './adminSystem.js';
 import { registerAdminUsageRoutes } from './adminUsage.js';
 import { registerAdminUserRoutes } from './adminUsers.js';
 
@@ -12,6 +14,8 @@ import { registerAdminUserRoutes } from './adminUsers.js';
 export interface AdminDeps {
   sessions: AdminSessionService;
   proxy: AdminProxyService;
+  /** The System page's collector (PV22); when absent the route does not exist. */
+  versions?: SystemVersionsService;
 }
 
 /** Registers `/api/admin/**`: origin gate, sign-in, then the routes that need an admin session. */
@@ -28,5 +32,6 @@ export async function registerAdminRoutes(
     registerAdminFlagRoutes(scope, admin.proxy);
     registerAdminUserRoutes(scope, admin.proxy);
     registerAdminUsageRoutes(scope, admin.proxy);
+    if (admin.versions) registerAdminSystemRoutes(scope, admin.versions);
   });
 }

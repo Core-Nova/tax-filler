@@ -96,6 +96,8 @@ tags:
     description: Accounts (SUPPORT, ADMIN; roles ADMIN only)
   - name: admin-usage
     description: Usage counters (ANALYST, ADMIN)
+  - name: admin-system
+    description: Versions of the running services and drift (ADMIN)
 security:
   - sessionCookie: []
   - bearer: []
@@ -2044,6 +2046,46 @@ paths:
       responses:
         '204': { description: Back to the own account }
         '401': { $ref: '#/components/responses/Problem' }
+  /api/admin/system/versions:
+    get:
+      tags: [admin-system]
+      operationId: adminSystemVersions
+      summary: Version of every service in this environment, with drift
+      description: |
+        The BFF asks each service's public `GET /version` (4 s timeout, in parallel) and lists the answers.
+        `drift` is true when the reachable services do not all run the same `version` and `commit`; a service
+        that differs from the most common build has `drift: true` itself. A service that did not answer has
+        `status: unreachable` and empty build fields; it never makes the call fail.
+      x-permission: admin.system.versions
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: The versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SystemVersions' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /version:
+    get:
+      tags: [system]
+      operationId: version
+      summary: Which build is running (public)
+      description: |
+        Build identity for the admin System page (PV22): `version` and `commit` come from `TAXFILLER_VERSION` and
+        `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+      security: []
+      x-permission: none
+      x-permission-reason: 'build identity only; no data'
+      responses:
+        '200':
+          description: The running build
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionInfo' }
 components:
   securitySchemes:
     sessionCookie:
@@ -2177,6 +2219,14 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    VersionInfo:
+      type: object
+      required: [service, version, commit, builtAt]
+      properties:
+        service: { type: string, example: bff }
+        version: { type: string, example: 1.4.0, description: "`dev` when not set" }
+        commit: { type: string, example: abc1234, description: "`unknown` when not set" }
+        builtAt: { type: string, example: '2026-12-01T10:00:00Z', description: "`unknown` when not set" }
     DenyReason:
       type: string
       description: |
@@ -2841,6 +2891,24 @@ components:
         createdAt: { type: string, format: date-time }
         lastSignInAt: { type: [string, 'null'], format: date-time }
         mfaEnabled: { type: boolean }
+    SystemVersions:
+      type: object
+      required: [environment, drift, services]
+      properties:
+        environment: { type: string, example: prod }
+        drift: { type: boolean, description: True when reachable services run different builds }
+        services:
+          type: array
+          items:
+            type: object
+            required: [service, status, version, commit, builtAt, drift]
+            properties:
+              service: { type: string, example: filing-service }
+              status: { type: string, enum: [up, unreachable] }
+              version: { type: string, description: Empty when unreachable }
+              commit: { type: string, description: Empty when unreachable }
+              builtAt: { type: string, description: Empty when unreachable }
+              drift: { type: boolean }
     UsageSummary:
       type: object
       required: [periods]

@@ -175,6 +175,12 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="staff",
         in_person=False,
     ),
+    "admin.system.versions": Permission(
+        key="admin.system.versions",
+        description="Read the version of every service and any drift (no personal data)",
+        audience="staff",
+        in_person=False,
+    ),
     "admin.rulepacks.publish": Permission(
         key="admin.rulepacks.publish",
         description="Publish a tax-engine rule pack version",
@@ -219,7 +225,7 @@ ROLES: Final[dict[str, Bundle]] = {
     ),
     "ADMIN": Bundle(
         description="Runs the platform (accounts, flags, rule packs)",
-        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "usage.read", "audit.read.all", "breakglass.approve"}),
+        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "usage.read", "audit.read.all", "breakglass.approve"}),
         conditional={"admin.rulepacks.publish": "secondApprover"},
     ),
     "ANALYST": Bundle(

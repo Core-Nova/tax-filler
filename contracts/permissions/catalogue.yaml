@@ -93,6 +93,9 @@ permissions:
   admin.flags.write:
     description: Change feature flag overrides
     audience: staff
+  admin.system.versions:
+    description: Read the version of every service and any drift (no personal data)
+    audience: staff
   admin.rulepacks.publish:
     description: Publish a tax-engine rule pack version
     audience: staff
@@ -130,7 +133,7 @@ roles:
   ADMIN:
     kind: staff
     description: Runs the platform (accounts, flags, rule packs)
-    permissions: [admin.users.read, admin.users.roles, admin.flags.write, usage.read, audit.read.all, breakglass.approve]
+    permissions: [admin.users.read, admin.users.roles, admin.flags.write, admin.system.versions, usage.read, audit.read.all, breakglass.approve]
     conditional:
       admin.rulepacks.publish: secondApprover
   ANALYST:

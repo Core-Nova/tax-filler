@@ -15,6 +15,11 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   the record from the service's one `ResourceOwnerLoader`. `not_found` is 404 with the loader's code, other reasons 403
   with the reason as `code`, both in the problem body; `AccessDeniedListener` beans hear every refusal (identity-service
   writes its `audit.admin` line). Tests: `RequiresTest`.
+- Version (PV22, `Version.kt`): `GET /version` in every service, public whatever `taxfiller.security.public-paths` says
+  (the bearer filter adds `/version`; identity-service permits it in its own chain). Answers `{service, version, commit,
+  builtAt}` from `spring.application.name` and the environment variables `TAXFILLER_VERSION`, `TAXFILLER_COMMIT`,
+  `TAXFILLER_BUILT_AT` (defaults `dev`, `unknown`, `unknown`); a service may define its own `VersionInfoSource`.
+  Tests: `VersionTest`.
 - Revoked grants (PV11): the auto-configured `PermissionGuard` takes the service's `RevokedGrants` bean (libs/security;
   libs/messaging's `RevokedGrantCache` in filing- and submission-service) for `DecisionContext.revokedGrantIds`, so a
   revoked grant is refused with `grant_expired` before its token ends; without such a bean none is known.

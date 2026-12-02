@@ -11,6 +11,7 @@ import bg.taxfiller.identity.config.SecurityHeaders
 import bg.taxfiller.identity.config.TokenExchangeTools
 import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.messaging.LoginFailureReason
+import bg.taxfiller.web.VERSION_PATH
 import com.nimbusds.jose.jwk.source.JWKSource
 import com.nimbusds.jose.proc.SecurityContext
 import org.slf4j.LoggerFactory
@@ -103,7 +104,7 @@ class SecurityConfig(
                 it
                     .requestMatchers(HttpMethod.POST, "/users", "/users/verify", "/password-reset/requests", "/password-reset/confirm")
                     .permitAll()
-                    .requestMatchers("/actuator/health/**", "/actuator/info", "/error")
+                    .requestMatchers("/actuator/health/**", "/actuator/info", "/error", VERSION_PATH)
                     .permitAll()
                     // the identity-owned pages (D20): sign-in form, sign-out confirmation, their stylesheet and font
                     .requestMatchers(HttpMethod.GET, "/login", "/logout", "/assets/**")

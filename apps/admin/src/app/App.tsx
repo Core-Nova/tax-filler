@@ -9,6 +9,7 @@ import { NoAccessPage } from '../pages/NoAccessPage';
 import { FlagsPage } from '../pages/FlagsPage';
 import { OverviewPage } from '../pages/OverviewPage';
 import { ReportsPage } from '../pages/ReportsPage';
+import { SystemPage } from '../pages/SystemPage';
 import { UsagePage } from '../pages/UsagePage';
 import { UsersPage } from '../pages/UsersPage';
 
@@ -19,6 +20,7 @@ const PAGES: Record<string, () => ReactElement> = {
   users: () => <UsersPage />,
   usage: () => <UsagePage />,
   reports: () => <ReportsPage />,
+  system: () => <SystemPage />,
 };
 
 function SectionPage({ section }: { section: Section }) {

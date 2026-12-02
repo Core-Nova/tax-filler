@@ -68,8 +68,7 @@ export const SECTIONS: readonly Section[] = [
     path: '/system',
     label: 'System',
     roles: ['ADMIN'],
-    comingIn: 'X18',
-    summary: 'Service health and versions.',
+    summary: 'Version and commit of each service, and drift between them.',
   },
   {
     id: 'audit',

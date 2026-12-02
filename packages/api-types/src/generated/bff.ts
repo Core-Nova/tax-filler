@@ -1361,10 +1361,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/system/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Version of every service in this environment, with drift
+         * @description The BFF asks each service's public `GET /version` (4 s timeout, in parallel) and lists the answers.
+         *     `drift` is true when the reachable services do not all run the same `version` and `commit`; a service
+         *     that differs from the most common build has `drift: true` itself. A service that did not answer has
+         *     `status: unreachable` and empty build fields; it never makes the call fail.
+         */
+        get: operations["adminSystemVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which build is running (public)
+         * @description Build identity for the admin System page (PV22): `version` and `commit` come from `TAXFILLER_VERSION` and
+         *     `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+         */
+        get: operations["version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        VersionInfo: {
+            /** @example bff */
+            service: string;
+            /**
+             * @description `dev` when not set
+             * @example 1.4.0
+             */
+            version: string;
+            /**
+             * @description `unknown` when not set
+             * @example abc1234
+             */
+            commit: string;
+            /**
+             * @description `unknown` when not set
+             * @example 2026-12-01T10:00:00Z
+             */
+            builtAt: string;
+        };
         /**
          * @description Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
          *     (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
@@ -1934,6 +1997,25 @@ export interface components {
             /** Format: date-time */
             lastSignInAt: string | null;
             mfaEnabled: boolean;
+        };
+        SystemVersions: {
+            /** @example prod */
+            environment: string;
+            /** @description True when reachable services run different builds */
+            drift: boolean;
+            services: {
+                /** @example filing-service */
+                service: string;
+                /** @enum {string} */
+                status: "up" | "unreachable";
+                /** @description Empty when unreachable */
+                version: string;
+                /** @description Empty when unreachable */
+                commit: string;
+                /** @description Empty when unreachable */
+                builtAt: string;
+                drift: boolean;
+            }[];
         };
         UsageSummary: {
             /** @description Keys today, 7d, 30d; each maps metric name to count */
@@ -4435,6 +4517,50 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Problem"];
+        };
+    };
+    adminSystemVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemVersions"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The running build */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionInfo"];
+                };
+            };
         };
     };
 }

@@ -45,6 +45,8 @@ below are what the code serves today. The full contract is
 GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sign-in (own client, cookie tf_admin; admin origin only)
 /api/admin/flags* → admin-service (ADMIN) · /api/admin/users* → identity admin API (SUPPORT, ADMIN; roles PUT ADMIN)
 /api/admin/usage/* → admin-service (ADMIN, ANALYST)
+GET  /api/admin/system/versions → every service's public GET /version in parallel, with a drift flag (ADMIN; PV22)
+GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
 
 GET  /api/v1/health · GET /api/v1/flags      → flags for the caller (anonymous allowed)
 POST /api/v1/auth/login|callback|logout      → web sign-in (OIDC code flow)

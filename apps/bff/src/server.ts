@@ -6,6 +6,8 @@ import { HttpDataAccessClient } from './clients/dataAccess.js';
 import { HttpIdentityDelegationClient } from './clients/delegation.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
+import { HttpVersionClient } from './clients/version.js';
+import { SystemVersionsService } from './services/systemVersions.js';
 import { HttpEstimateClient } from './clients/estimate.js';
 import { HttpFinishFilingClient } from './clients/finishFiling.js';
 import { HttpSubmissionClient } from './clients/submission.js';
@@ -97,6 +99,20 @@ const app = await buildApp({
           lock: refreshLock,
         }),
       },
+    ),
+    versions: new SystemVersionsService(
+      new HttpVersionClient(),
+      [
+        { name: 'identity-service', baseUrl: config.IDENTITY_INTERNAL_URL },
+        { name: 'filing-service', baseUrl: config.FILING_URL },
+        { name: 'document-service', baseUrl: config.DOCUMENT_URL },
+        { name: 'submission-service', baseUrl: config.SUBMISSION_URL },
+        { name: 'notification-service', baseUrl: config.NOTIFICATION_URL },
+        { name: 'audit-service', baseUrl: config.AUDIT_URL },
+        { name: 'tax-engine', baseUrl: config.TAX_ENGINE_URL },
+        { name: 'admin-service', baseUrl: config.ADMIN_URL },
+      ],
+      config.VERSION_ENVIRONMENT ?? config.FLAGS_ENVIRONMENT,
     ),
     proxy: new AdminProxyService(
       new HttpAdminFlagsClient(config.ADMIN_URL),

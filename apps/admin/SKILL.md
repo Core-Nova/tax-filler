@@ -57,3 +57,11 @@ rows, sums, CSV), api (`/api/admin/usage/{summary,daily,funnel}`), hooks (`useRe
 ANALYST only; Overview calls the summary only for those roles. Charts are hand-rolled SVG or CSS bars, each with a
 text alternative. The CSV is built in the browser from the daily rows of one month and holds numbers only. Do not
 add a chart library or any per-person data here.
+
+## System (PV22, absorbs the System screen of X18)
+
+`src/features/system`: model (`system.ts`: row types, built-at and commit formatting, problem text), api
+(`/api/admin/system/versions`), hook (`useSystemVersions`), components (`SystemScreen`, `VersionTable`). ADMIN only.
+Lists service, version, short commit and built time for the environment the BFF runs in; a service on another build
+than most is marked "Drift" in words (not only by colour), an unreachable one "Unreachable". Email templates and Audit
+(the rest of X18) are not built.

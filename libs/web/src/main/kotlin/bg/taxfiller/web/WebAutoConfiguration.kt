@@ -33,6 +33,9 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import java.time.Clock
 
+/** The one path every service answers without a token besides its health checks. */
+const val VERSION_PATH = "/version"
+
 @ConfigurationProperties("taxfiller.security")
 data class SecurityProperties(
     /** Where identity-service publishes its signing keys. */
@@ -46,6 +49,15 @@ data class SecurityProperties(
 @AutoConfiguration
 @EnableConfigurationProperties(SecurityProperties::class, DecisionAuditProperties::class)
 class WebAutoConfiguration {
+    /** Where the build identity comes from; a service may define its own source. */
+    @Bean
+    @ConditionalOnMissingBean
+    fun versionInfoSource(environment: Environment): VersionInfoSource = EnvironmentVersionInfoSource(environment)
+
+    /** `GET /version` in every service (PV22); public in the bearer filter whatever `public-paths` says. */
+    @Bean
+    fun versionController(source: VersionInfoSource): VersionController = VersionController(source)
+
     @Bean
     fun problemHandler(): ProblemHandler = ProblemHandler()
 
@@ -65,7 +77,7 @@ class WebAutoConfiguration {
         props: SecurityProperties,
         mapper: ObjectMapper,
     ): FilterRegistrationBean<BearerAuthFilter> =
-        FilterRegistrationBean(BearerAuthFilter(verifier, props.publicPaths, mapper)).apply {
+        FilterRegistrationBean(BearerAuthFilter(verifier, props.publicPaths + VERSION_PATH, mapper)).apply {
             order = Ordered.HIGHEST_PRECEDENCE + 10
         }
 

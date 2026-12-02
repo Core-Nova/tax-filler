@@ -25,6 +25,7 @@ export type Permission =
   | 'breakglass.request'
   | 'breakglass.approve'
   | 'admin.flags.write'
+  | 'admin.system.versions'
   | 'admin.rulepacks.publish'
   | 'usage.read'
   | 'audit.read.all';
@@ -181,6 +182,11 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     audience: 'staff',
     inPerson: false,
   },
+  'admin.system.versions': {
+    description: 'Read the version of every service and any drift (no personal data)',
+    audience: 'staff',
+    inPerson: false,
+  },
   'admin.rulepacks.publish': {
     description: 'Publish a tax-engine rule pack version',
     audience: 'staff',
@@ -230,6 +236,7 @@ export const ROLES: Readonly<Record<RoleName, RoleBundle>> = {
       'admin.users.read',
       'admin.users.roles',
       'admin.flags.write',
+      'admin.system.versions',
       'usage.read',
       'audit.read.all',
       'breakglass.approve',
