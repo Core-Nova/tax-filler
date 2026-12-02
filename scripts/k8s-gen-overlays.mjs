@@ -3,6 +3,10 @@
 //   node scripts/k8s-gen-overlays.mjs           write the overlays
 //   node scripts/k8s-gen-overlays.mjs --check   fail if the committed files differ (CI, k8s:check)
 //
+// Releases: when deploy/k8s/releases/prod.json exists (service -> sha256 digest of the image), the prod
+// apps overlay pins those images by digest (`name@sha256:...`) through a kustomize `images` block.
+// Without the file the prod output is the same as before. See deploy/k8s/releases/README.md.
+//
 // Why a generator: the base manifests name their namespaces and the host in many config values
 // (service URLs, the OIDC issuer, Kong's upstreams). Kustomize cannot rewrite text inside a value,
 // so each overlay carries explicit patches for them; `kubectl kustomize` plus a leftover scan
@@ -13,7 +17,24 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const overlays = path.join(root, 'deploy/k8s/overlays');
+const RELEASE_FILE = path.join(root, 'deploy/k8s/releases/prod.json');
 const checkOnly = process.argv.includes('--check');
+
+// Images the base manifests name as localhost:5000/taxfiller/<service>:dev.
+const IMAGE_SERVICES = [
+  'identity-service',
+  'tax-engine',
+  'filing-service',
+  'submission-service',
+  'document-service',
+  'notification-service',
+  'bff',
+  'client',
+  'admin-web',
+  'admin-service',
+  'audit-service',
+];
+const DIGEST = /^sha256:[0-9a-f]{64}$/;
 
 const DEPLOYMENTS = {
   'identity-service': 0,
@@ -251,6 +272,31 @@ spec:
   issuerRef: { name: taxfiller-ca, kind: ClusterIssuer }
 `;
 
+/** Digests of the released images (service -> sha256:...), or null when there is no release file. */
+export function loadReleaseDigests(file = RELEASE_FILE) {
+  if (!existsSync(file)) return null;
+  const map = JSON.parse(readFileSync(file, 'utf8'));
+  if (!map || typeof map !== 'object' || Array.isArray(map)) {
+    throw new Error(`${file}: expected an object mapping service to digest`);
+  }
+  for (const [svc, digest] of Object.entries(map)) {
+    if (!IMAGE_SERVICES.includes(svc)) throw new Error(`${file}: unknown service "${svc}"`);
+    if (typeof digest !== 'string' || !DIGEST.test(digest)) {
+      throw new Error(`${file}: ${svc} needs a digest of the form sha256:<64 hex characters>`);
+    }
+  }
+  return map;
+}
+
+/** Kustomize `images` block that pins each released image by digest, or '' without a release. */
+export function imagesBlock(digests) {
+  if (!digests) return '';
+  const entries = Object.entries(digests).map(
+    ([svc, digest]) => `  - name: localhost:5000/taxfiller/${svc}\n    digest: ${digest}\n`,
+  );
+  return `images:\n${entries.join('')}`;
+}
+
 const names = Object.keys(DEPLOYMENTS);
 // The scan worker is scaled by queue depth, not by replica count of the environment: one replica, and no
 // PDB (minAvailable 1 would block a node drain) or HPA (CPU is not its load signal).
@@ -308,7 +354,7 @@ resources:
 ${files.map((f) => `  - ${f}`).join('\n')}
 labels:
   - pairs: { taxfiller.io/env: ${env.name} }
-replicas:
+${imagesBlock(env.digests)}replicas:
 ${names.map((n) => `  - { name: ${n}, count: ${SINGLE.has(n) ? 1 : env.replicas} }`).join('\n')}
 configMapGenerator:
   - name: kong-declarative-config
@@ -360,10 +406,10 @@ patches:
 ${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-from-taxfiller' }, [ns])}${priority}${jobWave}${s3Patches}${s3Waves}`;
 }
 
-function files(name, env) {
+function files(name, env, digests = null) {
   const app = `taxfiller-${name}`;
   const data = `taxfiller-${name}-data`;
-  const e = { ...env, name };
+  const e = { ...env, name, digests };
   const kongBase = readFileSync(path.join(root, 'deploy/k8s/base/apps/kong/kong.yml'), 'utf8');
   const kong = kongBase
     .replaceAll('.taxfiller-data.svc', `.${data}.svc`)
@@ -417,22 +463,32 @@ FILING_FIELD_KEY_ACTIVE=k1
   return out;
 }
 
-let stale = 0;
-for (const [name, env] of Object.entries(ENVS)) {
-  for (const [rel, content] of Object.entries(files(name, env))) {
-    const file = path.join(overlays, name, rel);
-    const same = existsSync(file) && readFileSync(file, 'utf8') === content;
-    if (checkOnly && !same) {
-      stale++;
-      console.error(`stale: deploy/k8s/overlays/${name}/${rel}`);
+function main() {
+  const releases = loadReleaseDigests();
+  let stale = 0;
+  for (const [name, env] of Object.entries(ENVS)) {
+    for (const [rel, content] of Object.entries(
+      files(name, env, name === 'prod' ? releases : null),
+    )) {
+      const file = path.join(overlays, name, rel);
+      const same = existsSync(file) && readFileSync(file, 'utf8') === content;
+      if (checkOnly && !same) {
+        stale++;
+        console.error(`stale: deploy/k8s/overlays/${name}/${rel}`);
+      }
+      if (checkOnly) continue;
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, content);
     }
-    if (checkOnly) continue;
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content);
   }
+  if (checkOnly && stale) {
+    console.error('overlays are out of date: run `pnpm k8s:gen`');
+    process.exit(1);
+  }
+  console.log(checkOnly ? 'overlays are up to date' : 'overlays written');
 }
-if (checkOnly && stale) {
-  console.error('overlays are out of date: run `pnpm k8s:gen`');
-  process.exit(1);
+
+// Imported by the tests without side effects; run as a script it writes or checks the overlays.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
 }
-console.log(checkOnly ? 'overlays are up to date' : 'overlays written');

@@ -2,8 +2,13 @@
 # Builds the container images on the Linux host (run with: pnpm vm docker-build-all.sh [--push] [name ...]).
 #   docker-build-all.sh [--push] [name ...]
 # names: identity-service tax-engine filing-service submission-service document-service notification-service bff client admin-web (default: all)
-# --push tags as localhost:5000/taxfiller/<name>:dev and pushes, only if a registry answers there.
-# Env: EXPO_PUBLIC_BFF_URL (client build arg, default empty = same origin), SRC (repo path).
+# Every image gets these tags under taxfiller/<name>:
+#   dev                 the local tag the manifests in deploy/k8s/base use (kept)
+#   sha-<12 chars>      the first 12 characters of the commit HEAD of SRC (the copy built is SRC's working tree)
+#   <RELEASE_VERSION>   only when env RELEASE_VERSION is set, e.g. 1.4.0
+# --push also tags and pushes every tag as localhost:5000/taxfiller/<name>:<tag>, only if a registry answers there.
+# Env: RELEASE_VERSION (semver without "v"), EXPO_PUBLIC_BFF_URL (client build arg, default empty = same origin),
+#      SRC (repo path), REPO (fallback for SRC), WORK (build copy, default $HOME/build/tax-filler).
 set -euo pipefail
 SRC="${SRC:-${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
 WORK="${WORK:-$HOME/build/tax-filler}"
@@ -11,6 +16,18 @@ ALL="identity-service tax-engine filing-service submission-service document-serv
 PUSH=0; NAMES=()
 for a in "$@"; do case "$a" in --push) PUSH=1;; *) NAMES+=("$a");; esac; done
 [ ${#NAMES[@]} -eq 0 ] && NAMES=($ALL)
+
+# Tags are taken before the copy: the copy has no .git directory.
+GIT_SHA="$(git -C "$SRC" rev-parse HEAD)"
+TAGS=(dev "sha-${GIT_SHA:0:12}")
+if [ -n "${RELEASE_VERSION:-}" ]; then
+  if ! [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+    echo "RELEASE_VERSION must look like 1.4.0, got: $RELEASE_VERSION" >&2
+    exit 1
+  fi
+  TAGS+=("$RELEASE_VERSION")
+fi
+echo "=== tags: ${TAGS[*]}"
 
 # Build from a copy on the Linux host: shared folders (/mnt/c, the macOS home) are slow for many small files.
 mkdir -p "$WORK"
@@ -29,15 +46,18 @@ for n in "${NAMES[@]}"; do
   f="$(dockerfile "$n")"
   args=()
   [ "$n" = client ] && args+=(--build-arg "EXPO_PUBLIC_BFF_URL=${EXPO_PUBLIC_BFF_URL:-}")
-  echo "=== building taxfiller/$n:dev"
-  docker build -f "$f" -t "taxfiller/$n:dev" "${args[@]}" .
+  for t in "${TAGS[@]}"; do args+=(-t "taxfiller/$n:$t"); done
+  echo "=== building taxfiller/$n (${TAGS[*]})"
+  docker build -f "$f" "${args[@]}" .
 done
 
 if [ "$PUSH" = 1 ]; then
   if curl -fsS -m 3 http://localhost:5000/v2/ >/dev/null; then
     for n in "${NAMES[@]}"; do
-      docker tag "taxfiller/$n:dev" "localhost:5000/taxfiller/$n:dev"
-      docker push "localhost:5000/taxfiller/$n:dev"
+      for t in "${TAGS[@]}"; do
+        docker tag "taxfiller/$n:$t" "localhost:5000/taxfiller/$n:$t"
+        docker push "localhost:5000/taxfiller/$n:$t"
+      done
     done
   else
     echo "no registry at localhost:5000, skipping push" >&2

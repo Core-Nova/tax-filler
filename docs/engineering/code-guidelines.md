@@ -104,6 +104,14 @@ behind a flag. Flags are read through the shared flag client (`libs/flags`, `pac
 - No personal or tax data in logs, analytics, notifications, flags or test fixtures.
 - Services talk over HTTP and events only, never through each other's database.
 
+## 6a. Commits
+
+Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject`.
+Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`. The scope is optional and names the
+area (`filing`, `client`, `deploy`). The work item id from the design document's to-do list may follow the
+type, before the subject, for example `feat(filing): PV18 case history`. Keep the subject short and in the
+imperative. The body, when there is one, says why.
+
 ## 7. Enforcement
 
 | Rule | Kotlin | TypeScript | Python |

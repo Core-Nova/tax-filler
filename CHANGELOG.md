@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Commits follow
+[Conventional Commits](docs/engineering/code-guidelines.md#6a-commits).
+
+## [Unreleased]
+
+### Added
+
+- Permission catalogue generated for Kotlin, TypeScript and Python, with one decision function per language
+  checked against shared vectors (PV01-PV05), and every Kotlin service deciding access through it (PV06).
+- Every access decision is recorded as `audit.decision.v1`; audit-service stores the records and the client
+  shows "Who saw my data" (PV08, PV09).
+- Accountant grants, invitations and token exchange (PV10).
+- Clickable demo with no backend and switchable themes (DM01-DM06).
+- Tax-return work: Appendix 1, 3, 5 and 10 rows of the 2025 edition, forms 2005 and 2006 prefilled from the
+  person's own data, other income (чл. 35), property and securities sales (чл. 33), spouse and repaired-home
+  data (DX01-DX21).
+- Data export across services and an account and privacy screen (M13, M14).
+
+### Changed
+
+- Run the monorepo on macOS and Linux as well as Windows.
+- Client's send-back note is sealed at rest (PV11); staff permissions need the admin client and a second
+  factor (PV12).
+- Generated API client in `packages/api-types`, adopted by the client; contracts are checked offline in `pnpm lint`.
+
+### Fixed
+
+- Providers ignore late results after unmount (C16c); offline-save and password-reset tests no longer flaky
+  (C16b); identity's password-reset limit is raised for local end-to-end runs.
+- Scheduler intervals in identity (D20).
+
+### Infrastructure
+
+- Local Postgres allows 400 connections.
+- Image tags: `sha-<commit>` and an optional release version, with prod pinned by digest once a release file
+  exists (PV21).
