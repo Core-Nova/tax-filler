@@ -166,3 +166,10 @@ pages, size, content type, times and a **pre-signed GET link** to the stored ori
 (403 `owner_in_person_required`), `no-store`, one log line with a count. This is the one place an original is
 reachable by a signed URL; the other rule (originals only through this service's authorization check) holds
 everywhere else. Test `tests/service/test_export.py`. Flow and file: [contracts/events/export.md](../../contracts/events/export.md).
+
+## Database migrations
+
+Alembic (`src/docscan/migrations/`), run at start by `Database.open()`; databases from the former runner are stamped,
+not recreated. Add a revision, never edit an applied one. Expand then contract: a release only adds; a drop or rename
+of something the previous release reads goes in a later release with a `# contract: <reason>` comment
+(`pnpm migrations:check`). See the README section "Database migrations".

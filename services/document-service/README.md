@@ -104,3 +104,14 @@ retries, sweep intervals) are fields of `Settings`.
   `pipeline` must not import `api`. `services/` and `repositories/` do not exist yet, so those layers are
   optional; the contracts start to bite after W11 creates the packages (then add them to the forbidden
   list too).
+
+## Database migrations
+
+Alembic, in `src/docscan/migrations/` (`versions/0001_*.py`, `0002_*.py`; no `alembic.ini`). `Database.open()` runs
+`docscan.migrations.runner.upgrade` at start of the API and the worker, under a PostgreSQL advisory lock, in the
+schema named by `DOCUMENT_DB_SCHEMA`. A database made by the earlier home-grown runner (it has `schema_migrations`
+but no `alembic_version`) is stamped at the matching revision instead of being recreated; `schema_migrations` is
+left in place because the previous release still reads it (drop it in a later release, with a `# contract:`
+comment). New revision: add `versions/NNNN_name.py` with `down_revision` set to the last one. Releases follow
+expand then contract (code guidelines section 8); `pnpm migrations:check` enforces the marker. Tests:
+`tests/service/test_migrations.py` (empty schema, repeat, stamping), on the local PostgreSQL.

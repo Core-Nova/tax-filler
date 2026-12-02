@@ -1,4 +1,4 @@
-"""PostgreSQL access (psycopg 3, sync, pooled) and the SQL migrations applied at start."""
+"""PostgreSQL access (psycopg 3, sync, pooled) and the Alembic migrations run at start."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from typing import Any
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
+
+from docscan.migrations.runner import upgrade
 
 STATUSES = (
     "awaiting_upload",
@@ -24,48 +26,6 @@ STATUSES = (
 )
 FINAL_STATUSES = frozenset({"done", "needs_review", "unknown", "failed", "rejected"})
 
-MIGRATIONS: list[tuple[int, str]] = [
-    (
-        1,
-        """
-        create table document (
-            id uuid primary key,
-            owner_id text not null,
-            case_id text not null,
-            tax_year integer not null,
-            status text not null check (status in (
-                'awaiting_upload','uploaded','queued','reading','done',
-                'needs_review','unknown','failed','rejected')),
-            doc_type_hint text,
-            doc_type text,
-            storage_key text not null,
-            size bigint not null,
-            content_type text not null,
-            page_count integer,
-            failure_reason text,
-            template_set_version text,
-            actor_id text not null,
-            created_at timestamptz not null default now(),
-            updated_at timestamptz not null default now()
-        );
-        create index document_owner_case_idx on document (owner_id, case_id);
-        create index document_status_created_idx on document (status, created_at);
-        create table extraction (
-            document_id uuid primary key references document (id) on delete cascade,
-            template_set_version text not null,
-            result_json jsonb not null,
-            created_at timestamptz not null default now()
-        );
-        """,
-    ),
-    (
-        2,
-        """
-        alter table document add column attempts integer not null default 1;
-        """,
-    ),
-]
-
 _SCHEMA_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
@@ -74,6 +34,7 @@ class Database:
         if not _SCHEMA_RE.match(schema):
             raise ValueError("invalid schema name")
         self.schema = schema
+        self.conninfo = conninfo
         self.pool = ConnectionPool(
             conninfo,
             min_size=1,
@@ -93,20 +54,9 @@ class Database:
         with self.pool.connection() as c:
             c.execute(f'drop schema if exists "{self.schema}" cascade')
 
-    # ------------------------------------------------------------------ migrations
     def migrate(self) -> None:
-        with self.pool.connection() as c:
-            c.execute(f'create schema if not exists "{self.schema}"')
-            c.execute("select pg_advisory_xact_lock(hashtext(%s))", (f"docmig:{self.schema}",))
-            c.execute(
-                "create table if not exists schema_migrations "
-                "(version integer primary key, applied_at timestamptz not null default now())"
-            )
-            done = {r["version"] for r in c.execute("select version from schema_migrations")}
-            for version, sql in MIGRATIONS:
-                if version not in done:
-                    c.execute(sql)
-                    c.execute("insert into schema_migrations (version) values (%s)", (version,))
+        """Alembic upgrade to head (stamps databases made by the former runner first)."""
+        upgrade(self.conninfo, self.schema)
 
     def ping(self) -> None:
         with self.pool.connection() as c:

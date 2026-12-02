@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Rule-based document scanning: OCR, form identification and field extraction. No LLM, no cloud OCR."
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
     "boto3>=1.44.3",
     "fastapi>=0.163.1",
     "httpx>=0.28.1",

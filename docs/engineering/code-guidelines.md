@@ -125,3 +125,21 @@ imperative. The body, when there is one, says why.
 
 Existing code that breaks a rule is listed in a baseline file per module; the baseline may only
 shrink. New code must pass without additions to the baseline.
+
+## 8. Expand then contract (database migrations)
+
+Applies to every service: Flyway `V*.sql` in Kotlin, Alembic `versions/` in Python. During a rollout
+the previous release still runs against the new schema, and a rollback runs it again.
+
+- **A release only adds:** new tables, new nullable columns or columns with a default, new indexes,
+  new constraints that existing rows satisfy. Code reads the new shape and still tolerates the old.
+- **A drop or rename of something the previous release reads happens one release later**, after the
+  release that stopped reading it is live everywhere. A rename is an add, a copy, a switch of the
+  readers, and a drop in a later release.
+- A migration that does drop or rename must say why it is safe in a comment:
+  `-- contract: <reason>` in SQL, `# contract: <reason>` in Python. `pnpm migrations:check`
+  (`scripts/check-migrations.mjs`, part of `pnpm lint`) fails on `DROP TABLE`, `DROP COLUMN` and
+  `RENAME` without it. Applied Flyway files are never edited, so migrations that predate the rule
+  are listed in `ALLOWED` in the script; the list may only shrink.
+- Python services run Alembic at start under an advisory lock; a database made by an older runner is
+  stamped, never recreated.

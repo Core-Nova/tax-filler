@@ -1,0 +1,83 @@
+"""Alembic migrations on the real local PostgreSQL, each in its own schema."""
+
+from __future__ import annotations
+
+import uuid
+
+import psycopg
+import pytest
+
+from docscan.api.config import Settings
+from docscan.migrations.runner import upgrade
+
+LEGACY_V1 = """
+create table document (
+    id uuid primary key, owner_id text not null, case_id text not null, tax_year integer not null,
+    status text not null, storage_key text not null, size bigint not null,
+    content_type text not null, actor_id text not null
+);
+create table schema_migrations (
+    version integer primary key, applied_at timestamptz not null default now());
+insert into schema_migrations (version) values (1), (2);
+alter table document add column attempts integer not null default 1;
+"""
+
+
+@pytest.fixture
+def conninfo() -> str:
+    return Settings().database_url
+
+
+@pytest.fixture
+def schema(conninfo):
+    name = f"t_mig_{uuid.uuid4().hex[:10]}"
+    yield name
+    with psycopg.connect(conninfo, autocommit=True) as c:
+        c.execute(f'drop schema if exists "{name}" cascade')
+
+
+def _columns(conninfo: str, schema: str, table: str) -> set[str]:
+    with psycopg.connect(conninfo) as c:
+        rows = c.execute(
+            "select column_name from information_schema.columns "
+            "where table_schema=%s and table_name=%s",
+            (schema, table),
+        ).fetchall()
+    return {r[0] for r in rows}
+
+
+def _version(conninfo: str, schema: str) -> list[str]:
+    with psycopg.connect(conninfo) as c:
+        return [r[0] for r in c.execute(f'select version_num from "{schema}".alembic_version')]
+
+
+def test_upgrade_on_an_empty_schema_creates_the_tables(conninfo, schema):
+    upgrade(conninfo, schema)
+    assert {"id", "owner_id", "status", "attempts", "updated_at"} <= _columns(
+        conninfo, schema, "document"
+    )
+    assert {"document_id", "result_json"} <= _columns(conninfo, schema, "extraction")
+    assert _version(conninfo, schema) == ["0002"]
+
+
+def test_upgrade_twice_changes_nothing(conninfo, schema):
+    upgrade(conninfo, schema)
+    upgrade(conninfo, schema)
+    assert _version(conninfo, schema) == ["0002"]
+
+
+def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo, schema):
+    with psycopg.connect(conninfo, autocommit=True) as c:
+        c.execute(f'create schema "{schema}"')
+        c.execute(f'set search_path to "{schema}"')
+        c.execute(LEGACY_V1)
+        c.execute(
+            "insert into document (id, owner_id, case_id, tax_year, status, storage_key, size, "
+            "content_type, actor_id) values (gen_random_uuid(), 'o', 'c', 2025, 'done', 'k', 1, "
+            "'image/png', 'a')"
+        )
+    upgrade(conninfo, schema)  # would fail with "relation already exists" if it recreated them
+    assert _version(conninfo, schema) == ["0002"]
+    with psycopg.connect(conninfo) as c:
+        assert c.execute(f'select count(*) from "{schema}".document').fetchone()[0] == 1
+        assert c.execute(f'select count(*) from "{schema}".schema_migrations').fetchone()[0] == 2
