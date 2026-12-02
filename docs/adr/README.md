@@ -1,0 +1,14 @@
+# Architecture decision records
+
+Short records of decisions that shape the monorepo: what was decided, why, and what it costs. One file per
+decision, numbered in the order they were made (`0001-<short-title>.md`) and never renumbered. A changed
+decision gets a new record that supersedes the old one; the old record keeps its text and gets a status line
+pointing to the new one.
+
+Each record has: status and date, context, decision, consequences, and the alternatives considered.
+
+## Records
+
+| No.                                       | Decision                                    | Status   |
+| ----------------------------------------- | ------------------------------------------- | -------- |
+| [0001](0001-one-react-native-codebase.md) | One React Native codebase for phone and web | Accepted |

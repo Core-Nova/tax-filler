@@ -29,6 +29,12 @@ pnpm --filter @taxfiller/client typecheck
 
 The BFF is expected at `EXPO_PUBLIC_BFF_URL` (default `http://localhost:8080`).
 
+## Phone and web
+
+One codebase for the phone and the web; no separate native apps. The reasons, the sessions on each target,
+deep links, offline rules, testing and release are in [ADR 0001](../../docs/adr/0001-one-react-native-codebase.md).
+Platform-specific code stays in the adapter layer (`src/platform/`, planned in MB02).
+
 ## Layout
 
 - `src/app/` screens only (Expo Router). The questionnaire has one address per question:

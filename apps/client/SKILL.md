@@ -17,6 +17,20 @@ react-native-vision-camera with a document-edge detector.
 One codebase, three targets. No separate Android and iOS apps; no separate web
 app. Platform differences live in `*.native.tsx` / `*.web.tsx` files, kept few.
 
+## Phone and web
+
+The phone app is this code. The decision and its reasons are in [ADR 0001](../../docs/adr/0001-one-react-native-codebase.md).
+
+- Platform code only in the adapter layer: `src/platform/` (planned, MB02: secure storage, camera, files, share,
+  biometrics, haptics). Outside it, no new `Platform.OS` checks.
+- Web signs in with the BFF cookie and a CSRF token; the phone will use OAuth PKCE (client `taxfiller-mobile`) with
+  the refresh token in the keystore (MB03). Native sign-in is not built yet.
+- Deep links use the `taxfiller://` scheme from `app.json`; no personal or tax data in a URL.
+- The admin panel never runs on the phone.
+- Test on a real phone over the LAN (Expo Go or a development build, MB04); Maestro later (Q07).
+- EAS builds and over-the-air updates per environment, gated by the minimum-version check (PV16). Nothing goes to
+  Expo's cloud without the owner's approval.
+
 ## Contracts
 
 - [openapi/bff.yaml](../../contracts/openapi/bff.yaml): the API the client calls

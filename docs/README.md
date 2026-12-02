@@ -15,6 +15,10 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Documents check, November 2026](legal/documents-check-2026-11.md): the documents we ask for, their fields and where they land, against the official samples
 - [Clickable demo](demo/README.md): the client with no backend and switchable themes, for design feedback
 
+## Decisions
+
+- [Architecture decision records](adr/README.md): why the main choices were made, starting with [one React Native codebase for phone and web](adr/0001-one-react-native-codebase.md)
+
 ## Main folders
 
 | Folder               | Index                                         |
