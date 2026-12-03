@@ -1,0 +1,1063 @@
+<title>Danak Firm Workspace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Onest:wght@400;500;600;700&family=PT+Sans:wght@400;700&family=PT+Mono&family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+/* Shell: a thin switcher strip above one of four complete workspace frames.
+   Each direction (.d-pro, .d-portal, .d-classic, .d-bold) defines the same token names. */
+:root {
+  --sh-bg: #eef0f3; --sh-fg: #1b2029; --sh-muted: #5d6573; --sh-line: #d5d9e0; --sh-on: #1b2029; --sh-onfg: #ffffff;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sh-bg: #101318; --sh-fg: #e4e7ec; --sh-muted: #8b93a1; --sh-line: #262b34; --sh-on: #e4e7ec; --sh-onfg: #101318; color-scheme: dark; } }
+:root[data-theme="dark"] { --sh-bg: #101318; --sh-fg: #e4e7ec; --sh-muted: #8b93a1; --sh-line: #262b34; --sh-on: #e4e7ec; --sh-onfg: #101318; color-scheme: dark; }
+html, body { min-height: 100%; }
+body { background: var(--sh-bg); color: var(--sh-fg); font-family: Inter, system-ui, sans-serif; }
+
+/* ---------- direction tokens ---------- */
+.d-pro {
+  --bg: #f5f6f8; --surface: #ffffff; --surface2: #eef0f4; --line: #e1e4ea; --fg: #151a24; --muted: #5b6475;
+  --accent: #2b59c3; --accentfg: #ffffff; --accentbg: #e8eefb; --sel: #e8eefb;
+  --ok: #1d7a46; --okbg: #e3f3e9; --warn: #9a5b00; --warnbg: #fbf0dc; --bad: #b42318; --badbg: #fbe7e5; --info: #2b59c3; --infobg: #e8eefb;
+  --fd: Inter, system-ui, sans-serif; --fb: Inter, system-ui, sans-serif; --fm: "IBM Plex Mono", ui-monospace, monospace;
+  --r: 8px; --rs: 6px; --h1: 1.35rem; --base: 14px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .d-pro {
+  --bg: #0e1218; --surface: #151a22; --surface2: #1b2230; --line: #262e3c; --fg: #e5e8ee; --muted: #8e97a8;
+  --accent: #7096ff; --accentfg: #0c1220; --accentbg: #1c2745; --sel: #1c2745;
+  --ok: #5fd193; --okbg: #15301f; --warn: #f0b552; --warnbg: #33270f; --bad: #ff8a80; --badbg: #3a1714; --info: #7096ff; --infobg: #1c2745; } }
+:root[data-theme="dark"] .d-pro {
+  --bg: #0e1218; --surface: #151a22; --surface2: #1b2230; --line: #262e3c; --fg: #e5e8ee; --muted: #8e97a8;
+  --accent: #7096ff; --accentfg: #0c1220; --accentbg: #1c2745; --sel: #1c2745;
+  --ok: #5fd193; --okbg: #15301f; --warn: #f0b552; --warnbg: #33270f; --bad: #ff8a80; --badbg: #3a1714; --info: #7096ff; --infobg: #1c2745; }
+
+.d-portal {
+  --bg: #f1f6f2; --surface: #ffffff; --surface2: #e7f0ea; --line: #d6e3da; --fg: #13241a; --muted: #557062;
+  --accent: #1b7a4d; --accentfg: #ffffff; --accentbg: #dcefe3; --sel: #dcefe3; --sun: #f0a92e;
+  --ok: #1b7a4d; --okbg: #dcefe3; --warn: #94600a; --warnbg: #fbefd6; --bad: #b3261e; --badbg: #fbe5e2; --info: #1f5f99; --infobg: #e1edf8;
+  --fd: Onest, system-ui, sans-serif; --fb: Onest, system-ui, sans-serif; --fm: "IBM Plex Mono", ui-monospace, monospace;
+  --r: 18px; --rs: 12px; --h1: 1.7rem; --base: 15px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .d-portal {
+  --bg: #0d1511; --surface: #142019; --surface2: #1a2a21; --line: #243a2d; --fg: #e3eee7; --muted: #8fa898;
+  --accent: #4ec58d; --accentfg: #08140e; --accentbg: #183526; --sel: #183526; --sun: #f3b54a;
+  --ok: #4ec58d; --okbg: #183526; --warn: #f1bd5c; --warnbg: #33280f; --bad: #ff8f84; --badbg: #3a1714; --info: #79b6f0; --infobg: #13283b; } }
+:root[data-theme="dark"] .d-portal {
+  --bg: #0d1511; --surface: #142019; --surface2: #1a2a21; --line: #243a2d; --fg: #e3eee7; --muted: #8fa898;
+  --accent: #4ec58d; --accentfg: #08140e; --accentbg: #183526; --sel: #183526; --sun: #f3b54a;
+  --ok: #4ec58d; --okbg: #183526; --warn: #f1bd5c; --warnbg: #33280f; --bad: #ff8f84; --badbg: #3a1714; --info: #79b6f0; --infobg: #13283b; }
+
+/* Classic commits to one look on purpose: the grey office program people already know. */
+.d-classic {
+  --bg: #d7dce3; --surface: #ffffff; --surface2: #eef1f5; --line: #a8b2c0; --fg: #10141a; --muted: #47515f;
+  --accent: #1f4e85; --accentfg: #ffffff; --accentbg: #dbe7f6; --sel: #c9dcf5;
+  --ok: #19672f; --okbg: #dcf0e1; --warn: #7d5200; --warnbg: #fbeec9; --bad: #a3150c; --badbg: #f9dedb; --info: #1f4e85; --infobg: #dbe7f6;
+  --fd: "PT Sans", Tahoma, sans-serif; --fb: "PT Sans", Tahoma, sans-serif; --fm: "PT Mono", ui-monospace, monospace;
+  --r: 2px; --rs: 2px; --h1: 1.05rem; --base: 13px;
+  color-scheme: light;
+}
+/* Bold commits to a dark stage so the client colours carry the page. */
+.d-bold {
+  --bg: #121217; --surface: #1c1c23; --surface2: #26262f; --line: #34343f; --fg: #f4f4f6; --muted: #a4a4b3;
+  --accent: #ffd23f; --accentfg: #121217; --accentbg: #3a3417; --sel: #2c2c37;
+  --ok: #5ee08f; --okbg: #173823; --warn: #ffb347; --warnbg: #3d2c12; --bad: #ff6b6b; --badbg: #3f1a1c; --info: #73b7ff; --infobg: #172c42;
+  --fd: Unbounded, "Arial Black", sans-serif; --fb: Manrope, system-ui, sans-serif; --fm: "IBM Plex Mono", ui-monospace, monospace;
+  --r: 22px; --rs: 14px; --h1: 2.2rem; --base: 15px;
+  color-scheme: dark;
+}
+
+/* ---------- shell strip ---------- */
+.strip { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--sh-line); font-size: 13px; }
+.strip b { font-weight: 600; }
+.strip .grp { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.strip .lbl { color: var(--sh-muted); margin-right: 4px; }
+.strip button { font: inherit; border: 1px solid var(--sh-line); background: transparent; color: var(--sh-fg); padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.strip button[aria-pressed="true"] { background: var(--sh-on); color: var(--sh-onfg); border-color: var(--sh-on); }
+.strip .note { color: var(--sh-muted); flex-basis: 100%; }
+
+/* ---------- shared components (all directions) ---------- */
+#app { background: var(--bg); color: var(--fg); font-family: var(--fb); font-size: var(--base); min-height: calc(100vh - 80px); }
+#app * { box-sizing: border-box; }
+#app button, #app input, #app select, #app textarea { font: inherit; color: inherit; }
+#app :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.h1 { font-family: var(--fd); font-size: var(--h1); font-weight: 700; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.h2 { font-family: var(--fd); font-size: 1.05em; font-weight: 600; margin: 0; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86em; }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--fm); font-size: 0.92em; }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row.between { justify-content: space-between; }
+.grow { flex: 1; }
+.head { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+.cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.cols > * { min-width: 0; }
+.split { display: grid; gap: 16px; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); }
+.split.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 320px); }
+@media (max-width: 860px) { .split, .split.wide { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; }
+.panel.flush { padding: 0; overflow: hidden; }
+.panel > .ph { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.panel.flush > .ph { padding: 12px 16px; margin: 0; border-bottom: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: var(--rs); cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn:hover { border-color: var(--muted); }
+.btn.pri { background: var(--accent); color: var(--accentfg); border-color: var(--accent); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--accent); padding-inline: 6px; }
+.btn.sm { padding: 3px 8px; font-size: 0.88em; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; font-weight: 600; white-space: nowrap; background: var(--surface2); color: var(--muted); }
+.chip.ok { background: var(--okbg); color: var(--ok); } .chip.warn { background: var(--warnbg); color: var(--warn); }
+.chip.bad { background: var(--badbg); color: var(--bad); } .chip.info { background: var(--infobg); color: var(--info); }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.tw { overflow-x: auto; }
+table.tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; color: var(--fg); font-size: 1em; }
+.tbl th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.82em; padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr.click { cursor: pointer; } .tbl tr.click:hover td { background: var(--surface2); }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tabs button { border: 0; background: none; padding: 8px 12px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+.tabs button[aria-current="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--rs); overflow: hidden; flex-wrap: wrap; }
+.seg button { border: 0; background: var(--surface); padding: 5px 12px; cursor: pointer; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accentbg); color: var(--accent); font-weight: 600; }
+.stat { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+.stat button { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.stat b { font-family: var(--fd); font-size: 1.6em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat span { color: var(--muted); font-size: 0.86em; }
+.list { display: flex; flex-direction: column; }
+.list > * { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.list > *:last-child { border-bottom: 0; }
+.meter { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.meter.over i { background: var(--bad); } .meter.warn i { background: var(--warn); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field > span { font-size: 0.84em; color: var(--muted); }
+input.in, select.in, textarea.in { border: 1px solid var(--line); background: var(--surface); padding: 7px 10px; border-radius: var(--rs); width: 100%; min-width: 0; }
+textarea.in { min-height: 70px; resize: vertical; }
+.check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.check input { margin-top: 3px; accent-color: var(--accent); }
+.notice { border: 1px solid var(--line); background: var(--surface2); border-radius: var(--r); padding: 10px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.notice.warn { background: var(--warnbg); border-color: transparent; color: var(--fg); }
+.notice.info { background: var(--infobg); border-color: transparent; }
+.ava { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface2); color: var(--fg); flex: none; }
+.toggle { appearance: none; width: 34px; height: 20px; border-radius: 99px; background: var(--line); position: relative; cursor: pointer; flex: none; margin: 0; }
+.toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: left .15s; }
+.toggle:checked { background: var(--accent); } .toggle:checked::after { left: 16px; }
+.empty { color: var(--muted); padding: 20px; text-align: center; }
+
+/* kanban */
+.kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.kcol { background: var(--surface2); border-radius: var(--r); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 200px; }
+.kcol > header { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.9em; padding: 2px 4px; }
+.kcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--rs); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.kcard .ttl { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.kcard .mv { display: flex; justify-content: space-between; gap: 4px; }
+
+/* calendar */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--line); gap: 1px; }
+.cal > div { background: var(--surface); min-height: 92px; padding: 6px; font-size: 0.84em; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cal > div.hd { min-height: 0; font-weight: 600; color: var(--muted); text-align: center; background: var(--surface2); }
+.cal > div.off { background: var(--surface2); color: var(--muted); }
+.cal > div.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal .ev { border-radius: 4px; padding: 1px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--infobg); color: var(--info); }
+.cal .ev.deadline { background: var(--badbg); color: var(--bad); } .cal .ev.away { background: var(--surface2); color: var(--muted); }
+.cal .ev.expiry { background: var(--warnbg); color: var(--warn); }
+@media (max-width: 640px) { .cal > div { min-height: 64px; padding: 3px; } .cal .ev { font-size: 0.8em; padding: 0 3px; } }
+
+/* bubbles */
+.thread { display: flex; flex-direction: column; gap: 10px; }
+.msg { max-width: 78%; padding: 9px 12px; border-radius: 14px; background: var(--surface2); }
+.msg.me { align-self: flex-end; background: var(--accentbg); }
+.msg.sys { align-self: center; background: transparent; color: var(--muted); font-size: 0.86em; text-align: center; }
+.msg.note { align-self: flex-end; background: var(--warnbg); }
+.msg .meta { font-size: 0.78em; color: var(--muted); margin-top: 3px; }
+
+/* overlays */
+.toast { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 14px; border-radius: var(--rs); max-width: min(420px, calc(100vw - 32px)); z-index: 50; box-shadow: 0 6px 24px rgba(0,0,0,.25); font-family: var(--fb); }
+.pop { position: absolute; z-index: 40; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 12px 32px rgba(0,0,0,.18); min-width: 280px; max-width: min(420px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; }
+.pop .list > * { padding: 10px 14px; }
+.sres button { display: flex; width: 100%; gap: 8px; text-align: left; border: 0; background: none; padding: 8px 14px; cursor: pointer; }
+.sres button:hover { background: var(--surface2); }
+
+/* ================= PRO: sidebar + top bar, dense ================= */
+.pro { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: inherit; }
+.pro .side { background: var(--surface); border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+.pro .brand { display: flex; gap: 10px; align-items: center; padding: 4px 6px; }
+.pro .brand i { width: 30px; height: 30px; border-radius: 7px; background: var(--accent); color: var(--accentfg); display: grid; place-items: center; font-style: normal; font-weight: 700; }
+.pro .brand small { display: block; color: var(--muted); font-size: 11px; }
+.pro .ng { display: flex; flex-direction: column; gap: 1px; }
+.pro .ng > span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 4px 8px; }
+.pro .ng button { display: flex; justify-content: space-between; border: 0; background: none; text-align: left; padding: 6px 8px; border-radius: 6px; cursor: pointer; color: var(--fg); }
+.pro .ng button:hover { background: var(--surface2); }
+.pro .ng button[aria-current="page"] { background: var(--sel); color: var(--accent); font-weight: 600; }
+.pro .ng .c { font-size: 11px; background: var(--surface2); color: var(--muted); border-radius: 99px; padding: 1px 7px; }
+.pro .ng button[aria-current="page"] .c { background: var(--accent); color: var(--accentfg); }
+.pro .top { display: flex; gap: 10px; align-items: center; padding: 10px 24px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 20; }
+.pro .top .search { flex: 1; max-width: 480px; position: relative; }
+.pro .content { padding: 22px 24px 48px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.pro .menu-btn { display: none; }
+@media (max-width: 860px) {
+  .pro { grid-template-columns: minmax(0, 1fr); }
+  .pro .side { position: fixed; inset: 0 auto 0 0; width: 260px; z-index: 45; transform: translateX(-105%); transition: transform .2s; padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+  .pro.drawer .side { transform: none; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); }
+  .pro .menu-btn { display: inline-flex; }
+  .pro .top { padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); }
+  .pro .content { padding: 16px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
+}
+
+/* ================= PORTAL: top pills, friendly cards ================= */
+.portal .ptop { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.portal .ptop .in { max-width: 1180px; margin: 0 auto; display: flex; gap: 14px; align-items: center; padding: 12px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); flex-wrap: wrap; }
+.portal .logo { font-weight: 700; font-size: 1.1em; display: flex; align-items: center; gap: 8px; }
+.portal .logo i { width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(var(--accent) 0 70%, var(--sun) 70% 100%); display: inline-block; }
+.portal .pills { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; flex-basis: 100%; padding: 8px 0 10px; }
+.portal .pills button { border: 0; background: none; padding: 7px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; color: var(--muted); }
+.portal .pills button:hover { background: var(--surface2); }
+.portal .pills button[aria-current="page"] { background: var(--accent); color: var(--accentfg); font-weight: 600; }
+.portal .pills .c { margin-left: 6px; font-size: 11px; background: var(--sun); color: #2a1d00; border-radius: 99px; padding: 0 6px; }
+.portal .content { max-width: 1180px; margin: 0 auto; padding: 26px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 22px; }
+.portal .panel { border: 0; box-shadow: 0 1px 2px rgba(20,40,30,.06), 0 4px 18px rgba(20,40,30,.05); }
+.portal .stat button { border: 0; box-shadow: 0 1px 2px rgba(20,40,30,.06), 0 4px 18px rgba(20,40,30,.05); padding: 16px 18px; }
+.portal .btn { border-radius: 999px; }
+.portal .kcol { background: var(--surface2); }
+.portal .kcard { border: 0; box-shadow: 0 1px 3px rgba(20,40,30,.08); }
+.portal .tbl th { text-transform: none; }
+.portal .search { position: relative; margin-left: auto; width: min(340px, 100%); }
+
+/* ================= CLASSIC: title bar, menus, toolbar, tree, status bar ================= */
+.classic { display: flex; flex-direction: column; min-height: inherit; border: 1px solid var(--line); }
+.classic .title { background: linear-gradient(var(--accent), #173c67); color: #fff; padding: 5px max(10px, env(safe-area-inset-left, 0px)); font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+.classic .title span:last-child { font-weight: 400; opacity: .85; }
+.classic .menubar { display: flex; flex-wrap: wrap; background: var(--surface2); border-bottom: 1px solid var(--line); padding: 0 max(6px, env(safe-area-inset-left, 0px)); position: relative; }
+.classic .menubar > div { position: relative; }
+.classic .menubar > div > button { border: 0; background: none; padding: 4px 10px; cursor: pointer; }
+.classic .menubar > div > button[aria-expanded="true"], .classic .menubar > div > button:hover { background: var(--sel); }
+.classic .drop { position: absolute; top: 100%; left: 0; background: var(--surface); border: 1px solid var(--line); box-shadow: 2px 2px 0 rgba(0,0,0,.18); z-index: 40; min-width: 220px; padding: 2px; }
+.classic .drop button { display: flex; justify-content: space-between; gap: 24px; width: 100%; border: 0; background: none; padding: 4px 10px; text-align: left; cursor: pointer; }
+.classic .drop button:hover { background: var(--accent); color: #fff; }
+.classic .toolbar { display: flex; gap: 2px; padding: 3px max(6px, env(safe-area-inset-left, 0px)); background: var(--surface2); border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
+.classic .toolbar .btn { border-color: transparent; background: transparent; padding: 2px 8px; }
+.classic .toolbar .btn:hover { border-color: var(--line); background: var(--surface); }
+.classic .toolbar .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 4px; }
+.classic .body { flex: 1; display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 0; }
+.classic .tree { background: var(--surface); border-right: 1px solid var(--line); padding: 6px 4px; overflow: auto; font-size: 12.5px; }
+.classic .tree button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 1px 4px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.classic .tree button:hover { background: var(--sel); }
+.classic .tree .t2 { padding-left: 18px; color: var(--muted); }
+.classic .content { padding: 10px 12px 24px; display: flex; flex-direction: column; gap: 10px; min-width: 0; background: var(--bg); }
+.classic .status { display: flex; gap: 0; background: var(--surface2); border-top: 1px solid var(--line); font-size: 12px; flex-wrap: wrap; padding-left: env(safe-area-inset-left, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.classic .status > * { padding: 3px 10px; border-right: 1px solid var(--line); }
+.classic .status button { border: 0; border-right: 1px solid var(--line); background: none; cursor: pointer; }
+.classic .status kbd { font-family: var(--fm); font-weight: 700; color: var(--accent); }
+.classic .panel { padding: 8px 10px; box-shadow: inset 1px 1px 0 #fff; }
+.classic .panel.flush > .ph { padding: 4px 8px; background: linear-gradient(#f6f8fa, #e4e8ee); }
+.classic .h2 { font-size: 13px; }
+.classic .tbl th { background: linear-gradient(#f6f8fa, #e1e6ec); border: 1px solid var(--line); color: var(--fg); padding: 3px 6px; font-size: 12px; }
+.classic .tbl td { padding: 3px 6px; border: 1px solid #d3d9e1; }
+.classic .tbl tbody tr:nth-child(even) td { background: #f5f7fa; }
+.classic .tbl tr.click:hover td { background: var(--sel); }
+.classic .btn { background: linear-gradient(#ffffff, #e4e8ee); border-color: var(--line); padding: 3px 10px; }
+.classic .btn.pri { background: linear-gradient(#2c66a8, var(--accent)); }
+.classic .chip { border-radius: 2px; font-weight: 700; padding: 0 5px; }
+.classic .stat button { border-radius: 2px; padding: 6px 10px; }
+.classic .stat b { font-size: 1.3em; font-family: var(--fm); }
+.classic .tabs button { border: 1px solid var(--line); border-bottom: 0; background: var(--surface2); margin-right: -1px; padding: 3px 12px; }
+.classic .tabs button[aria-current="true"] { background: var(--surface); border-bottom: 1px solid var(--surface); margin-bottom: -1px; }
+.classic .kcol { border-radius: 0; }
+.classic .search { position: relative; margin-left: auto; }
+.classic .search input { padding: 2px 6px; width: 220px; }
+@media (max-width: 760px) { .classic .body { grid-template-columns: minmax(0, 1fr); } .classic .tree { display: none; } .classic .search input { width: 150px; } }
+
+/* ================= BOLD: big word navigation, colour blocks ================= */
+.bold { display: grid; grid-template-columns: 290px minmax(0, 1fr); min-height: inherit; }
+.bold .bnav { padding: 26px 18px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); position: sticky; top: 0; height: 100vh; overflow: auto; scrollbar-width: none; }
+.bold .bnav .mark { font-family: var(--fd); font-weight: 800; font-size: 1.15em; margin-bottom: 18px; letter-spacing: -0.02em; }
+.bold .bnav .mark span { color: var(--accent); }
+.bold .bnav button { font-family: var(--fd); font-weight: 700; font-size: 1.25em; letter-spacing: -0.02em; border: 0; background: none; color: var(--muted); text-align: left; padding: 4px 6px; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; border-radius: 10px; }
+.bold .bnav button:hover { color: var(--fg); }
+.bold .bnav button[aria-current="page"] { color: var(--bg); background: var(--accent); }
+.bold .bnav button .c { font-size: .6em; font-family: var(--fm); }
+.bold .bnav .gl { font-family: var(--fm); font-size: 11px; color: var(--muted); margin: 12px 6px 2px; text-transform: uppercase; letter-spacing: .1em; }
+.bold .content { padding: 30px 34px 60px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.bold .btop { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+.bold .search { position: relative; flex: 1; max-width: 520px; }
+.bold .search input { border-radius: 999px; padding: 10px 16px; background: var(--surface); }
+.bold .panel { border: 0; background: var(--surface); }
+.bold .btn { border-radius: 999px; font-weight: 600; }
+.bold .stat button { border: 0; border-radius: var(--r); padding: 18px; }
+.bold .stat button:nth-child(1) { background: #ff6b6b; color: #1a0606; } .bold .stat button:nth-child(2) { background: #ffd23f; color: #1d1600; }
+.bold .stat button:nth-child(3) { background: #73b7ff; color: #04182c; } .bold .stat button:nth-child(4) { background: #5ee08f; color: #052010; }
+.bold .stat button span { color: inherit; opacity: .8; }
+.bold .stat b { font-size: 2.4em; }
+.bold .stat b.num { font-size: 1.5em; white-space: nowrap; }
+.bold .kcol { background: transparent; border: 1px dashed var(--line); }
+.bold .kcard { border: 0; border-left: 6px solid var(--gc, var(--accent)); background: var(--surface2); }
+.bold .tbl th { font-family: var(--fm); text-transform: uppercase; letter-spacing: .06em; font-weight: 500; }
+.bold .tabs button { font-family: var(--fd); font-size: .95em; }
+.bold .timeline { display: flex; flex-direction: column; gap: 0; }
+.bold .tl { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 16px; }
+.bold .tl .d { font-family: var(--fd); font-weight: 800; font-size: 1.5em; line-height: 1; padding-top: 14px; }
+.bold .tl .d small { display: block; font-family: var(--fm); font-size: .45em; font-weight: 400; color: var(--muted); margin-top: 4px; }
+.bold .tl .items { border-left: 2px solid var(--line); padding: 10px 0 18px 18px; display: flex; flex-direction: column; gap: 8px; }
+.bold .tl .it { background: var(--surface); border-radius: 16px; padding: 12px 16px; border-left: 8px solid var(--gc); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; }
+@media (max-width: 860px) {
+  .bold { grid-template-columns: minmax(0, 1fr); }
+  .bold .bnav { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; overflow-x: auto; padding: 10px max(16px, env(safe-area-inset-left, 0px)); border-right: 0; border-bottom: 1px solid var(--line); background: var(--bg); gap: 6px; }
+  .bold .bnav .mark, .bold .bnav .gl { display: none; }
+  .bold .bnav button { font-size: 1em; white-space: nowrap; }
+  .bold .content { padding: 20px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)); }
+  .bold .tl { grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
+  .bold .h1 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="strip" role="toolbar" aria-label="Demo controls">
+  <div class="grp"><span class="lbl">Design</span>
+    <button data-dir="pro">Calm professional</button><button data-dir="portal">Client-first portal</button><button data-dir="classic">Office classic</button><button data-dir="bold">Bold modern</button></div>
+  <div class="grp"><span class="lbl">View as</span><button data-view="firm">Firm (Георги, partner)</button><button data-view="client">Client (Мария Стоянова)</button></div>
+  <div class="note" id="dirNote"></div>
+</div>
+<div id="app"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   DATA. All names, numbers and identifiers are made up for the demo.
+   Money is in euro cents (integers). Bulgarian deadlines are [verify].
+   ===================================================================== */
+const TODAY = '2026-12-03';
+const MEM = {
+  gp: { n: 'Георги Петров', s: 'Георги', role: 'Partner', cap: 32, rate: 5500, sat: 4.8 },
+  dn: { n: 'Даниела Николова', s: 'Даниела', role: 'Accountant', cap: 40, rate: 3500, sat: 4.6 },
+  iv: { n: 'Иво Василев', s: 'Иво', role: 'Accountant', cap: 40, rate: 3500, sat: 4.7, away: { from: '2026-12-01', to: '2026-12-10', cover: 'dn' } },
+  mk: { n: 'Мила Костова', s: 'Мила', role: 'Assistant', cap: 30, rate: 2200, sat: 4.9 },
+};
+const ME = 'gp';
+const G = {
+  g1: { n: 'Стоянови (family)', c: '#ff7a59', lead: 'iv', backup: 'dn', st: 'client', since: 2019, risk: 'low',
+    aml: { st: 'ok', last: '2026-03-12', next: '2027-03-12', done: ['id', 'reg', 'ubo', 'funds', 'pep', 'rating'] },
+    contacts: [['Мария Стоянова', 'Owner of every company', 'Viber, after 9:00'], ['Петър Стоянов', 'Manager, Арт Кафе', 'E-mail'], ['Ели Ганева', 'Payroll contact, Арт Кафе', 'E-mail']],
+    facts: ['Арт Кафе is cash-heavy: check the Z-reports every month.', 'Марис Имоти rents out 3 flats; the leases are under Contracts.', 'Морско ЕТ had no activity in 2026: no-activity declaration.', 'Мария prefers Viber and no calls after 19:00.'],
+    ents: ['e1', 'e2', 'e3', 'e4', 'e5', 'e6'] },
+  g2: { n: 'Брайт Лабс', c: '#73b7ff', lead: 'dn', backup: 'gp', st: 'client', since: 2022, risk: 'medium',
+    aml: { st: 'due', last: '2025-12-15', next: '2026-12-15', done: ['id', 'reg', 'ubo', 'pep', 'rating'] },
+    contacts: [['Ивана Русева', 'Managing director', 'E-mail'], ['Тодор Бонев', 'Office manager', 'Portal chat']],
+    facts: ['Foreign shareholder (NL): keep the UBO declaration current.', 'Hires often: new-employee form for every start.'], ents: ['e7'] },
+  g3: { n: 'Петко Илиев', c: '#c08bff', lead: 'gp', backup: 'dn', st: 'prospect', since: 2026, risk: null,
+    aml: { st: 'progress', last: null, next: null, done: ['id'] },
+    contacts: [['Петко Илиев', 'Owner', 'Phone']], facts: ['Referred by Брайт Лабс.', 'Starting a consulting company in January.'], ents: ['e8'] },
+  g4: { n: 'Вега Транс', c: '#ffd23f', lead: 'gp', backup: 'mk', st: 'client', since: 2024, risk: 'high',
+    aml: { st: 'enhanced', last: '2026-06-02', next: '2026-12-02', done: ['id', 'reg', 'ubo', 'pep', 'rating'] },
+    contacts: [['Стефан Вълчев', 'Executive director', 'Phone']], facts: ['Cash collections from clients: enhanced checks, partner approval each review.', 'Open NRA request for documents (see Compliance).'], ents: ['e9'] },
+  g5: { n: 'Северна Пекарна', c: '#5ee08f', lead: 'mk', backup: 'gp', st: 'client', since: 2021, risk: 'low',
+    aml: { st: 'ok', last: '2026-05-20', next: '2027-05-20', done: ['id', 'reg', 'ubo', 'funds', 'pep', 'rating'] },
+    contacts: [['Нели Пеева', 'Owner', 'E-mail']], facts: ['Pays fees late: 2 overdue invoices this year.'], ents: ['e10'] },
+};
+const E = {
+  e1: { g: 'g1', n: 'Мария Стоянова', kind: 'Person', eik: null, vat: false, svc: [['pit', 1]] },
+  e2: { g: 'g1', n: 'Стоянов Дизайн ЕООД', kind: 'ЕООД', eik: '204 000 101', vat: true, svc: [['bk', 1], ['vat', 1], ['pay', 3], ['gfo', 1], ['cit', 1]] },
+  e3: { g: 'g1', n: 'Зелен Път ООД', kind: 'ООД', eik: '204 000 102', vat: true, svc: [['bk', 1], ['vat', 1], ['pay', 5], ['gfo', 1], ['cit', 1]] },
+  e4: { g: 'g1', n: 'Арт Кафе ЕООД', kind: 'ЕООД', eik: '204 000 103', vat: true, svc: [['bk', 1], ['vat', 1], ['pay', 8], ['gfo', 1], ['cit', 1]] },
+  e5: { g: 'g1', n: 'Марис Имоти ЕООД', kind: 'ЕООД', eik: '204 000 104', vat: false, svc: [['bk', 1], ['gfo', 1], ['cit', 1]] },
+  e6: { g: 'g1', n: 'Морско ЕТ', kind: 'ЕТ', eik: '204 000 105', vat: false, svc: [['nil', 1]] },
+  e7: { g: 'g2', n: 'Брайт Лабс ООД', kind: 'ООД', eik: '204 000 201', vat: true, svc: [['bk', 1], ['vat', 1], ['pay', 14], ['gfo', 1], ['cit', 1]] },
+  e8: { g: 'g3', n: 'Илиев Консулт ЕООД', kind: 'ЕООД (new)', eik: 'pending', vat: false, svc: [] },
+  e9: { g: 'g4', n: 'Вега Транс ЕАД', kind: 'ЕАД', eik: '204 000 401', vat: true, svc: [['bk', 1], ['vat', 1], ['pay', 22], ['gfo', 1], ['cit', 1], ['rep', 4]] },
+  e10: { g: 'g5', n: 'Северна Пекарна ООД', kind: 'ООД', eik: '204 000 501', vat: true, svc: [['bk', 1], ['vat', 1], ['pay', 6], ['gfo', 1], ['cit', 1]] },
+};
+const SV = {
+  bk: { n: 'Monthly bookkeeping', u: 'month', p: 18000 }, vat: { n: 'Monthly VAT return', u: 'month', p: 6000 },
+  pay: { n: 'Payroll, per employee', u: 'month', p: 1200 }, gfo: { n: 'Annual financial statements and publication', u: 'year', p: 45000 },
+  cit: { n: 'Corporate tax return', u: 'year', p: 25000 }, pit: { n: 'Personal tax return', u: 'year', p: 6000 },
+  nil: { n: 'No-activity declaration', u: 'year', p: 4000 }, rep: { n: 'NRA representation, per hour', u: 'month', p: 8000 },
+  reg: { n: 'Company registration', u: 'one-off', p: 30000 },
+};
+const ST = [['waiting', 'Waiting on client'], ['progress', 'In progress'], ['review', 'Review'], ['ready', 'Ready to file'], ['filed', 'Filed'], ['invoiced', 'Invoiced']];
+const SVC_FILING = { vat: 'VAT return (СД + дневници)', pay: 'Declarations 1 and 6', bk: 'Monthly close', nil: 'No-activity declaration', pit: 'Annual return (чл. 50)', aml: 'AML review' };
+const FINE = { vat: 'fine range to verify', pay: '€50–250 per declaration [verify]', bk: 'no direct fine', nil: 'avoids statements filing [verify]', pit: 'interest and fine [verify]' };
+const J = [
+  { id: 'j1', e: 'e2', s: 'vat', per: 'Nov 2026', st: 'review', who: 'dn', due: '2026-12-14', docs: [6, 6], bud: 2, spent: 1.5 },
+  { id: 'j2', e: 'e3', s: 'vat', per: 'Nov 2026', st: 'waiting', who: 'iv', due: '2026-12-14', docs: [2, 5], bud: 2.5, spent: 0.5, req: [['Bank statements, November', 'kept'], ['Sales invoices', 'kept'], ['Purchase invoices', null], ['Cash register Z-reports', null], ['Fuel receipts', null]] },
+  { id: 'j3', e: 'e4', s: 'vat', per: 'Nov 2026', st: 'progress', who: 'iv', due: '2026-12-14', docs: [9, 9], bud: 4, spent: 2 },
+  { id: 'j4', e: 'e7', s: 'vat', per: 'Nov 2026', st: 'ready', who: 'dn', due: '2026-12-14', docs: [7, 7], bud: 3, spent: 3.2 },
+  { id: 'j5', e: 'e9', s: 'vat', per: 'Nov 2026', st: 'waiting', who: 'gp', due: '2026-12-14', docs: [1, 4], bud: 5, spent: 1 },
+  { id: 'j6', e: 'e10', s: 'vat', per: 'Nov 2026', st: 'filed', who: 'mk', due: '2026-12-14', docs: [5, 5], bud: 2, spent: 1.8 },
+  { id: 'j7', e: 'e2', s: 'pay', per: 'Nov 2026', st: 'progress', who: 'mk', due: '2026-12-28', docs: [2, 2], bud: 1, spent: 0.4 },
+  { id: 'j8', e: 'e4', s: 'pay', per: 'Nov 2026', st: 'waiting', who: 'mk', due: '2026-12-28', docs: [0, 2], bud: 2, spent: 0 },
+  { id: 'j9', e: 'e7', s: 'pay', per: 'Nov 2026', st: 'progress', who: 'dn', due: '2026-12-28', docs: [3, 3], bud: 3, spent: 1.2 },
+  { id: 'j10', e: 'e10', s: 'pay', per: 'Nov 2026', st: 'review', who: 'gp', due: '2026-12-28', docs: [2, 2], bud: 1.5, spent: 1.4 },
+  { id: 'j11', e: 'e3', s: 'bk', per: 'Nov 2026', st: 'progress', who: 'iv', due: '2026-12-20', docs: [4, 4], bud: 6, spent: 2.5 },
+  { id: 'j12', e: 'e5', s: 'bk', per: 'Nov 2026', st: 'waiting', who: 'mk', due: '2026-12-20', docs: [1, 3], bud: 2, spent: 0 },
+  { id: 'j13', e: 'e9', s: 'bk', per: 'Nov 2026', st: 'progress', who: 'gp', due: '2026-12-20', docs: [12, 14], bud: 10, spent: 11.5 },
+  { id: 'j14', e: 'e6', s: 'nil', per: '2026', st: 'waiting', who: 'mk', due: '2027-01-31', docs: [0, 1], bud: 0.5, spent: 0 },
+  { id: 'j15', e: 'e1', s: 'pit', per: '2026', st: 'waiting', who: 'dn', due: '2027-04-30', docs: [1, 4], bud: 2, spent: 0.2 },
+];
+const T = [
+  { id: 't1', from: 'Ели Ганева', addr: 'office@primer.bg', subj: 'Болнични за ноември', body: 'Здравейте, прилагам болничните листове на двама служители за ноември. Моля, включете ги във ведомостта.', at: '08:14', e: 'e4', att: ['bolnichni-noemvri.pdf'], who: null, done: false, pri: false },
+  { id: 't2', from: 'НАП, ТД София', addr: 'office@primer.bg', subj: 'Искане за представяне на документи и сведения', body: 'Уведомяваме Ви, че в 14-дневен срок следва да представите документи по ревизия на Вега Транс ЕАД за периода 01.2025–12.2025.', at: 'Yesterday', e: 'e9', att: ['iskane-nap.pdf'], who: null, done: false, pri: true },
+  { id: 't3', from: 'Петко Илиев', addr: 'gp@primer.bg', subj: 'Re: Оферта за счетоводно обслужване', body: 'Благодаря за офертата. Имам въпрос: включено ли е изготвянето на трудови договори?', at: 'Yesterday', e: 'e8', att: [], who: 'gp', done: false, pri: false },
+  { id: 't4', from: 'Тодор Бонев', addr: 'tax@primer.bg', subj: 'Нов служител от 15.12', body: 'Назначаваме нов разработчик от 15 декември. Какво ви трябва от нас?', at: 'Mon', e: 'e7', att: [], who: null, done: false, pri: false },
+  { id: 't5', from: 'Северна Пекарна', addr: 'office@primer.bg', subj: 'Фактури ноември', body: 'Изпращам всички фактури за ноември в архив.', at: 'Mon', e: 'e10', att: ['fakturi-11.zip'], who: 'mk', done: false, pri: false },
+  { id: 't6', from: 'news@bank.example', addr: 'office@primer.bg', subj: 'Нови тарифи от 2027', body: 'Уважаеми клиенти, от 1 януари 2027 г. влизат в сила нови тарифи.', at: 'Sun', e: null, att: [], who: null, done: false, pri: false },
+];
+const P = [
+  { id: 'p1', g: 'g3', title: 'Accounting services from January 2027', st: 'viewed', sent: '2026-12-01', lines: [['e8', 'reg', 1], ['e8', 'bk', 1], ['e8', 'vat', 1], ['e8', 'pay', 3], ['e8', 'gfo', 1], ['e8', 'cit', 1]] },
+  { id: 'p2', g: 'g1', title: 'Renewal for 2027 (new fees)', st: 'sent', sent: '2026-11-28', lines: [['e2', 'bk', 1], ['e2', 'vat', 1], ['e2', 'pay', 3], ['e3', 'bk', 1], ['e3', 'vat', 1], ['e3', 'pay', 5], ['e4', 'bk', 1], ['e4', 'vat', 1], ['e4', 'pay', 8], ['e5', 'bk', 1], ['e6', 'nil', 1], ['e1', 'pit', 1]] },
+  { id: 'p3', g: 'g5', title: 'Fee change 2027', st: 'signed', sent: '2026-11-10', lines: [['e10', 'bk', 1], ['e10', 'vat', 1], ['e10', 'pay', 6]] },
+  { id: 'p4', g: 'g2', title: 'Payroll for new hires', st: 'draft', sent: null, lines: [['e7', 'pay', 2]] },
+];
+const I = [
+  { no: '2026-0412', g: 'g1', per: 'November 2026', amt: 148600, iss: '2026-12-01', due: '2026-12-10', st: 'sent' },
+  { no: '2026-0413', g: 'g2', per: 'November 2026', amt: 70800, iss: '2026-12-01', due: '2026-12-10', st: 'paid' },
+  { no: '2026-0414', g: 'g4', per: 'November 2026', amt: 82400, iss: '2026-12-01', due: '2026-12-10', st: 'sent' },
+  { no: '2026-0398', g: 'g4', per: 'October 2026', amt: 82400, iss: '2026-11-01', due: '2026-11-10', st: 'overdue' },
+  { no: '2026-0401', g: 'g5', per: 'October 2026', amt: 31200, iss: '2026-11-01', due: '2026-11-10', st: 'overdue' },
+  { no: '2026-0415', g: 'g5', per: 'November 2026', amt: 31200, iss: '2026-12-01', due: '2026-12-10', st: 'sent' },
+];
+const POA = [
+  { e: 'e2', auth: 'NRA', holder: 'gp', exp: '2027-05-01' }, { e: 'e3', auth: 'NRA', holder: 'iv', exp: '2026-12-20' },
+  { e: 'e4', auth: 'NRA', holder: 'iv', exp: '2027-06-30' }, { e: 'e4', auth: 'NSSI (НОИ)', holder: 'mk', exp: '2027-02-14' },
+  { e: 'e7', auth: 'NRA', holder: 'dn', exp: '2027-09-01' }, { e: 'e9', auth: 'NRA', holder: 'gp', exp: '2026-11-30' },
+  { e: 'e10', auth: 'NRA', holder: 'mk', exp: '2027-03-15' },
+];
+const KEP = [{ m: 'gp', exp: '2027-08-14' }, { m: 'dn', exp: '2026-12-18' }, { m: 'iv', exp: '2027-03-02' }, { m: 'mk', exp: '2027-10-09' }];
+const AML_CHECKS = [['id', 'Identity of the representative checked'], ['reg', 'Commercial register extract, no older than 6 months'], ['ubo', 'Beneficial owners declared and checked'], ['funds', 'Source of funds understood'], ['pep', 'Politically exposed and sanctions screening'], ['rating', 'Risk rating set'], ['partner', 'Partner approval (high risk only)']];
+const AUTO = [
+  { id: 'a1', on: true, when: 'All requested documents have arrived', then: 'Move the job to In progress and notify the assignee' },
+  { id: 'a2', on: true, when: 'A job waits on the client for 3 days', then: 'Remind the client by e-mail and Viber, then every 3 days' },
+  { id: 'a3', on: true, when: 'A job reaches Filed', then: 'Send the NRA receipt to the client in the portal' },
+  { id: 'a4', on: true, when: 'A job reaches Filed', then: 'Add the fee to next month\'s invoice and move the job to Invoiced' },
+  { id: 'a5', on: true, when: 'A client signs a proposal', then: 'Create the engagements, the recurring jobs and the billing schedule' },
+  { id: 'a6', on: true, when: 'A power of attorney or КЕП expires within 21 days', then: 'Create a task for the client lead' },
+  { id: 'a7', on: false, when: 'A triage e-mail has no owner after 4 working hours', then: 'Notify the partner' },
+];
+const TPL = {
+  'Task lists': [
+    ['Monthly VAT return', ['Check the requested documents are complete', 'Book sales and purchases', 'Reconcile with the bank statement', 'Check VIES and reverse-charge lines', 'Prepare the purchase and sales ledgers', 'Prepare the return (СД)', 'Review by a second person', 'File with КЕП and save the receipt']],
+    ['Payroll month', ['Collect timesheets, sick notes, hires and leavers', 'Calculate pay and contributions', 'Payslips to the client', 'Declaration 1 per employee', 'Declaration 6', 'Payment orders to the client']],
+    ['Year-end close', ['Inventory and stock count', 'Fixed assets and depreciation', 'Accruals and provisions', 'Trial balance review', 'Financial statements', 'Corporate tax return', 'Partner review', 'Client approval', 'File the return', 'Publish the statements in the Commercial Register']],
+    ['New client onboarding', ['AML checks and risk rating', 'Engagement letter signed', 'Powers of attorney (NRA, NSSI)', 'Opening balances from the previous accountant', 'Access to the bank and the bookkeeping program', 'Recurring jobs created', 'Welcome message with the portal link']],
+  ],
+  'Request lists': [
+    ['Monthly documents', ['Bank statements', 'Sales invoices', 'Purchase invoices', 'Cash register Z-reports', 'Fuel receipts']],
+    ['Payroll changes', ['Timesheets', 'Sick notes', 'New employees: ID copy, diploma, contract', 'Leavers: last working day']],
+    ['Year-end', ['Stock count list', 'Loan statements at 31 December', 'Contracts signed this year', 'List of debtors and creditors']],
+  ],
+  'Messages': [
+    ['Documents reminder', ['Здравейте, {first_name}! Чакаме още: {missing_list}. Може да ги качите в портала: {portal_link}.']],
+    ['Filed', ['Подадохме {filing} на {entity} за {period}. Входящият номер от НАП е в портала.']],
+    ['Away notice', ['{member} отсъства до {date}. Отговаря {cover}.']],
+  ],
+  'Intake forms': [
+    ['New company', ['Name, legal form, capital', 'Owners and managers', 'Activity and expected turnover', 'Will you register for VAT?', 'Employees from day one?', 'Bank and bookkeeping access']],
+    ['Year-end questionnaire', ['Any new loans or leases?', 'Assets bought or sold?', 'Stock at 31 December', 'Disputes or claims?', 'Planned changes next year']],
+    ['New employee', ['Start date and position', 'Contract type and hours', 'Gross salary', 'ID copy and diploma', 'Previous experience for seniority']],
+  ],
+};
+const EV = [
+  { d: '2026-12-03', t: '10:00', k: 'meet', n: 'Петко Илиев: onboarding meeting', g: 'g3', who: 'gp' },
+  { d: '2026-12-04', t: '14:30', k: 'meet', n: 'Viber call: Мария, year-end plan', g: 'g1', who: 'dn' },
+  { d: '2026-12-08', t: '09:00', k: 'meet', n: 'Team review: VAT month', g: null, who: 'gp' },
+  { d: '2026-12-11', t: '11:00', k: 'meet', n: 'Вега Транс: NRA documents', g: 'g4', who: 'gp' },
+  { d: '2026-12-14', k: 'deadline', n: 'VAT returns for November [verify]' },
+  { d: '2026-12-15', k: 'expiry', n: 'AML review due: Брайт Лабс' },
+  { d: '2026-12-18', k: 'expiry', n: 'КЕП of Даниела expires' },
+  { d: '2026-12-20', k: 'expiry', n: 'Power of attorney: Зелен Път' },
+  { d: '2026-12-28', k: 'deadline', n: 'Declarations 1 and 6 [verify]' },
+];
+const MSG = [
+  { f: 'c', t: 'Изпратих фактурите на Зелен Път по имейл вчера.', at: '2 Dec, 18:40' },
+  { f: 'sys', t: 'Иво is away until 10 December. Даниела is covering your companies.' },
+  { f: 'dn', t: 'Благодаря, Мария! Липсват още покупките, Z-отчетите и бележките за гориво. Може да ги качите в портала.', at: '3 Dec, 09:12' },
+  { f: 'note', t: 'Internal: Арт Кафе has 2 sick notes this month, see triage e-mail from Ели.', at: '3 Dec, 09:20', by: 'dn' },
+];
+const NOTIF_EVENTS = ['New client message', 'Mention by a colleague', 'Triage e-mail assigned to me', 'Client uploaded documents', 'Deadline in 3 days', 'Proposal viewed or signed', 'Invoice paid or overdue', 'Power of attorney or КЕП expiring', 'Covering for a colleague'];
+const CHANNELS = ['In app', 'E-mail', 'Push', 'SMS', 'Viber'];
+
+/* ---------- state ---------- */
+const S = {
+  dir: 'pro', view: 'firm', drawer: false, menu: null, pop: null, toast: null, search: '',
+  tri: 't2', svc: 'vat', ent: 'all', docSel: { g: 'g1', e: 'e3', y: '2026', type: null }, tplCat: 'Task lists', tplIdx: 0,
+  amlAnswers: { country: 'bg', cash: 'no', pep: 'no', owners: 'simple' }, onb: { id: true, reg: false, ubo: false, letter: false, poa: false, setup: false },
+  calLayers: { meet: true, deadline: true, expiry: true, away: true }, notif: {}, quiet: true, viber: '+359 88 ••• ••12',
+  sign: { name: '', agree: false }, pay: null, chatCh: 'Portal chat', note: false, draft: '', builder: null,
+  feed: [
+    { t: 'Брайт Лабс viewed the proposal for 2 new hires', at: '09:41' },
+    { t: 'Ели Ганева uploaded 2 sick notes for Арт Кафе', at: '08:14' },
+    { t: 'Даниела covers Иво until 10 Dec (4 client groups)', at: 'Mon' },
+  ],
+};
+try { const d = localStorage.getItem('fw-dir'); if (d) S.dir = d; } catch (e) { /* storage unavailable */ }
+NOTIF_EVENTS.forEach((ev, i) => { S.notif[ev] = { 'In app': true, 'E-mail': i < 4 || i === 6, Push: i < 3 || i === 4, SMS: false, Viber: i === 4 }; });
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const eur = c => (c / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const dd = iso => { const d = new Date(iso + 'T00:00:00'); return d.getDate() + ' ' + d.toLocaleString('en-GB', { month: 'short' }); };
+const days = iso => Math.round((new Date(iso + 'T00:00:00') - new Date(TODAY + 'T00:00:00')) / 864e5);
+const chip = (t, k) => `<span class="chip ${k || ''}">${esc(t)}</span>`;
+const ini = id => MEM[id].n.split(' ').map(w => w[0]).join('');
+const ava = id => `<span class="ava" title="${esc(MEM[id].n)}">${ini(id)}</span>`;
+const grpOf = e => G[E[e].g];
+const dotG = g => `<span class="dot" style="background:${G[g].c}"></span>`;
+const away = id => MEM[id].away && days(MEM[id].away.to) >= 0 && days(MEM[id].away.from) <= 0;
+const actual = id => away(id) ? MEM[id].away.cover : id;
+const whoTxt = id => away(id) ? `${MEM[id].s} <span class="muted small">→ ${MEM[MEM[id].away.cover].s} covering</span>` : MEM[id].s;
+const stName = k => ST.find(s => s[0] === k)[1];
+const open = j => !['filed', 'invoiced'].includes(j.st);
+const lineAmt = l => SV[l[1]].p * l[2];
+const monthly = svcs => svcs.reduce((a, s) => a + (SV[s[0]].u === 'month' ? SV[s[0]].p * s[1] : SV[s[0]].u === 'year' ? Math.round(SV[s[0]].p * s[1] / 12) : 0), 0);
+const grpFee = g => G[g].ents.reduce((a, e) => a + monthly(E[e].svc), 0);
+function risk(j) {
+  const d = days(j.due);
+  if (!open(j)) return ['Done', 'ok'];
+  if (d < 0) return ['Overdue', 'bad'];
+  if (j.st === 'waiting' && d <= 14) return ['High', 'bad'];
+  if (d <= 7 && j.st !== 'ready') return ['Medium', 'warn'];
+  return ['Low', ''];
+}
+const riskOrder = { Overdue: 0, High: 1, Medium: 2, Low: 3, Done: 4 };
+const amlChip = g => ({ ok: chip('Checked', 'ok'), due: chip('Review due ' + dd(G[g].aml.next), 'warn'), enhanced: chip('Enhanced, approval pending', 'bad'), progress: chip('In progress', 'info') })[G[g].aml.st];
+const expChip = iso => { const d = days(iso); return d < 0 ? chip('Expired ' + dd(iso), 'bad') : d <= 21 ? chip('Expires ' + dd(iso), 'warn') : chip(dd(iso) + ' ' + iso.slice(0, 4), ''); };
+const docBar = j => `<div class="meter ${j.docs[0] < j.docs[1] ? 'warn' : ''}" title="${j.docs[0]} of ${j.docs[1]} documents"><i style="width:${j.docs[1] ? 100 * j.docs[0] / j.docs[1] : 100}%"></i></div>`;
+function toast(t) { S.toast = t; S.feed.unshift({ t, at: 'now' }); renderToast(); clearTimeout(toast.h); toast.h = setTimeout(() => { S.toast = null; renderToast(); }, 4200); }
+function renderToast() { let el = $('#toast'); if (!S.toast) { if (el) el.remove(); return; } if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); $('#app').appendChild(el); } el.textContent = S.toast; }
+
+/* =====================================================================
+   NAVIGATION and FRAMES
+   ===================================================================== */
+const triCount = () => T.filter(t => !t.done && !t.who).length;
+function firmNav() {
+  return [
+    ['Work', [['today', 'Today', null, 'F1'], ['triage', 'Triage', triCount(), 'F2'], ['pipelines', 'Pipelines', J.filter(open).length, 'F4'], ['calendar', 'Calendar', null, 'F6']]],
+    ['Clients', [['clients', 'Clients', null, 'F5'], ['onboarding', 'Onboarding', 1], ['documents', 'Documents', 3, 'F7']]],
+    ['Money', [['proposals', 'Proposals', P.filter(p => p.st !== 'signed').length], ['billing', 'Billing', I.filter(i => i.st === 'overdue').length, 'F8'], ['planner', 'Planner']]],
+    ['Firm', [['templates', 'Templates'], ['reports', 'Reports', null, 'F9'], ['firm', 'Settings']]],
+  ];
+}
+function clientNav() {
+  const todo = (P.find(p => p.id === 'p2').st !== 'signed') + (J[1].req.some(r => !r[1])) + (I[0].st !== 'paid') + 1;
+  return [['Your account', [['portal-home', 'Home', todo], ['portal-messages', 'Messages', 1], ['portal-docs', 'Documents'], ['portal-invoices', 'Invoices']]]];
+}
+const route = () => (location.hash.slice(1) || (S.view === 'firm' ? 'today' : 'portal-home'));
+function isCur(key, r) { return r === key || r.startsWith(key + '-') || (key === 'clients' && r.startsWith('client-')) || (key === 'proposals' && r.startsWith('proposal-')) || (key === 'portal-home' && /^portal-(sign|upload|pay|form)/.test(r)); }
+const navItems = () => (S.view === 'firm' ? firmNav() : clientNav());
+const cnt = (c, cls) => c ? `<span class="${cls || 'c'}">${c}</span>` : '';
+const searchBox = () => `<div class="search"><input class="in" id="q" type="search" placeholder="Search clients, companies, EIK, jobs, documents" value="${esc(S.search)}" autocomplete="off" aria-label="Search"><div id="sres"></div></div>`;
+const who = () => S.view === 'firm' ? 'Георги Петров · Partner' : 'Мария Стоянова';
+const bellBtn = () => `<button class="btn" data-act="bell" aria-label="Notifications">Updates <span class="chip info">${S.feed.length}</span></button>`;
+
+function framePro(r, body) {
+  const nav = navItems().map(([g, items]) => `<div class="ng"><span>${g}</span>${items.map(i => `<button data-go="${i[0]}" aria-current="${isCur(i[0], r) ? 'page' : 'false'}"><span>${i[1]}</span>${cnt(i[2])}</button>`).join('')}</div>`).join('');
+  return `<div class="pro ${S.drawer ? 'drawer' : ''}">
+    <aside class="side" aria-label="Main"><div class="brand"><i>П</i><div><b>Кантора „Пример“</b><small>${S.view === 'firm' ? '4 people · 5 client groups' : 'Your accountants'}</small></div></div>${nav}
+      ${S.view === 'firm' ? `<div class="ng"><span>Covering</span><button data-go="clients"><span>Иво's clients until 10 Dec</span><span class="c">4</span></button></div>` : ''}</aside>
+    <div><header class="top"><button class="btn menu-btn" data-act="drawer" aria-label="Menu">Menu</button>${searchBox()}<span class="grow"></span>${bellBtn()}<span class="small muted">${who()}</span></header>
+    <main class="content">${body}</main></div></div>`;
+}
+function framePortal(r, body) {
+  const items = navItems().flatMap(g => g[1]);
+  return `<div class="portal"><header class="ptop"><div class="in"><span class="logo"><i></i>${S.view === 'firm' ? 'Пример · workspace' : 'Пример · your portal'}</span>${searchBox()}${bellBtn()}
+    <nav class="pills" aria-label="Main">${items.map(i => `<button data-go="${i[0]}" aria-current="${isCur(i[0], r) ? 'page' : 'false'}">${i[1]}${cnt(i[2])}</button>`).join('')}</nav></div></header>
+    <main class="content">${body}</main></div>`;
+}
+function frameClassic(r, body) {
+  const groups = navItems();
+  const titleOf = groups.flatMap(g => g[1]).find(i => isCur(i[0], r));
+  const menus = groups.map(([g, items], gi) => `<div><button data-act="menu" data-arg="${gi}" aria-expanded="${S.menu === gi}">${g}</button>${S.menu === gi ? `<div class="drop" role="menu">${items.map(i => `<button role="menuitem" data-go="${i[0]}"><span>${i[1]}${i[2] ? ' (' + i[2] + ')' : ''}</span><span class="muted">${i[3] || ''}</span></button>`).join('')}</div>` : ''}</div>`).join('');
+  const tree = S.view === 'firm' ? Object.keys(G).map(g => `<button data-go="client-${g}">${G[g].st === 'prospect' ? '◇' : '▸'} ${esc(G[g].n)}</button>${G[g].ents.map(e => `<button class="t2" data-go="client-${g}-overview-${e}">${esc(E[e].n)}</button>`).join('')}`).join('') : G.g1.ents.map(e => `<button data-go="portal-docs">${esc(E[e].n)}</button>`).join('');
+  const tools = S.view === 'firm'
+    ? `<button class="btn" data-act="newTask">+ New task</button><button class="btn" data-go="onboarding">+ New client</button><button class="btn" data-go="proposal-new">+ Proposal</button><span class="sep"></span><button class="btn" data-go="triage">Triage (${triCount()})</button><button class="btn" data-go="pipelines">Pipelines</button><button class="btn" data-go="billing">Invoices</button>`
+    : `<button class="btn" data-go="portal-upload">Upload documents</button><button class="btn" data-go="portal-messages">Write to the firm</button>`;
+  return `<div class="classic"><div class="title"><span>Данък · Кантора „Пример“ — ${titleOf ? titleOf[1] : ''}</span><span>${who()}</span></div>
+    <div class="menubar" role="menubar">${menus}</div>
+    <div class="toolbar">${tools}${searchBox()}</div>
+    <div class="body"><nav class="tree" aria-label="Clients">${tree}</nav><main class="content">${body}</main></div>
+    <div class="status"><span>${dd(TODAY)} 2026</span>${S.view === 'firm' ? `<button data-go="today"><kbd>F1</kbd> Today</button><button data-go="triage"><kbd>F2</kbd> Triage</button><button data-act="focusSearch"><kbd>F3</kbd> Search</button><button data-go="pipelines"><kbd>F4</kbd> Pipelines</button><button data-go="clients"><kbd>F5</kbd> Clients</button><button data-go="calendar"><kbd>F6</kbd> Calendar</button><button data-go="billing"><kbd>F8</kbd> Invoices</button>` : ''}<button data-act="bell">${S.feed.length} updates</button></div></div>`;
+}
+function frameBold(r, body) {
+  const nav = navItems().map(([g, items]) => `<div class="gl">${g}</div>${items.map(i => `<button data-go="${i[0]}" aria-current="${isCur(i[0], r) ? 'page' : 'false'}"><span>${i[1]}</span>${cnt(i[2])}</button>`).join('')}`).join('');
+  return `<div class="bold"><nav class="bnav" aria-label="Main"><div class="mark">пример<span>.</span></div>${nav}</nav>
+    <main class="content"><div class="btop">${searchBox()}${bellBtn()}</div>${body}</main></div>`;
+}
+const FRAMES = { pro: framePro, portal: framePortal, classic: frameClassic, bold: frameBold };
+const NOTES = {
+  pro: 'Calm professional: a sidebar grouped by Work, Clients, Money and Firm, a sticky search bar, dense lists, one blue accent. Built for staff who live in it all day.',
+  portal: 'Client-first portal: rounded cards and pill tabs, the same frame clients see. Friendlier and roomier; boards sit at the centre of the firm side.',
+  classic: 'Office classic: title bar, menus with F-keys, a toolbar, a client tree on the left, grid tables and a status bar, like the local bookkeeping programs. Pipelines show as a grid. Try F1–F8.',
+  bold: 'Bold modern: big-word navigation, colour per client group, a timeline on Today and colour-edged cards. Most visual, least dense.',
+};
+
+/* =====================================================================
+   FIRM SCREENS
+   ===================================================================== */
+const R = {};
+R.today = () => {
+  const due14 = J.filter(j => open(j) && days(j.due) <= 14);
+  const waiting = J.filter(j => j.st === 'waiting');
+  const od = I.filter(i => i.st === 'overdue');
+  const sorted = J.filter(open).sort((a, b) => riskOrder[risk(a)[0]] - riskOrder[risk(b)[0]] || a.due.localeCompare(b.due));
+  const mine = J.filter(j => open(j) && actual(j.who) === ME);
+  const stats = `<div class="stat">
+    <button data-go="pipelines"><b>${due14.length}</b><span>filings due in 14 days</span></button>
+    <button data-go="pipelines"><b>${waiting.length}</b><span>jobs waiting on clients</span></button>
+    <button data-go="triage"><b>${triCount()}</b><span>unassigned triage e-mails</span></button>
+    <button data-go="billing"><b class="num">${eur(od.reduce((a, i) => a + i.amt, 0))}</b><span>${od.length} overdue invoices</span></button></div>`;
+  const cover = `<div class="notice info"><b>Иво is away until 10 December.</b><span>Даниела covers 4 client groups; clients see the away notice and e-mails get an auto-reply.</span><button class="btn sm" data-go="firm">Team and cover</button></div>`;
+  const riskTable = S.dir === 'bold' ? timeline(sorted) : `<div class="panel flush"><div class="ph"><span class="h2">Deadlines by risk</span><span class="small muted">Fines are indicative and [verify]</span></div><div class="tw"><table class="tbl"><thead><tr><th>Due</th><th>Filing</th><th>Company</th><th>Stage</th><th>Documents</th><th>Who</th><th>Risk</th><th>If late</th></tr></thead><tbody>
+    ${sorted.slice(0, 9).map(j => { const rk = risk(j); return `<tr class="click" data-go="client-${E[j.e].g}-work"><td class="num">${dd(j.due)} <span class="muted small">(${days(j.due)} d)</span></td><td>${SVC_FILING[j.s]} · ${j.per}</td><td>${dotG(E[j.e].g)} ${esc(E[j.e].n)}</td><td>${stName(j.st)}</td><td class="num">${j.docs[0]}/${j.docs[1]}</td><td>${whoTxt(j.who)}</td><td>${chip(rk[0], rk[1])}</td><td class="small muted">${FINE[j.s]}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  const myWork = `<div class="panel"><div class="ph"><span class="h2">My work</span><span class="small muted">${mine.length} open, incl. covering</span></div><div class="list">${mine.map(j => `<div class="row between"><span>${dotG(E[j.e].g)} ${SVC_FILING[j.s]} · <b>${esc(E[j.e].n)}</b></span><span class="row">${chip(stName(j.st), j.st === 'waiting' ? 'warn' : '')}<span class="small muted">${dd(j.due)}</span></span></div>`).join('') || '<div class="empty">Nothing open.</div>'}</div></div>`;
+  const cap = `<div class="panel"><div class="ph"><span class="h2">Team this week</span><button class="btn sm ghost" data-go="planner">Planner</button></div><div class="list">${Object.keys(MEM).map(m => { const h = plannedHours(m, 0); const pct = Math.min(100, 100 * h / MEM[m].cap); return `<div class="stack" style="gap:6px"><div class="row between"><span>${ava(m)} ${MEM[m].s} <span class="muted small">${MEM[m].role}</span></span><span class="small num">${away(m) ? chip('Away', '') : h.toFixed(1) + ' / ' + MEM[m].cap + ' h'}</span></div><div class="meter ${h > MEM[m].cap ? 'over' : pct > 85 ? 'warn' : ''}"><i style="width:${away(m) ? 0 : pct}%"></i></div></div>`; }).join('')}</div></div>`;
+  const alerts = `<div class="panel"><div class="ph"><span class="h2">Compliance alerts</span><button class="btn sm ghost" data-go="clients">All clients</button></div><div class="list">
+    <div class="row between"><span>Power of attorney (NRA) for <b>Вега Транс</b></span>${expChip('2026-11-30')}</div>
+    <div class="row between"><span>Enhanced AML review for <b>Вега Транс</b> waits for your approval</span><button class="btn sm" data-go="client-g4-compliance">Review</button></div>
+    <div class="row between"><span>КЕП of <b>Даниела</b></span>${expChip('2026-12-18')}</div>
+    <div class="row between"><span>Power of attorney for <b>Зелен Път</b></span>${expChip('2026-12-20')}</div></div></div>`;
+  return `<div class="head"><div><h1 class="h1">Good morning, Георги</h1><p class="sub">Thursday 3 December 2026 · November VAT returns are due in ${days('2026-12-14')} days [verify]</p></div><div class="row"><button class="btn" data-act="newTask">New task</button><button class="btn pri" data-go="onboarding">New client</button></div></div>
+    ${stats}${cover}${riskTable}<div class="cols">${myWork}${alerts}${cap}</div>`;
+};
+function timeline(list) {
+  const byDay = {};
+  list.forEach(j => { (byDay[j.due] = byDay[j.due] || []).push(j); });
+  return `<div class="panel"><div class="ph"><span class="h2">What is due, and how risky</span><span class="small muted">Fines are indicative and [verify]</span></div><div class="timeline">${Object.keys(byDay).sort().map(d => `<div class="tl"><div class="d">${dd(d).split(' ')[0]}<small>${dd(d).split(' ')[1]} · ${days(d)} days</small></div><div class="items">${byDay[d].sort((a, b) => riskOrder[risk(a)[0]] - riskOrder[risk(b)[0]]).map(j => { const rk = risk(j); return `<div class="it" style="--gc:${grpOf(j.e).c}"><span><b>${esc(E[j.e].n)}</b><br><span class="small muted">${SVC_FILING[j.s]} · ${stName(j.st)} · ${j.docs[0]}/${j.docs[1]} docs · ${whoTxt(j.who)}</span></span>${chip(rk[0], rk[1])}</div>`; }).join('')}</div></div>`).join('')}</div></div>`;
+}
+function plannedHours(m, wk) {
+  const start = new Date('2026-11-30T00:00:00'); start.setDate(start.getDate() + 7 * wk);
+  const end = new Date(start); end.setDate(end.getDate() + 7);
+  return J.filter(j => open(j) && actual(j.who) === m).reduce((a, j) => {
+    const due = new Date(j.due + 'T00:00:00'); const left = Math.max(0, j.bud - j.spent);
+    if (due >= start && due < end) return a + left;
+    if (wk === 0 && due >= end && days(j.due) < 30) return a + left / 2;
+    return a;
+  }, 0) + (m === 'gp' ? 12 : m === 'mk' ? 8 : 10);
+}
+
+R.triage = () => {
+  const list = T.filter(t => !t.done);
+  const t = T.find(x => x.id === S.tri) || list[0];
+  const item = x => `<button class="titem" data-act="tri" data-arg="${x.id}" aria-current="${t && x.id === t.id}" style="display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);padding:10px 14px;cursor:pointer;background:${t && x.id === t.id ? 'var(--sel)' : 'transparent'}">
+    <span class="row between"><b>${esc(x.from)}</b><span class="small muted">${x.at}</span></span><span>${x.pri ? chip('NRA', 'bad') + ' ' : ''}${esc(x.subj)}</span>
+    <span class="row small muted">${x.addr} · ${x.e ? dotG(E[x.e].g) + ' ' + esc(E[x.e].n) : 'no client match'} · ${x.who ? ava(x.who) : chip('Unassigned', 'warn')}</span></button>`;
+  const detail = t ? `<div class="panel stack">
+    <div class="head"><div><div class="h2">${esc(t.subj)}</div><p class="sub small">From ${esc(t.from)} to ${t.addr} · ${t.at}</p></div><div class="row"><button class="btn sm" data-act="triSnooze">Snooze to tomorrow</button><button class="btn sm" data-act="triDone">Archive</button></div></div>
+    <p style="margin:0;line-height:1.55">${esc(t.body)}</p>${t.att.length ? `<div class="row">${t.att.map(a => chip('📎 ' + a, 'info')).join('')}</div>` : ''}
+    ${t.e ? `<div class="notice">${dotG(E[t.e].g)} <span>Matched to <b>${esc(E[t.e].n)}</b> because the sender is a known contact of ${esc(grpOf(t.e).n)}.</span></div>` : `<div class="notice warn">No client matched. File it or archive it.</div>`}
+    <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))">
+      <label class="field"><span>Owner</span><select class="in" data-ch="triWho">${['', ...Object.keys(MEM)].map(m => `<option value="${m}" ${t.who === m ? 'selected' : ''}>${m ? MEM[m].n + (away(m) ? ' (away)' : '') : 'Nobody yet'}</option>`).join('')}</select></label>
+      <label class="field"><span>File to company</span><select class="in" data-ch="triEnt"><option value="">Not filed</option>${Object.keys(E).map(e => `<option value="${e}" ${t.e === e ? 'selected' : ''}>${esc(E[e].n)}</option>`).join('')}</select></label>
+      <label class="field"><span>Reply with template</span><select class="in" data-ch="triTpl"><option value="">Choose…</option>${TPL.Messages.map(m => `<option>${m[0]}</option>`).join('')}</select></label></div>
+    <div class="row"><button class="btn pri" data-act="triTask">Make it a task</button>${t.pri ? '<button class="btn" data-act="triNra">Add to NRA correspondence</button>' : ''}<button class="btn" data-act="triAttach">Save attachments to Documents</button></div>
+    <div class="stack" style="gap:8px"><span class="small muted">Internal comments (the client does not see these)</span>
+      ${(t.comments || []).map(c => `<div class="msg note" style="align-self:flex-start">${esc(c)}<div class="meta">Георги · now</div></div>`).join('')}
+      <div class="row"><input class="in grow" id="triComment" placeholder="@Даниела can you take this?" style="width:auto"><button class="btn" data-act="triComment">Comment</button></div></div></div>` : '<div class="panel empty">Inbox zero.</div>';
+  return `<div class="head"><div><h1 class="h1">Triage</h1><p class="sub">office@, tax@ and personal inboxes in one queue. Every e-mail gets an owner, a client, or the archive.</p></div><div class="seg"><button aria-pressed="true">All (${list.length})</button><button>office@</button><button>tax@</button><button>Mine</button></div></div>
+    <div class="split"><div class="panel flush">${list.map(item).join('') || '<div class="empty">Nothing left.</div>'}</div>${detail}</div>`;
+};
+
+R.pipelines = () => {
+  const svcs = [['vat', 'VAT · Nov'], ['pay', 'Payroll · Nov'], ['bk', 'Bookkeeping · Nov'], ['all', 'All work']];
+  const jobs = J.filter(j => S.svc === 'all' || j.s === S.svc);
+  const tabs = `<div class="tabs">${svcs.map(s => `<button data-act="svc" data-arg="${s[0]}" aria-current="${S.svc === s[0]}">${s[1]} <span class="muted small">${s[0] === 'all' ? J.length : J.filter(j => j.s === s[0]).length}</span></button>`).join('')}</div>`;
+  const card = j => { const rk = risk(j); const i = ST.findIndex(s => s[0] === j.st); return `<div class="kcard" style="--gc:${grpOf(j.e).c}"><span class="ttl">${dotG(E[j.e].g)} ${esc(E[j.e].n)}</span><span class="small muted">${SVC_FILING[j.s]} · ${j.per}</span>${docBar(j)}<span class="row between small"><span>${j.docs[0]}/${j.docs[1]} docs · ${whoTxt(j.who)}</span>${rk[0] !== 'Low' ? chip(rk[0], rk[1]) : ''}</span><span class="row between small"><span class="muted">Due ${dd(j.due)}</span><span class="${j.spent > j.bud ? 'muted' : 'muted'}" style="${j.spent > j.bud ? 'color:var(--bad)' : ''}">${j.spent} / ${j.bud} h</span></span><div class="mv"><button class="btn sm" data-act="mv" data-arg="${j.id}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Move back">‹ Back</button><button class="btn sm" data-act="mv" data-arg="${j.id}:1" ${i === ST.length - 1 ? 'disabled' : ''} aria-label="Move forward">Next ›</button></div></div>`; };
+  const board = S.dir === 'classic'
+    ? `<div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Company</th><th>Filing</th><th>Period</th><th>Stage</th><th>Docs</th><th>Assigned</th><th class="r">Hours</th><th>Due</th><th>Risk</th></tr></thead><tbody>${jobs.map(j => { const rk = risk(j); return `<tr><td>${esc(E[j.e].n)}</td><td>${SVC_FILING[j.s]}</td><td>${j.per}</td><td><select class="in" style="padding:1px 4px" data-ch="stage" data-arg="${j.id}">${ST.map(s => `<option value="${s[0]}" ${s[0] === j.st ? 'selected' : ''}>${s[1]}</option>`).join('')}</select></td><td class="num">${j.docs[0]}/${j.docs[1]}</td><td>${whoTxt(j.who)}</td><td class="r num">${j.spent}/${j.bud}</td><td class="num">${dd(j.due)}</td><td>${chip(rk[0], rk[1])}</td></tr>`; }).join('')}</tbody></table></div></div>`
+    : `<div class="kanban">${ST.map(s => { const c = jobs.filter(j => j.st === s[0]); return `<section class="kcol" aria-label="${s[1]}"><header><span>${s[1]}</span><span class="muted">${c.length}</span></header>${c.map(card).join('')}</section>`; }).join('')}</div>`;
+  const autos = `<div class="panel"><div class="ph"><span class="h2">Automations on this pipeline</span><button class="btn sm ghost" data-go="firm">All rules</button></div><div class="list">${AUTO.slice(0, 4).map(a => `<label class="row between check" style="flex-wrap:nowrap"><span><b>When</b> ${a.when.toLowerCase()}<br><span class="small muted">→ ${a.then}</span></span><input type="checkbox" class="toggle" data-ch="auto" data-arg="${a.id}" ${a.on ? 'checked' : ''}></label>`).join('')}</div></div>`;
+  return `<div class="head"><div><h1 class="h1">Pipelines</h1><p class="sub">Recurring jobs are created from each engagement on the 1st of the month. Moving a job runs the rules on the right.</p></div><button class="btn" data-act="newTask">Add a one-off job</button></div>
+    ${tabs}${board}${autos}`;
+};
+
+R.clients = () => {
+  const f = S.cf || 'all';
+  const rows = Object.keys(G).filter(g => f === 'all' || (f === 'att' && (G[g].aml.st !== 'ok' || J.some(j => E[j.e].g === g && risk(j)[1] === 'bad'))) || (f === 'pro' && G[g].st === 'prospect'));
+  return `<div class="head"><div><h1 class="h1">Clients</h1><p class="sub">The firm owns each client group. A group holds people and companies, each with its own services and documents.</p></div><div class="row"><div class="seg"><button data-act="cf" data-arg="all" aria-pressed="${f === 'all'}">All</button><button data-act="cf" data-arg="att" aria-pressed="${f === 'att'}">Needs attention</button><button data-act="cf" data-arg="pro" aria-pressed="${f === 'pro'}">Prospects</button></div><button class="btn pri" data-go="onboarding">New client</button></div></div>
+    <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Client group</th><th>Companies and people</th><th>Lead / backup</th><th class="r">Monthly fee</th><th>AML</th><th>Open work</th><th>Risk</th></tr></thead><tbody>
+    ${rows.map(g => { const gr = G[g]; const ow = J.filter(j => open(j) && E[j.e].g === g); return `<tr class="click" data-go="client-${g}"><td>${dotG(g)} <b>${esc(gr.n)}</b>${gr.st === 'prospect' ? ' ' + chip('Prospect', 'info') : ''}<br><span class="small muted">client since ${gr.since}</span></td><td class="small">${gr.ents.map(e => esc(E[e].n)).join('<br>')}</td><td>${whoTxt(gr.lead)} / ${MEM[gr.backup].s}</td><td class="r num">${eur(grpFee(g))}</td><td>${amlChip(g)}</td><td class="num">${ow.length}${ow.some(j => risk(j)[1] === 'bad') ? ' ' + chip('at risk', 'bad') : ''}</td><td>${gr.risk ? chip(gr.risk, gr.risk === 'high' ? 'bad' : gr.risk === 'medium' ? 'warn' : 'ok') : '—'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+};
+
+R.client = (g, tab, ent) => {
+  g = G[g] ? g : 'g1'; tab = tab || 'overview'; S.ent = ent || 'all';
+  const gr = G[g];
+  const ents = S.ent === 'all' ? gr.ents : [S.ent];
+  const tabs = [['overview', 'Overview'], ['work', 'Work'], ['documents', 'Documents'], ['messages', 'Messages'], ['compliance', 'Compliance'], ['billing', 'Engagement and billing']];
+  const head = `<div class="head"><div><p class="sub small" style="margin:0"><a href="#clients" class="muted">Clients</a> ›</p><h1 class="h1">${dotG(g)} ${esc(gr.n)}</h1><p class="sub">Lead ${whoTxt(gr.lead)} · backup ${MEM[gr.backup].s} · ${gr.ents.length} ${gr.ents.length === 1 ? 'entity' : 'entities'} · ${amlChip(g)}</p></div><div class="row"><button class="btn" data-go="client-${g}-messages">Message</button><button class="btn" data-act="newEvent" data-arg="${g}">Meeting</button><button class="btn pri" data-act="request" data-arg="${g}">Request documents</button></div></div>`;
+  const entSw = `<div class="row"><span class="small muted">Show</span><div class="seg"><button data-go="client-${g}-${tab}" aria-pressed="${S.ent === 'all'}">Everything</button>${gr.ents.map(e => `<button data-go="client-${g}-${tab}-${e}" aria-pressed="${S.ent === e}">${esc(E[e].n.replace(/ (ЕООД|ООД|ЕАД|ЕТ)$/, ''))}</button>`).join('')}</div></div>`;
+  const tb = `<div class="tabs">${tabs.map(t => `<button data-go="client-${g}-${t[0]}${S.ent !== 'all' ? '-' + S.ent : ''}" aria-current="${t[0] === tab}">${t[1]}</button>`).join('')}</div>`;
+  return head + (gr.ents.length > 1 ? entSw : '') + tb + CT[tab](g, ents);
+};
+const CT = {};
+CT.overview = (g, ents) => {
+  const gr = G[g];
+  return `<div class="cols">
+    <div class="panel"><div class="ph"><span class="h2">People</span><button class="btn sm ghost" data-act="toastOnly" data-arg="Contact form would open here">Add</button></div><div class="tw"><table class="tbl"><tbody>${gr.contacts.map(c => `<tr><td><b>${esc(c[0])}</b><br><span class="small muted">${esc(c[1])}</span></td><td class="small">${esc(c[2])}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="panel"><div class="ph"><span class="h2">Pinned facts</span><button class="btn sm ghost" data-act="toastOnly" data-arg="Pinned a new fact">Pin</button></div><div class="list">${gr.facts.map(f => `<div>${esc(f)}</div>`).join('')}</div></div></div>
+    <div class="cols">${ents.map(e => { const en = E[e]; return `<div class="panel stack" style="gap:10px"><div class="row between"><span class="h2">${esc(en.n)}</span>${chip(en.kind)}</div><dl class="kv small"><dt>EIK</dt><dd class="mono">${en.eik || '—'}</dd><dt>VAT</dt><dd>${en.vat ? 'Registered, monthly' : 'Not registered'}</dd><dt>Fiscal year</dt><dd>Calendar year</dd><dt>Services</dt><dd>${en.svc.map(s => SV[s[0]].n + (s[1] > 1 ? ' × ' + s[1] : '')).join(', ') || 'Proposal pending'}</dd><dt>Fee</dt><dd class="num">${eur(monthly(en.svc))} / month</dd></dl></div>`; }).join('')}</div>`;
+};
+CT.work = (g, ents) => {
+  const js = J.filter(j => ents.includes(j.e));
+  return `<div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Job</th><th>Company</th><th>Stage</th><th>Documents</th><th>Who</th><th>Due</th><th class="r">Hours</th></tr></thead><tbody>${js.map(j => `<tr><td>${SVC_FILING[j.s]} · ${j.per}</td><td>${esc(E[j.e].n)}</td><td>${chip(stName(j.st), j.st === 'waiting' ? 'warn' : j.st === 'filed' ? 'ok' : '')}</td><td style="min-width:110px">${docBar(j)}<span class="small muted">${j.docs[0]} of ${j.docs[1]}</span></td><td>${whoTxt(j.who)}</td><td class="num">${dd(j.due)}</td><td class="r num">${j.spent}/${j.bud}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No work yet.</td></tr>'}</tbody></table></div></div>`;
+};
+CT.documents = (g, ents) => `<div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Company</th>${DOC_TYPES.map(t => `<th class="r">${t}</th>`).join('')}</tr></thead><tbody>${ents.map(e => `<tr class="click" data-act="docOpen" data-arg="${g}:${e}"><td>${esc(E[e].n)}</td>${DOC_TYPES.map(t => `<td class="r num">${docCount(e, '2026', t) || '·'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div><p class="small muted">2026 counts. Open a row to see the files by year and type.</p>`;
+CT.messages = g => {
+  const thread = g === 'g1' ? MSG : [{ f: 'sys', t: 'No messages yet with ' + G[g].n + '.' }];
+  return `<div class="panel stack"><div class="row between"><span class="h2">One conversation per client group</span><span class="small muted">Portal chat, e-mail and Viber land here, tagged by company</span></div>
+    <div class="thread">${thread.map(m => `<div class="msg ${m.f === 'c' ? '' : m.f === 'sys' ? 'sys' : m.f === 'note' ? 'note' : 'me'}">${esc(m.t)}${m.at ? `<div class="meta">${m.f === 'c' ? 'Мария' : m.f === 'note' ? 'Internal note · Даниела' : m.f === 'sys' ? '' : MEM[m.f].s} · ${m.at}</div>` : ''}</div>`).join('')}</div>
+    <div class="row"><div class="seg">${['Portal chat', 'E-mail', 'Viber'].map(c => `<button data-act="chatCh" data-arg="${c}" aria-pressed="${S.chatCh === c && !S.note}">${c}</button>`).join('')}<button data-act="note" aria-pressed="${S.note}">Internal note</button></div><select class="in" style="width:auto" data-ch="tplIns"><option value="">Insert template…</option>${TPL.Messages.map(m => `<option>${m[0]}</option>`).join('')}</select></div>
+    <div class="row" style="flex-wrap:nowrap"><textarea class="in" id="draft" placeholder="${S.note ? 'Only the firm sees this' : 'Write to ' + esc(G[g].contacts[0][0])}">${esc(S.draft)}</textarea><button class="btn pri" data-act="send" data-arg="${g}">Send</button></div></div>`;
+};
+CT.compliance = g => {
+  const gr = G[g];
+  const checks = AML_CHECKS.filter(c => c[0] !== 'partner' || gr.risk === 'high');
+  const poa = POA.filter(p => gr.ents.includes(p.e));
+  return `<div class="cols"><div class="panel stack"><div class="row between"><span class="h2">AML file (ЗМИП) [verify]</span>${amlChip(g)}</div>
+    <dl class="kv small"><dt>Risk</dt><dd>${gr.risk ? chip(gr.risk, gr.risk === 'high' ? 'bad' : gr.risk === 'medium' ? 'warn' : 'ok') : 'Not rated yet'}</dd><dt>Last review</dt><dd>${gr.aml.last ? dd(gr.aml.last) + ' ' + gr.aml.last.slice(0, 4) : '—'}</dd><dt>Next review</dt><dd>${gr.aml.next ? dd(gr.aml.next) + ' ' + gr.aml.next.slice(0, 4) : '—'}</dd><dt>Kept until</dt><dd>5 years after the relationship ends</dd></dl>
+    <div class="list">${checks.map(c => `<label class="check"><input type="checkbox" data-ch="aml" data-arg="${g}:${c[0]}" ${gr.aml.done.includes(c[0]) ? 'checked' : ''}><span>${c[1]}</span></label>`).join('')}</div>
+    ${gr.aml.st === 'enhanced' ? '<button class="btn pri" data-act="amlApprove" data-arg="' + g + '">Approve as partner</button>' : gr.aml.st === 'due' ? '<button class="btn pri" data-act="amlReview" data-arg="' + g + '">Start the yearly review</button>' : ''}</div>
+    <div class="stack"><div class="panel flush"><div class="ph"><span class="h2">Powers of attorney</span><button class="btn sm" data-act="toastOnly" data-arg="Upload form for a new power of attorney">Add</button></div><div class="tw"><table class="tbl"><thead><tr><th>Company</th><th>Authority</th><th>Holder</th><th>Valid until</th></tr></thead><tbody>${poa.map(p => `<tr><td>${esc(E[p.e].n)}</td><td>${p.auth}</td><td>${MEM[p.holder].s}</td><td>${expChip(p.exp)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">None yet. Needed before the first filing.</td></tr>'}</tbody></table></div></div>
+    <div class="panel"><div class="ph"><span class="h2">NRA correspondence</span></div>${g === 'g4' ? '<div class="list"><div class="row between"><span>Request for documents, audit 2025</span>' + chip('Reply by 16 Dec', 'warn') + '</div></div>' : '<div class="small muted">No open letters.</div>'}</div></div></div>`;
+};
+CT.billing = g => {
+  const gr = G[g];
+  const lines = gr.ents.flatMap(e => E[e].svc.map(s => [e, s[0], s[1]]));
+  const inv = I.filter(i => i.g === g);
+  const props = P.filter(p => p.g === g);
+  return `<div class="cols"><div class="panel flush"><div class="ph"><span class="h2">Engagements</span><span class="num">${eur(grpFee(g))} / month</span></div><div class="tw"><table class="tbl"><thead><tr><th>Company</th><th>Service</th><th class="r">Qty</th><th class="r">Price</th></tr></thead><tbody>${lines.map(l => `<tr><td class="small">${esc(E[l[0]].n)}</td><td>${SV[l[1]].n}</td><td class="r num">${l[2]}</td><td class="r num">${eur(lineAmt(l))}<span class="muted small"> /${SV[l[1]].u}</span></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Starts when the proposal is signed.</td></tr>'}</tbody></table></div></div>
+    <div class="stack"><div class="panel flush"><div class="ph"><span class="h2">Invoices</span></div><div class="tw"><table class="tbl"><tbody>${inv.map(i => `<tr><td class="mono">${i.no}</td><td>${i.per}</td><td class="r num">${eur(i.amt)}</td><td>${invChip(i)}</td></tr>`).join('') || '<tr><td class="empty">None yet.</td></tr>'}</tbody></table></div></div>
+    <div class="panel flush"><div class="ph"><span class="h2">Proposals</span></div><div class="tw"><table class="tbl"><tbody>${props.map(p => `<tr class="click" data-go="proposal-${p.id}"><td>${esc(p.title)}</td><td>${propChip(p)}</td></tr>`).join('') || '<tr><td class="empty">None.</td></tr>'}</tbody></table></div></div></div></div>`;
+};
+const invChip = i => ({ paid: chip('Paid', 'ok'), sent: chip('Due ' + dd(i.due), ''), overdue: chip(-days(i.due) + ' days overdue', 'bad') })[i.st];
+const propChip = p => ({ draft: chip('Draft'), sent: chip('Sent ' + dd(p.sent), 'info'), viewed: chip('Viewed by client', 'warn'), signed: chip('Signed', 'ok') })[p.st];
+
+R.onboarding = () => {
+  const a = S.amlAnswers;
+  const score = (a.country !== 'bg' ? 2 : 0) + (a.cash === 'yes' ? 2 : 0) + (a.pep === 'yes' ? 3 : 0) + (a.owners === 'complex' ? 2 : 0);
+  const rk = score >= 4 ? ['High: enhanced checks and partner approval', 'bad'] : score >= 2 ? ['Medium: standard checks, yearly review', 'warn'] : ['Low: standard checks, review every 2 years [verify]', 'ok'];
+  const steps = [['id', 'Identity of Петко Илиев checked'], ['reg', 'Register extract for Илиев Консулт (after registration)'], ['ubo', 'Beneficial owner declaration signed'], ['letter', 'Engagement letter signed (proposal p1)'], ['poa', 'Powers of attorney for NRA and NSSI'], ['setup', 'Recurring jobs and portal access created']];
+  const doneN = steps.filter(s => S.onb[s[0]]).length;
+  const q = (k, label, opts) => `<label class="field"><span>${label}</span><select class="in" data-ch="amlq" data-arg="${k}">${opts.map(o => `<option value="${o[0]}" ${a[k] === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>`;
+  const stages = [['Enquiry', 1], ['Meeting', 0], ['AML checks', 1], ['Proposal sent', 0], ['Signed', 0], ['Set up', 0]];
+  return `<div class="head"><div><h1 class="h1">Onboarding</h1><p class="sub">From first enquiry to the first filing: AML checks, a signed engagement letter and powers of attorney come before any work.</p></div><button class="btn pri" data-act="toastOnly" data-arg="New enquiry form would open here">New enquiry</button></div>
+    <div class="stat">${stages.map(s => `<button><b>${s[0] === 'AML checks' ? 1 : s[1]}</b><span>${s[0]}</span></button>`).join('')}</div>
+    <div class="split wide"><div class="panel stack"><div class="row between"><span class="h2">${dotG('g3')} Петко Илиев · Илиев Консулт ЕООД</span>${chip(doneN + ' of ' + steps.length + ' done', doneN === steps.length ? 'ok' : 'info')}</div>
+      <div class="meter"><i style="width:${100 * doneN / steps.length}%"></i></div>
+      <div class="list">${steps.map(s => `<label class="check"><input type="checkbox" data-ch="onb" data-arg="${s[0]}" ${S.onb[s[0]] ? 'checked' : ''}><span>${s[1]}${s[0] === 'letter' ? ` <a href="#proposal-p1" class="small">open proposal</a>` : ''}</span></label>`).join('')}</div>
+      <button class="btn pri" data-act="activate" ${doneN === steps.length ? '' : 'disabled'}>Make Петко an active client</button></div>
+    <div class="panel stack"><span class="h2">Risk questions</span>
+      ${q('country', 'Where does the business operate?', [['bg', 'Bulgaria and the EU'], ['third', 'Also outside the EU']])}
+      ${q('cash', 'Does it handle a lot of cash?', [['no', 'No'], ['yes', 'Yes']])}
+      ${q('pep', 'Is an owner or manager politically exposed?', [['no', 'No'], ['yes', 'Yes']])}
+      ${q('owners', 'Ownership', [['simple', 'People own it directly'], ['complex', 'Through other companies or trusts']])}
+      <div class="notice ${rk[1] === 'bad' ? 'warn' : ''}"><b>Risk:</b> ${chip(rk[0], rk[1])}</div><p class="small muted" style="margin:0">Scoring and review intervals are placeholders until checked against ЗМИП and its rules [verify].</p></div></div>`;
+};
+
+function builderFrom(p) { return { id: p ? p.id : 'new', g: p ? p.g : 'g2', title: p ? p.title : 'New proposal', st: p ? p.st : 'draft', lines: p ? p.lines.map(l => l.slice()) : [['e7', 'bk', 1]], start: '2027-01-01', term: '14 days' }; }
+R.proposals = () => `<div class="head"><div><h1 class="h1">Proposals</h1><p class="sub">Services and fees from the catalogue. Clients sign online; a signed proposal sets up the engagements, the recurring jobs and the billing.</p></div><button class="btn pri" data-go="proposal-new">New proposal</button></div>
+  <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Proposal</th><th>Client</th><th class="r">Monthly</th><th class="r">Yearly items</th><th>Status</th></tr></thead><tbody>${P.map(p => { const t = totals(p.lines); return `<tr class="click" data-go="proposal-${p.id}"><td><b>${esc(p.title)}</b></td><td>${dotG(p.g)} ${esc(G[p.g].n)}</td><td class="r num">${eur(t.month)}</td><td class="r num">${eur(t.year)}</td><td>${propChip(p)}</td></tr>`; }).join('')}</tbody></table></div></div>
+  <div class="panel"><div class="ph"><span class="h2">Service catalogue</span><span class="small muted">Prices without VAT</span></div><div class="tw"><table class="tbl"><tbody>${Object.keys(SV).map(k => `<tr><td>${SV[k].n}</td><td class="r num">${eur(SV[k].p)}</td><td class="muted">per ${SV[k].u}</td></tr>`).join('')}</tbody></table></div></div>`;
+function totals(lines) { const t = { month: 0, year: 0, once: 0 }; lines.forEach(l => { const a = lineAmt(l); const u = SV[l[1]].u; if (u === 'month') t.month += a; else if (u === 'year') t.year += a; else t.once += a; }); return t; }
+R.proposal = id => {
+  if (!S.builder || S.builder.id !== id) S.builder = builderFrom(P.find(p => p.id === id));
+  const b = S.builder; const t = totals(b.lines); const locked = b.st === 'signed';
+  const ents = G[b.g].ents;
+  const steps = [['draft', 'Drafted'], ['sent', 'Sent'], ['viewed', 'Viewed'], ['signed', 'Signed']];
+  const si = steps.findIndex(s => s[0] === b.st);
+  return `<div class="head"><div><p class="sub small" style="margin:0"><a href="#proposals" class="muted">Proposals</a> ›</p><h1 class="h1">${esc(b.title)}</h1><p class="sub">${dotG(b.g)} ${esc(G[b.g].n)}</p></div><div class="row">${steps.map((s, i) => chip((i <= si ? '✓ ' : '') + s[1], i <= si ? (s[0] === 'signed' ? 'ok' : 'info') : '')).join('')}</div></div>
+    <div class="split wide"><div class="panel stack">
+      <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))"><label class="field"><span>Client</span><select class="in" data-ch="bG" ${locked || b.id !== 'new' ? 'disabled' : ''}>${Object.keys(G).map(g => `<option value="${g}" ${g === b.g ? 'selected' : ''}>${esc(G[g].n)}</option>`).join('')}</select></label><label class="field"><span>Starts</span><input class="in" type="date" value="${b.start}" ${locked ? 'disabled' : ''}></label><label class="field"><span>Invoices payable in</span><select class="in"><option>14 days</option><option>7 days</option><option>30 days</option></select></label></div>
+      <div class="tw"><table class="tbl"><thead><tr><th>Company</th><th>Service</th><th class="r">Qty</th><th class="r">Amount</th><th></th></tr></thead><tbody>${b.lines.map((l, i) => `<tr><td><select class="in" data-ch="bl" data-arg="${i}:0" ${locked ? 'disabled' : ''}>${ents.map(e => `<option value="${e}" ${e === l[0] ? 'selected' : ''}>${esc(E[e].n)}</option>`).join('')}</select></td><td><select class="in" data-ch="bl" data-arg="${i}:1" ${locked ? 'disabled' : ''}>${Object.keys(SV).map(k => `<option value="${k}" ${k === l[1] ? 'selected' : ''}>${SV[k].n}</option>`).join('')}</select></td><td class="r"><input class="in num" type="number" min="1" value="${l[2]}" style="width:70px" data-ch="bl" data-arg="${i}:2" ${locked ? 'disabled' : ''}></td><td class="r num">${eur(lineAmt(l))}<span class="muted small"> /${SV[l[1]].u}</span></td><td><button class="btn sm ghost" data-act="bDel" data-arg="${i}" ${locked ? 'disabled' : ''} aria-label="Remove line">Remove</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="row"><button class="btn" data-act="bAdd" ${locked ? 'disabled' : ''}>Add a service</button></div></div>
+    <div class="stack"><div class="panel stack"><span class="h2">Totals, without VAT</span><dl class="kv num"><dt>Every month</dt><dd><b>${eur(t.month)}</b></dd><dt>Once a year</dt><dd>${eur(t.year)}</dd><dt>One-off</dt><dd>${eur(t.once)}</dd><dt>First year</dt><dd><b>${eur(t.month * 12 + t.year + t.once)}</b></dd></dl>
+      ${locked ? '<div class="notice info">Signed. Engagements and recurring jobs were created.</div>' : `<button class="btn pri" data-act="bSend">${b.st === 'draft' ? 'Send for e-signature' : 'Send a reminder'}</button><p class="small muted" style="margin:0">The engagement letter is generated from the firm's template with these services. Reminders go out every 3 days until it is signed.</p>`}</div>
+      <div class="panel small"><span class="h2">Engagement letter, page 1</span><p style="line-height:1.55">Кантора „Пример“ ООД will provide the services listed in Annex 1 to ${esc(G[b.g].n)} from ${b.start.split('-').reverse().join('.')}. The client provides the documents listed in each monthly request by the 5th of the following month…</p></div></div></div>`;
+};
+
+const DOC_TYPES = ['Sales invoices', 'Purchase invoices', 'Bank statements', 'Payroll', 'Contracts', 'NRA letters', 'Filings'];
+function docCount(e, y, t) { const n = (e.length * 7 + y.charCodeAt(3) * 3 + t.length * 5) % 23; const en = E[e]; if (!en.eik && t !== 'Filings' && t !== 'Bank statements') return t === 'Contracts' ? 2 : 0; if (en.svc.length === 1 && en.svc[0][0] === 'nil') return t === 'Filings' ? 1 : 0; if (t === 'Payroll' && !en.svc.some(s => s[0] === 'pay')) return 0; return t === 'NRA letters' ? (e === 'e9' ? 3 : n % 3) : n + 2; }
+R.documents = () => {
+  const d = S.docSel; const gr = G[d.g];
+  const tree = Object.keys(G).map(g => `<div><button class="btn ghost" style="font-weight:${g === d.g ? 700 : 400};color:var(--fg)" data-act="docOpen" data-arg="${g}:${G[g].ents[0]}">${dotG(g)} ${esc(G[g].n)}</button>${g === d.g ? `<div style="padding-left:18px;display:flex;flex-direction:column">${G[g].ents.map(e => `<button class="btn ghost sm" style="justify-content:flex-start;${e === d.e ? 'background:var(--sel)' : ''}" data-act="docOpen" data-arg="${g}:${e}">${esc(E[e].n)}</button>`).join('')}</div>` : ''}</div>`).join('');
+  const types = DOC_TYPES.filter(t => !d.type || t === d.type);
+  const files = types.flatMap(t => Array.from({ length: Math.min(4, docCount(d.e, d.y, t)) }, (_, i) => [t, i])).slice(0, 14);
+  const src = ['Portal', 'E-mail', 'Scan', 'Bank import'];
+  return `<div class="head"><div><h1 class="h1">Documents</h1><p class="sub">Every file belongs to one company or person, one year and one type. The scanner sorts what it recognises; the rest waits in To sort.</p></div><div class="row"><button class="btn" data-act="toastOnly" data-arg="3 files waiting: Арт Кафе receipts (2), unknown PDF (1)">To sort ${chip('3', 'warn')}</button><button class="btn pri" data-act="toastOnly" data-arg="Upload dialog would open here">Upload</button></div></div>
+    <div class="split"><div class="panel stack" style="gap:4px">${tree}</div>
+    <div class="stack"><div class="row"><span class="h2">${esc(E[d.e].n)}</span><span class="grow"></span><div class="seg">${['2025', '2026'].map(y => `<button data-act="docYear" data-arg="${y}" aria-pressed="${d.y === y}">${y}</button>`).join('')}</div></div>
+      <div class="row">${['All', ...DOC_TYPES].map(t => `<button class="btn sm" data-act="docType" data-arg="${t}" style="${(d.type || 'All') === t ? 'background:var(--accentbg);color:var(--accent);border-color:transparent' : ''}">${t}${t !== 'All' ? ' <span class="muted">' + docCount(d.e, d.y, t) + '</span>' : ''}</button>`).join('')}</div>
+      <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>File</th><th>Type</th><th>Period</th><th>Came from</th><th>Status</th></tr></thead><tbody>${files.map(([t, i]) => `<tr><td class="mono small">${t.toLowerCase().replace(/ /g, '-')}-${d.y}-${String(11 - i).padStart(2, '0')}.pdf</td><td>${t}</td><td>${['Nov', 'Oct', 'Sep', 'Aug'][i]} ${d.y}</td><td class="small">${src[(i + t.length) % 4]}</td><td>${i === 0 && t === 'Purchase invoices' && d.e === 'e3' ? chip('Missing for Nov', 'warn') : chip('Sorted', 'ok')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No files of this type.</td></tr>'}</tbody></table></div></div></div></div>`;
+};
+
+R.billing = () => {
+  const sum = st => I.filter(i => i.st === st).reduce((a, i) => a + i.amt, 0);
+  return `<div class="head"><div><h1 class="h1">Billing</h1><p class="sub">Invoices come from the engagements on the 1st. Clients pay by card or bank transfer in the portal.</p></div><button class="btn pri" data-act="toastOnly" data-arg="December invoices are drafted on 1 January">Run next month</button></div>
+    <div class="stat"><button><b class="num">${eur(I.filter(i => i.iss >= '2026-12-01').reduce((a, i) => a + i.amt, 0))}</b><span>billed in December</span></button><button><b class="num">${eur(sum('paid'))}</b><span>paid</span></button><button><b class="num">${eur(sum('sent'))}</b><span>not yet due</span></button><button><b class="num">${eur(sum('overdue'))}</b><span>overdue</span></button></div>
+    <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Invoice</th><th>Client</th><th>Period</th><th class="r">Amount</th><th>Status</th><th></th></tr></thead><tbody>${I.map(i => `<tr><td class="mono">${i.no}</td><td>${dotG(i.g)} ${esc(G[i.g].n)}</td><td>${i.per}</td><td class="r num">${eur(i.amt)}</td><td>${invChip(i)}</td><td class="r">${i.st === 'overdue' ? `<button class="btn sm" data-act="remind" data-arg="${i.no}">Remind</button>` : ''}${i.st !== 'paid' ? ` <button class="btn sm ghost" data-act="markPaid" data-arg="${i.no}">Mark paid</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="cols"><div class="panel"><div class="ph"><span class="h2">Unbilled extra work</span></div><div class="list"><div class="row between"><span>Вега Транс · NRA audit support</span><span class="num">6.5 h · ${eur(52000)}</span></div><div class="row between"><span>Брайт Лабс · 2 employment contracts</span><span class="num">1.5 h · ${eur(12000)}</span></div></div></div>
+      <div class="panel stack"><span class="h2">Payment rules</span><label class="row between check"><span>Pause new work when an invoice is 30 days overdue</span><input type="checkbox" class="toggle" checked></label><label class="row between check"><span>Remind clients 3 days before and 3 days after the due date</span><input type="checkbox" class="toggle" checked></label><label class="row between check"><span>Offer card payment in the portal</span><input type="checkbox" class="toggle" checked></label></div></div>`;
+};
+
+R.planner = () => {
+  const weeks = ['30 Nov – 4 Dec', '7 – 11 Dec', '14 – 18 Dec', '21 – 25 Dec'];
+  const grid = `<div class="panel flush"><div class="ph"><span class="h2">Planned hours against capacity</span><span class="small muted">From job budgets, due dates and recurring admin</span></div><div class="tw"><table class="tbl"><thead><tr><th>Person</th>${weeks.map(w => `<th>${w}</th>`).join('')}</tr></thead><tbody>${Object.keys(MEM).map(m => `<tr><td>${ava(m)} ${MEM[m].s}<br><span class="small muted">${MEM[m].cap} h/week</span></td>${weeks.map((w, i) => { const isAway = m === 'iv' && i < 2; const h = isAway ? 0 : plannedHours(m, i); const pct = Math.min(100, 100 * h / MEM[m].cap); return `<td style="min-width:120px">${isAway ? chip('Away', '') : `<div class="small num">${h.toFixed(1)} h</div><div class="meter ${h > MEM[m].cap ? 'over' : pct > 85 ? 'warn' : ''}"><i style="width:${pct}%"></i></div>`}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+  const over = J.filter(j => j.spent > j.bud * 0.9);
+  return `<div class="head"><div><h1 class="h1">Planner</h1><p class="sub">Who has room this week, and which jobs are running over their budget.</p></div></div>${grid}
+    <div class="cols"><div class="panel flush"><div class="ph"><span class="h2">Reassign open work</span></div><div class="tw"><table class="tbl"><tbody>${J.filter(j => open(j) && days(j.due) <= 14).map(j => `<tr><td>${esc(E[j.e].n)}<br><span class="small muted">${SVC_FILING[j.s]} · ${dd(j.due)}</span></td><td><select class="in" data-ch="reassign" data-arg="${j.id}">${Object.keys(MEM).map(m => `<option value="${m}" ${j.who === m ? 'selected' : ''}>${MEM[m].s}${away(m) ? ' (away)' : ''}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>
+    <div class="panel flush"><div class="ph"><span class="h2">Budgets near or over</span></div><div class="tw"><table class="tbl"><tbody>${over.map(j => `<tr><td>${esc(E[j.e].n)}<br><span class="small muted">${SVC_FILING[j.s]}</span></td><td class="r num">${j.spent} / ${j.bud} h</td><td>${j.spent > j.bud ? chip('+' + Math.round(100 * (j.spent / j.bud - 1)) + '%', 'bad') : chip('90%+', 'warn')}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+};
+
+R.calendar = () => {
+  const first = new Date('2026-12-01T00:00:00'); const lead = (first.getDay() + 6) % 7;
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<div class="off"></div>');
+  for (let d = 1; d <= 31; d++) {
+    const iso = '2026-12-' + String(d).padStart(2, '0');
+    const evs = EV.filter(e => e.d === iso && S.calLayers[e.k === 'meet' ? 'meet' : e.k]);
+    const aw = S.calLayers.away && d <= 10 ? '<span class="ev away">Иво away</span>' : '';
+    cells.push(`<div class="${iso === TODAY ? 'today' : ''}"><b>${d}</b>${evs.map(e => `<span class="ev ${e.k === 'meet' ? '' : e.k}" title="${esc(e.n)}">${e.t ? e.t + ' ' : ''}${esc(e.n)}</span>`).join('')}${aw}</div>`);
+  }
+  while (cells.length % 7) cells.push('<div class="off"></div>');
+  const layers = [['meet', 'Meetings'], ['deadline', 'Deadlines'], ['expiry', 'Expiries and reviews'], ['away', 'Absences']];
+  return `<div class="head"><div><h1 class="h1">December 2026</h1><p class="sub">Firm calendar with deadline, expiry and absence layers. Clients can book free slots of their team.</p></div><div class="row"><button class="btn" data-act="toastOnly" data-arg="Booking link copied: primer.danak.bg/book/stoyanovi">Copy booking link</button><button class="btn pri" data-act="newEvent">New meeting</button></div></div>
+    <div class="row">${layers.map(l => `<label class="check"><input type="checkbox" data-ch="layer" data-arg="${l[0]}" ${S.calLayers[l[0]] ? 'checked' : ''}>${l[1]}</label>`).join('')}</div>
+    ${S.newEv ? newEventForm() : ''}
+    <div class="tw"><div class="cal" style="min-width:560px">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="hd">${d}</div>`).join('')}${cells.join('')}</div></div>`;
+};
+function newEventForm() {
+  return `<div class="panel stack"><span class="h2">New meeting</span><div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))">
+    <label class="field"><span>Title</span><input class="in" id="evN" value="Year-end planning"></label>
+    <label class="field"><span>Client</span><select class="in" id="evG">${Object.keys(G).map(g => `<option value="${g}" ${S.newEv === g ? 'selected' : ''}>${esc(G[g].n)}</option>`).join('')}</select></label>
+    <label class="field"><span>Date</span><input class="in" type="date" id="evD" value="2026-12-09"></label><label class="field"><span>Time</span><input class="in" type="time" id="evT" value="11:00"></label></div>
+    <label class="check"><input type="checkbox" checked id="evInv">Send an invite to the client (e-mail with a calendar file, and in the portal)</label>
+    <div class="row"><button class="btn pri" data-act="evSave">Save and invite</button><button class="btn" data-act="evCancel">Cancel</button></div></div>`;
+}
+
+R.templates = () => {
+  const cats = Object.keys(TPL); const list = TPL[S.tplCat]; const cur = list[S.tplIdx] || list[0];
+  return `<div class="head"><div><h1 class="h1">Templates</h1><p class="sub">Task lists, document requests, messages and intake forms the whole firm reuses. Fields in braces are filled per client.</p></div><button class="btn pri" data-act="toastOnly" data-arg="New template editor would open here">New template</button></div>
+    <div class="tabs">${cats.map(c => `<button data-act="tplCat" data-arg="${c}" aria-current="${c === S.tplCat}">${c}</button>`).join('')}</div>
+    <div class="split"><div class="panel flush">${list.map((t, i) => `<button data-act="tplIdx" data-arg="${i}" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);padding:10px 14px;cursor:pointer;background:${t === cur ? 'var(--sel)' : 'transparent'}"><b>${t[0]}</b><br><span class="small muted">${t[1].length} ${S.tplCat === 'Messages' ? 'text' : 'items'} · used ${12 + i * 7} times</span></button>`).join('')}</div>
+    <div class="panel stack"><span class="h2">${cur[0]}</span>${S.tplCat === 'Messages' ? `<p class="mono" style="line-height:1.6">${esc(cur[1][0])}</p>` : `<ol style="margin:0;padding-left:20px;line-height:1.9">${cur[1].map(s => `<li>${esc(s)}</li>`).join('')}</ol>`}<div class="row"><button class="btn">Edit</button><button class="btn">Duplicate</button></div></div></div>`;
+};
+
+R.reports = () => {
+  const rows = Object.keys(G).filter(g => G[g].st === 'client').map(g => { const fee = grpFee(g); const hrs = J.filter(j => E[j.e].g === g).reduce((a, j) => a + j.spent, 0) * 1.6; const cost = Math.round(hrs * 3800); return [g, fee, hrs, cost, fee ? Math.round(100 * (fee - cost) / fee) : 0]; });
+  const maxW = Math.max(...Object.keys(MEM).map(m => J.filter(j => open(j) && actual(j.who) === m).length));
+  return `<div class="head"><div><h1 class="h1">Reports</h1><p class="sub">November 2026. Hours are this month's time on jobs; cost uses an average rate of 38 €/h.</p></div><div class="seg"><button aria-pressed="true">This month</button><button>Quarter</button><button>Year</button></div></div>
+    <div class="cols"><div class="panel flush"><div class="ph"><span class="h2">Profit by client group</span></div><div class="tw"><table class="tbl"><thead><tr><th>Client</th><th class="r">Fee</th><th class="r">Hours</th><th class="r">Margin</th></tr></thead><tbody>${rows.map(r => `<tr><td>${dotG(r[0])} ${esc(G[r[0]].n)}</td><td class="r num">${eur(r[1])}</td><td class="r num">${r[2].toFixed(1)}</td><td class="r">${chip(r[4] + '%', r[4] < 0 ? 'bad' : r[4] < 25 ? 'warn' : 'ok')}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="panel"><div class="ph"><span class="h2">Open jobs per person</span></div><div class="list">${Object.keys(MEM).map(m => { const n = J.filter(j => open(j) && actual(j.who) === m).length; return `<div class="stack" style="gap:4px"><div class="row between small"><span>${MEM[m].s}</span><span class="num">${n}</span></div><div class="meter"><i style="width:${100 * n / maxW}%"></i></div></div>`; }).join('')}</div></div>
+    <div class="panel"><div class="ph"><span class="h2">Client ratings</span><span class="small muted">One tap after a filing or reply</span></div><div class="list">${Object.keys(MEM).map(m => `<div class="row between"><span>${MEM[m].s}</span><span class="num">${'★'.repeat(Math.round(MEM[m].sat))} ${MEM[m].sat.toFixed(1)}</span></div>`).join('')}</div></div>
+    <div class="panel"><div class="ph"><span class="h2">Waiting on clients</span></div><div class="list">${J.filter(j => j.st === 'waiting').map(j => `<div class="row between"><span>${esc(E[j.e].n)} <span class="small muted">${SVC_FILING[j.s]}</span></span><span class="small">${j.docs[1] - j.docs[0]} missing · reminded ${j.id === 'j2' ? '2×' : '1×'}</span></div>`).join('')}</div></div>
+    <div class="panel"><div class="ph"><span class="h2">Response time</span></div><dl class="kv"><dt>First reply, median</dt><dd class="num">2 h 10 min</dd><dt>Within one working day</dt><dd class="num">94%</dd><dt>While covering</dt><dd class="num">3 h 40 min</dd></dl></div></div>`;
+};
+
+R.firm = () => `<div class="head"><div><h1 class="h1">Settings</h1><p class="sub">Team and cover, notifications, automations and the portal your clients see.</p></div></div>
+  <div class="panel flush"><div class="ph"><span class="h2">Team and cover</span><button class="btn sm" data-act="toastOnly" data-arg="Invite sent">Invite a colleague</button></div><div class="tw"><table class="tbl"><thead><tr><th>Person</th><th>Role</th><th>Away</th><th>Covered by</th><th>Clients led</th></tr></thead><tbody>${Object.keys(MEM).map(m => `<tr><td>${ava(m)} ${MEM[m].n}</td><td><select class="in" style="width:auto"><option>${MEM[m].role}</option><option>Partner</option><option>Accountant</option><option>Assistant</option><option>Reception</option><option>Read-only</option></select></td><td>${MEM[m].away ? '1 – 10 Dec' : `<button class="btn sm" data-act="toastOnly" data-arg="Absence form would open here">Add absence</button>`}</td><td>${MEM[m].away ? MEM[MEM[m].away.cover].s : '—'}</td><td class="num">${Object.values(G).filter(g => g.lead === m).length}</td></tr>`).join('')}</tbody></table></div></div>
+  ${notifGrid()}
+  <div class="panel"><div class="ph"><span class="h2">Automations</span><button class="btn sm" data-act="toastOnly" data-arg="Rule builder would open here">New rule</button></div><div class="list">${AUTO.map(a => `<label class="row between check" style="flex-wrap:nowrap"><span><b>When</b> ${a.when.toLowerCase()}<br><span class="small muted">→ ${a.then}</span></span><input type="checkbox" class="toggle" data-ch="auto" data-arg="${a.id}" ${a.on ? 'checked' : ''}></label>`).join('')}</div></div>
+  <div class="cols"><div class="panel stack"><span class="h2">Portal and branding</span><dl class="kv"><dt>Address</dt><dd class="mono">primer.danak.bg</dd><dt>Logo</dt><dd>Кантора „Пример“</dd><dt>Sender</dt><dd class="mono">office@primer.bg</dd></dl></div>
+  <div class="panel stack"><span class="h2">Security</span><label class="row between check"><span>Two-step sign-in for every member</span><input type="checkbox" class="toggle" checked disabled></label><label class="row between check"><span>Log who opened which client</span><input type="checkbox" class="toggle" checked disabled></label><button class="btn" data-act="toastOnly" data-arg="Access log would open here">Open the access log</button></div></div>`;
+function notifGrid() {
+  return `<div class="panel stack"><div class="ph" style="margin:0"><span class="h2">My notifications</span><span class="small muted">The firm sets defaults; each person can change theirs</span></div>
+    <div class="tw"><table class="tbl"><thead><tr><th>Event</th>${CHANNELS.map(c => `<th style="text-align:center">${c}</th>`).join('')}</tr></thead><tbody>${NOTIF_EVENTS.map(ev => `<tr><td>${ev}</td>${CHANNELS.map(c => `<td style="text-align:center"><input type="checkbox" aria-label="${ev}: ${c}" data-ch="notif" data-arg="${ev}|${c}" ${S.notif[ev][c] ? 'checked' : ''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))"><label class="row between check"><span>Quiet hours 19:00 – 08:00 (urgent still comes through)</span><input type="checkbox" class="toggle" data-ch="quiet" ${S.quiet ? 'checked' : ''}></label><label class="field"><span>Phone for SMS and Viber</span><input class="in" value="${S.viber}" id="phone"></label><label class="field"><span>Daily digest</span><select class="in"><option>08:30, working days</option><option>Off</option></select></label></div></div>`;
+}
+
+/* =====================================================================
+   CLIENT PORTAL SCREENS (Мария Стоянова)
+   ===================================================================== */
+R.portal = (sub, arg) => (PR[sub] || PR.home)(arg);
+const PR = {};
+PR.home = () => {
+  const p2 = P.find(p => p.id === 'p2'); const j2 = J[1]; const inv = I[0];
+  const missing = j2.req.filter(r => !r[1]).length;
+  const todo = [
+    p2.st !== 'signed' && ['Sign your agreement for 2027', 'New fees from January. Takes two minutes.', 'portal-sign', 'Review and sign'],
+    missing && [`Send ${missing} documents for Зелен Път`, 'November: purchase invoices, Z-reports, fuel receipts. Due by 8 December.', 'portal-upload', 'Upload'],
+    inv.st !== 'paid' && [`Pay invoice ${inv.no}`, `${eur(inv.amt)} for November, due ${dd(inv.due)}.`, 'portal-pay', 'Pay'],
+    ['Year-end questionnaire', '5 short questions about 2026 for all your companies.', 'portal-form', 'Answer'],
+  ].filter(Boolean);
+  return `<div class="head"><div><h1 class="h1">Hello, Мария</h1><p class="sub">Your accountants at Кантора „Пример“. Иво is away until 10 December; Даниела is looking after you.</p></div><div class="row">${G.g1.ents.map(e => chip(E[e].n.replace(/ (ЕООД|ООД|ЕТ)$/, ''))).join(' ')}</div></div>
+    <div class="cols">${todo.map(t => `<div class="panel stack" style="gap:8px"><span class="h2">${t[0]}</span><span class="muted">${t[1]}</span><div><button class="btn pri" data-go="${t[2]}">${t[3]}</button></div></div>`).join('') || '<div class="panel">All done. Nothing needs you right now.</div>'}</div>
+    <div class="cols"><div class="panel"><div class="ph"><span class="h2">Latest from the firm</span><button class="btn sm ghost" data-go="portal-messages">Open chat</button></div><div class="msg me" style="max-width:100%">${esc(MSG[2].t)}<div class="meta">Даниела · ${MSG[2].at}</div></div></div>
+    <div class="panel"><div class="ph"><span class="h2">What we file for you this month</span></div><div class="list">${J.filter(j => G.g1.ents.includes(j.e) && days(j.due) < 40).map(j => `<div class="row between"><span>${SVC_FILING[j.s]} · ${esc(E[j.e].n)}</span>${chip(j.st === 'waiting' ? 'Needs your documents' : j.st === 'filed' || j.st === 'invoiced' ? 'Filed' : 'We are on it', j.st === 'waiting' ? 'warn' : j.st === 'filed' ? 'ok' : 'info')}</div>`).join('')}</div></div></div>`;
+};
+PR.sign = () => {
+  const p = P.find(x => x.id === 'p2'); const t = totals(p.lines);
+  if (p.st === 'signed') return `<div class="panel stack"><span class="h1">Signed. Thank you.</span><p class="muted">A copy is in Documents → Contracts. Your new fees start on 1 January 2027.</p><div><button class="btn pri" data-go="portal-home">Back home</button></div></div>`;
+  return `<div class="head"><div><p class="sub small" style="margin:0"><a href="#portal-home" class="muted">Home</a> ›</p><h1 class="h1">Agreement for 2027</h1><p class="sub">From Кантора „Пример“ · sent ${dd(p.sent)}</p></div></div>
+    <div class="split wide"><div class="panel stack"><div class="tw"><table class="tbl"><thead><tr><th>Company</th><th>Service</th><th class="r">Price</th></tr></thead><tbody>${p.lines.map(l => `<tr><td class="small">${esc(E[l[0]].n)}</td><td>${SV[l[1]].n}${l[2] > 1 ? ' × ' + l[2] : ''}</td><td class="r num">${eur(lineAmt(l))} /${SV[l[1]].u}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="panel stack"><dl class="kv num"><dt>Every month</dt><dd><b>${eur(t.month)}</b></dd><dt>Once a year</dt><dd>${eur(t.year)}</dd></dl><span class="small muted">Prices without VAT.</span>
+      <label class="field"><span>Type your full name to sign</span><input class="in" id="signName" value="${esc(S.sign.name)}" placeholder="Мария Стоянова"></label>
+      <label class="check"><input type="checkbox" data-ch="signAgree" ${S.sign.agree ? 'checked' : ''}><span>I have read the agreement and the annex, and I sign for all five companies and myself.</span></label>
+      <button class="btn pri" data-act="sign">Sign the agreement</button><p class="small muted" style="margin:0">Demo signature. The real one uses a qualified e-signature or a one-time code [verify].</p></div></div>`;
+};
+PR.upload = () => {
+  const j = J[1];
+  return `<div class="head"><div><p class="sub small" style="margin:0"><a href="#portal-home" class="muted">Home</a> ›</p><h1 class="h1">November documents · Зелен Път ООД</h1><p class="sub">Даниела asked for these by 8 December so the VAT return can go in on time.</p></div>${chip(j.docs[0] + ' of ' + j.docs[1], j.docs[0] === j.docs[1] ? 'ok' : 'warn')}</div>
+    <div class="panel flush">${j.req.map((r, i) => `<div class="row between" style="padding:14px 16px;border-bottom:1px solid var(--line)"><span>${r[1] ? '✓ ' : ''}<b>${r[0]}</b>${r[1] ? `<br><span class="small muted">${r[1] === 'kept' ? 'Received earlier' : r[1]}</span>` : ''}</span>${r[1] ? chip('Received', 'ok') : `<span class="row"><button class="btn pri sm" data-act="up" data-arg="${i}">Upload file</button><button class="btn sm ghost" data-act="upNone" data-arg="${i}">I have none this month</button></span>`}</div>`).join('')}</div>
+    <p class="small muted">You can also forward e-mails to docs@primer.bg or photograph receipts with the phone app.</p>`;
+};
+PR.pay = () => {
+  const i = I[0];
+  if (i.st === 'paid') return `<div class="panel stack"><span class="h1">Paid. Thank you.</span><p class="muted">Receipt for ${i.no} is in Invoices.</p><div><button class="btn pri" data-go="portal-home">Back home</button></div></div>`;
+  return `<div class="head"><div><p class="sub small" style="margin:0"><a href="#portal-home" class="muted">Home</a> ›</p><h1 class="h1">Invoice ${i.no}</h1><p class="sub">${i.per} · due ${dd(i.due)}</p></div><span class="h1 num">${eur(i.amt)}</span></div>
+    <div class="cols"><div class="panel stack"><span class="h2">Pay by card</span><p class="muted small" style="margin:0">Card details are entered on the payment provider's page, never in Danak.</p><button class="btn pri" data-act="pay">Pay ${eur(i.amt)} (demo)</button></div>
+    <div class="panel stack"><span class="h2">Or by bank transfer</span><dl class="kv small"><dt>Recipient</dt><dd>Кантора „Пример“ ООД</dd><dt>IBAN</dt><dd class="mono">shown in the real portal</dd><dt>Reference</dt><dd class="mono">${i.no}</dd></dl></div></div>`;
+};
+PR.form = () => `<div class="head"><div><p class="sub small" style="margin:0"><a href="#portal-home" class="muted">Home</a> ›</p><h1 class="h1">Year-end questionnaire 2026</h1><p class="sub">One form for all your companies. Your answers go to the firm's client file.</p></div></div>
+  <div class="panel stack">${TPL['Intake forms'][1][1].map((q, i) => `<label class="field"><span>${q}</span>${i === 2 ? '<input class="in" placeholder="e.g. Арт Кафе: coffee and stock worth about 3 000 €">' : '<select class="in"><option>No</option><option>Yes, I will add details</option></select>'}</label>`).join('')}<div><button class="btn pri" data-act="formSend">Send answers</button></div></div>`;
+PR.messages = () => `<div class="head"><div><h1 class="h1">Messages</h1><p class="sub">One conversation with your accountants for all your companies. Иво is away until 10 December; Даниела replies.</p></div></div>
+  <div class="panel stack"><div class="thread">${MSG.filter(m => m.f !== 'note').map(m => `<div class="msg ${m.f === 'c' ? 'me' : m.f === 'sys' ? 'sys' : ''}">${esc(m.t)}${m.at ? `<div class="meta">${m.f === 'c' ? 'You' : MEM[m.f].s} · ${m.at}</div>` : ''}</div>`).join('')}</div>
+  <div class="row" style="flex-wrap:nowrap"><textarea class="in" id="draft" placeholder="Write to the firm">${esc(S.draft)}</textarea><button class="btn pri" data-act="send" data-arg="client">Send</button></div></div>
+  <div class="panel stack"><span class="h2">How we reach you</span><label class="row between check"><span>Viber for reminders and urgent questions</span><input type="checkbox" class="toggle" checked></label><label class="row between check"><span>No messages 19:00 – 09:00</span><input type="checkbox" class="toggle" checked></label><label class="row between check"><span>E-mail me a copy of every document request</span><input type="checkbox" class="toggle"></label></div>`;
+PR.docs = () => `<div class="head"><div><h1 class="h1">Documents</h1><p class="sub">Everything you sent us and everything we filed for you, by company and year.</p></div><button class="btn pri" data-go="portal-upload">Upload</button></div>
+  <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Company</th>${DOC_TYPES.map(t => `<th class="r">${t}</th>`).join('')}</tr></thead><tbody>${G.g1.ents.map(e => `<tr><td>${esc(E[e].n)}</td>${DOC_TYPES.map(t => `<td class="r num">${docCount(e, '2026', t) || '·'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+PR.invoices = () => `<div class="head"><div><h1 class="h1">Invoices</h1><p class="sub">From Кантора „Пример“ for all your companies.</p></div></div>
+  <div class="panel flush"><div class="tw"><table class="tbl"><tbody>${[I[0], { no: '2026-0377', per: 'October 2026', amt: 148600, st: 'paid', due: '2026-11-10' }, { no: '2026-0341', per: 'September 2026', amt: 148600, st: 'paid', due: '2026-10-10' }].map(i => `<tr><td class="mono">${i.no}</td><td>${i.per}</td><td class="r num">${eur(i.amt)}</td><td>${invChip(i)}</td><td class="r">${i.st !== 'paid' ? '<button class="btn sm pri" data-go="portal-pay">Pay</button>' : ''}</td></tr>`).join('')}</tbody></table></div></div>`;
+
+/* =====================================================================
+   RENDER, SEARCH, EVENTS
+   ===================================================================== */
+function render() {
+  const app = $('#app'); const r = route();
+  const [name, ...args] = r.split('-');
+  const scr = (S.view === 'client' ? (name === 'portal' ? R.portal : null) : (name !== 'portal' ? R[name] : null)) || (S.view === 'firm' ? R.today : R.portal);
+  app.className = 'd-' + S.dir;
+  app.innerHTML = FRAMES[S.dir](r, scr(...args)) + (S.pop === 'bell' ? bellPop() : '');
+  document.querySelectorAll('[data-dir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dir === S.dir));
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === S.view));
+  $('#dirNote').textContent = NOTES[S.dir];
+  if (S.search) showResults();
+  renderToast();
+}
+function bellPop() {
+  return `<div class="pop" style="right:max(16px, env(safe-area-inset-right, 0px));top:${S.dir === 'classic' ? 'auto' : '130px'};${S.dir === 'classic' ? 'bottom:40px;position:fixed' : 'position:fixed'}" role="dialog" aria-label="Updates"><div class="row between" style="padding:10px 14px;border-bottom:1px solid var(--line)"><b>Updates</b><button class="btn sm ghost" data-act="bell">Close</button></div><div class="list">${S.feed.slice(0, 8).map(f => `<div><div>${esc(f.t)}</div><div class="small muted">${f.at}</div></div>`).join('')}</div></div>`;
+}
+function searchIndex() {
+  const out = [];
+  Object.keys(G).forEach(g => out.push([G[g].n, 'Client group', 'client-' + g]));
+  Object.keys(E).forEach(e => out.push([E[e].n + (E[e].eik ? ' · ' + E[e].eik : ''), 'Company or person · ' + G[E[e].g].n, 'client-' + E[e].g + '-overview-' + e]));
+  J.forEach(j => out.push([SVC_FILING[j.s] + ' · ' + E[j.e].n, 'Job · ' + stName(j.st), 'client-' + E[j.e].g + '-work']));
+  T.forEach(t => out.push([t.subj, 'E-mail from ' + t.from, 'triage']));
+  P.forEach(p => out.push([p.title, 'Proposal · ' + G[p.g].n, 'proposal-' + p.id]));
+  return out;
+}
+const fold = s => s.toLowerCase().replace(/\s+/g, '');
+function showResults() {
+  const box = $('#sres'); if (!box) return;
+  const q = fold(S.search);
+  if (!q || S.view !== 'firm') { box.innerHTML = q ? '<div class="pop sres" style="top:110%;left:0"><div class="empty">Search covers the firm side in this demo.</div></div>' : ''; return; }
+  const hits = searchIndex().filter(h => fold(h[0] + h[1]).includes(q)).slice(0, 8);
+  box.innerHTML = `<div class="pop sres" style="top:110%;left:0;right:0">${hits.map(h => `<button data-go="${h[2]}"><span><b>${esc(h[0])}</b><br><span class="small muted">${esc(h[1])}</span></span></button>`).join('') || '<div class="empty">Nothing found.</div>'}</div>`;
+}
+
+const ACT = {
+  drawer: () => { S.drawer = !S.drawer; },
+  menu: a => { S.menu = S.menu === +a ? null : +a; },
+  bell: () => { S.pop = S.pop === 'bell' ? null : 'bell'; },
+  focusSearch: () => { const q = $('#q'); if (q) q.focus(); return 'keep'; },
+  toastOnly: a => toast(a),
+  newTask: () => toast('New task form: title, client, company, assignee, due date, template'),
+  tri: a => { S.tri = a; },
+  triDone: () => { const t = T.find(x => x.id === S.tri); t.done = true; S.tri = (T.find(x => !x.done) || {}).id; toast('Archived: ' + t.subj); },
+  triSnooze: () => { const t = T.find(x => x.id === S.tri); t.done = true; S.tri = (T.find(x => !x.done) || {}).id; toast('Snoozed until tomorrow 08:00'); },
+  triTask: () => { const t = T.find(x => x.id === S.tri); if (!t.who) t.who = ME; toast(`Task created for ${MEM[t.who].s}: “${t.subj}”` + (t.e ? ' on ' + E[t.e].n : '')); },
+  triNra: () => toast('Added to NRA correspondence for Вега Транс, reply due 16 Dec'),
+  triAttach: () => { const t = T.find(x => x.id === S.tri); toast(t.att.length ? `Saved ${t.att.length} file(s) to ${t.e ? E[t.e].n : 'To sort'}` : 'No attachments'); },
+  triComment: () => { const v = $('#triComment').value.trim(); if (!v) return 'keep'; const t = T.find(x => x.id === S.tri); (t.comments = t.comments || []).push(v); },
+  svc: a => { S.svc = a; },
+  mv: a => moveJob(...a.split(':')),
+  cf: a => { S.cf = a; },
+  chatCh: a => { S.chatCh = a; S.note = false; },
+  note: () => { S.note = !S.note; },
+  send: a => { const v = ($('#draft') || {}).value || ''; if (!v.trim()) return 'keep'; S.draft = ''; if (a === 'client') { MSG.push({ f: 'c', t: v, at: 'now' }); toast('Sent. Даниела is covering for Иво and will reply.'); } else { MSG.push(S.note ? { f: 'note', t: v, at: 'now', by: ME } : { f: ME, t: v, at: 'now' }); toast(S.note ? 'Internal note added' : 'Sent by ' + S.chatCh); } },
+  request: g => toast(`Document request sent to ${G[g].contacts[0][0]} from the “Monthly documents” list, reminders every 3 days`),
+  newEvent: g => { S.newEv = g || 'g1'; location.hash = 'calendar'; },
+  evSave: () => { const n = $('#evN').value, g = $('#evG').value; EV.push({ d: $('#evD').value, t: $('#evT').value, k: 'meet', n: n + ': ' + G[g].n, g, who: ME }); S.newEv = null; toast(($('#evInv').checked ? 'Invite sent to ' + G[g].contacts[0][0] + '. ' : '') + 'Meeting saved'); },
+  evCancel: () => { S.newEv = null; },
+  amlApprove: g => { G[g].aml.st = 'ok'; G[g].aml.done.push('partner', 'funds'); G[g].aml.last = TODAY; G[g].aml.next = '2027-06-03'; toast('Approved. Next enhanced review in 6 months [verify]'); },
+  amlReview: g => { G[g].aml.st = 'progress'; toast('Yearly AML review started: register extract and UBO requested from the client'); },
+  activate: () => { G.g3.st = 'client'; G.g3.risk = 'low'; G.g3.aml.st = 'ok'; E.e8.svc = P[0].lines.map(l => [l[1], l[2]]); toast('Петко Илиев is now a client. Recurring jobs start in January.'); },
+  bAdd: () => { S.builder.lines.push([G[S.builder.g].ents[0], 'vat', 1]); },
+  bDel: a => { S.builder.lines.splice(+a, 1); },
+  bSend: () => { const b = S.builder; let p = P.find(x => x.id === b.id); if (!p) { p = { id: 'p' + (P.length + 1), g: b.g, title: b.title, st: 'sent', sent: TODAY, lines: b.lines }; P.push(p); b.id = p.id; location.hash = 'proposal-' + p.id; } else { p.lines = b.lines; p.st = p.st === 'draft' ? 'sent' : p.st; p.sent = TODAY; } b.st = p.st; toast(`Proposal sent to ${G[b.g].contacts[0][0]} for e-signature`); },
+  docOpen: a => { const [g, e] = a.split(':'); S.docSel = { g, e, y: '2026', type: null }; location.hash = 'documents'; },
+  docYear: a => { S.docSel.y = a; }, docType: a => { S.docSel.type = a === 'All' ? null : a; },
+  tplCat: a => { S.tplCat = a; S.tplIdx = 0; }, tplIdx: a => { S.tplIdx = +a; },
+  remind: a => toast(`Reminder sent for ${a} by e-mail and Viber`),
+  markPaid: a => { I.find(i => i.no === a).st = 'paid'; toast(a + ' marked as paid'); },
+  sign: () => { const n = ($('#signName').value || '').trim(); if (n.length < 5 || !S.sign.agree) { toast('Type your full name and tick the box to sign.'); return 'keep'; } P.find(p => p.id === 'p2').st = 'signed'; toast(AUTO[4].on ? 'Signed. Firm side: engagements and January jobs were created (automation).' : 'Signed.'); },
+  up: a => { const j = J[1]; j.req[+a][1] = 'uploaded just now'; j.docs[0]++; afterUpload(j); },
+  upNone: a => { const j = J[1]; j.req[+a][1] = 'none this month'; j.docs[0]++; afterUpload(j); },
+  pay: () => { I[0].st = 'paid'; toast('Payment received. The firm sees invoice ' + I[0].no + ' as paid.'); },
+  formSend: () => { toast('Answers sent. Даниела will see them in your client file.'); location.hash = 'portal-home'; },
+};
+function afterUpload(j) {
+  if (j.docs[0] >= j.docs[1] && AUTO[0].on && j.st === 'waiting') { j.st = 'progress'; toast(`All documents in. Firm side: the Зелен Път VAT job moved to In progress and ${MEM[actual(j.who)].s} was notified.`); }
+  else toast(`Received. ${j.docs[1] - j.docs[0]} still to go.`);
+}
+function moveJob(id, d) {
+  const j = J.find(x => x.id === id); const i = ST.findIndex(s => s[0] === j.st) + +d;
+  if (i < 0 || i >= ST.length) return;
+  j.st = ST[i][0];
+  const msgs = [`${E[j.e].n}: ${stName(j.st)}`];
+  if (j.st === 'filed' && AUTO[2].on) msgs.push('NRA receipt sent to the client');
+  if (j.st === 'filed' && AUTO[3].on) { j.st = 'invoiced'; msgs.push(`fee added to the December invoice, moved to Invoiced`); }
+  toast(msgs.join(' · '));
+}
+const CH = {
+  triWho: v => { const t = T.find(x => x.id === S.tri); t.who = v || null; if (v) toast(`Assigned to ${MEM[v].s}${away(v) ? ', who is away: ' + MEM[MEM[v].away.cover].s + ' gets it while covering' : ''}`); },
+  triEnt: v => { T.find(x => x.id === S.tri).e = v || null; if (v) toast('Filed to ' + E[v].n); },
+  triTpl: v => { if (v) toast(`Reply drafted from “${v}”, fields filled for this client`); },
+  stage: (v, a) => { const j = J.find(x => x.id === a); moveJob(a, ST.findIndex(s => s[0] === v) - ST.findIndex(s => s[0] === j.st)); },
+  auto: (v, a, el) => { AUTO.find(x => x.id === a).on = el.checked; toast((el.checked ? 'On: ' : 'Off: ') + AUTO.find(x => x.id === a).then); },
+  aml: (v, a, el) => { const [g, c] = a.split(':'); const d = G[g].aml.done; if (el.checked) d.push(c); else d.splice(d.indexOf(c), 1); },
+  amlq: (v, a) => { S.amlAnswers[a] = v; },
+  onb: (v, a, el) => { S.onb[a] = el.checked; },
+  bG: v => { S.builder.g = v; S.builder.lines = [[G[v].ents[0], 'bk', 1]]; },
+  bl: (v, a) => { const [i, k] = a.split(':').map(Number); S.builder.lines[i][k] = k === 2 ? Math.max(1, parseInt(v, 10) || 1) : v; },
+  reassign: (v, a) => { const j = J.find(x => x.id === a); j.who = v; toast(`${E[j.e].n} ${SVC_FILING[j.s]} → ${MEM[v].s}`); },
+  layer: (v, a, el) => { S.calLayers[a] = el.checked; },
+  notif: (v, a, el) => { const [ev, c] = a.split('|'); S.notif[ev][c] = el.checked; return 'keep'; },
+  quiet: (v, a, el) => { S.quiet = el.checked; return 'keep'; },
+  tplIns: v => { if (v) { S.draft = TPL.Messages.find(m => m[0] === v)[1][0].replace('{first_name}', 'Мария').replace('{missing_list}', 'покупките и Z-отчетите').replace('{portal_link}', 'primer.danak.bg'); } },
+  signAgree: (v, a, el) => { S.sign.agree = el.checked; S.sign.name = ($('#signName') || {}).value || ''; },
+};
+
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-dir]'); if (d) { S.dir = d.dataset.dir; S.menu = null; try { localStorage.setItem('fw-dir', S.dir); } catch (x) { /* ignore */ } render(); return; }
+  const v = e.target.closest('[data-view]'); if (v) { S.view = v.dataset.view; S.pop = null; location.hash = S.view === 'firm' ? 'today' : 'portal-home'; render(); return; }
+  const go = e.target.closest('[data-go]');
+  if (go) { e.preventDefault(); S.menu = null; S.drawer = false; S.pop = null; S.search = ''; if (location.hash.slice(1) === go.dataset.go) render(); else location.hash = go.dataset.go; return; }
+  const a = e.target.closest('[data-act]');
+  if (a && ACT[a.dataset.act]) { const before = location.hash; if (ACT[a.dataset.act](a.dataset.arg) !== 'keep' && location.hash === before) render(); return; }
+  if (S.menu !== null && !e.target.closest('.menubar')) { S.menu = null; render(); }
+  if (S.search && !e.target.closest('.search')) { S.search = ''; const b = $('#sres'); if (b) b.innerHTML = ''; }
+});
+document.addEventListener('change', e => {
+  const c = e.target.closest('[data-ch]'); if (!c || !CH[c.dataset.ch]) return;
+  if (CH[c.dataset.ch](c.value, c.dataset.arg, c) !== 'keep') render();
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') { S.search = e.target.value; showResults(); }
+  if (e.target.id === 'draft') S.draft = e.target.value;
+  if (e.target.id === 'signName') S.sign.name = e.target.value;
+});
+const FKEYS = { F1: 'today', F2: 'triage', F4: 'pipelines', F5: 'clients', F6: 'calendar', F7: 'documents', F8: 'billing', F9: 'reports' };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (S.menu !== null || S.pop || S.drawer || S.search) { S.menu = null; S.pop = null; S.drawer = false; S.search = ''; render(); } return; }
+  if (S.dir === 'classic' && S.view === 'firm') {
+    if (e.key === 'F3') { e.preventDefault(); ACT.focusSearch(); return; }
+    if (FKEYS[e.key]) { e.preventDefault(); location.hash = FKEYS[e.key]; }
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); ACT.focusSearch(); }
+});
+window.addEventListener('hashchange', () => { const r = route(); if (r.startsWith('portal') && S.view !== 'client') S.view = 'client'; if (!r.startsWith('portal') && S.view !== 'firm') S.view = 'firm'; window.scrollTo(0, 0); render(); });
+(function boot() { const r = route(); if (r.startsWith('portal')) S.view = 'client'; render(); })();
+</script>

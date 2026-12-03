@@ -16,3 +16,16 @@ set from the `THEMES` list at the top of the script; theme 1 is today's `apps/cl
 Rules: one self-contained file, no build step, no network calls besides Google Fonts, and only
 made-up names and numbers (no personal or tax data). The amounts are illustrative, not the
 tax-engine calculation.
+
+## Firm workspace demo
+
+`firm-workspace.html` is the accountant-firm redesign (phase AF), separate from the client demo.
+The strip on top switches between four design directions (calm professional, client-first portal,
+office classic, bold modern), each with its own frame, and between the firm view and the client
+portal. It covers triage of shared inboxes, pipelines with automations, client groups with
+entities, AML (ЗМИП) onboarding, powers of attorney and КЕП expiry, proposals with e-signing,
+billing, the capacity planner, calendar, documents, templates, reports and settings. Actions on
+one side show up on the other (a client upload moves the firm's job, a signature creates work).
+
+- Published copy (for comments): https://claude.ai/artifact/7YVE68e6UqE5qC6QzjoQwC
+- To-dos: AF00–AF43 and AF00b in "UI · To-do". Bulgarian deadlines and fines are `[verify]`.
