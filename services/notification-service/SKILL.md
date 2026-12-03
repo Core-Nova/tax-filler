@@ -108,7 +108,7 @@ outbox (`libs/messaging` `JdbcOutboxStore`, relayed every 2 s) the first time on
 
 ## Data export (M14)
 
-`GET /users/me/export` returns the caller's message log rows (template, language, status, reason, times);
+`GET /v1/users/me/export` returns the caller's message log rows (template, language, status, reason, times);
 never an address, a body, a provider id, failure text or another person's row. It is the service's first
 authenticated endpoint: `taxfiller.security.*` (`IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`) makes every path need a
 bearer token except the health probes and `/dev/**` (which exists only in the `dev` and `local` profiles).

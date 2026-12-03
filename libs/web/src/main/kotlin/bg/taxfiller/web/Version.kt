@@ -1,5 +1,6 @@
 package bg.taxfiller.web
 
+import bg.taxfiller.web.versioning.Unversioned
 import org.springframework.core.env.Environment
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
@@ -37,6 +38,7 @@ class EnvironmentVersionInfoSource(
 
 /** `GET /version`, public like health: no token, no personal data. Enabled in every service by [WebAutoConfiguration]. */
 @RestController
+@Unversioned
 class VersionController(
     private val source: VersionInfoSource,
 ) {

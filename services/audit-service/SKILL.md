@@ -43,7 +43,7 @@ resource is (V2). This replaces the planned
   to 2 minutes, so a database outage loses nothing within the stream's 30 days.
 - **Chain verification:** `ChainVerificationService` (pages of 1000 rows), the nightly job (previous UTC day, 01:30;
   logs ok or the first broken `seq` and its code `seq_gap`, `prev_mismatch`, `hash_mismatch`) and
-  `GET /audit/chain/{day}` (`audit.read.all`).
+  `GET /v1/audit/chain/{day}` (`audit.read.all`).
 - **Retention** (design A-PV-5): the current year and the five before it; the nightly job (03:00 UTC) calls the purge
   function with 1 January of (year − `retention-years`). Fewer than 5 years stops the start; the database refuses too.
 - **Erasure** (`user.deleted`, durable `audit-service-user-deleted`): records are **kept** for the legal period. They
@@ -63,7 +63,7 @@ resource is (V2). This replaces the planned
   acting in person is not. Items:
   `decisionId`, `time`, `actor {relationship, bundle, id}`, `service`, `permission`, `resourceType`, `result`. The
   client shows a label from `relationship`/`bundle` ("your accountant", "support", "service filing-service").
-- `GET /audit/chain/{day}` (`audit.read.all`): `{day, records, ok, lastHash, brokenAtSeq, problem}`.
+- `GET /v1/audit/chain/{day}` (`audit.read.all`): `{day, records, ok, lastHash, brokenAtSeq, problem}`.
 - The BFF relays the first as `GET /api/v1/account/data-access`.
 
 **`owner`** (V2, nullable): the resource's owner, a minor additive field of `audit.decision.v1` filled by every builder

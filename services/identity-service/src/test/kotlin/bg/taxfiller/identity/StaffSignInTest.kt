@@ -207,10 +207,10 @@ class StaffSignInTest : IdentityTestBase() {
         // the real token reaches the admin API, and a state-changing call needs no CSRF token with a bearer header
         val access = tokens["access_token"].asText()
         val (target, _) = createUser()
-        mvc.post("/admin/users/$target/lock") { header("Authorization", "Bearer $access") }.andExpect { status { isNoContent() } }
-        mvc.get("/admin/users/$target/sessions") { header("Authorization", "Bearer $access") }.andExpect { status { isOk() } }
+        mvc.post("/v1/admin/users/$target/lock") { header("Authorization", "Bearer $access") }.andExpect { status { isNoContent() } }
+        mvc.get("/v1/admin/users/$target/sessions") { header("Authorization", "Bearer $access") }.andExpect { status { isOk() } }
         // the admin's own session is listed (the token exchange created an authorization)
-        mvc.get("/admin/users/$id/sessions") { header("Authorization", "Bearer $access") }.andExpect {
+        mvc.get("/v1/admin/users/$id/sessions") { header("Authorization", "Bearer $access") }.andExpect {
             status { isOk() }
             jsonPath("$.sessions.length()") { value(1) }
             jsonPath("$.sessions[0].createdAt") { exists() }
@@ -218,10 +218,10 @@ class StaffSignInTest : IdentityTestBase() {
         }
         mvc
             .post(
-                "/admin/users/$id/sign-out-everywhere",
+                "/v1/admin/users/$id/sign-out-everywhere",
             ) { header("Authorization", "Bearer $access") }
             .andExpect { status { isNoContent() } }
-        mvc.get("/admin/users/$id/sessions") { header("Authorization", "Bearer $access") }.andExpect {
+        mvc.get("/v1/admin/users/$id/sessions") { header("Authorization", "Bearer $access") }.andExpect {
             jsonPath("$.sessions.length()") { value(0) }
         }
         // the refresh token no longer works

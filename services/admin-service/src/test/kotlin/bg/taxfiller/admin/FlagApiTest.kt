@@ -59,7 +59,7 @@ class FlagApiTest {
     private fun snapshot(
         token: String = reader,
         query: String = "",
-    ) = mvc.get("/flags/snapshot$query") { header("Authorization", "Bearer $token") }
+    ) = mvc.get("/v1/flags/snapshot$query") { header("Authorization", "Bearer $token") }
 
     private fun put(
         key: String,
@@ -67,7 +67,7 @@ class FlagApiTest {
         token: String = admin,
         query: String = "",
     ): ResultActionsDsl =
-        mvc.put("/admin/flags/$key$query") {
+        mvc.put("/v1/admin/flags/$key$query") {
             header("Authorization", "Bearer $token")
             contentType = MediaType.APPLICATION_JSON
             content = body
@@ -75,7 +75,7 @@ class FlagApiTest {
 
     @Test
     fun `the snapshot needs a token`() {
-        mvc.get("/flags/snapshot").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/flags/snapshot").andExpect { status { isUnauthorized() } }
     }
 
     @Test
@@ -127,7 +127,7 @@ class FlagApiTest {
         rule.roles shouldBe setOf("ACCOUNTANT")
         (parsed.revision > 0) shouldBe true
 
-        mvc.get("/admin/flags/documents.qr_handoff/history") { header("Authorization", "Bearer $admin") }.andExpect {
+        mvc.get("/v1/admin/flags/documents.qr_handoff/history") { header("Authorization", "Bearer $admin") }.andExpect {
             status { isOk() }
             jsonPath("$", hasSize<Any>(1))
             jsonPath("$[0].changedBy") { value("admin-1") }
@@ -143,7 +143,7 @@ class FlagApiTest {
     fun `a second change keeps the first in the history as the old rule`() {
         put("documents.qr_handoff", """{"everyone":true}""").andExpect { status { isNoContent() } }
         put("documents.qr_handoff", """{"everyone":false,"percentage":10}""").andExpect { status { isNoContent() } }
-        mvc.get("/admin/flags/documents.qr_handoff/history") { header("Authorization", "Bearer $admin") }.andExpect {
+        mvc.get("/v1/admin/flags/documents.qr_handoff/history") { header("Authorization", "Bearer $admin") }.andExpect {
             jsonPath("$", hasSize<Any>(2))
             jsonPath("$[0].oldRule.everyone") { value(true) }
             jsonPath("$[0].newRule.percentage") { value(10) }
@@ -179,7 +179,7 @@ class FlagApiTest {
         put("documents.qr_handoff", """{"everyone":true}""", token = tokens.user("acc-1", setOf(Role.ACCOUNTANT)))
             .andExpect { status { isForbidden() } }
         mvc
-            .put("/admin/flags/documents.qr_handoff") {
+            .put("/v1/admin/flags/documents.qr_handoff") {
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"everyone":true}"""
             }.andExpect { status { isUnauthorized() } }
@@ -202,21 +202,21 @@ class FlagApiTest {
 
     @Test
     fun `only an admin may list flags or read history`() {
-        mvc.get("/admin/flags") { header("Authorization", "Bearer ${tokens.user("user-1")}") }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/admin/flags") { header("Authorization", "Bearer ${tokens.user("user-1")}") }.andExpect { status { isForbidden() } }
         // a token with an actor never gets a staff permission (staff only without actor), nor does staff without a second factor
         val delegated = tokens.delegated("client-1", "acc-1", setOf("case:read"), setOf(2026))
-        mvc.get("/admin/flags") { header("Authorization", "Bearer $delegated") }.andExpect {
+        mvc.get("/v1/admin/flags") { header("Authorization", "Bearer $delegated") }.andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("staff_role_required") }
         }
         val noOtp = tokens.withAmr("admin-2", setOf(Role.ADMIN), listOf("pwd"))
-        mvc.get("/admin/flags") { header("Authorization", "Bearer $noOtp") }.andExpect {
+        mvc.get("/v1/admin/flags") { header("Authorization", "Bearer $noOtp") }.andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("second_factor_required") }
         }
         mvc
             .get(
-                "/admin/flags/documents.qr_handoff/history",
+                "/v1/admin/flags/documents.qr_handoff/history",
             ) { header("Authorization", "Bearer $reader") }
             .andExpect { status { isForbidden() } }
     }
@@ -244,7 +244,7 @@ class FlagApiTest {
     fun `the admin list shows what an anonymous caller gets and who changed the flag`() {
         put("documents.qr_handoff", """{"everyone":true}""").andExpect { status { isNoContent() } }
         put("questionnaire.guide", """{"everyone":false}""").andExpect { status { isNoContent() } }
-        mvc.get("/admin/flags") { header("Authorization", "Bearer $admin") }.andExpect {
+        mvc.get("/v1/admin/flags") { header("Authorization", "Bearer $admin") }.andExpect {
             status { isOk() }
             jsonPath("$.environment") { value("dev") }
             jsonPath("$.flags", hasSize<Any>(registry.definitions.size))
@@ -256,7 +256,7 @@ class FlagApiTest {
     }
 
     private fun dryRun(query: String) =
-        mvc.get("/admin/flags/documents.qr_handoff/evaluate$query") { header("Authorization", "Bearer $admin") }
+        mvc.get("/v1/admin/flags/documents.qr_handoff/evaluate$query") { header("Authorization", "Bearer $admin") }
 
     @Test
     fun `the dry run uses the shared evaluator`() {

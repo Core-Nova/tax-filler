@@ -24,14 +24,14 @@ async def test_delegate_reads_and_refusals_are_recorded_owner_reads_are_not(
     client, comps, token, sample
 ):
     doc_id = await upload(client, token(USER), sample.pdf)  # an owner write: recorded
-    assert (await client.get(f"/documents/{doc_id}", headers=auth(token(USER)))).status_code == 200
+    assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(token(USER)))).status_code == 200
     reader = token(USER, act={"sub": ACCOUNTANT}, scope="documents:read", tax_years=[2025])
     r = await client.get(
-        f"/documents/{doc_id}", headers={**auth(reader), "X-Request-Id": "req-12345678"}
+        f"/v1/documents/{doc_id}", headers={**auth(reader), "X-Request-Id": "req-12345678"}
     )
     assert r.status_code == 200
     other_year = token(USER, act={"sub": ACCOUNTANT}, scope="documents:read", tax_years=[2024])
-    assert (await client.get(f"/documents/{doc_id}", headers=auth(other_year))).status_code == 404
+    assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(other_year))).status_code == 404
 
     records = await _records(comps)
     summary = [(r["permission"], r["result"], r["relationship"], r["reason"]) for r in records]
@@ -49,7 +49,7 @@ async def test_delegate_reads_and_refusals_are_recorded_owner_reads_are_not(
 
 
 async def test_an_id_that_is_not_a_uuid_is_recorded_without_it(client, comps, token):
-    assert (await client.get("/documents/0101010000", headers=auth(token(USER)))).status_code == 404
+    assert (await client.get("/v1/documents/0101010000", headers=auth(token(USER)))).status_code == 404
     [record] = await _records(comps)
     assert record["reason"] == "not_found" and record["resourceId"] is None
 
@@ -60,10 +60,10 @@ async def test_without_nats_a_delegate_is_refused_and_an_owner_goes_on(
     doc_id = await upload(client, token(USER), sample.pdf)
     comps.audit.bus = None  # the record cannot be published
     reader = token(USER, act={"sub": ACCOUNTANT}, scope="documents:read", tax_years=[2025])
-    r = await client.get(f"/documents/{doc_id}", headers=auth(reader))
+    r = await client.get(f"/v1/documents/{doc_id}", headers=auth(reader))
     assert r.status_code == 503 and r.json()["code"] == "audit_unavailable"
     r = await client.post(
-        "/documents",
+        "/v1/documents",
         json={
             "caseId": "c-1",
             "taxYear": 2025,
@@ -78,9 +78,9 @@ async def test_without_nats_a_delegate_is_refused_and_an_owner_goes_on(
 
 
 async def test_export_records_the_owner_and_refuses_a_delegate(client, comps, token):
-    assert (await client.get("/users/me/export", headers=auth(token(USER)))).status_code == 200
+    assert (await client.get("/v1/users/me/export", headers=auth(token(USER)))).status_code == 200
     delegate = token(USER, act={"sub": ACCOUNTANT}, scope="documents:read", tax_years=[2025])
-    assert (await client.get("/users/me/export", headers=auth(delegate))).status_code == 403
+    assert (await client.get("/v1/users/me/export", headers=auth(delegate))).status_code == 403
     records = await _records(comps)
     assert [(r["permission"], r["result"], r["reason"]) for r in records] == [
         ("account.export", "allow", None),

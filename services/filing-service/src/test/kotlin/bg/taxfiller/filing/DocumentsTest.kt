@@ -107,7 +107,7 @@ abstract class DocumentsTestBase {
         fields: String,
         ifMatch: Int? = null,
     ): ResultActionsDsl =
-        mvc.post("/cases/$caseId/proposals/$documentId/confirm") {
+        mvc.post("/v1/cases/$caseId/proposals/$documentId/confirm") {
             header("Authorization", auth)
             ifMatch?.let { header("If-Match", "\"$it\"") }
             contentType = MediaType.APPLICATION_JSON
@@ -121,7 +121,7 @@ abstract class DocumentsTestBase {
         docType: String?,
         fields: String,
     ): ResultActionsDsl =
-        mvc.post("/cases/$caseId/documents/$documentId/manual") {
+        mvc.post("/v1/cases/$caseId/documents/$documentId/manual") {
             header("Authorization", auth)
             contentType = MediaType.APPLICATION_JSON
             content = """{"docType":${docType?.let { "\"$it\"" }},"fields":$fields}"""
@@ -167,21 +167,21 @@ class DocumentsTest : DocumentsTestBase() {
         val case = newCase(owner)
         cases.saveAnswer(case.id, "Q1", "a", UUID.fromString(owner), null, null)
         val auth = bearer(owner)
-        mvc.get("/cases/${case.id}/documents/required") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/${case.id}/documents/required") { header("Authorization", auth) }.andExpect {
             status { isOk() }
             jsonPath("$.documents[0].docType") { value("sb_45_1") }
             jsonPath("$.documents[0].count") { value(2) }
         }
         (engine.tokensSeen.last() == auth.removePrefix("Bearer ")) shouldBe true
         // a stranger gets 404; a delegate without documents:read gets 403 permission_missing
-        mvc.get("/cases/${case.id}/documents/required") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/cases/${case.id}/documents/required") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
         val accountant = user()
         mvc
-            .get("/cases/${case.id}/documents/required") {
+            .get("/v1/cases/${case.id}/documents/required") {
                 header("Authorization", delegated(owner, accountant, Scopes.CASE_READ))
             }.andExpect { status { isForbidden() } }
         mvc
-            .get("/cases/${case.id}/documents/required") {
+            .get("/v1/cases/${case.id}/documents/required") {
                 header("Authorization", delegated(owner, accountant, Scopes.DOCUMENTS_READ))
             }.andExpect { status { isOk() } }
     }
@@ -235,7 +235,7 @@ class DocumentsTest : DocumentsTestBase() {
         }
         intake.handle("document.failed", failed("unknown_document"))
         proposalStatus(doc) shouldBe "failed"
-        mvc.get("/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(owner)) }.andExpect {
+        mvc.get("/v1/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(owner)) }.andExpect {
             jsonPath("$.status") { value("failed") }
             jsonPath("$.reason") { value("unknown_document") }
         }
@@ -267,7 +267,7 @@ class DocumentsTest : DocumentsTestBase() {
         val case = newCase(owner)
         val doc = UUID.randomUUID()
         intake.handle("document.extracted", extractedEvent(case, doc))
-        mvc.get("/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(owner)) }.andExpect {
+        mvc.get("/v1/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(owner)) }.andExpect {
             status { isOk() }
             jsonPath("$.docType") { value("sb_45_1") }
             jsonPath("$.status") { value("pending") }
@@ -281,10 +281,10 @@ class DocumentsTest : DocumentsTestBase() {
             jsonPath("$.fields[2].confidence") { value(0.0) }
             jsonPath("$.fields[2].value") { doesNotExist() }
         }
-        mvc.get("/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
         mvc
             .get(
-                "/cases/${case.id}/proposals/${UUID.randomUUID()}",
+                "/v1/cases/${case.id}/proposals/${UUID.randomUUID()}",
             ) { header("Authorization", bearer(owner)) }
             .andExpect { status { isNotFound() } }
     }
@@ -298,7 +298,7 @@ class DocumentsTest : DocumentsTestBase() {
     ): JsonNode =
         json.readTree(
             mvc
-                .get("/cases/$caseId/proposals/$doc") { header("Authorization", bearer(owner)) }
+                .get("/v1/cases/$caseId/proposals/$doc") { header("Authorization", bearer(owner)) }
                 .andExpect { status { isOk() } }
                 .andReturn()
                 .response.contentAsString,
@@ -537,7 +537,7 @@ class DocumentsTest : DocumentsTestBase() {
         val owner = user()
         val case = newCase(owner)
         val auth = bearer(owner)
-        val list = { mvc.get("/cases/${case.id}/documents") { header("Authorization", auth) } }
+        val list = { mvc.get("/v1/cases/${case.id}/documents") { header("Authorization", auth) } }
         list().andExpect {
             status { isOk() }
             jsonPath("$.documents.length()") { value(0) }
@@ -620,7 +620,7 @@ class DocumentsTest : DocumentsTestBase() {
         }
         val list =
             mvc
-                .get("/cases/${case.id}/documents") { header("Authorization", auth) }
+                .get("/v1/cases/${case.id}/documents") { header("Authorization", auth) }
                 .andReturn()
                 .response.contentAsString
         json.readTree(list)["documents"].count { it["docType"].asText() == "donation" } shouldBe 2
@@ -645,7 +645,7 @@ class DocumentsTest : DocumentsTestBase() {
             .andExpect { status { isOk() } }
         val text =
             mvc
-                .get("/cases/${case.id}/documents") { header("Authorization", auth) }
+                .get("/v1/cases/${case.id}/documents") { header("Authorization", auth) }
                 .andReturn()
                 .response.contentAsString
         val by = json.readTree(text)["documents"].associateBy { it["documentId"].asText() }
@@ -662,7 +662,7 @@ class DocumentsTest : DocumentsTestBase() {
         val doc = UUID.randomUUID()
         manual(auth, case.id, doc, "donation", """{"recipient_name":"Red Cross","recipient_class":"low","amount":"10.00"}""")
             .andExpect { status { isOk() } }
-        mvc.get("/cases/${case.id}/documents/$doc/values") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/${case.id}/documents/$doc/values") { header("Authorization", auth) }.andExpect {
             status { isOk() }
             header { string("Cache-Control", "no-store") }
             jsonPath("$.docType") { value("donation") }
@@ -670,28 +670,32 @@ class DocumentsTest : DocumentsTestBase() {
             jsonPath("$.values.recipient_class") { value("low") }
             jsonPath("$.values.amount") { value("10.00") }
         }
-        mvc.get("/cases/${case.id}/documents/${UUID.randomUUID()}/values") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/${case.id}/documents/${UUID.randomUUID()}/values") { header("Authorization", auth) }.andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("document_not_found") }
         }
-        mvc.get("/cases/${case.id}/documents/$doc/values") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
+        mvc
+            .get(
+                "/v1/cases/${case.id}/documents/$doc/values",
+            ) { header("Authorization", bearer(user())) }
+            .andExpect { status { isNotFound() } }
     }
 
     @Test
     fun `field definitions of a type come from the engine, with the choices`() {
         val owner = user()
         val case = newCase(owner)
-        mvc.get("/cases/${case.id}/documents/fields/donation") { header("Authorization", bearer(owner)) }.andExpect {
+        mvc.get("/v1/cases/${case.id}/documents/fields/donation") { header("Authorization", bearer(owner)) }.andExpect {
             status { isOk() }
             jsonPath("$.fields[?(@.key=='recipient_class')].options.length()") { value(3) }
         }
-        mvc.get("/cases/${case.id}/documents/fields/nothing") { header("Authorization", bearer(owner)) }.andExpect {
+        mvc.get("/v1/cases/${case.id}/documents/fields/nothing") { header("Authorization", bearer(owner)) }.andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("document_type_unknown") }
         }
         mvc
             .get(
-                "/cases/${case.id}/documents/fields/donation",
+                "/v1/cases/${case.id}/documents/fields/donation",
             ) { header("Authorization", bearer(user())) }
             .andExpect { status { isNotFound() } }
     }
@@ -706,16 +710,16 @@ class DocumentsTest : DocumentsTestBase() {
         manual(auth, case.id, keep, "donation", """{"recipient_class":"low","amount":"10.00"}""").andExpect { status { isOk() } }
         manual(auth, case.id, drop, "donation", """{"recipient_class":"high","amount":"20.00"}""").andExpect { status { isOk() } }
         val before = cases.find(case.id)!!.version
-        mvc.delete("/cases/${case.id}/documents/$drop") { header("Authorization", auth) }.andExpect {
+        mvc.delete("/v1/cases/${case.id}/documents/$drop") { header("Authorization", auth) }.andExpect {
             status { isOk() }
             jsonPath("$.version") { value(before + 1) }
         }
-        mvc.delete("/cases/${case.id}/documents/$drop") { header("Authorization", auth) }.andExpect {
+        mvc.delete("/v1/cases/${case.id}/documents/$drop") { header("Authorization", auth) }.andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("document_not_found") }
         }
         mvc
-            .delete("/cases/${case.id}/documents/$keep") {
+            .delete("/v1/cases/${case.id}/documents/$keep") {
                 header("Authorization", auth)
                 header("If-Match", "\"1\"")
             }.andExpect {
@@ -724,13 +728,13 @@ class DocumentsTest : DocumentsTestBase() {
             }
         val text =
             mvc
-                .get("/cases/${case.id}/documents") { header("Authorization", auth) }
+                .get("/v1/cases/${case.id}/documents") { header("Authorization", auth) }
                 .andReturn()
                 .response.contentAsString
         json.readTree(text)["documents"].map { it["documentId"].asText() } shouldBe listOf(keep.toString())
-        mvc.delete("/cases/${case.id}/documents/$keep") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
+        mvc.delete("/v1/cases/${case.id}/documents/$keep") { header("Authorization", bearer(user())) }.andExpect { status { isNotFound() } }
         mvc
-            .delete("/cases/${case.id}/documents/$keep") {
+            .delete("/v1/cases/${case.id}/documents/$keep") {
                 header("Authorization", delegated(owner, user(), Scopes.DOCUMENTS_READ))
             }.andExpect { status { isForbidden() } }
     }
@@ -741,12 +745,12 @@ class DocumentsTest : DocumentsTestBase() {
         val case = newCase(owner)
         val accountant = user()
 
-        fun get(auth: String) = mvc.get("/cases/${case.id}/documents") { header("Authorization", auth) }
+        fun get(auth: String) = mvc.get("/v1/cases/${case.id}/documents") { header("Authorization", auth) }
         get(bearer(user())).andExpect { status { isNotFound() } }
         get(delegated(owner, accountant, Scopes.CASE_READ)).andExpect { status { isForbidden() } }
         get(delegated(owner, accountant, Scopes.DOCUMENTS_READ)).andExpect { status { isOk() } }
-        mvc.get("/cases/${UUID.randomUUID()}/documents") { header("Authorization", bearer(owner)) }.andExpect { status { isNotFound() } }
-        mvc.get("/cases/${case.id}/documents").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/cases/${UUID.randomUUID()}/documents") { header("Authorization", bearer(owner)) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/cases/${case.id}/documents").andExpect { status { isUnauthorized() } }
     }
 
     @Test
@@ -825,7 +829,7 @@ class DocumentEventConsumerTest : DocumentsTestBase() {
             )
             try {
                 waitFor { proposalStatus(doc) == "pending" && proposalStatus(failedDoc) == "failed" } shouldBe true
-                mvc.get("/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(owner)) }.andExpect {
+                mvc.get("/v1/cases/${case.id}/proposals/$doc") { header("Authorization", bearer(owner)) }.andExpect {
                     status { isOk() }
                     jsonPath("$.fields[0].key") { value("employer_eik") }
                 }

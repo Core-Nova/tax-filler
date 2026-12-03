@@ -3,7 +3,7 @@ package bg.taxfiller.submission.dto
 import java.time.Instant
 import java.util.UUID
 
-/** `GET /users/me/export`: the caller's prepared returns, without the stored snapshot; the PDF holds the figures. */
+/** `GET /v1/users/me/export`: the caller's prepared returns, without the stored snapshot; the PDF holds the figures. */
 data class SubmissionExportDto(
     val preparations: List<ExportPreparationDto>,
 )

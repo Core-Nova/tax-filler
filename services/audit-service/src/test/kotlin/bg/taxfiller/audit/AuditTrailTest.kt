@@ -253,16 +253,20 @@ class AuditTrailTest {
         val day = freshDay()
         on(day)
         records.append(record(someone()))
-        mvc.get("/audit/chain/$day") { header("Authorization", "Bearer ${tokens.user(someone())}") }.andExpect { status { isForbidden() } }
+        mvc
+            .get(
+                "/v1/audit/chain/$day",
+            ) { header("Authorization", "Bearer ${tokens.user(someone())}") }
+            .andExpect { status { isForbidden() } }
         val admin = someone()
         val bearer = "Bearer ${tokens.user(admin, setOf(Role.TAX_USER, Role.ADMIN))}"
-        mvc.get("/audit/chain/$day") { header("Authorization", bearer) }.andExpect {
+        mvc.get("/v1/audit/chain/$day") { header("Authorization", bearer) }.andExpect {
             status { isOk() }
             jsonPath("$.ok") { value(true) }
             jsonPath("$.day") { value(day.toString()) }
         }
         mvc
-            .get("/audit/chain/yesterday") { header("Authorization", bearer) }
+            .get("/v1/audit/chain/yesterday") { header("Authorization", bearer) }
             .andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("invalid_day") }

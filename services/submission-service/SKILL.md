@@ -18,8 +18,8 @@ a human files.
 immutable snapshot and a PDF laid out from [computation/README.md](../../contracts/computation/README.md). Filing with
 the NRA stays out of scope; the gates, pack and filing routes further down are the later full shape.
 
-Routes served: `POST /preparations` (201, or 200 for an existing case and version or the same `Idempotency-Key`),
-`GET /preparations?caseId=`, `GET /preparations/{id}`, `GET /preparations/{id}/form.pdf` (`Cache-Control: private, no-store`,
+Routes served: `POST /v1/preparations` (201, or 200 for an existing case and version or the same `Idempotency-Key`),
+`GET /v1/preparations?caseId=`, `GET /v1/preparations/{id}`, `GET /v1/preparations/{id}/form.pdf` (`Cache-Control: private, no-store`,
 authorized on every request), `/actuator/health/**`. Not built: publishing `case.prepared` (there is no outbox yet; a TODO
 in `PreparationService`), payment and approval gates, filing channels.
 
@@ -60,7 +60,7 @@ receipt route is built it must declare `@Requires("filing.submit", ...)` and, li
   table per child (role т. 1 to 6, child т. 6.1 to 6.8, other parent т. 7; form 2006 only the children with a disability, with
   the ТЕЛК/НЕЛК decision), then the statements the person ticks when signing (the other parent will not claim) and the
   signature line. **Pre-filled (DX10):** when Part III lists form 2005 or 2006, `DeclarationSource` reads filing-service
-  `GET /cases/{id}/details/children` with the caller's own token at each download; the data are used only when their
+  `GET /v1/cases/{id}/details/children` with the caller's own token at each download; the data are used only when their
   `caseVersion` is the preparation's own, never stored in the snapshot and never logged. A number masked for a delegate, a
   value not given, data of another version (note "changed after the preparation") or filing not answering (the PDF is still
   served) give blank lines.
@@ -69,7 +69,7 @@ receipt route is built it must declare `@Requires("filing.submit", ...)` and, li
   the computation lists Appendix 10 and a `mortgage_interest` relief with a positive `claimed` or `allowed` (whatever L7B
   says: the spouse is asked for anyway), and Part VIII т. 3.1 to 3.5 (region, municipality, settlement, postcode, street)
   likewise for `home_repair` (`PartiesNeeded`). `DeclarationSource.reliefParties` reads filing-service
-  `GET /cases/{id}/details?reveal=egn` with the caller's token at each download (`FilingClient.reliefParties`; a 403 for
+  `GET /v1/cases/{id}/details?reveal=egn` with the caller's token at each download (`FilingClient.reliefParties`; a 403 for
   anyone but the owner in person falls back to the plain, masked read), only when a block is needed; the data are used
   only when the `case.version` of the answer is the preparation's own, never stored in the snapshot, never logged. A
   masked number, a value not given, data of another version (note "changed after the preparation") or filing not
@@ -167,7 +167,7 @@ identity except for JWKS. Details in [README.md](README.md#deployment).
 
 ## Data export (M14)
 
-`GET /users/me/export` lists the caller's preparations, newest first, without the snapshot: ids, year, currency,
+`GET /v1/users/me/export` lists the caller's preparations, newest first, without the snapshot: ids, year, currency,
 version, rule pack, status, time, channels and `pdfPath`; the BFF turns `pdfPath` into its own PDF link. Owner
 in person only (403 `owner_in_person_required` for a delegate), `no-store`. Read-only repository
 `PreparationExportRepository` (kept apart from `PreparationRepository`, whose method list is pinned by a test),

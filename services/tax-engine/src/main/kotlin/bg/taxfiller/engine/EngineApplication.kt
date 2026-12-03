@@ -119,7 +119,7 @@ data class ValidateResponse(
 class InterviewController(
     private val packs: RulePacks,
 ) {
-    @PostMapping("/v1/{year}/interview/next")
+    @PostMapping("/{year}/interview/next")
     @NoPermission(EngineAccess.STATELESS)
     fun next(
         @PathVariable year: Int,
@@ -127,7 +127,7 @@ class InterviewController(
         @Suppress("UNUSED_PARAMETER") principal: Principal,
     ): InterviewStep = packs.interview(year).next(body.answers, body.at, body.view)
 
-    @PostMapping("/v1/{year}/interview/validate")
+    @PostMapping("/{year}/interview/validate")
     @NoPermission(EngineAccess.STATELESS)
     fun validate(
         @PathVariable year: Int,
@@ -139,7 +139,7 @@ class InterviewController(
             is Validation.Invalid -> ValidateResponse(false, v.code)
         }
 
-    @GetMapping("/v1/{year}/questions")
+    @GetMapping("/{year}/questions")
     @NoPermission(EngineAccess.RULE_PACK)
     fun questions(
         @PathVariable year: Int,
@@ -156,7 +156,7 @@ data class RequiredDocumentsRequest(
 class DocumentsController(
     private val packs: RulePacks,
 ) {
-    @PostMapping("/v1/{year}/documents/required")
+    @PostMapping("/{year}/documents/required")
     @NoPermission(EngineAccess.STATELESS)
     fun required(
         @PathVariable year: Int,
@@ -164,7 +164,7 @@ class DocumentsController(
         @Suppress("UNUSED_PARAMETER") principal: Principal,
     ): RequiredDocuments = RequiredDocuments(packs.documents(year).required(body.answers))
 
-    @GetMapping("/v1/{year}/documents/fields/{docType}")
+    @GetMapping("/{year}/documents/fields/{docType}")
     @NoPermission(EngineAccess.RULE_PACK)
     fun fields(
         @PathVariable year: Int,

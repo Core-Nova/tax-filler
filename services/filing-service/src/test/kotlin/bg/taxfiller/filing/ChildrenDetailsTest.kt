@@ -66,7 +66,7 @@ class ChildrenDetailsTest : CaseApiTestBase() {
         putDetails(case.id, bearer(owner), withChildren(childJson(child), childJson(second, disabled = true, extra = decision)))
             .andExpect { status { isOk() } }
 
-        val stored = body(getJson("/cases/${case.id}/details", bearer(owner)))["stored"]
+        val stored = body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["stored"]
         stored["details"]["children.count"].asText() shouldBe "2"
         stored["details"]["children.disabled_count"].asText() shouldBe "1"
         stored["taxResidence"].asText() shouldBe "BG"
@@ -75,7 +75,7 @@ class ChildrenDetailsTest : CaseApiTestBase() {
         stored["children"][0]["otherParent"]["personalId"].asText() shouldBe "******" + other.egn.takeLast(4)
         stored["children"][1]["disabilityDecision"]["number"].asText() shouldBe "0042"
 
-        val revealed = body(getJson("/cases/${case.id}/details?reveal=egn", bearer(owner)))["stored"]
+        val revealed = body(getJson("/v1/cases/${case.id}/details?reveal=egn", bearer(owner)))["stored"]
         revealed["children"][0]["personalId"].asText() shouldBe child.egn
     }
 
@@ -156,10 +156,10 @@ class ChildrenDetailsTest : CaseApiTestBase() {
         val owner = user()
         val case = newCase(owner)
         putDetails(case.id, bearer(owner), withChildren(childJson(child))).andExpect { status { isOk() } }
-        val shown = body(getJson("/cases/${case.id}/details", bearer(owner)))["stored"]
+        val shown = body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["stored"]
         val echoed = json.writeValueAsString(shown["children"])
         putDetails(case.id, bearer(owner), fullDetails(""","children":$echoed""")).andExpect { status { isOk() } }
-        val now = body(getJson("/cases/${case.id}/details?reveal=egn", bearer(owner)))["stored"]["children"][0]
+        val now = body(getJson("/v1/cases/${case.id}/details?reveal=egn", bearer(owner)))["stored"]["children"][0]
         now["personalId"].asText() shouldBe child.egn
         now["otherParent"]["personalId"].asText() shouldBe other.egn
     }
@@ -170,7 +170,7 @@ class ChildrenDetailsTest : CaseApiTestBase() {
         val case = newCase(owner)
         putDetails(case.id, bearer(owner), withChildren(childJson(child))).andExpect { status { isOk() } }
         putDetails(case.id, bearer(owner), fullDetails(""","details":{"children.count":1}""")).andExpect { status { isOk() } }
-        val stored = body(getJson("/cases/${case.id}/details", bearer(owner)))["stored"]
+        val stored = body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["stored"]
         stored["children"].size() shouldBe 0
         stored["details"]["children.count"].asText() shouldBe "1"
     }
@@ -182,7 +182,7 @@ class ChildrenDetailsTest : CaseApiTestBase() {
         putDetails(case.id, bearer(owner), withChildren(childJson(child, disabled = true))).andExpect { status { isOk() } }
 
         val own =
-            getJson("/cases/${case.id}/details/children", bearer(owner)).andExpect {
+            getJson("/v1/cases/${case.id}/details/children", bearer(owner)).andExpect {
                 status { isOk() }
                 header { string("Cache-Control", "no-store") }
             }
@@ -196,14 +196,14 @@ class ChildrenDetailsTest : CaseApiTestBase() {
         mine["children"][0]["disabled"].asBoolean() shouldBe true
         mine["children"][0]["otherParent"]["personalId"].asText() shouldBe other.egn
 
-        val theirs = body(getJson("/cases/${case.id}/details/children", delegated(owner, Scopes.CASE_READ)))
+        val theirs = body(getJson("/v1/cases/${case.id}/details/children", delegated(owner, Scopes.CASE_READ)))
         theirs["whole"].asBoolean() shouldBe false
         theirs["children"][0]["person"]["personalId"].asText() shouldBe "******" + child.egn.takeLast(4)
         theirs["children"][0]["person"]["personalIdKind"].asText() shouldBe "EGN"
 
-        getJson("/cases/${case.id}/details/children", bearer(user())).andExpect { status { isNotFound() } }
+        getJson("/v1/cases/${case.id}/details/children", bearer(user())).andExpect { status { isNotFound() } }
         // a delegate without case:read is refused with the decision reason (PV06)
-        getJson("/cases/${case.id}/details/children", delegated(owner, Scopes.DOCUMENTS_READ)).andExpect { status { isForbidden() } }
+        getJson("/v1/cases/${case.id}/details/children", delegated(owner, Scopes.DOCUMENTS_READ)).andExpect { status { isForbidden() } }
     }
 
     @Test
@@ -211,7 +211,7 @@ class ChildrenDetailsTest : CaseApiTestBase() {
         val owner = user()
         val case = newCase(owner)
         putDetails(case.id, bearer(owner), withChildren(childJson(child))).andExpect { status { isOk() } }
-        val export = body(getJson("/users/me/export", bearer(owner)))
+        val export = body(getJson("/v1/users/me/export", bearer(owner)))
         val details = export["cases"].single { it["id"].asText() == case.id.toString() }["details"]
         details["children"][0]["personalId"].asText() shouldBe child.egn
         details["taxResidence"].asText() shouldBe "BG"
@@ -227,8 +227,8 @@ class ChildrenDetailsTest : CaseApiTestBase() {
         LoggerFactory.getLogger("capture-check").info("capture-check")
         try {
             putDetails(case.id, bearer(owner), withChildren(childJson(child))).andExpect { status { isOk() } }
-            getJson("/cases/${case.id}/details/children", bearer(owner)).andExpect { status { isOk() } }
-            getJson("/cases/${case.id}/details/children", delegated(owner, Scopes.CASE_READ)).andExpect { status { isOk() } }
+            getJson("/v1/cases/${case.id}/details/children", bearer(owner)).andExpect { status { isOk() } }
+            getJson("/v1/cases/${case.id}/details/children", delegated(owner, Scopes.CASE_READ)).andExpect { status { isOk() } }
             putDetails(case.id, bearer(owner), withChildren(childJson(child).replace(child.egn, child.egn.dropLast(1) + "0")))
         } finally {
             root.detachAppender(appender)

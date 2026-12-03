@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size
 import java.time.Instant
 import java.time.LocalDate
 
-/** `POST /delegations/invitations`: whom to invite and the terms of the grant; [lastDay] is the grant's last day. */
+/** `POST /v1/delegations/invitations`: whom to invite and the terms of the grant; [lastDay] is the grant's last day. */
 data class InvitationCreateRequest(
     @field:NotBlank @field:Email @field:Size(max = 254) val email: String,
     @field:NotNull @field:Size(min = 1, max = 10) val scopes: List<String>?,
@@ -16,7 +16,7 @@ data class InvitationCreateRequest(
     @field:NotNull val lastDay: LocalDate?,
 )
 
-/** `POST /delegations/invitations/accept`: the code from the invitation mail (in the body, never in a URL). */
+/** `POST /v1/delegations/invitations/accept`: the code from the invitation mail (in the body, never in a URL). */
 data class InvitationAcceptRequest(
     @field:NotBlank @field:Size(max = 200) val code: String,
 )
@@ -47,14 +47,14 @@ data class GrantDto(
     val revokedAt: Instant?,
 )
 
-/** `GET /delegations`: what I gave (as a client), what I hold (as an accountant) and my open invitations. */
+/** `GET /v1/delegations`: what I gave (as a client), what I hold (as an accountant) and my open invitations. */
 data class MyDelegationsDto(
     val given: List<GrantDto>,
     val held: List<GrantDto>,
     val invitations: List<InvitationDto>,
 )
 
-/** `POST /authz/check`: the record asked about. [country] is carried for the multi-country design and not decided on yet. */
+/** `POST /v1/authz/check`: the record asked about. [country] is carried for the multi-country design and not decided on yet. */
 data class AuthzResourceDto(
     @field:NotBlank @field:Size(max = 40) val type: String,
     @field:NotBlank @field:Size(max = 100) val id: String,

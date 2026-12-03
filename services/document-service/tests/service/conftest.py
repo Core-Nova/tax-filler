@@ -145,7 +145,7 @@ async def upload(client, tok, data: bytes, content_type="application/pdf", **bod
         "filename": "scan.pdf",
         **body,
     }
-    r = await client.post("/documents", json=payload, headers=auth(tok))
+    r = await client.post("/v1/documents", json=payload, headers=auth(tok))
     assert r.status_code == 201, r.text
     created = r.json()
     async with httpx.AsyncClient() as raw:

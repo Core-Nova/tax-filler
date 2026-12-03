@@ -22,7 +22,7 @@ step(
   Array.isArray(jwks.keys) && jwks.keys.length > 0 && !('d' in jwks.keys[0]),
 );
 
-const reg = await fetch(`${identity}/users`, {
+const reg = await fetch(`${identity}/v1/users`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify({ email, password: 'correct horse battery' }),
@@ -44,21 +44,21 @@ for (let i = 0; i < 40 && !token; i += 1) {
 }
 step('verification mail arrived in Mailpit', Boolean(token));
 
-const verify = await fetch(`${identity}/users/verify`, {
+const verify = await fetch(`${identity}/v1/users/verify`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify({ token }),
 });
 step('verify returns 204', verify.status === 204);
 
-const again = await fetch(`${identity}/users/verify`, {
+const again = await fetch(`${identity}/v1/users/verify`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify({ token }),
 });
 step('link cannot be used twice', again.status === 400);
 
-const me = await fetch(`${identity}/users/me`);
+const me = await fetch(`${identity}/v1/users/me`);
 step('account endpoint refuses anonymous callers', me.status === 401);
 
 const login = await fetch(`${identity}/login`);

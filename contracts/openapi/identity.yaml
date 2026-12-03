@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: identity-service
-  version: 0.1.0
+  version: 1.0.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -66,7 +66,7 @@ tags:
 security:
   - bearer: []
 paths:
-  /users:
+  /v1/users:
     post:
       tags: [accounts]
       operationId: registerUser
@@ -99,7 +99,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
-  /users/verify:
+  /v1/users/verify:
     post:
       tags: [accounts]
       operationId: verifyEmail
@@ -124,7 +124,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
-  /password-reset/requests:
+  /v1/password-reset/requests:
     post:
       tags: [accounts]
       operationId: requestPasswordReset
@@ -172,7 +172,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
-  /password-reset/confirm:
+  /v1/password-reset/confirm:
     post:
       tags: [accounts]
       operationId: confirmPasswordReset
@@ -206,7 +206,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
-  /users/me:
+  /v1/users/me:
     get:
       tags: [accounts]
       operationId: getMe
@@ -241,7 +241,7 @@ paths:
         {eventId, occurredAt, userId}` is written to the outbox. Then every session (refresh token)
         of the account is ended. Access tokens already issued stay valid until they expire (at most
         10 minutes) but no longer find the account here. Services erase their data on `user.deleted`
-        and confirm with `user.erasure_completed`; `GET /users/{id}/erasure` shows the progress.
+        and confirm with `user.erasure_completed`; `GET /v1/users/{id}/erasure` shows the progress.
         Signing in afterwards fails like an unknown account; the address can be registered again.
       x-permission: account.delete
       requestBody:
@@ -290,7 +290,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /users/me/export:
+  /v1/users/me/export:
     get:
       tags: [accounts]
       operationId: exportMyAccount
@@ -315,7 +315,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /users/me/mfa:
+  /v1/users/me/mfa:
     get:
       tags: [mfa]
       operationId: getMfaStatus
@@ -330,7 +330,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /users/me/mfa/enrol:
+  /v1/users/me/mfa/enrol:
     post:
       tags: [mfa]
       operationId: beginMfaEnrolment
@@ -351,7 +351,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /users/me/mfa/activate:
+  /v1/users/me/mfa/activate:
     post:
       tags: [mfa]
       operationId: activateMfa
@@ -382,7 +382,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /users/me/mfa/recovery-codes:
+  /v1/users/me/mfa/recovery-codes:
     post:
       tags: [mfa]
       operationId: regenerateRecoveryCodes
@@ -412,7 +412,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /users/me/sessions:
+  /v1/users/me/sessions:
     get:
       tags: [sessions]
       operationId: listMySessions
@@ -439,7 +439,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /users/me/sessions/{sessionId}:
+  /v1/users/me/sessions/{sessionId}:
     delete:
       tags: [sessions]
       operationId: signOutMySession
@@ -460,7 +460,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /users/me/sessions/sign-out-everywhere:
+  /v1/users/me/sessions/sign-out-everywhere:
     post:
       tags: [sessions]
       operationId: signOutMyEverywhere
@@ -471,7 +471,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/users:
+  /v1/admin/users:
     get:
       tags: [admin]
       operationId: findUser
@@ -506,7 +506,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/users/{id}/lock:
+  /v1/admin/users/{id}/lock:
     post:
       tags: [admin]
       operationId: lockUser
@@ -525,7 +525,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/users/{id}/unlock:
+  /v1/admin/users/{id}/unlock:
     post:
       tags: [admin]
       operationId: unlockUser
@@ -538,7 +538,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/users/{id}/resend-verification:
+  /v1/admin/users/{id}/resend-verification:
     post:
       tags: [admin]
       operationId: resendVerification
@@ -556,7 +556,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/users/{id}/sign-out-everywhere:
+  /v1/admin/users/{id}/sign-out-everywhere:
     post:
       tags: [admin]
       operationId: signOutEverywhere
@@ -569,7 +569,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/break-glass:
+  /v1/admin/break-glass:
     post:
       tags: [admin]
       operationId: requestBreakGlass
@@ -609,7 +609,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/break-glass/{id}/approve:
+  /v1/admin/break-glass/{id}/approve:
     post:
       tags: [admin]
       operationId: approveBreakGlass
@@ -630,7 +630,7 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/break-glass/{id}/reject:
+  /v1/admin/break-glass/{id}/reject:
     post:
       tags: [admin]
       operationId: rejectBreakGlass
@@ -648,7 +648,7 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/break-glass/{id}/token:
+  /v1/admin/break-glass/{id}/token:
     post:
       tags: [admin]
       operationId: openBreakGlass
@@ -671,7 +671,7 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/users/{id}/roles:
+  /v1/admin/users/{id}/roles:
     put:
       tags: [admin]
       operationId: setRoles
@@ -713,7 +713,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /admin/users/{id}/sessions:
+  /v1/admin/users/{id}/sessions:
     get:
       tags: [admin]
       operationId: listUserSessions
@@ -736,7 +736,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /users/{id}/erasure:
+  /v1/users/{id}/erasure:
     get:
       tags: [admin]
       operationId: getUserErasure
@@ -762,7 +762,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /delegations:
+  /v1/delegations:
     get:
       tags: [delegation]
       operationId: listMyDelegations
@@ -781,7 +781,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /delegations/{id}:
+  /v1/delegations/{id}:
     delete:
       tags: [delegation]
       operationId: revokeDelegation
@@ -791,7 +791,7 @@ paths:
         the accountant who holds it, with their own token (decided as the delegate of that grant). Anyone else gets 404
         `grant_not_found`. A grant that already ended is left as it is (204). Ending writes `identity.grant.revoked.v1`
         (reason `revoked`, `revokedBy` the person) to the outbox; new exchanges under it are refused at once, and
-        identity's own decisions (`POST /authz/check`) refuse tokens that carry it (`grant_expired`).
+        identity's own decisions (`POST /v1/authz/check`) refuse tokens that carry it (`grant_expired`).
       x-permission: grant.revoke
       x-permission-note: decided in the service per record (the accountant holding the grant may end it too)
       parameters:
@@ -806,7 +806,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /delegations/invitations:
+  /v1/delegations/invitations:
     post:
       tags: [delegation]
       operationId: createDelegationInvitation
@@ -838,7 +838,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /delegations/invitations/{id}:
+  /v1/delegations/invitations/{id}:
     delete:
       tags: [delegation]
       operationId: cancelDelegationInvitation
@@ -857,7 +857,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /delegations/invitations/accept:
+  /v1/delegations/invitations/accept:
     post:
       tags: [delegation]
       operationId: acceptDelegationInvitation
@@ -892,7 +892,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /authz/check:
+  /v1/authz/check:
     post:
       tags: [delegation]
       operationId: authzCheck

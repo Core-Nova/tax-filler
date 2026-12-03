@@ -4,8 +4,8 @@ Prepares a return from a complete case and renders it as a PDF (Kotlin, Spring B
 PostgreSQL with Flyway). Port 8089. First slice: **prepare and render**, no filing with the NRA. Contract:
 [openapi/submission.yaml](../../contracts/openapi/submission.yaml); rules: [SKILL.md](SKILL.md).
 
-`POST /preparations` checks the preconditions with [filing-service](../filing-service/README.md) (the caller's token is
-forwarded), stores an immutable snapshot of what it reported, and `GET /preparations/{id}/form.pdf` lays the snapshot out as
+`POST /v1/preparations` checks the preconditions with [filing-service](../filing-service/README.md) (the caller's token is
+forwarded), stores an immutable snapshot of what it reported, and `GET /v1/preparations/{id}/form.pdf` lays the snapshot out as
 form 2001 with a "prepared, not filed" footer in Bulgarian and English on every page. The service never calculates
 or changes a value.
 

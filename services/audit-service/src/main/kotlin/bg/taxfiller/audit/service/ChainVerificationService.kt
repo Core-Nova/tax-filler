@@ -19,7 +19,7 @@ class ChainVerificationService(
     private val mapper: DecisionEntityMapper,
     private val pageSize: Int = DEFAULT_PAGE,
 ) {
-    /** `GET /audit/chain/{day}`: the day as `yyyy-MM-dd`, else 400 `invalid_day`. */
+    /** `GET /v1/audit/chain/{day}`: the day as `yyyy-MM-dd`, else 400 `invalid_day`. */
     fun verify(day: String): ChainReport {
         val parsed =
             try {

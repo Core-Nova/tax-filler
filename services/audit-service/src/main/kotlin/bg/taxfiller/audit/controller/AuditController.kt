@@ -20,7 +20,7 @@ class AuditController(
     private val chains: ChainVerificationService,
     private val mapper: AuditDtoMapper,
 ) {
-    @GetMapping("/v1/audit/me")
+    @GetMapping("/audit/me")
     @Requires("audit.read.own", resource = ResourceTypes.SELF)
     fun me(
         principal: Principal,

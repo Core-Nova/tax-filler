@@ -52,17 +52,17 @@ class ReliefPartyDetailsTest : CaseApiTestBase() {
         val case = newCase(owner)
         putDetails(case.id, bearer(owner), withBoth()).andExpect { status { isOk() } }
 
-        val stored = body(getJson("/cases/${case.id}/details", bearer(owner)))["stored"]
+        val stored = body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["stored"]
         stored["spouse"]["firstName"].asText() shouldBe spouse.firstName
         stored["spouse"]["personalId"].asText() shouldBe "******" + spouse.egn.takeLast(4)
         stored["spouse"]["loanSignedBy"].asText() shouldBe "both"
         stored["repairedHome"]["postcode"].asText() shouldBe "1000"
         stored["repairedHome"]["street"].asText() shouldBe street
 
-        val revealed = body(getJson("/cases/${case.id}/details?reveal=egn", bearer(owner)))["stored"]
+        val revealed = body(getJson("/v1/cases/${case.id}/details?reveal=egn", bearer(owner)))["stored"]
         revealed["spouse"]["personalId"].asText() shouldBe spouse.egn
 
-        val delegate = body(getJson("/cases/${case.id}/details", delegated(owner, Scopes.CASE_READ)))["stored"]
+        val delegate = body(getJson("/v1/cases/${case.id}/details", delegated(owner, Scopes.CASE_READ)))["stored"]
         delegate["spouse"]["personalId"].asText() shouldBe "******" + spouse.egn.takeLast(4)
     }
 
@@ -117,7 +117,7 @@ class ReliefPartyDetailsTest : CaseApiTestBase() {
         val owner = user()
         val case = newCase(owner)
         putDetails(case.id, bearer(owner), fullDetails(""","spouse":{},"repairedHome":{}""")).andExpect { status { isOk() } }
-        val stored = body(getJson("/cases/${case.id}/details", bearer(owner)))["stored"]
+        val stored = body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["stored"]
         stored["spouse"].isNull shouldBe true
         stored["repairedHome"].isNull shouldBe true
     }
@@ -127,15 +127,15 @@ class ReliefPartyDetailsTest : CaseApiTestBase() {
         val owner = user()
         val case = newCase(owner)
         putDetails(case.id, bearer(owner), withBoth()).andExpect { status { isOk() } }
-        val shown = body(getJson("/cases/${case.id}/details", bearer(owner)))["stored"]
+        val shown = body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["stored"]
         val echoed = json.writeValueAsString(shown["spouse"])
         putDetails(case.id, bearer(owner), fullDetails(""","spouse":$echoed""")).andExpect { status { isOk() } }
-        val now = body(getJson("/cases/${case.id}/details?reveal=egn", bearer(owner)))["stored"]
+        val now = body(getJson("/v1/cases/${case.id}/details?reveal=egn", bearer(owner)))["stored"]
         now["spouse"]["personalId"].asText() shouldBe spouse.egn
         now["repairedHome"].isNull shouldBe true
 
         putDetails(case.id, bearer(owner), fullDetails("")).andExpect { status { isOk() } }
-        body(getJson("/cases/${case.id}/details", bearer(owner)))["stored"]["spouse"].isNull shouldBe true
+        body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["stored"]["spouse"].isNull shouldBe true
     }
 
     @Test
@@ -143,7 +143,7 @@ class ReliefPartyDetailsTest : CaseApiTestBase() {
         val owner = user()
         val case = newCase(owner)
         putDetails(case.id, bearer(owner), withBoth()).andExpect { status { isOk() } }
-        getJson("/cases/${case.id}/computation", bearer(owner)).andExpect { status { isOk() } }
+        getJson("/v1/cases/${case.id}/computation", bearer(owner)).andExpect { status { isOk() } }
         val sent = json.writeValueAsString(engine.lastInput!!)
         sent shouldNotContain spouse.egn
         sent shouldNotContain spouse.firstName
@@ -155,7 +155,7 @@ class ReliefPartyDetailsTest : CaseApiTestBase() {
         val owner = user()
         val case = newCase(owner)
         putDetails(case.id, bearer(owner), withBoth()).andExpect { status { isOk() } }
-        val export = body(getJson("/users/me/export", bearer(owner)))
+        val export = body(getJson("/v1/users/me/export", bearer(owner)))
         val details = export["cases"].single { it["id"].asText() == case.id.toString() }["details"]
         details["spouse"]["personalId"].asText() shouldBe spouse.egn
         details["repairedHome"]["settlement"].asText() shouldBe "гр. Примерград"
@@ -171,7 +171,7 @@ class ReliefPartyDetailsTest : CaseApiTestBase() {
         LoggerFactory.getLogger("capture-check").info("capture-check")
         try {
             putDetails(case.id, bearer(owner), withBoth()).andExpect { status { isOk() } }
-            getJson("/cases/${case.id}/details", delegated(owner, Scopes.CASE_READ)).andExpect { status { isOk() } }
+            getJson("/v1/cases/${case.id}/details", delegated(owner, Scopes.CASE_READ)).andExpect { status { isOk() } }
             val wrongNumber = spouseJson().replace(spouse.egn, spouse.egn.dropLast(1) + "0")
             putDetails(case.id, bearer(owner), fullDetails(""","spouse":$wrongNumber"""))
         } finally {

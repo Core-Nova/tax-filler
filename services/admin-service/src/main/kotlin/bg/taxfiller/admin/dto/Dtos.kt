@@ -11,7 +11,7 @@ data class FlagRuleDto(
     val variant: String? = null,
 )
 
-/** Body of `PUT /admin/flags/{key}`: the whole rule replaces the previous one. */
+/** Body of `PUT /v1/admin/flags/{key}`: the whole rule replaces the previous one. */
 typealias UpdateFlagRequest = FlagRuleDto
 
 /** One flag in the snapshot: definition, plus the override for the snapshot's environment or null. */
@@ -27,7 +27,7 @@ data class FlagStateDto(
     val rule: FlagRuleDto?,
 )
 
-/** Response of `GET /flags/snapshot`. */
+/** Response of `GET /v1/flags/snapshot`. */
 data class FlagSnapshotDto(
     val environment: String,
     val revision: Long,
@@ -42,7 +42,7 @@ data class AdminFlagDto(
     val updatedAt: Instant?,
 )
 
-/** Response of `GET /admin/flags`. */
+/** Response of `GET /v1/admin/flags`. */
 data class AdminFlagListDto(
     val environment: String,
     val flags: List<AdminFlagDto>,
@@ -56,7 +56,7 @@ data class FlagChangeDto(
     val newRule: FlagRuleDto?,
 )
 
-/** Response of the dry-run `GET /admin/flags/{key}/evaluate`. */
+/** Response of the dry-run `GET /v1/admin/flags/{key}/evaluate`. */
 data class EvaluationDto(
     val key: String,
     val environment: String,

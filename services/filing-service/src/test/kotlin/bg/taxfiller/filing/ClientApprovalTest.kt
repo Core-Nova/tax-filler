@@ -48,7 +48,7 @@ class ClientApprovalTest : StatusTestBase() {
         to: String,
         note: String,
     ): ResultActionsDsl =
-        mvc.post("/cases/$caseId/transitions") {
+        mvc.post("/v1/cases/$caseId/transitions") {
             header("Authorization", auth)
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("to" to to, "note" to note))
@@ -130,7 +130,7 @@ class ClientApprovalTest : StatusTestBase() {
             .andExpect { jsonPath("$.status") { value("in_progress") } }
             .andExpect { jsonPath("$.statusNote") { value("Please add the second employer.") } }
         mvc
-            .get("/cases/${case.id}") { header("Authorization", accountantAuth) }
+            .get("/v1/cases/${case.id}") { header("Authorization", accountantAuth) }
             .andExpect { jsonPath("$.statusNote") { value("Please add the second employer.") } }
         outbox("case.status_changed", case.id).last()["to"].asText() shouldBe "in_progress"
         outbox("case.status_changed", case.id).none { it.has("note") || it.has("statusNote") } shouldBe true
@@ -183,15 +183,15 @@ class ClientApprovalTest : StatusTestBase() {
         val case = newCase(owner)
         val grant = "g-" + UUID.randomUUID()
         val auth = "Bearer ${tokens.delegatedUnder(grant, owner, accountant(), setOf(Scopes.CASE_READ))}"
-        mvc.get("/cases/${case.id}") { header("Authorization", auth) }.andExpect { status { isOk() } }
+        mvc.get("/v1/cases/${case.id}") { header("Authorization", auth) }.andExpect { status { isOk() } }
 
         revoked.record(grant, Instant.now(), Instant.now().plus(Duration.ofDays(30)))
         mvc
-            .get("/cases/${case.id}") { header("Authorization", auth) }
+            .get("/v1/cases/${case.id}") { header("Authorization", auth) }
             .andExpect { status { isForbidden() } }
             .andExpect { jsonPath("$.code") { value("grant_expired") } }
         mvc
-            .get("/cases/${case.id}") { header("Authorization", bearer(owner)) }
+            .get("/v1/cases/${case.id}") { header("Authorization", bearer(owner)) }
             .andExpect { status { isOk() } }
     }
 }

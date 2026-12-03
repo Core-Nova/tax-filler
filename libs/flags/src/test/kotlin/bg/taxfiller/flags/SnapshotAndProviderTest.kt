@@ -154,7 +154,7 @@ class SnapshotAndProviderTest {
     fun `the http source sends the bearer token and parses the answer`() {
         val seenAuth = AtomicReference<String?>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/flags/snapshot") { exchange ->
+        server.createContext("/v1/flags/snapshot") { exchange ->
             seenAuth.set(exchange.requestHeaders.getFirst("Authorization"))
             val body = """{"environment":"dev","revision":9,"flags":[]}""".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
@@ -174,7 +174,7 @@ class SnapshotAndProviderTest {
     @Test
     fun `the http source fails on a non-200 answer so the store keeps its snapshot`() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/flags/snapshot") { exchange ->
+        server.createContext("/v1/flags/snapshot") { exchange ->
             exchange.sendResponseHeaders(403, -1)
             exchange.close()
         }

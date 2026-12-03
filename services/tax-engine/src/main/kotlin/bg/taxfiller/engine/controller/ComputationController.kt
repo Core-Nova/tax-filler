@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController
 class ComputationController(
     private val service: ComputationService,
 ) {
-    @PostMapping("/v1/{year}/compute")
+    @PostMapping("/{year}/compute")
     @NoPermission(EngineAccess.STATELESS)
     fun compute(
         @PathVariable year: Int,
@@ -30,7 +30,7 @@ class ComputationController(
         @Suppress("UNUSED_PARAMETER") principal: Principal,
     ): Computation = service.compute(year, body)
 
-    @PostMapping("/v1/{year}/validate")
+    @PostMapping("/{year}/validate")
     @NoPermission(EngineAccess.STATELESS)
     fun validate(
         @PathVariable year: Int,
@@ -38,7 +38,7 @@ class ComputationController(
         @Suppress("UNUSED_PARAMETER") principal: Principal,
     ): ValidationResponse = service.validate(year, body)
 
-    @PostMapping("/v1/{year}/missing")
+    @PostMapping("/{year}/missing")
     @NoPermission(EngineAccess.STATELESS)
     fun missing(
         @PathVariable year: Int,

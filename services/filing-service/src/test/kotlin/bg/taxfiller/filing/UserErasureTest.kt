@@ -97,7 +97,7 @@ class UserErasureTest : StatusTestBase() {
         TABLES.forEach { rows(it, goneCase.id) shouldBe 0 }
         cases.find(keptCase.id) shouldNotBe null
         TABLES.forEach { rows(it, keptCase.id) shouldBe 1 }
-        mvc.get("/cases") { header("Authorization", bearer(gone)) }.andExpect {
+        mvc.get("/v1/cases") { header("Authorization", bearer(gone)) }.andExpect {
             status { isOk() }
             jsonPath("$.length()") { value(0) }
         }

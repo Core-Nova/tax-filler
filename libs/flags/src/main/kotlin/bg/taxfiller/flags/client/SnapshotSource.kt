@@ -14,7 +14,7 @@ fun interface SnapshotSource {
 }
 
 /**
- * Fetches `GET /flags/snapshot` from admin-service with a service bearer token that carries the scope
+ * Fetches `GET /v1/flags/snapshot` from admin-service with a service bearer token that carries the scope
  * `flags:read`. The token comes from a supplier so it can be renewed.
  */
 class HttpSnapshotSource(
@@ -26,7 +26,7 @@ class HttpSnapshotSource(
     override fun fetch(): FlagSnapshot {
         val request =
             HttpRequest
-                .newBuilder(baseUrl.resolve("/flags/snapshot"))
+                .newBuilder(baseUrl.resolve("/v1/flags/snapshot"))
                 .timeout(TIMEOUT)
                 .header("Authorization", "Bearer ${token()}")
                 .header("Accept", "application/json")

@@ -106,7 +106,7 @@ class UserErasureTest {
         repository.find(own2) shouldBe null
         repository.find(forClient) shouldNotBe null
         repository.find(others) shouldNotBe null
-        mvc.get("/preparations/$own1") { header("Authorization", "Bearer ${tokens.user(gone.toString())}") }.andExpect {
+        mvc.get("/v1/preparations/$own1") { header("Authorization", "Bearer ${tokens.user(gone.toString())}") }.andExpect {
             status { isNotFound() }
         }
     }

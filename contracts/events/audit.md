@@ -80,7 +80,7 @@ brings are ignored (tolerant reader) and not hashed. A record with another `sche
 field is dropped with a warning naming the reason. Duplicates (same `decisionId`) are acknowledged and not stored again.
 UPDATE, DELETE and TRUNCATE are refused by a trigger; only the retention function removes days older than 1 January
 five years before the current year. `GET /v1/audit/me` ("who saw my data": records whose `subject` or `owner` is the
-caller, made by someone else) and `GET /audit/chain/{day}` are in
+caller, made by someone else) and `GET /v1/audit/chain/{day}` are in
 [openapi/audit.yaml](../openapi/audit.yaml).
 
 ## Metrics

@@ -1,4 +1,4 @@
-"""``GET /users/me/export``: the caller's documents for the "export my data" file (M14, GDPR
+"""``GET /v1/users/me/export``: the caller's documents for the "export my data" file (M14, GDPR
 art. 15 and 20). The controller (this module's router) authenticates and refuses delegates; the use
 case is :class:`ExportService`. Only ids, metadata and short-lived download links leave: never the
 bytes, and never an extracted value or OCR text (those live in filing-service once confirmed)."""

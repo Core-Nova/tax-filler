@@ -49,7 +49,7 @@ class PasswordResetTest : IdentityTestBase() {
         email: String,
         ip: String = "10.${(0..255).random()}.${(0..255).random()}.${(1..254).random()}",
     ): ResultActionsDsl =
-        mvc.post("/password-reset/requests") {
+        mvc.post("/v1/password-reset/requests") {
             contentType = MediaType.APPLICATION_JSON
             header("X-Client-Ip", ip)
             content = json.writeValueAsString(mapOf("email" to email))
@@ -59,7 +59,7 @@ class PasswordResetTest : IdentityTestBase() {
         token: String,
         password: String = newPassword,
     ): ResultActionsDsl =
-        mvc.post("/password-reset/confirm") {
+        mvc.post("/v1/password-reset/confirm") {
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("token" to token, "newPassword" to password))
         }
@@ -95,7 +95,7 @@ class PasswordResetTest : IdentityTestBase() {
     @Test
     fun `an unverified account gets no email but the same answer`() {
         val email = newEmail()
-        mvc.post("/users") {
+        mvc.post("/v1/users") {
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("email" to email, "password" to PASSWORD))
         }
@@ -387,7 +387,7 @@ class PasswordResetTest : IdentityTestBase() {
     @Test
     fun `the endpoints are public and exempt from csrf, and a malformed address is a validation error`() {
         mvc
-            .post("/password-reset/requests") {
+            .post("/v1/password-reset/requests") {
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"email":"not-an-address"}"""
             }.andExpect {
@@ -395,7 +395,7 @@ class PasswordResetTest : IdentityTestBase() {
                 jsonPath("$.code") { value("validation_failed") }
             }
         mvc
-            .post("/password-reset/confirm") {
+            .post("/v1/password-reset/confirm") {
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"token":"x","newPassword":"y"}"""
             }.andExpect { status { isBadRequest() } }

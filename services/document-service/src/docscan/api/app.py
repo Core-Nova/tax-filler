@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Annotated, Any
 
 from anyio import to_thread
-from fastapi import Depends, FastAPI, Query, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -29,6 +29,7 @@ from .version import router as version_router
 
 log = logging.getLogger("docscan.http")
 
+API_PREFIX = "/v1"
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
@@ -87,7 +88,7 @@ def create_app(components: Components | None = None) -> FastAPI:
     app = FastAPI(title="document-service", version="0.1.0", lifespan=lifespan)
     app.state.c = c
     install_handlers(app)
-    app.include_router(export_router)
+    app.include_router(export_router, prefix=API_PREFIX)
     app.include_router(version_router)
 
     @app.middleware("http")
@@ -156,8 +157,10 @@ def create_app(components: Components | None = None) -> FastAPI:
             {"status": "up" if ok else "down", "checks": checks}, status_code=200 if ok else 503
         )
 
+    api = APIRouter(prefix=API_PREFIX)
+
     # ------------------------------------------------------------------ documents
-    @app.post("/documents", status_code=201)
+    @api.post("/documents", status_code=201)
     def create_document(body: CreateDocument, p: Auth) -> dict[str, Any]:
         return c.service.create(
             p,
@@ -168,15 +171,15 @@ def create_app(components: Components | None = None) -> FastAPI:
             size=body.size,
         )
 
-    @app.post("/documents/{document_id}/complete", status_code=202)
+    @api.post("/documents/{document_id}/complete", status_code=202)
     async def complete_document(document_id: str, p: Auth) -> dict[str, Any]:
         return await c.service.complete(p, document_id)
 
-    @app.get("/documents/{document_id}")
+    @api.get("/documents/{document_id}")
     def get_document(document_id: str, p: Auth) -> dict[str, Any]:
         return c.service.get(p, document_id)
 
-    @app.get("/documents/{document_id}/pages/{page}.png")
+    @api.get("/documents/{document_id}/pages/{page}.png")
     def get_page(document_id: str, page: str, p: Auth) -> Response:
         if not page.isdigit():
             raise not_found("page_not_found")
@@ -187,17 +190,18 @@ def create_app(components: Components | None = None) -> FastAPI:
             headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
         )
 
-    @app.delete("/documents/{document_id}", status_code=204)
+    @api.delete("/documents/{document_id}", status_code=204)
     async def delete_document(document_id: str, p: Auth) -> Response:
         await c.service.delete(p, document_id)
         return Response(status_code=204)
 
-    @app.get("/documents")
+    @api.get("/documents")
     def list_documents(
         p: Auth, case_id: Annotated[str | None, Query(alias="caseId", max_length=64)] = None
     ) -> dict[str, Any]:
         return {"documents": c.service.list(p, case_id)}
 
+    app.include_router(api)
     return app
 
 

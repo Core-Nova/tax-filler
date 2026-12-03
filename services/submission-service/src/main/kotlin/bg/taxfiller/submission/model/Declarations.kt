@@ -32,7 +32,7 @@ data class DeclaredChild(
 )
 
 /**
- * filing-service's `GET /cases/{id}/details/children`: what forms 2005 and 2006 need, at [caseVersion]. Read with
+ * filing-service's `GET /v1/cases/{id}/details/children`: what forms 2005 and 2006 need, at [caseVersion]. Read with
  * the caller's token on every download and only printed when [caseVersion] is the preparation's own version, so the
  * sheet never shows data of a later version. Never part of the stored snapshot.
  */

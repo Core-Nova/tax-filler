@@ -22,18 +22,18 @@ export class HttpAdminFlagsClient implements AdminFlagsClient {
   constructor(private baseUrl: string) {}
 
   list(token: string, environment: string | undefined) {
-    return this.call(token, 'GET', `/admin/flags${envQuery(environment)}`);
+    return this.call(token, 'GET', `/v1/admin/flags${envQuery(environment)}`);
   }
   update(token: string, key: string, environment: string | undefined, rule: unknown) {
-    const path = `/admin/flags/${encodeURIComponent(key)}${envQuery(environment)}`;
+    const path = `/v1/admin/flags/${encodeURIComponent(key)}${envQuery(environment)}`;
     return this.call(token, 'PUT', path, rule);
   }
   history(token: string, key: string, environment: string | undefined) {
-    const path = `/admin/flags/${encodeURIComponent(key)}/history${envQuery(environment)}`;
+    const path = `/v1/admin/flags/${encodeURIComponent(key)}/history${envQuery(environment)}`;
     return this.call(token, 'GET', path);
   }
   evaluate(token: string, key: string, query: string) {
-    return this.call(token, 'GET', `/admin/flags/${encodeURIComponent(key)}/evaluate?${query}`);
+    return this.call(token, 'GET', `/v1/admin/flags/${encodeURIComponent(key)}/evaluate?${query}`);
   }
 
   private call(token: string, method: string, path: string, body?: unknown) {

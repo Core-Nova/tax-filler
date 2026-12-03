@@ -53,7 +53,7 @@ class AdminApiTest : IdentityTestBase() {
         caller: UUID,
         callerRole: Role,
         email: String,
-    ) = mvc.get("/admin/users?email=$email") { with(token(caller, callerRole)) }
+    ) = mvc.get("/v1/admin/users?email=$email") { with(token(caller, callerRole)) }
 
     private fun act(
         path: String,
@@ -81,7 +81,7 @@ class AdminApiTest : IdentityTestBase() {
         }
         // no partial match, no match is an empty list
         search(support, Role.SUPPORT, email.substringBefore("@")).andExpect { jsonPath("$.users.length()") { value(0) } }
-        mvc.get("/admin/users") { with(token(support, Role.SUPPORT)) }.andExpect {
+        mvc.get("/v1/admin/users") { with(token(support, Role.SUPPORT)) }.andExpect {
             status { isBadRequest() }
             jsonPath("$.code") { value("email_required") }
         }
@@ -91,7 +91,7 @@ class AdminApiTest : IdentityTestBase() {
     fun `the status is unverified, locked or active as the account stands`() {
         val (support, _) = createUser(Role.ADMIN)
         val unverified = newEmail()
-        mvc.post("/users") {
+        mvc.post("/v1/users") {
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("email" to unverified, "password" to PASSWORD))
         }
@@ -110,11 +110,11 @@ class AdminApiTest : IdentityTestBase() {
         val (target, email) = createUser()
         search(analyst, Role.ANALYST, email).andExpect { status { isForbidden() } }
         listOf("lock", "unlock", "resend-verification", "sign-out-everywhere").forEach {
-            act("/admin/users/$target/$it", analyst, Role.ANALYST).andExpect { status { isForbidden() } }
+            act("/v1/admin/users/$target/$it", analyst, Role.ANALYST).andExpect { status { isForbidden() } }
         }
-        mvc.get("/admin/users/$target/sessions") { with(token(analyst, Role.ANALYST)) }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/admin/users/$target/sessions") { with(token(analyst, Role.ANALYST)) }.andExpect { status { isForbidden() } }
         mvc
-            .put("/admin/users/$target/roles") {
+            .put("/v1/admin/users/$target/roles") {
                 with(token(analyst, Role.ANALYST))
                 with(csrf())
                 contentType = MediaType.APPLICATION_JSON
@@ -128,10 +128,10 @@ class AdminApiTest : IdentityTestBase() {
         val (_, email) = createUser()
         search(user, Role.TAX_USER, email).andExpect { status { isForbidden() } }
         mvc
-            .get("/admin/users?email=$email") {
+            .get("/v1/admin/users?email=$email") {
                 with(jwt().jwt { it.subject("taxfiller-bff-service").claim("scope", "flags:read") })
             }.andExpect { status { isForbidden() } }
-        mvc.get("/admin/users?email=$email").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/admin/users?email=$email").andExpect { status { isUnauthorized() } }
     }
 
     @Test
@@ -140,7 +140,7 @@ class AdminApiTest : IdentityTestBase() {
         val (_, email) = createUser()
         val actor = UUID.randomUUID()
         mvc
-            .get("/admin/users?email=$email") {
+            .get("/v1/admin/users?email=$email") {
                 with(
                     jwt().jwt {
                         it
@@ -156,7 +156,7 @@ class AdminApiTest : IdentityTestBase() {
                 jsonPath("$.code") { value("staff_role_required") }
             }
         mvc
-            .get("/admin/users?email=$email") {
+            .get("/v1/admin/users?email=$email") {
                 with(
                     jwt().jwt {
                         it.subject(admin.toString()).claim("roles", listOf("ADMIN", "TAX_USER")).claim("amr", listOf("pwd")).claim(
@@ -178,7 +178,7 @@ class AdminApiTest : IdentityTestBase() {
         val (admin, _) = createUser(Role.ADMIN)
         val (_, email) = createUser()
         mvc
-            .get("/admin/users?email=$email") {
+            .get("/v1/admin/users?email=$email") {
                 with(
                     jwt().jwt {
                         it
@@ -198,9 +198,9 @@ class AdminApiTest : IdentityTestBase() {
     fun `support locks and unlocks, and the locked account cannot sign in`() {
         val (support, _) = createUser(Role.SUPPORT)
         val (target, email) = createUser()
-        act("/admin/users/$target/lock", support, Role.SUPPORT).andExpect { status { isNoContent() } }
+        act("/v1/admin/users/$target/lock", support, Role.SUPPORT).andExpect { status { isNoContent() } }
         search(support, Role.SUPPORT, email).andExpect { jsonPath("$.users[0].status") { value("locked") } }
-        act("/admin/users/$target/unlock", support, Role.SUPPORT).andExpect { status { isNoContent() } }
+        act("/v1/admin/users/$target/unlock", support, Role.SUPPORT).andExpect { status { isNoContent() } }
         search(support, Role.SUPPORT, email).andExpect { jsonPath("$.users[0].status") { value("active") } }
     }
 
@@ -210,7 +210,7 @@ class AdminApiTest : IdentityTestBase() {
         val (target, email) = createUser()
         jdbc.sql("update app_user set failed_logins = 5, locked_until = now() + interval '15 minutes' where id = ?").param(target).update()
         search(support, Role.SUPPORT, email).andExpect { jsonPath("$.users[0].status") { value("locked") } }
-        act("/admin/users/$target/unlock", support, Role.SUPPORT).andExpect { status { isNoContent() } }
+        act("/v1/admin/users/$target/unlock", support, Role.SUPPORT).andExpect { status { isNoContent() } }
         search(support, Role.SUPPORT, email).andExpect { jsonPath("$.users[0].status") { value("active") } }
     }
 
@@ -218,43 +218,43 @@ class AdminApiTest : IdentityTestBase() {
     fun `nobody locks their own account, and support cannot touch an admin`() {
         val (admin, _) = createUser(Role.ADMIN)
         val (support, _) = createUser(Role.SUPPORT)
-        act("/admin/users/$admin/lock", admin, Role.ADMIN).andExpect {
+        act("/v1/admin/users/$admin/lock", admin, Role.ADMIN).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("cannot_lock_self") }
         }
-        act("/admin/users/$admin/lock", support, Role.SUPPORT).andExpect {
+        act("/v1/admin/users/$admin/lock", support, Role.SUPPORT).andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("admin_account_protected") }
         }
-        act("/admin/users/$admin/sign-out-everywhere", support, Role.SUPPORT).andExpect { status { isForbidden() } }
+        act("/v1/admin/users/$admin/sign-out-everywhere", support, Role.SUPPORT).andExpect { status { isForbidden() } }
     }
 
     @Test
     fun `unknown and malformed ids are 404`() {
         val (support, _) = createUser(Role.SUPPORT)
-        act("/admin/users/${UUID.randomUUID()}/lock", support, Role.SUPPORT).andExpect { status { isNotFound() } }
-        act("/admin/users/not-a-uuid/lock", support, Role.SUPPORT).andExpect { status { isNotFound() } }
+        act("/v1/admin/users/${UUID.randomUUID()}/lock", support, Role.SUPPORT).andExpect { status { isNotFound() } }
+        act("/v1/admin/users/not-a-uuid/lock", support, Role.SUPPORT).andExpect { status { isNotFound() } }
     }
 
     @Test
     fun `resend sends a new link to an unverified account within the limits and refuses a verified one`() {
         val (support, _) = createUser(Role.SUPPORT)
         val email = newEmail()
-        mvc.post("/users") {
+        mvc.post("/v1/users") {
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("email" to email, "password" to PASSWORD))
         }
         val id = userId(email)
         notifier.sent.filter { it.email == email } shouldHaveSize 1
         // the first link was sent less than a minute ago: the existing limit swallows the resend
-        act("/admin/users/$id/resend-verification", support, Role.SUPPORT).andExpect { status { isNoContent() } }
+        act("/v1/admin/users/$id/resend-verification", support, Role.SUPPORT).andExpect { status { isNoContent() } }
         notifier.sent.filter { it.email == email } shouldHaveSize 1
         clock.advance(java.time.Duration.ofMinutes(2))
-        act("/admin/users/$id/resend-verification", support, Role.SUPPORT).andExpect { status { isNoContent() } }
+        act("/v1/admin/users/$id/resend-verification", support, Role.SUPPORT).andExpect { status { isNoContent() } }
         notifier.sent.filter { it.email == email } shouldHaveSize 2
 
         val (verified, _) = createUser()
-        act("/admin/users/$verified/resend-verification", support, Role.SUPPORT).andExpect {
+        act("/v1/admin/users/$verified/resend-verification", support, Role.SUPPORT).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("already_verified") }
         }
@@ -276,11 +276,11 @@ class AdminApiTest : IdentityTestBase() {
             status { isOk() }
             jsonPath("$.id") { value(target.toString()) }
         }
-        mvc.get("/admin/users?email=${emailOf(target)}") { with(token(admin, Role.ADMIN)) }.andExpect {
+        mvc.get("/v1/admin/users?email=${emailOf(target)}") { with(token(admin, Role.ADMIN)) }.andExpect {
             jsonPath("$.users[0].roles") { value(Matchers.contains("ACCOUNTANT", "ANALYST", "TAX_USER")) }
         }
         putRoles(target, admin, Role.ADMIN, """{"roles":[]}""").andExpect { status { isOk() } }
-        mvc.get("/admin/users?email=${emailOf(target)}") { with(token(admin, Role.ADMIN)) }.andExpect {
+        mvc.get("/v1/admin/users?email=${emailOf(target)}") { with(token(admin, Role.ADMIN)) }.andExpect {
             jsonPath("$.users[0].roles") { value(Matchers.contains("TAX_USER")) }
         }
         putRoles(target, admin, Role.ADMIN, """{"roles":["WIZARD"]}""").andExpect {
@@ -295,7 +295,7 @@ class AdminApiTest : IdentityTestBase() {
         caller: UUID,
         role: Role,
         body: String,
-    ) = mvc.put("/admin/users/$target/roles") {
+    ) = mvc.put("/v1/admin/users/$target/roles") {
         with(token(caller, role))
         with(csrf())
         contentType = MediaType.APPLICATION_JSON
@@ -313,7 +313,7 @@ class AdminApiTest : IdentityTestBase() {
     fun `an admin cannot remove their own admin role`() {
         val (admin, _) = createUser(Role.ADMIN)
         mvc
-            .put("/admin/users/$admin/roles") {
+            .put("/v1/admin/users/$admin/roles") {
                 with(token(admin, Role.ADMIN))
                 with(csrf())
                 contentType = MediaType.APPLICATION_JSON
@@ -323,7 +323,7 @@ class AdminApiTest : IdentityTestBase() {
                 jsonPath("$.code") { value("cannot_remove_own_admin") }
             }
         mvc
-            .put("/admin/users/$admin/roles") {
+            .put("/v1/admin/users/$admin/roles") {
                 with(token(admin, Role.ADMIN))
                 with(csrf())
                 contentType = MediaType.APPLICATION_JSON
@@ -335,11 +335,11 @@ class AdminApiTest : IdentityTestBase() {
     fun `sessions list is empty for an account that never signed in`() {
         val (support, _) = createUser(Role.SUPPORT)
         val (target, _) = createUser()
-        mvc.get("/admin/users/$target/sessions") { with(token(support, Role.SUPPORT)) }.andExpect {
+        mvc.get("/v1/admin/users/$target/sessions") { with(token(support, Role.SUPPORT)) }.andExpect {
             status { isOk() }
             jsonPath("$.sessions.length()") { value(0) }
         }
-        act("/admin/users/$target/sign-out-everywhere", support, Role.SUPPORT).andExpect { status { isNoContent() } }
+        act("/v1/admin/users/$target/sign-out-everywhere", support, Role.SUPPORT).andExpect { status { isNoContent() } }
     }
 
     @Test
@@ -348,7 +348,7 @@ class AdminApiTest : IdentityTestBase() {
         val (analyst, _) = createUser(Role.ANALYST)
         val (target, email) = createUser()
         search(support, Role.SUPPORT, email)
-        act("/admin/users/$target/lock", support, Role.SUPPORT)
+        act("/v1/admin/users/$target/lock", support, Role.SUPPORT)
         search(analyst, Role.ANALYST, email)
 
         val messages = lines.list.map { it.formattedMessage }

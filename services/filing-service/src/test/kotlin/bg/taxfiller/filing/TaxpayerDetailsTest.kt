@@ -80,7 +80,7 @@ abstract class CaseApiTestBase {
         body: String,
         ifMatch: Int? = null,
     ): ResultActionsDsl =
-        mvc.put("/cases/$caseId/details") {
+        mvc.put("/v1/cases/$caseId/details") {
             header("Authorization", auth)
             ifMatch?.let { header("If-Match", "\"$it\"") }
             contentType = MediaType.APPLICATION_JSON
@@ -93,7 +93,7 @@ abstract class CaseApiTestBase {
         key: String,
         value: String,
     ): ResultActionsDsl =
-        mvc.put("/cases/$caseId/answers/$key") {
+        mvc.put("/v1/cases/$caseId/answers/$key") {
             header("Authorization", auth)
             contentType = MediaType.APPLICATION_JSON
             content = """{"value":"$value"}"""
@@ -131,7 +131,7 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
             .andExpect { status { isOk() } }
             .andExpect { header { string("Cache-Control", "no-store") } }
 
-        val masked = body(getJson("/cases/${case.id}/details", bearer(owner)))
+        val masked = body(getJson("/v1/cases/${case.id}/details", bearer(owner)))
         masked["stored"]["egn"].asText() shouldBe "******" + person.egn.takeLast(4)
         masked["stored"]["iban"].asText() shouldBe person.iban
         masked["stored"]["address"].asText() shouldBe "гр. Примерград, ул. Тестова 1"
@@ -139,7 +139,7 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
         masked["stored"]["details"]["relief.home_repair"].asText() shouldBe "150.50"
         masked["suggested"].isNull shouldBe true
 
-        val revealed = body(getJson("/cases/${case.id}/details?reveal=egn", bearer(owner)))
+        val revealed = body(getJson("/v1/cases/${case.id}/details?reveal=egn", bearer(owner)))
         revealed["stored"]["egn"].asText() shouldBe person.egn
     }
 
@@ -170,8 +170,8 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
         putDetails(case.id, bearer(owner), fullDetails()).andExpect { status { isOk() } }
 
         val auth = delegated(owner, Scopes.CASE_READ)
-        body(getJson("/cases/${case.id}/details", auth))["stored"]["egn"].asText() shouldBe "******" + person.egn.takeLast(4)
-        getJson("/cases/${case.id}/details?reveal=egn", auth).andExpect {
+        body(getJson("/v1/cases/${case.id}/details", auth))["stored"]["egn"].asText() shouldBe "******" + person.egn.takeLast(4)
+        getJson("/v1/cases/${case.id}/details?reveal=egn", auth).andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("owner_in_person_required") }
         }
@@ -182,15 +182,15 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
         val owner = user()
         val case = newCase(owner)
         val stranger = bearer(user())
-        getJson("/cases/${case.id}/details", stranger).andExpect {
+        getJson("/v1/cases/${case.id}/details", stranger).andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("case_not_found") }
         }
         putDetails(case.id, stranger, fullDetails()).andExpect { status { isNotFound() } }
-        getJson("/cases/${UUID.randomUUID()}/details", stranger).andExpect { status { isNotFound() } }
+        getJson("/v1/cases/${UUID.randomUUID()}/details", stranger).andExpect { status { isNotFound() } }
         // a delegate may read with case:read but not write
         putDetails(case.id, delegated(owner, Scopes.CASE_READ), fullDetails()).andExpect { status { isForbidden() } }
-        getJson("/cases/${case.id}/details", delegated(owner, Scopes.DOCUMENTS_READ)).andExpect { status { isForbidden() } }
+        getJson("/v1/cases/${case.id}/details", delegated(owner, Scopes.DOCUMENTS_READ)).andExpect { status { isForbidden() } }
         putDetails(case.id, delegated(owner, Scopes.CASE_WRITE), fullDetails()).andExpect { status { isOk() } }
     }
 
@@ -230,7 +230,7 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
             )
         // nothing was stored and the version did not move
         version(case.id) shouldBe case.version
-        body(getJson("/cases/${case.id}/details", bearer(owner)))["stored"]["firstName"].isNull shouldBe true
+        body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["stored"]["firstName"].isNull shouldBe true
     }
 
     @Test
@@ -288,7 +288,7 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
             bearer(owner),
             """{"egn":"$maskedNumber","firstName":"  Тест  ","address":""}""",
         ).andExpect { status { isOk() } }
-        val now = body(getJson("/cases/${case.id}/details?reveal=egn", bearer(owner)))["stored"]
+        val now = body(getJson("/v1/cases/${case.id}/details?reveal=egn", bearer(owner)))["stored"]
         now["egn"].asText() shouldBe person.egn
         now["firstName"].asText() shouldBe "Тест"
         now["address"].isNull shouldBe true
@@ -314,7 +314,7 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
             UUID.fromString(owner),
         )
 
-        val suggested = body(getJson("/cases/${case.id}/details", bearer(owner)))["suggested"]
+        val suggested = body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["suggested"]
         suggested["firstName"].asText() shouldBe person.firstName
         suggested["middleName"].asText() shouldBe person.middleName
         suggested["lastName"].asText() shouldBe person.familyName
@@ -327,7 +327,7 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
             .single() shouldBe 0
 
         putDetails(case.id, bearer(owner), """{"firstName":"Тест"}""").andExpect { status { isOk() } }
-        body(getJson("/cases/${case.id}/details", bearer(owner)))["suggested"].isNull shouldBe true
+        body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["suggested"].isNull shouldBe true
     }
 
     @Test
@@ -340,14 +340,14 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
         LoggerFactory.getLogger("capture-check").info("capture-check")
         try {
             putDetails(case.id, bearer(owner), fullDetails()).andExpect { status { isOk() } }
-            getJson("/cases/${case.id}/details?reveal=egn", bearer(owner)).andExpect { status { isOk() } }
+            getJson("/v1/cases/${case.id}/details?reveal=egn", bearer(owner)).andExpect { status { isOk() } }
             putDetails(
                 case.id,
                 bearer(owner),
                 """{"egn":"${person.egn}9","iban":"${person.iban}0"}""",
             ).andExpect { status { isBadRequest() } }
-            getJson("/cases/${case.id}/computation", bearer(owner)).andExpect { status { isOk() } }
-            getJson("/cases/${case.id}/missing", bearer(owner)).andExpect { status { isOk() } }
+            getJson("/v1/cases/${case.id}/computation", bearer(owner)).andExpect { status { isOk() } }
+            getJson("/v1/cases/${case.id}/missing", bearer(owner)).andExpect { status { isOk() } }
         } finally {
             root.detachAppender(appender)
         }
@@ -393,7 +393,7 @@ class DetailsSuggestionMaskingTest : CaseApiTestBase() {
     fun `a delegate sees the suggested personal number and IBAN masked`() {
         val owner = user()
         val case = caseWithDocument(owner)
-        val suggested = body(getJson("/cases/${case.id}/details", delegated(owner, Scopes.CASE_READ)))["suggested"]
+        val suggested = body(getJson("/v1/cases/${case.id}/details", delegated(owner, Scopes.CASE_READ)))["suggested"]
         suggested["egn"].asText() shouldBe "*".repeat(person.egn.length - 4) + person.egn.takeLast(4)
         suggested["iban"].asText() shouldBe "*".repeat(person.iban.length - 4) + person.iban.takeLast(4)
     }
@@ -402,7 +402,7 @@ class DetailsSuggestionMaskingTest : CaseApiTestBase() {
     fun `the owner sees the suggestion in full`() {
         val owner = user()
         val case = caseWithDocument(owner)
-        val suggested = body(getJson("/cases/${case.id}/details", bearer(owner)))["suggested"]
+        val suggested = body(getJson("/v1/cases/${case.id}/details", bearer(owner)))["suggested"]
         suggested["egn"].asText() shouldBe person.egn
         suggested["iban"].asText() shouldBe person.iban
     }

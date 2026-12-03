@@ -58,7 +58,7 @@ class AccountDeletionTest : IdentityTestBase() {
         id: UUID,
         password: String = PASSWORD,
     ): ResultActionsDsl =
-        mvc.delete("/users/me") {
+        mvc.delete("/v1/users/me") {
             with(owner(id))
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("password" to password))
@@ -140,14 +140,14 @@ class AccountDeletionTest : IdentityTestBase() {
                 param("username", email)
                 param("password", PASSWORD)
             }.andExpect { redirectedUrl("/login?error") }
-        mvc.get("/users/me") { with(owner(id)) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/users/me") { with(owner(id)) }.andExpect { status { isNotFound() } }
     }
 
     @Test
     fun `a delegate's token, a wrong password and an already deleted account are refused`() {
         val (id, _) = createUser()
         mvc
-            .delete("/users/me") {
+            .delete("/v1/users/me") {
                 with(
                     jwt().jwt {
                         it
@@ -172,7 +172,7 @@ class AccountDeletionTest : IdentityTestBase() {
             .query(Int::class.java)
             .single() shouldBe 1
         mvc
-            .delete("/users/me") {
+            .delete("/v1/users/me") {
                 with(owner(id))
                 contentType = MediaType.APPLICATION_JSON
                 content = "{}"
@@ -206,7 +206,7 @@ class AccountDeletionTest : IdentityTestBase() {
         val refresh = tokens["refresh_token"]?.asText()
 
         mvc
-            .delete("/users/me") {
+            .delete("/v1/users/me") {
                 header("Authorization", "Bearer $access")
                 contentType = MediaType.APPLICATION_JSON
                 content = json.writeValueAsString(mapOf("password" to PASSWORD))
@@ -270,14 +270,14 @@ class AccountDeletionTest : IdentityTestBase() {
             }
         }
 
-        mvc.get("/users/$id/erasure") { with(staff(support, Role.SUPPORT)) }.andExpect {
+        mvc.get("/v1/users/$id/erasure") { with(staff(support, Role.SUPPORT)) }.andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("erasure_not_found") }
         }
         deleteMe(id).andExpect { status { isAccepted() } }
-        mvc.get("/users/$id/erasure") { with(staff(analyst, Role.ANALYST)) }.andExpect { status { isForbidden() } }
-        mvc.get("/users/$id/erasure") { with(owner(id)) }.andExpect { status { isForbidden() } }
-        mvc.get("/users/$id/erasure") { with(staff(support, Role.SUPPORT)) }.andExpect {
+        mvc.get("/v1/users/$id/erasure") { with(staff(analyst, Role.ANALYST)) }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/users/$id/erasure") { with(owner(id)) }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/users/$id/erasure") { with(staff(support, Role.SUPPORT)) }.andExpect {
             status { isOk() }
             jsonPath("$.complete") { value(false) }
             jsonPath("$.services.length()") { value(4) }
@@ -331,12 +331,12 @@ class AccountDeletionTest : IdentityTestBase() {
                     .claim("amr", listOf("otp"))
                     .claim("azp", "taxfiller-admin")
             }
-        mvc.get("/users/$id/erasure") { with(auth) }.andExpect {
+        mvc.get("/v1/users/$id/erasure") { with(auth) }.andExpect {
             jsonPath("$.complete") { value(false) }
             jsonPath("$.services[?(@.service == 'filing-service')].confirmedAt") { value("2026-11-17T10:00:00Z") }
         }
         listOf("submission-service", "document-service", "notification-service").forEach { confirm(id, it) }
-        mvc.get("/users/$id/erasure") { with(auth) }.andExpect { jsonPath("$.complete") { value(true) } }
+        mvc.get("/v1/users/$id/erasure") { with(auth) }.andExpect { jsonPath("$.complete") { value(true) } }
     }
 
     // --- the browser sign-in through the BFF client, for a real refresh token

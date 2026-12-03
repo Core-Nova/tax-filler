@@ -31,23 +31,23 @@ export class HttpIdentityDelegationClient implements IdentityDelegationClient {
   ) {}
 
   list(token: string) {
-    return this.call(token, 'GET', '/delegations');
+    return this.call(token, 'GET', '/v1/delegations');
   }
   invite(token: string, body: unknown) {
-    return this.call(token, 'POST', '/delegations/invitations', body);
+    return this.call(token, 'POST', '/v1/delegations/invitations', body);
   }
   cancelInvitation(token: string, invitationId: string) {
     return this.call(
       token,
       'DELETE',
-      `/delegations/invitations/${encodeURIComponent(invitationId)}`,
+      `/v1/delegations/invitations/${encodeURIComponent(invitationId)}`,
     );
   }
   accept(token: string, code: string) {
-    return this.call(token, 'POST', '/delegations/invitations/accept', { code });
+    return this.call(token, 'POST', '/v1/delegations/invitations/accept', { code });
   }
   revoke(token: string, grantId: string) {
-    return this.call(token, 'DELETE', `/delegations/${encodeURIComponent(grantId)}`);
+    return this.call(token, 'DELETE', `/v1/delegations/${encodeURIComponent(grantId)}`);
   }
 
   async exchange(subjectToken: string, grantId: string): Promise<UpstreamResponse> {

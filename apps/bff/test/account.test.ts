@@ -29,7 +29,9 @@ const defaults = (): Record<ExportPart, UpstreamResponse> => ({
   },
   submission: {
     status: 200,
-    body: { preparations: [{ id: PREP, caseId: CASE, pdfPath: `/preparations/${PREP}/form.pdf` }] },
+    body: {
+      preparations: [{ id: PREP, caseId: CASE, pdfPath: `/v1/preparations/${PREP}/form.pdf` }],
+    },
   },
   notifications: {
     status: 200,

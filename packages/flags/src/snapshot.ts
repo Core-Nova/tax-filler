@@ -53,7 +53,7 @@ export function parseSnapshot(body: unknown): FlagSnapshot {
 }
 
 /**
- * Fetches `GET /flags/snapshot` from admin-service with a service bearer token that carries the
+ * Fetches `GET /v1/flags/snapshot` from admin-service with a service bearer token that carries the
  * scope `flags:read`.
  */
 export class HttpSnapshotSource implements SnapshotSource {
@@ -64,7 +64,7 @@ export class HttpSnapshotSource implements SnapshotSource {
   ) {}
 
   async fetch(): Promise<FlagSnapshot> {
-    const response = await fetch(new URL('/flags/snapshot', this.baseUrl), {
+    const response = await fetch(new URL('/v1/flags/snapshot', this.baseUrl), {
       headers: { authorization: `Bearer ${await this.token()}`, accept: 'application/json' },
       signal: AbortSignal.timeout(this.timeoutMs),
     });

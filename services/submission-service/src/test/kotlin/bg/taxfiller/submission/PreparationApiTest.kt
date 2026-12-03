@@ -72,7 +72,7 @@ class PreparationApiTest {
         auth: String,
         key: String? = null,
     ): ResultActionsDsl =
-        mvc.post("/preparations") {
+        mvc.post("/v1/preparations") {
             header("Authorization", auth)
             key?.let { header("Idempotency-Key", it) }
             contentType = MediaType.APPLICATION_JSON
@@ -104,9 +104,9 @@ class PreparationApiTest {
         created.has("snapshot") shouldBe false
         val id = created["id"].asText()
 
-        body(mvc.get("/preparations/$id") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }) shouldBe created
+        body(mvc.get("/v1/preparations/$id") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }) shouldBe created
         val listed =
-            body(mvc.get("/preparations?caseId=$caseId") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } })
+            body(mvc.get("/v1/preparations?caseId=$caseId") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } })
         listed["preparations"].map { it["id"].asText() } shouldBe listOf(id)
 
         val row = repository.find(UUID.fromString(id))!!
@@ -201,18 +201,18 @@ class PreparationApiTest {
 
         // the stranger cannot learn that a preparation for this case and version exists
         prepare(caseId, 3, bearer(stranger)).andExpect { status { isNotFound() } }
-        mvc.get("/preparations/$id") { header("Authorization", bearer(stranger)) }.andExpect {
+        mvc.get("/v1/preparations/$id") { header("Authorization", bearer(stranger)) }.andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("preparation_not_found") }
         }
-        mvc.get("/preparations/$id/form.pdf") { header("Authorization", bearer(stranger)) }.andExpect { status { isNotFound() } }
-        mvc.get("/preparations?caseId=$caseId") { header("Authorization", bearer(stranger)) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer(stranger)) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/preparations?caseId=$caseId") { header("Authorization", bearer(stranger)) }.andExpect { status { isNotFound() } }
         mvc
             .get(
-                "/preparations?caseId=${UUID.randomUUID()}",
+                "/v1/preparations?caseId=${UUID.randomUUID()}",
             ) { header("Authorization", bearer(stranger)) }
             .andExpect { status { isNotFound() } }
-        mvc.get("/preparations/${UUID.randomUUID()}") { header("Authorization", bearer(owner)) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/preparations/${UUID.randomUUID()}") { header("Authorization", bearer(owner)) }.andExpect { status { isNotFound() } }
     }
 
     @Test
@@ -318,7 +318,7 @@ class PreparationApiTest {
         filing.cases[caseId]!!.version = 4
         val v4 = body(prepare(caseId, 4, bearer(owner)).andExpect { status { isCreated() } })["id"].asText()
 
-        val listed = body(mvc.get("/preparations?caseId=$caseId") { header("Authorization", bearer(owner)) })
+        val listed = body(mvc.get("/v1/preparations?caseId=$caseId") { header("Authorization", bearer(owner)) })
         listed["preparations"].map { it["id"].asText() } shouldBe listOf(v4, v3)
     }
 
@@ -327,7 +327,7 @@ class PreparationApiTest {
         val owner = user()
         val caseId = filing.add(owner)
         val listed =
-            body(mvc.get("/preparations?caseId=$caseId") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } })
+            body(mvc.get("/v1/preparations?caseId=$caseId") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } })
         listed["preparations"].size() shouldBe 0
     }
 
@@ -340,23 +340,23 @@ class PreparationApiTest {
             jsonPath("$.code") { value("validation_failed") }
         }
         mvc
-            .post("/preparations") {
+            .post("/v1/preparations") {
                 header("Authorization", bearer(owner))
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"caseId":"$caseId"}"""
             }.andExpect { status { isBadRequest() } }
-        mvc.get("/preparations") { header("Authorization", bearer(owner)) }.andExpect {
+        mvc.get("/v1/preparations") { header("Authorization", bearer(owner)) }.andExpect {
             status { isBadRequest() }
             jsonPath("$.code") { value("validation_failed") }
         }
-        mvc.get("/preparations?caseId=nope") { header("Authorization", bearer(owner)) }.andExpect { status { isBadRequest() } }
+        mvc.get("/v1/preparations?caseId=nope") { header("Authorization", bearer(owner)) }.andExpect { status { isBadRequest() } }
         mvc
-            .post("/preparations") {
+            .post("/v1/preparations") {
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"caseId":"$caseId","caseVersion":3}"""
             }.andExpect { status { isUnauthorized() } }
-        mvc.get("/preparations/${UUID.randomUUID()}").andExpect { status { isUnauthorized() } }
-        mvc.get("/preparations/${UUID.randomUUID()}/form.pdf").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/preparations/${UUID.randomUUID()}").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/preparations/${UUID.randomUUID()}/form.pdf").andExpect { status { isUnauthorized() } }
     }
 
     @Test
@@ -397,9 +397,9 @@ class PreparationApiTest {
         created["electronicOnly"].asBoolean() shouldBe true
         created["electronicOnlyReason"].asText() shouldBe "self_insured_electronic_only"
         val id = created["id"].asText()
-        val read = body(mvc.get("/preparations/$id") { header("Authorization", bearer(owner)) })
+        val read = body(mvc.get("/v1/preparations/$id") { header("Authorization", bearer(owner)) })
         read["channels"].map { it.asText() } shouldBe listOf("electronic")
-        val listed = body(mvc.get("/preparations?caseId=$caseId") { header("Authorization", bearer(owner)) })
+        val listed = body(mvc.get("/v1/preparations?caseId=$caseId") { header("Authorization", bearer(owner)) })
         listed["preparations"][0]["electronicOnly"].asBoolean() shouldBe true
     }
 
@@ -411,7 +411,7 @@ class PreparationApiTest {
 
         val response =
             mvc
-                .get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
+                .get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
                 .andExpect {
                     status { isOk() }
                     header { string("Cache-Control", "private, no-store") }
@@ -422,17 +422,17 @@ class PreparationApiTest {
         String(response.contentAsByteArray, 0, 5, Charsets.ISO_8859_1) shouldStartWith "%PDF-"
         val again =
             mvc
-                .get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
+                .get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
                 .andReturn()
                 .response.contentAsByteArray
         again.contentEquals(response.contentAsByteArray) shouldBe true
 
         // a delegate who lost the scope is refused on the very next request
-        mvc.get("/preparations/$id/form.pdf") { header("Authorization", delegated(owner, scopes = setOf(Scopes.CASE_READ))) }.andExpect {
+        mvc.get("/v1/preparations/$id/form.pdf") { header("Authorization", delegated(owner, scopes = setOf(Scopes.CASE_READ))) }.andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("permission_missing") }
         }
-        mvc.get("/preparations/$id/form.pdf") { header("Authorization", delegated(owner)) }.andExpect { status { isOk() } }
+        mvc.get("/v1/preparations/$id/form.pdf") { header("Authorization", delegated(owner)) }.andExpect { status { isOk() } }
     }
 
     @Test
@@ -440,7 +440,7 @@ class PreparationApiTest {
         val owner = user()
         val plain = filing.add(owner)
         val plainId = body(prepare(plain, 3, bearer(owner)))["id"].asText()
-        mvc.get("/preparations/$plainId/form.pdf") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
+        mvc.get("/v1/preparations/$plainId/form.pdf") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
         filing.declarationCalls shouldBe emptyList()
 
         val withChildren =
@@ -452,7 +452,7 @@ class PreparationApiTest {
         filing.tokensSeen.clear()
         val pdf =
             mvc
-                .get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
+                .get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
                 .andExpect { status { isOk() } }
                 .andReturn()
                 .response.contentAsByteArray
@@ -470,7 +470,7 @@ class PreparationApiTest {
 
         // filing not answering leaves the sheets blank; the PDF is still served
         filing.down = true
-        mvc.get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
+        mvc.get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
     }
 
     private fun pdfText(pdf: ByteArray): String =
@@ -487,7 +487,7 @@ class PreparationApiTest {
         val owner = user()
         val plain = filing.add(owner)
         val plainId = body(prepare(plain, 3, bearer(owner)))["id"].asText()
-        mvc.get("/preparations/$plainId/form.pdf") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
+        mvc.get("/v1/preparations/$plainId/form.pdf") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
         filing.partiesCalls shouldBe emptyList()
 
         val claimed =
@@ -499,7 +499,7 @@ class PreparationApiTest {
         filing.tokensSeen.clear()
         val pdf =
             mvc
-                .get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
+                .get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
                 .andExpect { status { isOk() } }
                 .andReturn()
                 .response.contentAsByteArray
@@ -513,7 +513,7 @@ class PreparationApiTest {
         // the snapshot never holds them
         val stored =
             mvc
-                .get("/preparations/$id") { header("Authorization", bearer(owner)) }
+                .get("/v1/preparations/$id") { header("Authorization", bearer(owner)) }
                 .andReturn()
                 .response.contentAsString
         stored.contains(SampleData.SPOUSE_EGN) shouldBe false
@@ -523,7 +523,7 @@ class PreparationApiTest {
         filing.down = true
         val blank =
             mvc
-                .get("/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
+                .get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
                 .andExpect { status { isOk() } }
                 .andReturn()
                 .response.contentAsByteArray

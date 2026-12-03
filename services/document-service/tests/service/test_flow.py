@@ -38,13 +38,13 @@ async def test_full_flow(client, comps, worker, token, sample):
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
 
-    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     assert r.status_code == 202 and r.json()["status"] == "queued"
-    assert (await client.get(f"/documents/{doc_id}", headers=auth(tok))).json()["status"] == "queued"
+    assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()["status"] == "queued"
 
     await run_worker(worker)
 
-    body = (await client.get(f"/documents/{doc_id}", headers=auth(tok))).json()
+    body = (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()
     assert body["status"] == "done"
     assert body["docType"] == sample.doc_type
     assert body["templateSetVersion"] == template_set_version()
@@ -64,15 +64,15 @@ async def test_full_flow(client, comps, worker, token, sample):
     assert len(await events(comps, "uploaded")) == 1
 
     # list and page image
-    listed = (await client.get("/documents?caseId=case-1", headers=auth(tok))).json()["documents"]
+    listed = (await client.get("/v1/documents?caseId=case-1", headers=auth(tok))).json()["documents"]
     assert [d["documentId"] for d in listed] == [doc_id]
     assert "fields" not in listed[0]
-    page = await client.get(f"/documents/{doc_id}/pages/0.png", headers=auth(tok))
+    page = await client.get(f"/v1/documents/{doc_id}/pages/0.png", headers=auth(tok))
     assert page.status_code == 200 and page.headers["content-type"] == "image/png"
     assert page.content[:8] == b"\x89PNG\r\n\x1a\n"
     assert page.headers["cache-control"] == "private, no-store"
-    assert (await client.get(f"/documents/{doc_id}/pages/9.png", headers=auth(tok))).status_code == 404
-    assert (await client.get(f"/documents/{doc_id}/pages/x.png", headers=auth(tok))).status_code == 404
+    assert (await client.get(f"/v1/documents/{doc_id}/pages/9.png", headers=auth(tok))).status_code == 404
+    assert (await client.get(f"/v1/documents/{doc_id}/pages/x.png", headers=auth(tok))).status_code == 404
 
 
 async def test_job_that_arrives_before_queued_is_committed_is_still_scanned(
@@ -82,13 +82,13 @@ async def test_job_that_arrives_before_queued_is_committed_is_still_scanned(
     # worker sees "uploaded"; it must scan, not drop the job (which left the document stuck).
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
-    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     assert r.status_code == 202
     comps.db.transition(doc_id, "uploaded")  # as if the worker ran before the "queued" commit
 
     await run_worker(worker)
 
-    body = (await client.get(f"/documents/{doc_id}", headers=auth(tok))).json()
+    body = (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()
     assert body["status"] == "done"
     assert body["docType"] == sample.doc_type
 
@@ -100,12 +100,12 @@ async def test_photo_flow_serves_the_straightened_page(client, comps, worker, to
     data, ctype = make_variant(render_image(base.pdf), "rot_m5_photo", "t")
     tok = token("alice")
     doc_id = await upload(client, tok, data, content_type=MIME[ctype])
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await run_worker(worker)
     row = comps.db.get_document(doc_id)
     assert row["status"] in {"done", "needs_review"} and row["doc_type"] == "sb_45_5"
     assert comps.storage.exists(comps.storage.page_key(row["storage_key"], 0))
-    page = await client.get(f"/documents/{doc_id}/pages/0.png", headers=auth(tok))
+    page = await client.get(f"/v1/documents/{doc_id}/pages/0.png", headers=auth(tok))
     assert page.status_code == 200 and page.content[:4] == b"\x89PNG"
 
 
@@ -114,9 +114,9 @@ async def test_unknown_document_is_reported_not_guessed(client, comps, worker, t
 
     tok = token("alice")
     doc_id = await upload(client, tok, make_unknown("prose", 5, 0).pdf)
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await run_worker(worker)
-    body = (await client.get(f"/documents/{doc_id}", headers=auth(tok))).json()
+    body = (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()
     assert body["status"] == "unknown" and "fields" not in body
     failed = await events(comps, "failed")
     assert failed and failed[0]["reason"] == "unknown_document"
@@ -127,16 +127,16 @@ async def test_create_rejects_bad_type_and_oversize(client, token):
     tok = token("alice")
     base = {"caseId": "c", "taxYear": 2025, "filename": "x"}
     r = await client.post(
-        "/documents", json={**base, "contentType": "text/plain", "size": 10}, headers=auth(tok)
+        "/v1/documents", json={**base, "contentType": "text/plain", "size": 10}, headers=auth(tok)
     )
     assert r.status_code == 400 and r.json()["code"] == "unsupported_content_type"
     r = await client.post(
-        "/documents",
+        "/v1/documents",
         json={**base, "contentType": "application/pdf", "size": 20 * MB + 1},
         headers=auth(tok),
     )
     assert r.status_code == 400 and r.json()["code"] == "file_too_large"
-    r = await client.post("/documents", json={**base, "taxYear": 2025}, headers=auth(tok))
+    r = await client.post("/v1/documents", json={**base, "taxYear": 2025}, headers=auth(tok))
     assert r.status_code == 400 and r.json()["code"] == "validation_failed"
 
 
@@ -144,12 +144,12 @@ async def test_complete_rejects_content_that_is_not_pdf_jpeg_png(client, comps, 
     tok = token("alice")
     data = b"MZ\x90\x00 this is an executable pretending to be a pdf" * 20
     doc_id = await upload(client, tok, data)
-    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     assert r.status_code == 422 and r.json()["code"] == "unsupported_file_type"
     row = comps.db.get_document(doc_id)
     assert row["status"] == "rejected"
     assert not comps.storage.exists(row["storage_key"])  # original removed
-    again = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    again = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     assert again.status_code == 422
 
 
@@ -158,14 +158,14 @@ async def test_complete_rejects_declared_type_that_does_not_match_the_bytes(
 ):
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf, content_type="image/png")
-    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     assert r.status_code == 422 and r.json()["code"] == "unsupported_file_type"
 
 
 async def test_upload_url_is_bound_to_declared_length(client, token, sample):
     tok = token("alice")
     r = await client.post(
-        "/documents",
+        "/v1/documents",
         json={
             "caseId": "c",
             "taxYear": 2025,
@@ -188,13 +188,13 @@ async def test_upload_url_is_bound_to_declared_length(client, token, sample):
 async def test_complete_without_upload_is_409(client, token):
     tok = token("alice")
     r = await client.post(
-        "/documents",
+        "/v1/documents",
         json={"caseId": "c", "taxYear": 2025, "contentType": "application/pdf", "size": 100,
               "filename": "a.pdf"},
         headers=auth(tok),
     )
     doc_id = r.json()["documentId"]
-    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     assert r.status_code == 409 and r.json()["code"] == "upload_missing"
 
 
@@ -211,7 +211,7 @@ async def test_complete_rejects_too_many_pages(client, token):
     c.save()
     tok = token("alice")
     doc_id = await upload(client, tok, buf.getvalue())
-    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     assert r.status_code == 422 and r.json()["code"] == "too_many_pages"
 
 
@@ -219,7 +219,7 @@ async def test_complete_is_idempotent(client, comps, token, sample):
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
     for _ in range(3):
-        r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+        r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
         assert r.status_code == 202
     assert len(await events(comps, "uploaded", want=3, timeout=1.0)) == 1
 
@@ -236,7 +236,7 @@ async def test_redelivery_is_idempotent(client, comps, worker, token, sample, mo
     worker.scan_fn = counting
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await run_worker(worker)
     assert len(calls) == 1
 
@@ -273,7 +273,7 @@ async def test_transient_failure_is_retried_with_backoff(client, comps, worker, 
     worker.scan_fn = flaky
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     for _ in range(60):
         await worker.poll_scan(timeout=0.3)
         if comps.db.get_document(doc_id)["status"] in FINAL_STATUSES:
@@ -290,7 +290,7 @@ async def test_gives_up_after_max_deliveries(client, comps, worker, token, sampl
     object.__setattr__(worker.s, "max_deliveries", 3)
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     for _ in range(60):
         await worker.poll_scan(timeout=0.3)
         if comps.db.get_document(doc_id)["status"] == "failed":
@@ -308,7 +308,7 @@ async def test_corrupt_file_fails_without_retry(client, comps, worker, token):
     bad = b"%PDF-1.4\n" + b"garbage" * 50  # right magic, not a readable PDF
     doc_id = await upload(client, tok, bad)
     # validation catches it at complete
-    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     assert r.status_code == 422 and r.json()["code"] == "unreadable_file"
 
 
@@ -320,21 +320,21 @@ async def test_delete_removes_object_pages_and_rows(client, comps, worker, token
     data, ctype = make_variant(render_image(base.pdf), "blur", "t")
     tok = token("alice")
     doc_id = await upload(client, tok, data, content_type=MIME[ctype])
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await run_worker(worker)
     row = comps.db.get_document(doc_id)
     prefix = comps.storage.document_prefix("alice", doc_id)
     listing = comps.storage.client.list_objects_v2(Bucket=comps.storage.bucket, Prefix=prefix)
     assert listing["KeyCount"] >= 2  # original and a page image
 
-    assert (await client.delete(f"/documents/{doc_id}", headers=auth(tok))).status_code == 204
+    assert (await client.delete(f"/v1/documents/{doc_id}", headers=auth(tok))).status_code == 204
     assert comps.db.get_document(doc_id) is None
     assert comps.db.get_extraction(doc_id) is None
     assert not comps.storage.exists(row["storage_key"])
     assert comps.storage.client.list_objects_v2(
         Bucket=comps.storage.bucket, Prefix=prefix
     )["KeyCount"] == 0
-    assert (await client.get(f"/documents/{doc_id}", headers=auth(tok))).status_code == 404
+    assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).status_code == 404
     assert len(await events(comps, "deleted")) == 1
 
 
@@ -404,7 +404,7 @@ async def test_rescan_keeps_the_previous_extraction_as_an_earlier_version(
 ):
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await run_worker(worker)
     assert len(comps.db.get_extraction_versions(doc_id)) == 1  # first scan: nothing earlier
     first = comps.db.get_extraction(doc_id)
@@ -456,7 +456,7 @@ async def test_stuck_queued_document_is_requeued_and_then_scanned(
 ):
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await lose_jobs(worker)
 
     assert await worker.sweep_stuck() == 0  # still young
@@ -466,16 +466,16 @@ async def test_stuck_queued_document_is_requeued_and_then_scanned(
     assert row["status"] == "queued" and row["attempts"] == 2
 
     await run_worker(worker)
-    body = (await client.get(f"/documents/{doc_id}", headers=auth(tok))).json()
+    body = (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()
     assert body["status"] == "done" and body["attempts"] == 2 and body["updatedAt"]
-    listed = (await client.get("/documents?caseId=case-1", headers=auth(tok))).json()["documents"]
+    listed = (await client.get("/v1/documents?caseId=case-1", headers=auth(tok))).json()["documents"]
     assert listed[0]["attempts"] == 2 and listed[0]["updatedAt"]
 
 
 async def test_stuck_reading_document_is_requeued(client, comps, worker, token, sample):
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await lose_jobs(worker)
     comps.db.transition(doc_id, "reading")
     comps.db.backdate_updated(doc_id, 300)
@@ -489,7 +489,7 @@ async def test_three_timeouts_fail_the_document_and_publish_the_event(
 ):
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await lose_jobs(worker)
     for expected in (2, 3):
         comps.db.backdate_updated(doc_id, 300)
@@ -511,8 +511,8 @@ async def test_complete_on_a_fresh_queued_document_does_nothing(
 ):
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
-    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
+    r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     assert r.status_code == 202 and r.json()["status"] == "queued"
     assert comps.db.get_document(doc_id)["attempts"] == 1
     await run_worker(worker)  # exactly one job on the stream
@@ -522,10 +522,10 @@ async def test_complete_on_a_fresh_queued_document_does_nothing(
 async def test_complete_on_a_stale_document_requeues_it(client, comps, worker, token, sample):
     tok = token("alice")
     doc_id = await upload(client, tok, sample.pdf)
-    await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     await lose_jobs(worker)
     comps.db.backdate_updated(doc_id, 300)
-    r = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+    r = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     assert r.status_code == 202 and r.json()["status"] == "queued"
     assert comps.db.get_document(doc_id)["attempts"] == 2
     await run_worker(worker)
@@ -551,12 +551,12 @@ async def test_logs_never_contain_field_values_or_text(client, comps, worker, to
     try:
         tok = token("alice")
         doc_id = await upload(client, tok, sample.pdf)
-        await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+        await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
         await run_worker(worker)
-        body = (await client.get(f"/documents/{doc_id}", headers=auth(tok))).json()
+        body = (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()
         assert body["status"] == "done"
-        await client.get(f"/documents/{doc_id}/pages/0.png", headers=auth(tok))
-        await client.delete(f"/documents/{doc_id}", headers=auth(tok))
+        await client.get(f"/v1/documents/{doc_id}/pages/0.png", headers=auth(tok))
+        await client.delete(f"/v1/documents/{doc_id}", headers=auth(tok))
     finally:
         root.handlers[:] = old_handlers
         root.setLevel(old_level)

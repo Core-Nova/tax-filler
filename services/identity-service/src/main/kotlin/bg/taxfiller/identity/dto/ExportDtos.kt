@@ -3,7 +3,7 @@ package bg.taxfiller.identity.dto
 import java.time.Instant
 import java.util.UUID
 
-/** `GET /users/me/export`: the account's own data. No password hash, no second-factor secret, no recovery code, no token. */
+/** `GET /v1/users/me/export`: the account's own data. No password hash, no second-factor secret, no recovery code, no token. */
 data class AccountExportDto(
     val account: ExportAccountDto,
     val consents: List<ExportConsentDto>,

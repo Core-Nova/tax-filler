@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import java.time.Instant
 import java.util.UUID
 
-/** `GET /users/me/export`: every case of the caller with what is stored for it. Personal values are in clear: it is the owner's own copy. */
+/** `GET /v1/users/me/export`: every case of the caller with what is stored for it. Personal values are in clear: it is the owner's own copy. */
 data class FilingExportDto(
     val cases: List<CaseExportDto>,
 )

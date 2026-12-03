@@ -97,8 +97,8 @@ filed → correcting → filed
   endpoint may do), `DROPS_ON_CHANGE` and `permissionFor` (what a move needs besides `case.write`). Everything outside
   the endpoint table is 409 `illegal_transition` with `detail` `from=<status> to=<status>`, a move to the status the
   case already has included; this is checked before the extra permission.
-- `POST /cases/{id}/transitions` `{ "to": "<status>" }`, `If-Match: "<version>"` (stale: 409 `case_changed`):
-  - `in_progress` to `ready_for_review` only when `GET /cases/{id}/missing` is empty, else 409 `case_not_complete`
+- `POST /v1/cases/{id}/transitions` `{ "to": "<status>" }`, `If-Match: "<version>"` (stale: 409 `case_changed`):
+  - `in_progress` to `ready_for_review` only when `GET /v1/cases/{id}/missing` is empty, else 409 `case_not_complete`
     (the delegate then also needs `case:read`);
   - `ready_for_review` to `prepared`;
   - **client approval (PV11):** `ready_for_review` or `prepared` to `awaiting_client_approval` ("send to the client"):
@@ -154,24 +154,24 @@ filed → correcting → filed
 
 ## API
 
-- `POST /cases`, `GET /cases?taxpayer=`, `GET /cases/{id}`
-- `GET /cases/{id}/interview/next` → next question(s) from tax-engine
-- `PUT /cases/{id}/answers/{key}`
-- `GET/POST/PUT/DELETE /cases/{id}/items`
-- `POST /cases/{id}/proposals/{documentId}/confirm` — accept/correct extracted fields
-- `GET /cases/{id}/documents` — documents with a proposal or stored values, by source
+- `POST /v1/cases`, `GET /v1/cases?taxpayer=`, `GET /v1/cases/{id}`
+- `GET /v1/cases/{id}/interview/next` → next question(s) from tax-engine
+- `PUT /v1/cases/{id}/answers/{key}`
+- `GET/POST/PUT/DELETE /v1/cases/{id}/items`
+- `POST /v1/cases/{id}/proposals/{documentId}/confirm` — accept/correct extracted fields
+- `GET /v1/cases/{id}/documents` — documents with a proposal or stored values, by source
   (`SCANNED` / `TYPED`), status and warnings; no field values except the short `label` (contracts/documents/README.md)
-- `GET /cases/{id}/documents/fields/{docType}` (the engine's field list, with `choice` options),
-  `GET /cases/{id}/documents/{documentId}/values` (stored values, to edit) and
-  `DELETE /cases/{id}/documents/{documentId}` (items and proposal; moves the version) — one document at a time for
+- `GET /v1/cases/{id}/documents/fields/{docType}` (the engine's field list, with `choice` options),
+  `GET /v1/cases/{id}/documents/{documentId}/values` (stored values, to edit) and
+  `DELETE /v1/cases/{id}/documents/{documentId}` (items and proposal; moves the version) — one document at a time for
   employers, sold properties and donations (J08, `DocumentEntryController`/`DocumentEntryService`). The list
-  `GET /cases/{id}/documents` adds `label` (value of the type's `labelField`, at most 80 characters): the one field
+  `GET /v1/cases/{id}/documents` adds `label` (value of the type's `labelField`, at most 80 characters): the one field
   value it carries. A `choice` field accepts only its `options` (`invalid_choice`).
-- `GET /cases/{id}/details`, `PUT /cases/{id}/details` — "Your details" (I10), see below
-- `GET /cases/{id}/computation` — the computation of the current case version, stored with its rule-pack
-  version (I11); `GET /cases/{id}/missing` — the "to finish" list (I13). There is no separate `POST .../compute`
+- `GET /v1/cases/{id}/details`, `PUT /v1/cases/{id}/details` — "Your details" (I10), see below
+- `GET /v1/cases/{id}/computation` — the computation of the current case version, stored with its rule-pack
+  version (I11); `GET /v1/cases/{id}/missing` — the "to finish" list (I13). There is no separate `POST .../compute`
   or `computations/latest`: the GET computes when no result exists for the current version.
-- `POST /cases/{id}/transitions` — status change (I12), see "Status machine"; client approval (send to the client,
+- `POST /v1/cases/{id}/transitions` — status change (I12), see "Status machine"; client approval (send to the client,
   approve, send back) is three moves of it (PV11), not separate routes
 
 Writes use optimistic concurrency (`If-Match` on `version`): the taxpayer and
@@ -208,13 +208,13 @@ idempotency store (the erasure itself is idempotent).
 - Authorize on the token's `sub` = `taxpayer_id`; record `act` as `answered_by`.
 - **Authorization (PV06).** Every case endpoint declares its permission with `@Requires(..., resource = "case")`
   (`case.read`, `case.write`, `document.read`, `document.upload` + `case.write` for confirm, typed entry and delete;
-  `case.manage` for `POST /cases`; `account.export` for the export). `CaseAccessService` is the `ResourceOwnerLoader`
+  `case.manage` for `POST /v1/cases`; `account.export` for the export). `CaseAccessService` is the `ResourceOwnerLoader`
   (`model/CaseResources`: owner `taxpayer_id`, year, locked when `filing`, `filed` or `closed`; PV11) and the
   service-level check for internal calls (missing list, reveal, abandon). Answers: a case the caller has no relationship
   to, or that does not exist, is 404 `case_not_found`; a delegate outside its grant 403 `permission_missing` or
   `grant_year_mismatch` (before PV06 these were 404), a revoked grant 403 `grant_expired` (PV11); a write to a locked
   case 403 `case_locked` (before PV06: 409 `case_not_editable` for filing/filed/closed; the PV06 conflict with the drop
-  of `approved` is settled in PV11, see "Lock decision"). `GET /cases` lists only the cases the decision allows to read.
+  of `approved` is settled in PV11, see "Lock decision"). `GET /v1/cases` lists only the cases the decision allows to read.
   `Case.taxpayerId` carries the owner for submission-service.
 - The service never computes tax. If a number is needed it calls tax-engine.
 - Answers are keyed by stable question keys defined in the rule pack; never by
@@ -272,7 +272,7 @@ idempotency store (the erasure itself is idempotent).
   `children_count_mismatch`); without children the counts work as before. Children numbers are masked like the person's
   own and kept when echoed masked (matched by position). A PUT without `children` clears them (whole-set rule); the client
   edits them on Your details (DX12a) and always sends the whole list.
-- `GET /cases/{id}/details/children` (`case:read`, `no-store`): the declarant and the children for submission-service to
+- `GET /v1/cases/{id}/details/children` (`case:read`, `no-store`): the declarant and the children for submission-service to
   print forms 2005 and 2006, at `caseVersion`; numbers whole for the owner in person only (`whole`), masked for a delegate
   (recorded as a delegate read of `details`); `personalIdKind` `EGN` or `LNCH` from the whole number. The data export
   carries `taxResidence` and `children` in clear for the owner.
@@ -285,7 +285,7 @@ idempotency store (the erasure itself is idempotent).
   (`invalid_postcode`); an empty object is "not given". The spouse's number is masked like the person's own (a delegate
   always sees it masked; echoing the mask keeps the stored one). Whole-set rule: a PUT without them clears them, so the
   client echoes them. Never sent to tax-engine (it reads the answer L7B for whether the spouse claims), never logged; the
-  export carries both in clear for the owner. submission-service prints them in Appendix 10 (DX20): it reads `GET /cases/{id}/details?reveal=egn`
+  export carries both in clear for the owner. submission-service prints them in Appendix 10 (DX20): it reads `GET /v1/cases/{id}/details?reveal=egn`
   with the caller's token at download time (a 403 for a delegate falls back to the masked read), see its SKILL.
 
 ## Computation and missing (I11, I13)
@@ -295,7 +295,7 @@ idempotency store (the erasure itself is idempotent).
   `computation` (V6) keyed `(case_id, case_version)` with the engine's `packVersion` and `packChecksum` (PV17, V15 `rule_pack_checksum`, null for older rows; served as `rulePackChecksum`); a read returns it only for the
   current version, so a changed answer, item or detail always recomputes. Engine failure: 503 `engine_unavailable`,
   nothing stored. Past results stay in the table (history); a result is not re-run when only the pack changes.
-- `GET /cases/{id}/missing` = engine `missing` entries, then own `DETAIL` entries `name` (first and last name),
+- `GET /v1/cases/{id}/missing` = engine `missing` entries, then own `DETAIL` entries `name` (first and last name),
   `egn`, `address`, and `iban` when the stored computation is a refund (`tax.result` below zero).
 
 ## Usage events
@@ -308,7 +308,7 @@ differs). Once-per-case events use the markers `first_answer_event_at` / `docume
 
 ## Data export (M14)
 
-`GET /users/me/export` returns every case of the caller: answers, the details **opened** (decrypted with the
+`GET /v1/users/me/export` returns every case of the caller: answers, the details **opened** (decrypted with the
 field cipher, for the owner), the confirmed document values by document and the last stored computation
 (`ComputationRepository.latest`). Owner in person only: a delegate is refused with 403
 `owner_in_person_required`, whatever scopes the grant has. `no-store`; the log line holds counts only. Controller

@@ -134,19 +134,19 @@ export class HttpOidcClient implements OidcClient {
   }
 
   register(email: string, password: string) {
-    return this.json('/users', { email, password });
+    return this.json('/v1/users', { email, password });
   }
 
   verifyEmail(token: string) {
-    return this.json('/users/verify', { token });
+    return this.json('/v1/users/verify', { token });
   }
 
   requestPasswordReset(email: string, clientIp: string) {
-    return this.json('/password-reset/requests', { email }, { 'x-client-ip': clientIp });
+    return this.json('/v1/password-reset/requests', { email }, { 'x-client-ip': clientIp });
   }
 
   confirmPasswordReset(token: string, newPassword: string) {
-    return this.json('/password-reset/confirm', { token, newPassword });
+    return this.json('/v1/password-reset/confirm', { token, newPassword });
   }
 
   private async json(path: string, body: unknown, extraHeaders: Record<string, string> = {}) {

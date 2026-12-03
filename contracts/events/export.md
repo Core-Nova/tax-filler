@@ -14,11 +14,11 @@ down; an export that cannot be built right now can simply be asked for again.)
 ```
 client  --GET /api/v1/account/export-->  BFF
                                           |  (same user token, all at once, 15 s each)
-        identity-service      GET /users/me/export
-        filing-service        GET /users/me/export
-        document-service      GET /users/me/export
-        submission-service    GET /users/me/export
-        notification-service  GET /users/me/export
+        identity-service      GET /v1/users/me/export
+        filing-service        GET /v1/users/me/export
+        document-service      GET /v1/users/me/export
+        submission-service    GET /v1/users/me/export
+        notification-service  GET /v1/users/me/export
                                           |  every part 200 and a JSON object?
                                           +--yes--> one JSON file, attachment taxfiller-export-<date>.json
                                           +--no---> 502 export_incomplete {parts:[...]}, no file
@@ -27,7 +27,7 @@ client  --GET /api/v1/account/export-->  BFF
 1. The client calls `GET /api/v1/account/export` (session cookie or bearer). The BFF refuses without a session
    (401), and after **3 exports per user and hour** answers 429 `export_rate_limited` with `Retry-After`
    (fixed window, the BFF's rate limiter, keyed by the user id; a failed export uses up one try).
-2. The BFF calls every service's `GET /users/me/export` with the **user's own access token**, not a service
+2. The BFF calls every service's `GET /v1/users/me/export` with the **user's own access token**, not a service
    token: each service authorizes on the token `sub` and returns only that person's rows. No service can be
    asked for another person's data through this endpoint, and the BFF holds no copy.
 3. **Owner only.** A delegated token (an accountant acting for a client, `act` claim) is refused by every

@@ -1,6 +1,6 @@
 // Live check of account deletion and erasure across services (M14, I16), acting as the account owner:
 // register a synthetic user (verification mail through Mailpit), sign in (public PKCE client), create a
-// case, answer the first question, save details, upload a document, then DELETE /users/me and wait until
+// case, answer the first question, save details, upload a document, then DELETE /v1/users/me and wait until
 // every expected service confirmed `user.erasure_completed`; finally check through each service's API,
 // with the old token, that nothing of the user is returned.
 //
@@ -96,7 +96,7 @@ async function browse(target, init = {}) {
 }
 
 async function registerAndVerify() {
-  const reg = await fetch(`${url.identity}/users`, {
+  const reg = await fetch(`${url.identity}/v1/users`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email, password }),
@@ -115,7 +115,7 @@ async function registerAndVerify() {
     if (!token) await sleep(250);
   }
   step('verification mail arrived in Mailpit', Boolean(token));
-  const verify = await fetch(`${url.identity}/users/verify`, {
+  const verify = await fetch(`${url.identity}/v1/users/verify`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ token }),
@@ -174,12 +174,12 @@ function syntheticEgn() {
 }
 
 async function createCaseData(api, running) {
-  const created = await api('POST', `${url.filing}/cases`, { taxYear: 2026 });
+  const created = await api('POST', `${url.filing}/v1/cases`, { taxYear: 2026 });
   const caseBody = await created.json();
   step('filing: case created', created.ok, caseBody.id);
   if (running.engine) await answerFirstQuestion(api, caseBody.id);
   else skip('filing: answer', 'tax-engine is not running');
-  const details = await api('PUT', `${url.filing}/cases/${caseBody.id}/details`, {
+  const details = await api('PUT', `${url.filing}/v1/cases/${caseBody.id}/details`, {
     firstName: 'Тест',
     lastName: 'Изтриване',
     egn: syntheticEgn(),
@@ -190,18 +190,20 @@ async function createCaseData(api, running) {
 }
 
 async function answerFirstQuestion(api, caseId) {
-  const step1 = await api('GET', `${url.filing}/cases/${caseId}/interview`).then((r) => r.json());
+  const step1 = await api('GET', `${url.filing}/v1/cases/${caseId}/interview`).then((r) =>
+    r.json(),
+  );
   const q = step1.question;
   const value =
     q?.options?.[0]?.value ?? q?.options?.[0]?.key ?? (q?.type === 'BOOLEAN' ? true : undefined);
   if (!q || value === undefined) return skip('filing: answer', 'no simple first question');
-  const res = await api('PUT', `${url.filing}/cases/${caseId}/answers/${q.key}`, { value });
+  const res = await api('PUT', `${url.filing}/v1/cases/${caseId}/answers/${q.key}`, { value });
   return step('filing: first question answered', res.ok, `${q.key} status ${res.status}`);
 }
 
 async function uploadDocument(api, caseId) {
   const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
-  const res = await api('POST', `${url.document}/documents`, {
+  const res = await api('POST', `${url.document}/v1/documents`, {
     caseId,
     taxYear: 2026,
     contentType: 'application/pdf',
@@ -220,8 +222,8 @@ async function uploadDocument(api, caseId) {
 }
 
 async function tryPrepare(api, caseId) {
-  const kase = await api('GET', `${url.filing}/cases/${caseId}`).then((r) => r.json());
-  const res = await api('POST', `${url.submission}/preparations`, {
+  const kase = await api('GET', `${url.filing}/v1/cases/${caseId}`).then((r) => r.json());
+  const res = await api('POST', `${url.submission}/v1/preparations`, {
     caseId,
     caseVersion: kase.version,
   });
@@ -252,17 +254,17 @@ async function waitForConfirmations(userId, expected) {
 
 async function checkNothingLeft(api, userId, caseId, documentId, running) {
   if (running.filing) {
-    const list = await api('GET', `${url.filing}/cases`).then((r) => r.json());
+    const list = await api('GET', `${url.filing}/v1/cases`).then((r) => r.json());
     step('filing: no cases for the old token', Array.isArray(list) && list.length === 0);
-    const one = await api('GET', `${url.filing}/cases/${caseId}`);
+    const one = await api('GET', `${url.filing}/v1/cases/${caseId}`);
     step('filing: the case is gone', one.status === 404, `status ${one.status}`);
   }
   if (running.document && documentId) {
-    const doc = await api('GET', `${url.document}/documents/${documentId}`);
+    const doc = await api('GET', `${url.document}/v1/documents/${documentId}`);
     step('document: the document is gone', doc.status === 404, `status ${doc.status}`);
   }
   if (running.submission && caseId) {
-    const preps = await api('GET', `${url.submission}/preparations?caseId=${caseId}`);
+    const preps = await api('GET', `${url.submission}/v1/preparations?caseId=${caseId}`);
     const body = await preps.json().catch(() => ({}));
     const items = body.preparations ?? body.items ?? body;
     step(
@@ -305,19 +307,19 @@ async function main() {
   const tokens = await signIn();
   const auth = { authorization: `Bearer ${tokens.access_token}` };
   const api = apiCall.bind(null, auth);
-  const me = await api('GET', `${url.identity}/users/me`).then((r) => r.json());
+  const me = await api('GET', `${url.identity}/v1/users/me`).then((r) => r.json());
   const userId = me.id;
 
   const caseId = running.filing ? await createCaseData(api, running) : undefined;
   const documentId = running.document && caseId ? await uploadDocument(api, caseId) : undefined;
   if (running.submission && caseId) await tryPrepare(api, caseId);
 
-  const wrong = await api('DELETE', `${url.identity}/users/me`, {
+  const wrong = await api('DELETE', `${url.identity}/v1/users/me`, {
     password: 'not the password at all',
   });
   step('wrong password refused', wrong.status === 403);
-  const del = await api('DELETE', `${url.identity}/users/me`, { password });
-  step('DELETE /users/me returns 202', del.status === 202);
+  const del = await api('DELETE', `${url.identity}/v1/users/me`, { password });
+  step('DELETE /v1/users/me returns 202', del.status === 202);
 
   if (tokens.refresh_token) {
     const refresh = await fetch(`${url.identity}/oauth2/token`, {
@@ -340,7 +342,7 @@ async function main() {
       'the public client gets none (tested in AccountDeletionTest with the BFF client)',
     );
   }
-  const gone = await api('GET', `${url.identity}/users/me`);
+  const gone = await api('GET', `${url.identity}/v1/users/me`);
   step('identity: the account is not found with the old token', gone.status === 404);
   const row = sql(
     'identity',

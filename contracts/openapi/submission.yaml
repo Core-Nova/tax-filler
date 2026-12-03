@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: submission-service
-  version: 0.1.0-draft
+  version: 1.0.0-draft
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -37,13 +37,13 @@ info:
     not touch is 404, never 403. Downloads are checked on every request; the PDF contains personal and tax data,
     so it is never cached (`Cache-Control: private, no-store`).
 
-    **Idempotency.** `POST /preparations` honours `Idempotency-Key` (same key and body returns the same
+    **Idempotency.** `POST /v1/preparations` honours `Idempotency-Key` (same key and body returns the same
     preparation), and a second request for the same case and `caseVersion` returns the existing
     preparation (200) instead of creating another. A key already used for another case or version is
     409 `idempotency_key_reused`.
 
     **As built (M01–M04).** The service forwards the caller's token to filing-service, so a delegate needs
-    `case:read` as well as `filing:prepare`. `GET /preparations?caseId=` with no preparations asks filing
+    `case:read` as well as `filing:prepare`. `GET /v1/preparations?caseId=` with no preparations asks filing
     whether the case is visible (404 `case_not_found` or 502 possible). The 422 `errors` entries are
     `{field: <first ref of the issue, or "computation">, code: <issue code>}`. Malformed body → 400
     `malformed_request`; bad query, header or Idempotency-Key length → 400 `validation_failed`.
@@ -62,7 +62,7 @@ tags:
 security:
   - bearer: []
 paths:
-  /preparations:
+  /v1/preparations:
     post:
       tags: [preparations]
       operationId: prepareReturn
@@ -139,7 +139,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /preparations/{id}:
+  /v1/preparations/{id}:
     get:
       tags: [preparations]
       operationId: getPreparation
@@ -157,7 +157,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /preparations/{id}/form.pdf:
+  /v1/preparations/{id}/form.pdf:
     get:
       tags: [preparations]
       operationId: downloadFormPdf
@@ -205,7 +205,7 @@ paths:
       responses:
         '200': { description: Up }
         '503': { description: Down }
-  /users/me/export:
+  /v1/users/me/export:
     get:
       operationId: exportMyPreparations
       summary: The caller's prepared returns, for "export my data" (M14)

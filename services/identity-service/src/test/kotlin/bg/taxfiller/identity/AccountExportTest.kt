@@ -14,7 +14,7 @@ class AccountExportTest : IdentityTestBase() {
 
     private fun owner(id: UUID) = jwt().jwt { it.subject(id.toString()).claim("roles", listOf("TAX_USER")) }
 
-    private fun export(id: UUID) = mvc.get("/users/me/export") { with(owner(id)) }
+    private fun export(id: UUID) = mvc.get("/v1/users/me/export") { with(owner(id)) }
 
     @Test
     fun `the export holds account, consents, session summary and the second factor as yes or no`() {
@@ -88,11 +88,11 @@ class AccountExportTest : IdentityTestBase() {
                     .claim("act", mapOf("sub" to UUID.randomUUID().toString()))
                     .claim("delegation_id", "grant-1")
             }
-        mvc.get("/users/me/export") { with(delegated) }.andExpect {
+        mvc.get("/v1/users/me/export") { with(delegated) }.andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("owner_in_person_required") }
         }
-        mvc.get("/users/me/export").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/users/me/export").andExpect { status { isUnauthorized() } }
         export(UUID.randomUUID()).andExpect { status { isNotFound() } }
     }
 }

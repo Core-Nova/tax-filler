@@ -30,3 +30,10 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   `taxfiller.authz.decision.records{service,outcome}`. A record that does not exist is recorded through
   `notFound`/`requireFound`. When a staff member's or delegate's record cannot be written the guard throws
   `AuditUnavailableException` (503 `audit_unavailable`). Request id and trace id come from the log context (MDC).
+- API version prefix and deprecation (PV14, `versioning/`): `ApiVersionConfigurer` serves every `@RestController`
+  under `/v1` (`taxfiller.web.api-prefix`, empty turns it off; this library's own tests do), except classes marked
+  `@Unversioned` (login pages and other paths browsers open directly, dev helpers). Services write controller paths
+  without the prefix; public paths, Spring Security matchers and clients name `/v1/...`. `@DeprecatedEndpoint(since,
+  sunset, successor)` on a method or controller makes `DeprecationInterceptor` add `Deprecation: @<unix seconds>`,
+  `Sunset: <HTTP date>` and `Link: <successor>; rel="successor-version"`; `DeprecationHeaders.of(...)` builds the same
+  headers for code that sets them itself. Tests: `ApiVersioningTest`. Rules: [contracts/README.md](../../contracts/README.md#versioning-pv14).

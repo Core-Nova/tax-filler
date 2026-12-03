@@ -12,7 +12,7 @@ client-facing API of the BFF, and the events on NATS.
 | [events/notify.md](events/notify.md) | The `notify.email.requested` command | prose |
 | [events/usage.md](events/usage.md) | Usage events and counters for the admin panel | prose |
 | [events/audit.md](events/audit.md) | `audit.decision.v1`: one record per access decision (PV08), sampling, transport per service, fail-closed rule, metrics | built (Kotlin services and document-service publish it; no consumer yet) |
-| [events/export.md](events/export.md) | "Download my data" (M14): the BFF fan-out to `GET /users/me/export` of five services, the file, limits, failure rules | prose |
+| [events/export.md](events/export.md) | "Download my data" (M14): the BFF fan-out to `GET /v1/users/me/export` of five services, the file, limits, failure rules | prose |
 | [events/versions.yaml](events/versions.yaml) | Payload schema version of every subject (PV15): publishers stamp `schemaVersion`, a breaking change raises it and ships an upcaster, consumers read tolerantly; `pnpm contracts:check` compares it with `asyncapi/events.yaml` (`x-schema-version`) | built (libs/messaging, docscan.events) |
 | [openapi/bff.yaml](openapi/bff.yaml) | Client-facing API of `apps/bff`: `/api/v1`, `/api/v1/flags`, `/api/admin/*` | built (from the code) |
 | [openapi/identity.yaml](openapi/identity.yaml) | identity-service: registration, `/users/me`, second factor, admin accounts, sign-in steps; standard OIDC endpoints listed | built (from the code) |
@@ -28,7 +28,7 @@ each OpenAPI file above; the BFF adds `GET /api/admin/system/versions` for the a
 
 admin-service has no OpenAPI file of its own yet: its flag and usage endpoints are described as the BFF
 exposes them (`/api/admin/flags*`, `/api/admin/usage*` in `bff.yaml`) and in `events/usage.md`.
-notification-service has only a development endpoint (`/dev/templates`) and `GET /users/me/export` (described in `events/export.md`); it has no contract file.
+notification-service has only a development endpoint (`/dev/templates`) and `GET /v1/users/me/export` (described in `events/export.md`); it has no contract file.
 
 Index of every document: [docs/README.md](../docs/README.md).
 
@@ -83,6 +83,37 @@ builds that, treat the files as reviewed documentation.
   `case_changed` (not 412, and there is no `ETag` header).
 - **Idempotency**: no HTTP service reads `Idempotency-Key` today (the BFF SKILL says it should; the code does
   not). Events carry a message id (`Nats-Msg-Id`) for de-duplication. `submission.yaml` plans the header.
+
+## Versioning (PV14)
+
+- **Prefix.** Every internal service answers under `/v1`. One place does it: `ApiVersionConfigurer` in
+  [libs/web](../libs/web/README.md) puts the prefix in front of every `@RestController` (property
+  `taxfiller.web.api-prefix`, default `/v1`); controllers carry no prefix of their own. document-service
+  (FastAPI) mounts its routers with `API_PREFIX = "/v1"` (`docscan/api/app.py`). Public paths, security matchers,
+  clients (`apps/bff/src/clients`, `HttpFilingClient`, `SnapshotSource`, `packages/flags`) and the contracts name the
+  full path. `scripts/kotlin-endpoints.mjs` adds the prefix when it reads controllers, so `pnpm contracts:check`
+  compares the contract with what is served.
+- **BFF.** The public API stays `/api/v1/...` (the client and the admin app already use it; `servers` in `bff.yaml` is
+  the host only). The admin panel's own API, `/api/admin/*`, is not versioned: it has one consumer shipped together with
+  the BFF.
+- **Not prefixed** (the `@Unversioned` annotation in libs/web, or not a controller of ours):
+  `/actuator/**` and document-service `/health/*`; `/version`; `/.well-known/**`; the OAuth and OpenID endpoints of
+  Spring Authorization Server (`/oauth2/**`, `/userinfo`, `/connect/**`); the sign-in pages browsers open directly
+  (`/login`, `/login/otp/**`, `/logout`, `/assets/**`, `/error`); and `/dev/templates` (notification-service, dev and
+  local profiles only). Edge routing (Kong, ingress) names only these and `/api`, so it did not change.
+- **Version number.** `info.version` in every OpenAPI file is semantic (`MAJOR.MINOR.PATCH`): additive changes raise the
+  minor, fixes the patch, a breaking change needs a new path prefix (`/v2`) and the major. `1.0.0` is the `/v1` prefix
+  as introduced; `submission.yaml` is `1.0.0-draft` until the service exists.
+- **Breaking changes.** `pnpm contracts:diff` runs [oasdiff](https://github.com/oasdiff/oasdiff) (a local binary, else the
+  image `tufin/oasdiff` through Docker, in the VM on Windows) against each file at the latest `v*` tag and fails on
+  breaking changes (`oasdiff breaking --fail-on ERR`). `pnpm contracts:diff <ref>` compares with another tag or commit.
+  Without a tag or without oasdiff/Docker it prints why and passes; the `contracts` CI job runs it with all tags fetched.
+  The first release tag should be cut after the `/v1` move, since moving every path is a breaking change by itself.
+- **Deprecation.** An endpoint that is going away says so in its answers: `Deprecation: @<unix seconds>` (RFC 9745),
+  `Sunset: <HTTP date>` (RFC 8594) and `Link: <successor>; rel="successor-version"`. Kotlin: `@DeprecatedEndpoint(since,
+  sunset, successor)` on a method or controller (libs/web); BFF: `deprecated({since, sunset, successor})` as an
+  `onRequest` hook (`apps/bff/src/routes/deprecation.ts`). Mark the operation `deprecated: true` in the contract in the
+  same change and keep it for at least one release cycle of the mobile app (months).
 
 ## Lint
 

@@ -362,7 +362,7 @@ asked for the children relief. filing-service "Your details" gained `taxResidenc
 date, residence, the declarant's role т. 1 to 6, statement т. 6.8, `disabled`, the ТЕЛК/НЕЛК decision, the other parent),
 sealed as one JSON value with FieldCipher (`children_enc`, migration V10), validated by path, masked like the person's own
 number; the counts `children.count` and `children.disabled_count` follow from the children when given. New
-`GET /cases/{id}/details/children` gives submission-service the declarant and the children (numbers whole for the owner in
+`GET /v1/cases/{id}/details/children` gives submission-service the declarant and the children (numbers whole for the owner in
 person only). submission-service reads it with the caller's token at each download when Part III lists form 2005 or 2006
 (never stored in the snapshot, never logged) and prints a pre-filled sheet per form in the order of the official form (Part
 I, one Part II table per child; form 2006 only the children with a disability, with the decision), still marked as a helper

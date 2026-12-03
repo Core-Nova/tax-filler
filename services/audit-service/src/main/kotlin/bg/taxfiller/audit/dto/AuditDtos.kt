@@ -23,7 +23,7 @@ data class AccessActorDto(
     val id: String,
 )
 
-/** Response of `GET /audit/chain/{day}`. */
+/** Response of `GET /v1/audit/chain/{day}`. */
 data class ChainReportDto(
     val day: String,
     val records: Long,

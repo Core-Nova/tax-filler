@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 
-/** D18: `POST /authz/check`, the decision function as a call, for the caller's own token. Always 200 with the decision. */
+/** D18: `POST /v1/authz/check`, the decision function as a call, for the caller's own token. Always 200 with the decision. */
 @RestController
 class AuthzCheckController(
     private val service: AuthzCheckService,

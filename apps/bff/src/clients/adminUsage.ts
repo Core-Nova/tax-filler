@@ -1,7 +1,7 @@
 import type { UpstreamResponse } from '../upstream.js';
 import { callJson } from './http.js';
 
-/** The validated range of `/usage/daily` and `/usage/funnel`. */
+/** The validated range of `/v1/usage/daily` and `/v1/usage/funnel`. */
 export interface UsageRange {
   from: string;
   to: string;
@@ -25,13 +25,13 @@ export class HttpAdminUsageClient implements AdminUsageClient {
   constructor(private baseUrl: string) {}
 
   summary(token: string) {
-    return this.call(token, '/usage/summary');
+    return this.call(token, '/v1/usage/summary');
   }
   daily(token: string, range: UsageRange) {
-    return this.call(token, `/usage/daily?${rangeQuery(range)}`);
+    return this.call(token, `/v1/usage/daily?${rangeQuery(range)}`);
   }
   funnel(token: string, range: UsageRange) {
-    return this.call(token, `/usage/funnel?${rangeQuery(range)}`);
+    return this.call(token, `/v1/usage/funnel?${rangeQuery(range)}`);
   }
 
   private call(token: string, path: string) {

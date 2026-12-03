@@ -55,7 +55,7 @@ class VerificationEmailTest {
 
     private fun register(email: String) =
         mvc
-            .post("/users") {
+            .post("/v1/users") {
                 contentType = MediaType.APPLICATION_JSON
                 content = json.writeValueAsString(mapOf("email" to email, "password" to "correct horse battery"))
             }.andExpect { status { isAccepted() } }

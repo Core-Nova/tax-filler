@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: audit-service
-  version: 0.1.0
+  version: 1.0.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -12,7 +12,7 @@ info:
     - `GET /v1/audit/me`: "who saw my data" for the signed-in person: decisions about their data (`subject` or
       `owner` is them) made by someone else (their accountant, a staff member, a service), newest first. Their own
       actions are left out.
-    - `GET /audit/chain/{day}`: recomputes one day's hash chain and says whether it is intact (staff).
+    - `GET /v1/audit/chain/{day}`: recomputes one day's hash chain and says whether it is intact (staff).
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`); every operation is checked with the
     shared decision function (`x-permission`). This service's own decision records are written straight into its
@@ -64,7 +64,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /audit/chain/{day}:
+  /v1/audit/chain/{day}:
     get:
       tags: [audit]
       operationId: verifyAuditChain

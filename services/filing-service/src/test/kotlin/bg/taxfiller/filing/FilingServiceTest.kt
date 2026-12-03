@@ -349,7 +349,7 @@ class FilingServiceTest {
     ): JsonNode =
         json.readTree(
             mvc
-                .post("/cases") {
+                .post("/v1/cases") {
                     header("Authorization", auth)
                     contentType = MediaType.APPLICATION_JSON
                     content = """{"taxYear":$year}"""
@@ -365,7 +365,7 @@ class FilingServiceTest {
         value: String,
         ifMatch: Int? = null,
     ): ResultActionsDsl =
-        mvc.put("/cases/$caseId/answers/$key") {
+        mvc.put("/v1/cases/$caseId/answers/$key") {
             header("Authorization", auth)
             ifMatch?.let { header("If-Match", "\"$it\"") }
             contentType = MediaType.APPLICATION_JSON
@@ -374,9 +374,9 @@ class FilingServiceTest {
 
     @Test
     fun `every endpoint needs a token`() {
-        mvc.get("/cases").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/cases").andExpect { status { isUnauthorized() } }
         mvc
-            .post("/cases") {
+            .post("/v1/cases") {
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"taxYear":2026}"""
             }.andExpect { status { isUnauthorized() } }
@@ -390,7 +390,7 @@ class FilingServiceTest {
         second["id"].asText() shouldBe first["id"].asText()
         first["currency"].asText() shouldBe "EUR"
         first["taxYear"].asInt() shouldBe 2026
-        mvc.get("/cases") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases") { header("Authorization", auth) }.andExpect {
             jsonPath("$.length()") { value(1) }
         }
     }
@@ -414,7 +414,7 @@ class FilingServiceTest {
             .single()
         try {
             engine.packVersion = "2031.0.1"
-            mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+            mvc.get("/v1/cases/$id/interview") { header("Authorization", auth) }.andExpect {
                 jsonPath("$.step.packVersion") { value("2031.0.1") }
             }
             storedVersion(id) shouldBe "2031.0.1"
@@ -423,7 +423,7 @@ class FilingServiceTest {
 
             // a new pack goes live mid-season: the case moves to it without losing anything
             engine.packVersion = "2031.0.2"
-            mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+            mvc.get("/v1/cases/$id/interview") { header("Authorization", auth) }.andExpect {
                 jsonPath("$.step.packVersion") { value("2031.0.2") }
                 jsonPath("$.answers.Q1") { value("a") }
                 jsonPath("$.answers.Q2") { value("x") }
@@ -443,7 +443,7 @@ class FilingServiceTest {
     @Test
     fun `an unsupported tax year is refused`() {
         mvc
-            .post("/cases") {
+            .post("/v1/cases") {
                 header("Authorization", bearer(user()))
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"taxYear":2019}"""
@@ -469,7 +469,7 @@ class FilingServiceTest {
     fun `answering walks the interview and stores the answers`() {
         val auth = bearer(user())
         val id = createCase(auth)["id"].asText()
-        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/$id/interview") { header("Authorization", auth) }.andExpect {
             jsonPath("$.step.question.key") { value("Q1") }
             jsonPath("$.step.progress.answered") { value(0) }
         }
@@ -496,7 +496,7 @@ class FilingServiceTest {
         val id = createCase(auth)["id"].asText()
         engine.outcomeReason = "notCovered"
         answer(auth, id, "Q1", "\"b\"")
-        mvc.get("/cases/$id") { header("Authorization", auth) }.andExpect { jsonPath("$.outcome") { value(null) } }
+        mvc.get("/v1/cases/$id") { header("Authorization", auth) }.andExpect { jsonPath("$.outcome") { value(null) } }
         answer(auth, id, "Q3", "\"y\"").andExpect {
             jsonPath("$.case.outcome.key") { value("o1") }
             jsonPath("$.case.outcome.reason") { value("notCovered") }
@@ -505,7 +505,7 @@ class FilingServiceTest {
             jsonPath("$.step.outcome.reason") { value("notCovered") }
             jsonPath("$.step.outcomeQuestion") { value("Q3") }
         }
-        mvc.get("/cases/$id") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/$id") { header("Authorization", auth) }.andExpect {
             jsonPath("$.outcome.key") { value("o1") }
             jsonPath("$.outcome.reason") { value("notCovered") }
         }
@@ -515,7 +515,7 @@ class FilingServiceTest {
             .query(String::class.java)
             .single() shouldBe "notCovered"
         // revisiting an earlier question keeps the saved outcome: the answers did not change
-        mvc.get("/cases/$id/interview?at=Q1") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/$id/interview?at=Q1") { header("Authorization", auth) }.andExpect {
             jsonPath("$.step.question.key") { value("Q1") }
             jsonPath("$.case.outcome.key") { value("o1") }
         }
@@ -533,7 +533,7 @@ class FilingServiceTest {
             jsonPath("$.step.question.key") { value("Q2") }
             jsonPath("$.case.outcome") { value(null) }
         }
-        mvc.get("/cases/$id") { header("Authorization", auth) }.andExpect { jsonPath("$.outcome") { value(null) } }
+        mvc.get("/v1/cases/$id") { header("Authorization", auth) }.andExpect { jsonPath("$.outcome") { value(null) } }
         jdbc
             .sql(
                 "select outcome_key is null and outcome_reason is null and outcome_question is null and outcome_pack_version is null from tax_case where id = ?",
@@ -609,18 +609,18 @@ class FilingServiceTest {
         val owner = bearer(user())
         val stranger = bearer(user())
         val id = createCase(owner)["id"].asText()
-        mvc.get("/cases/$id") { header("Authorization", stranger) }.andExpect {
+        mvc.get("/v1/cases/$id") { header("Authorization", stranger) }.andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("case_not_found") }
         }
-        mvc.get("/cases/$id/interview") { header("Authorization", stranger) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/cases/$id/interview") { header("Authorization", stranger) }.andExpect { status { isNotFound() } }
         answer(stranger, id, "Q1", "\"a\"").andExpect { status { isNotFound() } }
         // same answer as for a case that does not exist at all
-        mvc.get("/cases/${UUID.randomUUID()}") { header("Authorization", stranger) }.andExpect {
+        mvc.get("/v1/cases/${UUID.randomUUID()}") { header("Authorization", stranger) }.andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("case_not_found") }
         }
-        mvc.get("/cases") { header("Authorization", stranger) }.andExpect { jsonPath("$.length()") { value(0) } }
+        mvc.get("/v1/cases") { header("Authorization", stranger) }.andExpect { jsonPath("$.length()") { value(0) } }
     }
 
     @Test
@@ -636,7 +636,7 @@ class FilingServiceTest {
 
         // read-only grant: may read, may not write
         val readOnly = delegated(setOf(Scopes.CASE_READ))
-        mvc.get("/cases/$id") { header("Authorization", readOnly) }.andExpect { status { isOk() } }
+        mvc.get("/v1/cases/$id") { header("Authorization", readOnly) }.andExpect { status { isOk() } }
         answer(readOnly, id, "Q1", "\"a\"").andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("permission_missing") }
@@ -644,14 +644,14 @@ class FilingServiceTest {
 
         // grant for another year: nothing
         val wrongYear = delegated(setOf(Scopes.CASE_READ, Scopes.CASE_WRITE), setOf(2025))
-        mvc.get("/cases/$id") { header("Authorization", wrongYear) }.andExpect {
+        mvc.get("/v1/cases/$id") { header("Authorization", wrongYear) }.andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("grant_year_mismatch") }
         }
-        mvc.get("/cases") { header("Authorization", wrongYear) }.andExpect { jsonPath("$.length()") { value(0) } }
+        mvc.get("/v1/cases") { header("Authorization", wrongYear) }.andExpect { jsonPath("$.length()") { value(0) } }
 
         // no scopes at all: nothing
-        mvc.get("/cases/$id") { header("Authorization", delegated(emptySet())) }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/cases/$id") { header("Authorization", delegated(emptySet())) }.andExpect { status { isForbidden() } }
 
         // read and write: works, and the answer records the accountant, not the client
         val full = delegated(setOf(Scopes.CASE_READ, Scopes.CASE_WRITE))
@@ -665,7 +665,7 @@ class FilingServiceTest {
 
         // a delegate cannot create cases for the client
         mvc
-            .post("/cases") {
+            .post("/v1/cases") {
                 header("Authorization", full)
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"taxYear":2026}"""
@@ -685,7 +685,7 @@ class FilingServiceTest {
             status { isConflict() }
             jsonPath("$.code") { value("case_changed") }
         }
-        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/$id/interview") { header("Authorization", auth) }.andExpect {
             jsonPath("$.answers.Q1") { value("a") }
             jsonPath("$.case.version") { value(1) }
         }
@@ -699,7 +699,7 @@ class FilingServiceTest {
         val auth = bearer(userId)
         val id = createCase(auth)["id"].asText()
         engine.tokensSeen.clear()
-        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect { status { isOk() } }
+        mvc.get("/v1/cases/$id/interview") { header("Authorization", auth) }.andExpect { status { isOk() } }
         engine.tokensSeen.size shouldNotBe 0
         engine.tokensSeen.all { "Bearer $it" == auth } shouldBe true
     }
@@ -710,7 +710,7 @@ class FilingServiceTest {
         val id = createCase(auth)["id"].asText()
         answer(auth, id, "Q1", "\"b\"")
         // Q3 is next and has no stored value yet
-        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/$id/interview") { header("Authorization", auth) }.andExpect {
             jsonPath("$.step.question.key") { value("Q3") }
             jsonPath("$.currentValue") { value(null) }
             jsonPath("$.answers.Q1") { value("b") }
@@ -722,11 +722,11 @@ class FilingServiceTest {
         val auth = bearer(user())
         val id = createCase(auth)["id"].asText()
         answer(auth, id, "Q1", "\"b\"")
-        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/$id/interview") { header("Authorization", auth) }.andExpect {
             jsonPath("$.step.question.key") { value("Q3") }
             jsonPath("$.step.previous") { value("Q1") }
         }
-        mvc.get("/cases/$id/interview?at=Q1") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/$id/interview?at=Q1") { header("Authorization", auth) }.andExpect {
             jsonPath("$.step.question.key") { value("Q1") }
             jsonPath("$.step.previous") { value(null) }
             jsonPath("$.currentValue") { value("b") }
@@ -739,7 +739,7 @@ class FilingServiceTest {
         val id = createCase(auth)["id"].asText()
         engine.atSeen.clear()
         mvc
-            .get("/cases/$id/interview?at=${java.net.URLEncoder.encode("../x y", "UTF-8")}") { header("Authorization", auth) }
+            .get("/v1/cases/$id/interview?at=${java.net.URLEncoder.encode("../x y", "UTF-8")}") { header("Authorization", auth) }
             .andExpect { jsonPath("$.step.question.key") { value("Q1") } }
         engine.atSeen.all { it == null } shouldBe true
     }
@@ -749,16 +749,16 @@ class FilingServiceTest {
         val auth = bearer(user())
         val id = createCase(auth)["id"].asText()
         engine.viewSeen.clear()
-        mvc.get("/cases/$id/interview") { header("Authorization", auth) }.andExpect { jsonPath("$.step.page") { doesNotExist() } }
+        mvc.get("/v1/cases/$id/interview") { header("Authorization", auth) }.andExpect { jsonPath("$.step.page") { doesNotExist() } }
         engine.viewSeen.all { it == null } shouldBe true
-        mvc.get("/cases/$id/interview?view=block") { header("Authorization", auth) }.andExpect {
+        mvc.get("/v1/cases/$id/interview?view=block") { header("Authorization", auth) }.andExpect {
             jsonPath("$.step.page.block") { value("one") }
             jsonPath("$.step.page.questions.length()") { value(1) }
             jsonPath("$.step.page.values") { isEmpty() }
         }
         // answering with view=block returns the page with the follow-up and the stored value
         mvc
-            .put("/cases/$id/answers/Q1?view=block") {
+            .put("/v1/cases/$id/answers/Q1?view=block") {
                 header("Authorization", auth)
                 contentType = MediaType.APPLICATION_JSON
                 content = "{\"value\":\"a\"}"
@@ -769,7 +769,11 @@ class FilingServiceTest {
             }
         // an unknown view is not passed on
         engine.viewSeen.clear()
-        mvc.get("/cases/$id/interview?view=evil") { header("Authorization", auth) }.andExpect { jsonPath("$.step.page") { doesNotExist() } }
+        mvc
+            .get(
+                "/v1/cases/$id/interview?view=evil",
+            ) { header("Authorization", auth) }
+            .andExpect { jsonPath("$.step.page") { doesNotExist() } }
         engine.viewSeen.all { it == null } shouldBe true
     }
 }

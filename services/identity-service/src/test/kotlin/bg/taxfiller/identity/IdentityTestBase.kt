@@ -57,11 +57,11 @@ abstract class IdentityTestBase {
     protected fun createUser(vararg roles: Role): Pair<UUID, String> {
         val email = newEmail()
         mvc
-            .post("/users") {
+            .post("/v1/users") {
                 contentType = MediaType.APPLICATION_JSON
                 content = json.writeValueAsString(mapOf("email" to email, "password" to PASSWORD))
             }
-        mvc.post("/users/verify") {
+        mvc.post("/v1/users/verify") {
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("token" to notifier.tokenFor(email)))
         }

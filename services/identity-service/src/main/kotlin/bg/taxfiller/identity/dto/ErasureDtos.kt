@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size
 import java.time.Instant
 import java.util.UUID
 
-/** Body of `DELETE /users/me`: the current password, typed again. */
+/** Body of `DELETE /v1/users/me`: the current password, typed again. */
 data class DeleteAccountRequest(
     @field:NotBlank @field:Size(max = 128) val password: String?,
 )

@@ -86,7 +86,7 @@ channels:
   userDeleted:
     address: user.deleted
     description: |
-      Erasure command (M14): the account owner deleted the account (`DELETE /users/me`); every service that
+      Erasure command (M14): the account owner deleted the account (`DELETE /v1/users/me`); every service that
       holds data of that user erases it and confirms with `user.erasure_completed`. identity-service writes it
       to its outbox in the deleting transaction; the relay publishes with the row id as `Nats-Msg-Id`.
       Consumers: filing-service, submission-service, notification-service (durable `<prefix>-user-deleted`)
@@ -100,7 +100,7 @@ channels:
       to their outbox in the erasing transaction, once per user (a redelivered `user.deleted` erases again but
       does not confirm again); document-service publishes it before acknowledging the command, with
       `Nats-Msg-Id` `erasure:document-service:<userId>`. identity-service records one confirmation per
-      (user, service) and shows them at `GET /users/{id}/erasure`. Ids and timestamps only.
+      (user, service) and shows them at `GET /v1/users/{id}/erasure`. Ids and timestamps only.
     messages:
       completed: { $ref: '#/components/messages/ErasureCompleted' }
   grantCreated:

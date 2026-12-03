@@ -26,7 +26,7 @@ export class HttpSubmissionClient implements SubmissionClient {
   ) {}
 
   list(token: string, caseId: string) {
-    return this.json(token, 'GET', `/preparations?caseId=${encodeURIComponent(caseId)}`);
+    return this.json(token, 'GET', `/v1/preparations?caseId=${encodeURIComponent(caseId)}`);
   }
   create(token: string, body: { caseId: string; caseVersion: number }, idempotencyKey: string) {
     // rendering the PDF happens inside this call, so it gets the longer limit
@@ -34,20 +34,20 @@ export class HttpSubmissionClient implements SubmissionClient {
       baseUrl: this.baseUrl,
       token,
       method: 'POST',
-      path: '/preparations',
+      path: '/v1/preparations',
       body,
       timeoutMs: this.pdfTimeoutMs,
       headers: { 'idempotency-key': idempotencyKey },
     });
   }
   get(token: string, preparationId: string) {
-    return this.json(token, 'GET', `/preparations/${encodeURIComponent(preparationId)}`);
+    return this.json(token, 'GET', `/v1/preparations/${encodeURIComponent(preparationId)}`);
   }
 
   /** The bytes are streamed through; nothing is buffered or written to disk. */
   async pdf(token: string, preparationId: string): Promise<PdfResponse> {
     const res = await fetch(
-      new URL(`/preparations/${encodeURIComponent(preparationId)}/form.pdf`, this.baseUrl),
+      new URL(`/v1/preparations/${encodeURIComponent(preparationId)}/form.pdf`, this.baseUrl),
       {
         headers: { authorization: `Bearer ${token}`, accept: 'application/pdf' },
         signal: AbortSignal.timeout(this.pdfTimeoutMs),

@@ -105,7 +105,8 @@ class SecurityHeadersTest : IdentityTestBase() {
 
     @Test
     fun `cors is off, a cross-origin page gets no permission whatever it asks for`() {
-        listOf("/oauth2/token", "/oauth2/jwks", "/login", "/users", "/users/me", "/.well-known/openid-configuration").forEach { path ->
+        val paths = listOf("/oauth2/token", "/oauth2/jwks", "/login", "/v1/users", "/v1/users/me", "/.well-known/openid-configuration")
+        paths.forEach { path ->
             mvc
                 .options(path) {
                     header("Origin", "https://evil.example")

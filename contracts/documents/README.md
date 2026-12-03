@@ -160,13 +160,13 @@ Client → BFF (cookie + CSRF as everywhere) → document-service with the user'
 
 | Client call | BFF → document-service |
 | --- | --- |
-| `GET /api/v1/cases/{caseId}/documents` → `{ required: [...from tax-engine via filing...], documents: [...] }` | `GET /documents?caseId=` + filing-service `GET /cases/{id}/documents/required` |
-| `POST /api/v1/cases/{caseId}/documents` `{ docTypeHint, contentType, size, filename }` → `{ documentId, uploadUrl, method, headers }` | `POST /documents` (taxYear from the case) |
+| `GET /api/v1/cases/{caseId}/documents` → `{ required: [...from tax-engine via filing...], documents: [...] }` | `GET /v1/documents?caseId=` + filing-service `GET /v1/cases/{id}/documents/required` |
+| `POST /api/v1/cases/{caseId}/documents` `{ docTypeHint, contentType, size, filename }` → `{ documentId, uploadUrl, method, headers }` | `POST /v1/documents` (taxYear from the case) |
 | browser `PUT uploadUrl` with the file bytes | directly to S3, not through BFF |
-| `POST /api/v1/cases/{caseId}/documents/{documentId}/complete` | `POST /documents/{id}/complete` |
-| `GET /api/v1/cases/{caseId}/documents/{documentId}` → status, docType, fields | `GET /documents/{id}` |
-| `GET /api/v1/cases/{caseId}/documents/{documentId}/pages/{n}.png` | `GET /documents/{id}/pages/{n}.png` (streamed) |
-| `DELETE /api/v1/cases/{caseId}/documents/{documentId}` | `DELETE /documents/{id}` |
+| `POST /api/v1/cases/{caseId}/documents/{documentId}/complete` | `POST /v1/documents/{id}/complete` |
+| `GET /api/v1/cases/{caseId}/documents/{documentId}` → status, docType, fields | `GET /v1/documents/{id}` |
+| `GET /api/v1/cases/{caseId}/documents/{documentId}/pages/{n}.png` | `GET /v1/documents/{id}/pages/{n}.png` (streamed) |
+| `DELETE /api/v1/cases/{caseId}/documents/{documentId}` | `DELETE /v1/documents/{id}` |
 
 The pre-signed upload URL points at the S3 store. In development that is `http://localhost:8333`;
 the BFF does not rewrite it. In the cluster it must be reachable from the browser through the
@@ -183,16 +183,16 @@ document: the fields with confidence, page and box. It never turns them into cas
 
 | Endpoint (filing-service; BFF exposes the same under `/api/v1`) | Purpose |
 | --- | --- |
-| `GET /cases/{id}/documents/required` | calls tax-engine with the case's answers; returns section 1 |
-| `GET /cases/{id}/documents` | the case's documents by source: `{ documents: [{ documentId, docType, source, status, warnings, at }] }` (below) |
-| `GET /cases/{id}/proposals/{documentId}` | proposed fields: `{ docType, fields: [{ key, label{bg,en}, type, value, confidence, page, bbox }] }` |
-| `POST /cases/{id}/proposals/{documentId}/confirm` with `If-Match` and `{ "fields": { key: value } }` | stores confirmed **items** (source = document id, confirmed_by = actor); bumps the case version |
-| `POST /cases/{id}/documents/{documentId}/manual` with `{ docType, fields }` | "I don't have it / could not read": typed values become items with source = typed |
+| `GET /v1/cases/{id}/documents/required` | calls tax-engine with the case's answers; returns section 1 |
+| `GET /v1/cases/{id}/documents` | the case's documents by source: `{ documents: [{ documentId, docType, source, status, warnings, at }] }` (below) |
+| `GET /v1/cases/{id}/proposals/{documentId}` | proposed fields: `{ docType, fields: [{ key, label{bg,en}, type, value, confidence, page, bbox }] }` |
+| `POST /v1/cases/{id}/proposals/{documentId}/confirm` with `If-Match` and `{ "fields": { key: value } }` | stores confirmed **items** (source = document id, confirmed_by = actor); bumps the case version |
+| `POST /v1/cases/{id}/documents/{documentId}/manual` with `{ docType, fields }` | "I don't have it / could not read": typed values become items with source = typed |
 
 Field labels for display come from the scanner template's field keys mapped in the rule pack
 (`documents.yaml`, `fields:` per docType with `{bg, en}` labels and the answer type).
 
-`GET /cases/{id}/documents` needs `documents:read` and contains no field values except the short `label` of a repeatable type (J08). One entry per
+`GET /v1/cases/{id}/documents` needs `documents:read` and contains no field values except the short `label` of a repeatable type (J08). One entry per
 document that has a proposal or stored values:
 
 | Field | Meaning |

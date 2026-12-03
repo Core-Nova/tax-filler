@@ -42,7 +42,7 @@ export class DelegationService {
     return run(() => this.identity.revoke(token, grantId));
   }
 
-  /** The accountant's clients: the active grants they hold, from `GET /delegations`. */
+  /** The accountant's clients: the active grants they hold, from `GET /v1/delegations`. */
   async clients(token: string): Promise<Outcome<{ clients: ClientEntry[] }>> {
     const res = await attempt(() => this.identity.list(token));
     if (!isSuccess(res)) return failureOf(res);

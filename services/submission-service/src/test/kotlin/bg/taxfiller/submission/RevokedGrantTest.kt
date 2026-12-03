@@ -53,7 +53,7 @@ class RevokedGrantTest {
         revoked.record(grant, Instant.now(), Instant.now().plus(Duration.ofDays(30)))
 
         mvc
-            .post("/preparations") {
+            .post("/v1/preparations") {
                 header("Authorization", auth)
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"caseId":"$caseId","caseVersion":3}"""

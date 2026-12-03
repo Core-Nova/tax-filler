@@ -4,7 +4,7 @@ import bg.taxfiller.filing.CaseResponse
 import com.fasterxml.jackson.databind.JsonNode
 import java.time.Instant
 
-/** Body of `PUT /cases/{id}/details`: the whole set; a missing or blank value clears the field. */
+/** Body of `PUT /v1/cases/{id}/details`: the whole set; a missing or blank value clears the field. */
 data class PutDetailsRequest(
     val firstName: String? = null,
     val middleName: String? = null,
@@ -113,7 +113,7 @@ data class DeclaredChildDto(
     val otherParent: DeclaredPersonDto?,
 )
 
-/** `GET /cases/{id}/details/children`: what forms 2005 and 2006 need, at the case version named. */
+/** `GET /v1/cases/{id}/details/children`: what forms 2005 and 2006 need, at the case version named. */
 data class ChildrenDeclarationResponse(
     val caseVersion: Int,
     /** True when the personal numbers are whole (the owner in person); false: masked to their last four characters. */

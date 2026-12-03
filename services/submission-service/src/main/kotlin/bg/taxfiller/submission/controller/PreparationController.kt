@@ -47,7 +47,7 @@ class PreparationController(
         val outcome = service.prepare(principal, request.bearer(), PrepareCommand(body.caseId, body.caseVersion!!, idempotencyKey))
         val response = mapper.toResponse(outcome.preparation)
         if (!outcome.created) return ResponseEntity.ok(response)
-        return ResponseEntity.created(URI.create("/preparations/${response.id}")).body(response)
+        return ResponseEntity.created(URI.create("/v1/preparations/${response.id}")).body(response)
     }
 
     @GetMapping

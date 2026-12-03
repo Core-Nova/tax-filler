@@ -39,13 +39,13 @@ class UsageEventsTest : IdentityTestBase() {
     lateinit var outboxStore: OutboxStore
 
     private fun verify(token: String) =
-        mvc.post("/users/verify") {
+        mvc.post("/v1/users/verify") {
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("token" to token))
         }
 
     private fun register(email: String) =
-        mvc.post("/users") {
+        mvc.post("/v1/users") {
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("email" to email, "password" to PASSWORD))
         }

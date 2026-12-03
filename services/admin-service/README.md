@@ -28,7 +28,7 @@ Set-up of the tools and the data stores: [root README, Getting started](../../RE
 
 ```
 src/main/kotlin/bg/taxfiller/admin/
-  controller/  SnapshotController (GET /flags/snapshot), AdminFlagController (/admin/flags)
+  controller/  SnapshotController (GET /v1/flags/snapshot), AdminFlagController (/admin/flags)
   service/     FlagRequestGate (who may call, which environment), FlagSnapshotService, FlagAdminService,
                FlagChangeCommands, FlagChangeRecorder (value and history in one transaction),
                FlagStateLoader, RuleValidator, FlagChangePublisher (interface)
@@ -44,15 +44,15 @@ src/main/kotlin/bg/taxfiller/admin/
 
 | Call                                              | Who                                     | What                                                                                                                                 |
 | ------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /flags/snapshot?environment=`                | a service token with scope `flags:read` | definitions, overrides and `revision` of every registry flag                                                                         |
-| `GET /admin/flags?environment=`                   | role ADMIN                              | the same plus the value an anonymous caller gets now and who changed it last                                                         |
-| `PUT /admin/flags/{key}?environment=`             | role ADMIN                              | replaces the rule (`everyone`, `percentage`, `allowList`, `roles`, `variant`); unknown key is 404, a rule that makes no sense is 400 |
-| `GET /admin/flags/{key}/history?environment=`     | role ADMIN                              | newest first: who (`act`, else `sub`), when, old rule, new rule                                                                      |
-| `GET /admin/flags/{key}/evaluate?subject=&roles=` | role ADMIN                              | dry run with the shared evaluator                                                                                                    |
+| `GET /v1/flags/snapshot?environment=`                | a service token with scope `flags:read` | definitions, overrides and `revision` of every registry flag                                                                         |
+| `GET /v1/admin/flags?environment=`                   | role ADMIN                              | the same plus the value an anonymous caller gets now and who changed it last                                                         |
+| `PUT /v1/admin/flags/{key}?environment=`             | role ADMIN                              | replaces the rule (`everyone`, `percentage`, `allowList`, `roles`, `variant`); unknown key is 404, a rule that makes no sense is 400 |
+| `GET /v1/admin/flags/{key}/history?environment=`     | role ADMIN                              | newest first: who (`act`, else `sub`), when, old rule, new rule                                                                      |
+| `GET /v1/admin/flags/{key}/evaluate?subject=&roles=` | role ADMIN                              | dry run with the shared evaluator                                                                                                    |
 
-| `GET /usage/summary` | role ANALYST or ADMIN | totals per metric for `today`, `7d`, `30d` (Europe/Sofia days) |
-| `GET /usage/daily?from=&to=[&taxYear=]` | ANALYST or ADMIN | every day of the range (at most 366) with every metric |
-| `GET /usage/funnel?from=&to=[&taxYear=]` | ANALYST or ADMIN | `{steps:[{step,count}]}`: signups, verified, first_answers, documents_started, review_opened, prepared |
+| `GET /v1/usage/summary` | role ANALYST or ADMIN | totals per metric for `today`, `7d`, `30d` (Europe/Sofia days) |
+| `GET /v1/usage/daily?from=&to=[&taxYear=]` | ANALYST or ADMIN | every day of the range (at most 366) with every metric |
+| `GET /v1/usage/funnel?from=&to=[&taxYear=]` | ANALYST or ADMIN | `{steps:[{step,count}]}`: signups, verified, first_answers, documents_started, review_opened, prepared |
 
 With `taxYear`, metrics that carry a year are limited to it; metrics without a year (signups, scans, emails) stay.
 Counters come from events ([contract](../../contracts/events/usage.md)): counts only, same event id counts once.

@@ -83,7 +83,7 @@ The finish routes live in `routes/finish.ts` (controller), `services/finish.ts` 
 (orchestration), `services/reviewBuilder.ts` and `services/editTargets.ts` (grouping, no arithmetic),
 `clients/finishFiling.ts` and `clients/submission.ts` (upstream, behind interfaces). They need
 `SUBMISSION_URL` (default `http://localhost:8089`). Rules: the review calls filing `/cases/{id}`,
-`/computation`, `/missing` and submission `GET /preparations?caseId=` (when submission is down the review
+`/computation`, `/missing` and submission `GET /v1/preparations?caseId=` (when submission is down the review
 still opens, with no preparation); the three filing reads must agree on one version, else 409
 `case_changed`. Prepare checks ERROR issues first (422 `computation_has_errors`), then the WARNING codes
 (409 `warnings_not_acknowledged` with `codes`), and skips a transition the case already went through; the
@@ -167,7 +167,7 @@ minimum, override the flag in admin-service with one of the registry's `variants
 `DELETE /api/v1/account/sessions/:id`, `POST /api/v1/account/sessions/sign-out-everywhere` (also destroys the
 BFF session), `POST /api/v1/account/deletion` (`{password}`; on 202 destroys the BFF session; identity's codes
 `wrong_password`, `too_many_attempts`, `owner_in_person_required` pass through) and
-`GET /api/v1/account/export`. The export asks the five services for `GET /users/me/export` with the user's own
+`GET /api/v1/account/export`. The export asks the five services for `GET /v1/users/me/export` with the user's own
 token, all at once, joins the answers (`services/accountExport.ts`, `accountExportShape.ts`) and sends one JSON
 attachment `taxfiller-export-<date>.json`. All or nothing: any part failing is 502 `export_incomplete` with
 `parts`, no file; a delegate is refused (403 `owner_in_person_required`); 3 per user and hour (429

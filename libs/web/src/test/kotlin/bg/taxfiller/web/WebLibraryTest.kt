@@ -49,7 +49,7 @@ class TokenConfig {
 
 @SpringBootTest(
     classes = [TestApp::class],
-    properties = ["taxfiller.security.public-paths=/open/**"],
+    properties = ["taxfiller.security.public-paths=/open/**", "taxfiller.web.api-prefix="],
 )
 @AutoConfigureMockMvc
 @Import(TokenConfig::class)

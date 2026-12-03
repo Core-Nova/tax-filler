@@ -25,7 +25,7 @@ class ExportMapper(
             createdAt = response.createdAt,
             channels = response.channels,
             electronicOnly = response.electronicOnly,
-            pdfPath = "/preparations/${response.id}/form.pdf",
+            pdfPath = "/v1/preparations/${response.id}/form.pdf",
         )
     }
 }

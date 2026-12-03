@@ -27,15 +27,15 @@ async def test_revoked_grant_is_refused_with_grant_expired(client, comps, token,
     doc_id = await upload(client, token("alice"), sample.pdf)
     grant = f"g-{uuid.uuid4()}"
     delegate = _delegate(token, grant)
-    assert (await client.get(f"/documents/{doc_id}", headers=auth(delegate))).status_code == 200
+    assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(delegate))).status_code == 200
 
     now = datetime.now(UTC)
     comps.revoked.record(grant, now, now + timedelta(days=30))
     for method, path in (
-        ("GET", f"/documents/{doc_id}"),
-        ("GET", f"/documents/{doc_id}/pages/0.png"),
-        ("GET", "/documents?caseId=case-1"),
-        ("GET", "/documents/00000000-0000-0000-0000-000000000000"),
+        ("GET", f"/v1/documents/{doc_id}"),
+        ("GET", f"/v1/documents/{doc_id}/pages/0.png"),
+        ("GET", "/v1/documents?caseId=case-1"),
+        ("GET", "/v1/documents/00000000-0000-0000-0000-000000000000"),
     ):
         r = await client.request(method, path, headers=auth(delegate))
         assert r.status_code == 403, path
@@ -47,14 +47,14 @@ async def test_revoked_grant_is_refused_with_grant_expired(client, comps, token,
         "size": 10,
         "filename": "a.pdf",
     }
-    r = await client.post("/documents", json=body, headers=auth(delegate))
+    r = await client.post("/v1/documents", json=body, headers=auth(delegate))
     assert r.status_code == 403 and r.json()["code"] == "grant_expired"
     # the owner and another grant are not affected
     assert (
-        await client.get(f"/documents/{doc_id}", headers=auth(token("alice")))
+        await client.get(f"/v1/documents/{doc_id}", headers=auth(token("alice")))
     ).status_code == 200
     other = _delegate(token, f"g-{uuid.uuid4()}")
-    assert (await client.get(f"/documents/{doc_id}", headers=auth(other))).status_code == 200
+    assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(other))).status_code == 200
 
 
 def _event(grant_id: str) -> bytes:

@@ -141,7 +141,7 @@ class LoginPagesTest : IdentityTestBase() {
         lockedHtml shouldContain "Имейлът или паролата не са верни"
 
         val unverified = newEmail()
-        mvc.post("/users") {
+        mvc.post("/v1/users") {
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("email" to unverified, "password" to PASSWORD))
         }

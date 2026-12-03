@@ -77,17 +77,17 @@ class LogsTest {
 
         val id =
             mvc
-                .post("/preparations") {
+                .post("/v1/preparations") {
                     header("Authorization", "Bearer $token")
                     contentType = MediaType.APPLICATION_JSON
                     content = """{"caseId":"$caseId","caseVersion":3}"""
                 }.andReturn()
                 .response.contentAsString
                 .let { Regex("\"id\":\"([0-9a-f-]{36})\"").find(it)!!.groupValues[1] }
-        mvc.get("/preparations/$id/form.pdf") { header("Authorization", "Bearer $token") }.andReturn()
-        mvc.get("/preparations?caseId=$caseId") { header("Authorization", "Bearer $token") }.andReturn()
+        mvc.get("/v1/preparations/$id/form.pdf") { header("Authorization", "Bearer $token") }.andReturn()
+        mvc.get("/v1/preparations?caseId=$caseId") { header("Authorization", "Bearer $token") }.andReturn()
         mvc
-            .post("/preparations") {
+            .post("/v1/preparations") {
                 header("Authorization", "Bearer $token")
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"caseId":"$other","caseVersion":3}"""

@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * Moves a case along the status machine on request (`POST /cases/{id}/transitions`). A transition is not a data
+ * Moves a case along the status machine on request (`POST /v1/cases/{id}/transitions`). A transition is not a data
  * change: the case version stays as it is, so a reviewed version keeps its number through `ready_for_review`,
  * `prepared`, `awaiting_client_approval` and `approved`. The automatic drop back to `in_progress` lives in the data
  * writes ([CaseRepository.saveAnswer], [CaseRepository.bumpVersion]), which do bump the version.

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController
 class EstimateController(
     private val service: EstimateService,
 ) {
-    @PostMapping("/v1/estimate")
+    @PostMapping("/estimate")
     @NoPermission(EngineAccess.ANONYMOUS)
     fun estimate(
         @RequestBody body: EstimateInput,

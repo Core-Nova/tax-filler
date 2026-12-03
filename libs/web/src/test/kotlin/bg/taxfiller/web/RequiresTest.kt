@@ -123,7 +123,7 @@ class AuthzTestConfig {
     fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
 }
 
-@SpringBootTest(classes = [TestApp::class], properties = ["taxfiller.security.public-paths=/open/**"])
+@SpringBootTest(classes = [TestApp::class], properties = ["taxfiller.security.public-paths=/open/**", "taxfiller.web.api-prefix="])
 @AutoConfigureMockMvc
 @Import(AuthzTestConfig::class)
 class RequiresTest {

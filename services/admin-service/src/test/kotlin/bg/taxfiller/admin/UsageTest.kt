@@ -344,7 +344,7 @@ class UsageCountingTest {
         send("user.registered", userJson(UUID.randomUUID(), "2026-11-14T09:00:00Z"))
         send("case.created", caseJson(UUID.randomUUID(), "2026-11-16T09:00:00Z", 2025))
         send("case.created", caseJson(UUID.randomUUID(), "2026-11-16T09:00:00Z", 2026))
-        get("/usage/daily?from=2026-11-14&to=2026-11-16").andExpect {
+        get("/v1/usage/daily?from=2026-11-14&to=2026-11-16").andExpect {
             status { isOk() }
             jsonPath("$.days", hasSize<Any>(3))
             jsonPath("$.days[0].day") { value("2026-11-14") }
@@ -354,7 +354,7 @@ class UsageCountingTest {
             jsonPath("$.days[2].metrics.cases_started") { value(2) }
             jsonPath("$.days[2].metrics.scans_read") { value(0) }
         }
-        get("/usage/daily?from=2026-11-14&to=2026-11-16&taxYear=2026").andExpect {
+        get("/v1/usage/daily?from=2026-11-14&to=2026-11-16&taxYear=2026").andExpect {
             jsonPath("$.days[2].metrics.cases_started") { value(1) }
             jsonPath("$.days[0].metrics.signups") { value(1) }
         }
@@ -367,7 +367,7 @@ class UsageCountingTest {
         send("user.verified", userJson(UUID.randomUUID(), "2026-11-15T09:00:00Z"))
         send("case.answered", caseJson(UUID.randomUUID(), "2026-11-15T09:00:00Z"))
         send("case.prepared", caseJson(UUID.randomUUID(), "2026-11-16T09:00:00Z"))
-        get("/usage/funnel?from=2026-11-14&to=2026-11-16").andExpect {
+        get("/v1/usage/funnel?from=2026-11-14&to=2026-11-16").andExpect {
             status { isOk() }
             jsonPath("$.steps", hasSize<Any>(6))
             jsonPath("$.steps[0].step") { value("signups") }
@@ -392,7 +392,7 @@ class UsageCountingTest {
         send("user.registered", userJson(UUID.randomUUID(), weekAgo))
         send("user.registered", userJson(UUID.randomUUID(), monthAgo))
         send("user.registered", userJson(UUID.randomUUID(), ancient))
-        get("/usage/summary").andExpect {
+        get("/v1/usage/summary").andExpect {
             status { isOk() }
             jsonPath("$.periods.today.signups") { value(1) }
             jsonPath("$.periods.7d.signups") { value(2) }
@@ -404,7 +404,7 @@ class UsageCountingTest {
     @Test
     fun `the staff roles holding usage read may read, others get 403, no token 401`() {
         val query = "?from=2026-11-14&to=2026-11-16"
-        for (path in listOf("/usage/summary", "/usage/daily$query", "/usage/funnel$query")) {
+        for (path in listOf("/v1/usage/summary", "/v1/usage/daily$query", "/v1/usage/funnel$query")) {
             get(path, tokens.user("a", setOf(Role.ANALYST))).andExpect { status { isOk() } }
             get(path, tokens.user("b", setOf(Role.ADMIN))).andExpect { status { isOk() } }
             // the permission catalogue gives SUPPORT `usage.read` (PV06 follows the catalogue; before, SUPPORT got 403)
@@ -434,15 +434,15 @@ class UsageCountingTest {
                 "?from=2026-11-14&to=2026-11-16&taxYear=x" to "invalid_tax_year",
             )
         for ((query, code) in bad) {
-            for (path in listOf("/usage/daily", "/usage/funnel")) {
+            for (path in listOf("/v1/usage/daily", "/v1/usage/funnel")) {
                 get(path + query).andExpect {
                     status { isBadRequest() }
                     content { string(containsString(code)) }
                 }
             }
         }
-        get("/usage/daily?from=2026-01-01&to=2027-01-01").andExpect { status { isOk() } }
-        get("/usage/daily?from=2026-01-01&to=2027-01-02").andExpect { status { isBadRequest() } }
-        get("/usage/daily?from=2026-01-01&to=2026-01-02").andExpect { content { string(not(containsString("code\":\"invalid"))) } }
+        get("/v1/usage/daily?from=2026-01-01&to=2027-01-01").andExpect { status { isOk() } }
+        get("/v1/usage/daily?from=2026-01-01&to=2027-01-02").andExpect { status { isBadRequest() } }
+        get("/v1/usage/daily?from=2026-01-01&to=2026-01-02").andExpect { content { string(not(containsString("code\":\"invalid"))) } }
     }
 }

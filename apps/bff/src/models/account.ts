@@ -11,7 +11,7 @@ export const EXPORT_PARTS = [
 
 export type ExportPart = (typeof EXPORT_PARTS)[number];
 
-/** What one service answered to `GET /users/me/export`. */
+/** What one service answered to `GET /v1/users/me/export`. */
 export interface PartResult {
   part: ExportPart;
   status: number;

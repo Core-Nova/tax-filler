@@ -43,7 +43,7 @@ class DelegationConfig {
     ): GrantEventRecorder = OutboxGrantEventRecorder(outbox, json, clock)
 
     /**
-     * identity-service owns the grants, so its decisions (and `POST /authz/check`) see a revocation at once: a grant
+     * identity-service owns the grants, so its decisions (and `POST /v1/authz/check`) see a revocation at once: a grant
      * ended before its planned end counts as revoked for every token that still carries it.
      */
     @Bean

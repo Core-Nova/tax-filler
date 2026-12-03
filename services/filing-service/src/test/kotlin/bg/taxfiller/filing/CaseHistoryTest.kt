@@ -68,7 +68,7 @@ class CaseHistoryTest : StatusTestBase() {
         key: String,
         value: String,
         auth: String,
-    ) = mvc.put("/cases/$caseId/answers/$key") {
+    ) = mvc.put("/v1/cases/$caseId/answers/$key") {
         header("Authorization", auth)
         contentType = org.springframework.http.MediaType.APPLICATION_JSON
         content = """{"value":"$value"}"""
@@ -87,7 +87,7 @@ class CaseHistoryTest : StatusTestBase() {
         manual(auth, case.id, doc, "donation", """{"recipient_class":"low","amount":"10.00"}""").andExpect { status { isOk() } }
         manual(auth, case.id, doc, "donation", """{"recipient_class":"low","amount":"11.00"}""").andExpect { status { isOk() } }
         putDetails(case.id, auth).andExpect { status { isOk() } }
-        mvc.delete("/cases/${case.id}/documents/$doc") { header("Authorization", auth) }.andExpect { status { isOk() } }
+        mvc.delete("/v1/cases/${case.id}/documents/$doc") { header("Authorization", auth) }.andExpect { status { isOk() } }
 
         val found = events(case.id, owner)
         found.map { it.seq } shouldContainExactly (1..6).toList()
@@ -127,8 +127,8 @@ class CaseHistoryTest : StatusTestBase() {
         answerBody(case.id, "Q2", "x", auth).andExpect { status { isOk() } }
         answerBody(case.id, "Q1", "b", auth).andExpect { status { isOk() } }
         transition(case.id, auth, "ready_for_review").andExpect { status { isOk() } }
-        mvc.get("/cases/${case.id}/computation") { header("Authorization", auth) }.andExpect { status { isOk() } }
-        mvc.get("/cases/${case.id}/computation") { header("Authorization", auth) }.andExpect { status { isOk() } }
+        mvc.get("/v1/cases/${case.id}/computation") { header("Authorization", auth) }.andExpect { status { isOk() } }
+        mvc.get("/v1/cases/${case.id}/computation") { header("Authorization", auth) }.andExpect { status { isOk() } }
 
         val added = events(case.id, owner).drop(before)
         // Q1=a, Q2=x, Q1=b (the engine then drops Q2), the computation the readiness check stored, the move; the second read is served
@@ -178,7 +178,7 @@ class CaseHistoryTest : StatusTestBase() {
 
         // stale version: 409 and nothing written
         mvc
-            .put("/cases/${case.id}/answers/Q1") {
+            .put("/v1/cases/${case.id}/answers/Q1") {
                 header("Authorization", auth)
                 header("If-Match", "\"${version(case.id) - 1}\"")
                 contentType = org.springframework.http.MediaType.APPLICATION_JSON

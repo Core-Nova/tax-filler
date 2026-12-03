@@ -38,7 +38,7 @@ class UsageEventsTest : DocumentsTestBase() {
     @Autowired lateinit var intake: ProposalIntake
 
     private fun createCase(auth: String) =
-        mvc.post("/cases") {
+        mvc.post("/v1/cases") {
             header("Authorization", auth)
             contentType = MediaType.APPLICATION_JSON
             content = """{"taxYear":2026}"""
@@ -49,7 +49,7 @@ class UsageEventsTest : DocumentsTestBase() {
         caseId: UUID,
         key: String,
         value: String,
-    ) = mvc.put("/cases/$caseId/answers/$key") {
+    ) = mvc.put("/v1/cases/$caseId/answers/$key") {
         header("Authorization", auth)
         contentType = MediaType.APPLICATION_JSON
         content = """{"value":"$value"}"""

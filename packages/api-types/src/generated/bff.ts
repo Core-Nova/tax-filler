@@ -83,8 +83,8 @@ export interface paths {
         };
         /**
          * The home screen - stages and where to continue (J11)
-         * @description Composed by the BFF from filing-service (`GET /cases`, then for the return of the **latest tax year**
-         *     `GET /cases/{id}/interview`, `/missing` and `/documents`). It calculates nothing and carries no amount or
+         * @description Composed by the BFF from filing-service (`GET /v1/cases`, then for the return of the **latest tax year**
+         *     `GET /v1/cases/{id}/interview`, `/missing` and `/documents`). It calculates nothing and carries no amount or
          *     personal data.
          *
          *     `stages` is always the five stages in order (`questions`, `documents`, `details`, `review`, `prepared`),
@@ -184,7 +184,7 @@ export interface paths {
         put?: never;
         /**
          * Create an account
-         * @description Passes identity-service's `POST /users`. The answer is the same whether or not the address existed.
+         * @description Passes identity-service's `POST /v1/users`. The answer is the same whether or not the address existed.
          *     Public: no session, no CSRF token.
          */
         post: operations["register"];
@@ -225,7 +225,7 @@ export interface paths {
         put?: never;
         /**
          * Ask for a password-reset link by e-mail
-         * @description Passes identity-service's `POST /password-reset/requests`. Public: no session, no CSRF token. Answers 202
+         * @description Passes identity-service's `POST /v1/password-reset/requests`. Public: no session, no CSRF token. Answers 202
          *     with the same body for every well-formed address and every outcome (unknown address, unverified account,
          *     identity's own limits, identity not reachable), so it cannot be used to find out who has an account. Only a
          *     malformed address is refused (400, format only). The browser's address (`req.ip`, which follows
@@ -250,7 +250,7 @@ export interface paths {
         put?: never;
         /**
          * Set a new password with the token from the reset link
-         * @description Passes identity-service's `POST /password-reset/confirm`. Public: no session, no CSRF token. On success every
+         * @description Passes identity-service's `POST /v1/password-reset/confirm`. Public: no session, no CSRF token. On success every
          *     session of the account is ended (the person signs in again). A weak password does not spend the link.
          */
         post: operations["confirmPasswordReset"];
@@ -296,7 +296,7 @@ export interface paths {
         put?: never;
         /**
          * Start (or get) the case for a tax year
-         * @description filing-service `POST /cases`. One case per taxpayer and year; the answer is 200 either way. `taxYear` defaults to 2026.
+         * @description filing-service `POST /v1/cases`. One case per taxpayer and year; the answer is 200 either way. `taxYear` defaults to 2026.
          */
         post: operations["createCase"];
         delete?: never;
@@ -331,7 +331,7 @@ export interface paths {
         };
         /**
          * The current interview step
-         * @description filing-service `GET /cases/{id}/interview`. The step is rendered by the client from data only
+         * @description filing-service `GET /v1/cases/{id}/interview`. The step is rendered by the client from data only
          *     (`contracts/questions/README.md`; the schema is `InterviewStep` in `tax-engine.yaml`).
          */
         get: operations["getInterview"];
@@ -382,7 +382,7 @@ export interface paths {
         put?: never;
         /**
          * Register an upload and get the pre-signed URL
-         * @description Looks up the case (for its tax year), then document-service `POST /documents`. The client then `PUT`s the
+         * @description Looks up the case (for its tax year), then document-service `POST /v1/documents`. The client then `PUT`s the
          *     bytes to `uploadUrl` directly (not through the BFF) and calls `complete`. The BFF does not rewrite
          *     `uploadUrl`.
          */
@@ -419,7 +419,7 @@ export interface paths {
         };
         /**
          * Status, document type and extracted fields (when done)
-         * @description document-service `GET /documents/{id}`; the case id in the path is validated for shape only, the service checks ownership.
+         * @description document-service `GET /v1/documents/{id}`; the case id in the path is validated for shape only, the service checks ownership.
          */
         get: operations["getDocument"];
         put?: never;
@@ -520,7 +520,7 @@ export interface paths {
         };
         /**
          * The fields of a document type, to type one by hand (J08)
-         * @description filing-service `GET /cases/{id}/documents/fields/{docType}` relayed unchanged (labels, types, required, `choice` options).
+         * @description filing-service `GET /v1/cases/{id}/documents/fields/{docType}` relayed unchanged (labels, types, required, `choice` options).
          */
         get: operations["getDocumentFields"];
         put?: never;
@@ -540,7 +540,7 @@ export interface paths {
         };
         /**
          * The values stored for one document, to edit them (J08)
-         * @description filing-service `GET /cases/{id}/documents/{documentId}/values` relayed unchanged; `Cache-Control: no-store`. 404 `document_not_found` when nothing is stored for it.
+         * @description filing-service `GET /v1/cases/{id}/documents/{documentId}/values` relayed unchanged; `Cache-Control: no-store`. 404 `document_not_found` when nothing is stored for it.
          */
         get: operations["getDocumentValues"];
         put?: never;
@@ -580,7 +580,7 @@ export interface paths {
         };
         /**
          * Your details (M07)
-         * @description filing-service `GET /cases/{id}/details`, relayed unchanged (`DetailsResponse` in `filing.yaml`): `stored`
+         * @description filing-service `GET /v1/cases/{id}/details`, relayed unchanged (`DetailsResponse` in `filing.yaml`): `stored`
          *     with the personal number masked, and `suggested` values from confirmed documents while nothing is
          *     stored. `?reveal=egn` is passed on (owner in person only; a delegate gets 403 `owner_in_person_required`).
          *     `Cache-Control: no-store`. The BFF never logs the body.
@@ -588,7 +588,7 @@ export interface paths {
         get: operations["getDetails"];
         /**
          * Save your details (M07)
-         * @description filing-service `PUT /cases/{id}/details` with `If-Match`. A 400 `validation_failed` is relayed with its
+         * @description filing-service `PUT /v1/cases/{id}/details` with `If-Match`. A 400 `validation_failed` is relayed with its
          *     `errors[{field, code}]` so the screen can mark each field; values are never echoed. A save bumps the case
          *     version (the returned `case.version` is the one to send next).
          */
@@ -609,7 +609,7 @@ export interface paths {
         };
         /**
          * What is still needed (the "to finish" screen, M08)
-         * @description filing-service `GET /cases/{id}/missing`, with a `target` added to each entry so the client opens the exact
+         * @description filing-service `GET /v1/cases/{id}/missing`, with a `target` added to each entry so the client opens the exact
          *     place without knowing the rules: QUESTION → `{screen: "interview", key}` (route `/interview/<key>`),
          *     DOCUMENT → `{screen: "documents", key}` (the tile of that document type), DETAIL → `{screen: "details",
          *     key}` (the field). An empty `missing` means the review can open. filing's 503 `engine_unavailable` becomes
@@ -633,8 +633,8 @@ export interface paths {
         };
         /**
          * The review screen (M09)
-         * @description Composed by the BFF from filing-service (`GET /cases/{id}`, `/computation`, `/missing`) and
-         *     submission-service (`GET /preparations?caseId=`, newest first). The BFF **calculates nothing**: every
+         * @description Composed by the BFF from filing-service (`GET /v1/cases/{id}`, `/computation`, `/missing`) and
+         *     submission-service (`GET /v1/preparations?caseId=`, newest first). The BFF **calculates nothing**: every
          *     amount is the engine's decimal string, passed through. It only groups:
          *     - `result`: from `tax.result` (< 0 refund, > 0 to pay, 0 nothing), its absolute value as `amount`, and
          *       `tax.discount`.
@@ -649,7 +649,7 @@ export interface paths {
          *     - `preparation`: the newest preparation for **this** case version, else null (an older version's
          *       preparation is listed in `previousPreparations` only).
          *     Viewing the review does not change the case status. As built: an `item:<id>` ref is turned into its
-         *     document type with one best-effort `GET /cases/{id}/documents` (2 s; on failure the key is the item id);
+         *     document type with one best-effort `GET /v1/cases/{id}/documents` (2 s; on failure the key is the item id);
          *     reads that disagree on the case version give 409 `case_changed`; submission-service down → the review
          *     still opens with `preparation: null`.
          */
@@ -677,9 +677,9 @@ export interface paths {
          *     1. Re-reads the computation of the current version; `If-Match` must equal it (else 409 `case_changed`).
          *     2. Every WARNING issue code must be in `acknowledged` (else 409 `warnings_not_acknowledged` with the
          *        missing codes in `codes`); ERROR issues → 422 `computation_has_errors`.
-         *     3. filing `POST /cases/{id}/transitions {to: ready_for_review}` with `If-Match` when the status is
+         *     3. filing `POST /v1/cases/{id}/transitions {to: ready_for_review}` with `If-Match` when the status is
          *        `in_progress` (filing refuses with 409 `case_not_complete` while anything is missing).
-         *     4. submission `POST /preparations {caseId, caseVersion}` with an `Idempotency-Key` derived from case id
+         *     4. submission `POST /v1/preparations {caseId, caseVersion}` with an `Idempotency-Key` derived from case id
          *        and version (a repeat returns the same preparation).
          *     5. filing transition `to: prepared` when not already prepared (a case `awaiting_client_approval` or `approved`
          *        keeps its status, PV11).
@@ -708,7 +708,7 @@ export interface paths {
         /**
          * Send a complete return to the client for approval (PV11, accountant)
          * @description The accountant, acting for the client (acting session: the case call carries the delegated token), sends the
-         *     return to the client: filing `POST /cases/{id}/transitions {to: awaiting_client_approval}` with the version in
+         *     return to the client: filing `POST /v1/cases/{id}/transitions {to: awaiting_client_approval}` with the version in
          *     `If-Match`. filing-service allows it from `ready_for_review` or `prepared` when nothing is missing and the
          *     caller holds `filing.prepare` (scope `filing:prepare`); filing records `case.awaiting_approval` so the client
          *     can be told. Any later change to the return drops it back to `in_progress`.
@@ -732,7 +732,7 @@ export interface paths {
         put?: never;
         /**
          * Approve the return the accountant sent (PV11, the client in person)
-         * @description filing `POST /cases/{id}/transitions {to: approved}` with the version in `If-Match`, so the approval is for
+         * @description filing `POST /v1/cases/{id}/transitions {to: approved}` with the version in `If-Match`, so the approval is for
          *     the version the client looked at (another version: 409 `case_changed`). Only the client in person may
          *     approve (`filing.approve`, in person): an accountant acting for the client gets 403
          *     `owner_in_person_required` from filing-service, relayed. filing records `case.approved`. A change after the
@@ -757,7 +757,7 @@ export interface paths {
         put?: never;
         /**
          * Send the return back to the accountant with a note (PV11, the client in person)
-         * @description filing `POST /cases/{id}/transitions {to: in_progress, note}` with the version in `If-Match`: the case goes
+         * @description filing `POST /v1/cases/{id}/transitions {to: in_progress, note}` with the version in `If-Match`: the case goes
          *     back to `in_progress` and the note shows on the case (`statusNote`) until its next status change. The note is
          *     stored by filing-service only; it is never logged or put in an event. In person only, like approving.
          *     Missing or malformed `If-Match`, a note over 500 characters or an unknown field: 400 `validation_failed`.
@@ -778,7 +778,7 @@ export interface paths {
         };
         /**
          * The prepared form 2001 as PDF (M10)
-         * @description Streamed from submission-service `GET /preparations/{id}/form.pdf`; the BFF first checks that the
+         * @description Streamed from submission-service `GET /v1/preparations/{id}/form.pdf`; the BFF first checks that the
          *     preparation belongs to this case (else 404). `Cache-Control: private, no-store`,
          *     `Content-Disposition: attachment; filename="form-2001-<year>.pdf"` (`?inline=1` → `inline`, for the
          *     in-app viewer). The body is never logged or buffered to disk.
@@ -877,7 +877,7 @@ export interface paths {
         };
         /**
          * Every flag with its targeting for one environment
-         * @description admin-service `GET /admin/flags`.
+         * @description admin-service `GET /v1/admin/flags`.
          */
         get: operations["adminListFlags"];
         put?: never;
@@ -951,7 +951,7 @@ export interface paths {
         };
         /**
          * Find an account by exact e-mail address
-         * @description identity `GET /admin/users?email=`. Exact match only. The address is a query parameter; the admin app keeps it out of its own URL.
+         * @description identity `GET /v1/admin/users?email=`. Exact match only. The address is a query parameter; the admin app keeps it out of its own URL.
          */
         get: operations["adminFindUser"];
         put?: never;
@@ -1080,7 +1080,7 @@ export interface paths {
         };
         /**
          * The signed-in devices of the account
-         * @description Passed on from identity-service `GET /users/me/sessions`; the device this request came from has `current: true`.
+         * @description Passed on from identity-service `GET /v1/users/me/sessions`; the device this request came from has `current: true`.
          */
         get: operations["listAccountSessions"];
         put?: never;
@@ -1142,7 +1142,7 @@ export interface paths {
         put?: never;
         /**
          * Delete the account and its data everywhere
-         * @description Passed on to identity-service `DELETE /users/me` (owner in person, current password typed again).
+         * @description Passed on to identity-service `DELETE /v1/users/me` (owner in person, current password typed again).
          *     On 202 the BFF session is destroyed and the cookie cleared; the services erase their data on
          *     `user.deleted`. Errors keep identity's code: 403 `wrong_password`, 403 `owner_in_person_required`,
          *     429 `too_many_attempts`, 409 `already_deleted`. The password is never logged. It is a POST with a
@@ -1165,7 +1165,7 @@ export interface paths {
         /**
          * Download everything stored about the caller as one JSON file (GDPR art. 15 and 20)
          * @description The BFF asks identity, filing, document, submission and notification services for their owner-only
-         *     `GET /users/me/export` with the caller's own token, all at once, and joins the answers (see
+         *     `GET /v1/users/me/export` with the caller's own token, all at once, and joins the answers (see
          *     `contracts/events/export.md`). **All or nothing**: when any part cannot answer, there is no file; the
          *     answer is 502 `export_incomplete` with `parts` naming the services that failed. A delegated token is
          *     refused (403 `owner_in_person_required`). Limited to 3 per user and hour (429 `export_rate_limited`
@@ -1216,7 +1216,7 @@ export interface paths {
         };
         /**
          * My grants as a client and as an accountant, and my open invitations (PV10)
-         * @description identity-service `GET /delegations` with the caller's own token, passed on unchanged. Ids only.
+         * @description identity-service `GET /v1/delegations` with the caller's own token, passed on unchanged. Ids only.
          */
         get: operations["listDelegations"];
         put?: never;
@@ -1238,7 +1238,7 @@ export interface paths {
         put?: never;
         /**
          * Invite an accountant (client in person)
-         * @description identity-service `POST /delegations/invitations`; identity sends the mail with the single-use code (7 days).
+         * @description identity-service `POST /v1/delegations/invitations`; identity sends the mail with the single-use code (7 days).
          *     The BFF checks the shape (delegable scopes, 1 to 10 years, `lastDay` as a date); identity checks the rest
          *     (end at most 15 months ahead, not oneself) and answers its own codes (`scope_not_delegable`,
          *     `grant_end_out_of_range`, `cannot_invite_self`, ...).
@@ -1278,7 +1278,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation (accountant in person)
-         * @description identity-service `POST /delegations/invitations/accept`. The code from the mail goes in the body, never in a
+         * @description identity-service `POST /v1/delegations/invitations/accept`. The code from the mail goes in the body, never in a
          *     URL. 403 `permission_missing` without the ACCOUNTANT role; 404 `invitation_not_found` for a code that does not
          *     work (unknown, used, cancelled, run out, or sent to another address).
          */
@@ -1301,7 +1301,7 @@ export interface paths {
         post?: never;
         /**
          * End a grant (the client, or the accountant who holds it)
-         * @description identity-service `DELETE /delegations/{id}`; 404 `grant_not_found` for anyone else. 204 also when it had already ended.
+         * @description identity-service `DELETE /v1/delegations/{id}`; 404 `grant_not_found` for anyone else. 204 also when it had already ended.
          */
         delete: operations["revokeDelegation"];
         options?: never;
@@ -1318,7 +1318,7 @@ export interface paths {
         };
         /**
          * The clients an accountant may open (active grants they hold)
-         * @description From identity-service `GET /delegations` (`held`, status `active` only). Account ids, no names.
+         * @description From identity-service `GET /v1/delegations` (`held`, status `active` only). Account ids, no names.
          */
         get: operations["listMyClients"];
         put?: never;
@@ -1488,15 +1488,15 @@ export interface components {
             /** Format: date-time */
             generatedAt: string;
             userId: string;
-            /** @description identity-service `GET /users/me/export` */
+            /** @description identity-service `GET /v1/users/me/export` */
             identity: Record<string, never>;
-            /** @description filing-service `GET /users/me/export` */
+            /** @description filing-service `GET /v1/users/me/export` */
             filing: Record<string, never>;
-            /** @description document-service `GET /users/me/export` */
+            /** @description document-service `GET /v1/users/me/export` */
             documents: Record<string, never>;
-            /** @description submission-service `GET /users/me/export`, with `pdfLink` instead of `pdfPath` */
+            /** @description submission-service `GET /v1/users/me/export`, with `pdfLink` instead of `pdfPath` */
             submission: Record<string, never>;
-            /** @description notification-service `GET /users/me/export` */
+            /** @description notification-service `GET /v1/users/me/export` */
             notifications: Record<string, never>;
         };
         Problem: {

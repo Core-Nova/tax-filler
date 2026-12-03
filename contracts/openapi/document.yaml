@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: document-service
-  version: 0.1.0
+  version: 1.0.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -28,7 +28,7 @@ servers:
 security:
   - bearer: []
 paths:
-  /documents:
+  /v1/documents:
     post:
       operationId: createDocument
       summary: Register a document and get a pre-signed upload URL
@@ -76,7 +76,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /documents/{documentId}/complete:
+  /v1/documents/{documentId}/complete:
     post:
       operationId: completeUpload
       x-permission: document.upload
@@ -113,7 +113,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
-  /documents/{documentId}:
+  /v1/documents/{documentId}:
     get:
       operationId: getDocument
       x-permission: document.read
@@ -138,7 +138,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /documents/{documentId}/pages/{page}.png:
+  /v1/documents/{documentId}/pages/{page}.png:
     get:
       operationId: getPageImage
       x-permission: document.read
@@ -197,7 +197,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Ready' }
-  /users/me/export:
+  /v1/users/me/export:
     get:
       operationId: exportMyDocuments
       summary: The caller's documents with short-lived download links, for "export my data" (M14)

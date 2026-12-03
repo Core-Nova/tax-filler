@@ -27,7 +27,7 @@ data class PrepareOutcome(
     val created: Boolean,
 )
 
-/** What the caller asked for with `POST /preparations`. */
+/** What the caller asked for with `POST /v1/preparations`. */
 data class PrepareCommand(
     val caseId: UUID,
     val caseVersion: Int,
@@ -35,7 +35,7 @@ data class PrepareCommand(
 )
 
 /**
- * The case as filing-service reports it (`GET /cases/{id}`). [taxpayerId] is whose case it is; an older filing-service
+ * The case as filing-service reports it (`GET /v1/cases/{id}`). [taxpayerId] is whose case it is; an older filing-service
  * that does not send it leaves it null, and then nobody may prepare (the decision has no owner: 404).
  */
 data class FilingCase(
@@ -47,7 +47,7 @@ data class FilingCase(
     val taxpayerId: UUID? = null,
 )
 
-/** filing-service's `GET /cases/{id}/computation`: tax-engine's computation for one case version. */
+/** filing-service's `GET /v1/cases/{id}/computation`: tax-engine's computation for one case version. */
 data class FilingComputation(
     val caseVersion: Int,
     val rulePackVersion: String,

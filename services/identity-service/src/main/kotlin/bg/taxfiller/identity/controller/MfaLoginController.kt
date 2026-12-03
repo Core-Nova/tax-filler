@@ -7,6 +7,7 @@ import bg.taxfiller.identity.service.MfaAlreadyEnabledException
 import bg.taxfiller.identity.service.SecondFactorService
 import bg.taxfiller.identity.service.TotpEnrolmentService
 import bg.taxfiller.security.authz.NoPermission
+import bg.taxfiller.web.versioning.Unversioned
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
@@ -27,6 +28,7 @@ private const val SIGN_IN_STEP = "sign-in step: only the session that just passe
  * second factor). The session is held back by MfaGateFilter until one of these pages succeeds.
  */
 @RestController
+@Unversioned
 class MfaLoginController(
     private val session: MfaLoginSession,
     private val secondFactor: SecondFactorService,

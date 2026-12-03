@@ -63,7 +63,7 @@ Tests that need real click and key events start with `// @vitest-environment jsd
   per session, after a block was finished. It names the finished and the next block, shows the
   provisional amount (`EstimateBanner`, only once the engine has an income card) and the reliefs the
   engine found so far (`ReliefsFound`, only when the reliefs card has lines), both from one read of
-  `GET /cases/{id}/review` (`useReviewPeek`). If that read fails the screen says so and Continue still
+  `GET /v1/cases/{id}/review` (`useReviewPeek`). If that read fails the screen says so and Continue still
   works. The gate wraps both the one-question screen and the desktop block page.
 - **"Why do we ask?"** (`HelpSheet`): bottom sheet on phones, side panel from 1024 px; Close, backdrop and
   Escape close it. A "Not sure" option is shown last and quieter.

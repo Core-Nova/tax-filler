@@ -50,10 +50,10 @@ in a template or in `reason`.
 | --- | --- | --- |
 | `verify_email` | `link` | identity-service, registration and resend |
 | `welcome` | `first_name`, `link` | not wired yet |
-| `password_reset` | `link` | identity-service, `POST /password-reset/requests` (link to `<web app>/reset-password?token=...`, valid 30 minutes, single use; `reason` `password_reset.requested`) |
+| `password_reset` | `link` | identity-service, `POST /v1/password-reset/requests` (link to `<web app>/reset-password?token=...`, valid 30 minutes, single use; `reason` `password_reset.requested`) |
 | `password_changed` | `date`, `link` | not wired yet |
-| `delegation_invitation` | `link`, `date` | identity-service, `POST /delegations/invitations` (PV10): link to `<web app>/accountant/invitations/accept?code=...`, `date` the last day the code works (7 days, single use); `recipient.userId` is the inviting client's id (the accountant may have no account yet); `reason` `delegation.invited` |
-| `break_glass_opened` | `date`, `link` | identity-service, `POST /admin/break-glass/{id}/token` (PV13): a support member opened the user's data in an approved break-glass session; `link` to `<web app>/data-access`; `reason` `breakglass.opened`; no ticket, reason or staff name in the message |
+| `delegation_invitation` | `link`, `date` | identity-service, `POST /v1/delegations/invitations` (PV10): link to `<web app>/accountant/invitations/accept?code=...`, `date` the last day the code works (7 days, single use); `recipient.userId` is the inviting client's id (the accountant may have no account yet); `reason` `delegation.invited` |
+| `break_glass_opened` | `date`, `link` | identity-service, `POST /v1/admin/break-glass/{id}/token` (PV13): a support member opened the user's data in an approved break-glass session; `link` to `<web app>/data-access`; `reason` `breakglass.opened`; no ticket, reason or staff name in the message |
 
 ## Outcomes
 

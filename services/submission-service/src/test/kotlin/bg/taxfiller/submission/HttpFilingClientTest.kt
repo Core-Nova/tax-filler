@@ -104,7 +104,7 @@ class HttpFilingClientTest {
         parties.spouse?.loanSignedBy shouldBe "self"
         parties.home?.settlement shouldBe "Тестоград"
         parties.home?.region shouldBe null
-        requestsSeen.toList() shouldBe listOf("/cases/$caseId/details?reveal=egn")
+        requestsSeen.toList() shouldBe listOf("/v1/cases/$caseId/details?reveal=egn")
         authSeen.toSet() shouldBe setOf("Bearer tok")
     }
 
@@ -114,7 +114,7 @@ class HttpFilingClientTest {
         body = details(masked = true)
         val parties = client().reliefParties(caseId, "tok")
         parties.spouse?.personalId shouldBe "******0001"
-        requestsSeen.toList() shouldBe listOf("/cases/$caseId/details?reveal=egn", "/cases/$caseId/details")
+        requestsSeen.toList() shouldBe listOf("/v1/cases/$caseId/details?reveal=egn", "/v1/cases/$caseId/details")
 
         revealStatus = null
         body = """{"case":{"version":2},"stored":{"details":{},"spouse":null}}"""

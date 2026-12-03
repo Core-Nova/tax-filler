@@ -57,7 +57,7 @@ class BreakGlassTest : IdentityTestBase() {
         reason: String = "user_request",
         vararg roles: Role = arrayOf(Role.SUPPORT),
     ): ResultActionsDsl =
-        mvc.post("/admin/break-glass") {
+        mvc.post("/v1/admin/break-glass") {
             with(staff(support, *roles))
             with(csrf())
             contentType = MediaType.APPLICATION_JSON
@@ -92,16 +92,16 @@ class BreakGlassTest : IdentityTestBase() {
         val (support, _) = createUser(Role.SUPPORT)
         val (admin, _) = createUser(Role.ADMIN)
         val id = requestId(support, target)
-        mvc.get("/admin/break-glass") { with(staff(admin, Role.ADMIN)) }.andExpect {
+        mvc.get("/v1/admin/break-glass") { with(staff(admin, Role.ADMIN)) }.andExpect {
             status { isOk() }
             jsonPath("$.items[?(@.id == '$id')].status") { value("pending") }
         }
-        post("/admin/break-glass/$id/approve", admin, Role.ADMIN).andExpect {
+        post("/v1/admin/break-glass/$id/approve", admin, Role.ADMIN).andExpect {
             status { isOk() }
             jsonPath("$.status") { value("approved") }
             jsonPath("$.decidedBy") { value(admin.toString()) }
         }
-        val body = post("/admin/break-glass/$id/token", support, Role.SUPPORT).andExpect { status { isOk() } }
+        val body = post("/v1/admin/break-glass/$id/token", support, Role.SUPPORT).andExpect { status { isOk() } }
         val token = json.readTree(body.andReturn().response.contentAsString)["accessToken"].asText()
 
         val decoded = decoder.decode(token)
@@ -121,7 +121,7 @@ class BreakGlassTest : IdentityTestBase() {
 
         breakGlassNotices.sent.filter { it.userId == target }.map { it.email } shouldContainExactly listOf(email)
         // once only
-        post("/admin/break-glass/$id/token", support, Role.SUPPORT).andExpect {
+        post("/v1/admin/break-glass/$id/token", support, Role.SUPPORT).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("break_glass_not_approved") }
         }
@@ -133,15 +133,15 @@ class BreakGlassTest : IdentityTestBase() {
         val (both, _) = createUser(Role.SUPPORT, Role.ADMIN)
         val (support, _) = createUser(Role.SUPPORT)
         val id = requestId(both, target)
-        post("/admin/break-glass/$id/approve", both, Role.SUPPORT, Role.ADMIN).andExpect {
+        post("/v1/admin/break-glass/$id/approve", both, Role.SUPPORT, Role.ADMIN).andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("second_admin_required") }
         }
-        post("/admin/break-glass/$id/approve", support, Role.SUPPORT).andExpect {
+        post("/v1/admin/break-glass/$id/approve", support, Role.SUPPORT).andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("staff_role_required") }
         }
-        mvc.get("/admin/break-glass") { with(staff(support, Role.SUPPORT)) }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/admin/break-glass") { with(staff(support, Role.SUPPORT)) }.andExpect { status { isForbidden() } }
     }
 
     @Test
@@ -151,23 +151,23 @@ class BreakGlassTest : IdentityTestBase() {
         val (colleague, _) = createUser(Role.SUPPORT)
         val (admin, _) = createUser(Role.ADMIN)
         val id = requestId(support, target)
-        post("/admin/break-glass/$id/token", support, Role.SUPPORT).andExpect {
+        post("/v1/admin/break-glass/$id/token", support, Role.SUPPORT).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("break_glass_not_approved") }
         }
-        post("/admin/break-glass/$id/approve", admin, Role.ADMIN).andExpect { status { isOk() } }
-        post("/admin/break-glass/$id/token", colleague, Role.SUPPORT).andExpect {
+        post("/v1/admin/break-glass/$id/approve", admin, Role.ADMIN).andExpect { status { isOk() } }
+        post("/v1/admin/break-glass/$id/token", colleague, Role.SUPPORT).andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("break_glass_not_found") }
         }
 
         val rejected = requestId(support, target)
-        post("/admin/break-glass/$rejected/reject", admin, Role.ADMIN).andExpect { jsonPath("$.status") { value("rejected") } }
-        post("/admin/break-glass/$rejected/approve", admin, Role.ADMIN).andExpect {
+        post("/v1/admin/break-glass/$rejected/reject", admin, Role.ADMIN).andExpect { jsonPath("$.status") { value("rejected") } }
+        post("/v1/admin/break-glass/$rejected/approve", admin, Role.ADMIN).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("break_glass_not_pending") }
         }
-        post("/admin/break-glass/$rejected/token", support, Role.SUPPORT).andExpect { status { isConflict() } }
+        post("/v1/admin/break-glass/$rejected/token", support, Role.SUPPORT).andExpect { status { isConflict() } }
     }
 
     @Test
@@ -177,16 +177,16 @@ class BreakGlassTest : IdentityTestBase() {
         val (admin, _) = createUser(Role.ADMIN)
         val late = requestId(support, target)
         val unused = requestId(support, target)
-        post("/admin/break-glass/$unused/approve", admin, Role.ADMIN).andExpect { status { isOk() } }
+        post("/v1/admin/break-glass/$unused/approve", admin, Role.ADMIN).andExpect { status { isOk() } }
         clock.advance(Duration.ofHours(25))
-        post("/admin/break-glass/$late/approve", admin, Role.ADMIN).andExpect {
+        post("/v1/admin/break-glass/$late/approve", admin, Role.ADMIN).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("break_glass_lapsed") }
         }
-        mvc.get("/admin/break-glass") { with(staff(admin, Role.ADMIN)) }.andExpect {
+        mvc.get("/v1/admin/break-glass") { with(staff(admin, Role.ADMIN)) }.andExpect {
             jsonPath("$.items[?(@.id == '$late')]") { isEmpty() }
         }
-        post("/admin/break-glass/$unused/token", support, Role.SUPPORT).andExpect {
+        post("/v1/admin/break-glass/$unused/token", support, Role.SUPPORT).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("break_glass_lapsed") }
         }
@@ -203,7 +203,7 @@ class BreakGlassTest : IdentityTestBase() {
         ask(support, UUID.randomUUID()).andExpect { status { isNotFound() } }
         ask(admin, target, roles = arrayOf(Role.ADMIN)).andExpect { jsonPath("$.code") { value("staff_role_required") } }
         mvc
-            .post("/admin/break-glass") {
+            .post("/v1/admin/break-glass") {
                 with(staff(support, Role.SUPPORT, amr = listOf("pwd")))
                 with(csrf())
                 contentType = MediaType.APPLICATION_JSON

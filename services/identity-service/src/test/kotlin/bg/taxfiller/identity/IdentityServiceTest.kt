@@ -62,7 +62,7 @@ class IdentityServiceTest {
     private fun register(
         email: String,
         password: String = PASSWORD,
-    ) = mvc.post("/users") {
+    ) = mvc.post("/v1/users") {
         contentType = MediaType.APPLICATION_JSON
         content = json.writeValueAsString(mapOf("email" to email, "password" to password))
     }
@@ -70,7 +70,7 @@ class IdentityServiceTest {
     private fun registerAndVerify(email: String = newEmail()): String {
         register(email).andExpect { status { isAccepted() } }
         mvc
-            .post("/users/verify") {
+            .post("/v1/users/verify") {
                 contentType = MediaType.APPLICATION_JSON
                 content = json.writeValueAsString(mapOf("token" to notifier.tokenFor(email)))
             }.andExpect { status { isNoContent() } }
@@ -216,12 +216,12 @@ class IdentityServiceTest {
         register(email)
         val body = json.writeValueAsString(mapOf("token" to notifier.tokenFor(email)))
         mvc
-            .post("/users/verify") {
+            .post("/v1/users/verify") {
                 contentType = MediaType.APPLICATION_JSON
                 content = body
             }.andExpect { status { isNoContent() } }
         mvc
-            .post("/users/verify") {
+            .post("/v1/users/verify") {
                 contentType = MediaType.APPLICATION_JSON
                 content = body
             }.andExpect {
@@ -278,7 +278,7 @@ class IdentityServiceTest {
         // the subject is an id: the address never appears in the token
         String(Base64.getUrlDecoder().decode(access.split('.')[1])) shouldNotContain email
 
-        mvc.get("/users/me") { header("Authorization", "Bearer $access") }.andExpect {
+        mvc.get("/v1/users/me") { header("Authorization", "Bearer $access") }.andExpect {
             status { isOk() }
             jsonPath("$.email") { value(email) }
             jsonPath("$.roles[0]") { value("TAX_USER") }
@@ -314,8 +314,8 @@ class IdentityServiceTest {
 
     @Test
     fun `account endpoints need a token and discovery is public`() {
-        mvc.get("/users/me").andExpect { status { isUnauthorized() } }
-        mvc.get("/users/me") { accept = MediaType.APPLICATION_JSON }.andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/users/me").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/users/me") { accept = MediaType.APPLICATION_JSON }.andExpect { status { isUnauthorized() } }
         mvc.get("/.well-known/openid-configuration").andExpect {
             status { isOk() }
             jsonPath("$.issuer") { value(props.issuer) }

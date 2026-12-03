@@ -28,7 +28,7 @@ class AccountExportTest : StatusTestBase() {
         }
     }
 
-    private fun export(auth: String): ResultActionsDsl = mvc.get("/users/me/export") { header("Authorization", auth) }
+    private fun export(auth: String): ResultActionsDsl = mvc.get("/v1/users/me/export") { header("Authorization", auth) }
 
     private fun addItem(
         case: TaxCase,
@@ -112,6 +112,6 @@ class AccountExportTest : StatusTestBase() {
             status { isForbidden() }
             jsonPath("$.code") { value("owner_in_person_required") }
         }
-        mvc.get("/users/me/export").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/users/me/export").andExpect { status { isUnauthorized() } }
     }
 }

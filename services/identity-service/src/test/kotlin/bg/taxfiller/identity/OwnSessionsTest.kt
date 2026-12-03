@@ -23,7 +23,7 @@ class OwnSessionsTest : IdentityTestBase() {
     private fun sessionsOf(auth: String): JsonNode =
         json.readTree(
             mvc
-                .get("/users/me/sessions") { header("Authorization", auth) }
+                .get("/v1/users/me/sessions") { header("Authorization", auth) }
                 .andExpect { status { isOk() } }
                 .andReturn()
                 .response.contentAsString,
@@ -35,7 +35,7 @@ class OwnSessionsTest : IdentityTestBase() {
         val tokens = bffTokens(email, chrome)
         val raw =
             mvc
-                .get("/users/me/sessions") { header("Authorization", bearer(tokens)) }
+                .get("/v1/users/me/sessions") { header("Authorization", bearer(tokens)) }
                 .andExpect {
                     status { isOk() }
                     jsonPath("$.sessions.length()") { value(1) }
@@ -76,12 +76,12 @@ class OwnSessionsTest : IdentityTestBase() {
         val phone = bffTokens(email, iphone)
         val phoneId = sessionsOf(bearer(desktop)).single { !it["current"].asBoolean() }["id"].asText()
 
-        mvc.delete("/users/me/sessions/$phoneId") { header("Authorization", bearer(desktop)) }.andExpect { status { isNoContent() } }
+        mvc.delete("/v1/users/me/sessions/$phoneId") { header("Authorization", bearer(desktop)) }.andExpect { status { isNoContent() } }
 
         sessionsOf(bearer(desktop)).size() shouldBe 1
         refresh(phone["refresh_token"].asText()).andExpect { status { isBadRequest() } }
         refresh(desktop["refresh_token"].asText()).andExpect { status { isOk() } }
-        mvc.delete("/users/me/sessions/$phoneId") { header("Authorization", bearer(desktop)) }.andExpect {
+        mvc.delete("/v1/users/me/sessions/$phoneId") { header("Authorization", bearer(desktop)) }.andExpect {
             status { isNotFound() }
             jsonPath("$.code") { value("session_not_found") }
         }
@@ -92,11 +92,11 @@ class OwnSessionsTest : IdentityTestBase() {
         val (id, email) = createUser()
         val a = bffTokens(email, chrome)
         val b = bffTokens(email, iphone)
-        mvc.post("/users/me/sessions/sign-out-everywhere") { header("Authorization", bearer(a)) }.andExpect { status { isNoContent() } }
+        mvc.post("/v1/users/me/sessions/sign-out-everywhere") { header("Authorization", bearer(a)) }.andExpect { status { isNoContent() } }
         refresh(a["refresh_token"].asText()).andExpect { status { isBadRequest() } }
         refresh(b["refresh_token"].asText()).andExpect { status { isBadRequest() } }
         mvc
-            .get("/users/me/sessions") { with(jwt().jwt { it.subject(id.toString()) }) }
+            .get("/v1/users/me/sessions") { with(jwt().jwt { it.subject(id.toString()) }) }
             .andExpect { jsonPath("$.sessions.length()") { value(0) } }
     }
 
@@ -108,11 +108,15 @@ class OwnSessionsTest : IdentityTestBase() {
         val theirTokens = bffTokens(theirs, chrome)
         val theirSession = sessionsOf(bearer(theirTokens)).single()["id"].asText()
 
-        mvc.delete("/users/me/sessions/$theirSession") { header("Authorization", bearer(myTokens)) }.andExpect { status { isNotFound() } }
+        mvc
+            .delete(
+                "/v1/users/me/sessions/$theirSession",
+            ) { header("Authorization", bearer(myTokens)) }
+            .andExpect { status { isNotFound() } }
         sessionsOf(bearer(theirTokens)).size() shouldBe 1
         sessionsOf(bearer(myTokens)).size() shouldBe 1
         mvc
-            .get("/users/me/sessions") { with(jwt().jwt { it.subject(otherId.toString()) }) }
+            .get("/v1/users/me/sessions") { with(jwt().jwt { it.subject(otherId.toString()) }) }
             .andExpect { jsonPath("$.sessions.length()") { value(1) } }
     }
 
@@ -126,15 +130,15 @@ class OwnSessionsTest : IdentityTestBase() {
                     .claim("act", mapOf("sub" to UUID.randomUUID().toString()))
                     .claim("delegation_id", "grant-1")
             }
-        mvc.get("/users/me/sessions") { with(delegated) }.andExpect { status { isForbidden() } }
-        mvc.delete("/users/me/sessions/${UUID.randomUUID()}") { with(delegated) }.andExpect { status { isForbidden() } }
-        mvc.post("/users/me/sessions/sign-out-everywhere") { with(delegated) }.andExpect { status { isForbidden() } }
-        mvc.get("/users/me") { with(delegated) }.andExpect {
+        mvc.get("/v1/users/me/sessions") { with(delegated) }.andExpect { status { isForbidden() } }
+        mvc.delete("/v1/users/me/sessions/${UUID.randomUUID()}") { with(delegated) }.andExpect { status { isForbidden() } }
+        mvc.post("/v1/users/me/sessions/sign-out-everywhere") { with(delegated) }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/users/me") { with(delegated) }.andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("owner_in_person_required") }
         }
-        mvc.get("/users/me/mfa") { with(delegated) }.andExpect { status { isForbidden() } }
-        mvc.get("/users/me/sessions").andExpect { status { isUnauthorized() } }
+        mvc.get("/v1/users/me/mfa") { with(delegated) }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/users/me/sessions").andExpect { status { isUnauthorized() } }
     }
 
     @Test
@@ -143,7 +147,7 @@ class OwnSessionsTest : IdentityTestBase() {
         val (support, _) = createUser(Role.SUPPORT)
         bffTokens(email, chrome)
         mvc
-            .get("/admin/users/$target/sessions") {
+            .get("/v1/admin/users/$target/sessions") {
                 with(
                     jwt().jwt {
                         it

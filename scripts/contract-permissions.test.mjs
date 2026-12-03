@@ -66,6 +66,14 @@ class Other {
     @Requires(Perms.READ)
     fun constant() {}
 }
+
+@Unversioned
+@RestController
+class Pages {
+    @GetMapping("/login")
+    @NoPermission(Reasons.PAGE)
+    fun login() {}
+}
 `;
 
 test('the real contracts and controllers agree and endpoints.md is current', () => {
@@ -80,21 +88,22 @@ test('the Kotlin scanner reads mappings, prefixes and access annotations', () =>
     problem: e.problem,
   }));
   assert.deepEqual(found, [
-    { key: 'GET /cases/{}', kind: 'requires', permissions: ['case.read'], problem: undefined },
+    { key: 'GET /v1/cases/{}', kind: 'requires', permissions: ['case.read'], problem: undefined },
     {
-      key: 'POST /cases/{}/notes',
+      key: 'POST /v1/cases/{}/notes',
       kind: 'decided',
       permissions: ['case.write', 'case.read'],
       problem: undefined,
     },
-    { key: 'DELETE /cases/{}/old', kind: 'none', permissions: [], problem: undefined },
-    { key: 'GET /cases', kind: 'missing', permissions: [], problem: undefined },
+    { key: 'DELETE /v1/cases/{}/old', kind: 'none', permissions: [], problem: undefined },
+    { key: 'GET /v1/cases', kind: 'missing', permissions: [], problem: undefined },
     {
       key: 'PUT null',
       kind: 'unreadable',
       permissions: [],
       problem: 'path is not a string literal',
     },
+    { key: 'GET /login', kind: 'none', permissions: [], problem: undefined },
   ]);
 });
 

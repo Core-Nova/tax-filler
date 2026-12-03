@@ -112,12 +112,12 @@ Adding a layout:
 
 ## API
 
-- `POST /documents` → `{documentId, uploadUrl}` (pre-signed PUT, 10 min)
-- `POST /documents/{id}/complete` → enqueue pipeline
+- `POST /v1/documents` → `{documentId, uploadUrl}` (pre-signed PUT, 10 min)
+- `POST /v1/documents/{id}/complete` → enqueue pipeline
 - `GET /version` → `{service, version, commit, builtAt}` from `TAXFILLER_VERSION`, `TAXFILLER_COMMIT`, `TAXFILLER_BUILT_AT` (defaults `dev`/`unknown`), no token (`docscan/api/version.py`, PV22)
-- `GET /documents/{id}` → status, `doc_type`, fields
-- `GET /documents/{id}/pages/{n}.png` → rendered page for the confirm screen
-- `DELETE /documents/{id}`
+- `GET /v1/documents/{id}` → status, `doc_type`, fields
+- `GET /v1/documents/{id}/pages/{n}.png` → rendered page for the confirm screen
+- `DELETE /v1/documents/{id}`
 - `POST /imports/broker-csv` → structured import, no OCR
 
 ## Extraction versions (PV18)
@@ -169,7 +169,7 @@ A failure in any step naks; the step is repeatable (M14).
 
 ## Data export (M14)
 
-`GET /users/me/export` (`docscan/api/export.py`) lists the caller's documents: ids, case, year, status, type,
+`GET /v1/users/me/export` (`docscan/api/export.py`) lists the caller's documents: ids, case, year, status, type,
 pages, size, content type, times and a **pre-signed GET link** to the stored original (`Storage.presign_get`,
 `export_url_ttl` 900 s, one object, saved as an attachment). Rows without a stored object (`awaiting_upload`,
 `rejected`) have `null` links. No bytes inline, no extracted value, no OCR text. Owner in person only

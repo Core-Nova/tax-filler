@@ -14,7 +14,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
 | GET | `/v1/audit/me` | `audit.read.own` | @Requires |
-| GET | `/audit/chain/{day}` | `audit.read.all` | @Requires |
+| GET | `/v1/audit/chain/{day}` | `audit.read.all` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
@@ -96,81 +96,81 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
-| GET | `/documents` | `document.read` | not compared |
-| POST | `/documents` | `document.upload` | not compared |
-| POST | `/documents/{documentId}/complete` | `document.upload` | not compared |
-| GET | `/documents/{documentId}` | `document.read` | not compared |
-| DELETE | `/documents/{documentId}` | `document.upload` | not compared |
-| GET | `/documents/{documentId}/pages/{page}.png` | `document.read` | not compared |
+| GET | `/v1/documents` | `document.read` | not compared |
+| POST | `/v1/documents` | `document.upload` | not compared |
+| POST | `/v1/documents/{documentId}/complete` | `document.upload` | not compared |
+| GET | `/v1/documents/{documentId}` | `document.read` | not compared |
+| DELETE | `/v1/documents/{documentId}` | `document.upload` | not compared |
+| GET | `/v1/documents/{documentId}/pages/{page}.png` | `document.read` | not compared |
 | GET | `/health/live` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/health/ready` | none (liveness or readiness probe; no data) | not compared |
-| GET | `/users/me/export` | `account.export` (in person) | not compared |
+| GET | `/v1/users/me/export` | `account.export` (in person) | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |
 
 ## filing-service ([filing.yaml](../openapi/filing.yaml))
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
-| GET | `/cases` | `case.read`; decided case by case; a delegate sees only the granted tax years | @DecidedInService |
-| POST | `/cases` | `case.manage` (in person); a delegated token gets 403 `owner_in_person_required` | @Requires |
-| GET | `/cases/{id}` | `case.read` | @Requires |
-| POST | `/cases/{id}/transitions` | `case.write`; `awaiting_client_approval` also needs `filing.prepare`; `approved` and the send-back `filing.approve` (in person); `abandoned` `case.manage` (in person); `ready_for_review` and `awaiting_client_approval` read the missing list (`case.read`) | @Requires |
-| GET | `/cases/{id}/interview` | `case.read` | @Requires |
-| PUT | `/cases/{id}/answers/{key}` | `case.write` | @Requires |
-| GET | `/cases/{id}/documents/required` | `document.read` | @Requires |
-| GET | `/cases/{id}/documents` | `document.read` | @Requires |
-| GET | `/cases/{id}/proposals/{documentId}` | `document.read` | @Requires |
-| POST | `/cases/{id}/proposals/{documentId}/confirm` | `case.write` + `document.upload` | @Requires |
-| GET | `/cases/{id}/documents/fields/{docType}` | `document.read` | @Requires |
-| GET | `/cases/{id}/documents/{documentId}/values` | `document.read` | @Requires |
-| DELETE | `/cases/{id}/documents/{documentId}` | `case.write` + `document.upload` | @Requires |
-| POST | `/cases/{id}/documents/{documentId}/manual` | `case.write` + `document.upload` | @Requires |
-| GET | `/cases/{id}/details` | `case.read`; `?reveal=egn` also needs `case.personal.reveal` (in person) | @Requires |
-| PUT | `/cases/{id}/details` | `case.write` | @Requires |
-| GET | `/cases/{id}/details/children` | `case.read` | @Requires |
-| GET | `/cases/{id}/computation` | `case.read` | @Requires |
-| GET | `/cases/{id}/missing` | `case.read` | @Requires |
+| GET | `/v1/cases` | `case.read`; decided case by case; a delegate sees only the granted tax years | @DecidedInService |
+| POST | `/v1/cases` | `case.manage` (in person); a delegated token gets 403 `owner_in_person_required` | @Requires |
+| GET | `/v1/cases/{id}` | `case.read` | @Requires |
+| POST | `/v1/cases/{id}/transitions` | `case.write`; `awaiting_client_approval` also needs `filing.prepare`; `approved` and the send-back `filing.approve` (in person); `abandoned` `case.manage` (in person); `ready_for_review` and `awaiting_client_approval` read the missing list (`case.read`) | @Requires |
+| GET | `/v1/cases/{id}/interview` | `case.read` | @Requires |
+| PUT | `/v1/cases/{id}/answers/{key}` | `case.write` | @Requires |
+| GET | `/v1/cases/{id}/documents/required` | `document.read` | @Requires |
+| GET | `/v1/cases/{id}/documents` | `document.read` | @Requires |
+| GET | `/v1/cases/{id}/proposals/{documentId}` | `document.read` | @Requires |
+| POST | `/v1/cases/{id}/proposals/{documentId}/confirm` | `case.write` + `document.upload` | @Requires |
+| GET | `/v1/cases/{id}/documents/fields/{docType}` | `document.read` | @Requires |
+| GET | `/v1/cases/{id}/documents/{documentId}/values` | `document.read` | @Requires |
+| DELETE | `/v1/cases/{id}/documents/{documentId}` | `case.write` + `document.upload` | @Requires |
+| POST | `/v1/cases/{id}/documents/{documentId}/manual` | `case.write` + `document.upload` | @Requires |
+| GET | `/v1/cases/{id}/details` | `case.read`; `?reveal=egn` also needs `case.personal.reveal` (in person) | @Requires |
+| PUT | `/v1/cases/{id}/details` | `case.write` | @Requires |
+| GET | `/v1/cases/{id}/details/children` | `case.read` | @Requires |
+| GET | `/v1/cases/{id}/computation` | `case.read` | @Requires |
+| GET | `/v1/cases/{id}/missing` | `case.read` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
-| GET | `/users/me/export` | `account.export` (in person) | @Requires |
+| GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## identity-service ([identity.yaml](../openapi/identity.yaml))
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
-| POST | `/users` | none (anonymous: registration creates an account and reads no stored data) | @NoPermission |
-| POST | `/users/verify` | none (anonymous: the e-mail link token is the proof) | @NoPermission |
-| POST | `/password-reset/requests` | none (anonymous: always answers the same, whether the e-mail exists or not) | @NoPermission |
-| POST | `/password-reset/confirm` | none (anonymous: the reset link token is the proof) | @NoPermission |
-| GET | `/users/me` | `account.manage` (in person) | @Requires |
-| DELETE | `/users/me` | `account.delete` (in person) | @Requires |
-| GET | `/users/me/export` | `account.export` (in person) | @Requires |
-| GET | `/users/me/mfa` | `account.manage` (in person) | @Requires |
-| POST | `/users/me/mfa/enrol` | `account.manage` (in person) | @Requires |
-| POST | `/users/me/mfa/activate` | `account.manage` (in person) | @Requires |
-| POST | `/users/me/mfa/recovery-codes` | `account.manage` (in person) | @Requires |
-| GET | `/users/me/sessions` | `account.manage` (in person) | @Requires |
-| DELETE | `/users/me/sessions/{sessionId}` | `account.manage` (in person) | @Requires |
-| POST | `/users/me/sessions/sign-out-everywhere` | `account.manage` (in person) | @Requires |
-| GET | `/admin/users` | `admin.users.read` | @Requires |
-| POST | `/admin/users/{id}/lock` | `admin.users.read` | @Requires |
-| POST | `/admin/users/{id}/unlock` | `admin.users.read` | @Requires |
-| POST | `/admin/users/{id}/resend-verification` | `admin.users.read` | @Requires |
-| POST | `/admin/users/{id}/sign-out-everywhere` | `admin.users.read` | @Requires |
-| GET | `/admin/break-glass` | `breakglass.approve` | @Requires |
-| POST | `/admin/break-glass` | `breakglass.request` | @Requires |
-| POST | `/admin/break-glass/{id}/approve` | `breakglass.approve` | @Requires |
-| POST | `/admin/break-glass/{id}/reject` | `breakglass.approve` | @Requires |
-| POST | `/admin/break-glass/{id}/token` | `breakglass.request` | @Requires |
-| PUT | `/admin/users/{id}/roles` | `admin.users.roles` | @Requires |
-| GET | `/admin/users/{id}/sessions` | `admin.users.read` | @Requires |
-| GET | `/users/{id}/erasure` | `admin.users.read` | @Requires |
-| GET | `/delegations` | `grant.read.own` | @Requires |
-| DELETE | `/delegations/{id}` | `grant.revoke`; decided in the service per record (the accountant holding the grant may end it too) | @DecidedInService |
-| POST | `/delegations/invitations` | `grant.create` (in person) | @Requires |
-| DELETE | `/delegations/invitations/{id}` | `grant.create` (in person) | @Requires |
-| POST | `/delegations/invitations/accept` | `grant.accept` (in person) | @Requires |
-| POST | `/authz/check` | none (asks about the caller's own token; reads no stored record and answers only allow or deny) | @NoPermission |
+| POST | `/v1/users` | none (anonymous: registration creates an account and reads no stored data) | @NoPermission |
+| POST | `/v1/users/verify` | none (anonymous: the e-mail link token is the proof) | @NoPermission |
+| POST | `/v1/password-reset/requests` | none (anonymous: always answers the same, whether the e-mail exists or not) | @NoPermission |
+| POST | `/v1/password-reset/confirm` | none (anonymous: the reset link token is the proof) | @NoPermission |
+| GET | `/v1/users/me` | `account.manage` (in person) | @Requires |
+| DELETE | `/v1/users/me` | `account.delete` (in person) | @Requires |
+| GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
+| GET | `/v1/users/me/mfa` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/mfa/enrol` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/mfa/activate` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/mfa/recovery-codes` | `account.manage` (in person) | @Requires |
+| GET | `/v1/users/me/sessions` | `account.manage` (in person) | @Requires |
+| DELETE | `/v1/users/me/sessions/{sessionId}` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/sessions/sign-out-everywhere` | `account.manage` (in person) | @Requires |
+| GET | `/v1/admin/users` | `admin.users.read` | @Requires |
+| POST | `/v1/admin/users/{id}/lock` | `admin.users.read` | @Requires |
+| POST | `/v1/admin/users/{id}/unlock` | `admin.users.read` | @Requires |
+| POST | `/v1/admin/users/{id}/resend-verification` | `admin.users.read` | @Requires |
+| POST | `/v1/admin/users/{id}/sign-out-everywhere` | `admin.users.read` | @Requires |
+| GET | `/v1/admin/break-glass` | `breakglass.approve` | @Requires |
+| POST | `/v1/admin/break-glass` | `breakglass.request` | @Requires |
+| POST | `/v1/admin/break-glass/{id}/approve` | `breakglass.approve` | @Requires |
+| POST | `/v1/admin/break-glass/{id}/reject` | `breakglass.approve` | @Requires |
+| POST | `/v1/admin/break-glass/{id}/token` | `breakglass.request` | @Requires |
+| PUT | `/v1/admin/users/{id}/roles` | `admin.users.roles` | @Requires |
+| GET | `/v1/admin/users/{id}/sessions` | `admin.users.read` | @Requires |
+| GET | `/v1/users/{id}/erasure` | `admin.users.read` | @Requires |
+| GET | `/v1/delegations` | `grant.read.own` | @Requires |
+| DELETE | `/v1/delegations/{id}` | `grant.revoke`; decided in the service per record (the accountant holding the grant may end it too) | @DecidedInService |
+| POST | `/v1/delegations/invitations` | `grant.create` (in person) | @Requires |
+| DELETE | `/v1/delegations/invitations/{id}` | `grant.create` (in person) | @Requires |
+| POST | `/v1/delegations/invitations/accept` | `grant.accept` (in person) | @Requires |
+| POST | `/v1/authz/check` | none (asks about the caller's own token; reads no stored record and answers only allow or deny) | @NoPermission |
 | GET | `/login` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | POST | `/login` | none (sign-in form post handled by Spring Security; no token yet) | framework (no controller) |
 | GET | `/login/otp` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
@@ -193,12 +193,12 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
-| GET | `/preparations` | `filing.prepare`; decided in the service on the case filing-service returns | @DecidedInService |
-| POST | `/preparations` | `filing.prepare`; decided in the service on the case filing-service returns | @DecidedInService |
-| GET | `/preparations/{id}` | `filing.prepare`; decided in the service on the stored taxpayer and tax year | @DecidedInService |
-| GET | `/preparations/{id}/form.pdf` | `filing.prepare`; decided in the service on the stored taxpayer and tax year | @DecidedInService |
+| GET | `/v1/preparations` | `filing.prepare`; decided in the service on the case filing-service returns | @DecidedInService |
+| POST | `/v1/preparations` | `filing.prepare`; decided in the service on the case filing-service returns | @DecidedInService |
+| GET | `/v1/preparations/{id}` | `filing.prepare`; decided in the service on the stored taxpayer and tax year | @DecidedInService |
+| GET | `/v1/preparations/{id}/form.pdf` | `filing.prepare`; decided in the service on the stored taxpayer and tax year | @DecidedInService |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
-| GET | `/users/me/export` | `account.export` (in person) | @Requires |
+| GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## tax-engine ([tax-engine.yaml](../openapi/tax-engine.yaml))

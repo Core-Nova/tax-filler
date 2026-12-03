@@ -8,7 +8,7 @@ packs into its jar; overrides and targeting live in admin-service.
 | --- | --- |
 | `evaluation/FlagEvaluator`, `Bucketing` | Pure evaluation (everyone, percentage by a sha-256 bucket of flag key and subject, allow list, roles). admin-service uses the same code, so the two cannot diverge. `packages/flags` ports it; `flags/test-vectors.json` is run against both |
 | `registry/FlagRegistry` | Reads and validates the registry; `expired(today)` for the removal-date check |
-| `client/HttpSnapshotSource` | `GET /flags/snapshot` on admin-service with a service bearer token that has the scope `flags:read` |
+| `client/HttpSnapshotSource` | `GET /v1/flags/snapshot` on admin-service with a service bearer token that has the scope `flags:read` |
 | `store/FlagSnapshotStore` | The snapshot being evaluated: registry defaults at first, replaced on every good fetch, kept as it was when a fetch fails |
 | `store/SnapshotRefresher` | Refreshes at start and every 30 s, and on request |
 | `event/FlagsChangedSubscriber` | Subscribes to `flags.changed` on NATS and asks the refresher to refresh at once |

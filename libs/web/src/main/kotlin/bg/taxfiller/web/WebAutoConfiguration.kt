@@ -15,9 +15,12 @@ import bg.taxfiller.web.authz.PermissionGuard
 import bg.taxfiller.web.authz.PrincipalSubjectResolver
 import bg.taxfiller.web.authz.RequiresInterceptor
 import bg.taxfiller.web.authz.SubjectResolver
+import bg.taxfiller.web.versioning.ApiVersionConfigurer
+import bg.taxfiller.web.versioning.DeprecationInterceptor
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.micrometer.core.instrument.MeterRegistry
 import org.springframework.beans.factory.ObjectProvider
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -87,6 +90,21 @@ class WebAutoConfiguration {
             override fun addArgumentResolvers(resolvers: MutableList<HandlerMethodArgumentResolver>) {
                 resolvers.add(PrincipalArgumentResolver())
                 resolvers.add(AuthorizedRecordResolver())
+            }
+        }
+
+    /** Every controller answers under `/v1` unless it is `@Unversioned` (PV14); an empty `taxfiller.web.api-prefix` turns it off. */
+    @Bean
+    fun apiVersionConfigurer(
+        @Value("\${taxfiller.web.api-prefix:${ApiVersionConfigurer.DEFAULT_PREFIX}}") prefix: String,
+    ): WebMvcConfigurer = ApiVersionConfigurer(prefix)
+
+    /** Deprecation and Sunset headers for handlers marked `@DeprecatedEndpoint` (PV14). */
+    @Bean
+    fun deprecationConfigurer(): WebMvcConfigurer =
+        object : WebMvcConfigurer {
+            override fun addInterceptors(registry: InterceptorRegistry) {
+                registry.addInterceptor(DeprecationInterceptor())
             }
         }
 

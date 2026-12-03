@@ -36,7 +36,7 @@ class DelegationTest : IdentityTestBase() {
         email: String,
         body: Map<String, Any?> = mapOf("scopes" to listOf("case:read", "documents:read"), "taxYears" to listOf(2025)),
     ): ResultActionsDsl =
-        mvc.post("/delegations/invitations") {
+        mvc.post("/v1/delegations/invitations") {
             header("Authorization", bearer(client))
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("email" to email, "lastDay" to lastDay()) + body)
@@ -46,7 +46,7 @@ class DelegationTest : IdentityTestBase() {
         accountant: JsonNode,
         code: String,
     ): ResultActionsDsl =
-        mvc.post("/delegations/invitations/accept") {
+        mvc.post("/v1/delegations/invitations/accept") {
             header("Authorization", bearer(accountant))
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("code" to code))
@@ -118,9 +118,9 @@ class DelegationTest : IdentityTestBase() {
         grant["scopes"].map { it.asText() } shouldContainExactly listOf("case:read", "documents:read")
         accept(accountant, invitesSent.codeFor(accountantEmail)).andExpect { status { isNotFound() } }
 
-        val given = body(mvc.get("/delegations") { header("Authorization", bearer(client)) }.andExpect { status { isOk() } })
+        val given = body(mvc.get("/v1/delegations") { header("Authorization", bearer(client)) }.andExpect { status { isOk() } })
         given["given"].single()["id"].asText() shouldBe grant["id"].asText()
-        val held = body(mvc.get("/delegations") { header("Authorization", bearer(accountant)) })
+        val held = body(mvc.get("/v1/delegations") { header("Authorization", bearer(accountant)) })
         held["held"].single()["id"].asText() shouldBe grant["id"].asText()
         val event = outbox("identity.grant.created.v1", grant["id"].asText()).single()
         event["taxYears"].map { it.asInt() } shouldBe listOf(2025)
@@ -164,10 +164,10 @@ class DelegationTest : IdentityTestBase() {
 
         val second = body(invite(client, otherAccountantEmail))
         mvc
-            .delete("/delegations/invitations/${second["id"].asText()}") { header("Authorization", bearer(bffTokens(plainEmail))) }
+            .delete("/v1/delegations/invitations/${second["id"].asText()}") { header("Authorization", bearer(bffTokens(plainEmail))) }
             .andExpect { jsonPath("$.code") { value("invitation_not_found") } }
         mvc
-            .delete("/delegations/invitations/${second["id"].asText()}") { header("Authorization", bearer(client)) }
+            .delete("/v1/delegations/invitations/${second["id"].asText()}") { header("Authorization", bearer(client)) }
             .andExpect { status { isNoContent() } }
         accept(bffTokens(otherAccountantEmail), invitesSent.codeFor(otherAccountantEmail)).andExpect { status { isNotFound() } }
         accept(bffTokens(accountantEmail), code).andExpect { status { isCreated() } }
@@ -202,7 +202,7 @@ class DelegationTest : IdentityTestBase() {
         record["relationship"].asText() shouldBe "delegate"
         mvc
             .get(
-                "/users/me",
+                "/v1/users/me",
             ) { header("Authorization", bearer(result)) }
             .andExpect { jsonPath("$.code") { value("owner_in_person_required") } }
         exchange(client, grant["id"].asText()).andExpect { jsonPath("$.error") { value("invalid_grant") } }
@@ -236,7 +236,7 @@ class DelegationTest : IdentityTestBase() {
 
         mvc
             .delete(
-                "/delegations/${grant["id"].asText()}",
+                "/v1/delegations/${grant["id"].asText()}",
             ) { header("Authorization", bearer(client)) }
             .andExpect { status { isNoContent() } }
         val event = outbox("identity.grant.revoked.v1", grant["id"].asText()).single()
@@ -249,7 +249,7 @@ class DelegationTest : IdentityTestBase() {
         }
         mvc
             .delete(
-                "/delegations/${grant["id"].asText()}",
+                "/v1/delegations/${grant["id"].asText()}",
             ) { header("Authorization", bearer(client)) }
             .andExpect { status { isNoContent() } }
         outbox("identity.grant.revoked.v1", grant["id"].asText()).size shouldBe 1
@@ -260,11 +260,11 @@ class DelegationTest : IdentityTestBase() {
         val (_, accountant, grant) = granted()
         val (_, strangerEmail) = createUser(Role.ACCOUNTANT)
         mvc
-            .delete("/delegations/${grant["id"].asText()}") { header("Authorization", bearer(bffTokens(strangerEmail))) }
+            .delete("/v1/delegations/${grant["id"].asText()}") { header("Authorization", bearer(bffTokens(strangerEmail))) }
             .andExpect { jsonPath("$.code") { value("grant_not_found") } }
         mvc
             .delete(
-                "/delegations/${grant["id"].asText()}",
+                "/v1/delegations/${grant["id"].asText()}",
             ) { header("Authorization", bearer(accountant)) }
             .andExpect { status { isNoContent() } }
         outbox("identity.grant.revoked.v1", grant["id"].asText()).single()["revokedBy"].asText() shouldBe grant["accountantUserId"].asText()
@@ -321,7 +321,7 @@ class DelegationTest : IdentityTestBase() {
         permission: String,
         resource: Map<String, Any?>,
     ): ResultActionsDsl =
-        mvc.post("/authz/check") {
+        mvc.post("/v1/authz/check") {
             header("Authorization", bearer(tokens))
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(mapOf("permission" to permission, "resource" to resource))

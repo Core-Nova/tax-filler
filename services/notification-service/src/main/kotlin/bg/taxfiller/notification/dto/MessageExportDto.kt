@@ -2,7 +2,7 @@ package bg.taxfiller.notification.dto
 
 import java.time.Instant
 
-/** `GET /users/me/export`: what was sent to the caller and how it ended. No address, no body, no provider detail. */
+/** `GET /v1/users/me/export`: what was sent to the caller and how it ended. No address, no body, no provider detail. */
 data class NotificationExportDto(
     val messages: List<ExportMessageDto>,
 )

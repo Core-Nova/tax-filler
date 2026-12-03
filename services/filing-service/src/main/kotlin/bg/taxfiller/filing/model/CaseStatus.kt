@@ -28,7 +28,7 @@ enum class CaseStatus(
 /**
  * The transition table, in four layers, all unit-tested:
  * - [ALLOWED]: the whole machine, including the target machine of phase N;
- * - [VIA_ENDPOINT]: what `POST /cases/{id}/transitions` may do today (a subset of [ALLOWED]);
+ * - [VIA_ENDPOINT]: what `POST /v1/cases/{id}/transitions` may do today (a subset of [ALLOWED]);
  * - [DROPS_ON_CHANGE]: statuses a data write sends back to `in_progress` (each is an [ALLOWED] transition);
  * - [permissionFor]: the permission a move needs on top of `case.write` (PV11: who sends, approves, submits).
  */

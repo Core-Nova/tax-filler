@@ -7,7 +7,7 @@ export interface IdentityAccountClient {
   sessions(token: string): Promise<UpstreamResponse>;
   revokeSession(token: string, sessionId: string): Promise<UpstreamResponse>;
   signOutEverywhere(token: string): Promise<UpstreamResponse>;
-  /** `DELETE /users/me` with the password typed again. */
+  /** `DELETE /v1/users/me` with the password typed again. */
   deleteAccount(token: string, password: string): Promise<UpstreamResponse>;
 }
 
@@ -18,16 +18,16 @@ export class HttpIdentityAccountClient implements IdentityAccountClient {
   ) {}
 
   sessions(token: string) {
-    return this.call(token, 'GET', '/users/me/sessions');
+    return this.call(token, 'GET', '/v1/users/me/sessions');
   }
   revokeSession(token: string, sessionId: string) {
-    return this.call(token, 'DELETE', `/users/me/sessions/${encodeURIComponent(sessionId)}`);
+    return this.call(token, 'DELETE', `/v1/users/me/sessions/${encodeURIComponent(sessionId)}`);
   }
   signOutEverywhere(token: string) {
-    return this.call(token, 'POST', '/users/me/sessions/sign-out-everywhere');
+    return this.call(token, 'POST', '/v1/users/me/sessions/sign-out-everywhere');
   }
   deleteAccount(token: string, password: string) {
-    return this.call(token, 'DELETE', '/users/me', { password });
+    return this.call(token, 'DELETE', '/v1/users/me', { password });
   }
 
   private call(token: string, method: string, path: string, body?: unknown) {
@@ -42,7 +42,7 @@ export class HttpIdentityAccountClient implements IdentityAccountClient {
   }
 }
 
-/** The owner-only `GET /users/me/export` of each service, called with the user's own token. */
+/** The owner-only `GET /v1/users/me/export` of each service, called with the user's own token. */
 export interface ExportClient {
   /** Never rejects: a service that cannot be reached answers status 0. */
   fetchPart(part: ExportPart, token: string): Promise<PartResult>;
@@ -62,7 +62,7 @@ export class HttpExportClient implements ExportClient {
         baseUrl: this.urls[part],
         token,
         method: 'GET',
-        path: '/users/me/export',
+        path: '/v1/users/me/export',
         timeoutMs: this.timeoutMs,
       });
       return { part, status: res.status, body: res.body };

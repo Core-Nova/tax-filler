@@ -2,6 +2,7 @@ package bg.taxfiller.identity.controller
 
 import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.security.authz.NoPermission
+import bg.taxfiller.web.versioning.Unversioned
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -17,6 +18,7 @@ private const val SIGN_IN_PAGE = "sign-in page: an HTML form before any token, n
  * (`POST /login`, `POST /logout`); these two GETs only draw the pages. The failure reason arrives as `?error=`.
  */
 @RestController
+@Unversioned
 class LoginPageController(
     private val languages: PageLanguages,
     private val props: IdentityProperties,

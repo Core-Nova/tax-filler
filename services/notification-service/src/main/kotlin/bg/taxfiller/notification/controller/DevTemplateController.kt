@@ -6,6 +6,7 @@ import bg.taxfiller.notification.model.TemplateLocale
 import bg.taxfiller.notification.service.TemplatePreviewService
 import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.web.NotFoundException
+import bg.taxfiller.web.versioning.Unversioned
 import org.springframework.context.annotation.Profile
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController
  */
 @Profile("dev", "local")
 @RestController
+@Unversioned
 class DevTemplateController(
     private val previews: TemplatePreviewService,
     private val mapper: TemplateSummaryMapper,

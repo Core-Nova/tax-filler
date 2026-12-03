@@ -34,7 +34,7 @@ export class HttpFinishFilingClient implements FinishFilingClient {
   ) {}
 
   listCases(token: string) {
-    return this.call(token, 'GET', '/cases');
+    return this.call(token, 'GET', '/v1/cases');
   }
   interview(token: string, caseId: string) {
     return this.call(token, 'GET', path(caseId, '/interview'));
@@ -75,7 +75,7 @@ export class HttpFinishFilingClient implements FinishFilingClient {
   }
 }
 
-/** `/cases/<id><suffix>` with the id encoded. */
+/** `/v1/cases/<id><suffix>` with the id encoded. */
 function path(caseId: string, suffix: string): string {
-  return `/cases/${encodeURIComponent(caseId)}${suffix}`;
+  return `/v1/cases/${encodeURIComponent(caseId)}${suffix}`;
 }

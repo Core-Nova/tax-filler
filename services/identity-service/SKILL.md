@@ -79,18 +79,18 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
 ## API (internal unless noted)
 
 - Public OIDC: `/auth/authorize`, `/auth/token`, `/auth/userinfo`, `/.well-known/*`
-- `POST /users`, `GET /users/me`, `DELETE /users/me`
-- `POST /password-reset/requests`, `POST /password-reset/confirm`: public, password reset (D12)
-- `GET /users/me/sessions`, `DELETE /users/me/sessions/{id}`, `POST /users/me/sessions/sign-out-everywhere` — own sessions (D11)
+- `POST /v1/users`, `GET /v1/users/me`, `DELETE /v1/users/me`
+- `POST /v1/password-reset/requests`, `POST /v1/password-reset/confirm`: public, password reset (D12)
+- `GET /v1/users/me/sessions`, `DELETE /v1/users/me/sessions/{id}`, `POST /v1/users/me/sessions/sign-out-everywhere` — own sessions (D11)
 - `POST /accountants/verification` (not built yet)
-- Delegation (PV10, section "Delegation" below): `POST /delegations/invitations`, `DELETE /delegations/invitations/{id}`,
-  `POST /delegations/invitations/accept`, `GET /delegations`, `DELETE /delegations/{id}`; token exchange at `/oauth2/token`
-- `POST /authz/check` (D18): `{permission, resource}` -> the decision for the caller's own token
+- Delegation (PV10, section "Delegation" below): `POST /v1/delegations/invitations`, `DELETE /v1/delegations/invitations/{id}`,
+  `POST /v1/delegations/invitations/accept`, `GET /v1/delegations`, `DELETE /v1/delegations/{id}`; token exchange at `/oauth2/token`
+- `POST /v1/authz/check` (D18): `{permission, resource}` -> the decision for the caller's own token
 
 **Access per endpoint (PV07).** Every controller method declares it, and `pnpm contracts:check` compares it with
 `x-permission` in identity.yaml ([endpoint matrix](../../contracts/permissions/endpoints.md)): the account itself
-(`GET /users/me`, second factor, own sessions) is `@Requires("account.manage", resource = SELF)`, held by the owner in
-person only (a delegated token gets 403 `owner_in_person_required`); `DELETE /users/me` is `account.delete`, the export
+(`GET /v1/users/me`, second factor, own sessions) is `@Requires("account.manage", resource = SELF)`, held by the owner in
+person only (a delegated token gets 403 `owner_in_person_required`); `DELETE /v1/users/me` is `account.delete`, the export
 `account.export`; registration, e-mail verification, password reset and the sign-in pages are `@NoPermission`.
 
 ## Events published
@@ -115,7 +115,7 @@ deliver (see `scripts/smoke-identity.mjs`).
 `PasswordResetController` -> `PasswordResetService` -> `PasswordResetRepository` (+ `PasswordResetRateLimiter`). Contract:
 `contracts/openapi/identity.yaml`.
 
-- `POST /password-reset/requests {email}`: always 202 `{"status":"reset_requested"}` for every address, verified or not, deleted or
+- `POST /v1/password-reset/requests {email}`: always 202 `{"status":"reset_requested"}` for every address, verified or not, deleted or
   not, over a limit or not (no account enumeration). The service generates and hashes a token and runs the limiter and the account
   lookup for every address, so the work is the same; the only extra work for a real account is two small writes and the after-commit
   publish (timing is "constant-ish", not constant).
@@ -129,7 +129,7 @@ deliver (see `scripts/smoke-identity.mjs`).
   nothing is sent and the answer is the same. Unknown addresses count too. The IP comes from `X-Client-Ip` (the BFF sets it), else the
   socket address. Known weakness: someone who keeps asking for a victim's address uses up that address's three requests per hour (the
   victim still gets those mails, so a reset works, but a fourth is held until the window moves on).
-- `POST /password-reset/confirm {token, newPassword}`: 204 or 400 `invalid_token` / `weak_password`. Token first, then the registration
+- `POST /v1/password-reset/confirm {token, newPassword}`: 204 or 400 `invalid_token` / `weak_password`. Token first, then the registration
   password rules (`UserService.isAcceptablePassword`); a weak password rolls back, so the link survives a typing mistake. Success: new
   Argon2id hash, token used, other open reset tokens ended, `failed_logins` and `locked_until` cleared (an admin lock, status
   `locked`, stays), `UserSessions.revokeAll` (refresh tokens; access tokens live out their 10 minutes). The second factor is untouched,
@@ -150,16 +150,16 @@ deliver (see `scripts/smoke-identity.mjs`).
   scope `flags:read` only). Secrets: `BFF_CLIENT_SECRET`, `ADMIN_CLIENT_SECRET`,
   `BFF_SERVICE_CLIENT_SECRET` (the BFF's `FLAGS_CLIENT_SECRET` must match).
 - Access tokens carry `roles`, `azp`, `sid` and `amr` (`["pwd"]` or `["pwd","otp","mfa"]`).
-- Self-service: `GET /users/me/mfa`, `POST /users/me/mfa/enrol`, `POST /users/me/mfa/activate`,
-  `POST /users/me/mfa/recovery-codes`.
-- Admin API (bearer token, roles from the token): `GET /admin/users?email=` (exact, case-insensitive),
-  `POST /admin/users/{id}/lock|unlock|resend-verification|sign-out-everywhere`,
-  `GET /admin/users/{id}/sessions` for SUPPORT and ADMIN; `PUT /admin/users/{id}/roles` for ADMIN only
+- Self-service: `GET /v1/users/me/mfa`, `POST /v1/users/me/mfa/enrol`, `POST /v1/users/me/mfa/activate`,
+  `POST /v1/users/me/mfa/recovery-codes`.
+- Admin API (bearer token, roles from the token): `GET /v1/admin/users?email=` (exact, case-insensitive),
+  `POST /v1/admin/users/{id}/lock|unlock|resend-verification|sign-out-everywhere`,
+  `GET /v1/admin/users/{id}/sessions` for SUPPORT and ADMIN; `PUT /v1/admin/users/{id}/roles` for ADMIN only
   (TAX_USER is always kept, an admin cannot drop their own ADMIN, removing a role ends the sessions).
   SUPPORT cannot act on an ADMIN account; ANALYST gets none of it. Every call, allowed or refused,
   writes one `audit.admin` log line with actor, action, target id and outcome, never the email.
   **PV06:** the endpoints declare `@Requires("admin.users.read")` (`PUT .../roles`: `admin.users.roles`; also
-  `GET /users/{id}/erasure`), decided by the shared decision function: a staff role holding it, a second factor in `amr`,
+  `GET /v1/users/{id}/erasure`), decided by the shared decision function: a staff role holding it, a second factor in `amr`,
   never a token with `act` (403 `staff_role_required`; no second factor: `second_factor_required`; a token not issued
   to the admin client, `azp` ≠ `taxfiller-admin`: `staff_client_required`, PV12). A refusal there is
   audited by `AuthzConfig.adminDenialAudit` with the permission key as action (`action=admin.users.read ...
@@ -193,21 +193,21 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
 (`invitation-days` 7, `max-grant-months` 15, `exchange-token-minutes` 5, `expiry-interval` 5 min, `zone` Europe/Sofia,
 `accept-path`).
 
-- **Invite** `POST /delegations/invitations {email, scopes, taxYears, countries?, lastDay}` (`grant.create`, owner in person):
+- **Invite** `POST /v1/delegations/invitations {email, scopes, taxYears, countries?, lastDay}` (`grant.create`, owner in person):
   scopes from `Scopes.ALL_DELEGABLE`, at least one year (2020 to 2100), countries two letters (default `BG`, carried, not decided on
   yet: AC04), `lastDay` from today up to 15 months ahead; the grant ends at the start of the next day in Europe/Sofia. Not oneself
   (`cannot_invite_self`). The code is 32 random bytes, single use, 7 days; only its SHA-256 is stored, and the address only as the
   SHA-256 of its trimmed lower-case form. The mail is `notify.email.requested` template `delegation_invitation` (`link` to
   `<PUBLIC_BASE_URL>/accountant/invitations/accept?code=...`, `date` the last day), after commit, filed under the client's id (the
   accountant may have no account yet). The answer is the same whether or not the address has an account.
-- **Cancel** `DELETE /delegations/invitations/{id}` (`grant.create` on the invitation record, loaded by `InvitationOwnerLoader`;
+- **Cancel** `DELETE /v1/delegations/invitations/{id}` (`grant.create` on the invitation record, loaded by `InvitationOwnerLoader`;
   another person's is 404 `invitation_not_found`).
-- **Accept** `POST /delegations/invitations/accept {code}` (`grant.accept`, in person). The code is in the body, not in the path the
+- **Accept** `POST /v1/delegations/invitations/accept {code}` (`grant.accept`, in person). The code is in the body, not in the path the
   design named, so it never lands in access logs. Needs the ACCOUNTANT role (403 `permission_missing`); the account's address must
   hash to the invited one; an unknown, used, cancelled or run-out code, or one sent to someone else, is 404 `invitation_not_found`.
   The invitation row is locked (`for update`), so a code makes one grant. Writes `identity.grant.created.v1`.
-- **List** `GET /delegations` (`grant.read.own`): `given` (as client), `held` (as accountant), open `invitations`.
-- **Revoke** `DELETE /delegations/{id}` (`@DecidedInService("grant.revoke")`): the client (in person, or a delegate under this very
+- **List** `GET /v1/delegations` (`grant.read.own`): `given` (as client), `held` (as accountant), open `invitations`.
+- **Revoke** `DELETE /v1/delegations/{id}` (`@DecidedInService("grant.revoke")`): the client (in person, or a delegate under this very
   grant: `ownGrant`) or the accountant who holds it with their own token (decided as the delegate of that grant). Anyone else: 404
   `grant_not_found`, recorded as a `not_found` decision. Already ended: 204, nothing written. Writes `identity.grant.revoked.v1`
   (`reason` `revoked`, `revokedBy`). Deleting an account ends every grant it gave or holds the same way.
@@ -226,11 +226,11 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
   authentication. Token times use the wall clock (as Spring Authorization Server's own tokens); grant decisions use the injected
   `Clock`.
 - **Revocation in identity's own decisions**: identity defines its own `PermissionGuard` whose revoked set is every grant ended
-  before its planned end (`endedEarlyIds`), so `@Requires` checks and `POST /authz/check` refuse a delegated token at once. Other
+  before its planned end (`endedEarlyIds`), so `@Requires` checks and `POST /v1/authz/check` refuse a delegated token at once. Other
   services learn it from `identity.grant.revoked.v1` (PV11): filing- and submission-service through libs/messaging's
   `RevokedGrantCache`/`RevokedGrantFeed`, document-service through `docscan.api.revoked`; each instance replays the last 10
   minutes on start. admin-, audit- and notification-service decide no permission a delegate can hold, so they do not follow it.
-- **`POST /authz/check`** (D18, `@NoPermission`: it answers about the caller's own token and reads no stored record): body
+- **`POST /v1/authz/check`** (D18, `@NoPermission`: it answers about the caller's own token and reads no stored record): body
   `{permission, resource {type, id, owner?, taxYear?, country?, locked?}}`, answer `{decision, relationship, bundle,
   needsSecondApprover, reason}` (always 200); unknown permission 400 `unknown_permission`. Recorded like every decision.
 
@@ -268,7 +268,7 @@ admin-service's durable consumers keep working; only the delivery changed: the r
 
 ## Account deletion and erasure (M14)
 
-- `DELETE /users/me {password}`: the owner in person only, `@Requires("account.delete")` (a delegated token gets 403
+- `DELETE /v1/users/me {password}`: the owner in person only, `@Requires("account.delete")` (a delegated token gets 403
   `owner_in_person_required`, PV07; formerly `delegated_token_refused`); the current password is typed again because access tokens carry no
   `auth_time`. Wrong passwords count like failed sign-ins (five lock it for 15 minutes, 429).
   Answers 202 `{status: "erasure_started", deletedAt}`; 409 `already_deleted` on a repeat.
@@ -281,7 +281,7 @@ admin-service's durable consumers keep working; only the delivery changed: the r
 - Confirmations: durable `identity-erasure-completed` reads `user.erasure_completed {userId, service}`
   into `user_erasure(user_id, service, confirmed_at)`, once per service, only for deleted accounts and
   for services in `taxfiller.identity.erasure.expected-services` (`ERASURE_EXPECTED_SERVICES`).
-- `GET /users/{id}/erasure` (SUPPORT, ADMIN; audited) lists each expected service with its
+- `GET /v1/users/{id}/erasure` (SUPPORT, ADMIN; audited) lists each expected service with its
   confirmation time and `complete`.
 - Tests switch the relay and the consumer off (`src/test/resources/application.properties`).
 
@@ -310,7 +310,7 @@ the grace window covers the replay.
   is kept and the newest token keeps working. After the window the whole session is revoked as above. A thief who replays within
   the window is refused too, but is not detected; the window is the price of tolerating races, so keep it short. The BFF still
   should single-flight its refreshes.
-- **Own sessions (D11)** `GET /users/me/sessions`, `DELETE /users/me/sessions/{id}`, `POST /users/me/sessions/sign-out-everywhere`
+- **Own sessions (D11)** `GET /v1/users/me/sessions`, `DELETE /v1/users/me/sessions/{id}`, `POST /v1/users/me/sessions/sign-out-everywhere`
   (`OwnSessionController` → `OwnSessionService` → `UserSessions`, the same code as the admin endpoints). Owner in person: a token
   with `act` gets 403 `owner_in_person_required` (as the second-factor endpoints do), and a session id of another account is
   404 `session_not_found`. An entry has `id`, `createdAt`, `lastSeenAt` (each refresh moves it), `device` and, in the owner's own
@@ -391,7 +391,7 @@ signs and verifies with the same keys.
 
 ## Data export (M14)
 
-`GET /users/me/export` returns the owner's account data: account (id, email, verified, status, roles, times),
+`GET /v1/users/me/export` returns the owner's account data: account (id, email, verified, status, roles, times),
 consents, a summary of the signed-in devices (label and times; no session id) and `mfa.enrolled` as yes or no.
 Never the password hash, the second-factor secret, recovery codes or tokens. Owner in person only (`act` gives
 403 `owner_in_person_required`), `Cache-Control: no-store`, one log line with counts. Controller

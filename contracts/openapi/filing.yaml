@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: filing-service
-  version: 0.1.0
+  version: 1.0.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -21,10 +21,10 @@ info:
     **Optimistic concurrency.** The case carries an integer `version` in the body (there is no
     `ETag` header in the responses). Changing calls accept `If-Match: "<version>"` (quotes optional);
     when it does not match the stored version the answer is **409 `case_changed`** (not 412). A
-    call without `If-Match` skips the check. A status transition (`POST /cases/{id}/transitions`) does not
+    call without `If-Match` skips the check. A status transition (`POST /v1/cases/{id}/transitions`) does not
     change the `version`: the version pins the case data, not its status.
 
-    **Idempotency.** No `Idempotency-Key` header is read by this service. `POST /cases` is
+    **Idempotency.** No `Idempotency-Key` header is read by this service. `POST /v1/cases` is
     naturally idempotent (one case per taxpayer and year); confirming and typing are idempotent by
     document id.
 
@@ -53,7 +53,7 @@ tags:
 security:
   - bearer: []
 paths:
-  /cases:
+  /v1/cases:
     post:
       tags: [cases]
       operationId: createCase
@@ -101,7 +101,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}:
+  /v1/cases/{id}:
     get:
       tags: [cases]
       operationId: getCase
@@ -118,14 +118,14 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/transitions:
+  /v1/cases/{id}/transitions:
     post:
       tags: [cases]
       operationId: transitionCase
       summary: Move the case to another status
       description: |
         Moves the case along the status machine. Reachable today:
-        - `in_progress` to `ready_for_review` (only when `GET /cases/{id}/missing` is empty, else 409 `case_not_complete`);
+        - `in_progress` to `ready_for_review` (only when `GET /v1/cases/{id}/missing` is empty, else 409 `case_not_complete`);
         - `ready_for_review` to `prepared`;
         - `ready_for_review` or `prepared` to `awaiting_client_approval` ("send to the client", PV11): also needs
           `filing.prepare` (a delegate with scope `filing:prepare`, or the owner) and an empty missing list
@@ -185,7 +185,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/interview:
+  /v1/cases/{id}/interview:
     get:
       tags: [cases]
       operationId: getInterview
@@ -213,7 +213,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/answers/{key}:
+  /v1/cases/{id}/answers/{key}:
     put:
       tags: [cases]
       operationId: putAnswer
@@ -254,7 +254,7 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/documents/required:
+  /v1/cases/{id}/documents/required:
     get:
       tags: [documents]
       operationId: requiredDocuments
@@ -278,7 +278,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/documents:
+  /v1/cases/{id}/documents:
     get:
       tags: [documents]
       operationId: listCaseDocuments
@@ -304,7 +304,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/proposals/{documentId}:
+  /v1/cases/{id}/proposals/{documentId}:
     get:
       tags: [documents]
       operationId: getProposal
@@ -330,7 +330,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/proposals/{documentId}/confirm:
+  /v1/cases/{id}/proposals/{documentId}/confirm:
     post:
       tags: [documents]
       operationId: confirmProposal
@@ -370,7 +370,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/documents/fields/{docType}:
+  /v1/cases/{id}/documents/fields/{docType}:
     get:
       tags: [documents]
       operationId: documentFields
@@ -396,7 +396,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/documents/{documentId}/values:
+  /v1/cases/{id}/documents/{documentId}/values:
     get:
       tags: [documents]
       operationId: getDocumentValues
@@ -418,7 +418,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/documents/{documentId}:
+  /v1/cases/{id}/documents/{documentId}:
     delete:
       tags: [documents]
       operationId: removeDocument
@@ -443,7 +443,7 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/documents/{documentId}/manual:
+  /v1/cases/{id}/documents/{documentId}/manual:
     post:
       tags: [documents]
       operationId: enterDocumentManually
@@ -482,7 +482,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/details:
+  /v1/cases/{id}/details:
     get:
       tags: [details]
       operationId: getDetails
@@ -575,7 +575,7 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/CaseChanged' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/details/children:
+  /v1/cases/{id}/details/children:
     get:
       tags: [details]
       operationId: getChildrenDeclaration
@@ -599,7 +599,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /cases/{id}/computation:
+  /v1/cases/{id}/computation:
     get:
       tags: [computation]
       operationId: getComputation
@@ -628,7 +628,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
-  /cases/{id}/missing:
+  /v1/cases/{id}/missing:
     get:
       tags: [computation]
       operationId: getMissing
@@ -666,7 +666,7 @@ paths:
       responses:
         '200': { description: Up }
         '503': { description: Down }
-  /users/me/export:
+  /v1/users/me/export:
     get:
       operationId: exportMyCases
       summary: Every case of the caller with what is stored for it, for "export my data" (M14)

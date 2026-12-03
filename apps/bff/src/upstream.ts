@@ -123,19 +123,19 @@ export class HttpDocumentClient implements DocumentClient {
   ) {}
 
   list(token: string, caseId: string) {
-    return this.json(token, 'GET', `/documents?caseId=${encodeURIComponent(caseId)}`);
+    return this.json(token, 'GET', `/v1/documents?caseId=${encodeURIComponent(caseId)}`);
   }
   create(token: string, body: CreateDocumentRequest) {
-    return this.json(token, 'POST', '/documents', body);
+    return this.json(token, 'POST', '/v1/documents', body);
   }
   complete(token: string, documentId: string) {
-    return this.json(token, 'POST', `/documents/${encodeURIComponent(documentId)}/complete`);
+    return this.json(token, 'POST', `/v1/documents/${encodeURIComponent(documentId)}/complete`);
   }
   get(token: string, documentId: string) {
-    return this.json(token, 'GET', `/documents/${encodeURIComponent(documentId)}`);
+    return this.json(token, 'GET', `/v1/documents/${encodeURIComponent(documentId)}`);
   }
   remove(token: string, documentId: string) {
-    return this.json(token, 'DELETE', `/documents/${encodeURIComponent(documentId)}`);
+    return this.json(token, 'DELETE', `/v1/documents/${encodeURIComponent(documentId)}`);
   }
   async pageImage(token: string, documentId: string, page: number): Promise<BinaryResponse> {
     const res = await send(
@@ -143,7 +143,7 @@ export class HttpDocumentClient implements DocumentClient {
       this.timeoutMs,
       token,
       'GET',
-      `/documents/${encodeURIComponent(documentId)}/pages/${page}.png`,
+      `/v1/documents/${encodeURIComponent(documentId)}/pages/${page}.png`,
       undefined,
       {},
       'image/png',
@@ -168,17 +168,17 @@ export class HttpFilingClient implements FilingClient {
   ) {}
 
   createCase(token: string, taxYear: number) {
-    return this.call(token, 'POST', '/cases', { taxYear });
+    return this.call(token, 'POST', '/v1/cases', { taxYear });
   }
   listCases(token: string) {
-    return this.call(token, 'GET', '/cases');
+    return this.call(token, 'GET', '/v1/cases');
   }
   interview(token: string, caseId: string, at?: string, view?: 'block') {
     const params = new URLSearchParams();
     if (at) params.set('at', at);
     if (view) params.set('view', view);
     const query = params.size > 0 ? `?${params.toString()}` : '';
-    return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}/interview${query}`);
+    return this.call(token, 'GET', `/v1/cases/${encodeURIComponent(caseId)}/interview${query}`);
   }
   answer(token: string, caseId: string, key: string, value: unknown, options: AnswerOptions) {
     const { ifMatch, view } = options;
@@ -186,26 +186,26 @@ export class HttpFilingClient implements FilingClient {
     return this.call(
       token,
       'PUT',
-      `/cases/${encodeURIComponent(caseId)}/answers/${encodeURIComponent(key)}${query}`,
+      `/v1/cases/${encodeURIComponent(caseId)}/answers/${encodeURIComponent(key)}${query}`,
       { value },
       ifMatch ? { 'if-match': ifMatch } : {},
     );
   }
 
   getCase(token: string, caseId: string) {
-    return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}`);
+    return this.call(token, 'GET', `/v1/cases/${encodeURIComponent(caseId)}`);
   }
   requiredDocuments(token: string, caseId: string) {
-    return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}/documents/required`);
+    return this.call(token, 'GET', `/v1/cases/${encodeURIComponent(caseId)}/documents/required`);
   }
   caseDocuments(token: string, caseId: string) {
-    return this.call(token, 'GET', `/cases/${encodeURIComponent(caseId)}/documents`);
+    return this.call(token, 'GET', `/v1/cases/${encodeURIComponent(caseId)}/documents`);
   }
   proposal(token: string, caseId: string, documentId: string) {
     return this.call(
       token,
       'GET',
-      `/cases/${encodeURIComponent(caseId)}/proposals/${encodeURIComponent(documentId)}`,
+      `/v1/cases/${encodeURIComponent(caseId)}/proposals/${encodeURIComponent(documentId)}`,
     );
   }
   confirm(
@@ -218,7 +218,7 @@ export class HttpFilingClient implements FilingClient {
     return this.call(
       token,
       'POST',
-      `/cases/${encodeURIComponent(caseId)}/proposals/${encodeURIComponent(documentId)}/confirm`,
+      `/v1/cases/${encodeURIComponent(caseId)}/proposals/${encodeURIComponent(documentId)}/confirm`,
       { fields },
       ifMatch ? { 'if-match': ifMatch } : {},
     );
@@ -232,7 +232,7 @@ export class HttpFilingClient implements FilingClient {
     return this.call(
       token,
       'POST',
-      `/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}/manual`,
+      `/v1/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}/manual`,
       body,
     );
   }
@@ -240,21 +240,21 @@ export class HttpFilingClient implements FilingClient {
     return this.call(
       token,
       'GET',
-      `/cases/${encodeURIComponent(caseId)}/documents/fields/${encodeURIComponent(docType)}`,
+      `/v1/cases/${encodeURIComponent(caseId)}/documents/fields/${encodeURIComponent(docType)}`,
     );
   }
   documentValues(token: string, caseId: string, documentId: string) {
     return this.call(
       token,
       'GET',
-      `/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}/values`,
+      `/v1/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}/values`,
     );
   }
   removeDocument(token: string, caseId: string, documentId: string, ifMatch: string | undefined) {
     return this.call(
       token,
       'DELETE',
-      `/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}`,
+      `/v1/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}`,
       undefined,
       ifMatch ? { 'if-match': ifMatch } : {},
     );

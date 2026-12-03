@@ -47,6 +47,7 @@
     "rulepacks:golden": "node scripts/rulepacks.mjs golden",
     "authz:gen": "node scripts/authz-gen.mjs",
     "authz:check": "node scripts/authz-gen.mjs --check",
+    "contracts:diff": "node --test scripts/contracts-diff.test.mjs && node scripts/contracts-diff.mjs",
     "contracts:lint": "pnpm --package=@redocly/cli@1 dlx redocly lint --config contracts/redocly.yaml \"contracts/openapi/*.yaml\" && pnpm --package=@asyncapi/cli@2 dlx asyncapi validate contracts/asyncapi/events.yaml",
     "ci:affected": "node scripts/ci-affected.mjs",
     "ci:test": "node --test scripts/ci-affected.test.mjs",

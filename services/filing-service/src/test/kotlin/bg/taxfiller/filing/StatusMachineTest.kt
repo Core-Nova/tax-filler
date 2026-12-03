@@ -49,7 +49,7 @@ abstract class StatusTestBase : DocumentsTestBase() {
         to: String,
         ifMatch: Int? = null,
     ): ResultActionsDsl =
-        mvc.post("/cases/$caseId/transitions") {
+        mvc.post("/v1/cases/$caseId/transitions") {
             header("Authorization", auth)
             ifMatch?.let { header("If-Match", "\"$it\"") }
             contentType = MediaType.APPLICATION_JSON
@@ -60,7 +60,7 @@ abstract class StatusTestBase : DocumentsTestBase() {
         caseId: UUID,
         auth: String,
     ): ResultActionsDsl =
-        mvc.put("/cases/$caseId/details") {
+        mvc.put("/v1/cases/$caseId/details") {
             header("Authorization", auth)
             contentType = MediaType.APPLICATION_JSON
             content =
@@ -78,7 +78,7 @@ abstract class StatusTestBase : DocumentsTestBase() {
         auth: String,
         value: String = "b",
     ): ResultActionsDsl =
-        mvc.put("/cases/$caseId/answers/Q1") {
+        mvc.put("/v1/cases/$caseId/answers/Q1") {
             header("Authorization", auth)
             contentType = MediaType.APPLICATION_JSON
             content = """{"value":"$value"}"""

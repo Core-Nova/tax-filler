@@ -106,7 +106,7 @@ class OutboxEventsTest : StatusTestBase() {
         val owner = user()
         repeat(2) {
             mvc
-                .post("/cases") {
+                .post("/v1/cases") {
                     header("Authorization", bearer(owner))
                     contentType = MediaType.APPLICATION_JSON
                     content = """{"taxYear":2026}"""
@@ -154,7 +154,7 @@ class OutboxEventsTest : StatusTestBase() {
         val scopes = setOf(Scopes.CASE_READ, Scopes.DOCUMENTS_READ)
         val auth = "Bearer ${tokens.delegated(owner, accountant, scopes, setOf(2026))}"
         listOf("details", "computation", "documents", "interview").forEach { path ->
-            mvc.get("/cases/${case.id}/$path") { header("Authorization", auth) }.andExpect { status { isOk() } }
+            mvc.get("/v1/cases/${case.id}/$path") { header("Authorization", auth) }.andExpect { status { isOk() } }
         }
         val rows = outbox("case.data_accessed", case.id)
         rows.map { it["category"].asText() } shouldBe listOf("details", "computation", "documents", "answers")
@@ -171,7 +171,7 @@ class OutboxEventsTest : StatusTestBase() {
         val owner = user()
         val case = newCase(owner)
         listOf("details", "computation", "documents", "interview").forEach { path ->
-            mvc.get("/cases/${case.id}/$path") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
+            mvc.get("/v1/cases/${case.id}/$path") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
         }
         val writer = "Bearer ${tokens.delegated(owner, accountant(), setOf(Scopes.CASE_WRITE), setOf(2026))}"
         putAnswer(case.id, writer).andExpect { status { isOk() } }
@@ -195,11 +195,11 @@ class OutboxEventsTest : StatusTestBase() {
         val owner = user()
         val accountant = accountant()
         val case = newCase(owner)
-        mvc.get("/cases/${case.id}/details") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
+        mvc.get("/v1/cases/${case.id}/details") { header("Authorization", bearer(owner)) }.andExpect { status { isOk() } }
         val reader = "Bearer ${tokens.delegated(owner, accountant, setOf(Scopes.CASE_READ), setOf(2026))}"
-        mvc.get("/cases/${case.id}/details") { header("Authorization", reader) }.andExpect { status { isOk() } }
+        mvc.get("/v1/cases/${case.id}/details") { header("Authorization", reader) }.andExpect { status { isOk() } }
         val otherYear = "Bearer ${tokens.delegated(owner, accountant, setOf(Scopes.CASE_READ), setOf(2025))}"
-        mvc.get("/cases/${case.id}/details") { header("Authorization", otherYear) }.andExpect { status { isForbidden() } }
+        mvc.get("/v1/cases/${case.id}/details") { header("Authorization", otherYear) }.andExpect { status { isForbidden() } }
         val rows = decisions(case.id.toString())
         // the endpoint's @Requires and the service's own check both decide, so the allow is recorded twice
         rows.map { "${it["result"].asText()} ${it["relationship"].asText()} ${it["reason"].asText()}" }.distinct() shouldBe
@@ -217,7 +217,7 @@ class OutboxEventsTest : StatusTestBase() {
     fun `a refusal is recorded even though the request rolls back`() {
         val missing = UUID.randomUUID()
         val auth = "Bearer ${tokens.delegated(user(), accountant(), setOf(Scopes.CASE_READ), setOf(2026))}"
-        mvc.get("/cases/$missing/computation") { header("Authorization", auth) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/cases/$missing/computation") { header("Authorization", auth) }.andExpect { status { isNotFound() } }
         decisions(missing.toString()).map { it["reason"].asText() } shouldBe listOf("not_found")
     }
 

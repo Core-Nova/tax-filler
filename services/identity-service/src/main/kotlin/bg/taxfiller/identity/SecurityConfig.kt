@@ -102,8 +102,13 @@ class SecurityConfig(
             .addFilterBefore(MfaGateFilter(mfa), AuthorizationFilter::class.java)
             .authorizeHttpRequests {
                 it
-                    .requestMatchers(HttpMethod.POST, "/users", "/users/verify", "/password-reset/requests", "/password-reset/confirm")
-                    .permitAll()
+                    .requestMatchers(
+                        HttpMethod.POST,
+                        "/v1/users",
+                        "/v1/users/verify",
+                        "/v1/password-reset/requests",
+                        "/v1/password-reset/confirm",
+                    ).permitAll()
                     .requestMatchers("/actuator/health/**", "/actuator/info", "/error", VERSION_PATH)
                     .permitAll()
                     // the identity-owned pages (D20): sign-in form, sign-out confirmation, their stylesheet and font
@@ -116,7 +121,7 @@ class SecurityConfig(
             // the public JSON endpoints and calls with a bearer token carry no session cookie, so there is nothing for CSRF to protect
             .csrf {
                 it
-                    .ignoringRequestMatchers("/users", "/users/verify", "/password-reset/requests", "/password-reset/confirm")
+                    .ignoringRequestMatchers("/v1/users", "/v1/users/verify", "/v1/password-reset/requests", "/v1/password-reset/confirm")
                     .ignoringRequestMatchers(bearerRequests)
             }.headers { SecurityHeaders.apply(it, https) }
             // no CORS at all: browsers only navigate here, the BFF calls identity server to server (see SKILL.md)

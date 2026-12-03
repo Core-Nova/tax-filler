@@ -5,6 +5,7 @@
 // A small scanner, not a Kotlin parser. What it understands:
 // - comments (line, nested block), string literals (plain, raw, `${...}` templates) and char literals are masked
 //   before keywords are looked for, so an annotation in a KDoc or a string is ignored;
+// - a controller is served under `/v1` (libs/web `ApiVersionConfigurer`) unless it carries `@Unversioned`;
 // - a class annotated `@RestController` or `@Controller` opens a controller; its own `@RequestMapping` path is the
 //   prefix of every method in it; any other class declaration (`class`, `data class`, `enum class`, not `::class`)
 //   ends it;
@@ -23,6 +24,8 @@ const VERBS = {
   PatchMapping: 'PATCH',
 };
 const CONTROLLERS = new Set(['RestController', 'Controller']);
+/** The prefix libs/web puts in front of every controller not marked `@Unversioned` (PV14). */
+export const API_PREFIX = '/v1';
 const ACCESS = { Requires: 'requires', DecidedInService: 'decided', NoPermission: 'none' };
 const TOKEN = /@(?:[A-Za-z]+:)?([A-Za-z_][\w.]*)|(::\s*)?\bclass\b|\bfun\b/g;
 
@@ -215,7 +218,8 @@ function endpointsOf(pending, controller, where) {
   );
   const method = verbOf(mapping);
   const access = accessOf(pending);
-  const prefixes = controller.prefixes.length > 0 ? controller.prefixes : [''];
+  const own0 = controller.prefixes.length > 0 ? controller.prefixes : [''];
+  const prefixes = controller.versioned ? own0.map((p) => `${API_PREFIX}/${p}`) : own0;
   if (paths === null)
     return [{ ...where, method, path: null, access, problem: 'path is not a string literal' }];
   const own = paths.length > 0 ? paths : [''];
@@ -253,12 +257,13 @@ function lineAt(text, offset) {
 function controllerOf(pending) {
   if (!pending.some((a) => CONTROLLERS.has(a.name))) return null;
   const mapping = pending.find((a) => a.name === 'RequestMapping');
-  if (!mapping) return { prefixes: [] };
+  const versioned = !pending.some((a) => a.name === 'Unversioned');
+  if (!mapping) return { prefixes: [], versioned };
   const prefixes = listed(
     { args: readArgs(mapping).positional.slice(0, 1).concat(pathArgs(mapping)) },
     [],
   );
-  return { prefixes: prefixes ?? ['?'] };
+  return { prefixes: prefixes ?? ['?'], versioned };
 }
 
 /**

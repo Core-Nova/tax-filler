@@ -24,7 +24,7 @@ class HttpFilingClient(
         caseId: UUID,
         bearerToken: String,
     ): FilingCase {
-        val body = get("/cases/{id}", caseId, bearerToken)
+        val body = get("/v1/cases/{id}", caseId, bearerToken)
         return FilingCase(
             id = UUID.fromString(body.field("id").asText()),
             taxYear = body.field("taxYear").asInt(),
@@ -38,13 +38,13 @@ class HttpFilingClient(
     override fun missingCount(
         caseId: UUID,
         bearerToken: String,
-    ): Int = get("/cases/{id}/missing", caseId, bearerToken).field("missing").size()
+    ): Int = get("/v1/cases/{id}/missing", caseId, bearerToken).field("missing").size()
 
     override fun computation(
         caseId: UUID,
         bearerToken: String,
     ): FilingComputation {
-        val body = get("/cases/{id}/computation", caseId, bearerToken)
+        val body = get("/v1/cases/{id}/computation", caseId, bearerToken)
         return FilingComputation(
             caseVersion = body.field("caseVersion").asInt(),
             rulePackVersion = body.field("rulePackVersion").asText(),
@@ -57,7 +57,7 @@ class HttpFilingClient(
         caseId: UUID,
         bearerToken: String,
     ): ChildrenDeclaration {
-        val body = get("/cases/{id}/details/children", caseId, bearerToken)
+        val body = get("/v1/cases/{id}/details/children", caseId, bearerToken)
         return ChildrenDeclaration(
             caseVersion = body.field("caseVersion").asInt(),
             whole = body.field("whole").asBoolean(),
@@ -71,9 +71,9 @@ class HttpFilingClient(
         caseId: UUID,
         bearerToken: String,
     ): ReliefParties {
-        val whole = exchange("/cases/{id}/details?reveal=egn", caseId, bearerToken)
+        val whole = exchange("/v1/cases/{id}/details?reveal=egn", caseId, bearerToken)
         // only the owner in person may read the whole number; anyone else gets the masked read
-        val answer = if (whole.status == STATUS_FORBIDDEN) exchange("/cases/{id}/details", caseId, bearerToken) else whole
+        val answer = if (whole.status == STATUS_FORBIDDEN) exchange("/v1/cases/{id}/details", caseId, bearerToken) else whole
         val body = read(answer.status, answer.bytes)
         val stored = body.field("stored")
         return ReliefParties(
