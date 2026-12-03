@@ -210,6 +210,141 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .check input { width: 20px; height: 20px; accent-color: var(--t-brand); margin-top: 2px; }
 
 /* =========================================================================
+   ACCOUNTANT FIRM WORKSPACE
+   ========================================================================= */
+.page.wide { max-width: 1120px; }
+.phead { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--t-sp-3); flex-wrap: wrap; }
+.phead h2 { margin-bottom: 2px; }
+.row.between { justify-content: space-between; }
+.row.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.btn.small { padding: 6px 12px; font-size: var(--t-fs-small); }
+.grid2 { display: grid; gap: var(--t-sp-4); grid-template-columns: 1fr; }
+.desktop .grid2 { grid-template-columns: 1fr 1fr; align-items: start; }
+.grid2 > *, .split > *, .cards > *, .stack > * { min-width: 0; }
+.rowbtn > .pill, .rowbtn > .av { flex: 0 0 auto; }
+.cards { display: grid; gap: var(--t-sp-3); grid-template-columns: 1fr; }
+.desktop .cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.card.client { text-align: left; cursor: pointer; color: var(--t-text); font: inherit; }
+.card.client:hover { border-color: var(--t-brand); }
+.cname { font-size: var(--t-fs-h2); font-family: var(--t-font-head); }
+.card.cover { background: var(--t-accent2-tint); border-color: transparent; }
+.card.flush { padding: 0; overflow: hidden; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--t-sp-2); }
+.desktop .stats { grid-template-columns: repeat(4, 1fr); }
+.stat { background: var(--t-surface); border: var(--t-card-border); border-radius: var(--t-r-card); padding: var(--t-sp-3) var(--t-sp-4); text-align: left; cursor: pointer; color: var(--t-text); display: flex; flex-direction: column; box-shadow: var(--t-shadow); }
+.stat b { font-size: 30px; font-family: var(--t-font-num); line-height: 1.1; }
+.stat span { color: var(--t-text2); font-size: var(--t-fs-small); }
+.stat.bad b { color: var(--t-error); }
+.rows { display: flex; flex-direction: column; }
+.rowbtn { display: flex; gap: var(--t-sp-2); align-items: center; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--t-border); padding: 10px 2px; cursor: pointer; color: var(--t-text); font: inherit; width: 100%; }
+.rowbtn:last-child { border-bottom: 0; }
+.rowbtn:hover { background: var(--t-brand-tint); }
+.rowbtn .grow { display: flex; flex-direction: column; }
+.rowbtn.cur { background: var(--t-brand-tint); }
+.clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av { width: 30px; height: 30px; border-radius: 50%; color: #fff; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; flex: 0 0 auto; position: relative; }
+.av.big { width: 40px; height: 40px; font-size: 13px; }
+.av.away { opacity: .55; }
+.av.away::after { content: "🌴"; position: absolute; right: -6px; bottom: -6px; font-size: 12px; }
+.badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--t-error); color: #fff; font-size: 11px; font-weight: 700; }
+.st-wait { color: var(--t-warning); } .st-review { color: var(--t-brand); }
+.pill.bad { background: color-mix(in srgb, var(--t-error) 14%, transparent); color: var(--t-error); }
+.chips, .ents { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.chip { border: 1.5px solid var(--t-border); background: var(--t-surface); color: var(--t-text); border-radius: var(--t-r-pill); padding: 6px 12px; cursor: pointer; font-size: var(--t-fs-small); font-weight: 600; }
+.chip[aria-pressed="true"] { background: var(--t-brand); border-color: var(--t-brand); color: var(--t-on-brand); }
+.chip[aria-pressed="true"] .muted { color: inherit; opacity: .8; }
+.ents { padding: var(--t-sp-2); background: var(--t-surface); border: var(--t-card-border); border-radius: var(--t-r-card); }
+.chips .sep { width: 1px; height: 22px; background: var(--t-border); margin: 0 4px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1.5px solid var(--t-border); overflow-x: auto; overflow-y: hidden; }
+.tabs button { background: none; border: 0; padding: 10px 14px; cursor: pointer; color: var(--t-text2); font: inherit; font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1.5px; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--t-brand); border-bottom-color: var(--t-brand); }
+.filters { display: flex; gap: var(--t-sp-3); flex-wrap: wrap; align-items: flex-end; }
+.filters .field { min-width: 200px; }
+.dgrp { border: var(--t-card-border); border-radius: var(--t-r-input); background: var(--t-surface); margin-top: 6px; }
+.dgrp > summary { display: flex; justify-content: space-between; gap: 8px; padding: 10px 14px; cursor: pointer; font-weight: 600; list-style: none; }
+.dgrp > summary::before { content: "▸"; margin-right: 6px; color: var(--t-text2); }
+.dgrp[open] > summary::before { content: "▾"; }
+.dgrp > summary span:first-child { flex: 1; }
+.dgrp .dgrp { margin: 0 10px 8px; }
+.dgrp.d0 > summary { font-size: var(--t-fs-tile); }
+.doclist { padding: 0 12px 8px; }
+.docrow { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--t-border); }
+.docrow .grow { display: flex; flex-direction: column; }
+.ftype { width: 34px; height: 42px; border-radius: 5px; background: var(--t-brand-tint); color: var(--t-brand); display: grid; place-items: center; font-size: 10px; font-weight: 800; flex: 0 0 auto; }
+.split { display: grid; gap: var(--t-sp-3); grid-template-columns: 340px 1fr; align-items: start; }
+.thread { display: flex; flex-direction: column; }
+.thead { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--t-border); }
+.thead > div:first-child { display: flex; flex-direction: column; }
+.thead select, .composer select { background: var(--t-input-bg); border: 1.5px solid var(--t-border); border-radius: var(--t-r-input); padding: 6px 8px; color: var(--t-text); font: inherit; font-size: var(--t-fs-small); max-width: 220px; }
+.msgs { display: flex; flex-direction: column; gap: 12px; padding: 16px; max-height: 460px; overflow-y: auto; background: color-mix(in srgb, var(--t-bg) 60%, var(--t-surface)); }
+.msg { display: flex; flex-direction: column; gap: 4px; max-width: 86%; }
+.msg.out { align-self: flex-end; align-items: flex-end; }
+.mmeta { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--t-text2); flex-wrap: wrap; }
+.mmeta .av { width: 20px; height: 20px; font-size: 8px; }
+.bub { background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 4px var(--t-r-card) var(--t-r-card) var(--t-r-card); padding: 10px 14px; }
+.msg.out .bub { background: var(--t-brand-tint); border-color: transparent; border-radius: var(--t-r-card) 4px var(--t-r-card) var(--t-r-card); }
+.msg.note .bub { background: color-mix(in srgb, var(--t-warning) 12%, var(--t-surface)); border: 1.5px dashed var(--t-warning); }
+.msg.email .bub { border-left: 4px solid var(--t-accent2); }
+.msg.sys { align-self: center; align-items: center; max-width: 100%; }
+.msg.sys .bub { background: transparent; border: 0; font-size: var(--t-fs-small); color: var(--t-text2); text-align: center; }
+.at { color: var(--t-brand); }
+.etag { background: var(--t-accent2-tint); color: var(--t-text); border-radius: var(--t-r-pill); padding: 1px 8px; font-size: 11px; font-weight: 600; }
+.atts { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+.atts span { background: var(--t-bg); border: 1px solid var(--t-border); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
+.composer { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--t-border); }
+.composer textarea, .composer input { background: var(--t-input-bg); border: 1.5px solid var(--t-border); border-radius: var(--t-r-input); padding: 10px 12px; color: var(--t-text); font: inherit; width: 100%; resize: vertical; }
+.app .seg { display: inline-flex; border: 1.5px solid var(--t-border); border-radius: var(--t-r-pill); overflow: hidden; flex-wrap: wrap; }
+.app .seg button { background: transparent; border: 0; padding: 6px 12px; cursor: pointer; color: var(--t-text2); font: inherit; font-size: var(--t-fs-small); font-weight: 600; }
+.app .seg button[aria-pressed="true"] { background: var(--t-brand); color: var(--t-on-brand); }
+.board { display: grid; gap: var(--t-sp-3); grid-template-columns: repeat(4, minmax(220px, 1fr)); overflow-x: auto; }
+.col { background: color-mix(in srgb, var(--t-border) 35%, transparent); border-radius: var(--t-r-card); padding: var(--t-sp-2); display: flex; flex-direction: column; gap: var(--t-sp-2); min-width: 220px; }
+.col h3 { font-size: var(--t-fs-body); padding: 4px 6px; }
+.kcard { padding: var(--t-sp-3); gap: 6px; }
+.linkish { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: var(--t-text); font: inherit; }
+.load { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.lname { width: 200px; }
+.bar { flex: 1; height: 8px; background: var(--t-border); border-radius: 99px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--t-brand); }
+.evtime { font-family: var(--t-font-num); font-weight: 700; width: 48px; }
+.cal { border: var(--t-card-border); border-radius: var(--t-r-card); overflow: hidden; background: var(--t-surface); }
+.calhead, .calbody { display: grid; grid-template-columns: 54px repeat(7, minmax(0, 1fr)); }
+.calhead > div { padding: 8px; border-left: 1px solid var(--t-border); display: flex; flex-direction: column; gap: 4px; min-height: 64px; }
+.calhead > div.today b { color: var(--t-brand); }
+.calbody { position: relative; height: 506px; border-top: 1px solid var(--t-border); }
+.hours { position: relative; }
+.hours span { position: absolute; right: 6px; font-size: 11px; color: var(--t-text2); transform: translateY(-6px); }
+.calday { position: relative; border-left: 1px solid var(--t-border); background: repeating-linear-gradient(to bottom, transparent 0, transparent 45px, var(--t-border) 45px, var(--t-border) 46px); }
+.calday.today { background-color: color-mix(in srgb, var(--t-brand-tint) 50%, transparent); }
+.ev b { white-space: normal; line-height: 1.2; }
+.ev { position: absolute; left: 4px; right: 4px; border-radius: 8px; padding: 4px 6px; font-size: 11px; overflow: hidden; display: flex; flex-direction: column; border-left: 4px solid var(--t-brand); background: var(--t-brand-tint); color: var(--t-text); }
+.ev.internal { border-left-color: var(--t-accent2); background: var(--t-accent2-tint); }
+.ev.pending { border-style: dashed; opacity: .85; }
+.dl { font-size: 11px; background: color-mix(in srgb, var(--t-error) 12%, transparent); color: var(--t-error); border-radius: 6px; padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.ab { font-size: 11px; color: var(--t-text2); }
+.key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 4px 0 10px; }
+.k-client { background: var(--t-brand); } .k-internal { background: var(--t-accent2); } .k-pending { border: 2px dashed var(--t-brand); }
+.tablewrap { overflow-x: auto; }
+.matrix { border-collapse: collapse; width: 100%; font-size: var(--t-fs-small); color: var(--t-text); font-family: var(--t-font-body); }
+.matrix th, .matrix td { padding: 8px 10px; border-bottom: 1px solid var(--t-border); text-align: center; }
+.matrix th:first-child, .matrix td:first-child { text-align: left; }
+.matrix input { width: 18px; height: 18px; accent-color: var(--t-brand); }
+.matrix input:disabled { opacity: .3; }
+.sms { background: var(--t-surface); border-radius: 18px 18px 18px 4px; padding: 10px 14px; max-width: 360px; font-size: var(--t-fs-small); border: 1px solid var(--t-border); }
+.dialog.wide { max-width: 560px; max-height: 90%; overflow-y: auto; }
+.dialog fieldset { border: 0; padding: 0; margin: 0; }
+.palette { max-width: 640px; align-self: start; margin-top: 40px; }
+.palette #pal-q { width: 100%; font: inherit; font-size: var(--t-fs-tile); padding: 12px 14px; border: 2px solid var(--t-brand); border-radius: var(--t-r-input); background: var(--t-input-bg); color: var(--t-text); }
+#pal-res { max-height: 52vh; overflow-y: auto; }
+.psec { display: flex; flex-direction: column; margin-top: 10px; }
+.side .cnt { background: var(--t-error); color: #fff; border-radius: 99px; font-size: 11px; padding: 0 7px; font-weight: 700; }
+.topbar .search { display: inline-flex; gap: 8px; align-items: center; }
+.topbar kbd { font: 11px var(--t-font-body); border: 1px solid var(--t-border); border-radius: 4px; padding: 0 4px; color: var(--t-text2); }
+.phone .topbar kbd { display: none; }
+.tabbar .cnt { position: absolute; margin-left: 14px; margin-top: -4px; background: var(--t-error); color: #fff; border-radius: 99px; font-size: 10px; padding: 0 5px; }
+.tabbar button { position: relative; }
+
+/* =========================================================================
    LAYOUT THEMES. These change the shape of the app, not only its colours.
    ========================================================================= */
 .swatch em { display: block; font-style: normal; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ch-accent); margin-top: 4px; }
@@ -303,7 +438,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   <div class="ctl"><label for="lang">Language</label>
     <div class="seg" id="lang"><button data-lang="bg">BG</button><button data-lang="en">EN</button></div></div>
   <div class="ctl"><label for="role">Signed in as</label>
-    <select id="role"><option value="user">Taxpayer</option><option value="acc">Accountant</option></select></div>
+    <select id="role"><option value="user">Taxpayer</option><option value="acc">Accountant firm</option></select></div>
   <span class="spacer"></span>
   <button class="reset" id="reset">Start over</button>
 </header>
@@ -613,6 +748,8 @@ R.approve = () => {
 R.account = () => `<div class="page">
   <h2>${L('Профил и поверителност', 'Profile and privacy')}</h2>
   <div class="card"><div class="lines"><div><span>${L('Имейл', 'E-mail')}</span><span>maria@example.com</span></div><div><span>${L('Втори фактор', 'Second factor')}</span><span class="pill ok">${L('включен', 'on')}</span></div><div><span>${L('Език', 'Language')}</span><span>${L('Български', 'English')}</span></div></div></div>
+  <button class="step" data-go="messages"><span class="dot">✉</span><span class="txt"><b>${L('Съобщения с кантората', 'Messages with the firm')}</b><span class="small muted">${L('чат, имейли и поискани документи', 'chat, e-mails and requested documents')}</span></span>›</button>
+  <button class="step" data-go="notify"><span class="dot">🔔</span><span class="txt"><b>${L('Известия', 'Notifications')}</b><span class="small muted">${L('имейл, SMS, Viber, тихи часове', 'e-mail, SMS, Viber, quiet hours')}</span></span>›</button>
   <button class="step" data-go="grants"><span class="dot">🤝</span><span class="txt"><b>${L('Достъп на счетоводител', 'Accountant access')}</b><span class="small muted">${L('кой може да попълва вместо теб', 'who may fill in for you')}</span></span>›</button>
   <button class="step" data-go="access"><span class="dot">👁</span><span class="txt"><b>${L('Кой видя данните ми', 'Who saw my data')}</b><span class="small muted">${L('всеки достъп от друг човек', 'every access by someone else')}</span></span>›</button>
   <div class="row"><button class="btn secondary" data-act="toast:${L('Архивът се подготвя (демо).', 'Preparing your archive (demo).')}">${L('Изтегли данните си', 'Download your data')}</button><button class="btn danger" data-act="toast:${L('В демото нищо не се изтрива.', 'Nothing is deleted in the demo.')}">${L('Изтрий профила', 'Delete account')}</button></div>
@@ -654,17 +791,24 @@ R.clients = () => `<div class="page">
    SHELL
    ====================================================================== */
 function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
-function route() { return (location.hash || '').slice(1) || (S.signedIn ? (S.role === 'acc' && !S.acting ? 'clients' : 'home') : 'signin'); }
+function route() { return (location.hash || '').slice(1) || (S.signedIn ? (S.role === 'acc' && !S.acting ? 'today' : 'home') : 'signin'); }
 function go(r) { if (location.hash.slice(1) === r) render(); else location.hash = r; }
 
 function nav(cur) {
-  const items = S.role === 'acc'
-    ? [['clients', '👥', L('Клиенти', 'Clients')], ['home', '🏠', L('Декларация', 'Return')], ['documents', '📄', L('Документи', 'Documents')], ['account', '⚙', L('Профил', 'Profile')]]
-    : [['home', '🏠', L('Начало', 'Home')], ['interview', '💬', L('Въпроси', 'Questions')], ['documents', '📄', L('Документи', 'Documents')], ['account', '👤', L('Профил', 'Profile')]];
-  const curOf = r => (cur === r || (r === 'interview' && cur === 'sectionDone') || (r === 'documents' && cur === 'check') || (r === 'account' && (cur === 'access' || cur === 'grants'))) ? 'page' : 'false';
+  const firm = S.role === 'acc' && !S.acting;
+  const cUnread = () => F().threads.g1.msgs.filter(m => m.from !== 'c' && m.from !== 'sys' && m.ch !== 'note' && !m.seen).length;
+  const items = firm
+    ? [['today', '☀', L('Днес', 'Today')], ['inbox', '✉', L('Входящи', 'Inbox'), unreadTotal()], ['work', '✓', L('Работа', 'Work'), myOpen().length], ['clients', '👥', L('Клиенти', 'Clients')], ['calendar', '📅', L('Календар', 'Calendar')], ['docs', '📄', L('Документи', 'Documents')], ['team', '🧑‍💼', L('Екип', 'Team')], ['notify', '🔔', L('Известия', 'Notifications')]]
+    : S.role === 'acc'
+      ? [['clients', '👥', L('Клиенти', 'Clients')], ['home', '🏠', L('Декларация', 'Return')], ['documents', '📄', L('Документи', 'Documents')]]
+      : [['home', '🏠', L('Начало', 'Home')], ['interview', '💬', L('Въпроси', 'Questions')], ['documents', '📄', L('Документи', 'Documents')], ['messages', '✉', L('Съобщения', 'Messages'), cUnread()], ['account', '👤', L('Профил', 'Profile')]];
+  const tabItems = firm ? [items[0], items[1], items[2], items[3], ['more', '☰', L('Още', 'More')]] : items;
+  const alias = { sectionDone: 'interview', check: 'documents', access: 'account', grants: 'account', notify: firm ? 'notify' : 'account', client: 'clients', settings: firm ? 'more' : 'account' };
+  const curOf = r => (cur === r || alias[cur] === r || (r === 'more' && ['calendar', 'docs', 'team', 'notify', 'settings', 'more'].includes(cur))) ? 'page' : 'false';
+  const cnt = n => n ? `<span class="cnt">${n}</span>` : '';
   return {
-    side: `<aside class="side"><div class="label">${L('Декларация 2025', 'Return 2025')}</div>${items.map(i => `<button data-go="${i[0]}" aria-current="${curOf(i[0])}"><span>${i[1]}&nbsp; ${i[2]}</span></button>`).join('')}</aside>`,
-    tabs: `<nav class="tabbar">${items.map(i => `<button data-go="${i[0]}" aria-current="${curOf(i[0])}"><span>${i[1]}</span>${i[2]}</button>`).join('')}</nav>`,
+    side: `<aside class="side"><div class="label">${firm ? L('Кантора „Пример“', 'Example Accounting') : L('Декларация 2025', 'Return 2025')}</div>${items.map(i => `<button data-go="${i[0]}" aria-current="${curOf(i[0])}"><span>${i[1]}&nbsp; ${i[2]}</span>${cnt(i[3])}</button>`).join('')}${firm ? `<div class="label">${L('Покривам', 'Covering')}</div>${coveringFor().map(m => `<button data-go="clients/cover"><span>🌴&nbsp; ${m.name}</span></button>`).join('')}` : ''}</aside>`,
+    tabs: `<nav class="tabbar">${tabItems.map(i => `<button data-go="${i[0]}" aria-current="${curOf(i[0])}"><span>${i[1]}</span>${i[2]}${i[3] ? `<span class="cnt">${i[3]}</span>` : ''}</button>`).join('')}</nav>`,
   };
 }
 
@@ -674,16 +818,17 @@ function render() {
   const theme = THEMES.find(t => t.id === prefs.theme) || THEMES[0];
   dev.className = 'device ' + prefs.dev + (theme.layout ? ' x-' + theme.layout : '');
   applyTheme(dev, theme, dark);
-  let r = route();
-  if (!S.signedIn) r = 'signin';
-  if (!R[r]) r = 'home';
-  const screen = R[r]();
+  let full = route();
+  if (!S.signedIn) full = 'signin';
+  let [r, ...args] = full.split('/');
+  if (!R[r]) { r = 'home'; args = []; }
+  const screen = R[r](...args);
   if (r === 'signin') {
     dev.innerHTML = `<div class="app"><div class="main">${screen}</div></div>`;
   } else {
     const n = nav(r);
     const acting = S.acting ? `<div class="acting">👤 ${L('Работиш от името на', 'Acting for')} <b>${S.acting}</b><button class="iconbtn" data-act="stopActing">${L('Край', 'Stop')}</button></div>` : '';
-    dev.innerHTML = `<div class="app"><div class="topbar"><button class="logo" data-go="${S.role === 'acc' && !S.acting ? 'clients' : 'home'}"><i>Д</i>${L('Данък', 'Danak')}</button><span class="grow"></span><button class="iconbtn" data-go="account">${S.role === 'acc' ? L('Кантора „Пример“', 'Example Accounting') : 'Мария'}</button></div>${acting}<div class="layout">${n.side}<div class="main" id="main">${screen}</div></div>${n.tabs}</div>`;
+    dev.innerHTML = `<div class="app"><div class="topbar"><button class="logo" data-go="${S.role === 'acc' && !S.acting ? 'today' : 'home'}"><i>Д</i>${L('Данък', 'Danak')}</button><span class="grow"></span>${S.role === 'acc' && !S.acting ? `<button class="iconbtn search" data-act="pal">🔍 ${L('Търси', 'Search')} <kbd>Ctrl K</kbd></button><button class="iconbtn" data-go="inbox" aria-label="${L('Входящи', 'Inbox')}">🔔 ${unreadTotal()}</button><button class="iconbtn" data-go="settings">${prefs.dev === 'phone' ? me().ini : me().name.split(' ')[0] + ' · ' + L('Кантора „Пример“', 'Example Accounting')}</button>` : `<button class="iconbtn" data-go="account">${S.role === 'acc' ? L('Кантора „Пример“', 'Example Accounting') : 'Мария'}</button>`}</div>${acting}<div class="layout">${n.side}<div class="main" id="main">${screen}</div></div>${n.tabs}</div>`;
   }
   if (S.confirmSignout) {
     const m = document.createElement('div');
@@ -691,6 +836,20 @@ function render() {
     m.innerHTML = `<div class="dialog" data-act="noop" role="alertdialog" aria-modal="true" aria-labelledby="so-t" aria-describedby="so-d"><h3 id="so-t">${L('Да излезеш ли?', 'Sign out?')}</h3><p id="so-d" class="muted">${L('Отговорите ти са запазени. Ще трябва да влезеш отново.', 'Your answers are saved. You will need to sign in again.')}</p><div class="row"><button class="btn ghost" data-act="signoutCancel" id="so-no">${L('Отказ', 'Cancel')}</button><button class="btn primary" data-act="signout">${L('Изход', 'Sign out')}</button></div></div>`;
     dev.appendChild(m);
     document.getElementById('so-no').focus();
+  }
+  if (S.dlg && DLG[S.dlg[0]]) {
+    const m = document.createElement('div');
+    m.className = 'scrim'; m.dataset.act = 'dlgClose';
+    m.innerHTML = `<div class="dialog wide" data-act="noop" role="dialog" aria-modal="true">${DLG[S.dlg[0]](S.dlg[1])}</div>`;
+    dev.appendChild(m);
+    const fi = m.querySelector('input, select, textarea'); if (fi) fi.focus();
+  }
+  if (S.pal) {
+    const m = document.createElement('div');
+    m.className = 'scrim'; m.dataset.act = 'palClose';
+    m.innerHTML = paletteHtml();
+    dev.appendChild(m);
+    const q = document.getElementById('pal-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
   }
   if (S.toast) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = S.toast; dev.appendChild(t); const msg = S.toast; setTimeout(() => { if (S.toast === msg) { S.toast = ''; t.remove(); } }, 2600); }
   syncBar(theme);
@@ -745,7 +904,7 @@ const ACT = {
   signout: () => { S.confirmSignout = false; S.signedIn = false; S.acting = null; go('signin'); },
 };
 const FORMS = {
-  signin: () => { S.signedIn = true; S.toast = L('Влезе успешно.', 'Signed in.'); go(S.role === 'acc' ? 'clients' : 'home'); },
+  signin: () => { S.signedIn = true; S.toast = L('Влезе успешно.', 'Signed in.'); go(S.role === 'acc' ? 'today' : 'home'); },
   amount: () => { const q = visibleQ()[S.q]; S.answers[q.key] = Number(String(document.getElementById('amt').value).replace(',', '.')) || 0; S.q++; render(); },
   check: () => { S.docs[S.checking].checked = true; S.toast = L('Сумите са потвърдени.', 'Amounts confirmed.'); go('documents'); },
   details: () => { S.details.first = val('d1'); S.details.last = val('d2'); S.details.egn = val('d3'); S.details.addr = val('d4'); S.details.iban = val('d5'); S.toast = L('Запазено.', 'Saved.'); go('review'); },
@@ -755,14 +914,646 @@ const FORMS = {
 };
 function val(id) { const e = document.getElementById(id); return e ? e.value : ''; }
 
+/* ======================================================================
+   ACCOUNTANT FIRM WORKSPACE (design demo, made-up data, nothing is sent).
+   The accountant is a firm: clients belong to a team, anyone in the team
+   can answer, and a colleague on leave is covered by a backup.
+   ====================================================================== */
+const TODAY = '2026-12-07';
+const fmtD = iso => iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4);
+const fmtDM = iso => iso.slice(8, 10) + '.' + iso.slice(5, 7);
+const daysTo = iso => Math.round((Date.parse(iso) - Date.parse(TODAY)) / 864e5);
+const TPL = {
+  'ДДС': ['Дневник продажби', 'Дневник покупки', 'Справка-декларация', 'Подаване в НАП'],
+  'ТРЗ': ['Присъствени форми', 'Ведомост за заплати', 'Декларации обр. 1 и 6'],
+  'Интрастат': ['Данни от фактурите', 'Подаване на декларацията'],
+  'Счетоводство': ['Фактури продажби', 'Фактури покупки', 'Банково извлечение', 'Осчетоводяване', 'Проверка на салдата'],
+  'НАП': ['Прочитане на писмото', 'Събиране на документите', 'Отговор и подаване'],
+  'ГДД': ['Служебни бележки', 'Наеми и други доходи', 'Облекчения', 'Подготовка', 'Преглед от колега', 'Одобрение от клиента'],
+  'ГФО': ['Декларация за липса на дейност'],
+  'НСИ': ['Данни от счетоводството', 'Попълване на отчета'],
+  'Вътрешно': ['Шаблон на писмото', 'Изпращане до клиентите'],
+};
+function task(id, g, e, svc, title, due, who, st, done, rec) {
+  const items = (TPL[svc] || ['Изпълнение']).map((t, i) => ({ t, d: i < done }));
+  return { id, g, e, svc, title, due, who, st, items, rec };
+}
+function genDocs(ents) {
+  const out = []; let n = 0;
+  const monthly = (e, type, src, y, months) => months.forEach(m => out.push({ id: 'd' + (++n), e: e.id, g: e.g, year: y, type, src, name: `${type} ${String(m).padStart(2, '0')}.${y}.pdf`, month: m, isNew: y === 2026 && m >= 11, shared: src === 'кантора' }));
+  const annual = (e, type, src, y, label) => out.push({ id: 'd' + (++n), e: e.id, g: e.g, year: y, type, src, name: `${label || type} ${y}.pdf`, month: 12, isNew: false, shared: src !== 'НАП' });
+  ents.forEach(e => [2024, 2025, 2026].forEach(y => {
+    const months = y === 2026 ? [3, 6, 9, 11] : [3, 6, 9, 12];
+    if (e.kind === 'person') {
+      if (y < 2026) { annual(e, 'Служебни бележки', 'клиент', y, 'Служебна бележка'); annual(e, 'Годишни декларации', 'кантора', y, 'ГДД чл. 50 за'); }
+      if (e.id === 'e1' || e.id === 'e12') annual(e, 'Договори', 'клиент', y, 'Договор за наем');
+      return;
+    }
+    if (e.dormant) { if (y < 2026) annual(e, 'ГФО', 'кантора', y, 'Декларация за липса на дейност'); return; }
+    monthly(e, 'Фактури продажби', 'клиент', y, months);
+    monthly(e, 'Фактури покупки', 'клиент', y, months);
+    monthly(e, 'Банкови извлечения', 'банка', y, months.filter(m => !(e.id === 'e5' && y === 2026 && m === 11)));
+    if (e.services.includes('ТРЗ')) monthly(e, 'Ведомости заплати', 'кантора', y, months);
+    if (e.vat) monthly(e, 'ДДС декларации', 'кантора', y, months);
+    if (y < 2026) annual(e, 'ГФО', 'кантора', y, 'Годишен финансов отчет');
+    if (y === 2026 && (e.id === 'e3' || e.id === 'e9')) annual(e, 'Писма от НАП', 'НАП', y, 'Писмо от НАП');
+    if (y === 2025) annual(e, 'Договори', 'клиент', y, 'Договор');
+  }));
+  return out;
+}
+function firmData() {
+  const entities = [
+    { id: 'e1', g: 'g1', name: 'Мария Иванова', kind: 'person', services: ['ГДД чл. 50'] },
+    { id: 'e2', g: 'g1', name: 'Иванова Дизайн', kind: 'ЕООД', eik: '200000012', vat: true, services: ['Счетоводство', 'ДДС', 'ТРЗ', 'ГФО'] },
+    { id: 'e3', g: 'g1', name: 'Пример Трейд', kind: 'ООД', eik: '200000029', vat: true, share: '50%', services: ['Счетоводство', 'ДДС', 'Интрастат', 'ГФО'] },
+    { id: 'e4', g: 'g1', name: 'Мими – Мария Иванова', kind: 'ЕТ', eik: '200000036', vat: false, services: ['Счетоводство', 'ГДД чл. 50'] },
+    { id: 'e5', g: 'g1', name: 'Ремонти Пловдив', kind: 'ЕООД', eik: '200000043', vat: true, services: ['Счетоводство', 'ДДС', 'ТРЗ'] },
+    { id: 'e6', g: 'g1', name: 'Зелена къща', kind: 'ЕООД', eik: '200000050', vat: false, dormant: true, services: ['ГФО'] },
+    { id: 'e7', g: 'g2', name: 'Георги Петров', kind: 'person', services: ['ГДД чл. 50'] },
+    { id: 'e8', g: 'g2', name: 'Петров Транс', kind: 'ЕООД', eik: '200000067', vat: true, services: ['Счетоводство', 'ДДС', 'ТРЗ', 'ГФО'] },
+    { id: 'e9', g: 'g3', name: 'Боровец Хотели', kind: 'АД', eik: '200000074', vat: true, services: ['Счетоводство', 'ДДС', 'ТРЗ', 'ГФО', 'НСИ'] },
+    { id: 'e10', g: 'g3', name: 'Боровец Спа', kind: 'ЕООД', eik: '200000081', vat: true, services: ['Счетоводство', 'ДДС', 'ТРЗ'] },
+    { id: 'e11', g: 'g4', name: 'Елена Димитрова', kind: 'person', services: ['ГДД чл. 50'] },
+    { id: 'e12', g: 'g5', name: 'Иван Колев', kind: 'person', services: ['ГДД чл. 50'] },
+    { id: 'e13', g: 'g5', name: 'Анна Колева', kind: 'person', services: ['ГДД чл. 50'] },
+  ];
+  return {
+    me: 'dk', name: 'Счетоводна кантора „Пример“ ООД', mail: 'primer@mail.danak.bg',
+    members: [
+      { id: 'ip', name: 'Ива Петрова', ini: 'ИП', role: 'partner', color: '#7B3FF2', team: 'B', away: null },
+      { id: 'gs', name: 'Георги Стоянов', ini: 'ГС', role: 'accountant', color: '#0B7A75', team: 'A', away: { from: '2026-12-01', to: '2026-12-10', backup: 'dk', reply: 'Здравейте! В отпуск съм до 10.12. Екипът ми продължава работата – Даниела Костова ще ви отговори.' } },
+      { id: 'dk', name: 'Даниела Костова', ini: 'ДК', role: 'accountant', color: '#C2410C', team: 'A', away: null },
+      { id: 'mn', name: 'Мартин Николов', ini: 'МН', role: 'assistant', color: '#2563EB', team: 'A', away: null },
+      { id: 'rk', name: 'Радост Кирова', ini: 'РК', role: 'payroll', color: '#BE185D', team: 'B', away: null },
+    ],
+    teams: { A: 'Екип А', B: 'Екип Б' },
+    groups: [
+      { id: 'g1', name: 'Мария Иванова', team: 'A', lead: 'gs', backup: 'dk', email: 'maria@example.com', phone: '+359 88 000 0001', pref: 'Viber', since: 2019 },
+      { id: 'g2', name: 'Георги Петров', team: 'B', lead: 'ip', backup: 'rk', email: 'georgi@example.com', phone: '+359 88 000 0002', pref: 'Имейл', since: 2021 },
+      { id: 'g3', name: 'Боровец Хотели', team: 'B', lead: 'ip', backup: 'rk', email: 'office@borovets.example', phone: '+359 2 000 0003', pref: 'Имейл', since: 2017 },
+      { id: 'g4', name: 'Елена Димитрова', team: 'A', lead: 'dk', backup: 'gs', email: 'elena@example.com', phone: '+359 88 000 0004', pref: 'Приложение', since: 2024 },
+      { id: 'g5', name: 'Семейство Колеви', team: 'A', lead: 'gs', backup: 'dk', email: 'kolevi@example.com', phone: '+359 88 000 0005', pref: 'SMS', since: 2022 },
+    ],
+    entities,
+    tasks: [
+      task('t1', 'g1', 'e2', 'ДДС', 'ДДС декларация и дневници – ноември', '2026-12-14', 'dk', 'todo', 1, 'ДДС месечно'),
+      task('t2', 'g1', 'e3', 'ДДС', 'ДДС декларация – ноември', '2026-12-14', 'dk', 'todo', 0, 'ДДС месечно'),
+      task('t3', 'g1', 'e3', 'Интрастат', 'Интрастат – ноември', '2026-12-14', 'mn', 'todo', 0, 'Интрастат месечно'),
+      task('t4', 'g1', 'e3', 'НАП', 'Отговор на писмо от НАП (искане на документи)', '2026-12-09', 'dk', 'review', 2),
+      task('t5', 'g1', 'e5', 'Счетоводство', 'Счетоводство ноември – липсва банково извлечение', '2026-12-04', 'gs', 'wait', 3, 'Счетоводство месечно'),
+      task('t6', 'g1', 'e2', 'ТРЗ', 'Заплати и декларации обр. 1 и 6 – ноември', '2026-12-25', 'rk', 'todo', 0, 'ТРЗ месечно'),
+      task('t7', 'g1', 'e1', 'ГДД', 'ГДД чл. 50 за 2026', '2027-04-30', 'gs', 'todo', 1, 'ГДД годишно'),
+      task('t8', 'g1', 'e6', 'ГФО', 'Декларация за липса на дейност 2026', '2027-06-30', 'mn', 'todo', 0, 'ГФО годишно'),
+      task('t9', 'g2', 'e8', 'ДДС', 'ДДС декларация – ноември', '2026-12-14', 'ip', 'review', 3, 'ДДС месечно'),
+      task('t10', 'g3', 'e9', 'ТРЗ', 'Заплати и декларации обр. 1 и 6 – ноември', '2026-12-25', 'rk', 'todo', 1, 'ТРЗ месечно'),
+      task('t11', 'g3', 'e9', 'НСИ', 'Годишен отчет към НСИ', '2027-03-31', 'ip', 'todo', 0, 'НСИ годишно'),
+      task('t12', 'g4', 'e11', 'ГДД', 'Въпрос за дарения – отговор на клиента', '2026-12-08', 'dk', 'todo', 0),
+      task('t13', 'g3', 'e10', 'Счетоводство', 'Приключване на ноември', '2026-12-10', 'rk', 'wait', 2, 'Счетоводство месечно'),
+      task('t14', null, null, 'Вътрешно', 'Писмо до клиентите за годишната инвентаризация', '2026-12-15', 'mn', 'todo', 0),
+      task('t15', 'g5', 'e12', 'ГДД', 'Удостоверение за доходи – изпратено', '2026-12-03', 'gs', 'done', 6),
+    ],
+    threads: {
+      g1: { st: 'us', who: 'dk', unread: 1, msgs: [
+        { from: 'c', ch: 'email', at: '01.12 09:14', subj: 'Документи ноември – Иванова Дизайн', text: 'Здравейте, Георги, прилагам фактурите за ноември. Банковото извлечение ще изпратя до петък.', att: ['Фактури продажби 11.2026.pdf', 'Фактури покупки 11.2026.pdf'], e: 'e2' },
+        { from: 'sys', ch: 'email', at: '01.12 09:14', text: 'Автоматичен отговор от Георги Стоянов: в отпуск до 10.12. Отговаря Даниела Костова от екипа.' },
+        { from: 'dk', ch: 'note', at: '01.12 11:02', text: '@Мартин, разнеси фактурите на Иванова Дизайн за ноември, моля. Извлечението още липсва.' },
+        { from: 'mn', ch: 'note', at: '01.12 15:40', text: 'Готово, осчетоводени са. Чакаме само банката.' },
+        { from: 'dk', ch: 'app', at: '01.12 11:05', text: 'Здравейте, г-жо Иванова! Получихме фактурите, благодаря. Аз поемам, докато Георги се върне.' },
+        { from: 'c', ch: 'app', at: '05.12 18:40', text: 'Може ли да се видим следващата седмица за Пример Трейд? Дойде писмо от НАП.', e: 'e3', unread: true },
+      ] },
+      g2: { st: 'closed', who: 'ip', unread: 0, msgs: [
+        { from: 'ip', ch: 'email', at: '28.11 10:20', subj: 'ДДС ноември', text: 'Здравейте, г-н Петров, декларацията за ноември е готова за преглед.', e: 'e8' },
+        { from: 'c', ch: 'email', at: '28.11 12:01', text: 'Благодаря, всичко е наред.' },
+      ] },
+      g3: { st: 'us', who: 'rk', unread: 2, msgs: [
+        { from: 'c', ch: 'email', at: '06.12 08:55', subj: 'Ведомости ноември', text: 'Добро утро, качихме присъствените форми за ноември в портала.', e: 'e9', unread: true },
+        { from: 'c', ch: 'email', at: '06.12 09:10', subj: 'Re: Ведомости ноември', text: 'За Боровец Спа ще ги пратим утре.', e: 'e10', unread: true },
+      ] },
+      g4: { st: 'us', who: 'dk', unread: 1, msgs: [
+        { from: 'c', ch: 'app', at: '04.12 20:15', text: 'Дарението за училището може ли да се приспадне? Имам документ.', e: 'e11', unread: true },
+      ] },
+      g5: { st: 'client', who: 'gs', unread: 0, msgs: [
+        { from: 'gs', ch: 'app', at: '29.11 16:00', text: 'Изпратихме удостоверението за доходи на г-н Колев. Остава служебната бележка на г-жа Колева.', e: 'e13' },
+      ] },
+    },
+    events: [
+      { id: 'v1', day: '2026-12-07', from: 10, to: 10.5, title: 'Планиране на седмицата', kind: 'internal', who: ['ip', 'dk', 'mn', 'rk'], where: 'Офис' },
+      { id: 'v2', day: '2026-12-07', from: 14, to: 15, title: 'Боровец Хотели – приключване на годината', kind: 'client', g: 'g3', who: ['ip', 'rk'], where: 'Видео' },
+      { id: 'v3', day: '2026-12-08', from: 11, to: 12, title: 'Мария Иванова – писмо от НАП', kind: 'client', g: 'g1', who: ['dk'], where: 'Офис', pending: true },
+      { id: 'v4', day: '2026-12-09', from: 9, to: 9.5, title: 'Обаждане – Елена Димитрова', kind: 'client', g: 'g4', who: ['dk'], where: 'Телефон' },
+      { id: 'v5', day: '2026-12-10', from: 16, to: 17, title: 'Обучение: новият ДДС регистър', kind: 'internal', who: ['dk', 'mn', 'rk'], where: 'Видео' },
+      { id: 'v6', day: '2026-12-11', from: 13, to: 14, title: 'Петров Транс – нов служител', kind: 'client', g: 'g2', who: ['rk'], where: 'Офис' },
+    ],
+    requests: [
+      { id: 'r1', g: 'g1', e: 'e5', period: 'ноември 2026', sent: '28.11', items: [{ t: 'Банково извлечение', d: false }, { t: 'Фактури продажби', d: true }, { t: 'Фактури покупки', d: true }], remind: 'на всеки 3 дни' },
+      { id: 'r2', g: 'g1', e: 'e3', period: 'писмо от НАП', sent: '03.12', items: [{ t: 'Договор с доставчика', d: false }, { t: 'Митнически декларации', d: false }], remind: 'на всеки 2 дни' },
+    ],
+    docs: genDocs(entities),
+  };
+}
+function F() { if (!S.f) S.f = firmData(); return S.f; }
+function NP() {
+  if (!S.np) {
+    const firm = S.role === 'acc';
+    const ev = firm ? NOTIFY_FIRM : NOTIFY_CLIENT;
+    const m = {};
+    ev.forEach(([k, , def]) => { m[k] = Object.assign({ app: true, email: false, push: false, sms: false, viber: false }, def); });
+    S.np = { phone: firm ? '+359 88 111 2233' : '', code: false, verified: firm, viber: false, quiet: true, qFrom: '21:00', qTo: '08:00', urgentThrough: true, digest: 'now', m, mute: {}, muteAll: '' };
+  }
+  return S.np;
+}
+const NOTIFY_FIRM = [
+  ['msg', ['Ново съобщение от клиент', 'New message from a client'], { email: true, push: true }],
+  ['mention', ['Споменаване от колега (@)', 'A colleague mentions you (@)'], { push: true }],
+  ['assigned', ['Възложена ми задача', 'Task assigned to me'], {}],
+  ['upload', ['Клиент качи документи', 'A client uploaded documents'], {}],
+  ['deadline', ['Срок след 3 дни', 'Deadline in 3 days'], { email: true }],
+  ['overdue', ['Просрочена задача', 'Overdue task'], { email: true, push: true }],
+  ['meeting', ['Покана за среща и промени', 'Meeting invites and changes'], { email: true }],
+  ['cover', ['Покривам отсъстващ колега', 'I am covering for a colleague'], { email: true }],
+];
+const NOTIFY_CLIENT = [
+  ['msg', ['Ново съобщение от кантората', 'New message from the firm'], { email: true, push: true }],
+  ['request', ['Кантората поиска документи', 'The firm asks for documents'], { email: true }],
+  ['reminder', ['Напомняне за документи', 'Reminder about documents'], { email: true }],
+  ['approve', ['Декларация чака одобрение', 'A return waits for my approval'], { email: true, push: true }],
+  ['meeting', ['Покана за среща', 'Meeting invite'], { email: true }],
+  ['deadline', ['Наближава срок за плащане', 'A payment deadline is near'], { email: true }],
+];
+const CHANNELS = [['app', ['В приложението', 'In the app']], ['email', ['Имейл', 'E-mail']], ['push', ['Push на телефона', 'Phone push']], ['sms', ['SMS', 'SMS']], ['viber', ['Viber', 'Viber']]];
+const ROLE = { partner: ['Управител', 'Partner'], accountant: ['Счетоводител', 'Accountant'], assistant: ['Асистент', 'Assistant'], payroll: ['ТРЗ специалист', 'Payroll'] };
+const TST = { todo: ['За работа', 'To do', ''], wait: ['Чакаме клиента', 'Waiting on client', 'warn'], review: ['За преглед', 'In review', 'gold'], done: ['Готово', 'Done', 'ok'] };
+const mem = id => F().members.find(m => m.id === id);
+const grp = id => F().groups.find(g => g.id === id);
+const ent = id => F().entities.find(e => e.id === id);
+const entsOf = gid => F().entities.filter(e => e.g === gid);
+const entName = e => e.kind === 'person' ? `${e.name} <span class="muted">(${L('лично', 'personal')})</span>` : `„${e.name}“ ${e.kind}`;
+const entPlain = e => e.kind === 'person' ? `${e.name} (${L('лично', 'personal')})` : `„${e.name}“ ${e.kind}`;
+const me = () => mem(F().me);
+const isAway = m => m.away && TODAY >= m.away.from && TODAY <= m.away.to;
+function av(id, big) { const m = mem(id); if (!m) return ''; return `<span class="av${big ? ' big' : ''}${isAway(m) ? ' away' : ''}" style="background:${m.color}" title="${esc(m.name)}${isAway(m) ? ' · ' + L('в отпуск', 'on leave') : ''}">${m.ini}</span>`; }
+function duePill(iso, st) {
+  if (st === 'done') return `<span class="pill ok">✓ ${fmtDM(iso)}</span>`;
+  const d = daysTo(iso);
+  if (d < 0) return `<span class="pill bad">${L('просрочено', 'overdue')} ${fmtDM(iso)}</span>`;
+  if (d <= 3) return `<span class="pill warn">${d === 0 ? L('днес', 'today') : fmtDM(iso)}</span>`;
+  return `<span class="pill">${fmtDM(iso)}</span>`;
+}
+const unreadTotal = () => Object.values(F().threads).reduce((a, t) => a + t.unread, 0);
+const myOpen = () => F().tasks.filter(t => t.who === F().me && t.st !== 'done');
+const coveringFor = () => F().members.filter(m => isAway(m) && m.away.backup === F().me);
+const page = (body, wide = true) => `<div class="page${wide ? ' wide' : ''}">${body}</div>`;
+const head = (title, sub, right = '') => `<div class="phead"><div><h2>${title}</h2>${sub ? `<p class="muted small">${sub}</p>` : ''}</div><div class="row">${right}</div></div>`;
+const chip = (on, act, label) => `<button class="chip" aria-pressed="${!!on}" data-act="${act}">${label}</button>`;
+
+/* ---------- Today ---------- */
+R.today = () => {
+  const f = F(), cover = coveringFor();
+  const soon = f.tasks.filter(t => t.st !== 'done' && daysTo(t.due) <= 14).sort((a, b) => a.due.localeCompare(b.due));
+  const waiting = Object.entries(f.threads).filter(([, t]) => t.st === 'us');
+  const todayEv = f.events.filter(e => e.day === TODAY);
+  const overdue = f.tasks.filter(t => t.st !== 'done' && daysTo(t.due) < 0);
+  const openReq = f.requests.filter(r => r.items.some(i => !i.d));
+  return page(`
+    ${head(L('Добро утро, ', 'Good morning, ') + me().name.split(' ')[0], L('Понеделник, 7 декември 2026 · ', 'Monday, 7 December 2026 · ') + f.name)}
+    ${cover.map(m => `<div class="card cover"><div class="row">${av(m.id)}<div class="grow"><b>${L('Покриваш за', 'You are covering for')} ${m.name}</b><p class="small muted">${L('В отпуск до', 'On leave until')} ${fmtDM(m.away.to)} · ${f.groups.filter(g => g.lead === m.id).length} ${L('клиента', 'clients')} · ${L('съобщенията и задачите му идват при теб', 'their messages and tasks come to you')}</p></div><button class="btn secondary" data-go="clients/cover">${L('Виж клиентите', 'See the clients')}</button></div></div>`).join('')}
+    <div class="stats">
+      <button class="stat" data-go="inbox"><b>${unreadTotal()}</b><span>${L('непрочетени', 'unread')}</span></button>
+      <button class="stat${overdue.length ? ' bad' : ''}" data-go="work"><b>${overdue.length}</b><span>${L('просрочени', 'overdue')}</span></button>
+      <button class="stat" data-go="work"><b>${soon.filter(t => daysTo(t.due) <= 7).length}</b><span>${L('срока до 7 дни', 'due in 7 days')}</span></button>
+      <button class="stat" data-go="calendar"><b>${todayEv.length}</b><span>${L('срещи днес', 'meetings today')}</span></button>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="row between"><h3>${L('Срокове', 'Deadlines')}</h3><button class="btn ghost small" data-go="work">${L('Всички', 'All')} →</button></div>
+        <div class="rows">${soon.slice(0, 7).map(taskRow).join('')}</div></div>
+      <div class="stack">
+        <div class="card"><div class="row between"><h3>${L('Чакат нашия отговор', 'Waiting for our reply')}</h3><button class="btn ghost small" data-go="inbox">${L('Входящи', 'Inbox')} →</button></div>
+          <div class="rows">${waiting.map(([gid, t]) => convRow(gid, t)).join('')}</div></div>
+        <div class="card"><h3>${L('Днес', 'Today')}</h3><div class="rows">${todayEv.map(evRow).join('') || `<p class="muted">${L('Няма срещи.', 'No meetings.')}</p>`}</div></div>
+        <div class="card"><h3>${L('Чакаме от клиенти', 'Waiting on clients')}</h3><div class="rows">${openReq.map(r => `<button class="rowbtn" data-go="client/${r.g}/docs/${r.e}"><span class="grow"><b>${entPlain(ent(r.e))}</b><span class="small muted">${r.period} · ${r.items.filter(i => !i.d).map(i => i.t).join(', ')}</span></span><span class="pill warn">${L('поискано', 'asked')} ${r.sent}</span></button>`).join('')}</div></div>
+      </div>
+    </div>`);
+};
+function taskRow(t) {
+  const e = t.e ? ent(t.e) : null, done = t.items.filter(i => i.d).length;
+  return `<button class="rowbtn" data-act="dlg:task:${t.id}">${av(t.who)}<span class="grow"><b>${esc(t.title)}</b><span class="small muted">${e ? entPlain(e) : L('Цялата кантора', 'Whole firm')} · ${t.svc} · ${done}/${t.items.length}${t.st !== 'todo' && t.st !== 'done' ? ` · <b class="st-${t.st}">${L(TST[t.st][0], TST[t.st][1])}</b>` : ''}</span></span>${duePill(t.due, t.st)}</button>`;
+}
+function convRow(gid, t, cur) {
+  const g = grp(gid), last = t.msgs.filter(m => m.ch !== 'note').slice(-1)[0] || t.msgs.slice(-1)[0];
+  const ico = { app: '💬', email: '✉', note: '🔒' }[last.ch];
+  return `<button class="rowbtn conv${cur ? ' cur' : ''}" data-go="inbox/${gid}">${av(t.who)}<span class="grow"><b>${g.name}${t.unread ? ` <span class="badge">${t.unread}</span>` : ''}</b><span class="small muted clip">${ico} ${esc(last.text)}</span></span><span class="small muted">${last.at.split(' ')[0]}</span></button>`;
+}
+function evRow(v) {
+  const h = x => `${String(Math.floor(x)).padStart(2, '0')}:${x % 1 ? '30' : '00'}`;
+  return `<div class="rowbtn"><span class="evtime">${h(v.from)}</span><span class="grow"><b>${esc(v.title)}</b><span class="small muted">${v.where} · ${v.who.map(w => mem(w).name.split(' ')[0]).join(', ')}${v.pending ? ' · ' + L('чака потвърждение от клиента', 'waiting for the client to accept') : ''}</span></span><span class="pill ${v.kind === 'client' ? '' : 'gold'}">${v.kind === 'client' ? L('клиент', 'client') : L('вътрешна', 'internal')}</span></div>`;
+}
+
+/* ---------- Clients ---------- */
+R.clients = (filter) => {
+  const f = F();
+  let gs = f.groups;
+  if (filter === 'cover') gs = gs.filter(g => coveringFor().some(m => m.id === g.lead));
+  if (filter === 'mine') gs = gs.filter(g => g.lead === f.me || g.backup === f.me);
+  return page(`
+    ${head(L('Клиенти', 'Clients'), `${f.groups.length} ${L('клиента', 'clients')} · ${f.entities.length} ${L('лица и фирми', 'people and companies')}`, `<button class="btn primary" data-act="toast:${L('В демото: нов клиент с лица и фирми по ЕИК.', 'In the demo: a new client with people and companies by EIK.')}">+ ${L('Нов клиент', 'New client')}</button>`)}
+    <div class="chips">${chip(!filter, 'go:clients', L('Всички', 'All'))}${chip(filter === 'mine', 'go:clients/mine', L('Моите', 'Mine'))}${chip(filter === 'cover', 'go:clients/cover', L('Покривам', 'Covering'))}</div>
+    <div class="cards">${gs.map(g => {
+      const es = entsOf(g.id), lead = mem(g.lead), t = f.threads[g.id];
+      const open = f.tasks.filter(x => x.g === g.id && x.st !== 'done');
+      const next = open.slice().sort((a, b) => a.due.localeCompare(b.due))[0];
+      return `<button class="card client" data-go="client/${g.id}">
+        <div class="row between"><b class="cname">${g.name}</b>${t && t.unread ? `<span class="badge">${t.unread}</span>` : ''}</div>
+        <span class="small muted">${es.filter(e => e.kind === 'person').length} ${L('лица', 'people')} · ${es.filter(e => e.kind !== 'person').length} ${L('фирми', 'companies')} · ${f.teams[g.team]}</span>
+        <div class="row">${av(g.lead)}${av(g.backup)}<span class="small muted">${lead.name.split(' ')[0]}${isAway(lead) ? ` · ${L('в отпуск, покрива', 'on leave, covered by')} ${mem(g.backup).name.split(' ')[0]}` : ''}</span></div>
+        ${next ? `<span class="small">${L('Следващ срок', 'Next deadline')}: ${next.title} ${duePill(next.due, next.st)}</span>` : ''}
+      </button>`;
+    }).join('')}</div>`);
+};
+R.client = (gid, tab = 'overview', eid = 'all') => {
+  const f = F(), g = grp(gid); if (!g) return R.clients();
+  const es = entsOf(gid), lead = mem(g.lead);
+  const tabs = [['overview', L('Обзор', 'Overview')], ['docs', L('Документи', 'Documents')], ['msgs', L('Съобщения', 'Messages')], ['work', L('Работа', 'Work')]];
+  const base = `client/${gid}`;
+  let body = '';
+  if (tab === 'overview') body = clientOverview(g, es, eid);
+  if (tab === 'docs') body = docsView({ g: gid, e: eid === 'all' ? null : eid, base: `${base}/docs` });
+  if (tab === 'msgs') body = `<div class="card flush">${threadView(gid, { e: eid === 'all' ? null : eid })}</div>`;
+  if (tab === 'work') body = `<div class="card"><div class="rows">${f.tasks.filter(t => t.g === gid && (eid === 'all' || t.e === eid)).sort((a, b) => a.due.localeCompare(b.due)).map(taskRow).join('')}</div></div>`;
+  return page(`
+    <button class="btn ghost" data-go="clients" style="align-self:flex-start">← ${L('Клиенти', 'Clients')}</button>
+    <div class="phead"><div><h2>${g.name}</h2><p class="small muted">${L('Клиент от', 'Client since')} ${g.since} · ${f.teams[g.team]} · ${L('предпочита', 'prefers')} ${g.pref} · ${g.email} · ${g.phone}</p></div>
+      <div class="row">${av(g.lead, 1)}${av(g.backup, 1)}<span class="small">${L('Води', 'Lead')}: <b>${lead.name}</b>${isAway(lead) ? ` <span class="pill warn">${L('отпуск до', 'away until')} ${fmtDM(lead.away.to)}</span>` : ''}<br>${L('Заместник', 'Backup')}: <b>${mem(g.backup).name}</b></span></div></div>
+    <div class="row wrap">
+      <button class="btn primary" data-act="dlg:request:${gid}">📥 ${L('Поискай документи', 'Ask for documents')}</button>
+      <button class="btn secondary" data-act="dlg:meeting:${gid}">📅 ${L('Покани на среща', 'Invite to a meeting')}</button>
+      <button class="btn secondary" data-go="client/${gid}/msgs/${eid}">✉ ${L('Пиши', 'Write')}</button>
+    </div>
+    <div class="ents" role="tablist" aria-label="${L('Лица и фирми', 'People and companies')}">${chip(eid === 'all', `go:${base}/${tab}/all`, `${L('Всички', 'All')} <span class="muted">${es.length}</span>`)}${es.map(e => chip(eid === e.id, `go:${base}/${tab}/${e.id}`, `${e.kind === 'person' ? '👤' : '🏢'} ${e.kind === 'person' ? e.name : e.name + ' ' + e.kind}`)).join('')}</div>
+    <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-go="${base}/${k}/${eid}">${l}${k === 'msgs' && f.threads[gid] && f.threads[gid].unread ? ` <span class="badge">${f.threads[gid].unread}</span>` : ''}</button>`).join('')}</div>
+    ${body}`);
+};
+function clientOverview(g, es, eid) {
+  const f = F(), shown = eid === 'all' ? es : es.filter(e => e.id === eid);
+  return `<div class="cards">${shown.map(e => {
+    const open = f.tasks.filter(t => t.e === e.id && t.st !== 'done').sort((a, b) => a.due.localeCompare(b.due));
+    const docs = f.docs.filter(d => d.e === e.id), news = docs.filter(d => d.isNew).length;
+    return `<div class="card">
+      <div class="row between"><b>${e.kind === 'person' ? '👤' : '🏢'} ${entName(e)}</b>${e.dormant ? `<span class="pill">${L('без дейност', 'dormant')}</span>` : ''}</div>
+      <span class="small muted">${e.eik ? `${L('ЕИК', 'EIK')} ${e.eik} · ${e.vat ? L('регистрирана по ДДС', 'VAT registered') : L('без ДДС', 'no VAT')}${e.share ? ' · ' + L('дял', 'share') + ' ' + e.share : ''}` : L('Физическо лице', 'Private person')}</span>
+      <div class="row wrap">${e.services.map(s => `<span class="pill">${s}</span>`).join('')}</div>
+      <div class="rows">${open.slice(0, 3).map(taskRow).join('') || `<p class="small muted">${L('Няма отворени задачи.', 'No open work.')}</p>`}</div>
+      <div class="row wrap"><button class="btn ghost small" data-go="client/${g.id}/docs/${e.id}">📄 ${docs.length} ${L('документа', 'documents')}${news ? ` · ${news} ${L('нови', 'new')}` : ''}</button>${e.kind === 'person' ? `<button class="btn secondary small" data-act="openReturn:${g.id}">${L('Отвори декларацията', 'Open the return')}</button>` : ''}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+/* ---------- Documents ---------- */
+const DOC_GROUPINGS = { ety: ['e', 'year', 'type'], yt: ['year', 'type'], ty: ['type', 'year'] };
+function docsView(o) {
+  const f = F(), dv = S.dv || (S.dv = { year: 'all', type: 'all', src: 'all', onlyNew: false, by: 'ety', q: '' });
+  let list = f.docs.filter(d => (!o.g || d.g === o.g) && (!o.e || d.e === o.e));
+  const years = [...new Set(list.map(d => d.year))].sort().reverse();
+  const types = [...new Set(list.map(d => d.type))].sort();
+  return `
+    <div class="filters">
+      <div class="field grow"><label for="doc-q">${L('Търси в документите', 'Search the documents')}</label><input id="doc-q" data-live="docs" data-scope="${o.g || ''}|${o.e || ''}" value="${esc(dv.q)}" placeholder="${L('напр. извлечение 11.2026', 'e.g. bank statement 11.2026')}"></div>
+      <div class="field"><label for="doc-by">${L('Подреди по', 'Group by')}</label><select id="doc-by" data-dv="by"><option value="ety"${dv.by === 'ety' ? ' selected' : ''}>${L('Лице/фирма › година › вид', 'Entity › year › type')}</option><option value="yt"${dv.by === 'yt' ? ' selected' : ''}>${L('Година › вид', 'Year › type')}</option><option value="ty"${dv.by === 'ty' ? ' selected' : ''}>${L('Вид › година', 'Type › year')}</option></select></div>
+    </div>
+    <div class="chips">${chip(dv.year === 'all', 'dv:year:all', L('Всички години', 'All years'))}${years.map(y => chip(dv.year == y, `dv:year:${y}`, y)).join('')}<span class="sep"></span>${chip(dv.onlyNew, 'dv:onlyNew:' + !dv.onlyNew, '● ' + L('Само нови', 'Only new'))}</div>
+    <div class="chips">${chip(dv.type === 'all', 'dv:type:all', L('Всички видове', 'All types'))}${types.map(t => chip(dv.type === t, `dv:type:${t}`, t)).join('')}</div>
+    <div class="row wrap"><button class="btn secondary small" data-act="toast:${L('В демото: качване на много файлове наведнъж; скенерът ги разпределя по вид и период.', 'In the demo: bulk upload; the scanner files them by type and period.')}">⬆ ${L('Качи', 'Upload')}</button>${o.g ? `<button class="btn secondary small" data-act="dlg:request:${o.g}">📥 ${L('Поискай от клиента', 'Ask the client')}</button>` : ''}<span class="small muted">${L('🔒 вътрешен · 👁 споделен с клиента', '🔒 internal · 👁 shared with the client')}</span></div>
+    <div id="doc-results">${docsResults(o)}</div>`;
+}
+function docsResults(o) {
+  const f = F(), dv = S.dv, q = dv.q.trim().toLowerCase();
+  const list = f.docs.filter(d => (!o.g || d.g === o.g) && (!o.e || d.e === o.e) && (dv.year === 'all' || d.year == dv.year) && (dv.type === 'all' || d.type === dv.type) && (!dv.onlyNew || d.isNew)
+    && (!q || stems(q).every(w => (d.name + ' ' + entPlain(ent(d.e)) + ' ' + grp(d.g).name).toLowerCase().includes(w))));
+  if (!list.length) return `<p class="muted">${L('Няма документи по тези условия.', 'No documents match.')}</p>`;
+  let keys = DOC_GROUPINGS[dv.by];
+  if (!o.g) keys = ['g', ...keys];
+  if (o.e) keys = keys.filter(k => k !== 'e');
+  return `<p class="small muted">${list.length} ${L('документа', 'documents')}</p>` + docGroup(list, keys, 0);
+}
+function docLabel(k, v) {
+  if (k === 'g') return grp(v).name;
+  if (k === 'e') { const e = ent(v); return (e.kind === 'person' ? '👤 ' : '🏢 ') + entPlain(e) + (e.eik ? ` · ${e.eik}` : ''); }
+  return String(v);
+}
+function docGroup(list, keys, depth) {
+  if (!keys.length) return `<div class="doclist">${list.sort((a, b) => b.month - a.month).map(d => `<div class="docrow"><span class="ftype">PDF</span><span class="grow"><b>${esc(d.name)}</b><span class="small muted">${entPlain(ent(d.e))} · ${d.src}</span></span>${d.isNew ? `<span class="pill warn">${L('нов', 'new')}</span>` : ''}<span title="${d.shared ? L('споделен с клиента', 'shared with the client') : L('само за кантората', 'firm only')}">${d.shared ? '👁' : '🔒'}</span></div>`).join('')}</div>`;
+  const [k, ...rest] = keys, by = {};
+  list.forEach(d => { (by[d[k]] = by[d[k]] || []).push(d); });
+  const order = Object.keys(by).sort((a, b) => k === 'year' ? b - a : 0);
+  return order.map((v, i) => `<details class="dgrp d${depth}"${(depth < 2 && i < 2) || S.dv.q ? ' open' : ''}><summary><span>${docLabel(k, v)}</span><span class="small muted">${by[v].length}${by[v].some(d => d.isNew) ? ' · ● ' + by[v].filter(d => d.isNew).length : ''}</span></summary>${docGroup(by[v], rest, depth + 1)}</details>`).join('');
+}
+R.docs = () => page(`${head(L('Документи', 'Documents'), L('Всички документи на клиентите – по клиент, лице или фирма, година и вид', 'Every client document – by client, person or company, year and type'))}${docsView({ g: null, e: null })}`);
+
+/* ---------- Inbox and threads ---------- */
+R.inbox = (gid, filter) => {
+  const f = F(); filter = filter || S.ibf || 'all';
+  let convs = Object.entries(f.threads);
+  if (filter === 'mine') convs = convs.filter(([, t]) => t.who === f.me);
+  if (filter === 'unread') convs = convs.filter(([, t]) => t.unread);
+  if (filter === 'us') convs = convs.filter(([, t]) => t.st === 'us');
+  const list = `<div class="chips">${[['all', L('Всички', 'All')], ['mine', L('Мои', 'Mine')], ['unread', L('Непрочетени', 'Unread')], ['us', L('Чакат нас', 'Waiting on us')]].map(([k, l]) => chip(filter === k, `ibf:${k}`, l)).join('')}</div><div class="rows">${convs.map(([g, t]) => convRow(g, t, g === gid)).join('') || `<p class="muted">${L('Нищо тук.', 'Nothing here.')}</p>`}</div>`;
+  if (prefs.dev === 'phone') return page(gid ? `<button class="btn ghost" data-go="inbox" style="align-self:flex-start">← ${L('Входящи', 'Inbox')}</button><div class="card flush">${threadView(gid, {})}</div>` : `${head(L('Входящи', 'Inbox'), f.mail)}${list}`);
+  const cur = gid || (convs[0] && convs[0][0]);
+  return page(`${head(L('Входящи', 'Inbox'), L('Чат, имейли и вътрешни бележки на едно място · имейл на кантората: ', 'Chat, e-mails and internal notes in one place · firm e-mail: ') + f.mail)}<div class="split"><div class="card">${list}</div><div class="card flush">${cur ? threadView(cur, {}) : ''}</div></div>`);
+};
+function threadView(gid, o) {
+  const f = F(), g = grp(gid), t = f.threads[gid] || (f.threads[gid] = { st: 'us', who: g.lead, unread: 0, msgs: [] });
+  t.unread = 0; t.msgs.forEach(m => { m.unread = false; });
+  const msgs = t.msgs.filter(m => !o.e || !m.e || m.e === o.e);
+  const ch = S.compose || 'app';
+  return `<div class="thread">
+    <div class="thead"><div><b>${g.name}</b><span class="small muted">${L('Отговаря', 'Owner')}: ${mem(t.who).name} · ${L('видимо за целия', 'visible to the whole')} ${f.teams[g.team].toLowerCase()}</span></div>
+      <div class="row"><select data-thread="${gid}" aria-label="${L('Отговаря', 'Owner')}">${f.members.map(m => `<option value="${m.id}"${m.id === t.who ? ' selected' : ''}>${m.name}${isAway(m) ? ' (' + L('отпуск', 'leave') + ')' : ''}</option>`).join('')}</select>
+      ${chip(t.st === 'closed', `tclose:${gid}`, t.st === 'closed' ? L('Приключен', 'Closed') : L('Приключи', 'Close'))}</div></div>
+    <div class="msgs">${msgs.map(m => msgView(m)).join('')}</div>
+    <form class="composer" data-form="send:${gid}">
+      <div class="seg" role="radiogroup">${[['app', '💬 ' + L('Чат', 'Chat')], ['email', '✉ ' + L('Имейл', 'E-mail')], ['note', '🔒 ' + L('Вътрешна бележка', 'Internal note')]].map(([k, l]) => `<button type="button" role="radio" aria-checked="${ch === k}" aria-pressed="${ch === k}" data-act="compose:${k}">${l}</button>`).join('')}</div>
+      ${ch === 'email' ? `<input id="c-subj" placeholder="${L('Тема (без лични данни)', 'Subject (no personal data)')}">` : ''}
+      <textarea id="c-text" rows="2" placeholder="${ch === 'note' ? L('Вижда само екипът. @име известява колега.', 'Only the team sees this. @name notifies a colleague.') : L('Пиши на клиента…', 'Write to the client…')}"></textarea>
+      <div class="row between"><div class="row"><select data-tpl aria-label="${L('Шаблони', 'Templates')}"><option value="">${L('Шаблони…', 'Templates…')}</option><option>Получихме документите, благодарим! Ще ви пишем, ако нещо липсва.</option><option>Напомняме, че очакваме банковото извлечение за миналия месец.</option><option>ДДС декларацията е подадена. Сума за плащане ще видите в портала.</option></select><button type="button" class="btn ghost small" data-act="toast:${L('В демото: прикачените файлове отиват и в документите на клиента.', 'In the demo: attachments are also filed in the client documents.')}">📎</button></div>
+      <button class="btn primary" type="submit">${ch === 'note' ? L('Запиши бележка', 'Save note') : L('Изпрати', 'Send')}</button></div>
+      ${ch !== 'note' ? `<p class="small muted">${L('Клиентът получава', 'The client gets')} ${ch === 'email' ? L('имейл от ', 'an e-mail from ') + f.mail : L('съобщение в приложението и известие по', 'a message in the app and a notice by')} ${ch === 'email' ? '' : g.pref}.</p>` : ''}
+    </form></div>`;
+}
+function msgView(m, clientSide) {
+  const mine = m.from !== 'c' && m.from !== 'sys';
+  const who = m.from === 'c' ? '' : m.from === 'sys' ? L('Система', 'System') : mem(m.from).name;
+  const tag = m.e ? `<span class="etag">${entPlain(ent(m.e))}</span>` : '';
+  const ico = { app: '💬', email: '✉', note: '🔒' }[m.ch];
+  const side = clientSide ? (m.from === 'c' ? 'out' : 'in') : (mine ? 'out' : 'in');
+  return `<div class="msg ${side} ${m.ch}${m.from === 'sys' ? ' sys' : ''}">
+    <div class="mmeta">${m.from !== 'c' && m.from !== 'sys' ? av(m.from) : ''}<span>${ico} ${who}${m.ch === 'note' ? ' · ' + L('вътрешна бележка', 'internal note') : ''}</span><span class="muted">${m.at}</span>${tag}</div>
+    <div class="bub">${m.subj ? `<b>${esc(m.subj)}</b><br>` : ''}${esc(m.text).replace(/@(\S+)/g, '<b class="at">@$1</b>')}${m.att ? `<div class="atts">${m.att.map(a => `<span>📄 ${esc(a)}</span>`).join('')}</div><span class="small muted">${L('Прикачените файлове са в документите на клиента.', 'Attachments are filed in the client documents.')}</span>` : ''}</div></div>`;
+}
+
+/* ---------- Work ---------- */
+R.work = () => {
+  const f = F(), wf = S.wf || 'mine', wv = S.wv || 'list';
+  let ts = f.tasks;
+  if (wf === 'mine') ts = ts.filter(t => t.who === f.me || (t.g && coveringFor().some(m => m.id === grp(t.g).lead) && t.who === grp(t.g).lead));
+  if (wf === 'team') ts = ts.filter(t => mem(t.who).team === me().team);
+  ts = ts.slice().sort((a, b) => a.due.localeCompare(b.due));
+  const bucket = t => t.st === 'done' ? 3 : daysTo(t.due) < 0 ? 0 : daysTo(t.due) <= 7 ? 1 : 2;
+  const names = [L('Просрочени', 'Overdue'), L('Тази седмица', 'This week'), L('По-нататък', 'Later'), L('Готови', 'Done')];
+  const listView = names.map((n, i) => { const b = ts.filter(t => bucket(t) === i); return b.length ? `<div class="card"><h3>${n} <span class="muted small">${b.length}</span></h3><div class="rows">${b.map(taskRow).join('')}</div></div>` : ''; }).join('');
+  const board = `<div class="board">${Object.keys(TST).map(k => `<div class="col"><h3>${L(TST[k][0], TST[k][1])} <span class="muted small">${ts.filter(t => t.st === k).length}</span></h3>${ts.filter(t => t.st === k).map(t => `<div class="card kcard"><button class="linkish" data-act="dlg:task:${t.id}"><b>${esc(t.title)}</b></button><span class="small muted">${t.e ? entPlain(ent(t.e)) : L('Цялата кантора', 'Whole firm')}</span><div class="row between">${av(t.who)}${duePill(t.due, t.st)}</div>${k !== 'done' ? `<button class="btn ghost small" data-act="tmove:${t.id}">${L('Напред', 'Move on')} →</button>` : ''}</div>`).join('')}</div>`).join('')}</div>`;
+  return page(`
+    ${head(L('Работа', 'Work'), L('Задачите идват от шаблони: ДДС до 14-о, заплати до 25-о, ГФО до 30 юни [проверка]', 'Jobs come from templates: VAT by the 14th, payroll by the 25th, annual accounts by 30 June [verify]'), `<button class="btn primary" data-act="dlg:task:new">+ ${L('Задача', 'Task')}</button>`)}
+    <div class="row between wrap"><div class="chips">${[['mine', L('Мои и покриване', 'Mine and covering')], ['team', me().team ? f.teams[me().team] : ''], ['all', L('Цялата кантора', 'Whole firm')]].map(([k, l]) => chip(wf === k, `wf:${k}`, l)).join('')}</div>
+    <div class="seg">${[['list', L('Списък', 'List')], ['board', L('Табло', 'Board')]].map(([k, l]) => `<button aria-pressed="${wv === k}" data-act="wv:${k}">${l}</button>`).join('')}</div></div>
+    ${wv === 'list' ? listView : board}
+    <div class="card flat"><h3>${L('Натовареност', 'Workload')}</h3>${f.members.map(m => { const n = f.tasks.filter(t => t.who === m.id && t.st !== 'done').length; return `<div class="load">${av(m.id)}<span class="lname">${m.name}${isAway(m) ? ` <span class="pill warn">${L('отпуск', 'leave')}</span>` : ''}</span><span class="bar"><i style="width:${Math.min(100, n * 18)}%"></i></span><span class="num small">${n}</span></div>`; }).join('')}</div>`);
+};
+
+/* ---------- Calendar ---------- */
+const WEEK = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'];
+const WD = [['Пн', 'Mon'], ['Вт', 'Tue'], ['Ср', 'Wed'], ['Чт', 'Thu'], ['Пт', 'Fri'], ['Сб', 'Sat'], ['Нд', 'Sun']];
+R.calendar = () => {
+  const f = F();
+  const dl = day => f.tasks.filter(t => t.due === day && t.st !== 'done');
+  const away = day => f.members.filter(m => m.away && day >= m.away.from && day <= m.away.to);
+  const evs = day => f.events.filter(e => e.day === day).sort((a, b) => a.from - b.from);
+  const top = x => (x - 8) * 46;
+  const grid = `<div class="cal"><div class="calhead"><span></span>${WEEK.map((d, i) => `<div class="${d === TODAY ? 'today' : ''}"><b>${L(WD[i][0], WD[i][1])} ${d.slice(8)}</b>${dl(d).map(t => `<span class="dl" title="${esc(t.title)}">⚑ ${esc(t.title)}</span>`).join('')}${away(d).map(m => `<span class="ab">🌴 ${m.name.split(' ')[0]}</span>`).join('')}</div>`).join('')}</div>
+    <div class="calbody"><div class="hours">${Array.from({ length: 11 }, (_, i) => `<span style="top:${i * 46}px">${8 + i}:00</span>`).join('')}</div>${WEEK.map(d => `<div class="calday${d === TODAY ? ' today' : ''}">${evs(d).map(v => `<div class="ev ${v.kind}${v.pending ? ' pending' : ''}" style="top:${top(v.from)}px;height:${(v.to - v.from) * 46 - 4}px"><b>${esc(v.title)}</b><span>${v.where}${v.pending ? ' · ' + L('чака', 'pending') : ''}</span></div>`).join('')}</div>`).join('')}</div></div>`;
+  const agenda = WEEK.map((d, i) => { const items = evs(d), ds = dl(d), ab = away(d); return items.length || ds.length ? `<div class="card"><h3>${L(WD[i][0], WD[i][1])} ${fmtDM(d)}</h3>${ds.map(t => `<span class="dl">⚑ ${esc(t.title)}</span>`).join('')}${ab.length ? `<span class="small muted">🌴 ${ab.map(m => m.name).join(', ')}</span>` : ''}<div class="rows">${items.map(evRow).join('')}</div></div>` : ''; }).join('');
+  return page(`
+    ${head(L('Календар', 'Calendar'), L('7 – 13 декември 2026 · срещи, срокове (⚑) и отпуски (🌴)', '7 – 13 December 2026 · meetings, deadlines (⚑) and leave (🌴)'), `<button class="btn secondary" data-act="toast:${L('Линк за записване: клиентът избира свободен час на екипа си (в демото не се изпраща).', 'Booking link: the client picks a free slot of their team (not sent in the demo).')}">🔗 ${L('Линк за записване', 'Booking link')}</button><button class="btn primary" data-act="dlg:meeting:">+ ${L('Среща', 'Meeting')}</button>`)}
+    <div class="row wrap small muted"><span class="key k-client"></span>${L('с клиент', 'with a client')}<span class="key k-internal"></span>${L('вътрешна', 'internal')}<span class="key k-pending"></span>${L('чака отговор на поканата', 'invite not answered yet')} · ${L('Синхронизация с Google и Outlook – по-късно', 'Google and Outlook sync – later')}</div>
+    ${prefs.dev === 'desktop' ? grid : agenda}`);
+};
+
+/* ---------- Team ---------- */
+R.team = () => {
+  const f = F();
+  const perms = [[L('Вижда клиентите на екипа си', 'Sees their team’s clients'), 1, 1, 1, 1], [L('Вижда всички клиенти', 'Sees every client'), 1, 0, 0, 0], [L('Пише на клиенти', 'Writes to clients'), 1, 1, 1, 1], [L('Подава декларации', 'Files returns'), 1, 1, 0, 1], [L('Вижда заплати (ТРЗ)', 'Sees payroll'), 1, 0, 0, 1], [L('Управлява хора и абонамент', 'Manages people and plan'), 1, 0, 0, 0]];
+  return page(`
+    ${head(L('Екип', 'Team'), f.name + ' · ' + f.members.length + ' ' + L('души', 'people'), `<button class="btn secondary" data-act="dlg:absence:">🌴 ${L('Отбележи отсъствие', 'Add leave')}</button><button class="btn primary" data-act="toast:${L('В демото: покана до нов колега с роля и екип; двуфакторен вход е задължителен.', 'In the demo: invite a colleague with a role and team; two-step sign-in is required.')}">+ ${L('Покани колега', 'Invite')}</button>`)}
+    <div class="cards">${f.members.map(m => { const cl = f.groups.filter(g => g.lead === m.id); return `<div class="card"><div class="row">${av(m.id, 1)}<div class="grow"><b>${m.name}${m.id === f.me ? ' (' + L('ти', 'you') + ')' : ''}</b><span class="small muted">${L(ROLE[m.role][0], ROLE[m.role][1])} · ${f.teams[m.team]}</span></div></div>
+      ${isAway(m) ? `<div class="note small">🌴 ${L('В отпуск', 'On leave')} ${fmtDM(m.away.from)}–${fmtDM(m.away.to)} · ${L('покрива', 'covered by')} <b>${mem(m.away.backup).name}</b><br><span class="muted">${L('Автоматичен отговор', 'Auto-reply')}: „${esc(m.away.reply)}“</span></div>` : `<span class="pill ok">${L('на работа', 'in')}</span>`}
+      <span class="small">${cl.length} ${L('клиента води', 'clients as lead')} · ${f.tasks.filter(t => t.who === m.id && t.st !== 'done').length} ${L('отворени задачи', 'open tasks')}</span></div>`; }).join('')}</div>
+    <div class="card"><h3>${L('Роли и права', 'Roles and permissions')}</h3><div class="tablewrap"><table class="matrix"><thead><tr><th></th>${Object.values(ROLE).map(r => `<th>${L(r[0], r[1])}</th>`).join('')}</tr></thead><tbody>${perms.map(p => `<tr><td>${p[0]}</td>${p.slice(1).map(x => `<td>${x ? '✓' : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="small muted">${L('Клиентът е на кантората, не на един човек: всеки от екипа му може да отговори. Всеки достъп се записва с името на колегата.', 'A client belongs to the firm, not to one person: anyone in their team can answer. Every access is recorded with the colleague’s name.')}</p></div>`);
+};
+
+/* ---------- Notification settings (both roles) ---------- */
+R.notify = () => {
+  const np = NP(), firm = S.role === 'acc', ev = firm ? NOTIFY_FIRM : NOTIFY_CLIENT;
+  const avail = { app: true, email: true, push: true, sms: np.verified, viber: np.viber };
+  const phone = np.verified
+    ? `<div class="row between"><span>📱 <b>${esc(np.phone)}</b> <span class="pill ok">✓ ${L('потвърден', 'verified')}</span></span><button class="btn ghost small" data-act="npPhoneEdit">${L('Смени', 'Change')}</button></div>`
+    : np.code
+      ? `<form class="row wrap" data-form="npVerify"><div class="field grow"><label for="np-code">${L('Код от SMS до', 'Code from the SMS to')} ${esc(np.phone)}</label><input id="np-code" inputmode="numeric" maxlength="6" placeholder="123456"></div><button class="btn primary" type="submit">${L('Потвърди', 'Verify')}</button></form><p class="small muted">${L('В демото всеки 6-цифрен код минава.', 'In the demo any 6-digit code works.')}</p>`
+      : `<form class="row wrap" data-form="npCode"><div class="field grow"><label for="np-phone">${L('Телефон', 'Phone')}</label><input id="np-phone" type="tel" inputmode="tel" value="${esc(np.phone)}" placeholder="+359 88 123 4567"></div><button class="btn primary" type="submit">${L('Изпрати код', 'Send code')}</button></form>`;
+  const viber = !np.verified ? `<p class="small muted">${L('Първо потвърди телефона.', 'Verify your phone first.')}</p>`
+    : np.viber ? `<div class="row between"><span>🟣 ${L('Свързан с Viber', 'Viber connected')} <span class="pill ok">✓</span></span><button class="btn ghost small" data-act="npViber:0">${L('Изключи', 'Disconnect')}</button></div>`
+      : `<div class="row between wrap"><span class="small">${L('Ще получиш съобщение от „Данък“ във Viber с бутон „Приеми“. Спираш по всяко време с STOP.', 'You get a Viber message from Danak with an Accept button. Stop at any time with STOP.')}</span><button class="btn secondary" data-act="npViber:1">🟣 ${L('Свържи Viber', 'Connect Viber')}</button></div>`;
+  const muteList = firm ? F().groups.map(g => `<label class="check"><input type="checkbox" data-np="mute.${g.id}"${np.mute[g.id] ? ' checked' : ''}><span>${g.name}</span></label>`).join('') : '';
+  return page(`
+    ${firm ? '' : `<button class="btn ghost" data-go="account" style="align-self:flex-start">← ${L('Профил', 'Profile')}</button>`}
+    ${head(L('Известия', 'Notifications'), L('Избери кое, къде и кога. Съобщенията остават в приложението, известието само те подсеща.', 'Choose what, where and when. Messages stay in the app; a notice only reminds you.'))}
+    <div class="grid2">
+      <div class="card"><h3>${L('Телефон', 'Phone')}</h3>${phone}</div>
+      <div class="card"><h3>Viber</h3>${viber}</div>
+    </div>
+    <div class="card"><h3>${L('Какво и къде', 'What and where')}</h3><div class="tablewrap"><table class="matrix np"><thead><tr><th></th>${CHANNELS.map(([k, l]) => `<th>${L(l[0], l[1])}</th>`).join('')}</tr></thead><tbody>
+      ${ev.map(([k, l]) => `<tr><td>${L(l[0], l[1])}</td>${CHANNELS.map(([c]) => `<td><input type="checkbox" aria-label="${L(l[0], l[1])} – ${c}" data-np="m.${k}.${c}"${np.m[k][c] && avail[c] ? ' checked' : ''}${avail[c] ? '' : ' disabled title="' + (c === 'viber' ? L('свържи Viber', 'connect Viber') : L('потвърди телефон', 'verify phone')) + '"'}></td>`).join('')}</tr>`).join('')}
+    </tbody></table></div></div>
+    <div class="grid2">
+      <div class="card"><h3>${L('Кога', 'When')}</h3>
+        ${[['now', L('Веднага', 'Right away')], ['digest', L('Обобщение веднъж дневно в 08:00', 'One daily summary at 08:00')], ['urgent', L('Само спешните (срок днес, одобрение)', 'Urgent only (due today, approvals)')]].map(([k, l]) => `<label class="check"><input type="radio" name="digest" data-np="digest" value="${k}"${np.digest === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}
+        <div class="hr"></div>
+        <label class="check"><input type="checkbox" data-np="quiet"${np.quiet ? ' checked' : ''}><span>${L('Тихи часове', 'Quiet hours')} ${np.qFrom}–${np.qTo} ${L('и събота-неделя', 'and weekends')}</span></label>
+        <label class="check"><input type="checkbox" data-np="urgentThrough"${np.urgentThrough ? ' checked' : ''}><span>${L('Спешните идват и в тихите часове', 'Urgent ones still come in quiet hours')}</span></label>
+      </div>
+      <div class="card"><h3>${L('Заглушаване', 'Mute')}</h3>
+        ${firm ? `<p class="small muted">${L('Без известия за тези клиенти (съобщенията пак идват във Входящи):', 'No notices for these clients (messages still reach the Inbox):')}</p>${muteList}` : `<div class="seg">${[['', L('Не', 'Off')], ['1h', L('1 час', '1 hour')], ['8h', L('8 часа', '8 hours')], ['1w', L('1 седмица', '1 week')]].map(([k, l]) => `<button aria-pressed="${np.muteAll === k}" data-act="npMuteAll:${k}">${l}</button>`).join('')}</div>`}
+      </div>
+    </div>
+    <div class="card tint"><h3>${L('Как изглежда едно известие', 'What a notice looks like')}</h3><div class="sms">Данък: ${firm ? 'Ново съобщение от клиент. Отвори: danak.bg/m/7Kx2' : 'Имате ново съобщение от кантора „Пример“. Отвори: danak.bg/m/7Kx2'}</div>
+      <p class="small">${L('Никога суми, имена, ЕГН или вид документ в SMS, Viber, push или темата на имейл. Само подкана и линк към приложението, където влизаш с профила си.', 'Never amounts, names, personal numbers or document types in SMS, Viber, push or an e-mail subject. Only a prompt and a link to the app, where you sign in.')}</p></div>
+    ${firm ? `<p class="small muted">${L('Управителят задава настройки по подразбиране за кантората; всеки може да ги промени за себе си.', 'The partner sets firm defaults; everyone can change them for themselves.')}</p>` : ''}`);
+};
+
+/* ---------- Settings, More (firm) ---------- */
+R.settings = () => page(`${head(L('Профил', 'Profile'), me().name + ' · ' + L(ROLE[me().role][0], ROLE[me().role][1]))}
+  <div class="card"><div class="lines"><div><span>${L('Кантора', 'Firm')}</span><span>${F().name}</span></div><div><span>${L('Имейл', 'E-mail')}</span><span>daniela@primer.example</span></div><div><span>${L('Втори фактор', 'Second factor')}</span><span class="pill ok">${L('задължителен', 'required')}</span></div><div><span>${L('Имейл на кантората', 'Firm e-mail')}</span><span>${F().mail}</span></div></div></div>
+  <button class="step" data-go="notify"><span class="dot">🔔</span><span class="txt"><b>${L('Известия', 'Notifications')}</b><span class="small muted">${L('канали, тихи часове, Viber, заглушаване', 'channels, quiet hours, Viber, mute')}</span></span>›</button>
+  <button class="step" data-go="team"><span class="dot">👥</span><span class="txt"><b>${L('Екип и отсъствия', 'Team and leave')}</b><span class="small muted">${L('хора, роли, кой кого покрива', 'people, roles, who covers whom')}</span></span>›</button>
+  <div class="hr"></div><button class="btn secondary signout" data-act="signoutAsk">⎋ ${L('Изход', 'Sign out')}</button>`, false);
+R.more = () => page(`${head(L('Още', 'More'), '')}${[['calendar', '📅', L('Календар', 'Calendar')], ['docs', '📄', L('Документи', 'Documents')], ['team', '👥', L('Екип', 'Team')], ['notify', '🔔', L('Известия', 'Notifications')], ['settings', '⚙', L('Профил', 'Profile')]].map(([r, i, l]) => `<button class="step" data-go="${r}"><span class="dot">${i}</span><span class="txt"><b>${l}</b></span>›</button>`).join('')}<button class="step" data-act="pal"><span class="dot">🔍</span><span class="txt"><b>${L('Търсене', 'Search')}</b></span>›</button>`, false);
+
+/* ---------- Client side: messages with the firm ---------- */
+R.messages = () => {
+  const f = F(), g = grp('g1'), t = f.threads.g1, team = [g.lead, g.backup, 'mn'];
+  const reqs = f.requests.filter(r => r.g === 'g1' && r.items.some(i => !i.d));
+  t.msgs.forEach(m => { if (m.from !== 'c') m.seen = true; });
+  return page(`
+    ${head(L('Съобщения', 'Messages'), L('Пишеш на целия си екип в ', 'You write to your whole team at ') + f.name)}
+    <div class="card"><div class="row wrap">${team.map(id => `<span class="row">${av(id)}<span class="small"><b>${mem(id).name}</b><br><span class="muted">${isAway(mem(id)) ? L('в отпуск до', 'away until') + ' ' + fmtDM(mem(id).away.to) : L(ROLE[mem(id).role][0], ROLE[mem(id).role][1])}</span></span></span>`).join('')}</div>
+      <p class="small muted">${L('Обикновено отговаряме до 4 работни часа. Георги е в отпуск – Даниела отговаря вместо него.', 'We usually reply within 4 working hours. Георги is away – Даниела replies instead.')}</p></div>
+    ${reqs.map(r => `<div class="card good"><b>📥 ${L('Кантората поиска документи', 'The firm asks for documents')} · ${entPlain(ent(r.e))}</b><span class="small muted">${r.period} · ${L('поискано на', 'asked on')} ${r.sent}</span>
+      ${r.items.map((it, i) => `<div class="row between"><span>${it.d ? '✓' : '○'} ${it.t}</span>${it.d ? `<span class="pill ok">${L('качено', 'uploaded')}</span>` : `<button class="btn secondary small" data-act="reqUp:${r.id}:${i}">⬆ ${L('Качи', 'Upload')}</button>`}</div>`).join('')}</div>`).join('')}
+    <div class="card flush"><div class="msgs">${t.msgs.filter(m => m.ch !== 'note' && m.from !== 'sys').map(m => msgView(m, true)).join('')}</div>
+      <form class="composer" data-form="csend"><textarea id="c-text" rows="2" placeholder="${L('Пиши на екипа…', 'Write to your team…')}"></textarea><div class="row between"><span class="small muted">${L('За коя фирма?', 'About which company?')} <select id="c-ent">${entsOf('g1').map(e => `<option value="${e.id}">${entPlain(e)}</option>`).join('')}</select></span><button class="btn primary" type="submit">${L('Изпрати', 'Send')}</button></div></form></div>`, false);
+};
+
+/* ---------- Dialogs ---------- */
+const DLG = {
+  request: gid => { const gs = gid ? [grp(gid)] : F().groups; const g = gs[0]; return `<h3>${L('Поискай документи', 'Ask for documents')}</h3>
+    <form class="stack" data-form="request:${g.id}">
+      <div class="field"><label for="rq-e">${L('За', 'For')}</label><select id="rq-e">${entsOf(g.id).map(e => `<option value="${e.id}">${entPlain(e)}</option>`).join('')}</select></div>
+      <div class="field"><label for="rq-p">${L('Период', 'Period')}</label><select id="rq-p"><option>ноември 2026</option><option>декември 2026</option><option>година 2026</option></select></div>
+      <fieldset class="stack"><legend class="small muted">${L('Какво', 'What')}</legend>${['Банково извлечение', 'Фактури продажби', 'Фактури покупки', 'Присъствени форми', 'Договори', 'Служебна бележка'].map((x, i) => `<label class="check"><input type="checkbox" name="rq" value="${x}"${i < 3 ? ' checked' : ''}><span>${x}</span></label>`).join('')}</fieldset>
+      <div class="field"><label for="rq-r">${L('Напомняне', 'Reminder')}</label><select id="rq-r"><option>на всеки 3 дни</option><option>всяка седмица</option><option>без напомняне</option></select></div>
+      <p class="small muted">${L('Клиентът вижда списъка в портала и качва срещу всеки ред. Известие по', 'The client sees the list in the portal and uploads against each line. Notice by')} ${g.pref}.</p>
+      <div class="row end"><button type="button" class="btn ghost" data-act="dlgClose">${L('Отказ', 'Cancel')}</button><button class="btn primary" type="submit">${L('Изпрати', 'Send')}</button></div></form>`; },
+  meeting: gid => `<h3>${L('Нова среща', 'New meeting')}</h3>
+    <form class="stack" data-form="meeting">
+      <div class="field"><label for="mt-t">${L('Тема', 'Title')}</label><input id="mt-t" value="${gid ? grp(gid).name + ' – ' : ''}${L('консултация', 'consultation')}"></div>
+      <div class="field"><label for="mt-g">${L('Клиент', 'Client')}</label><select id="mt-g"><option value="">${L('— вътрешна среща —', '— internal —')}</option>${F().groups.map(g => `<option value="${g.id}"${g.id === gid ? ' selected' : ''}>${g.name}</option>`).join('')}</select></div>
+      <div class="row wrap"><div class="field"><label for="mt-d">${L('Ден', 'Day')}</label><select id="mt-d">${WEEK.slice(0, 5).map((d, i) => `<option value="${d}"${i === 2 ? ' selected' : ''}>${L(WD[i][0], WD[i][1])} ${fmtDM(d)}</option>`).join('')}</select></div>
+      <div class="field"><label for="mt-h">${L('Час', 'Time')}</label><select id="mt-h">${[9, 10, 11, 12, 13, 14, 15, 16, 17].map(h => `<option value="${h}"${h === 15 ? ' selected' : ''}>${h}:00</option>`).join('')}</select></div>
+      <div class="field"><label for="mt-w">${L('Къде', 'Where')}</label><select id="mt-w"><option>Офис</option><option>Видео</option><option>Телефон</option></select></div></div>
+      <fieldset class="stack"><legend class="small muted">${L('Колеги', 'Colleagues')}</legend><div class="row wrap">${F().members.map(m => `<label class="check"><input type="checkbox" name="mt-who" value="${m.id}"${m.id === F().me ? ' checked' : ''}${isAway(m) ? ' disabled' : ''}><span>${m.name.split(' ')[0]}${isAway(m) ? ' 🌴' : ''}</span></label>`).join('')}</div></fieldset>
+      <label class="check"><input type="checkbox" id="mt-ics" checked><span>${L('Покана по имейл с .ics (клиентът приема или отказва)', 'E-mail invite with .ics (the client accepts or declines)')}</span></label>
+      <label class="check"><input type="checkbox" id="mt-rem" checked><span>${L('Напомняне 1 ден преди по предпочитания канал на клиента', 'Reminder 1 day before on the client’s preferred channel')}</span></label>
+      <div class="row end"><button type="button" class="btn ghost" data-act="dlgClose">${L('Отказ', 'Cancel')}</button><button class="btn primary" type="submit">${L('Изпрати покана', 'Send invite')}</button></div></form>`,
+  absence: () => `<h3>${L('Отсъствие', 'Leave')}</h3>
+    <form class="stack" data-form="absence">
+      <div class="field"><label for="ab-m">${L('Кой', 'Who')}</label><select id="ab-m">${F().members.map(m => `<option value="${m.id}"${m.id === 'mn' ? ' selected' : ''}>${m.name}</option>`).join('')}</select></div>
+      <div class="row wrap"><div class="field"><label for="ab-f">${L('От', 'From')}</label><input id="ab-f" value="14.12.2026"></div><div class="field"><label for="ab-t">${L('До', 'To')}</label><input id="ab-t" value="18.12.2026"></div></div>
+      <div class="field"><label for="ab-b">${L('Покрива', 'Covered by')}</label><select id="ab-b">${F().members.map(m => `<option value="${m.id}"${m.id === 'dk' ? ' selected' : ''}>${m.name}</option>`).join('')}</select></div>
+      <div class="field"><label for="ab-r">${L('Автоматичен отговор до клиентите', 'Auto-reply to clients')}</label><textarea id="ab-r" rows="3">Здравейте! В отпуск съм до 18.12. Екипът ми продължава работата и ще ви отговори.</textarea></div>
+      <p class="small muted">${L('Съобщенията, задачите и срещите му отиват при заместника. Клиентите виждат кой отговаря.', 'Their messages, tasks and meetings go to the backup. Clients see who replies.')}</p>
+      <div class="row end"><button type="button" class="btn ghost" data-act="dlgClose">${L('Отказ', 'Cancel')}</button><button class="btn primary" type="submit">${L('Запази', 'Save')}</button></div></form>`,
+  task: id => {
+    if (id === 'new') return `<h3>${L('Нова задача', 'New task')}</h3><form class="stack" data-form="newtask"><div class="field"><label for="nt-t">${L('Какво', 'What')}</label><input id="nt-t" value="Справка за командировки – Петров Транс"></div><div class="field"><label for="nt-e">${L('За', 'For')}</label><select id="nt-e">${F().entities.map(e => `<option value="${e.id}">${grp(e.g).name} · ${entPlain(e)}</option>`).join('')}</select></div><div class="row wrap"><div class="field"><label for="nt-w">${L('Кой', 'Who')}</label><select id="nt-w">${F().members.map(m => `<option value="${m.id}"${m.id === F().me ? ' selected' : ''}>${m.name}</option>`).join('')}</select></div><div class="field"><label for="nt-d">${L('Срок', 'Due')}</label><select id="nt-d">${WEEK.map(d => `<option value="${d}">${fmtDM(d)}</option>`).join('')}</select></div></div><label class="check"><input type="checkbox" id="nt-rec"><span>${L('Повтаря се всеки месец', 'Repeats every month')}</span></label><div class="row end"><button type="button" class="btn ghost" data-act="dlgClose">${L('Отказ', 'Cancel')}</button><button class="btn primary" type="submit">${L('Добави', 'Add')}</button></div></form>`;
+    const t = F().tasks.find(x => x.id === id), e = t.e ? ent(t.e) : null;
+    return `<h3>${esc(t.title)}</h3><p class="small muted">${e ? `${grp(t.g).name} · ${entPlain(e)}` : L('Цялата кантора', 'Whole firm')} · ${t.svc}${t.rec ? ' · ' + L('шаблон', 'template') + ' „' + t.rec + '“' : ''}</p>
+      <div class="row wrap">${av(t.who)}<span>${mem(t.who).name}</span>${duePill(t.due, t.st)}<span class="pill ${TST[t.st][2]}">${L(TST[t.st][0], TST[t.st][1])}</span></div>
+      <div class="stack">${t.items.map((it, i) => `<label class="check"><input type="checkbox" data-chk="${t.id}:${i}"${it.d ? ' checked' : ''}><span>${it.t}</span></label>`).join('')}</div>
+      <div class="row end">${t.g ? `<button class="btn ghost" data-go="client/${t.g}/overview/${t.e}">${L('Към клиента', 'Open client')}</button>` : ''}${t.st !== 'done' ? `<button class="btn secondary" data-act="tmove:${t.id}">${L('Напред', 'Move on')} →</button>` : ''}<button class="btn primary" data-act="dlgClose">${L('Готово', 'Done')}</button></div>`;
+  },
+};
+
+/* ---------- Search (Ctrl+K) ---------- */
+/* Bulgarian endings vary (извлечение / извлечения), so match on the stem. */
+const stems = q => q.toLowerCase().split(/\s+/).filter(Boolean).map(w => w.length > 5 ? w.slice(0, -2) : w);
+function searchResults(q) {
+  const f = F(); q = q.trim().toLowerCase();
+  if (!q) return `<p class="small muted">${L('Търси клиенти, фирми по име или ЕИК, документи, съобщения и задачи. Пробвай: „ремонти“, „200000029“, „извлечение 11“, „НАП“.', 'Search clients, companies by name or EIK, documents, messages and tasks. Try: “ремонти”, “200000029”, “извлечение 11”, “НАП”.')}</p>`;
+  const words = stems(q);
+  const has = s => words.every(w => s.toLowerCase().includes(w));
+  const sec = (title, items) => items.length ? `<div class="psec"><span class="small muted">${title} · ${items.length}</span>${items.slice(0, 6).join('')}</div>` : '';
+  const out = [
+    sec(L('Клиенти', 'Clients'), f.groups.filter(g => has(g.name) || has(g.email)).map(g => `<button class="rowbtn" data-go="client/${g.id}">👥 <span class="grow">${g.name}</span></button>`)),
+    sec(L('Лица и фирми', 'People and companies'), f.entities.filter(e => has(e.name) || (e.eik && has(e.eik))).map(e => `<button class="rowbtn" data-go="client/${e.g}/overview/${e.id}">${e.kind === 'person' ? '👤' : '🏢'} <span class="grow">${entPlain(e)}${e.eik ? ' · ' + e.eik : ''}</span><span class="small muted">${grp(e.g).name}</span></button>`)),
+    sec(L('Документи', 'Documents'), f.docs.filter(d => has(d.name + ' ' + ent(d.e).name + ' ' + d.type)).map(d => `<button class="rowbtn" data-go="client/${d.g}/docs/${d.e}">📄 <span class="grow">${esc(d.name)}</span><span class="small muted">${entPlain(ent(d.e))}</span></button>`)),
+    sec(L('Съобщения', 'Messages'), Object.entries(f.threads).flatMap(([gid, t]) => t.msgs.filter(m => has(m.text) || (m.subj && has(m.subj))).map(m => `<button class="rowbtn" data-go="inbox/${gid}">${{ app: '💬', email: '✉', note: '🔒' }[m.ch]} <span class="grow clip">${esc(m.text)}</span><span class="small muted">${grp(gid).name}</span></button>`))),
+    sec(L('Задачи', 'Tasks'), f.tasks.filter(t => has(t.title) || has(t.svc)).map(t => `<button class="rowbtn" data-act="dlg:task:${t.id}">✓ <span class="grow">${esc(t.title)}</span>${duePill(t.due, t.st)}</button>`)),
+  ].join('');
+  return out || `<p class="muted">${L('Нищо не намерихме.', 'Nothing found.')}</p>`;
+}
+function paletteHtml() {
+  return `<div class="dialog palette" data-act="noop" role="dialog" aria-modal="true" aria-label="${L('Търсене', 'Search')}"><input id="pal-q" data-live="pal" placeholder="${L('Търси навсякъде…', 'Search everywhere…')}" value="${esc(S.palQ || '')}" autocomplete="off"><div id="pal-res">${searchResults(S.palQ || '')}</div><p class="small muted">${L('Esc затваря · Търсенето вижда само клиентите, до които имаш достъп.', 'Esc closes · Search only sees clients you have access to.')}</p></div>`;
+}
+
+/* ---------- Actions and forms ---------- */
+const now = () => '07.12 ' + new Date().toTimeString().slice(0, 5);
+Object.assign(ACT, {
+  pal: () => { S.pal = true; S.dlg = null; render(); },
+  palClose: () => { S.pal = false; render(); },
+  dlg: arg => { const [k, ...rest] = arg.split(':'); S.dlg = [k, rest.join(':')]; S.pal = false; render(); },
+  dlgClose: () => { S.dlg = null; render(); },
+  openReturn: gid => { S.acting = grp(gid).name; S.status = 'in_progress'; S.dlg = null; S.toast = L('Отваряме декларацията на клиента…', 'Opening the client’s return…'); go('home'); },
+  compose: k => { S.compose = k; render(); const t = document.getElementById('c-text'); if (t) t.focus(); },
+  ibf: k => { S.ibf = k; go('inbox'); render(); },
+  wf: k => { S.wf = k; render(); },
+  wv: k => { S.wv = k; render(); },
+  dv: arg => { const [k, v] = arg.split(':'); S.dv[k] = k === 'onlyNew' ? v === 'true' : v; render(); },
+  tclose: gid => { const t = F().threads[gid]; t.st = t.st === 'closed' ? 'us' : 'closed'; render(); },
+  tmove: id => { const t = F().tasks.find(x => x.id === id), order = ['todo', 'wait', 'review', 'done']; t.st = order[Math.min(3, order.indexOf(t.st) + 1)]; if (t.st === 'done') t.items.forEach(i => { i.d = true; }); S.toast = L('Преместено: ', 'Moved: ') + L(TST[t.st][0], TST[t.st][1]); render(); },
+  npPhoneEdit: () => { const np = NP(); np.verified = false; np.code = false; np.viber = false; render(); },
+  npViber: v => { NP().viber = v === '1'; if (v === '1') { NP().m.msg.viber = true; S.toast = L('Viber е свързан. Изпратихме съобщение за потвърждение.', 'Viber connected. We sent a confirmation message.'); } render(); },
+  npMuteAll: k => { NP().muteAll = k; S.toast = k ? L('Известията са заглушени.', 'Notifications muted.') : L('Известията са включени.', 'Notifications on.'); render(); },
+  reqUp: arg => { const [rid, i] = arg.split(':'), r = F().requests.find(x => x.id === rid), it = r.items[Number(i)]; it.d = true; const e = ent(r.e); F().docs.push({ id: 'dn' + Date.now(), e: e.id, g: e.g, year: 2026, type: it.t.startsWith('Банков') ? 'Банкови извлечения' : 'Договори', src: 'клиент', name: `${it.t} 11.2026.pdf`, month: 11, isNew: true, shared: true }); F().threads.g1.msgs.push({ from: 'sys', ch: 'app', at: now(), text: `Мария Иванова качи: ${it.t} (${entPlain(e)})`, e: e.id }); F().threads.g1.unread++; S.toast = L('Качено. Кантората е известена.', 'Uploaded. The firm is notified.'); render(); },
+});
+Object.assign(FORMS, {
+  send: gid => {
+    const text = val('c-text').trim(); if (!text) return;
+    const ch = S.compose || 'app', t = F().threads[gid];
+    t.msgs.push({ from: F().me, ch, at: now(), text, subj: ch === 'email' ? (val('c-subj') || 'Съобщение от кантората') : undefined });
+    if (ch !== 'note') t.st = 'client';
+    S.toast = ch === 'note' ? L('Бележката е видима само за екипа.', 'The note is visible to the team only.') : ch === 'email' ? L('Имейлът е изпратен (демо).', 'E-mail sent (demo).') : L('Изпратено. Клиентът получава известие по ', 'Sent. The client gets a notice by ') + grp(gid).pref + '.';
+    render();
+  },
+  csend: () => { const text = val('c-text').trim(); if (!text) return; F().threads.g1.msgs.push({ from: 'c', ch: 'app', at: now(), text, e: val('c-ent') }); F().threads.g1.unread++; F().threads.g1.st = 'us'; S.toast = L('Изпратено до екипа.', 'Sent to your team.'); render(); },
+  request: gid => {
+    const items = [...document.querySelectorAll('input[name=rq]:checked')].map(i => ({ t: i.value, d: false }));
+    const e = val('rq-e'), period = val('rq-p');
+    F().requests.push({ id: 'r' + Date.now(), g: gid, e, period, sent: '07.12', items, remind: val('rq-r') });
+    (F().threads[gid] = F().threads[gid] || { st: 'client', who: F().me, unread: 0, msgs: [] }).msgs.push({ from: F().me, ch: 'app', at: now(), text: `Поискахме документи за ${period}: ${items.map(i => i.t).join(', ')}.`, e });
+    S.dlg = null; S.toast = L('Заявката е изпратена. Известие по ', 'Request sent. Notice by ') + grp(gid).pref + '.'; render();
+  },
+  meeting: () => {
+    const gid = val('mt-g'), who = [...document.querySelectorAll('input[name=mt-who]:checked')].map(i => i.value);
+    F().events.push({ id: 'v' + Date.now(), day: val('mt-d'), from: Number(val('mt-h')), to: Number(val('mt-h')) + 1, title: val('mt-t'), kind: gid ? 'client' : 'internal', g: gid || undefined, who: who.length ? who : [F().me], where: val('mt-w'), pending: !!gid });
+    if (gid) (F().threads[gid] = F().threads[gid] || { st: 'client', who: F().me, unread: 0, msgs: [] }).msgs.push({ from: F().me, ch: 'email', at: now(), subj: 'Покана за среща', text: `Покана: ${val('mt-t')}, ${fmtD(val('mt-d'))} в ${val('mt-h')}:00 (${val('mt-w')}). Приемете или откажете от поканата.` });
+    S.dlg = null; S.toast = gid ? L('Поканата е изпратена с .ics (демо).', 'Invite sent with .ics (demo).') : L('Срещата е в календара на колегите.', 'The meeting is in your colleagues’ calendars.'); go('calendar'); render();
+  },
+  absence: () => {
+    const m = mem(val('ab-m')), p = s => { const [d, mo, y] = s.split('.'); return `${y}-${mo}-${d}`; };
+    m.away = { from: p(val('ab-f')), to: p(val('ab-t')), backup: val('ab-b'), reply: val('ab-r') };
+    S.dlg = null; S.toast = `${m.name}: ${L('отсъствие', 'leave')} ${val('ab-f')}–${val('ab-t')}, ${L('покрива', 'covered by')} ${mem(val('ab-b')).name}.`; render();
+  },
+  newtask: () => {
+    const e = ent(val('nt-e'));
+    F().tasks.push(task('t' + Date.now(), e.g, e.id, 'Вътрешно', val('nt-t'), val('nt-d'), val('nt-w'), 'todo', 0, document.getElementById('nt-rec').checked ? 'месечно' : undefined));
+    S.dlg = null; S.toast = L('Задачата е добавена.', 'Task added.'); render();
+  },
+  npCode: () => { const np = NP(); np.phone = val('np-phone').trim() || '+359 88 123 4567'; np.code = true; S.toast = L('Изпратихме SMS с код (демо).', 'We sent an SMS code (demo).'); render(); },
+  npVerify: () => { const np = NP(); if (!/^\d{6}$/.test(val('np-code'))) { S.toast = L('Кодът е 6 цифри.', 'The code has 6 digits.'); return render(); } np.verified = true; np.code = false; S.toast = L('Телефонът е потвърден.', 'Phone verified.'); render(); },
+});
+
+/* ---------- Live inputs and toggles ---------- */
+document.getElementById('device').addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.live === 'pal') { S.palQ = t.value; document.getElementById('pal-res').innerHTML = searchResults(t.value); }
+  if (t.dataset.live === 'docs') { const [g, en] = t.dataset.scope.split('|'); S.dv.q = t.value; document.getElementById('doc-results').innerHTML = docsResults({ g: g || null, e: en || null }); }
+});
+document.getElementById('device').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.np) {
+    const np = NP(), p = t.dataset.np.split('.');
+    if (p[0] === 'm') np.m[p[1]][p[2]] = t.checked;
+    else if (p[0] === 'mute') np.mute[p[1]] = t.checked;
+    else if (p[0] === 'digest') np.digest = t.value;
+    else np[p[0]] = t.checked;
+    S.toast = L('Запазено.', 'Saved.'); render();
+  }
+  if (t.dataset.chk) { const [id, i] = t.dataset.chk.split(':'); F().tasks.find(x => x.id === id).items[Number(i)].d = t.checked; }
+  if (t.dataset.thread) { F().threads[t.dataset.thread].who = t.value; S.toast = L('Разговорът е възложен на ', 'Conversation assigned to ') + mem(t.value).name + '.'; render(); }
+  if (t.dataset.dv) { S.dv[t.dataset.dv] = t.value; render(); }
+  if (t.hasAttribute('data-tpl') && t.value) { const ta = document.getElementById('c-text'); if (ta) { ta.value = t.value; ta.focus(); } t.value = ''; }
+});
+
+
 document.getElementById('device').addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
-  if (g) { e.preventDefault(); if (g.dataset.go === 'interview' && S.q >= visibleQ().length) S.q = 0; return go(g.dataset.go); }
+  if (g) { e.preventDefault(); S.dlg = null; S.pal = false; if (g.dataset.go === 'interview' && S.q >= visibleQ().length) S.q = 0; return go(g.dataset.go); }
   const a = e.target.closest('[data-act]');
-  if (a) { e.preventDefault(); const s = a.dataset.act, k = s.indexOf(':'); const name = k < 0 ? s : s.slice(0, k), arg = k < 0 ? undefined : s.slice(k + 1); if (ACT[name]) ACT[name](arg); }
+  if (a && a.dataset.act !== 'noop') { e.preventDefault(); const s = a.dataset.act, k = s.indexOf(':'); const name = k < 0 ? s : s.slice(0, k), arg = k < 0 ? undefined : s.slice(k + 1); if (ACT[name]) ACT[name](arg); }
 });
-document.getElementById('device').addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (f) { e.preventDefault(); FORMS[f.dataset.form](); } });
+document.getElementById('device').addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (f) { e.preventDefault(); const s = f.dataset.form, k = s.indexOf(':'); FORMS[k < 0 ? s : s.slice(0, k)](k < 0 ? undefined : s.slice(k + 1)); } });
 document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.signedIn && S.role === 'acc') { e.preventDefault(); return ACT.pal(); }
+  if (e.key === 'Escape' && S.pal) return ACT.palClose();
+  if (e.key === 'Escape' && S.dlg) return ACT.dlgClose();
   if (S.confirmSignout && e.key === 'Escape') return ACT.signoutCancel();
   if (route() !== 'interview' || /input|textarea/i.test(e.target.tagName)) return;
   const n = Number(e.key); const tiles = document.querySelectorAll('#device .tile');
