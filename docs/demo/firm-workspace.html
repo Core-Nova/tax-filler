@@ -319,7 +319,7 @@ textarea.in { min-height: 70px; resize: vertical; }
 
 <div class="strip" role="toolbar" aria-label="Demo controls">
   <div class="grp"><span class="lbl">Design</span>
-    <button data-dir="pro">Calm professional</button><button data-dir="portal">Client-first portal</button><button data-dir="classic">Office classic</button><button data-dir="bold">Bold modern</button></div>
+    <button data-dir="pro">Calm professional (chosen)</button><span class="lbl">Earlier options</span><button data-dir="portal">Client-first portal</button><button data-dir="classic">Office classic</button><button data-dir="bold">Bold modern</button></div>
   <div class="grp"><span class="lbl">View as</span><button data-view="firm">Firm (Георги, partner)</button><button data-view="client">Client (Мария Стоянова)</button></div>
   <div class="note" id="dirNote"></div>
 </div>
@@ -493,7 +493,7 @@ const S = {
     { t: 'Даниела covers Иво until 10 Dec (4 client groups)', at: 'Mon' },
   ],
 };
-try { const d = localStorage.getItem('fw-dir'); if (d) S.dir = d; } catch (e) { /* storage unavailable */ }
+try { const d = localStorage.getItem('fw-dir-v2'); if (d) S.dir = d; } catch (e) { /* storage unavailable */ }
 NOTIF_EVENTS.forEach((ev, i) => { S.notif[ev] = { 'In app': true, 'E-mail': i < 4 || i === 6, Push: i < 3 || i === 4, SMS: false, Viber: i === 4 }; });
 
 /* ---------- helpers ---------- */
@@ -1031,7 +1031,7 @@ const CH = {
 };
 
 document.addEventListener('click', e => {
-  const d = e.target.closest('[data-dir]'); if (d) { S.dir = d.dataset.dir; S.menu = null; try { localStorage.setItem('fw-dir', S.dir); } catch (x) { /* ignore */ } render(); return; }
+  const d = e.target.closest('[data-dir]'); if (d) { S.dir = d.dataset.dir; S.menu = null; try { localStorage.setItem('fw-dir-v2', S.dir); } catch (x) { /* ignore */ } render(); return; }
   const v = e.target.closest('[data-view]'); if (v) { S.view = v.dataset.view; S.pop = null; location.hash = S.view === 'firm' ? 'today' : 'portal-home'; render(); return; }
   const go = e.target.closest('[data-go]');
   if (go) { e.preventDefault(); S.menu = null; S.drawer = false; S.pop = null; S.search = ''; if (location.hash.slice(1) === go.dataset.go) render(); else location.hash = go.dataset.go; return; }
