@@ -81,8 +81,16 @@ class MessagingTest {
         return condition()
     }
 
+    /**
+     * (pending, ack pending) of the consumer; (-1, -1) while the consumer does not exist yet: the consumer's own thread
+     * creates it, and on a loaded machine (the full parallel build) that happens after the test has published.
+     */
     private fun pending(): Pair<Long, Long> =
-        nc.jetStreamManagement().getConsumerInfo(stream, "test-consumer").let { it.numPending to it.numAckPending.toLong() }
+        try {
+            nc.jetStreamManagement().getConsumerInfo(stream, "test-consumer").let { it.numPending to it.numAckPending.toLong() }
+        } catch (_: io.nats.client.JetStreamApiException) {
+            -1L to -1L
+        }
 
     @Test
     fun `a message is delivered and acknowledged after the handler returns`() {
@@ -92,6 +100,32 @@ class MessagingTest {
         waitFor { seen.size == 1 } shouldBe true
         seen.single() shouldBe "hello"
         waitFor { pending() == (0L to 0L) } shouldBe true
+    }
+
+    @Test
+    fun `a payload of a newer schema version with unknown fields reaches the handler once, as it is, and is acknowledged`() {
+        val seen = ConcurrentLinkedQueue<Event>()
+        val gaveUp = AtomicInteger()
+        // an upcaster for another subject and an older step exist; none applies to a version this build has not heard of
+        val upcasters = Upcasters(mapOf((subject to 1) to EventUpcaster { it.put("touched", true) }))
+        val c =
+            DurableConsumer(
+                nc,
+                ConsumerSettings(stream, "test-consumer", subject, fetchWait = Duration.ofMillis(200)),
+                onGiveUp = { _, _ -> gaveUp.incrementAndGet() },
+                upcasters = upcasters,
+            ) { seen += it }
+        consumers += c
+        c.start()
+        publish(String(FutureEvents.newer(subject, """{"eventId":"e-1","userId":"u-1"}""")), "future-1")
+        waitFor { seen.size == 1 } shouldBe true
+        val event = seen.single()
+        event.schemaVersion shouldBe 2
+        String(event.data).contains(FutureEvents.UNKNOWN_FIELD) shouldBe true
+        String(event.data).contains("touched") shouldBe false
+        event.deliveries shouldBe 1L
+        waitFor { pending() == (0L to 0L) } shouldBe true
+        gaveUp.get() shouldBe 0
     }
 
     @Test

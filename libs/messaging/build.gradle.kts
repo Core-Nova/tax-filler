@@ -1,5 +1,6 @@
 plugins {
     id("taxfiller.kotlin-library")
+    `java-test-fixtures`
 }
 
 dependencies {
@@ -19,4 +20,9 @@ tasks.processResources {
 
 tasks.test {
     systemProperty("repo.root", rootProject.projectDir.absolutePath)
+}
+
+// FutureEvents (PV15b): the tolerant-reader sample payloads every consumer's test uses.
+dependencies {
+    testFixturesImplementation(libs.jackson.kotlin)
 }

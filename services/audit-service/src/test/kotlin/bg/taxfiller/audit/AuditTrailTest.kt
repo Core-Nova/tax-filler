@@ -1,5 +1,6 @@
 package bg.taxfiller.audit
 
+import bg.taxfiller.audit.event.AuditConsumerLifecycle
 import bg.taxfiller.audit.model.ChainProblem
 import bg.taxfiller.audit.model.IngestOutcome
 import bg.taxfiller.audit.repository.JdbcDecisionRecordRepository
@@ -8,9 +9,11 @@ import bg.taxfiller.audit.service.DecisionIngestService
 import bg.taxfiller.audit.service.DecisionRecordService
 import bg.taxfiller.audit.service.ErasureService
 import bg.taxfiller.audit.service.HashChain
+import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.authz.DecisionRecords
+import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -57,6 +60,8 @@ class AuditTrailTest {
 
     @Autowired lateinit var jdbc: JdbcTemplate
 
+    @Autowired lateinit var json: ObjectMapper
+
     @Autowired lateinit var clock: MutableClock
 
     @Autowired lateinit var mvc: MockMvc
@@ -91,12 +96,20 @@ class AuditTrailTest {
     }
 
     @Test
-    fun `the consumer path stores a published payload and drops an unsupported one`() {
+    fun `the consumer path stores a published payload and drops one without a usable schema version`() {
         on(freshDay())
         val sample = record(someone(), actor = someone())
         ingest.ingest(DecisionRecords.toJson(sample).toByteArray()) shouldBe IngestOutcome.STORED
         ingest.ingest(DecisionRecords.toJson(sample).toByteArray()) shouldBe IngestOutcome.DUPLICATE
-        ingest.ingest(DecisionRecords.toJson(sample).replace("\"schemaVersion\":1", "\"schemaVersion\":9").toByteArray()) shouldBe null
+        ingest.ingest(DecisionRecords.toJson(sample).replace("\"schemaVersion\":1", "\"schemaVersion\":0").toByteArray()) shouldBe null
+        repository.exists(UUID.fromString(sample.decisionId)) shouldBe true
+    }
+
+    @Test
+    fun `PV15b a record of a newer schema version with an unknown field is stored, with the fields this version knows`() {
+        on(freshDay())
+        val sample = record(someone(), actor = someone())
+        ingest.ingest(FutureEvents.newer("audit.decision.v1", DecisionRecords.toJson(sample))) shouldBe IngestOutcome.STORED
         repository.exists(UUID.fromString(sample.decisionId)) shouldBe true
     }
 
@@ -151,6 +164,16 @@ class AuditTrailTest {
         erasure.subjectDeleted(subject, Instant.parse("2026-11-29T10:00:00Z")) shouldBe true
         erasure.subjectDeleted(subject, Instant.parse("2026-11-29T10:00:00Z")) shouldBe false
         jdbc.queryForObject("select count(*) from decision_record where subject = ?", Long::class.java, subject) shouldBe 1L
+    }
+
+    @Test
+    fun `PV15b user_deleted of a newer schema version with an unknown field notes the subject, once`() {
+        val subject = UUID.randomUUID().toString()
+        // the consumer's handler, as the lifecycle wires it; not started, so no connection is made
+        val consumer = AuditConsumerLifecycle("nats://unused", ingest, erasure, json)
+        val body = """{"eventId":"${UUID.randomUUID()}","occurredAt":"2026-11-29T10:00:00Z","userId":"$subject"}"""
+        consumer.onUserDeleted(FutureEvents.newerEvent("user.deleted", body))
+        erasure.subjectDeleted(subject, Instant.parse("2026-11-29T10:00:00Z")) shouldBe false
     }
 
     @Test

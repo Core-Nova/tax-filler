@@ -43,7 +43,7 @@ class AuditConsumerLifecycle(
         runners += ConsumerRunner(natsUrl, "audit-service-erasure", IdentityEvents.streamSpec, USER_DELETED, ::onUserDeleted).start()
     }
 
-    private fun onUserDeleted(event: Event) {
+    internal fun onUserDeleted(event: Event) {
         val payload =
             try {
                 json.readValue(event.data, UserDeleted::class.java)

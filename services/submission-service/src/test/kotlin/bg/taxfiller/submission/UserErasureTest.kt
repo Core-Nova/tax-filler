@@ -1,6 +1,7 @@
 package bg.taxfiller.submission
 
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.submission.entity.PreparationEntity
 import bg.taxfiller.submission.event.UserDeletedListener
 import bg.taxfiller.submission.repository.PreparationRepository
@@ -109,6 +110,18 @@ class UserErasureTest {
         mvc.get("/v1/preparations/$own1") { header("Authorization", "Bearer ${tokens.user(gone.toString())}") }.andExpect {
             status { isNotFound() }
         }
+    }
+
+    @Test
+    fun `PV15b a user_deleted of a newer schema version with unknown fields erases like any other`() {
+        val gone = UUID.randomUUID()
+        val own = preparation(gone)
+        val others = preparation(UUID.randomUUID())
+        val body = """{"eventId":"${UUID.randomUUID()}","occurredAt":"2026-11-17T10:00:00Z","userId":"$gone"}"""
+        listener.onEvent(FutureEvents.newerEvent("user.deleted", body))
+        repository.find(own) shouldBe null
+        repository.find(others) shouldNotBe null
+        confirmations(gone) shouldHaveSize 1
     }
 
     @Test

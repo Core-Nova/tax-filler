@@ -10,7 +10,7 @@ Shared examples, run by the Kotlin, TypeScript and Python builders:
 
 | Field | Meaning |
 | --- | --- |
-| `schemaVersion` | `1`. Additive changes keep it; a breaking change is a new subject, `audit.decision.v2`, published alongside for a while |
+| `schemaVersion` | `1`. Additive changes keep it; a breaking change is a new subject, `audit.decision.v2`, published alongside for a while. A reader accepts any value from 1 up (a newer producer is read tolerantly) |
 | `decisionId` | UUID of the record; also the outbox row id and the `Nats-Msg-Id`, so a relay that publishes twice is de-duplicated |
 | `time` | When it was decided, UTC with milliseconds (`2026-11-29T10:15:30.123Z`) |
 | `service` | The deciding service (`spring.application.name`, or `taxfiller.audit.decisions.service`) |
@@ -76,8 +76,8 @@ audit-service stores every record in `decision_record` (all fields above plus `r
 `hash`). Rows form one chain per UTC day of receipt: `hash = sha256(prev_hash + canonical JSON)`, where the canonical
 JSON is `DecisionRecords.canonicalJson`: `toJson` of the record with its time normalised to UTC milliseconds and
 `owner` left out when null, so records stored before `owner` existed still verify; other fields a later additive change
-brings are ignored (tolerant reader) and not hashed. A record with another `schemaVersion` or without a required
-field is dropped with a warning naming the reason. Duplicates (same `decisionId`) are acknowledged and not stored again.
+brings are ignored (tolerant reader) and not hashed. A record whose `schemaVersion` is missing or below 1, or that lacks a required
+field, is dropped with a warning naming the reason. Duplicates (same `decisionId`) are acknowledged and not stored again.
 UPDATE, DELETE and TRUNCATE are refused by a trigger; only the retention function removes days older than 1 January
 five years before the current year. `GET /v1/audit/me` ("who saw my data": records whose `subject` or `owner` is the
 caller, made by someone else) and `GET /v1/audit/chain/{day}` are in

@@ -1,6 +1,7 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.messaging.Bus
+import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.messaging.JdbcIdempotencyStore
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens
@@ -194,6 +195,30 @@ class DocumentsTest : DocumentsTestBase() {
         intake.handle("document.extracted", extractedEvent(case, doc))
         proposalStatus(doc) shouldBe "pending"
         itemCount(case.id) shouldBe 0
+    }
+
+    @Test
+    fun `PV15b extracted and failed events of a newer schema version with unknown fields are taken like any other`() {
+        val owner = user()
+        val case = newCase(owner)
+        val doc = UUID.randomUUID()
+        intake.handle("document.extracted", FutureEvents.newer("document.extracted", String(extractedEvent(case, doc))))
+        proposalStatus(doc) shouldBe "pending"
+
+        val failedDoc = UUID.randomUUID()
+        val failed =
+            json.writeValueAsString(
+                mapOf(
+                    "documentId" to failedDoc,
+                    "ownerId" to owner,
+                    "caseId" to case.id,
+                    "taxYear" to 2026,
+                    "status" to "unknown",
+                    "reason" to "unreadable",
+                ),
+            )
+        intake.handle("document.failed", FutureEvents.newer("document.failed", failed))
+        proposalStatus(failedDoc) shouldBe "failed"
     }
 
     @Test

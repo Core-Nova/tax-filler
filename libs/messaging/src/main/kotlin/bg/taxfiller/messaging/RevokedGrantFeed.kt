@@ -8,6 +8,7 @@ import io.nats.client.api.DeliverPolicy
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.time.ZoneOffset
 
 /** Where [RevokedGrantFeed] reads and how far back it replays on start. */
@@ -21,8 +22,10 @@ data class RevokedGrantFeedSettings(
 
 /**
  * Fills a [RevokedGrantCache] from `identity.grant.revoked.v1` (PV11). One ephemeral ordered consumer per instance (no
- * durable: every instance needs every revocation), starting at now minus [RevokedGrantFeedSettings.replay]. Connects in
- * the background and retries, so the service starts without NATS; until then it knows only what it already knew.
+ * durable: every instance needs every revocation), starting at the moment of [start] minus [RevokedGrantFeedSettings.replay]
+ * (not the moment the connection succeeds: a slow or retried connect must not make a revocation published meanwhile fall
+ * outside the window). Connects in the background and retries, so the service starts without NATS; until then it knows
+ * only what it already knew.
  * Never logs a payload.
  */
 class RevokedGrantFeed(
@@ -43,10 +46,14 @@ class RevokedGrantFeed(
     private var connection: Connection? = null
     private var starter: Thread? = null
 
+    /** When [start] was called: the replay window counts back from here, not from when the connection succeeds. */
+    private var startedAt: Instant = Instant.EPOCH
+
     @Synchronized
     fun start(): RevokedGrantFeed {
         if (running) return this
         running = true
+        startedAt = clock.instant()
         starter =
             Thread(::connectAndSubscribe, "revoked-grants-$clientName").also {
                 it.isDaemon = true
@@ -93,7 +100,7 @@ class RevokedGrantFeed(
                 ConsumerConfiguration
                     .builder()
                     .deliverPolicy(DeliverPolicy.ByStartTime)
-                    .startTime(clock.instant().minus(settings.replay).atZone(ZoneOffset.UTC))
+                    .startTime(startedAt.minus(settings.replay).atZone(ZoneOffset.UTC))
                     .build(),
             ).build()
 

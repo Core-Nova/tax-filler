@@ -20,9 +20,11 @@ sealed interface ParsedDecision {
 }
 
 /**
- * Reads `audit.decision.v1` as a tolerant reader: fields it does not know are ignored (an additive change keeps
- * `schemaVersion` 1), a missing required field or another `schemaVersion` is rejected. The time is normalised to
- * the contract's form (UTC, milliseconds), so the canonical JSON the hash covers is the same on every reading.
+ * Reads `audit.decision.v1` as a tolerant reader (PV15b): fields it does not know are ignored, and a `schemaVersion`
+ * above the one it was built for is read like the known one (a producer one release ahead must not lose access
+ * decisions); only the fields it knows are stored and hashed. A missing or non-numeric `schemaVersion`, one below 1, or
+ * a missing required field is rejected. The time is normalised to the contract's form (UTC, milliseconds), so the
+ * canonical JSON the hash covers is the same on every reading.
  */
 class DecisionEventMapper(
     private val json: ObjectMapper,
@@ -36,9 +38,7 @@ class DecisionEventMapper(
             }
         if (node == null || !node.isObject) return ParsedDecision.Rejected("malformed_json")
         val version = node.path("schemaVersion")
-        if (!version.isInt ||
-            version.intValue() != DecisionRecord.SCHEMA_VERSION
-        ) {
+        if (!version.isInt || version.intValue() < DecisionRecord.SCHEMA_VERSION) {
             return ParsedDecision.Rejected("unsupported_schema_version")
         }
         val missing = REQUIRED.firstOrNull { !node.path(it).isTextual || node.path(it).textValue().isEmpty() }

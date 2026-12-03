@@ -1,6 +1,7 @@
 package bg.taxfiller.notification
 
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.notification.event.UserDeletedListener
 import bg.taxfiller.notification.model.EmailRequest
 import bg.taxfiller.notification.service.EmailDispatchService
@@ -55,6 +56,14 @@ class UserErasureTest {
             Event("user.deleted", json.writeValueAsBytes(mapOf("userId" to userId.toString())), UUID.randomUUID().toString(), 1),
         )
 
+    private fun deliverNewer(userId: UUID) =
+        listener.onEvent(
+            FutureEvents.newerEvent(
+                "user.deleted",
+                """{"eventId":"${UUID.randomUUID()}","occurredAt":"2026-11-17T10:00:00Z","userId":"$userId"}""",
+            ),
+        )
+
     private fun logRows(userId: UUID): Int =
         jdbc
             .sql("select count(*) from message_log where recipient_user_id = ?")
@@ -68,6 +77,16 @@ class UserErasureTest {
             .param(userId.toString())
             .query(String::class.java)
             .list()
+
+    @Test
+    fun `PV15b a user_deleted of a newer schema version with unknown fields erases like any other`() {
+        val gone = UUID.randomUUID()
+        send(gone)
+        logRows(gone) shouldBe 1
+        deliverNewer(gone)
+        logRows(gone) shouldBe 0
+        confirmations(gone) shouldHaveSize 1
+    }
 
     @Test
     fun `erases the message log of that user and nothing of another`() {

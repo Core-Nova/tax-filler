@@ -3,6 +3,7 @@ package bg.taxfiller.notification
 import bg.taxfiller.messaging.Bus
 import bg.taxfiller.messaging.EmailRecipient
 import bg.taxfiller.messaging.EmailRequested
+import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.messaging.JetStreamCommandPublisher
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.StreamSpec
@@ -114,6 +115,15 @@ class EmailCommandEndToEndTest {
             )
         message shouldContain "Потвърдете имейла си"
         message shouldContain "token=e2e-$id"
+    }
+
+    @Test
+    fun `PV15b a command of a newer schema version with an unknown field is sent like any other`() {
+        val id = "e2e-future-" + UUID.randomUUID()
+        val body = FutureEvents.newer(subject, json.writeValueAsString(command(id, "e2e-$id@example.test")))
+        publisher.publish(subject, id, body)
+        await("the sent row") { log.statusOf(id)?.code == "sent" }
+        mailpitCount("e2e-$id@example.test") shouldBe 1
     }
 
     @Test

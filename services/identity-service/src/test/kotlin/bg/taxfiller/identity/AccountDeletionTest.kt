@@ -4,6 +4,7 @@ import bg.taxfiller.identity.event.ErasureConfirmationListener
 import bg.taxfiller.identity.service.UserSessions
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxStore
 import bg.taxfiller.security.Role
@@ -298,6 +299,19 @@ class AccountDeletionTest : IdentityTestBase() {
             1,
         ),
     )
+
+    @Test
+    fun `PV15b a confirmation of a newer schema version with unknown fields is recorded like any other`() {
+        val (id, _) = createUser()
+        deleteMe(id).andExpect { status { isAccepted() } }
+        val body = """{"eventId":"${UUID.randomUUID()}","occurredAt":"2026-11-17T10:00:00Z","userId":"$id","service":"filing-service"}"""
+        confirmations.onEvent(FutureEvents.newerEvent("user.erasure_completed", body))
+        jdbc
+            .sql("select count(*) from user_erasure where user_id = ?")
+            .param(id)
+            .query(Int::class.java)
+            .single() shouldBe 1
+    }
 
     @Test
     fun `confirmations are recorded once per service, for deleted accounts and expected services only`() {

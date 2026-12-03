@@ -1,8 +1,10 @@
 package bg.taxfiller.submission
 
+import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.messaging.RevokedGrantCache
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.TestTokens
+import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -54,6 +56,29 @@ class RevokedGrantTest {
 
         mvc
             .post("/v1/preparations") {
+                header("Authorization", auth)
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"caseId":"$caseId","caseVersion":3}"""
+            }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("grant_expired") }
+            }
+    }
+
+    @Test
+    fun `PV15b a revocation of a newer schema version with unknown fields refuses the grant like any other`() {
+        val client = UUID.randomUUID().toString()
+        val caseId = filing.add(client)
+        val grant = "g-" + UUID.randomUUID()
+        val auth =
+            "Bearer ${tokens.delegatedUnder(grant, client, UUID.randomUUID().toString(), setOf(Scopes.FILING_PREPARE, Scopes.CASE_READ))}"
+        val now = Instant.now()
+        // what RevokedGrantFeed hands the cache for each message
+        val payload = """{"grantId":"$grant","occurredAt":"$now","expiresAt":"${now.plus(Duration.ofDays(30))}","reason":"revoked"}"""
+        revoked.recordEvent(FutureEvents.newer("identity.grant.revoked.v1", payload)) shouldBe true
+
+        mvc
+            .post("/preparations") {
                 header("Authorization", auth)
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"caseId":"$caseId","caseVersion":3}"""

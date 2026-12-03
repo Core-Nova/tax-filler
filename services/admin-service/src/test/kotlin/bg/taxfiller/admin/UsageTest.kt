@@ -5,6 +5,7 @@ import bg.taxfiller.admin.model.UsageMetric
 import bg.taxfiller.admin.service.UsageEventHandler
 import bg.taxfiller.admin.service.UsageRecorder
 import bg.taxfiller.admin.service.UsageRequestGate
+import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.web.ProblemException
@@ -272,6 +273,32 @@ class UsageCountingTest {
         count("2026-11-16", UsageMetric.PROPOSALS_CONFIRMED, 2026) shouldBe 2
         count("2026-11-16", UsageMetric.FIELDS_CONFIRMED, 2026) shouldBe 20
         count("2026-11-16", UsageMetric.FIELDS_CORRECTED, 2026) shouldBe 4
+    }
+
+    @Test
+    fun `PV15b every usage subject counts a payload of a newer schema version with unknown fields like the known one`() {
+        val at = "2026-11-16T09:00:00Z"
+        val bodies =
+            listOf(
+                Triple("user.registered", userJson(UUID.randomUUID(), at), UsageMetric.SIGNUPS),
+                Triple("user.verified", userJson(UUID.randomUUID(), at), UsageMetric.VERIFIED),
+                Triple("case.created", caseJson(UUID.randomUUID(), at), UsageMetric.CASES_STARTED),
+                Triple("case.proposal_confirmed", proposalJson(UUID.randomUUID(), at, 4, 1), UsageMetric.PROPOSALS_CONFIRMED),
+                Triple("notify.email.sent", emailJson(UUID.randomUUID(), at), UsageMetric.EMAILS_SENT),
+                Triple("notify.email.failed", emailJson(UUID.randomUUID(), at), UsageMetric.EMAILS_FAILED),
+            )
+        bodies.forEach { (subject, body, _) -> handler.handle(subject, UUID.randomUUID().toString(), FutureEvents.newer(subject, body)) }
+        count("2026-11-16", UsageMetric.SIGNUPS) shouldBe 1
+        count("2026-11-16", UsageMetric.VERIFIED) shouldBe 1
+        count("2026-11-16", UsageMetric.CASES_STARTED, 2026) shouldBe 1
+        count("2026-11-16", UsageMetric.PROPOSALS_CONFIRMED, 2026) shouldBe 1
+        count("2026-11-16", UsageMetric.EMAILS_SENT) shouldBe 1
+        count("2026-11-16", UsageMetric.EMAILS_FAILED) shouldBe 1
+        handler.handle("document.extracted", "extracted:f:v1", FutureEvents.newer("document.extracted", extractedJson(0.95)))
+        handler.handle("document.failed", "failed:f:v1", FutureEvents.newer("document.failed", FAILED_JSON))
+        val today = LocalDate.now(UsageRecorder.SOFIA).toString()
+        count(today, UsageMetric.SCANS_READ) shouldBe 1
+        count(today, UsageMetric.SCANS_FAILED) shouldBe 1
     }
 
     @Test

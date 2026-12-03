@@ -2,6 +2,7 @@ package bg.taxfiller.filing
 
 import bg.taxfiller.filing.event.UserDeletedListener
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FutureEvents
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -107,6 +108,19 @@ class UserErasureTest : StatusTestBase() {
             .query(Int::class.java)
             .single() shouldBe
             1
+    }
+
+    @Test
+    fun `PV15b a user_deleted of a newer schema version with unknown fields erases like any other`() {
+        val gone = user()
+        val kept = user()
+        val goneCase = fullCase(gone)
+        val keptCase = fullCase(kept)
+        val body = """{"eventId":"${UUID.randomUUID()}","occurredAt":"2026-11-17T10:00:00Z","userId":"$gone"}"""
+        listener.onEvent(FutureEvents.newerEvent("user.deleted", body))
+        cases.find(goneCase.id) shouldBe null
+        cases.find(keptCase.id) shouldNotBe null
+        confirmations(gone) shouldHaveSize 1
     }
 
     @Test

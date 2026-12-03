@@ -48,6 +48,14 @@ class RevokedGrantCacheTest {
     }
 
     @Test
+    fun `an event of a newer schema version with unknown fields is kept`() {
+        val cache = RevokedGrantCache(MovableClock(start))
+        val body = """{"grantId":"g-new","occurredAt":"2026-03-01T11:59:00Z","expiresAt":"2026-06-30T00:00:00Z","reason":"revoked"}"""
+        cache.recordEvent(FutureEvents.newer(GrantEvents.REVOKED, body)) shouldBe true
+        cache.ids() shouldContainExactly setOf("g-new")
+    }
+
+    @Test
     fun `a grant that already ended is not kept`() {
         val cache = RevokedGrantCache(MovableClock(start))
         cache.record("g-1", start.minusSeconds(60), start.minusSeconds(1))
@@ -107,12 +115,59 @@ class RevokedGrantFeedTest {
     @Test
     fun `nothing before the replay window is read`() {
         publish("g-old", Instant.now())
-        Thread.sleep(1500)
+        // The window is judged by the NATS server's clock against this JVM's, and in the WSL VM the two differ by up to
+        // a second in either direction (measured +-0.7 s, changing from minute to minute): the margins (2.5 s each
+        // way) absorb that. The old 0.5 s window and 1.5 s sleep did not, which is why the test failed now and then.
+        Thread.sleep(5000)
         val cache = RevokedGrantCache(Clock.systemUTC())
-        feed(cache, Duration.ofMillis(500))
+        // No waiting for the subscription: the window counts from start(), so a slow connect cannot lose g-new.
+        feed(cache, Duration.ofMillis(2500))
         publish("g-new", Instant.now())
         waitFor { "g-new" in cache.ids() }
         cache.ids() shouldContainExactly setOf("g-new")
+    }
+
+    @Test
+    fun `a revocation published while the connection is still being made is not lost`() {
+        val cache = RevokedGrantCache(Clock.systemUTC())
+        // The first reading of the clock (start) is the real time, every later one an hour on: a feed that counted its
+        // window from the moment of subscribing would start an hour after the revocation and never see it.
+        val readings =
+            java.util.concurrent.atomic
+                .AtomicInteger()
+        val clock =
+            object : Clock() {
+                override fun getZone(): ZoneOffset = ZoneOffset.UTC
+
+                override fun withZone(zone: java.time.ZoneId?): Clock = this
+
+                override fun instant(): Instant =
+                    Instant.now().plus(
+                        if (readings.getAndIncrement() ==
+                            0
+                        ) {
+                            Duration.ZERO
+                        } else {
+                            Duration.ofHours(1)
+                        },
+                    )
+            }
+        RevokedGrantFeed(NATS, "test-$tag", cache, clock, RevokedGrantFeedSettings(spec, subject, Duration.ofSeconds(5)))
+            .also { feeds += it }
+            .start()
+        publish("g-early", Instant.now())
+        waitFor { "g-early" in cache.ids() }
+    }
+
+    @Test
+    fun `a payload from a newer producer, with fields unknown here, is read like any other`() {
+        val cache = RevokedGrantCache(Clock.systemUTC())
+        val feed = feed(cache)
+        waitFor { feed.subscribed }
+        val now = Instant.now()
+        val payload = """{"grantId":"g-newer","occurredAt":"$now","expiresAt":"${now.plus(Duration.ofDays(30))}","reason":"revoked"}"""
+        nc.jetStream().publish(subject, FutureEvents.newer(GrantEvents.REVOKED, payload))
+        waitFor { "g-newer" in cache.ids() }
     }
 
     private fun feed(
@@ -135,7 +190,8 @@ class RevokedGrantFeedTest {
     }
 
     private fun waitFor(condition: () -> Boolean) {
-        val deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos()
+        // Generous: the full parallel build runs many JVMs and test databases on the same machine.
+        val deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos()
         while (!condition()) {
             check(System.nanoTime() < deadline) { "condition not met in time" }
             Thread.sleep(50)

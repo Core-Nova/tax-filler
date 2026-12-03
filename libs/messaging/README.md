@@ -45,5 +45,13 @@ Never log message data: events can carry personal data.
   `upcasters` and apply them before the handler; `Event.schemaVersion` is the version after upcasting (1 when absent).
   The ordered followers (`RevokedGrantFeed`, libs/flags `FlagsChangedSubscriber`) read their payloads tolerantly and
   have no upcasters yet.
+- Tolerant-reader tests (PV15b): `FutureEvents` (test fixtures of this library, `testImplementation(testFixtures(project(":libs:messaging")))`)
+  turns a realistic sample payload into what a producer one release ahead sends: an unknown field (top level and nested)
+  and `schemaVersion` one above the subject's current one. Every consumer has a test that feeds it through its real
+  handler and asserts the effect (admin usage counts, audit decisions and `user.deleted`, notification email and
+  erasure, filing and submission erasure, document events and revoked grants, identity erasure confirmations, and
+  document-service's scan, `user.deleted` and revoked-grant handlers in `tests/service/test_tolerant_reader.py`).
+  A new consumer adds one. `RevokedGrantFeed` counts its replay window from `start()`, not from the moment the connection
+  succeeds, so a slow connect cannot lose a revocation published meanwhile.
 - Rules: an additive change keeps the version; a breaking one raises it in `versions.yaml` and in the catalogue
   (`x-schema-version`) and registers an upcaster in each consumer. Consumers ignore fields they do not know.

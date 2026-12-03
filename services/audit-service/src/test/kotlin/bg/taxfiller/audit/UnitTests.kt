@@ -8,6 +8,7 @@ import bg.taxfiller.audit.repository.DecisionPurger
 import bg.taxfiller.audit.repository.ErasedSubjectWriter
 import bg.taxfiller.audit.service.HashChain
 import bg.taxfiller.audit.service.RetentionService
+import bg.taxfiller.messaging.FutureEvents
 import bg.taxfiller.security.authz.DecisionRecords
 import bg.taxfiller.testing.assertEveryEndpointDeclaresAccess
 import bg.taxfiller.testing.assertLayeredArchitecture
@@ -94,10 +95,18 @@ class DecisionEventMapperTest {
     }
 
     @Test
-    fun `another schema version, a missing field or garbage is rejected with a reason`() {
+    fun `a newer schema version is read like the known one, with unknown fields ignored`() {
+        val payload = FutureEvents.newer("audit.decision.v1", DecisionRecords.toJson(sample))
+        String(payload).contains("\"schemaVersion\":2") shouldBe true
+        (mapper.parse(payload) as ParsedDecision.Valid).record shouldBe sample
+    }
+
+    @Test
+    fun `a schema version below 1, a missing field or garbage is rejected with a reason`() {
         val json = DecisionRecords.toJson(sample)
-        (parse(json.replace("\"schemaVersion\":1", "\"schemaVersion\":2")) as ParsedDecision.Rejected).reason shouldBe
+        (parse(json.replace("\"schemaVersion\":1", "\"schemaVersion\":0")) as ParsedDecision.Rejected).reason shouldBe
             "unsupported_schema_version"
+        (parse(json.replace("\"schemaVersion\":1,", "")) as ParsedDecision.Rejected).reason shouldBe "unsupported_schema_version"
         (parse(json.replace("\"subject\":\"${sample.subject}\",", "")) as ParsedDecision.Rejected).reason shouldBe "missing_subject"
         (parse(json.replace("\"result\":\"allow\"", "\"result\":\"maybe\"")) as ParsedDecision.Rejected).reason shouldBe "invalid_result"
         (parse(json.replace(sample.decisionId, "not-a-uuid")) as ParsedDecision.Rejected).reason shouldBe "invalid_decision_id"
