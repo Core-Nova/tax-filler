@@ -3,7 +3,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Manrope:wght@400;500;600;700;800&family=Nunito:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=Literata:opsz,wght@7..72,500;7..72,600&family=Golos+Text:wght@400;500;600;700&family=Rubik:wght@400;500;600;700&family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Manrope:wght@400;500;600;700;800&family=Nunito:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=Literata:opsz,wght@7..72,500;7..72,600&family=Golos+Text:wght@400;500;600;700&family=Rubik:wght@400;500;600;700&family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@500;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Instrument+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
 <style>
 /* Demo chrome (the toolbar around the app) follows the viewer's light or dark theme.
    The app inside reads only --t-* variables, which the theme engine sets from the chosen theme. */
@@ -203,7 +203,95 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .slots i.on { background: var(--t-accent2); }
 .note { border-left: 3px solid var(--t-warning); padding: var(--t-sp-2) var(--t-sp-3); background: color-mix(in srgb, var(--t-warning) 8%, var(--t-surface)); border-radius: 0 var(--t-r-input) var(--t-r-input) 0; }
 .check { display: flex; gap: 10px; align-items: flex-start; }
+.btn.signout { align-self: flex-start; }
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: var(--t-sp-4); z-index: 6; }
+.dialog { background: var(--t-surface); color: var(--t-text); border-radius: var(--t-r-card); padding: var(--t-sp-5) var(--t-sp-4) var(--t-sp-4); width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: var(--t-sp-3); box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.dialog .row { justify-content: flex-end; }
 .check input { width: 20px; height: 20px; accent-color: var(--t-brand); margin-top: 2px; }
+
+/* =========================================================================
+   LAYOUT THEMES. These change the shape of the app, not only its colours.
+   ========================================================================= */
+.swatch em { display: block; font-style: normal; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ch-accent); margin-top: 4px; }
+
+/* Chat: the interview is a conversation with Mara; answers are reply chips. */
+.x-chat .app { background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--t-text) 8%, transparent) 1px, transparent 0) 0 0 / 18px 18px, var(--t-bg); }
+.x-chat .guide h2 { background: var(--t-surface); padding: 14px 18px; border-radius: 4px 22px 22px 22px; font-size: 20px; box-shadow: var(--t-shadow); font-weight: 700; }
+.x-chat .tiles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.x-chat .tile { border-radius: 22px 22px 4px 22px; border: 0; background: var(--t-brand-tint); color: var(--t-brand); font-weight: 700; padding: 12px 20px; }
+.x-chat .tile[aria-pressed="true"] { background: var(--t-brand); color: var(--t-on-brand); }
+.x-chat .tile .key { display: none; }
+.x-chat .steps { border-left: 2px dashed var(--t-border); margin-left: 14px; padding-left: 18px; }
+.x-chat .step { border-radius: 18px; }
+.x-chat .step .dot { margin-left: -36px; background: var(--t-bg); }
+.x-chat .step.done .dot { background: var(--t-success); }
+.x-chat .progress { height: 4px; }
+
+/* Loud paper: thick ink borders, hard offset shadows, loud flat colour. */
+.x-brutal .card, .x-brutal .tile, .x-brutal .step, .x-brutal .btn, .x-brutal .field input, .x-brutal .drop, .x-brutal .bubble, .x-brutal .iconbtn { border: 3px solid var(--t-text) !important; box-shadow: 5px 5px 0 var(--t-text); }
+.x-brutal .btn:active, .x-brutal .tile:active, .x-brutal .step:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--t-text); }
+.x-brutal .btn.ghost { box-shadow: none; border-color: transparent !important; }
+.x-brutal h2 { text-transform: uppercase; }
+.x-brutal .topbar { background: var(--t-accent2); border-bottom: 3px solid var(--t-text); }
+.x-brutal .topbar .logo, .x-brutal .topbar .iconbtn { color: var(--t-on-accent2); }
+.x-brutal .tabbar { border-top: 3px solid var(--t-text); }
+.x-brutal .tile[aria-pressed="true"] { background: var(--t-accent2); color: var(--t-on-accent2); }
+.x-brutal .tile .key { border: 2px solid var(--t-text); transform: rotate(-6deg); font-weight: 800; }
+.x-brutal .step:nth-child(odd) { transform: rotate(-.6deg); }
+.x-brutal .step:nth-child(even) { transform: rotate(.6deg); }
+.x-brutal .progress { height: 14px; border: 3px solid var(--t-text); background: var(--t-surface); border-radius: 0; }
+.x-brutal .progress i { border-radius: 0; }
+.x-brutal .avatar { border: 3px solid var(--t-text); border-radius: 0; }
+
+/* Aurora glass: frosted panels over a colour field; the main action glows. */
+.x-glass .app { background: radial-gradient(60% 50% at 15% 10%, var(--t-accent2) 0, transparent 70%), radial-gradient(50% 45% at 90% 30%, var(--t-brand) 0, transparent 70%), radial-gradient(60% 50% at 50% 100%, var(--t-good) 0, transparent 70%), var(--t-bg); }
+.x-glass .card, .x-glass .tile, .x-glass .step, .x-glass .bubble, .x-glass .drop, .x-glass .topbar, .x-glass .tabbar, .x-glass .side, .x-glass .field input { background: color-mix(in srgb, var(--t-surface) 58%, transparent) !important; backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); border-color: color-mix(in srgb, #fff 35%, transparent) !important; }
+.x-glass .btn.primary { box-shadow: 0 0 0 1px color-mix(in srgb, #fff 30%, transparent), 0 8px 30px var(--t-brand); }
+.x-glass .tile[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--t-brand), 0 0 24px var(--t-brand); }
+.x-glass .progress { background: color-mix(in srgb, var(--t-surface) 50%, transparent); }
+.x-glass .progress i { background: linear-gradient(90deg, var(--t-accent2), var(--t-brand)); box-shadow: 0 0 12px var(--t-brand); }
+.x-glass .amount { background: linear-gradient(90deg, var(--t-brand), var(--t-accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Weekend paper: a magazine page. Rules instead of boxes, big serif, numbered chapters. */
+.x-edit .card, .x-edit .step, .x-edit .tile, .x-edit .bubble { background: transparent !important; border: 0 !important; border-top: 1px solid var(--t-text) !important; border-radius: 0 !important; box-shadow: none !important; }
+.x-edit .card { padding-inline: 0; }
+.x-edit h2 { font-size: calc(var(--t-fs-h1) * 1.35); line-height: 1.02; letter-spacing: -.02em; }
+.x-edit .guide .avatar { display: none; }
+.x-edit .bubble { padding-inline: 0; font-style: italic; }
+.x-edit .steps { gap: 0; }
+.x-edit .step { padding-inline: 0; }
+.x-edit .step .dot { border: 0; width: 56px; font-family: var(--t-font-head); font-size: 34px; font-weight: 800; color: var(--t-brand); place-items: center start; }
+.x-edit .step.done .dot { background: transparent; color: var(--t-success); }
+.x-edit .tiles { gap: 0; }
+.x-edit .tile { font-family: var(--t-font-head); font-size: 24px; padding-inline: 0; }
+.x-edit .tile[aria-pressed="true"] { color: var(--t-brand); }
+.x-edit .tile .key { border: 0; font-family: var(--t-font-body); font-size: 12px; }
+.x-edit .tile[aria-pressed="true"] .key { background: transparent; color: var(--t-brand); }
+.x-edit .progress { height: 2px; border-radius: 0; }
+.x-edit .pill { background: transparent; border: 1px solid currentColor; }
+.x-edit .topbar { border-bottom: 3px double var(--t-text); }
+.x-edit .topbar .logo { font-size: 24px; letter-spacing: .08em; text-transform: uppercase; }
+.x-edit .topbar .logo i { display: none; }
+.desktop.x-edit .page { max-width: 760px; }
+
+/* Colour blocks: the app is a deck of large colour blocks you tap. */
+.x-cards .tiles { grid-template-columns: 1fr 1fr; gap: 12px; }
+.x-cards .tile { flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 132px; font-size: 21px; font-weight: 800; border: 0; padding: 16px; box-shadow: none; }
+.x-cards .tile .key { width: 40px; height: 40px; font-size: 18px; border: 0; background: color-mix(in srgb, var(--t-text) 8%, transparent); }
+.x-cards .tile:nth-child(4n+1), .x-cards .step:nth-child(4n+1) { background: var(--t-brand-tint); }
+.x-cards .tile:nth-child(4n+2), .x-cards .step:nth-child(4n+2) { background: var(--t-accent2-tint); }
+.x-cards .tile:nth-child(4n+3), .x-cards .step:nth-child(4n+3) { background: var(--t-good-tint); }
+.x-cards .tile:nth-child(4n+4), .x-cards .step:nth-child(4n+4) { background: color-mix(in srgb, var(--t-error) 14%, var(--t-surface)); }
+.x-cards .tile[aria-pressed="true"] { outline: 4px solid var(--t-text); outline-offset: -4px; background: var(--t-brand-tint); }
+.x-cards .tile[aria-pressed="true"] .key { background: var(--t-text); color: var(--t-bg); }
+.x-cards .guide { flex-direction: column; }
+.x-cards .guide h2 { font-size: 30px; line-height: 1.1; }
+.x-cards .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.x-cards .step { flex-direction: column; align-items: flex-start; min-height: 140px; border: 0; box-shadow: none; }
+.x-cards .step:last-child { grid-column: 1 / -1; min-height: 90px; }
+.x-cards .step .txt b { font-size: 20px; }
+.x-cards .btn.block { position: sticky; bottom: 12px; box-shadow: 0 10px 24px rgba(0,0,0,.18); }
+.x-cards .progress { height: 10px; }
 </style>
 
 <header class="bar">
@@ -238,6 +326,26 @@ const THEMES = [
   { id: 'indigo', name: 'Indigo (today)', why: 'Today\'s tokens in apps/client: indigo brand, gold for good news, Source Serif questions over Inter. Calm and official.',
     light: { bg: '#FAF9F6', surface: '#FFFFFF', text: '#1B1F3B', text2: '#585D70', brand: '#4338CA', brandPressed: '#3730A3', brandTint: '#EEF0FD', onBrand: '#FFFFFF', accent2: '#F4B740', onAccent2: '#1B1F3B', accent2Tint: '#FEF3D6', good: '#F4B740', goodTint: '#FEF3D6', success: '#15803D', warning: '#B45309', error: '#B91C1C', border: '#E3E5EC', inputBg: '#FFFFFF' },
     dark: { bg: '#12131F', surface: '#1C1E2E', text: '#ECEDF7', text2: '#A3A6BD', brand: '#A5B4FC', brandPressed: '#C7D2FE', brandTint: '#272B52', onBrand: '#12131F', accent2: '#F4B740', onAccent2: '#12131F', accent2Tint: '#3A2E12', good: '#F4B740', goodTint: '#3A2E12', success: '#4ADE80', warning: '#FB923C', error: '#F87171', border: '#2E3150', inputBg: '#161827' } },
+  { id: 'chat', layout: 'chat', name: 'Chat with Mara', why: 'New layout: the interview is a conversation. Mara asks in speech bubbles, your answers are reply chips on the right, and the five stages hang on a dashed timeline. Teal messenger colours, Bricolage Grotesque.',
+    t: { fontBody: '"Bricolage Grotesque", system-ui, sans-serif', fontHead: '"Bricolage Grotesque", system-ui, sans-serif', fontNum: '"Bricolage Grotesque", system-ui, sans-serif', fwHead: 800, rCard: '22px', rInput: '18px', rTile: '22px', rButton: '999px', cardBorder: '0 solid transparent', shadow: '0 2px 10px rgba(0,60,70,.08)' },
+    light: { bg: '#EAF4F4', surface: '#FFFFFF', text: '#0E2A2E', text2: '#4C6467', brand: '#00737C', brandPressed: '#005F66', brandTint: '#D5EEEF', onBrand: '#FFFFFF', accent2: '#FF8A5B', onAccent2: '#2A0F04', accent2Tint: '#FFE6DB', good: '#FFB547', goodTint: '#FFF0D6', success: '#00737C', warning: '#A85A00', error: '#C0392B', border: '#CFE2E3', inputBg: '#FFFFFF' },
+    dark: { bg: '#0B1B1D', surface: '#132A2D', text: '#E3F3F3', text2: '#9CB8BA', brand: '#3CC9D2', brandPressed: '#6FD9DF', brandTint: '#123D41', onBrand: '#04181A', accent2: '#FF9D76', onAccent2: '#2A0F04', accent2Tint: '#3D2318', good: '#FFC56E', goodTint: '#3A2E14', success: '#3CC9D2', warning: '#F0A24B', error: '#FF7A6E', border: '#22403F', inputBg: '#0F2224' } },
+  { id: 'brutal', layout: 'brutal', name: 'Loud paper', why: 'New layout: neo-brutalist. Thick ink borders, hard offset shadows that press in when tapped, slightly tilted stage cards, a chunky progress bar, mono numbers. Acid yellow on cream. Memorable and a little cheeky.',
+    t: { fontBody: '"Space Grotesk", system-ui, sans-serif', fontHead: '"Space Grotesk", system-ui, sans-serif', fontNum: '"JetBrains Mono", monospace', fwHead: 700, lsHead: '-0.01em', rCard: '0', rInput: '0', rTile: '0', rButton: '0', rPill: '0', btnCase: 'uppercase', btnLs: '.04em', cardBorder: '3px solid var(--t-text)', shadow: '5px 5px 0 var(--t-text)' },
+    light: { bg: '#FFF8E7', surface: '#FFFFFF', text: '#111111', text2: '#3D3D3D', brand: '#2F3BFF', brandPressed: '#1E28D6', brandTint: '#E3E5FF', onBrand: '#FFFFFF', accent2: '#E4FF3A', onAccent2: '#111111', accent2Tint: '#F6FFC2', good: '#FF5CA8', goodTint: '#FFE0EF', success: '#0A7D3B', warning: '#A35200', error: '#D7261E', border: '#111111', inputBg: '#FFFFFF' },
+    dark: { bg: '#141414', surface: '#1F1F1F', text: '#F5F5F0', text2: '#C9C9C2', brand: '#8A92FF', brandPressed: '#AEB3FF', brandTint: '#262A5C', onBrand: '#0A0A0A', accent2: '#D6F03A', onAccent2: '#0A0A0A', accent2Tint: '#3A4210', good: '#FF7AB8', goodTint: '#42182C', success: '#5FD38D', warning: '#F2A44A', error: '#FF6B63', border: '#F5F5F0', inputBg: '#1A1A1A' } },
+  { id: 'glass', layout: 'glass', name: 'Aurora glass', why: 'New layout: frosted panels float over a colour field of violet, pink and amber. The main button and the chosen answer glow and the refund amount is a gradient. Feels like a modern phone OS.',
+    t: { fontBody: '"Instrument Sans", system-ui, sans-serif', fontHead: '"Instrument Sans", system-ui, sans-serif', fontNum: '"Instrument Sans", system-ui, sans-serif', fwHead: 700, lsHead: '-0.02em', fsH1: '30px', fsAmount: '40px', rCard: '26px', rInput: '16px', rTile: '20px', rButton: '999px', cardBorder: '1px solid transparent', shadow: '0 10px 40px rgba(40,20,90,.12)' },
+    light: { bg: '#F3EEFF', surface: '#FFFFFF', text: '#1C1433', text2: '#5B5274', brand: '#7B3FF2', brandPressed: '#6229D6', brandTint: '#EDE4FF', onBrand: '#FFFFFF', accent2: '#FF6FB5', onAccent2: '#2A0718', accent2Tint: '#FFE3F1', good: '#FFC46B', goodTint: '#FFF1DA', success: '#138A57', warning: '#A85A00', error: '#C62B4B', border: '#E4DAF7', inputBg: '#FFFFFF' },
+    dark: { bg: '#0D0A1A', surface: '#1B1530', text: '#F1ECFF', text2: '#B4A9D6', brand: '#A57CFF', brandPressed: '#C1A5FF', brandTint: '#2C2150', onBrand: '#0D0A1A', accent2: '#FF6FB5', onAccent2: '#2A0718', accent2Tint: '#3E1730', good: '#FFB347', goodTint: '#3A2A12', success: '#55D99B', warning: '#F2A44A', error: '#FF7A93', border: '#3A2F5C', inputBg: '#151027' } },
+  { id: 'edit', layout: 'edit', name: 'Weekend paper', why: 'New layout: a magazine spread. No boxes, only thin rules; huge Fraunces headlines; the stages are big numbered chapters and answers are lines you tap. Calm and literary.',
+    t: { fontBody: '"Instrument Sans", system-ui, sans-serif', fontHead: 'Fraunces, Georgia, serif', fontNum: 'Fraunces, Georgia, serif', fwHead: 800, fsH1: '30px', fsAmount: '46px', rCard: '0', rInput: '0', rTile: '0', rButton: '0', rPill: '0', cardBorder: '0 solid transparent', shadow: 'none', sp: [4, 8, 14, 20, 30, 44, 64] },
+    light: { bg: '#F7F3EA', surface: '#F7F3EA', text: '#1A1714', text2: '#5E574E', brand: '#B3261E', brandPressed: '#8E1D17', brandTint: '#F3E1DC', onBrand: '#FFFFFF', accent2: '#1A1714', onAccent2: '#F7F3EA', accent2Tint: '#EAE4D8', good: '#B3261E', goodTint: '#F1E7DA', success: '#2E6B3A', warning: '#9A5B12', error: '#B3261E', border: '#CFC6B6', inputBg: '#FFFDF8' },
+    dark: { bg: '#161412', surface: '#161412', text: '#EFE9DE', text2: '#B3AA9B', brand: '#FF7A6B', brandPressed: '#FF9E92', brandTint: '#3A201C', onBrand: '#161412', accent2: '#EFE9DE', onAccent2: '#161412', accent2Tint: '#2A2622', good: '#FF7A6B', goodTint: '#2E2420', success: '#86C796', warning: '#E3A35A', error: '#FF7A6B', border: '#3A352F', inputBg: '#1C1A17' } },
+  { id: 'cards', layout: 'cards', name: 'Colour blocks', why: 'New layout: everything is a big tappable block. Answers are a two-column grid of colour cards, the stages a bento grid, and the main button sticks to the bottom. Fast with one thumb, playful.',
+    t: { fontBody: 'Manrope, system-ui, sans-serif', fontHead: 'Manrope, system-ui, sans-serif', fontNum: 'Manrope, system-ui, sans-serif', fwHead: 800, lsHead: '-0.03em', rCard: '28px', rInput: '16px', rTile: '24px', rButton: '20px', cardBorder: '0 solid transparent', shadow: 'none' },
+    light: { bg: '#FFFFFF', surface: '#F4F4F6', text: '#121212', text2: '#5A5A66', brand: '#121212', brandPressed: '#333333', brandTint: '#DCEBFF', onBrand: '#FFFFFF', accent2: '#FFB4D0', onAccent2: '#121212', accent2Tint: '#FFE2EC', good: '#C8F169', goodTint: '#E8FAC4', success: '#2C7A2C', warning: '#A35200', error: '#FF7A45', border: '#E4E4EA', inputBg: '#F4F4F6' },
+    dark: { bg: '#0E0E10', surface: '#1A1A1E', text: '#F4F4F6', text2: '#A8A8B3', brand: '#F4F4F6', brandPressed: '#FFFFFF', brandTint: '#1F2E45', onBrand: '#0E0E10', accent2: '#FF8FB8', onAccent2: '#0E0E10', accent2Tint: '#43202D', good: '#B6E35A', goodTint: '#2C3A14', success: '#8BD68B', warning: '#F2A44A', error: '#FF8A5B', border: '#2A2A30', inputBg: '#1A1A1E' } },
   { id: 'fresh', name: 'Fresh green', why: 'Like Taxfix: one vivid green for every action, lilac, gold and blue as supporting colours, one rounded geometric sans, big friendly radii and plenty of white.',
     t: { fontBody: 'Manrope, system-ui, sans-serif', fontHead: 'Manrope, system-ui, sans-serif', fontNum: 'Manrope, system-ui, sans-serif', fwHead: 800, lsHead: '-0.02em', fsH1: '30px', rCard: '24px', rInput: '14px', rTile: '18px', rButton: '999px', btnPad: '15px 26px', cardBorder: '0 solid transparent', shadow: '0 8px 24px rgba(10,60,40,.08)' },
     light: { bg: '#F5F8F6', surface: '#FFFFFF', text: '#0F2A1F', text2: '#4E6259', brand: '#0A8F5A', brandPressed: '#077247', brandTint: '#E2F5EC', onBrand: '#FFFFFF', accent2: '#B9A6F2', onAccent2: '#1D1440', accent2Tint: '#EFEAFD', good: '#F2C94C', goodTint: '#FDF4D6', success: '#0A8F5A', warning: '#B7660B', error: '#C2362B', border: '#DCE6E1', inputBg: '#F7FAF8' },
@@ -508,7 +616,8 @@ R.account = () => `<div class="page">
   <button class="step" data-go="grants"><span class="dot">🤝</span><span class="txt"><b>${L('Достъп на счетоводител', 'Accountant access')}</b><span class="small muted">${L('кой може да попълва вместо теб', 'who may fill in for you')}</span></span>›</button>
   <button class="step" data-go="access"><span class="dot">👁</span><span class="txt"><b>${L('Кой видя данните ми', 'Who saw my data')}</b><span class="small muted">${L('всеки достъп от друг човек', 'every access by someone else')}</span></span>›</button>
   <div class="row"><button class="btn secondary" data-act="toast:${L('Архивът се подготвя (демо).', 'Preparing your archive (demo).')}">${L('Изтегли данните си', 'Download your data')}</button><button class="btn danger" data-act="toast:${L('В демото нищо не се изтрива.', 'Nothing is deleted in the demo.')}">${L('Изтрий профила', 'Delete account')}</button></div>
-  <button class="btn ghost" data-act="signout">${L('Изход', 'Sign out')}</button>
+  <div class="hr"></div>
+  <button class="btn secondary signout" data-act="signoutAsk">⎋ ${L('Изход', 'Sign out')}</button>
 </div>`;
 
 R.access = () => `<div class="page">
@@ -561,9 +670,9 @@ function nav(cur) {
 
 function render() {
   const dev = document.getElementById('device');
-  dev.className = 'device ' + prefs.dev;
-  const dark = prefs.mode === 'dark' || (prefs.mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    const dark = prefs.mode === 'dark' || (prefs.mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   const theme = THEMES.find(t => t.id === prefs.theme) || THEMES[0];
+  dev.className = 'device ' + prefs.dev + (theme.layout ? ' x-' + theme.layout : '');
   applyTheme(dev, theme, dark);
   let r = route();
   if (!S.signedIn) r = 'signin';
@@ -575,6 +684,13 @@ function render() {
     const n = nav(r);
     const acting = S.acting ? `<div class="acting">👤 ${L('Работиш от името на', 'Acting for')} <b>${S.acting}</b><button class="iconbtn" data-act="stopActing">${L('Край', 'Stop')}</button></div>` : '';
     dev.innerHTML = `<div class="app"><div class="topbar"><button class="logo" data-go="${S.role === 'acc' && !S.acting ? 'clients' : 'home'}"><i>Д</i>${L('Данък', 'Danak')}</button><span class="grow"></span><button class="iconbtn" data-go="account">${S.role === 'acc' ? L('Кантора „Пример“', 'Example Accounting') : 'Мария'}</button></div>${acting}<div class="layout">${n.side}<div class="main" id="main">${screen}</div></div>${n.tabs}</div>`;
+  }
+  if (S.confirmSignout) {
+    const m = document.createElement('div');
+    m.className = 'scrim'; m.dataset.act = 'signoutCancel';
+    m.innerHTML = `<div class="dialog" data-act="noop" role="alertdialog" aria-modal="true" aria-labelledby="so-t" aria-describedby="so-d"><h3 id="so-t">${L('Да излезеш ли?', 'Sign out?')}</h3><p id="so-d" class="muted">${L('Отговорите ти са запазени. Ще трябва да влезеш отново.', 'Your answers are saved. You will need to sign in again.')}</p><div class="row"><button class="btn ghost" data-act="signoutCancel" id="so-no">${L('Отказ', 'Cancel')}</button><button class="btn primary" data-act="signout">${L('Изход', 'Sign out')}</button></div></div>`;
+    dev.appendChild(m);
+    document.getElementById('so-no').focus();
   }
   if (S.toast) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = S.toast; dev.appendChild(t); const msg = S.toast; setTimeout(() => { if (S.toast === msg) { S.toast = ''; t.remove(); } }, 2600); }
   syncBar(theme);
@@ -623,7 +739,10 @@ const ACT = {
   actFor: id => { const c = S.clients.find(x => x.id === id); S.acting = c.name; S.status = c.status === 'filed' ? 'filed' : c.status; S.toast = L('Отваряме делото на клиента…', 'Opening the client\'s case…'); go('home'); },
   stopActing: () => { S.acting = null; go('clients'); },
   revoke: i => { S.grants.splice(Number(i), 1); toast(L('Достъпът е спрян веднага.', 'Access ended at once.')); },
-  signout: () => { S.signedIn = false; S.acting = null; go('signin'); },
+  noop: () => {},
+  signoutAsk: () => { S.confirmSignout = true; render(); },
+  signoutCancel: () => { S.confirmSignout = false; render(); },
+  signout: () => { S.confirmSignout = false; S.signedIn = false; S.acting = null; go('signin'); },
 };
 const FORMS = {
   signin: () => { S.signedIn = true; S.toast = L('Влезе успешно.', 'Signed in.'); go(S.role === 'acc' ? 'clients' : 'home'); },
@@ -644,6 +763,7 @@ document.getElementById('device').addEventListener('click', e => {
 });
 document.getElementById('device').addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (f) { e.preventDefault(); FORMS[f.dataset.form](); } });
 document.addEventListener('keydown', e => {
+  if (S.confirmSignout && e.key === 'Escape') return ACT.signoutCancel();
   if (route() !== 'interview' || /input|textarea/i.test(e.target.tagName)) return;
   const n = Number(e.key); const tiles = document.querySelectorAll('#device .tile');
   if (n >= 1 && n <= tiles.length) ACT.answer(n - 1);
@@ -661,7 +781,7 @@ function syncBar(theme) {
 }
 document.getElementById('themes').innerHTML = THEMES.map(t => {
   const f = Object.assign({}, BASE, t.t || {});
-  return `<button class="swatch" data-theme="${t.id}"><b style="font-family:${f.fontHead.replace(/"/g, '&quot;')}">${t.name}</b><span>${f.fontBody.split(',')[0].replace(/"/g, '')} · ${f.rCard} ${'corners'}</span><span class="dots">${['bg', 'brand', 'accent2', 'good', 'text'].map(k => `<i style="background:${t.light[k]}"></i>`).join('')}</span></button>`;
+  return `<button class="swatch" data-theme="${t.id}"><b style="font-family:${f.fontHead.replace(/"/g, '&quot;')}">${t.name}</b><span>${f.fontBody.split(',')[0].replace(/"/g, '')} · ${f.rCard} ${'corners'}</span><span class="dots">${['bg', 'brand', 'accent2', 'good', 'text'].map(k => `<i style="background:${t.light[k]}"></i>`).join('')}</span>${t.layout ? '<em>new layout</em>' : ''}</button>`;
 }).join('');
 document.querySelector('.bar').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
