@@ -184,14 +184,14 @@ class ClientApprovalTest : StatusTestBase() {
         val case = newCase(owner)
         val grant = "g-" + UUID.randomUUID()
         val auth = "Bearer ${tokens.delegatedUnder(grant, owner, accountant(), setOf(Scopes.CASE_READ))}"
-        mvc.get("/cases/${case.id}") { header("Authorization", auth) }.andExpect { status { isOk() } }
+        mvc.get("/v1/cases/${case.id}") { header("Authorization", auth) }.andExpect { status { isOk() } }
 
         // what RevokedGrantFeed hands the cache for each message
         val now = Instant.now()
         val payload = """{"grantId":"$grant","occurredAt":"$now","expiresAt":"${now.plus(Duration.ofDays(30))}","reason":"revoked"}"""
         revoked.recordEvent(FutureEvents.newer("identity.grant.revoked.v1", payload)) shouldBe true
         mvc
-            .get("/cases/${case.id}") { header("Authorization", auth) }
+            .get("/v1/cases/${case.id}") { header("Authorization", auth) }
             .andExpect { status { isForbidden() } }
             .andExpect { jsonPath("$.code") { value("grant_expired") } }
     }

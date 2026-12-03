@@ -78,7 +78,7 @@ class RevokedGrantTest {
         revoked.recordEvent(FutureEvents.newer("identity.grant.revoked.v1", payload)) shouldBe true
 
         mvc
-            .post("/preparations") {
+            .post("/v1/preparations") {
                 header("Authorization", auth)
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"caseId":"$caseId","caseVersion":3}"""
