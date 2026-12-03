@@ -304,8 +304,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .linkish { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: var(--t-text); font: inherit; }
 .load { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .lname { width: 200px; }
-.bar { flex: 1; height: 8px; background: var(--t-border); border-radius: 99px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--t-brand); }
+.wbar { flex: 1; height: 8px; background: var(--t-border); border-radius: 99px; overflow: hidden; }
+.wbar i { display: block; height: 100%; background: var(--t-brand); }
 .evtime { font-family: var(--t-font-num); font-weight: 700; width: 48px; }
 .cal { border: var(--t-card-border); border-radius: var(--t-r-card); overflow: hidden; background: var(--t-surface); }
 .calhead, .calbody { display: grid; grid-template-columns: 54px repeat(7, minmax(0, 1fr)); }
@@ -322,7 +322,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .ev.pending { border-style: dashed; opacity: .85; }
 .dl { font-size: 11px; background: color-mix(in srgb, var(--t-error) 12%, transparent); color: var(--t-error); border-radius: 6px; padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .ab { font-size: 11px; color: var(--t-text2); }
-.key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 4px 0 10px; }
+.lkey { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 4px 0 10px; }
 .k-client { background: var(--t-brand); } .k-internal { background: var(--t-accent2); } .k-pending { border: 2px dashed var(--t-brand); }
 .tablewrap { overflow-x: auto; }
 .matrix { border-collapse: collapse; width: 100%; font-size: var(--t-fs-small); color: var(--t-text); font-family: var(--t-font-body); }
@@ -427,6 +427,231 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .x-cards .step .txt b { font-size: 20px; }
 .x-cards .btn.block { position: sticky; bottom: 12px; box-shadow: 0 10px 24px rgba(0,0,0,.18); }
 .x-cards .progress { height: 10px; }
+
+/* =========================================================================
+   SHELLS: each layout theme has its own frame, notices, panel and menus.
+   ========================================================================= */
+.app { position: relative; }
+.cnt { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--t-error); color: #fff; font-size: 10px; font-weight: 700; line-height: 1; }
+.topbar .lt { margin-left: 4px; }
+.iconbtn { display: inline-flex; align-items: center; gap: 6px; position: relative; }
+.iconbtn .av { width: 22px; height: 22px; font-size: 9px; }
+.iconbtn.bell .cnt { position: absolute; top: -6px; right: -6px; }
+.phone .topbar .lt { display: none; }
+.phone .topbar .logo .lt { display: inline; }
+
+/* ---- notification panel (default: dropdown under the bell) ---- */
+.np-scrim { position: absolute; inset: 0; z-index: 9; }
+.npanel { position: absolute; top: 58px; right: 14px; width: 360px; max-width: calc(100% - 28px); max-height: 72%; overflow-y: auto; background: var(--t-surface); color: var(--t-text); border: 1px solid var(--t-border); border-radius: var(--t-r-card); box-shadow: 0 20px 50px rgba(0,0,0,.25); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.nph { font-family: var(--t-font-head); font-size: var(--t-fs-h2); }
+.nitem .nico { width: 32px; height: 32px; border-radius: 50%; background: var(--t-brand-tint); display: grid; place-items: center; flex: 0 0 auto; }
+.nitem.fresh b::after { content: " •"; color: var(--t-error); }
+
+/* ---- menu overlay (launcher tiles by default) ---- */
+.menu-scrim { z-index: 8; background: color-mix(in srgb, var(--t-bg) 94%, transparent); place-items: center; }
+.menugrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; width: 100%; max-width: 900px; }
+.phone .menugrid { grid-template-columns: 1fr 1fr; gap: 10px; }
+.mtile { min-height: 132px; border: 0; border-radius: 28px; padding: 18px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; cursor: pointer; text-align: left; color: var(--t-text); font: inherit; }
+.phone .mtile { min-height: 104px; }
+.mtile .mi { font-size: 30px; }
+.mtile b { font-size: 20px; }
+.mt0 { background: var(--t-brand-tint); } .mt1 { background: var(--t-accent2-tint); } .mt2 { background: var(--t-good-tint); } .mt3 { background: color-mix(in srgb, var(--t-error) 14%, var(--t-surface)); }
+.mtile[aria-current="page"] { outline: 4px solid var(--t-text); outline-offset: -4px; }
+.mtile.mclose { background: var(--t-text); color: var(--t-bg); justify-content: center; align-items: center; font-weight: 800; }
+
+/* ---- dropdowns drawn by the layout ---- */
+.dd-native { position: absolute !important; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; padding: 0 !important; border: 0 !important; overflow: hidden; }
+.dd-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; padding: 8px 14px; cursor: pointer; font: inherit; font-size: var(--t-fs-small); color: var(--t-text); background: var(--t-input-bg); border: 1.5px solid var(--t-border); border-radius: var(--t-r-input); text-align: left; max-width: 100%; }
+.field .dd-btn { width: 100%; min-height: 48px; font-size: var(--t-fs-body); }
+.dd-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-btn i::after { content: "▾"; font-style: normal; color: var(--t-text2); }
+.dd-pop { position: absolute; z-index: 40; background: var(--t-surface); color: var(--t-text); border: 1.5px solid var(--t-border); border-radius: var(--t-r-input); box-shadow: 0 16px 40px rgba(0,0,0,.22); padding: 6px; display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow-y: auto; max-width: min(420px, 90%); }
+.dd-pop button { text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: var(--t-fs-small); color: inherit; }
+.dd-pop button:hover, .dd-pop button:focus-visible { background: var(--t-brand-tint); }
+.dd-pop button[aria-selected="true"] { color: var(--t-brand); font-weight: 700; }
+.dd-seg { display: inline-flex; flex-wrap: wrap; border: 3px solid var(--t-text); box-shadow: 4px 4px 0 var(--t-text); background: var(--t-surface); max-width: 100%; }
+.dd-seg button { border: 0; border-right: 3px solid var(--t-text); background: none; padding: 8px 12px; font: 700 13px var(--t-font-body); text-transform: uppercase; cursor: pointer; color: var(--t-text); }
+.dd-seg button:last-child { border-right: 0; }
+.dd-seg button[aria-checked="true"] { background: var(--t-accent2); color: var(--t-on-accent2); }
+
+/* ---- sign-in art (hidden in the classic frame) ---- */
+.si-art { display: none; }
+.si-art > * { display: none; }
+.x-chat .si-art, .x-brutal .si-art, .x-glass .si-art, .x-edit .si-art, .x-cards .si-art { display: flex; flex-direction: column; gap: 16px; padding: 28px 20px 0; position: relative; }
+.desktop[class*="x-"] .siwrap { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 40px; align-items: center; max-width: 1060px; margin: 0 auto; padding: 32px; min-height: 100%; }
+.desktop[class*="x-"] .siwrap .page { margin: 0; width: 100%; }
+.phone .si-a2, .phone .si-blocks { display: none !important; }
+
+/* =================== Chat with Mara: icon rail + floating pill bar =================== */
+.sh-rail .rail { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 86px; padding: 14px 8px; background: var(--t-brand); color: var(--t-on-brand); overflow-y: auto; }
+.sh-rail .rail .logo { color: var(--t-on-brand); margin-bottom: 10px; }
+.sh-rail .rail .logo i { background: var(--t-on-brand); color: var(--t-brand); width: 40px; height: 40px; border-radius: 14px; font-size: 20px; }
+.sh-rail .rail .lt { display: none; }
+.sh-rail .ritem { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 70px; padding: 8px 4px; border: 0; border-radius: 18px; background: transparent; color: inherit; opacity: .78; cursor: pointer; }
+.sh-rail .ritem .ri { font-size: 20px; line-height: 1; }
+.sh-rail .ritem small { font-size: 10px; font-weight: 700; }
+.sh-rail .ritem[aria-current="page"] { background: color-mix(in srgb, var(--t-on-brand) 22%, transparent); opacity: 1; }
+.sh-rail .ritem .cnt { position: absolute; top: 2px; right: 8px; }
+.sh-rail .rail .iconbtn { background: color-mix(in srgb, var(--t-on-brand) 14%, transparent); border: 0; color: inherit; border-radius: 16px; padding: 8px; }
+.sh-rail .rcol { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.sh-rail .rtop { display: flex; gap: 8px; align-items: center; padding: 14px 22px 4px; }
+.sh-rail .rtitle { font-family: var(--t-font-head); font-size: var(--t-fs-h2); }
+.desktop .sh-rail .rtop .logo, .desktop .sh-rail .rtop .bell, .desktop .sh-rail .rtop .user { display: none; }
+.sh-rail .pilltabs { display: none; }
+.phone .sh-rail .rail, .phone .sh-rail .rtitle { display: none; }
+.phone .sh-rail .rtop { padding: 12px 16px 0; }
+.phone .sh-rail .pilltabs { display: flex; position: absolute; left: 14px; right: 14px; bottom: 14px; background: var(--t-text); border-radius: 999px; padding: 6px; justify-content: space-around; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 4; }
+.phone .sh-rail .pilltabs button { position: relative; border: 0; background: transparent; width: 48px; height: 48px; border-radius: 50%; font-size: 20px; cursor: pointer; opacity: .75; color: var(--t-bg); }
+.phone .sh-rail .pilltabs button[aria-current="page"] { background: var(--t-brand); opacity: 1; }
+.phone .sh-rail .pilltabs .cnt { position: absolute; top: 0; right: 0; }
+.phone .sh-rail .main { padding-bottom: 84px; }
+.x-chat .toast { left: auto; right: 20px; bottom: auto; top: 18px; transform: none; background: var(--t-surface); color: var(--t-text); border-radius: 4px 20px 20px 20px; padding: 12px 16px 12px 54px; box-shadow: 0 10px 30px rgba(0,0,0,.18); white-space: normal; max-width: 330px; font-size: var(--t-fs-body); }
+.x-chat .toast::before { content: "М"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; background: var(--t-accent2); color: var(--t-on-accent2); display: grid; place-items: center; font-weight: 800; }
+.phone.x-chat .toast { left: 14px; right: 14px; max-width: none; }
+.x-chat .npanel { top: 14px; left: 100px; right: auto; border: 0; border-radius: 24px; background: var(--t-bg); }
+.phone.x-chat .npanel { left: 14px; right: 14px; width: auto; }
+.x-chat .nitem { background: var(--t-surface); border-radius: 4px 18px 18px 18px; border: 0; margin-bottom: 8px; padding: 10px 12px; }
+.x-chat .nitem .nico { background: var(--t-accent2-tint); }
+.x-chat .dd-btn { border: 0; background: var(--t-brand-tint); color: var(--t-brand); border-radius: 999px; font-weight: 700; }
+.x-chat .dd-btn i::after { color: var(--t-brand); }
+.x-chat .dd-pop { border: 0; border-radius: 22px; padding: 10px; gap: 6px; background: var(--t-bg); }
+.x-chat .dd-pop button { background: var(--t-surface); border-radius: 18px 18px 18px 4px; }
+.x-chat .dd-pop button[aria-selected="true"] { background: var(--t-brand); color: var(--t-on-brand); align-self: flex-end; border-radius: 18px 18px 4px 18px; }
+.x-chat .si-bub { display: flex; flex-direction: column; gap: 10px; }
+.x-chat .si-bub span { align-self: flex-start; background: var(--t-surface); padding: 12px 16px; border-radius: 4px 20px 20px 20px; font-size: 18px; box-shadow: var(--t-shadow); max-width: 420px; }
+.x-chat .si-bub span.me { align-self: flex-end; background: var(--t-brand); color: var(--t-on-brand); border-radius: 20px 20px 4px 20px; }
+
+/* =================== Loud paper: black top bar with tabs =================== */
+.sh-top .tnav { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--t-text); color: var(--t-bg); flex-wrap: wrap; border-bottom: 4px solid var(--t-accent2); }
+.sh-top .tnav .logo { color: var(--t-bg); text-transform: uppercase; letter-spacing: .02em; }
+.sh-top .tnav .logo i { background: var(--t-accent2); color: var(--t-on-accent2); border-radius: 0; }
+.sh-top .tn-links { display: flex; gap: 2px; flex: 1; overflow-x: auto; min-width: 0; }
+.sh-top .tn-links button { border: 0; background: transparent; color: var(--t-bg); text-transform: uppercase; font: 800 13px var(--t-font-body); letter-spacing: .05em; padding: 9px 11px; cursor: pointer; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.sh-top .tn-links button:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+.sh-top .tn-links button[aria-current="page"] { background: var(--t-accent2); color: var(--t-on-accent2); }
+.x-brutal .sh-top .tnav .iconbtn { background: transparent !important; color: var(--t-bg) !important; border: 2px solid var(--t-bg) !important; box-shadow: none !important; border-radius: 0; }
+.phone .sh-top .tn-links { order: 9; flex-basis: 100%; }
+.phone .sh-top .tnav .user .lt, .phone .sh-top .tnav .search .lt { display: none; }
+.x-brutal .toast { left: 18px; right: auto; top: 96px; bottom: auto; transform: rotate(-2.5deg); background: var(--t-accent2); color: var(--t-on-accent2); border: 3px solid var(--t-text); border-radius: 0; box-shadow: 6px 6px 0 var(--t-text); font-weight: 800; text-transform: uppercase; white-space: normal; max-width: 340px; padding: 14px 16px; }
+.x-brutal .np-scrim { background: rgba(0,0,0,.35); }
+.x-brutal .npanel { top: 0; left: 0; right: 0; width: auto; max-width: none; border-radius: 0; border: 0; border-bottom: 4px solid var(--t-text); background: var(--t-accent2); color: var(--t-on-accent2); box-shadow: 0 10px 0 var(--t-text); padding: 18px 20px; }
+.x-brutal .npanel .nph { text-transform: uppercase; font-size: 26px; }
+.x-brutal .npanel .rowbtn { color: var(--t-on-accent2); border-bottom: 2px solid var(--t-on-accent2); font-weight: 700; }
+.x-brutal .npanel .rowbtn:hover { background: var(--t-surface); }
+.x-brutal .npanel .nico { border: 2px solid var(--t-text); border-radius: 0; background: var(--t-surface); }
+.x-brutal .dd-btn, .x-brutal .dd-pop { border: 3px solid var(--t-text) !important; border-radius: 0; box-shadow: 4px 4px 0 var(--t-text); font-weight: 700; }
+.x-brutal .dd-btn { text-transform: uppercase; }
+.x-brutal .dd-pop button { border-radius: 0; border-bottom: 2px solid var(--t-text); font-weight: 700; }
+.x-brutal .dd-pop button:hover { background: var(--t-accent2); color: var(--t-on-accent2); }
+.x-brutal .si-a1 { display: block; font: 800 clamp(36px, 4.4vw, 64px)/.95 var(--t-font-head); text-transform: uppercase; letter-spacing: -.03em; }
+.phone.x-brutal .si-a1 { font-size: 44px; }
+.x-brutal .si-a2 { display: block; background: var(--t-accent2); color: var(--t-on-accent2); border: 3px solid var(--t-text); box-shadow: 6px 6px 0 var(--t-text); padding: 14px; font-weight: 700; font-size: 18px; transform: rotate(-1.5deg); max-width: 420px; }
+
+/* =================== Aurora glass: floating dock =================== */
+.sh-dock .gtop { display: flex; align-items: center; gap: 10px; padding: 14px 20px; }
+.sh-dock .rtitle { font-size: var(--t-fs-h2); margin-left: 10px; font-family: var(--t-font-head); }
+.sh-dock .gtop .iconbtn { background: color-mix(in srgb, var(--t-surface) 55%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-color: color-mix(in srgb, #fff 40%, transparent); }
+.sh-dock .main { padding-bottom: 100px; }
+.sh-dock .dock { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; display: flex; gap: 6px; padding: 8px; border-radius: 26px; background: color-mix(in srgb, var(--t-surface) 55%, transparent); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); border: 1px solid color-mix(in srgb, #fff 45%, transparent); box-shadow: 0 20px 50px rgba(30,10,80,.28); z-index: 4; max-width: calc(100% - 20px); }
+.sh-dock .dock button { position: relative; width: 54px; height: 54px; border-radius: 18px; border: 0; background: color-mix(in srgb, var(--t-surface) 75%, transparent); cursor: pointer; font-size: 23px; transition: transform .15s; }
+.sh-dock .dock button:hover { transform: translateY(-8px) scale(1.14); }
+.sh-dock .dock button small { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: var(--t-text); color: var(--t-bg); font-size: 11px; padding: 3px 8px; border-radius: 8px; white-space: nowrap; opacity: 0; pointer-events: none; }
+.sh-dock .dock button:hover small, .sh-dock .dock button:focus-visible small { opacity: 1; }
+.sh-dock .dock button[aria-current="page"] { background: var(--t-brand); box-shadow: 0 0 18px var(--t-brand); }
+.sh-dock .dock .cnt { position: absolute; top: -4px; right: -4px; }
+.phone .sh-dock .dock button { width: 46px; height: 46px; font-size: 19px; border-radius: 15px; }
+.phone .sh-dock .rtitle, .phone .sh-dock .gtop .lt { display: none; }
+.phone .sh-dock .gtop .logo .lt { display: inline; }
+@media (prefers-reduced-motion: reduce) { .sh-dock .dock button { transition: none; } .sh-dock .dock button:hover { transform: none; } }
+.x-glass .toast { left: auto; right: 18px; top: 72px; bottom: auto; transform: none; background: color-mix(in srgb, var(--t-surface) 62%, transparent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); color: var(--t-text); border: 1px solid color-mix(in srgb, #fff 45%, transparent); border-radius: 18px; padding: 12px 16px; white-space: normal; max-width: 330px; box-shadow: 0 16px 40px rgba(30,10,80,.25); }
+.x-glass .toast::before { content: "🔔  "; }
+.phone.x-glass .toast { left: 12px; right: 12px; max-width: none; top: 66px; }
+.x-glass .np-scrim { background: rgba(20,10,40,.18); }
+.x-glass .npanel { top: 10px; right: 10px; bottom: 10px; max-height: none; width: 350px; background: color-mix(in srgb, var(--t-surface) 58%, transparent); backdrop-filter: blur(26px) saturate(1.5); -webkit-backdrop-filter: blur(26px) saturate(1.5); border: 1px solid color-mix(in srgb, #fff 45%, transparent); border-radius: 28px; }
+.x-glass .nitem { background: color-mix(in srgb, var(--t-surface) 72%, transparent); border-radius: 18px; border: 0; margin-bottom: 8px; padding: 10px 12px; }
+.x-glass .dd-btn { background: color-mix(in srgb, var(--t-surface) 55%, transparent); backdrop-filter: blur(12px); border-color: color-mix(in srgb, #fff 45%, transparent); border-radius: 999px; }
+.x-glass .dd-pop { background: color-mix(in srgb, var(--t-surface) 66%, transparent); backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5); border: 1px solid color-mix(in srgb, #fff 45%, transparent); border-radius: 22px; padding: 8px; }
+.x-glass .dd-pop button { border-radius: 14px; }
+.x-glass .dd-pop button[aria-selected="true"] { background: var(--t-brand); color: var(--t-on-brand); box-shadow: 0 0 16px var(--t-brand); }
+.x-glass .si-art { min-height: 240px; justify-content: center; }
+.x-glass .si-art::before { content: ""; position: absolute; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, var(--t-accent2), var(--t-brand) 60%, transparent 72%); filter: blur(28px); opacity: .75; left: 6%; top: -10px; }
+.x-glass .si-a1 { display: block; position: relative; font: 700 clamp(38px, 5vw, 66px)/1 var(--t-font-head); letter-spacing: -.03em; }
+.x-glass .si-a2 { display: block; position: relative; font-size: 18px; color: var(--t-text2); max-width: 420px; }
+
+/* =================== Weekend paper: newspaper masthead =================== */
+.sh-mast .mast { text-align: center; padding: 8px 22px 0; border-bottom: 3px double var(--t-text); }
+.sh-mast .mtop { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--t-text); padding-bottom: 8px; text-align: left; }
+.sh-mast .mtop .iconbtn { border: 0; background: none; border-radius: 0; }
+.sh-mast .dateline { font-style: italic; color: var(--t-text2); }
+.sh-mast .mtitle { font-family: var(--t-font-head); font-weight: 800; font-size: 52px; letter-spacing: .05em; text-transform: uppercase; background: none; border: 0; color: var(--t-text); cursor: pointer; padding: 6px 0 4px; line-height: 1; }
+.sh-mast .msec { display: flex; justify-content: center; flex-wrap: wrap; border-top: 1px solid var(--t-text); padding: 6px 0; }
+.sh-mast .msec button { background: none; border: 0; font: 700 12px var(--t-font-body); text-transform: uppercase; letter-spacing: .1em; color: var(--t-text); padding: 4px 14px; cursor: pointer; border-right: 1px solid var(--t-border); }
+.sh-mast .msec button:last-child { border-right: 0; }
+.sh-mast .msec button[aria-current="page"] { color: var(--t-brand); text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.sh-mast .msec sup { color: var(--t-brand); }
+.sh-mast .msec-btn { display: none; }
+.sh-mast .ticker { display: flex; gap: 12px; width: 100%; background: none; border: 0; border-top: 1px solid var(--t-text); padding: 6px 0; font: italic 13px var(--t-font-body); color: var(--t-text); cursor: pointer; text-align: left; align-items: baseline; }
+.sh-mast .ticker b { font-style: normal; color: var(--t-brand); letter-spacing: .1em; font-size: 11px; flex: 0 0 auto; }
+.phone .sh-mast .mast { padding: 6px 14px 0; }
+.phone .sh-mast .mtitle { font-size: 34px; }
+.phone .sh-mast .dateline, .phone .sh-mast .msec, .phone .sh-mast .mtop .lt { display: none; }
+.phone .sh-mast .msec-btn { display: block; width: 100%; background: none; border: 0; border-top: 1px solid var(--t-text); padding: 8px; font: 700 12px var(--t-font-body); text-transform: uppercase; letter-spacing: .1em; color: var(--t-text); cursor: pointer; }
+.x-edit .toast { left: 0; right: 0; top: auto; bottom: 0; transform: none; border-radius: 0; background: var(--t-text); color: var(--t-bg); font-family: var(--t-font-head); font-size: 17px; text-align: center; padding: 12px 20px; white-space: normal; }
+.x-edit .toast::before { content: "ПОСЛЕДНО · "; letter-spacing: .1em; font: 700 11px var(--t-font-body); }
+.x-edit .np-scrim { background: color-mix(in srgb, var(--t-bg) 70%, transparent); }
+.x-edit .npanel { left: 50%; right: auto; transform: translateX(-50%); top: 120px; width: 540px; border-radius: 0; border: 0; border-top: 3px double var(--t-text); border-bottom: 3px double var(--t-text); box-shadow: 0 30px 60px rgba(0,0,0,.15); background: var(--t-bg); padding: 16px 22px; }
+.x-edit .npanel .nph::before { content: "Бюлетин · "; font-style: italic; font-weight: 400; color: var(--t-text2); }
+.x-edit .nitem .nico { display: none; }
+.x-edit .nitem b { font-family: var(--t-font-head); font-size: 19px; }
+.x-edit .menu-scrim { background: var(--t-bg); place-items: start center; padding-top: 40px; }
+.x-edit .menugrid { grid-template-columns: 1fr; gap: 0; max-width: 560px; }
+.x-edit .mtile { background: none !important; border-radius: 0; border-bottom: 1px solid var(--t-text); min-height: 0; flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 14px; padding: 14px 0; }
+.x-edit .mtile .mi { display: none; }
+.x-edit .mtile b { font-family: var(--t-font-head); font-size: 30px; }
+.x-edit .mtile[aria-current="page"] { outline: 0; color: var(--t-brand); }
+.x-edit .mtile.mclose { background: none !important; color: var(--t-text2); font-weight: 400; font-style: italic; }
+.x-edit .dd-btn { border: 0; border-bottom: 1.5px solid var(--t-text); border-radius: 0; background: none; padding: 4px 0; font-family: var(--t-font-head); font-size: 18px; }
+.x-edit .field .dd-btn { min-height: 40px; }
+.x-edit .dd-pop { border: 0; border-top: 3px double var(--t-text); border-bottom: 3px double var(--t-text); border-radius: 0; background: var(--t-bg); box-shadow: 0 20px 40px rgba(0,0,0,.14); padding: 4px 0; }
+.x-edit .dd-pop button { border-radius: 0; border-bottom: 1px solid var(--t-border); font-family: var(--t-font-head); font-size: 17px; padding: 10px 16px; }
+.x-edit .dd-pop button[aria-selected="true"] { color: var(--t-brand); font-style: italic; }
+.x-edit .si-a1 { display: block; font: 800 clamp(42px, 6vw, 78px)/1 var(--t-font-head); border-top: 3px double var(--t-text); padding-top: 14px; }
+.x-edit .si-a2 { display: block; font: italic 21px/1.4 var(--t-font-head); color: var(--t-text2); }
+.x-edit .si-blocks { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid var(--t-text); }
+.x-edit .si-blocks span { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--t-border); font-size: 15px; }
+
+/* =================== Colour blocks: launcher, bottom sheets =================== */
+.sh-launch .btop { display: flex; gap: 10px; align-items: center; padding: 14px 18px; }
+.sh-launch .menubtn { width: 50px; height: 50px; border-radius: 18px; border: 0; background: var(--t-text); color: var(--t-bg); font-size: 22px; cursor: pointer; flex: 0 0 auto; }
+.sh-launch .crumb { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: var(--t-fs-h2); min-width: 0; }
+.sh-launch .crumb .logo .lt { display: none; }
+.sh-launch .crumb .cur { color: var(--t-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-launch .btop .iconbtn { border: 0; background: var(--t-surface); border-radius: 16px; padding: 10px 12px; }
+.phone .sh-launch .btop .lt { display: none; }
+.x-cards .toast { left: 12px; right: 12px; bottom: 12px; transform: none; border-radius: 26px; background: var(--t-good); color: #121212; font-weight: 800; font-size: 17px; padding: 18px 20px; white-space: normal; box-shadow: 0 12px 30px rgba(0,0,0,.2); }
+.x-cards .np-scrim { background: rgba(0,0,0,.38); }
+.x-cards .npanel { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-width: none; border-radius: 30px 30px 0 0; border: 0; padding: 20px; background: var(--t-bg); max-height: 75%; }
+.x-cards .npanel::before { content: ""; width: 44px; height: 5px; border-radius: 9px; background: var(--t-border); align-self: center; }
+.x-cards .nitem { border-radius: 22px; border: 0; margin-bottom: 8px; padding: 14px; }
+.x-cards .nitem:nth-child(4n+1) { background: var(--t-brand-tint); } .x-cards .nitem:nth-child(4n+2) { background: var(--t-accent2-tint); } .x-cards .nitem:nth-child(4n+3) { background: var(--t-good-tint); } .x-cards .nitem:nth-child(4n+4) { background: var(--t-surface); }
+.x-cards .nitem .nico { background: var(--t-bg); }
+.x-cards .dd-btn { border: 0; background: var(--t-surface); border-radius: 18px; min-height: 52px; font-weight: 800; }
+.dd-pop.sheet { left: 0; right: 0; bottom: 0; top: auto; max-width: none; max-height: 72%; border: 0; border-radius: 30px 30px 0 0; padding: 16px 16px 22px; gap: 8px; background: var(--t-bg); box-shadow: 0 0 0 100vmax rgba(0,0,0,.4); }
+.dd-pop.sheet .dd-title { padding: 4px 6px 6px; font-size: 20px; }
+.dd-pop.sheet button { background: var(--t-surface); border-radius: 20px; padding: 16px 18px; font-weight: 800; font-size: 17px; }
+.dd-pop.sheet button:nth-of-type(4n+1) { background: var(--t-brand-tint); } .dd-pop.sheet button:nth-of-type(4n+2) { background: var(--t-accent2-tint); } .dd-pop.sheet button:nth-of-type(4n+3) { background: var(--t-good-tint); }
+.dd-pop.sheet button[aria-selected="true"] { outline: 3px solid var(--t-text); outline-offset: -3px; color: var(--t-text); }
+.x-cards .si-a1 { display: block; font: 800 44px/1.02 var(--t-font-head); letter-spacing: -.03em; }
+.x-cards .si-blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.x-cards .si-blocks span { border-radius: 26px; padding: 18px; min-height: 104px; font-weight: 800; font-size: 17px; display: flex; align-items: flex-end; }
+.x-cards .si-blocks span:nth-child(1) { background: var(--t-brand-tint); } .x-cards .si-blocks span:nth-child(2) { background: var(--t-accent2-tint); } .x-cards .si-blocks span:nth-child(3) { background: var(--t-good-tint); } .x-cards .si-blocks span:nth-child(4) { background: color-mix(in srgb, var(--t-error) 14%, var(--t-surface)); }
+
+.phone .iconbtn.search .lt, .phone .iconbtn kbd, .phone .iconbtn.user .lt { display: none; }
+.sh-top .tn-links { scrollbar-width: none; }
+.sh-top .tn-links::-webkit-scrollbar { display: none; }
+.desktop .sh-top .search .lt, .desktop .sh-top kbd { display: none; }
+.sh-top .tn-links button { padding: 9px 9px; }
+.si-art { min-width: 0; overflow-wrap: anywhere; }
 </style>
 
 <header class="bar">
@@ -579,7 +804,7 @@ function compute() {
    SCREENS. Each returns HTML. data-go="route" navigates, data-act runs an action.
    ====================================================================== */
 const R = {};
-R.signin = () => `
+R.signin = () => `<div class="siwrap"><div class="si-art" aria-hidden="true">${SIART()}</div>
   <div class="page" style="max-width:420px">
     <div class="stack center" style="margin-top:var(--t-sp-6)">
       <div class="logo" style="font-size:var(--t-fs-h1)"><i>Д</i>${L('Данък', 'Danak')}</div>
@@ -592,7 +817,7 @@ R.signin = () => `
       <p class="small muted center">${L('Демо: всеки имейл и парола влизат.', 'Demo: any e-mail and password sign in.')}</p>
     </form>
     <p class="small muted center">${L('Нямаш профил?', 'No account?')} <a href="#signin" data-act="toast:${L('В демото регистрацията е като входа.', 'In the demo sign-up works like sign-in.')}" style="color:var(--t-brand)">${L('Регистрация', 'Sign up')}</a></p>
-  </div>`;
+  </div></div>`;
 
 function stageState(n) {
   const q = visibleQ(), answered = q.filter(x => S.answers[x.key] !== undefined).length;
@@ -794,7 +1019,34 @@ function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<'
 function route() { return (location.hash || '').slice(1) || (S.signedIn ? (S.role === 'acc' && !S.acting ? 'today' : 'home') : 'signin'); }
 function go(r) { if (location.hash.slice(1) === r) render(); else location.hash = r; }
 
-function nav(cur) {
+/* ======================================================================
+   SHELLS. Each layout theme gets its own frame: navigation, notices,
+   notification panel, menus and dropdowns. Screens stay the same.
+   ====================================================================== */
+const SHELL_OF = { chat: 'rail', brutal: 'top', glass: 'dock', edit: 'mast', cards: 'launch' };
+const LAYOUT_NOTE = {
+  chat: ' Frame: a coloured icon rail on the left (a floating pill bar on the phone); notices arrive as chat bubbles from Mara; dropdowns open as speech-bubble lists.',
+  brutal: ' Frame: one black top bar with uppercase tabs (a scrolling strip on the phone); notices are tilted stickers; short dropdowns become button strips.',
+  glass: ' Frame: a floating dock at the bottom on every screen; notifications slide into a frosted side drawer; dropdowns are frosted popovers.',
+  edit: ' Frame: a newspaper masthead with section links and a "latest" ticker; on the phone a Sections button opens the whole index; dropdowns are underlined text.',
+  cards: ' Frame: no sidebar at all; the ☰ button opens a launcher of big colour tiles; notifications and dropdowns come up as bottom sheets.',
+};
+function LOG() {
+  if (!S.log) S.log = S.role === 'acc'
+    ? [
+      { ico: '💬', t: 'Мария Иванова писа в чата', at: '05.12 18:40', go: 'inbox/g1' },
+      { ico: '✉', t: 'Боровец Хотели: 2 нови имейла', at: '06.12 09:10', go: 'inbox/g3' },
+      { ico: '⚑', t: 'Срок след 2 дни: отговор на писмо от НАП', at: '07.12 08:00', go: 'work' },
+      { ico: '🌴', t: 'Покриваш за Георги Стоянов до 10.12', at: '01.12 08:00', go: 'clients/cover', read: true },
+    ]
+    : [
+      { ico: '📥', t: 'Кантората поиска документи', at: '03.12 10:00', go: 'messages' },
+      { ico: '💬', t: 'Ново съобщение от Даниела Костова', at: '01.12 11:05', go: 'messages' },
+      { ico: '✍', t: 'Декларацията чака одобрение', at: '29.11 16:00', go: 'approve', read: true },
+    ];
+  return S.log;
+}
+function navModel(cur) {
   const firm = S.role === 'acc' && !S.acting;
   const cUnread = () => F().threads.g1.msgs.filter(m => m.from !== 'c' && m.from !== 'sys' && m.ch !== 'note' && !m.seen).length;
   const items = firm
@@ -803,18 +1055,93 @@ function nav(cur) {
       ? [['clients', '👥', L('Клиенти', 'Clients')], ['home', '🏠', L('Декларация', 'Return')], ['documents', '📄', L('Документи', 'Documents')]]
       : [['home', '🏠', L('Начало', 'Home')], ['interview', '💬', L('Въпроси', 'Questions')], ['documents', '📄', L('Документи', 'Documents')], ['messages', '✉', L('Съобщения', 'Messages'), cUnread()], ['account', '👤', L('Профил', 'Profile')]];
   const tabItems = firm ? [items[0], items[1], items[2], items[3], ['more', '☰', L('Още', 'More')]] : items;
-  const alias = { sectionDone: 'interview', check: 'documents', access: 'account', grants: 'account', notify: firm ? 'notify' : 'account', client: 'clients', settings: firm ? 'more' : 'account' };
+  const alias = { sectionDone: 'interview', check: 'documents', access: 'account', grants: 'account', notify: firm ? 'notify' : 'account', client: 'clients', settings: firm ? 'more' : 'account', approve: 'home', review: 'home', details: 'home', prepared: 'home', receipt: 'home' };
   const curOf = r => (cur === r || alias[cur] === r || (r === 'more' && ['calendar', 'docs', 'team', 'notify', 'settings', 'more'].includes(cur))) ? 'page' : 'false';
-  const cnt = n => n ? `<span class="cnt">${n}</span>` : '';
+  const found = items.find(i => curOf(i[0]) === 'page');
+  return { firm, items, tabItems, curOf, home: firm ? 'today' : 'home', label: found ? found[2] : (cur === 'settings' ? L('Профил', 'Profile') : '') };
+}
+const cnt = n => n ? `<span class="cnt">${n}</span>` : '';
+function topPieces(m) {
+  const unread = LOG().filter(x => !x.read).length;
   return {
-    side: `<aside class="side"><div class="label">${firm ? L('Кантора „Пример“', 'Example Accounting') : L('Декларация 2025', 'Return 2025')}</div>${items.map(i => `<button data-go="${i[0]}" aria-current="${curOf(i[0])}"><span>${i[1]}&nbsp; ${i[2]}</span>${cnt(i[3])}</button>`).join('')}${firm ? `<div class="label">${L('Покривам', 'Covering')}</div>${coveringFor().map(m => `<button data-go="clients/cover"><span>🌴&nbsp; ${m.name}</span></button>`).join('')}` : ''}</aside>`,
-    tabs: `<nav class="tabbar">${tabItems.map(i => `<button data-go="${i[0]}" aria-current="${curOf(i[0])}"><span>${i[1]}</span>${i[2]}${i[3] ? `<span class="cnt">${i[3]}</span>` : ''}</button>`).join('')}</nav>`,
+    logo: `<button class="logo" data-go="${m.home}"><i>Д</i><span class="lt">${L('Данък', 'Danak')}</span></button>`,
+    search: m.firm ? `<button class="iconbtn search" data-act="pal" aria-label="${L('Търси', 'Search')}">🔍 <span class="lt">${L('Търси', 'Search')}</span> <kbd>Ctrl K</kbd></button>` : '',
+    bell: `<button class="iconbtn bell" data-act="npanel" aria-label="${L('Известия', 'Notifications')}">🔔${cnt(unread)}</button>`,
+    user: m.firm ? `<button class="iconbtn user" data-go="settings">${av(F().me)}<span class="lt">${me().name.split(' ')[0]}</span></button>`
+      : S.role === 'acc' ? `<button class="iconbtn user" data-go="clients"><span class="lt">${L('Кантора „Пример“', 'Example Accounting')}</span></button>`
+        : `<button class="iconbtn user" data-go="account"><span class="av" style="background:#0B7A75">МИ</span><span class="lt">Мария</span></button>`,
   };
+}
+function nav(cur) {
+  const m = navModel(cur);
+  return {
+    side: `<aside class="side"><div class="label">${m.firm ? L('Кантора „Пример“', 'Example Accounting') : L('Декларация 2025', 'Return 2025')}</div>${m.items.map(i => `<button data-go="${i[0]}" aria-current="${m.curOf(i[0])}"><span>${i[1]}&nbsp; ${i[2]}</span>${cnt(i[3])}</button>`).join('')}${m.firm ? `<div class="label">${L('Покривам', 'Covering')}</div>${coveringFor().map(x => `<button data-go="clients/cover"><span>🌴&nbsp; ${x.name}</span></button>`).join('')}` : ''}</aside>`,
+    tabs: `<nav class="tabbar">${m.tabItems.map(i => `<button data-go="${i[0]}" aria-current="${m.curOf(i[0])}"><span>${i[1]}</span>${i[2]}${cnt(i[3])}</button>`).join('')}</nav>`,
+  };
+}
+const SHELLS = {
+  classic: (m, p, acting, screen, cur) => { const n = nav(cur); return `<div class="app sh-classic"><div class="topbar">${p.logo}<span class="grow"></span>${p.search}${p.bell}${p.user}</div>${acting}<div class="layout">${n.side}<div class="main" id="main">${screen}</div></div>${n.tabs}</div>`; },
+  rail: (m, p, acting, screen) => `<div class="app sh-rail"><div class="layout">
+    <nav class="rail" aria-label="${L('Меню', 'Menu')}">${p.logo}${m.items.map(i => `<button class="ritem" data-go="${i[0]}" aria-current="${m.curOf(i[0])}" title="${i[2]}"><span class="ri">${i[1]}</span><small>${i[2]}</small>${cnt(i[3])}</button>`).join('')}<span class="grow"></span>${p.bell}${p.user}</nav>
+    <div class="rcol"><header class="rtop">${p.logo}<b class="rtitle">${m.label}</b><span class="grow"></span>${p.search}${p.bell}${p.user}</header>${acting}<div class="main" id="main">${screen}</div></div></div>
+    <nav class="pilltabs">${m.tabItems.map(i => `<button data-go="${i[0]}" aria-current="${m.curOf(i[0])}" aria-label="${i[2]}"><span>${i[1]}</span>${cnt(i[3])}</button>`).join('')}</nav></div>`,
+  top: (m, p, acting, screen) => `<div class="app sh-top"><header class="tnav">${p.logo}<nav class="tn-links">${m.items.map(i => `<button data-go="${i[0]}" aria-current="${m.curOf(i[0])}">${i[2]}${cnt(i[3])}</button>`).join('')}</nav>${p.search}${p.bell}${p.user}</header>${acting}<div class="main" id="main">${screen}</div></div>`,
+  dock: (m, p, acting, screen) => `<div class="app sh-dock"><header class="gtop">${p.logo}<b class="rtitle">${m.label}</b><span class="grow"></span>${p.search}${p.bell}${p.user}</header>${acting}<div class="main" id="main">${screen}</div>
+    <nav class="dock">${(prefs.dev === 'phone' ? m.tabItems : m.items).map(i => `<button data-go="${i[0]}" aria-current="${m.curOf(i[0])}" aria-label="${i[2]}"><span class="di">${i[1]}</span><small>${i[2]}</small>${cnt(i[3])}</button>`).join('')}</nav></div>`,
+  mast: (m, p, acting, screen) => `<div class="app sh-mast"><header class="mast">
+    <div class="mtop"><span class="small dateline">${L('Понеделник, 7 декември 2026', 'Monday, 7 December 2026')} · ${m.firm ? F().name : L('Брой 2025 · Мария Иванова', 'Edition 2025 · Мария Иванова')}</span><span class="grow"></span>${p.search}${p.bell}${p.user}</div>
+    <button class="mtitle" data-go="${m.home}">${L('Данък', 'Danak')}</button>
+    <nav class="msec">${m.items.map(i => `<button data-go="${i[0]}" aria-current="${m.curOf(i[0])}">${i[2]}${i[3] ? ` <sup>${i[3]}</sup>` : ''}</button>`).join('')}</nav>
+    <button class="msec-btn" data-act="menu">☰ ${L('Раздели', 'Sections')}${m.label ? ' · ' + m.label : ''}</button>
+    ${LOG()[0] ? `<button class="ticker" data-act="npanel"><b>${L('ПОСЛЕДНО', 'LATEST')}</b><span class="clip">${esc(LOG()[0].t)}</span></button>` : ''}</header>${acting}<div class="main" id="main">${screen}</div></div>`,
+  launch: (m, p, acting, screen) => `<div class="app sh-launch"><header class="btop"><button class="menubtn" data-act="menu" aria-label="${L('Меню', 'Menu')}">☰</button><span class="crumb">${p.logo}${m.label ? `<span class="cur">/ ${m.label}</span>` : ''}</span><span class="grow"></span>${p.search}${p.bell}${p.user}</header>${acting}<div class="main" id="main">${screen}</div></div>`,
+};
+const SIART = () => `<div class="si-a1">${L('Декларацията ти.', 'Your tax return.')}</div>
+  <div class="si-a2">${L('Без опашки, без хартия, със счетоводител на един клик.', 'No queues, no paper, an accountant one click away.')}</div>
+  <div class="si-bub"><span>${L('Здравей! Аз съм Мара 👋', 'Hi! I am Mara 👋')}</span><span>${L('Ще минем заедно през декларацията – около 15 минути.', 'We will do your return together – about 15 minutes.')}</span><span class="me">${L('Да започваме', 'Let’s start')}</span></div>
+  <div class="si-blocks"><span>📄 ${L('Чете документите', 'Reads your documents')}</span><span>🧮 ${L('Смята вместо теб', 'Does the maths')}</span><span>👥 ${L('Кантора на един клик', 'A firm one click away')}</span><span>🔒 ${L('Криптирани данни', 'Encrypted data')}</span></div>`;
+
+/* Dropdowns: the native select stays (hidden) so forms keep working; each layout draws its own control. */
+let ddOpen = null;
+function closeDD() { if (ddOpen) { ddOpen.remove(); ddOpen = null; } }
+document.addEventListener('click', e => { if (ddOpen && !e.target.closest('.dd-pop') && !e.target.closest('.dd-btn')) closeDD(); }, true);
+function enhanceSelects(dev, layout) {
+  if (!layout) return;
+  dev.querySelectorAll('select:not([data-enh])').forEach(sel => {
+    sel.dataset.enh = '1';
+    const opts = [...sel.options];
+    const lab = sel.id ? dev.querySelector(`label[for="${sel.id}"]`) : null;
+    const title = lab ? lab.textContent : (sel.getAttribute('aria-label') || '');
+    const pick = v => { sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); };
+    sel.classList.add('dd-native'); sel.tabIndex = -1;
+    if (layout === 'brutal' && opts.length <= 4 && !sel.hasAttribute('data-tpl')) {
+      const seg = document.createElement('div'); seg.className = 'dd-seg'; seg.setAttribute('role', 'radiogroup'); if (title) seg.setAttribute('aria-label', title);
+      opts.forEach(o => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = o.text; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(o.selected));
+        b.addEventListener('click', ev => { ev.stopPropagation(); seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', String(x === b))); pick(o.value); });
+        seg.appendChild(b);
+      });
+      sel.after(seg); return;
+    }
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dd-btn'; btn.setAttribute('aria-haspopup', 'listbox');
+    if (title) btn.setAttribute('aria-label', title);
+    btn.innerHTML = `<span></span><i aria-hidden="true"></i>`; btn.firstChild.textContent = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
+    btn.addEventListener('click', ev => {
+      ev.stopPropagation(); const was = ddOpen && ddOpen.owner === btn; closeDD(); if (was) return;
+      const pop = document.createElement('div'); pop.className = 'dd-pop' + (layout === 'cards' ? ' sheet' : ''); pop.setAttribute('role', 'listbox'); pop.owner = btn;
+      pop.innerHTML = (layout === 'cards' && title ? `<b class="dd-title">${esc(title)}</b>` : '') + opts.map((o, i) => `<button type="button" role="option" aria-selected="${o.value === sel.value}" data-i="${i}">${esc(o.text)}</button>`).join('');
+      pop.addEventListener('click', e2 => { e2.stopPropagation(); const b = e2.target.closest('[data-i]'); if (!b) return; const o = opts[Number(b.dataset.i)]; btn.firstChild.textContent = o.text; closeDD(); pick(o.value); });
+      if (layout !== 'cards') { const r = btn.getBoundingClientRect(), d = dev.getBoundingClientRect(); pop.style.left = Math.max(8, r.left - d.left) + 'px'; pop.style.top = (r.bottom - d.top + 6) + 'px'; pop.style.minWidth = r.width + 'px'; }
+      dev.appendChild(pop); ddOpen = pop; const first = pop.querySelector('[aria-selected="true"]') || pop.querySelector('button'); if (first) first.focus();
+    });
+    sel.after(btn);
+  });
 }
 
 function render() {
   const dev = document.getElementById('device');
-    const dark = prefs.mode === 'dark' || (prefs.mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  closeDD();
+  const dark = prefs.mode === 'dark' || (prefs.mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   const theme = THEMES.find(t => t.id === prefs.theme) || THEMES[0];
   dev.className = 'device ' + prefs.dev + (theme.layout ? ' x-' + theme.layout : '');
   applyTheme(dev, theme, dark);
@@ -824,34 +1151,38 @@ function render() {
   if (!R[r]) { r = 'home'; args = []; }
   const screen = R[r](...args);
   if (r === 'signin') {
-    dev.innerHTML = `<div class="app"><div class="main">${screen}</div></div>`;
+    dev.innerHTML = `<div class="app sh-signin"><div class="main">${screen}</div></div>`;
   } else {
-    const n = nav(r);
+    const m = navModel(r), p = topPieces(m);
     const acting = S.acting ? `<div class="acting">👤 ${L('Работиш от името на', 'Acting for')} <b>${S.acting}</b><button class="iconbtn" data-act="stopActing">${L('Край', 'Stop')}</button></div>` : '';
-    dev.innerHTML = `<div class="app"><div class="topbar"><button class="logo" data-go="${S.role === 'acc' && !S.acting ? 'today' : 'home'}"><i>Д</i>${L('Данък', 'Danak')}</button><span class="grow"></span>${S.role === 'acc' && !S.acting ? `<button class="iconbtn search" data-act="pal">🔍 ${L('Търси', 'Search')} <kbd>Ctrl K</kbd></button><button class="iconbtn" data-go="inbox" aria-label="${L('Входящи', 'Inbox')}">🔔 ${unreadTotal()}</button><button class="iconbtn" data-go="settings">${prefs.dev === 'phone' ? me().ini : me().name.split(' ')[0] + ' · ' + L('Кантора „Пример“', 'Example Accounting')}</button>` : `<button class="iconbtn" data-go="account">${S.role === 'acc' ? L('Кантора „Пример“', 'Example Accounting') : 'Мария'}</button>`}</div>${acting}<div class="layout">${n.side}<div class="main" id="main">${screen}</div></div>${n.tabs}</div>`;
+    dev.innerHTML = SHELLS[SHELL_OF[theme.layout] || 'classic'](m, p, acting, screen, r);
+  }
+  const overlay = (cls, act, html) => { const o = document.createElement('div'); o.className = cls; o.dataset.act = act; o.innerHTML = html; dev.appendChild(o); return o; };
+  if (S.signedIn && S.menu) {
+    const m = navModel(r);
+    overlay('scrim menu-scrim', 'menu', `<div class="menugrid" data-act="noop" role="dialog" aria-modal="true" aria-label="${L('Меню', 'Menu')}">${m.items.map((i, k) => `<button class="mtile mt${k % 4}" data-go="${i[0]}" aria-current="${m.curOf(i[0])}"><span class="mi">${i[1]}</span><b>${i[2]}</b>${i[3] ? `<span class="small">${i[3]} ${L('нови', 'new')}</span>` : ''}</button>`).join('')}<button class="mtile mclose" data-act="menu">✕ ${L('Затвори', 'Close')}</button></div>`);
+  }
+  if (S.signedIn && S.npanel) {
+    overlay('np-scrim', 'npanel', `<div class="npanel" data-act="noop" role="dialog" aria-modal="true" aria-label="${L('Известия', 'Notifications')}"><div class="row between"><b class="nph">${L('Известия', 'Notifications')}</b><button class="btn ghost small" data-act="npanel" aria-label="${L('Затвори', 'Close')}">✕</button></div><div class="rows">${LOG().map(x => `<button class="rowbtn nitem${x.seenNow ? ' fresh' : ''}" data-go="${x.go}"><span class="nico">${x.ico}</span><span class="grow"><b>${esc(x.t)}</b><span class="small muted">${x.at}</span></span></button>`).join('')}</div><button class="btn secondary small" data-go="notify">⚙ ${L('Настройки на известията', 'Notification settings')}</button></div>`);
   }
   if (S.confirmSignout) {
-    const m = document.createElement('div');
-    m.className = 'scrim'; m.dataset.act = 'signoutCancel';
-    m.innerHTML = `<div class="dialog" data-act="noop" role="alertdialog" aria-modal="true" aria-labelledby="so-t" aria-describedby="so-d"><h3 id="so-t">${L('Да излезеш ли?', 'Sign out?')}</h3><p id="so-d" class="muted">${L('Отговорите ти са запазени. Ще трябва да влезеш отново.', 'Your answers are saved. You will need to sign in again.')}</p><div class="row"><button class="btn ghost" data-act="signoutCancel" id="so-no">${L('Отказ', 'Cancel')}</button><button class="btn primary" data-act="signout">${L('Изход', 'Sign out')}</button></div></div>`;
-    dev.appendChild(m);
-    document.getElementById('so-no').focus();
+    const o = overlay('scrim', 'signoutCancel', `<div class="dialog" data-act="noop" role="alertdialog" aria-modal="true" aria-labelledby="so-t" aria-describedby="so-d"><h3 id="so-t">${L('Да излезеш ли?', 'Sign out?')}</h3><p id="so-d" class="muted">${L('Отговорите ти са запазени. Ще трябва да влезеш отново.', 'Your answers are saved. You will need to sign in again.')}</p><div class="row"><button class="btn ghost" data-act="signoutCancel" id="so-no">${L('Отказ', 'Cancel')}</button><button class="btn primary" data-act="signout">${L('Изход', 'Sign out')}</button></div></div>`);
+    o.querySelector('#so-no').focus();
   }
   if (S.dlg && DLG[S.dlg[0]]) {
-    const m = document.createElement('div');
-    m.className = 'scrim'; m.dataset.act = 'dlgClose';
-    m.innerHTML = `<div class="dialog wide" data-act="noop" role="dialog" aria-modal="true">${DLG[S.dlg[0]](S.dlg[1])}</div>`;
-    dev.appendChild(m);
-    const fi = m.querySelector('input, select, textarea'); if (fi) fi.focus();
+    const o = overlay('scrim', 'dlgClose', `<div class="dialog wide" data-act="noop" role="dialog" aria-modal="true">${DLG[S.dlg[0]](S.dlg[1])}</div>`);
+    const fi = o.querySelector('input, textarea'); if (fi) fi.focus();
   }
   if (S.pal) {
-    const m = document.createElement('div');
-    m.className = 'scrim'; m.dataset.act = 'palClose';
-    m.innerHTML = paletteHtml();
-    dev.appendChild(m);
+    overlay('scrim', 'palClose', paletteHtml());
     const q = document.getElementById('pal-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
   }
-  if (S.toast) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = S.toast; dev.appendChild(t); const msg = S.toast; setTimeout(() => { if (S.toast === msg) { S.toast = ''; t.remove(); } }, 2600); }
+  if (S.toast) {
+    if (S.signedIn && S.toastLogged !== S.toast) { LOG().unshift({ ico: '✓', t: S.toast, at: L('сега', 'now'), go: (location.hash.slice(1) || navModel(r).home), read: true }); S.toastLogged = S.toast; }
+    const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = S.toast; dev.appendChild(t);
+    const msg = S.toast; setTimeout(() => { if (S.toast === msg) { S.toast = ''; t.remove(); } }, 2800);
+  }
+  enhanceSelects(dev, theme.layout);
   syncBar(theme);
   wireDrop();
 }
@@ -1306,7 +1637,7 @@ R.work = () => {
     <div class="row between wrap"><div class="chips">${[['mine', L('Мои и покриване', 'Mine and covering')], ['team', me().team ? f.teams[me().team] : ''], ['all', L('Цялата кантора', 'Whole firm')]].map(([k, l]) => chip(wf === k, `wf:${k}`, l)).join('')}</div>
     <div class="seg">${[['list', L('Списък', 'List')], ['board', L('Табло', 'Board')]].map(([k, l]) => `<button aria-pressed="${wv === k}" data-act="wv:${k}">${l}</button>`).join('')}</div></div>
     ${wv === 'list' ? listView : board}
-    <div class="card flat"><h3>${L('Натовареност', 'Workload')}</h3>${f.members.map(m => { const n = f.tasks.filter(t => t.who === m.id && t.st !== 'done').length; return `<div class="load">${av(m.id)}<span class="lname">${m.name}${isAway(m) ? ` <span class="pill warn">${L('отпуск', 'leave')}</span>` : ''}</span><span class="bar"><i style="width:${Math.min(100, n * 18)}%"></i></span><span class="num small">${n}</span></div>`; }).join('')}</div>`);
+    <div class="card flat"><h3>${L('Натовареност', 'Workload')}</h3>${f.members.map(m => { const n = f.tasks.filter(t => t.who === m.id && t.st !== 'done').length; return `<div class="load">${av(m.id)}<span class="lname">${m.name}${isAway(m) ? ` <span class="pill warn">${L('отпуск', 'leave')}</span>` : ''}</span><span class="wbar"><i style="width:${Math.min(100, n * 18)}%"></i></span><span class="num small">${n}</span></div>`; }).join('')}</div>`);
 };
 
 /* ---------- Calendar ---------- */
@@ -1323,7 +1654,7 @@ R.calendar = () => {
   const agenda = WEEK.map((d, i) => { const items = evs(d), ds = dl(d), ab = away(d); return items.length || ds.length ? `<div class="card"><h3>${L(WD[i][0], WD[i][1])} ${fmtDM(d)}</h3>${ds.map(t => `<span class="dl">⚑ ${esc(t.title)}</span>`).join('')}${ab.length ? `<span class="small muted">🌴 ${ab.map(m => m.name).join(', ')}</span>` : ''}<div class="rows">${items.map(evRow).join('')}</div></div>` : ''; }).join('');
   return page(`
     ${head(L('Календар', 'Calendar'), L('7 – 13 декември 2026 · срещи, срокове (⚑) и отпуски (🌴)', '7 – 13 December 2026 · meetings, deadlines (⚑) and leave (🌴)'), `<button class="btn secondary" data-act="toast:${L('Линк за записване: клиентът избира свободен час на екипа си (в демото не се изпраща).', 'Booking link: the client picks a free slot of their team (not sent in the demo).')}">🔗 ${L('Линк за записване', 'Booking link')}</button><button class="btn primary" data-act="dlg:meeting:">+ ${L('Среща', 'Meeting')}</button>`)}
-    <div class="row wrap small muted"><span class="key k-client"></span>${L('с клиент', 'with a client')}<span class="key k-internal"></span>${L('вътрешна', 'internal')}<span class="key k-pending"></span>${L('чака отговор на поканата', 'invite not answered yet')} · ${L('Синхронизация с Google и Outlook – по-късно', 'Google and Outlook sync – later')}</div>
+    <div class="row wrap small muted"><span class="lkey k-client"></span>${L('с клиент', 'with a client')}<span class="lkey k-internal"></span>${L('вътрешна', 'internal')}<span class="lkey k-pending"></span>${L('чака отговор на поканата', 'invite not answered yet')} · ${L('Синхронизация с Google и Outlook – по-късно', 'Google and Outlook sync – later')}</div>
     ${prefs.dev === 'desktop' ? grid : agenda}`);
 };
 
@@ -1520,6 +1851,11 @@ Object.assign(FORMS, {
   npVerify: () => { const np = NP(); if (!/^\d{6}$/.test(val('np-code'))) { S.toast = L('Кодът е 6 цифри.', 'The code has 6 digits.'); return render(); } np.verified = true; np.code = false; S.toast = L('Телефонът е потвърден.', 'Phone verified.'); render(); },
 });
 
+Object.assign(ACT, {
+  npanel: () => { S.npanel = !S.npanel; S.menu = false; if (S.npanel) LOG().forEach(x => { x.seenNow = !x.read; x.read = true; }); render(); },
+  menu: () => { S.menu = !S.menu; S.npanel = false; render(); },
+});
+
 /* ---------- Live inputs and toggles ---------- */
 document.getElementById('device').addEventListener('input', e => {
   const t = e.target;
@@ -1545,7 +1881,7 @@ document.getElementById('device').addEventListener('change', e => {
 
 document.getElementById('device').addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
-  if (g) { e.preventDefault(); S.dlg = null; S.pal = false; if (g.dataset.go === 'interview' && S.q >= visibleQ().length) S.q = 0; return go(g.dataset.go); }
+  if (g) { e.preventDefault(); S.dlg = null; S.pal = false; S.menu = false; S.npanel = false; if (g.dataset.go === 'interview' && S.q >= visibleQ().length) S.q = 0; return go(g.dataset.go); }
   const a = e.target.closest('[data-act]');
   if (a && a.dataset.act !== 'noop') { e.preventDefault(); const s = a.dataset.act, k = s.indexOf(':'); const name = k < 0 ? s : s.slice(0, k), arg = k < 0 ? undefined : s.slice(k + 1); if (ACT[name]) ACT[name](arg); }
 });
@@ -1553,6 +1889,8 @@ document.getElementById('device').addEventListener('submit', e => { const f = e.
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.signedIn && S.role === 'acc') { e.preventDefault(); return ACT.pal(); }
   if (e.key === 'Escape' && S.pal) return ACT.palClose();
+  if (e.key === 'Escape' && S.menu) return ACT.menu();
+  if (e.key === 'Escape' && S.npanel) return ACT.npanel();
   if (e.key === 'Escape' && S.dlg) return ACT.dlgClose();
   if (S.confirmSignout && e.key === 'Escape') return ACT.signoutCancel();
   if (route() !== 'interview' || /input|textarea/i.test(e.target.tagName)) return;
@@ -1568,7 +1906,7 @@ function syncBar(theme) {
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === prefs.mode));
   document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === prefs.lang));
   document.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === prefs.theme));
-  document.getElementById('themeNote').textContent = theme.name + ': ' + theme.why;
+  document.getElementById('themeNote').textContent = theme.name + ': ' + theme.why + (LAYOUT_NOTE[theme.layout] || '');
 }
 document.getElementById('themes').innerHTML = THEMES.map(t => {
   const f = Object.assign({}, BASE, t.t || {});
