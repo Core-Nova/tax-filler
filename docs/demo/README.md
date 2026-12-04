@@ -27,5 +27,11 @@ entities, AML (ЗМИП) onboarding, powers of attorney and КЕП expiry, propo
 billing, the capacity planner, calendar, documents, templates, reports and settings. Actions on
 one side show up on the other (a client upload moves the firm's job, a signature creates work).
 
+Calm professional is the chosen direction (A-AF-4). Every button opens a step-by-step flow or moves a
+record to its next status; every record keeps a history. The Workflows page (Firm → Workflows) lists
+each workflow with its statuses, live counts and who moves each step (staff, the client or the
+system), plus a table of what every button starts. Client and system steps are buttons marked
+"Simulate" so the demo can be walked through alone.
+
 - Published copy (for comments): https://claude.ai/artifact/7YVE68e6UqE5qC6QzjoQwC
 - To-dos: AF00–AF43 and AF00b in "UI · To-do". Bulgarian deadlines and fines are `[verify]`.
