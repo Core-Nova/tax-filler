@@ -91,11 +91,14 @@ body { background: var(--sh-bg); color: var(--sh-fg); font-family: Inter, system
 .row.between { justify-content: space-between; }
 .grow { flex: 1; }
 .head { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+.head > div:first-child { flex: 1 1 420px; min-width: 0; }
+.head > div:first-child .sub { max-width: 72ch; }
 .cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .cols > * { min-width: 0; }
 .split { display: grid; gap: 16px; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); }
 .split.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 320px); }
-@media (max-width: 860px) { .split, .split.wide { grid-template-columns: minmax(0, 1fr); } }
+.split.tree { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); }
+@media (max-width: 860px) { .split, .split.wide, .split.tree { grid-template-columns: minmax(0, 1fr); } }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; }
 .panel.flush { padding: 0; overflow: hidden; }
 .panel > .ph { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -117,6 +120,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabula
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl tr.click { cursor: pointer; } .tbl tr.click:hover td { background: var(--surface2); }
 .tbl td.r, .tbl th.r { text-align: right; }
+.tbl td.num, .tbl td.r, .tbl td.mono, .nw { white-space: nowrap; }
+.tbl td .sec { display: block; color: var(--muted); font-size: 0.86em; margin-top: 1px; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .tabs button { border: 0; background: none; padding: 8px 12px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
 .tabs button[aria-current="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
@@ -144,6 +149,9 @@ textarea.in { min-height: 70px; resize: vertical; }
 .notice { border: 1px solid var(--line); background: var(--surface2); border-radius: var(--r); padding: 10px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .notice.warn { background: var(--warnbg); border-color: transparent; color: var(--fg); }
 .notice.info { background: var(--infobg); border-color: transparent; }
+.notice > span:not(.dot) { flex: 1 1 260px; min-width: 0; }
+.notice { flex-wrap: wrap; }
+.notice > .dot + span { flex: 1 1 0; }
 .ava { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface2); color: var(--fg); flex: none; }
 .toggle { appearance: none; width: 34px; height: 20px; border-radius: 99px; background: var(--line); position: relative; cursor: pointer; flex: none; margin: 0; }
 .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: left .15s; }
@@ -201,11 +209,31 @@ textarea.in { min-height: 70px; resize: vertical; }
 .pro .top .search { flex: 1; max-width: 480px; position: relative; }
 .pro .content { padding: 22px 24px 48px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .pro .menu-btn { display: none; }
+.pro .kanban { grid-auto-columns: minmax(170px, 1fr); }
+.pro .stat { grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); }
+.pro .stat button { padding: 12px 14px 11px; transition: border-color .12s, background .12s; }
+.pro .stat button:hover { border-color: var(--accent); }
+.pro .stat b { font-size: 1.45em; font-weight: 650; letter-spacing: -0.01em; }
+.pro .panel { box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.pro .panel > .ph .h2, .pro .h2 { font-size: 0.98em; }
+.pro .tbl th { text-transform: uppercase; letter-spacing: .04em; font-size: 0.72em; padding-block: 9px; background: var(--surface2); }
+.pro .tbl td { padding-block: 8px; }
+.pro .tbl tr.click:hover td { background: var(--sel); }
+.kcard .ttl { align-items: flex-start; } .kcard .ttl .dot { margin-top: 4px; }
+.pro .kcard { gap: 5px; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
+.pro .kcol > header { text-transform: uppercase; letter-spacing: .04em; font-size: 0.74em; color: var(--muted); }
+.pro .content { max-width: 1400px; }
+.pro .top .search .in { background: var(--surface2); border-color: transparent; }
+.pro .top .search .in:focus { background: var(--surface); border-color: var(--accent); }
 @media (max-width: 860px) {
   .pro { grid-template-columns: minmax(0, 1fr); }
   .pro .side { position: fixed; inset: 0 auto 0 0; width: 260px; z-index: 45; transform: translateX(-105%); transition: transform .2s; padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
   .pro.drawer .side { transform: none; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); }
   .pro .menu-btn { display: inline-flex; }
+  .pro .top { flex-wrap: wrap; }
+  .pro .top .search { order: 9; flex: 1 1 100%; max-width: none; }
+  .pro .top > .small.muted { display: none; }
+  .pro .kanban { grid-auto-columns: minmax(240px, 1fr); }
   .pro .top { padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); }
   .pro .content { padding: 16px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
 }
@@ -550,7 +578,7 @@ const route = () => (location.hash.slice(1) || (S.view === 'firm' ? 'today' : 'p
 function isCur(key, r) { return r === key || r.startsWith(key + '-') || (key === 'clients' && r.startsWith('client-')) || (key === 'proposals' && r.startsWith('proposal-')) || (key === 'portal-home' && /^portal-(sign|upload|pay|form)/.test(r)); }
 const navItems = () => (S.view === 'firm' ? firmNav() : clientNav());
 const cnt = (c, cls) => c ? `<span class="${cls || 'c'}">${c}</span>` : '';
-const searchBox = () => `<div class="search"><input class="in" id="q" type="search" placeholder="Search clients, companies, EIK, jobs, documents" value="${esc(S.search)}" autocomplete="off" aria-label="Search"><div id="sres"></div></div>`;
+const searchBox = () => `<div class="search"><input class="in" id="q" type="search" placeholder="Search clients, EIK, jobs, files  (Ctrl+K)" value="${esc(S.search)}" autocomplete="off" aria-label="Search"><div id="sres"></div></div>`;
 const who = () => S.view === 'firm' ? 'Георги Петров · Partner' : 'Мария Стоянова';
 const bellBtn = () => `<button class="btn" data-act="bell" aria-label="Notifications">Updates <span class="chip info">${S.feed.length}</span></button>`;
 
@@ -612,7 +640,7 @@ R.today = () => {
     <button data-go="billing"><b class="num">${eur(od.reduce((a, i) => a + i.amt, 0))}</b><span>${od.length} overdue invoices</span></button></div>`;
   const cover = `<div class="notice info"><b>Иво is away until 10 December.</b><span>Даниела covers 4 client groups; clients see the away notice and e-mails get an auto-reply.</span><button class="btn sm" data-go="firm">Team and cover</button></div>`;
   const riskTable = S.dir === 'bold' ? timeline(sorted) : `<div class="panel flush"><div class="ph"><span class="h2">Deadlines by risk</span><span class="small muted">Fines are indicative and [verify]</span></div><div class="tw"><table class="tbl"><thead><tr><th>Due</th><th>Filing</th><th>Company</th><th>Stage</th><th>Documents</th><th>Who</th><th>Risk</th><th>If late</th></tr></thead><tbody>
-    ${sorted.slice(0, 9).map(j => { const rk = risk(j); return `<tr class="click" data-go="client-${E[j.e].g}-work"><td class="num">${dd(j.due)} <span class="muted small">(${days(j.due)} d)</span></td><td>${SVC_FILING[j.s]} · ${j.per}</td><td>${dotG(E[j.e].g)} ${esc(E[j.e].n)}</td><td>${stName(j.st)}</td><td class="num">${j.docs[0]}/${j.docs[1]}</td><td>${whoTxt(j.who)}</td><td>${chip(rk[0], rk[1])}</td><td class="small muted">${FINE[j.s]}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+    ${sorted.slice(0, 9).map(j => { const rk = risk(j); return `<tr class="click" data-go="client-${E[j.e].g}-work"><td class="num">${dd(j.due)}<span class="sec">in ${days(j.due)} days</span></td><td>${SVC_FILING[j.s]}<span class="sec">${j.per}</span></td><td class="nw">${dotG(E[j.e].g)} ${esc(E[j.e].n)}</td><td class="nw">${stName(j.st)}</td><td class="num">${j.docs[0]}/${j.docs[1]}</td><td>${whoTxt(j.who)}</td><td>${chip(rk[0], rk[1])}</td><td class="small muted">${FINE[j.s]}</td></tr>`; }).join('')}</tbody></table></div></div>`;
   const myWork = `<div class="panel"><div class="ph"><span class="h2">My work</span><span class="small muted">${mine.length} open, incl. covering</span></div><div class="list">${mine.map(j => `<div class="row between"><span>${dotG(E[j.e].g)} ${SVC_FILING[j.s]} · <b>${esc(E[j.e].n)}</b></span><span class="row">${chip(stName(j.st), j.st === 'waiting' ? 'warn' : '')}<span class="small muted">${dd(j.due)}</span></span></div>`).join('') || '<div class="empty">Nothing open.</div>'}</div></div>`;
   const cap = `<div class="panel"><div class="ph"><span class="h2">Team this week</span><button class="btn sm ghost" data-go="planner">Planner</button></div><div class="list">${Object.keys(MEM).map(m => { const h = plannedHours(m, 0); const pct = Math.min(100, 100 * h / MEM[m].cap); return `<div class="stack" style="gap:6px"><div class="row between"><span>${ava(m)} ${MEM[m].s} <span class="muted small">${MEM[m].role}</span></span><span class="small num">${away(m) ? chip('Away', '') : h.toFixed(1) + ' / ' + MEM[m].cap + ' h'}</span></div><div class="meter ${h > MEM[m].cap ? 'over' : pct > 85 ? 'warn' : ''}"><i style="width:${away(m) ? 0 : pct}%"></i></div></div>`; }).join('')}</div></div>`;
   const alerts = `<div class="panel"><div class="ph"><span class="h2">Compliance alerts</span><button class="btn sm ghost" data-go="clients">All clients</button></div><div class="list">
@@ -665,7 +693,7 @@ R.pipelines = () => {
   const svcs = [['vat', 'VAT · Nov'], ['pay', 'Payroll · Nov'], ['bk', 'Bookkeeping · Nov'], ['all', 'All work']];
   const jobs = J.filter(j => S.svc === 'all' || j.s === S.svc);
   const tabs = `<div class="tabs">${svcs.map(s => `<button data-act="svc" data-arg="${s[0]}" aria-current="${S.svc === s[0]}">${s[1]} <span class="muted small">${s[0] === 'all' ? J.length : J.filter(j => j.s === s[0]).length}</span></button>`).join('')}</div>`;
-  const card = j => { const rk = risk(j); const i = ST.findIndex(s => s[0] === j.st); return `<div class="kcard" style="--gc:${grpOf(j.e).c}"><span class="ttl">${dotG(E[j.e].g)} ${esc(E[j.e].n)}</span><span class="small muted">${SVC_FILING[j.s]} · ${j.per}</span>${docBar(j)}<span class="row between small"><span>${j.docs[0]}/${j.docs[1]} docs · ${whoTxt(j.who)}</span>${rk[0] !== 'Low' ? chip(rk[0], rk[1]) : ''}</span><span class="row between small"><span class="muted">Due ${dd(j.due)}</span><span class="${j.spent > j.bud ? 'muted' : 'muted'}" style="${j.spent > j.bud ? 'color:var(--bad)' : ''}">${j.spent} / ${j.bud} h</span></span><div class="mv"><button class="btn sm" data-act="mv" data-arg="${j.id}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Move back">‹ Back</button><button class="btn sm" data-act="mv" data-arg="${j.id}:1" ${i === ST.length - 1 ? 'disabled' : ''} aria-label="Move forward">Next ›</button></div></div>`; };
+  const card = j => { const rk = risk(j); const i = ST.findIndex(s => s[0] === j.st); return `<div class="kcard" style="--gc:${grpOf(j.e).c}"><span class="ttl">${dotG(E[j.e].g)} <span class="grow">${esc(E[j.e].n)}</span>${rk[0] !== 'Low' ? chip(rk[0], rk[1]) : ''}</span><span class="small muted">${SVC_FILING[j.s]} · ${j.per}</span>${docBar(j)}<span class="row between small"><span>${j.docs[0]}/${j.docs[1]} docs · ${whoTxt(j.who)}</span></span><span class="row between small"><span class="muted">Due ${dd(j.due)}</span><span class="${j.spent > j.bud ? 'muted' : 'muted'}" style="${j.spent > j.bud ? 'color:var(--bad)' : ''}">${j.spent} / ${j.bud} h</span></span><div class="mv"><button class="btn sm" data-act="mv" data-arg="${j.id}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Move back">‹ Back</button><button class="btn sm" data-act="mv" data-arg="${j.id}:1" ${i === ST.length - 1 ? 'disabled' : ''} aria-label="Move forward">Next ›</button></div></div>`; };
   const board = S.dir === 'classic'
     ? `<div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Company</th><th>Filing</th><th>Period</th><th>Stage</th><th>Docs</th><th>Assigned</th><th class="r">Hours</th><th>Due</th><th>Risk</th></tr></thead><tbody>${jobs.map(j => { const rk = risk(j); return `<tr><td>${esc(E[j.e].n)}</td><td>${SVC_FILING[j.s]}</td><td>${j.per}</td><td><select class="in" style="padding:1px 4px" data-ch="stage" data-arg="${j.id}">${ST.map(s => `<option value="${s[0]}" ${s[0] === j.st ? 'selected' : ''}>${s[1]}</option>`).join('')}</select></td><td class="num">${j.docs[0]}/${j.docs[1]}</td><td>${whoTxt(j.who)}</td><td class="r num">${j.spent}/${j.bud}</td><td class="num">${dd(j.due)}</td><td>${chip(rk[0], rk[1])}</td></tr>`; }).join('')}</tbody></table></div></div>`
     : `<div class="kanban">${ST.map(s => { const c = jobs.filter(j => j.st === s[0]); return `<section class="kcol" aria-label="${s[1]}"><header><span>${s[1]}</span><span class="muted">${c.length}</span></header>${c.map(card).join('')}</section>`; }).join('')}</div>`;
@@ -787,7 +815,7 @@ R.documents = () => {
   const files = types.flatMap(t => Array.from({ length: Math.min(4, docCount(d.e, d.y, t)) }, (_, i) => [t, i])).slice(0, 14);
   const src = ['Portal', 'E-mail', 'Scan', 'Bank import'];
   return `<div class="head"><div><h1 class="h1">Documents</h1><p class="sub">Every file belongs to one company or person, one year and one type. The scanner sorts what it recognises; the rest waits in To sort.</p></div><div class="row"><button class="btn" data-act="toastOnly" data-arg="3 files waiting: Арт Кафе receipts (2), unknown PDF (1)">To sort ${chip('3', 'warn')}</button><button class="btn pri" data-act="toastOnly" data-arg="Upload dialog would open here">Upload</button></div></div>
-    <div class="split"><div class="panel stack" style="gap:4px">${tree}</div>
+    <div class="split tree"><div class="panel stack" style="gap:4px">${tree}</div>
     <div class="stack"><div class="row"><span class="h2">${esc(E[d.e].n)}</span><span class="grow"></span><div class="seg">${['2025', '2026'].map(y => `<button data-act="docYear" data-arg="${y}" aria-pressed="${d.y === y}">${y}</button>`).join('')}</div></div>
       <div class="row">${['All', ...DOC_TYPES].map(t => `<button class="btn sm" data-act="docType" data-arg="${t}" style="${(d.type || 'All') === t ? 'background:var(--accentbg);color:var(--accent);border-color:transparent' : ''}">${t}${t !== 'All' ? ' <span class="muted">' + docCount(d.e, d.y, t) + '</span>' : ''}</button>`).join('')}</div>
       <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>File</th><th>Type</th><th>Period</th><th>Came from</th><th>Status</th></tr></thead><tbody>${files.map(([t, i]) => `<tr><td class="mono small">${t.toLowerCase().replace(/ /g, '-')}-${d.y}-${String(11 - i).padStart(2, '0')}.pdf</td><td>${t}</td><td>${['Nov', 'Oct', 'Sep', 'Aug'][i]} ${d.y}</td><td class="small">${src[(i + t.length) % 4]}</td><td>${i === 0 && t === 'Purchase invoices' && d.e === 'e3' ? chip('Missing for Nov', 'warn') : chip('Sorted', 'ok')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No files of this type.</td></tr>'}</tbody></table></div></div></div></div>`;
