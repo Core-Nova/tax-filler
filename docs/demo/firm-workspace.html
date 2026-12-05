@@ -682,8 +682,8 @@ R.today = () => {
     <button data-go="billing"><b class="num">${eur(od.reduce((a, i) => a + i.amt, 0))}</b><span>${od.length} overdue invoices</span></button></div>`;
   const cover = `<div class="notice info"><b>Иво is away until 10 December.</b><span>Даниела covers 4 client groups; clients see the away notice and e-mails get an auto-reply.</span><button class="btn sm" data-go="firm">Team and cover</button></div>`;
   const riskTable = S.dir === 'bold' ? timeline(sorted) : `<div class="panel flush"><div class="ph"><span class="h2">Deadlines by risk</span><span class="small muted">Fines are indicative and [verify]</span></div><div class="tw"><table class="tbl"><thead><tr><th>Due</th><th>Filing</th><th>Company</th><th>Stage</th><th>Documents</th><th>Who</th><th>Risk</th><th>If late</th></tr></thead><tbody>
-    ${sorted.slice(0, 9).map(j => { const rk = risk(j); return `<tr class="click" data-go="client-${E[j.e].g}-work"><td class="num">${dd(j.due)}<span class="sec">in ${days(j.due)} days</span></td><td>${SVC_FILING[j.s]}<span class="sec">${j.per}</span></td><td class="nw">${dotG(E[j.e].g)} ${esc(E[j.e].n)}</td><td class="nw">${stName(j.st)}</td><td class="num">${j.docs[0]}/${j.docs[1]}</td><td>${whoTxt(j.who)}</td><td>${chip(rk[0], rk[1])}</td><td class="small muted">${FINE[j.s]}</td></tr>`; }).join('')}</tbody></table></div></div>`;
-  const myWork = `<div class="panel"><div class="ph"><span class="h2">My work</span><span class="small muted">${mine.length} open, incl. covering</span></div><div class="list">${mine.map(j => `<div class="row between"><span>${dotG(E[j.e].g)} ${SVC_FILING[j.s]} · <b>${esc(E[j.e].n)}</b></span><span class="row">${chip(stName(j.st), j.st === 'waiting' ? 'warn' : '')}<span class="small muted">${dd(j.due)}</span></span></div>`).join('') || '<div class="empty">Nothing open.</div>'}</div></div>`;
+    ${sorted.slice(0, 9).map(j => { const rk = risk(j); return `<tr class="click" data-act="rec" data-arg="job|${j.id}"><td class="num">${dd(j.due)}<span class="sec">in ${days(j.due)} days</span></td><td>${SVC_FILING[j.s]}<span class="sec">${j.per}</span></td><td class="nw">${dotG(E[j.e].g)} ${esc(E[j.e].n)}</td><td class="nw">${stName(j.st)}</td><td class="num">${j.docs[0]}/${j.docs[1]}</td><td>${whoTxt(j.who)}</td><td>${chip(rk[0], rk[1])}</td><td class="small muted">${FINE[j.s]}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  const myWork = `<div class="panel"><div class="ph"><span class="h2">My work</span><span class="small muted">${mine.length} open, incl. covering</span></div><div class="list">${mine.map(j => `<div class="row between"><span>${dotG(E[j.e].g)} <button class="lnk" data-act="rec" data-arg="job|${j.id}">${SVC_FILING[j.s]} · <b>${esc(E[j.e].n)}</b></button></span><span class="row">${chip(stName(j.st), j.st === 'waiting' ? 'warn' : '')}<span class="small muted">${dd(j.due)}</span></span></div>`).join('') || '<div class="empty">Nothing open.</div>'}</div></div>`;
   const cap = `<div class="panel"><div class="ph"><span class="h2">Team this week</span><button class="btn sm ghost" data-go="planner">Planner</button></div><div class="list">${Object.keys(MEM).map(m => { const h = plannedHours(m, 0); const pct = Math.min(100, 100 * h / MEM[m].cap); return `<div class="stack" style="gap:6px"><div class="row between"><span>${ava(m)} ${MEM[m].s} <span class="muted small">${MEM[m].role}</span></span><span class="small num">${away(m) ? chip('Away', '') : h.toFixed(1) + ' / ' + MEM[m].cap + ' h'}</span></div><div class="meter ${h > MEM[m].cap ? 'over' : pct > 85 ? 'warn' : ''}"><i style="width:${away(m) ? 0 : pct}%"></i></div></div>`; }).join('')}</div></div>`;
   const alerts = `<div class="panel"><div class="ph"><span class="h2">Compliance alerts</span><button class="btn sm ghost" data-go="workflows">Workflows</button></div><div class="list">${complianceAlerts()}</div></div>`;
   return `<div class="head"><div><h1 class="h1">Good morning, Георги</h1><p class="sub">Thursday 3 December 2026 · November VAT returns are due in ${days('2026-12-14')} days [verify]</p></div><div class="row"><button class="btn" data-act="flow" data-arg="task">New task</button><button class="btn" data-act="flow" data-arg="deadline">New deadline</button><button class="btn pri" data-act="flow" data-arg="enq">New client</button></div></div>
@@ -760,7 +760,7 @@ R.client = (g, tab, ent) => {
 };
 const CT = {};
 CT.documents = (g, ents) => `<div class="row between"><span class="small muted">Files by company and type, 2026</span><button class="btn sm pri" data-act="flow" data-arg="upload|${g}">Upload</button></div><div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Company</th>${DOC_TYPES.map(t => `<th class="r">${t}</th>`).join('')}</tr></thead><tbody>${ents.map(e => `<tr class="click" data-act="docOpen" data-arg="${g}:${e}"><td>${esc(E[e].n)}</td>${DOC_TYPES.map(t => `<td class="r num">${docCount(e, '2026', t) || '·'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div><p class="small muted">2026 counts. Open a row to see the files by year and type.</p>`;
-function builderFrom(p) { return { id: p ? p.id : 'new', g: p ? p.g : 'g2', title: p ? p.title : 'New proposal', st: p ? p.st : 'draft', lines: p ? p.lines.map(l => l.slice()) : [['e7', 'bk', 1]], start: '2027-01-01', term: '14 days' }; }
+function builderFrom(p) { return { id: p ? p.id : 'new', g: p ? p.g : 'g2', title: p ? p.title : 'New proposal', st: p ? p.st : 'draft', lines: p ? p.lines.map(l => l.slice()) : [['e7', 'bk', 1]], start: (p && p.start) || '2027-01-01', term: (p && p.term) || '14 days' }; }
 R.proposals = () => `<div class="head"><div><h1 class="h1">Proposals</h1><p class="sub">Services and fees from the catalogue. Clients sign online; a signed proposal sets up the engagements, the recurring jobs and the billing.</p></div><button class="btn pri" data-go="proposal-new">New proposal</button></div>
   <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Proposal</th><th>Client</th><th class="r">Monthly</th><th class="r">Yearly items</th><th>Status</th></tr></thead><tbody>${P.map(p => { const t = totals(p.lines); return `<tr class="click" data-go="proposal-${p.id}"><td><b>${esc(p.title)}</b></td><td>${dotG(p.g)} ${esc(G[p.g].n)}</td><td class="r num">${eur(t.month)}</td><td class="r num">${eur(t.year)}</td><td>${propChip(p)}</td></tr>`; }).join('')}</tbody></table></div></div>
   <div class="panel"><div class="ph"><span class="h2">Service catalogue</span><span class="small muted">Prices without VAT</span></div><div class="tw"><table class="tbl"><tbody>${Object.keys(SV).map(k => `<tr><td>${SV[k].n}</td><td class="r num">${eur(SV[k].p)}</td><td class="muted">per ${SV[k].u}</td></tr>`).join('')}</tbody></table></div></div>`;
@@ -773,8 +773,8 @@ R.proposal = id => {
   const si = steps.findIndex(s => s[0] === b.st);
   return `<div class="head"><div><p class="sub small" style="margin:0"><a href="#proposals" class="muted">Proposals</a> ›</p><h1 class="h1">${esc(b.title)}</h1><p class="sub">${dotG(b.g)} ${esc(G[b.g].n)}</p></div><div class="row">${steps.map((s, i) => chip((i <= si ? '✓ ' : '') + s[1], i <= si ? (s[0] === 'signed' ? 'ok' : 'info') : '')).join('')}</div></div>
     <div class="split wide"><div class="panel stack">
-      <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))"><label class="field"><span>Client</span><select class="in" data-ch="bG" ${locked || b.id !== 'new' ? 'disabled' : ''}>${Object.keys(G).map(g => `<option value="${g}" ${g === b.g ? 'selected' : ''}>${esc(G[g].n)}</option>`).join('')}</select></label><label class="field"><span>Starts</span><input class="in" type="date" value="${b.start}" ${locked ? 'disabled' : ''}></label><label class="field"><span>Invoices payable in</span><select class="in"><option>14 days</option><option>7 days</option><option>30 days</option></select></label></div>
-      <div class="tw"><table class="tbl"><thead><tr><th>Company</th><th>Service</th><th class="r">Qty</th><th class="r">Amount</th><th></th></tr></thead><tbody>${b.lines.map((l, i) => `<tr><td><select class="in" data-ch="bl" data-arg="${i}:0" ${locked ? 'disabled' : ''}>${ents.map(e => `<option value="${e}" ${e === l[0] ? 'selected' : ''}>${esc(E[e].n)}</option>`).join('')}</select></td><td><select class="in" data-ch="bl" data-arg="${i}:1" ${locked ? 'disabled' : ''}>${Object.keys(SV).map(k => `<option value="${k}" ${k === l[1] ? 'selected' : ''}>${SV[k].n}</option>`).join('')}</select></td><td class="r"><input class="in num" type="number" min="1" value="${l[2]}" style="width:70px" data-ch="bl" data-arg="${i}:2" ${locked ? 'disabled' : ''}></td><td class="r num">${eur(lineAmt(l))}<span class="muted small"> /${SV[l[1]].u}</span></td><td><button class="btn sm ghost" data-act="bDel" data-arg="${i}" ${locked ? 'disabled' : ''} aria-label="Remove line">Remove</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))"><label class="field"><span>Title</span><input class="in" data-ch="bTitle" value="${esc(b.title)}" ${locked ? 'disabled' : ''}></label><label class="field"><span>Client</span><select class="in" data-ch="bG" ${locked || b.id !== 'new' ? 'disabled' : ''}>${Object.keys(G).map(g => `<option value="${g}" ${g === b.g ? 'selected' : ''}>${esc(G[g].n)}</option>`).join('')}</select></label><label class="field"><span>Starts</span><input class="in" type="date" data-ch="bStart" value="${b.start}" ${locked ? 'disabled' : ''}></label><label class="field"><span>Invoices payable in</span><select class="in" data-ch="bTerm" ${locked ? 'disabled' : ''}>${['14 days', '7 days', '30 days'].map(o => `<option ${b.term === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label></div>
+      <div class="tw"><table class="tbl"><thead><tr><th>Company</th><th>Service</th><th class="r">Qty</th><th class="r">Amount</th><th></th></tr></thead><tbody>${b.lines.map((l, i) => `<tr><td><select class="in" data-ch="bl" data-arg="${i}:0" ${locked ? 'disabled' : ''}>${ents.map(e => `<option value="${e}" ${e === l[0] ? 'selected' : ''}>${esc(E[e].n)}</option>`).join('')}</select></td><td><select class="in" data-ch="bl" data-arg="${i}:1" ${locked ? 'disabled' : ''}>${Object.keys(SV).filter(k => SV[k].st !== 'retired' || k === l[1]).map(k => `<option value="${k}" ${k === l[1] ? 'selected' : ''}>${SV[k].n}</option>`).join('')}</select></td><td class="r"><input class="in num" type="number" min="1" value="${l[2]}" style="width:70px" data-ch="bl" data-arg="${i}:2" ${locked ? 'disabled' : ''}></td><td class="r num">${eur(lineAmt(l))}<span class="muted small"> /${SV[l[1]].u}</span></td><td><button class="btn sm ghost" data-act="bDel" data-arg="${i}" ${locked ? 'disabled' : ''} aria-label="Remove line">Remove</button></td></tr>`).join('')}</tbody></table></div>
       <div class="row"><button class="btn" data-act="bAdd" ${locked ? 'disabled' : ''}>Add a service</button></div></div>
     <div class="stack"><div class="panel stack"><span class="h2">Totals, without VAT</span><dl class="kv num"><dt>Every month</dt><dd><b>${eur(t.month)}</b></dd><dt>Once a year</dt><dd>${eur(t.year)}</dd><dt>One-off</dt><dd>${eur(t.once)}</dd><dt>First year</dt><dd><b>${eur(t.month * 12 + t.year + t.once)}</b></dd></dl>
       ${locked ? '<div class="notice info">Signed. Engagements and recurring jobs were created.</div>' : b.st !== 'draft' && pr0 ? `<div class="row">${acts('prop', pr0)}<button class="btn sm ghost" data-act="rec" data-arg="prop|${pr0.id}">History</button></div>` : `<button class="btn pri" data-act="bSend">Send for e-signature</button><p class="small muted" style="margin:0">The engagement letter is generated from the firm's template with these services. Reminders go out every 3 days until it is signed.</p>`}</div>
@@ -788,8 +788,8 @@ R.planner = () => {
   const grid = `<div class="panel flush"><div class="ph"><span class="h2">Planned hours against capacity</span><span class="small muted">From job budgets, due dates and recurring admin</span></div><div class="tw"><table class="tbl"><thead><tr><th>Person</th>${weeks.map(w => `<th>${w}</th>`).join('')}</tr></thead><tbody>${Object.keys(MEM).map(m => `<tr><td>${ava(m)} ${MEM[m].s}<br><span class="small muted">${MEM[m].cap} h/week</span></td>${weeks.map((w, i) => { const isAway = !!MEM[m].away && i < 2; const h = isAway ? 0 : plannedHours(m, i); const pct = Math.min(100, 100 * h / MEM[m].cap); return `<td style="min-width:120px">${isAway ? chip('Away', '') : `<div class="small num">${h.toFixed(1)} h</div><div class="meter ${h > MEM[m].cap ? 'over' : pct > 85 ? 'warn' : ''}"><i style="width:${pct}%"></i></div>`}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>`;
   const over = J.filter(j => j.spent > j.bud * 0.9);
   return `<div class="head"><div><h1 class="h1">Planner</h1><p class="sub">Who has room this week, and which jobs are running over their budget.</p></div></div>${grid}
-    <div class="cols"><div class="panel flush"><div class="ph"><span class="h2">Reassign open work</span></div><div class="tw"><table class="tbl"><tbody>${J.filter(j => open(j) && days(j.due) <= 14).map(j => `<tr><td>${esc(E[j.e].n)}<br><span class="small muted">${SVC_FILING[j.s]} · ${dd(j.due)}</span></td><td><select class="in" data-ch="reassign" data-arg="${j.id}">${Object.keys(MEM).map(m => `<option value="${m}" ${j.who === m ? 'selected' : ''}>${MEM[m].s}${away(m) ? ' (away)' : ''}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>
-    <div class="panel flush"><div class="ph"><span class="h2">Budgets near or over</span></div><div class="tw"><table class="tbl"><tbody>${over.map(j => `<tr><td>${esc(E[j.e].n)}<br><span class="small muted">${SVC_FILING[j.s]}</span></td><td class="r num">${j.spent} / ${j.bud} h</td><td>${j.spent > j.bud ? chip('+' + Math.round(100 * (j.spent / j.bud - 1)) + '%', 'bad') : chip('90%+', 'warn')}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+    <div class="cols"><div class="panel flush"><div class="ph"><span class="h2">Reassign open work</span></div><div class="tw"><table class="tbl"><tbody>${J.filter(j => open(j) && days(j.due) <= 14).map(j => `<tr><td><button class="lnk" data-act="rec" data-arg="job|${j.id}">${esc(E[j.e].n)}</button><br><span class="small muted">${SVC_FILING[j.s]} · ${dd(j.due)}</span></td><td><select class="in" data-ch="reassign" data-arg="${j.id}">${Object.keys(MEM).map(m => `<option value="${m}" ${j.who === m ? 'selected' : ''}>${MEM[m].s}${away(m) ? ' (away)' : ''}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>
+    <div class="panel flush"><div class="ph"><span class="h2">Budgets near or over</span></div><div class="tw"><table class="tbl"><tbody>${over.map(j => `<tr><td><button class="lnk" data-act="rec" data-arg="job|${j.id}">${esc(E[j.e].n)}</button><br><span class="small muted">${SVC_FILING[j.s]}</span></td><td class="r num">${j.spent} / ${j.bud} h</td><td>${j.spent > j.bud ? chip('+' + Math.round(100 * (j.spent / j.bud - 1)) + '%', 'bad') : chip('90%+', 'warn')}</td></tr>`).join('')}</tbody></table></div></div></div>`;
 };
 
 function notifGrid() {
@@ -866,7 +866,7 @@ const clock = () => { const d = new Date(); return '3 Dec ' + String(d.getHours(
 function logRec(r, t) { (r.h = r.h || []).unshift([clock(), t]); }
 const optsG = () => Object.keys(G).map(g => [g, G[g].n]);
 const optsE = g => (G[g] ? G[g].ents : []).map(e => [e, E[e].n]);
-const optsM = () => Object.keys(MEM).map(m => [m, MEM[m].n + (away(m) ? ' (away)' : '')]);
+const optsM = () => Object.keys(MEM).filter(m => MEM[m].st !== 'off').map(m => [m, MEM[m].n + (away(m) ? ' (away)' : '')]);
 const euro = c => (c / 100).toFixed(2);
 const cents = s => Math.round(parseFloat(String(s || '0').replace(',', '.')) * 100) || 0;
 const addYear = iso => (+iso.slice(0, 4) + 1) + iso.slice(4);
@@ -1142,7 +1142,7 @@ function fCollect() {
 function flowView() {
   const F = FLOW[S.flow.id]; const steps = flowSteps(); const i = Math.min(S.flow.i, steps.length - 1); const st = steps[i]; const v = S.flow.v;
   const title = typeof F.t === 'function' ? F.t(S.flow.arg, v) : F.t; const last = i === steps.length - 1;
-  const body = st.review
+  const body = st.review && F.reviewHtml ? F.reviewHtml(v) : st.review
     ? `<p class="muted" style="margin:0">Check the details, then ${esc((F.fin || 'save').toLowerCase())}.</p>${fReview(steps, v)}${F.after ? `<div class="notice small" style="display:block"><b>What happens next.</b> ${F.after(v)}</div>` : ''}`
     : stepFields(st, v).map(f => fField(f, v)).join('');
   return `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dlg">
@@ -1173,7 +1173,7 @@ const fillTpl = (s, g) => s.replace('{first_name}', G[g] ? G[g].contacts[0][0].s
 const triOf = a => { const [k, id] = (a || '').split('|'); return k === 'tri' ? T.find(x => x.id === id) : null; };
 const triDone = (id, who) => { const tr = T.find(x => x.id === id); if (!tr) return; tr.done = true; tr.who = tr.who || who || ME; S.tri = (T.find(x => !x.done) || {}).id; };
 const reqItems = v => { const l = TPL['Request lists'].find(x => x[0] === v.list); return (l ? l[1].length : 0) * Math.max(1, (v.ents || []).length) + (v.extra || '').split('\n').filter(s => s.trim()).length; };
-const clientGroups = () => Object.keys(G).filter(g => G[g].st === 'client' && grpFee(g) > 0);
+const clientGroups = () => Object.keys(G).filter(g => ['client', 'leaving'].includes(G[g].st) && grpFee(g) > 0);
 const runTotal = v => (v.gs || []).reduce((a, g) => a + grpFee(g), 0) + EXTRA.filter(x => (v.xs || []).includes(x.id) && (v.gs || []).includes(x.g)).reduce((a, x) => a + x.amt, 0);
 function runTable(v) {
   return `<div class="tw"><table class="tbl"><thead><tr><th>Client</th><th class="r">Engagements</th><th class="r">Extra work</th><th class="r">Total</th></tr></thead><tbody>${(v.gs || []).map(g => { const x = EXTRA.filter(e => e.g === g && (v.xs || []).includes(e.id)).reduce((a, e) => a + e.amt, 0); return `<tr><td class="nw">${dotG(g)} ${esc(G[g].n)}</td><td class="r num">${eur(grpFee(g))}</td><td class="r num">${x ? eur(x) : '—'}</td><td class="r num"><b>${eur(grpFee(g) + x)}</b></td></tr>`; }).join('') || '<tr><td class="empty" colspan="4">No clients chosen.</td></tr>'}</tbody></table></div><p class="small muted" style="margin:0">Total ${eur(runTotal(v))} without VAT.</p>`;
@@ -1578,7 +1578,7 @@ R.documents = () => {
   const d = S.docSel; const toSort = RX.up.filter(u => u.st === 'tosort').length;
   const tree = Object.keys(G).map(g => `<div><button class="btn ghost" style="font-weight:${g === d.g ? 700 : 400};color:var(--fg)" data-act="docOpen" data-arg="${g}:${G[g].ents[0]}">${dotG(g)} ${esc(G[g].n)}</button>${g === d.g ? `<div style="padding-left:18px;display:flex;flex-direction:column">${G[g].ents.map(e => `<button class="btn ghost sm" style="justify-content:flex-start;${e === d.e ? 'background:var(--sel)' : ''}" data-act="docOpen" data-arg="${g}:${e}">${esc(E[e].n)}</button>`).join('')}</div>` : ''}</div>`).join('');
   const types = DOC_TYPES.filter(t => !d.type || t === d.type);
-  const files = types.flatMap(t => Array.from({ length: Math.min(4, docCount(d.e, d.y, t)) }, (_, i) => fileRec(d.e, d.y, t, i))).slice(0, 14);
+  const files = types.flatMap(t => Array.from({ length: Math.min(4, docCount(d.e, d.y, t)) }, (_, i) => fileRec(d.e, d.y, t, i))).filter(f => !f.del).slice(0, 14);
   const src = ['Portal', 'E-mail', 'Scan', 'Bank import'];
   const recent = RX.up.filter(u => u.st !== 'filed').slice(0, 6);
   return `<div class="head"><div><h1 class="h1">Documents</h1><p class="sub">Every file belongs to one company or person, one year and one type, and has a status: Received → Checked → Booked. Missing files can be requested in one click.</p></div><div class="row"><button class="btn" data-act="flow" data-arg="sort">To sort ${chip(String(toSort), toSort ? 'warn' : 'ok')}</button><button class="btn pri" data-act="flow" data-arg="upload">Upload</button></div></div>
@@ -1586,7 +1586,7 @@ R.documents = () => {
     <div class="split tree"><div class="panel stack" style="gap:4px">${tree}</div>
     <div class="stack"><div class="row"><span class="h2">${esc(E[d.e].n)}</span><span class="grow"></span><div class="seg">${['2025', '2026'].map(y => `<button data-act="docYear" data-arg="${y}" aria-pressed="${d.y === y}">${y}</button>`).join('')}</div></div>
       <div class="row">${['All', ...DOC_TYPES].map(t => `<button class="btn sm" data-act="docType" data-arg="${t}" style="${(d.type || 'All') === t ? 'background:var(--accentbg);color:var(--accent);border-color:transparent' : ''}">${t}${t !== 'All' ? ' <span class="muted">' + docCount(d.e, d.y, t) + '</span>' : ''}</button>`).join('')}</div>
-      <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>File</th><th>Type</th><th>Period</th><th>Came from</th><th>Status</th><th></th></tr></thead><tbody>${files.map((r, k) => `<tr><td><button class="lnk mono small" data-act="rec" data-arg="file|${r.id}">${r.name}</button></td><td class="nw">${r.type}</td><td class="nw">${r.per}</td><td class="small">${r.st === 'missing' ? '—' : src[(k + r.type.length) % 4]}</td><td>${stChip('file', r)}</td><td class="r"><div class="acts">${acts('file', r, 1)}</div></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No files of this type.</td></tr>'}</tbody></table></div></div></div></div>`;
+      <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>File</th><th>Type</th><th>Period</th><th>Came from</th><th>Status</th><th></th></tr></thead><tbody>${files.map((r, k) => `<tr><td><button class="lnk mono small" data-act="rec" data-arg="file|${r.id}">${r.name}</button></td><td class="nw">${r.type}</td><td class="nw">${r.per}</td><td class="small">${r.st === 'missing' ? '—' : r.src || src[(k + r.type.length) % 4]}</td><td>${stChip('file', r)}</td><td class="r"><div class="acts">${acts('file', r, 1)}</div></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No files of this type.</td></tr>'}</tbody></table></div></div></div></div>`;
 };
 
 R.billing = () => {
@@ -1597,7 +1597,7 @@ R.billing = () => {
   return `<div class="head"><div><h1 class="h1">Billing</h1><p class="sub">Invoices come from the engagements in a monthly run. Clients pay by card or bank transfer in the portal; payments that arrive elsewhere are recorded here.</p></div><div class="row"><button class="btn" data-act="flow" data-arg="oneoff">One-off invoice</button><button class="btn pri" data-act="flow" data-arg="billrun">Run December invoices</button></div></div>
     <div class="stat">${stat('draft', I.filter(i => i.st === 'draft').length + ' draft(s)')}${stat('open', 'sent, not yet due')}${stat('overdue', 'overdue')}${stat('paid', 'paid')}</div>
     <div class="panel flush"><div class="ph"><span class="h2">${f === 'all' ? 'All invoices' : f === 'open' ? 'Sent, not yet due' : esc(stInfo('inv', f)[1])}</span>${f !== 'all' ? '<button class="btn sm ghost" data-act="invF" data-arg="all">Show all</button>' : ''}</div><div class="tw"><table class="tbl"><thead><tr><th>Invoice</th><th>Client</th><th>Period</th><th class="r">Amount</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(i => `<tr><td><button class="lnk mono" data-act="rec" data-arg="inv|${i.id}">${i.no}</button></td><td class="nw">${dotG(i.g)} ${esc(G[i.g].n)}</td><td class="nw">${esc(i.per)}</td><td class="r num">${eur(i.amt)}</td><td>${invChip(i)}</td><td class="r"><div class="acts">${acts('inv', i, 2)}</div></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No invoices here.</td></tr>'}</tbody></table></div></div>
-    <div class="cols"><div class="panel flush"><div class="ph"><span class="h2">Unbilled extra work</span><span class="small muted">Goes on the next run unless billed now</span></div><div class="tw"><table class="tbl"><tbody>${EXTRA.map(x => `<tr><td><b>${esc(G[x.g].n)}</b><span class="sec">${esc(x.t)}${x.hrs ? ' · ' + x.hrs + ' h' : ''}</span></td><td class="r num">${eur(x.amt)}</td><td class="r"><div class="acts"><button class="btn sm pri" data-act="flow" data-arg="oneoff|x|${x.id}">Bill now</button><button class="btn sm" data-act="writeOff" data-arg="${x.id}">Write off</button></div></td></tr>`).join('') || '<tr><td class="empty">Nothing unbilled.</td></tr>'}</tbody></table></div></div>
+    <div class="cols"><div class="panel flush"><div class="ph"><span class="h2">Unbilled extra work</span><button class="btn sm" data-act="flow" data-arg="extra">Add</button></div><div class="tw"><table class="tbl"><tbody>${EXTRA.map(x => `<tr><td><b>${esc(G[x.g].n)}</b><span class="sec">${esc(x.t)}${x.hrs ? ' · ' + x.hrs + ' h' : ''}</span></td><td class="r num">${eur(x.amt)}</td><td class="r"><div class="acts"><button class="btn sm pri" data-act="flow" data-arg="oneoff|x|${x.id}">Bill now</button><button class="btn sm" data-act="flow" data-arg="extra|${x.id}">Edit</button><button class="btn sm" data-act="writeOff" data-arg="${x.id}">Write off</button></div></td></tr>`).join('') || '<tr><td class="empty">Nothing unbilled.</td></tr>'}</tbody></table></div></div>
       <div class="panel stack"><span class="h2">Payment rules</span>${PRULES.map((p, k) => `<label class="row between check" style="flex-wrap:nowrap"><span>${p[0]}</span><input type="checkbox" class="toggle" data-ch="prule" data-arg="${k}" ${p[1] ? 'checked' : ''}></label>`).join('')}</div></div>`;
 };
 
@@ -1645,7 +1645,7 @@ R.reports = () => {
     <div class="cols"><div class="panel flush"><div class="ph"><span class="h2">Profit by client group</span></div><div class="tw"><table class="tbl"><thead><tr><th>Client</th><th class="r">Fee</th><th class="r">Hours</th><th class="r">Margin</th></tr></thead><tbody>${rows.map(r => `<tr><td class="nw">${dotG(r[0])} ${esc(G[r[0]].n)}</td><td class="r num">${eur(r[1])}</td><td class="r num">${r[2].toFixed(1)}</td><td class="r">${chip(r[4] + '%', r[4] < 0 ? 'bad' : r[4] < 25 ? 'warn' : 'ok')}</td></tr>`).join('')}</tbody></table></div></div>
     <div class="panel"><div class="ph"><span class="h2">Open jobs per person</span></div><div class="list">${Object.keys(MEM).map(k => { const n = J.filter(j => open(j) && actual(j.who) === k).length; return `<div class="stack" style="gap:4px"><div class="row between small"><span>${MEM[k].s}</span><span class="num">${n}</span></div><div class="meter"><i style="width:${100 * n / maxW}%"></i></div></div>`; }).join('')}</div></div>
     <div class="panel"><div class="ph"><span class="h2">Client ratings</span><span class="small muted">One tap after a filing or reply</span></div><div class="list">${Object.keys(MEM).map(k => `<div class="row between"><span>${MEM[k].s}</span><span class="num">${'★'.repeat(Math.round(MEM[k].sat))} ${MEM[k].sat.toFixed(1)}</span></div>`).join('')}</div></div>
-    <div class="panel"><div class="ph"><span class="h2">Waiting on clients</span></div><div class="list">${J.filter(j => j.st === 'waiting').map(j => `<div class="row between"><span>${esc(E[j.e].n)} <span class="small muted">${SVC_FILING[j.s]}</span></span><span class="small">${j.docs[1] - j.docs[0]} missing</span></div>`).join('') || '<div class="muted">Nobody.</div>'}</div></div>
+    <div class="panel"><div class="ph"><span class="h2">Waiting on clients</span></div><div class="list">${J.filter(j => j.st === 'waiting').map(j => `<div class="row between"><button class="lnk" data-act="rec" data-arg="job|${j.id}">${esc(E[j.e].n)} <span class="small muted">${SVC_FILING[j.s]}</span></button><span class="small">${j.docs[1] - j.docs[0]} missing</span></div>`).join('') || '<div class="muted">Nobody.</div>'}</div></div>
     <div class="panel"><div class="ph"><span class="h2">Response time</span></div><dl class="kv"><dt>First reply, median</dt><dd class="num">2 h 10 min</dd><dt>Within one working day</dt><dd class="num">94%</dd><dt>While covering</dt><dd class="num">3 h 40 min</dd></dl></div></div>
     <div class="panel flush"><div class="ph"><span class="h2">Exports and schedules</span></div><div class="tw"><table class="tbl"><tbody>${RX.rep.map(r => recRow('rep', r, esc(r.fmt) + ' · ' + esc(r.del))).join('') || '<tr><td class="empty">None yet.</td></tr>'}</tbody></table></div></div>`;
 };
@@ -1770,7 +1770,7 @@ const ACT = {
   activate: () => { G.g3.st = 'client'; G.g3.risk = 'low'; G.g3.aml.st = 'ok'; E.e8.svc = P[0].lines.map(l => [l[1], l[2]]); toast('Петко Илиев is now a client. Recurring jobs start in January.'); },
   bAdd: () => { S.builder.lines.push([G[S.builder.g].ents[0], 'vat', 1]); },
   bDel: a => { S.builder.lines.splice(+a, 1); },
-  bSend: () => { const b = S.builder; let p = P.find(x => x.id === b.id); if (!p) { p = { id: 'p' + (P.length + 1), g: b.g, title: b.title, st: 'sent', sent: TODAY, lines: b.lines }; P.push(p); b.id = p.id; location.hash = 'proposal-' + p.id; } else { p.lines = b.lines; p.st = p.st === 'draft' ? 'sent' : p.st; p.sent = TODAY; } b.st = p.st; logRec(p, 'Sent for e-signature · Георги'); toast(`Proposal sent to ${G[b.g].contacts[0][0]} for e-signature`); },
+  bSend: () => { const b = S.builder; let p = P.find(x => x.id === b.id); if (!p) { p = { id: 'p' + (P.length + 1), g: b.g, title: b.title, st: 'sent', sent: TODAY, lines: b.lines, start: b.start, term: b.term, h: [] }; P.push(p); b.id = p.id; location.hash = 'proposal-' + p.id; } else { p.lines = b.lines; p.st = p.st === 'draft' ? 'sent' : p.st; p.sent = TODAY; } b.st = p.st; logRec(p, 'Sent for e-signature · Георги'); toast(`Proposal sent to ${G[b.g].contacts[0][0]} for e-signature`); },
   docOpen: a => { const [g, e] = a.split(':'); S.docSel = { g, e, y: '2026', type: null }; location.hash = 'documents'; },
   docYear: a => { S.docSel.y = a; }, docType: a => { S.docSel.type = a === 'All' ? null : a; },
   tplCat: a => { S.tplCat = a; S.tplIdx = 0; }, tplIdx: a => { S.tplIdx = +a; },
@@ -1865,6 +1865,662 @@ Object.assign(CH, {
   pref: (v, a) => { toast(a + ': saved'); return 'keep'; },
 });
 
+
+/* =====================================================================
+   EDIT, DELETE, COMMENTS AND DAILY WORK. Every record can be edited
+   (EDIT: every field shown in its lists, a review of the changes, the
+   change written to its history), deleted or archived where that is
+   allowed (DEL), and commented on. Locked records say why.
+   ===================================================================== */
+const KINDS = ['Person', 'ЕООД', 'ООД', 'ЕАД', 'АД', 'ЕТ', 'Company'];
+const WK = '30 Nov – 4 Dec';
+const withCur = (lst, cur) => (!cur || lst.some(x => (Array.isArray(x) ? x[0] : x) === cur) ? lst : [cur, ...lst]);
+const optsGor = l => () => [['', l], ...optsG()];
+const liveSvc = () => Object.keys(SV).filter(k => SV[k].st !== 'retired').map(k => [k, SV[k].n + ' · ' + eur(SV[k].p) + ' per ' + SV[k].u]);
+const tplItems = n => (TPL['Task lists'].find(x => x[0] === n) || [0, []])[1];
+const CHK = { vat: () => tplItems('Monthly VAT return'), pay: () => tplItems('Payroll month'), bk: () => ['Book sales and purchases', 'Reconcile the bank', 'Check open items', 'Close the month'], nil: () => ['Confirm no activity with the client', 'Prepare the declaration', 'File and save the receipt'], pit: () => ['Collect income documents', 'Check deductions and reliefs [verify]', 'Prepare the return', 'Client approval', 'File and save the receipt'] };
+const chkList = r => (r.s ? (CHK[r.s] ? CHK[r.s]() : []) : r.tpl ? tplItems(r.tpl) : []);
+const drop = (arr, r) => { const i = arr.indexOf(r); if (i >= 0) arr.splice(i, 1); };
+const hrsOf = ts => ts.e.reduce((a, e) => a + e[3], 0);
+
+(function seedEdit() {
+  RX.appr = []; RX.time = [];
+  J.forEach(j => { j.g = E[j.e].g; j.rev = j.who === 'gp' ? 'dn' : 'gp'; });
+  J.find(j => j.id === 'j1').chk = [true, true, true, true, true, true];
+  J.find(j => j.id === 'j3').chk = [true, true];
+  RX.appr.push({ id: 'ap1', g: 'g1', job: 'j1', t: 'VAT return November · Стоянов Дизайн ЕООД', msg: 'Моля, прегледайте декларацията и дневниците и одобрете преди подаване.', att: ['Return (PDF)', 'Ledgers'], due: '2026-12-10', st: 'sent', h: [['3 Dec 09:30', 'Sent to Мария Стоянова · Даниела']] });
+  RX.time.push({ id: 'ts1', who: 'gp', wk: WK, st: 'open', e: [['3 Dec', 'task|k1', 'Check Арт Кафе Z-reports against the bank', 1.5, 'fee'], ['2 Dec', 'job|j5', 'VAT return · Вега Транс ЕАД', 1, 'fee'], ['1 Dec', 'job|j13', 'Monthly close · Вега Транс ЕАД', 3.5, 'fee']], h: [['1 Dec 08:00', 'Week started']] });
+  RX.time.push({ id: 'ts2', who: 'dn', wk: '23 – 27 Nov', st: 'submitted', e: [['27 Nov', 'job|j9', 'Declarations 1 and 6 · Брайт Лабс ООД', 6, 'fee'], ['26 Nov', 'job|j4', 'VAT return · Брайт Лабс ООД', 7.5, 'fee'], ['25 Nov', 'admin|', 'Firm admin', 4, 'none']], h: [['27 Nov 17:40', 'Submitted · Даниела']] });
+  RX.time.push({ id: 'ts3', who: 'mk', wk: '23 – 27 Nov', st: 'approved', e: [['27 Nov', 'job|j6', 'VAT return · Северна Пекарна ООД', 1.8, 'fee']], h: [['28 Nov 09:10', 'Approved · Георги'], ['27 Nov 16:00', 'Submitted · Мила']] });
+  const p = POA.find(x => x.e === 'e3'); p.st = 'renewing'; p.h.unshift(['2 Dec 10:00', 'Renewal sent to the client to sign']);
+  EV.push({ id: 'ev90', d: '2026-12-15', t: '11:00', k: 'meet', n: 'Annual statements walkthrough: Стоянови (family)', g: 'g1', who: 'iv', place: 'Video call', st: 'scheduled', h: [['3 Dec 08:30', 'Invite sent to Мария Стоянова']] });
+  S.firm = { n: 'Кантора „Пример“ ООД', eik: '204 000 900', vat: 'BG204000900', addr: 'София, ул. Примерна 1', iban: 'BG00 DEMO 0000 0000 0000 00', series: '2026-0', terms: '14', rate: '20', hours: '09:00 – 18:00' };
+  S.me = { n: 'Георги Петров', phone: '+359 88 ••• ••01', lang: 'English', sig: 'Георги Петров\nКантора „Пример“' };
+})();
+
+Object.assign(LIFE, {
+  grp: { n: 'Client', flow: 'enq', btn: 'New client', where: 'Clients, a client page (status chip, Edit), Onboarding', s: [
+    ['prospect', 'Prospect', 'info', 'Open onboarding', null, () => 'onboarding'], ['client', 'Active client', 'ok', 'Start offboarding', 'leaving', 'offboard'],
+    ['leaving', 'Leaving: handover', 'warn', 'Finish the handover', 'former', 'handover'], ['former', 'Former client', '', 'Take back as a client', 'client']] },
+  ent: { n: 'Company or person', flow: 'ent', btn: 'Add a company', arg: 'g1', where: 'A client’s Overview → Companies and people', s: [['active', 'Active', 'ok'], ['dormant', 'No activity', 'info'], ['closed', 'Closed', '']],
+    alt: { active: [['Mark no activity', 'dormant'], ['Mark closed', 'closed']], dormant: [['Active again', 'active'], ['Mark closed', 'closed']], closed: [['Reopen', 'active']] } },
+  member: { n: 'Team member', flow: 'invite', btn: 'Invite a colleague', where: 'Settings → Team and cover', s: [['active', 'Active', 'ok', 'Deactivate', 'off', 'offmember'], ['off', 'Deactivated', '', 'Reactivate', 'active']] },
+  svc: { n: 'Service', flow: 'svc', btn: 'Add a service', where: 'Proposals → Service catalogue', s: [['live', 'Offered', 'ok', 'Retire', 'retired'], ['retired', 'Retired', '', 'Offer again', 'live']] },
+  rule: { n: 'Automation', flow: 'rule', btn: 'New rule', where: 'Settings → Automations, Pipelines', s: [['on', 'On', 'ok', 'Turn off', 'off'], ['off', 'Off', '', 'Turn on', 'on']] },
+  appr: { n: 'Client approval', flow: 'approval', btn: 'Ask a client to approve', arg: 'job|j1', where: 'A job in Review → Ask the client to approve; the client answers in the portal', s: [
+    ['sent', 'Waiting for the client', 'warn', 'Client approved', 'approved'], ['approved', 'Approved by the client', 'ok', null, null, null, 'client']],
+    side: [['query', 'Client asked a question', 'bad', 'Answered, ask again', 'sent', null, 'client']], alt: { sent: [['Send a reminder', '', 'remind'], ['Simulate: client asks a question', 'query']] } },
+  time: { n: 'Timesheet', flow: 'logtime', btn: 'Log time', where: 'Today → My time, any job or task (Log time)', s: [['open', 'Open week', 'info', 'Submit the week'], ['submitted', 'Submitted', 'warn', 'Approve'], ['approved', 'Approved', 'ok']],
+    alt: { submitted: [['Send back', 'open']] } },
+});
+LIFE.job.s = [
+  ['waiting', 'Waiting on client', 'warn', 'Start work', 'progress'], ['progress', 'In progress', 'info', 'Send for review', 'review', 'toreview'],
+  ['review', 'Review', 'info', 'Approve', 'ready'], ['ready', 'Ready to file', 'info', 'File with КЕП', 'filed', 'filejob'],
+  ['filed', 'Filed', 'ok', 'Invoice it', 'invoiced'], ['invoiced', 'Invoiced', 'ok', null, null, null, 'auto']];
+LIFE.job.alt = { waiting: [['Send a reminder', '', 'remind'], ['Log time', '', 'logtime']], progress: [['Log time', '', 'logtime'], ['Back to waiting', 'waiting']],
+  review: [['Send back with comments', '', 'sendback'], ['Ask the client to approve', '', 'approval']], ready: [['Back to review', 'review']], invoiced: [['Reopen', 'progress']] };
+LIFE.job.where = 'Pipelines and a client’s Work tab; recurring jobs come from the engagements on the 1st. Preparer → reviewer → client approval → filing';
+WF_ORDER.push('appr', 'time', 'grp', 'ent', 'member', 'svc', 'rule');
+
+const fill = (o, id) => { o.id = id; o.h = o.h || []; return o; };
+Object.assign(RXF, {
+  job: () => { J.forEach(j => { if (!j.g) j.g = E[j.e].g; if (!j.rev) j.rev = j.who === 'gp' ? 'dn' : 'gp'; }); return J; },
+  grp: () => Object.keys(G).map(g => fill(G[g], g)),
+  ent: () => Object.keys(E).map(e => { const x = fill(E[e], e); x.st = x.st || (x.svc.length === 1 && x.svc[0][0] === 'nil' ? 'dormant' : 'active'); return x; }),
+  member: () => Object.keys(MEM).map(m => { const x = fill(MEM[m], m); x.st = x.st || 'active'; return x; }),
+  svc: () => Object.keys(SV).map(k => { const x = fill(SV[k], k); x.st = x.st || 'live'; return x; }),
+  rule: () => AUTO.map(a => { a.st = a.on ? 'on' : 'off'; a.h = a.h || []; return a; }),
+});
+Object.assign(RT, { grp: r => r.n, ent: r => r.n, member: r => r.n, svc: r => r.n, rule: r => 'When ' + r.when.toLowerCase(), time: r => MEM[r.who].s + ' · ' + r.wk, appr: r => r.t });
+const svcOf = e => E[e].svc.map(s => SV[s[0]].n + (s[1] > 1 ? ' × ' + s[1] : '')).join(', ') || '—';
+Object.assign(RF, {
+  job: r => [['Company', esc(E[r.e].n)], ['Filing', SVC_FILING[r.s] + ' · ' + r.per], ['Prepared by', whoTxt(r.who)], ['Reviewed by', r.rev ? MEM[r.rev].s : '—'], ['Due', dd(r.due) + ' ' + chip(risk(r)[0], risk(r)[1])], ['Documents', r.docs[0] + ' of ' + r.docs[1]], ['Hours', r.spent + ' of ' + r.bud + ' budgeted'], ['NRA no.', esc(r.ref || '—')], ['Notes', esc(r.note || '—')]],
+  task: r => [['Client', r.g ? esc(G[r.g].n) + (r.e ? ' · ' + esc(E[r.e].n) : '') : 'Internal'], ['Assigned to', whoTxt(r.who)], ['Due', dd(r.due)], ['Priority', r.pri === 'urgent' ? chip('Urgent', 'bad') : 'Normal'], ['Notes', esc(r.note || '—')]],
+  grp: r => [['Lead / backup', whoTxt(r.lead) + ' / ' + MEM[r.backup].s], ['Companies and people', r.ents.map(e => esc(E[e].n)).join(', ')], ['Monthly fee', eur(grpFee(r.id))], ['AML', amlChip(r.id)], ['Invoices go to', esc(r.bill || r.contacts[0][0])], ['Payment terms', (r.terms || '14') + ' days'], ['Client since', r.since], ['Notes', esc(r.notes || '—')], ['Page', `<a href="#client-${r.id}">Open the client page</a>`]],
+  ent: r => [['Client group', esc(G[r.g].n)], ['Legal form', esc(r.kind)], ['EIK', `<span class="mono">${esc(r.eik || '—')}</span>`], ['VAT', r.vat ? 'Registered, monthly' : 'Not registered'], ['Address', esc(r.addr || '—')], ['Services', esc(svcOf(r.id))], ['Fee', eur(monthly(r.svc)) + ' / month']],
+  member: r => [['Role', esc(r.role)], ['Hours per week', r.cap], ['Cost per hour', eur(r.rate)], ['Phone', esc(r.phone || '—')], ['Clients led', Object.keys(G).filter(g => G[g].lead === r.id).length], ['Open jobs', J.filter(j => open(j) && j.who === r.id).length], ['Away', away(r.id) ? 'Until ' + dd(r.away.to) + ', ' + MEM[r.away.cover].s + ' covers' : 'No']],
+  svc: r => [['Price', eur(r.p) + ' per ' + r.u + ', without VAT'], ['In use', Object.values(E).filter(e => e.svc.some(s => s[0] === r.id)).length + ' companies']],
+  rule: r => [['When', esc(r.when)], ['Then', esc(r.then)]],
+  appr: r => [['Client', esc(G[r.g].n)], ['Needed by', dd(r.due)], ['Job', `<button class="lnk" data-act="rec" data-arg="job|${r.job}">${esc(recTitle('job', rec('job', r.job)))}</button>`]],
+  time: r => [['Person', MEM[r.who].n], ['Week', r.wk], ['Hours', hrsOf(r).toFixed(1)], ['Billable as extra', r.e.filter(e => e[4] === 'extra').reduce((a, e) => a + e[3], 0).toFixed(1) + ' h']],
+});
+const chkHtml = (t, r) => { const L = chkList(r); if (!L.length) return ''; const c = r.chk || []; return `<div class="stack" style="gap:4px"><span class="small muted">Checklist · ${L.filter((x, i) => c[i]).length} of ${L.length} done</span>${L.map((x, i) => `<label class="check"><input type="checkbox" data-ch="chk" data-arg="${t}|${r.id}|${i}" ${c[i] ? 'checked' : ''}><span>${esc(x)}</span></label>`).join('')}</div>`; };
+const RB = {
+  job: r => { const te = RX.time.flatMap(ts => ts.e.filter(e => e[1] === 'job|' + r.id).map(e => `<div class="row between small"><span>${e[0]} · ${MEM[ts.who].s}</span><span class="num">${e[3]} h</span></div>`)); return chkHtml('job', r) + (te.length ? `<div class="stack" style="gap:2px"><span class="small muted">Time logged</span>${te.join('')}</div>` : ''); },
+  task: r => chkHtml('task', r),
+  time: r => `<div class="tw"><table class="tbl"><tbody>${r.e.map(e => `<tr><td class="nw">${e[0]}</td><td>${esc(e[2])}</td><td class="small muted">${{ fee: 'In the fee', extra: 'Extra, billable', none: 'Not billable' }[e[4]] || ''}</td><td class="r num">${e[3]} h</td></tr>`).join('') || '<tr><td class="empty">No time yet.</td></tr>'}</tbody></table></div>`,
+  appr: r => `<div class="notice small" style="display:block">${esc(r.msg || '')}<br><span class="muted">Attached: ${esc((r.att || []).join(', ') || 'nothing')}</span></div>`,
+  grp: r => (r.leave ? `<div class="notice warn small" style="display:block"><b>Leaving.</b> Last month ${dd(r.leave.last)} · ${esc(r.leave.why)}${r.leave.to ? ' · to ' + esc(r.leave.to) : ''}</div>` : ''),
+};
+
+/* ---------- edit definitions: every field each list shows ---------- */
+const EDIT = {
+  task: { f: v => [{ k: 't', l: 'What needs doing', req: 1 }, { k: 'g', l: 'Client', t: 'sel', o: optsGor('No client (internal work)'), live: 1 }, ...(G[v.g] ? [{ k: 'e', l: 'Company or person', t: 'sel', o: () => [['', 'The whole group'], ...optsE(v.g)] }] : []), { k: 'who', l: 'Assigned to', t: 'sel', o: optsM }, { k: 'due', l: 'Due', t: 'date', req: 1 }, { k: 'pri', l: 'Priority', t: 'radio', o: [['normal', 'Normal'], ['urgent', 'Urgent']] }, { k: 'tpl', l: 'Checklist', t: 'sel', o: () => [['', 'No checklist'], ...liveTpl('Task lists').map(x => [x[0], x[0]])] }, { k: 'note', l: 'Notes', t: 'area' }],
+    set: (r, v) => { if (v.tpl !== r.tpl) r.chk = []; Object.assign(r, { t: v.t, g: v.g, e: G[v.g] ? v.e || '' : '', who: v.who, due: v.due, pri: v.pri, tpl: v.tpl, note: v.note }); },
+    lock: r => (r.st === 'cancelled' ? 'Reopen the task to change it.' : '') },
+  job: { f: () => [{ k: 'who', l: 'Prepared by', t: 'sel', o: optsM }, { k: 'rev', l: 'Reviewed by', t: 'sel', o: optsM }, { k: 'due', l: 'Due', t: 'date', req: 1 }, { k: 'per', l: 'Period', req: 1 }, { k: 'bud', l: 'Budget in hours', t: 'number', req: 1 }, { k: 'dn', l: 'Documents expected', t: 'number' }, { k: 'note', l: 'Notes', t: 'area' }],
+    get: r => ({ who: r.who, rev: r.rev && r.rev !== r.who ? r.rev : (r.who === 'gp' ? 'dn' : 'gp'), due: r.due, per: r.per, bud: String(r.bud), dn: String(r.docs[1]), note: r.note || '' }),
+    set: (r, v) => { Object.assign(r, { who: v.who, rev: v.rev, due: v.due, per: v.per, note: v.note, bud: parseFloat(v.bud) || r.bud }); r.docs[1] = Math.max(r.docs[0], parseInt(v.dn, 10) || 0); },
+    check: v => (v.who === v.rev ? 'The reviewer must be someone other than the preparer' : ''),
+    lock: r => (['filed', 'invoiced'].includes(r.st) ? 'Filed work is locked. Reopen the job to change it, or add a correction job.' : '') },
+  deadline: { f: () => [{ k: 'n', l: 'What is due', req: 1 }, { k: 'kind', l: 'Kind', t: 'radio', o: [['filing', 'Filing with an authority'], ['payment', 'Payment'], ['internal', 'Internal']] }, { k: 'd', l: 'Date', t: 'date', req: 1 }, { k: 'g', l: 'Client', t: 'sel', o: optsGor('Firm-wide') }, { k: 'who', l: 'Owner', t: 'sel', o: optsM }, { k: 'rem', l: 'Remind the owner', t: 'sel', o: [['7', '7 days before'], ['3', '3 days before'], ['1', '1 day before']] }],
+    get: r => ({ n: r.n, kind: r.kind || 'filing', d: r.d, g: r.g || '', who: r.who || ME, rem: r.rem || '3' }) },
+  meet: { f: () => [{ k: 'n', l: 'Title', req: 1 }, { k: 'g', l: 'Client', t: 'sel', o: optsGor('Internal') }, { k: 'd', l: 'Date', t: 'date', req: 1 }, { k: 't', l: 'Time', t: 'time' }, { k: 'who', l: 'Who from the firm', t: 'sel', o: optsM }, { k: 'place', l: 'Where' }, { k: 'notes', l: 'Notes', t: 'area' }],
+    get: r => ({ n: r.n, g: r.g || '', d: r.d, t: r.t || '', who: r.who || ME, place: r.place || 'Office', notes: r.notes || '' }),
+    set: (r, v) => { Object.assign(r, { n: v.n, g: v.g, d: v.d, t: v.t, who: v.who, place: v.place, notes: v.notes }); if (r.g && (v._b.d !== v.d || v._b.t !== v.t)) logRec(r, 'Updated invite sent to ' + G[r.g].contacts[0][0]); },
+    lock: r => (r.st === 'cancelled' ? 'Reschedule the meeting to change it.' : '') },
+  enq: { f: () => [{ k: 'src', l: 'How they found us', t: 'sel', o: v => withCur(['Referral', 'Website form', 'Walk-in', 'Event', 'Other'], v.src) }, { k: 'svc', l: 'Services they asked about', t: 'checks', o: liveSvc }, { k: 'lead', l: 'Lead accountant', t: 'sel', o: optsM }],
+    get: r => ({ src: r.src || 'Other', svc: r.svc.slice(), lead: G[r.g].lead }), set: (r, v) => { r.src = v.src; r.svc = v.svc || []; G[r.g].lead = v.lead; } },
+  contact: { f: () => [{ k: 't', l: 'Name', req: 1 }, { k: 'role', l: 'Role' }],
+    set: (r, v) => { const c = G[r.g].contacts.find(x => x[0] === v._b.t); if (c) { c[0] = v.t; c[1] = v.role || c[1]; } r.t = v.t; r.role = v.role; } },
+  req: { f: () => [{ k: 'due', l: 'Needed by', t: 'date', req: 1 }, { k: 'items', l: 'Items asked for', t: 'number', req: 1 }, { k: 'ch', l: 'Sent by' }, { k: 'every', l: 'Reminders', t: 'sel', o: [['3', 'Every 3 days until complete'], ['7', 'Weekly'], ['0', 'No reminders']] }],
+    get: r => ({ due: r.due, items: String(r.items), ch: r.ch || '', every: r.every || '3' }),
+    set: (r, v) => { Object.assign(r, { due: v.due, ch: v.ch, every: v.every, items: Math.max(r.got || 0, parseInt(v.items, 10) || r.items) }); },
+    lock: r => (['complete', 'cancelled'].includes(r.st) ? 'Closed requests cannot change. Send a new request instead.' : '') },
+  file: { f: () => [{ k: 'name', l: 'File name', req: 1 }, { k: 'type', l: 'Type', t: 'sel', o: DOC_TYPES }, { k: 'per', l: 'Period', req: 1 }, { k: 'src', l: 'Came from', t: 'sel', o: ['Portal', 'E-mail', 'Scan', 'Bank import'] }, { k: 'note', l: 'Note', t: 'area' }],
+    get: r => ({ name: r.name, type: r.type, per: r.per, src: r.src || 'Portal', note: r.note || '' }),
+    lock: r => (r.st === 'booked' ? 'Booked files are locked. Reopen the file first.' : '') },
+  up: { f: v => [{ k: 'g', l: 'Client', t: 'sel', o: optsG, live: 1 }, { k: 'e', l: 'Company or person', t: 'sel', o: () => optsE(v.g) }, { k: 'type', l: 'Type', t: 'sel', o: () => [['', 'Not set'], ...DOC_TYPES] }, { k: 'y', l: 'Year', t: 'sel', o: ['2026', '2025'] }, { k: 'per', l: 'Period', t: 'sel', o: [['', 'Not set'], 'Dec', 'Nov', 'Oct', 'Sep'] }],
+    get: r => ({ g: r.g || 'g1', e: r.e || G[r.g || 'g1'].ents[0], type: r.type || '', y: r.y || '2026', per: r.per || '' }),
+    set: (r, v) => { Object.assign(r, { g: v.g, e: v.e, type: v.type, y: v.y, per: v.per }); if (r.st === 'tosort' && r.type) advance('up', r.id, 'sorted', true); },
+    lock: r => (r.st === 'scanning' ? 'Wait for the scan to finish.' : '') },
+  poa: { f: () => [{ k: 'holder', l: 'Holder', t: 'sel', o: optsM }, { k: 'exp', l: 'Valid until', t: 'date' }, { k: 'how', l: 'Signing', t: 'sel', o: ['E-signature in the portal', 'Notarised paper copy', 'Original on file'] }, { k: 'scope', l: 'Scope', t: 'radio', o: [['all', 'All filings and correspondence'], ['limited', 'Only the filings we do for them']] }],
+    get: r => ({ holder: r.holder, exp: r.exp || '', how: r.how || 'Original on file', scope: r.scope || 'all' }),
+    lock: r => (r.st === 'revoked' ? 'Revoked powers of attorney cannot change. Prepare a new one.' : '') },
+  kep: { f: () => [{ k: 'exp', l: 'Valid until', t: 'date', req: 1 }, { k: 'prov', l: 'Issued by', t: 'sel', o: ['B-Trust', 'Evrotrust', 'InfoNotary', 'StampIT'] }],
+    get: r => ({ exp: r.exp, prov: r.prov || 'B-Trust' }), set: (r, v) => { r.exp = v.exp; r.prov = v.prov; const k = KEP.find(x => x.m === r.m); if (k) k.exp = v.exp; } },
+  nra: { f: () => [{ k: 't', l: 'Subject', req: 1 }, { k: 'e', l: 'Company', t: 'sel', o: () => Object.keys(E).map(e => [e, E[e].n]) }, { k: 'due', l: 'Reply due', t: 'date', req: 1 }, { k: 'who', l: 'Owner', t: 'sel', o: optsM }, { k: 'ref', l: 'NRA reference' }, { k: 'note', l: 'Notes', t: 'area' }],
+    get: r => ({ t: r.t, e: r.e, due: r.due, who: r.who, ref: r.ref || '', note: r.note || '' }), set: (r, v) => { Object.assign(r, { t: v.t, e: v.e, g: E[v.e].g, due: v.due, who: v.who, ref: v.ref, note: v.note }); },
+    lock: r => (r.st === 'closed' ? 'Closed letters are kept as they are.' : '') },
+  mail: { f: () => [{ k: 't', l: 'Subject', req: 1 }, { k: 'to', l: 'To', req: 1 }, { k: 'from', l: 'From', t: 'sel', o: v => withCur(liveBoxes(), v.from) }],
+    lock: r => (r.st !== 'scheduled' ? 'Sent e-mails cannot be changed. Write a follow-up from the client’s Messages tab.' : '') },
+  inv: { f: () => [{ k: 'per', l: 'For', req: 1 }, { k: 'amt', l: 'Amount without VAT (€)', t: 'number', req: 1 }, { k: 'iss', l: 'Issue date', t: 'date', req: 1 }, { k: 'due', l: 'Due date', t: 'date', req: 1 }, { k: 'note', l: 'Note on the invoice', t: 'area' }],
+    get: r => ({ per: r.per, amt: euro(r.amt), iss: r.iss, due: r.due, note: r.note || '' }), set: (r, v) => { Object.assign(r, { per: v.per, amt: cents(v.amt), iss: v.iss, due: v.due, note: v.note }); },
+    check: v => (v.due < v.iss ? 'The due date is before the issue date' : ''),
+    lock: r => (r.st !== 'draft' ? 'An issued invoice cannot be changed. Issue a credit note and a new invoice [verify].' : '') },
+  prop: { f: () => [{ k: 'title', l: 'Title', req: 1 }, { k: 'start', l: 'Services start', t: 'date' }, { k: 'term', l: 'Invoices payable in', t: 'sel', o: ['14 days', '7 days', '30 days'] }, { t: 'info', l: 'Services and quantities are changed in the proposal builder.' }],
+    get: r => ({ title: r.title, start: r.start || '2027-01-01', term: r.term || '14 days' }),
+    set: (r, v) => { Object.assign(r, { title: v.title, start: v.start, term: v.term }); if (S.builder && S.builder.id === r.id) Object.assign(S.builder, { title: v.title, start: v.start, term: v.term }); },
+    lock: r => (r.st === 'signed' ? 'A signed proposal cannot change. Start a new proposal for new services or fees.' : ['declined', 'withdrawn'].includes(r.st) ? 'Reopen it as a draft first.' : '') },
+  tpl: { flow: r => 'tpl|edit|' + r.id },
+  rep: { f: () => [{ k: 't', l: 'Name', req: 1 }, { k: 'fmt', l: 'Format', t: 'radio', o: ['PDF', 'Excel', 'CSV'] }, { k: 'del', l: 'Delivery', t: 'sel', o: v => withCur(['In the app', 'E-mail to the partners', 'Monthly on the 1st'], v.del) }] },
+  mbox: { f: () => [{ k: 'kind', l: 'Kind', t: 'radio', o: [['shared', 'Shared inbox'], ['personal', 'Personal inbox']] }, { k: 'owner', l: 'Default owner', t: 'sel', o: optsM }, { k: 'match', l: 'File e-mails to clients by the sender’s address', t: 'check' }, { k: 'auto', l: 'Auto-reply when the owner is away', t: 'check' }, { k: 'sendas', l: 'Replies from Triage go out from this address', t: 'check' }],
+    get: r => ({ kind: r.kind, owner: r.owner, match: r.match !== false, auto: r.auto !== false, sendas: r.sendas !== false }) },
+  invite: { f: () => [{ k: 't', l: 'Name', req: 1 }, { k: 'email', l: 'Work e-mail', t: 'email', req: 1 }, { k: 'role', l: 'Role', t: 'sel', o: ['Partner', 'Accountant', 'Assistant', 'Read-only'] }],
+    lock: r => (r.st !== 'sent' ? 'Only open invites can change. Edit the team member instead.' : '') },
+  abs: { f: () => [{ k: 'who', l: 'Who', t: 'sel', o: optsM }, { k: 'from', l: 'From', t: 'date', req: 1 }, { k: 'to', l: 'To', t: 'date', req: 1 }, { k: 'cover', l: 'Covered by', t: 'sel', o: optsM }, { k: 'why', l: 'Reason (internal)', t: 'sel', o: ['Leave', 'Sick', 'Training', 'Other'] }],
+    check: v => (v.to < v.from ? 'The end date is before the start date' : v.cover === v.who ? 'Pick someone else to cover' : ''),
+    set: (r, v) => { if (r.st === 'active') delete MEM[r.who].away; Object.assign(r, { who: v.who, from: v.from, to: v.to, cover: v.cover, why: v.why }); if (r.st === 'active') MEM[r.who].away = { from: r.from, to: r.to, cover: r.cover }; },
+    lock: r => (r.st === 'ended' ? 'Past absences cannot change.' : '') },
+  grp: { f: v => [{ k: 'n', l: 'Name', req: 1 }, { k: 'lead', l: 'Lead accountant', t: 'sel', o: optsM }, { k: 'backup', l: 'Backup', t: 'sel', o: optsM }, { k: 'bill', l: 'Invoices go to', t: 'sel', o: () => G[v._id || v.id].contacts.map(c => [c[0], c[0] + ' · ' + c[1]]) }, { k: 'terms', l: 'Payment terms', t: 'sel', o: [['7', '7 days'], ['14', '14 days'], ['30', '30 days']] }, { k: 'c', l: 'Colour', t: 'sel', o: x => withCur([['#ff7a59', 'Coral'], ['#73b7ff', 'Sky'], ['#c08bff', 'Lilac'], ['#ffd23f', 'Yellow'], ['#5ee08f', 'Green'], ['#4fd1c5', 'Teal']], x.c) }, { k: 'notes', l: 'Internal notes', t: 'area' }],
+    get: r => ({ n: r.n, lead: r.lead, backup: r.backup, bill: r.bill || r.contacts[0][0], terms: r.terms || '14', c: r.c, notes: r.notes || '' }),
+    check: v => (v.lead === v.backup ? 'Lead and backup must be different people' : ''),
+    lock: r => (r.st === 'former' ? 'Former clients are read-only. Take them back as a client first.' : '') },
+  ent: { f: () => [{ k: 'n', l: 'Name', req: 1 }, { k: 'kind', l: 'Legal form', t: 'sel', o: v => withCur(KINDS, v.kind) }, { k: 'eik', l: 'EIK' }, { k: 'vat', l: 'VAT registered', t: 'radio', o: [['no', 'No'], ['yes', 'Yes, monthly returns']] }, { k: 'addr', l: 'Registered address' }],
+    get: r => ({ n: r.n, kind: r.kind, eik: r.eik || '', vat: r.vat ? 'yes' : 'no', addr: r.addr || '' }),
+    set: (r, v) => { Object.assign(r, { n: v.n, kind: v.kind, eik: v.eik || null, vat: v.vat === 'yes', addr: v.addr }); },
+    check: v => (v.eik && !/^\d{9}(\d{4})?$/.test(v.eik.replace(/\s/g, '')) && !/^(pending|to check)$/.test(v.eik) ? 'An EIK has 9 or 13 digits' : '') },
+  member: { f: () => [{ k: 'n', l: 'Full name', req: 1 }, { k: 'role', l: 'Role', t: 'sel', o: ['Partner', 'Accountant', 'Assistant', 'Reception', 'Read-only'] }, { k: 'cap', l: 'Hours per week', t: 'number', req: 1 }, { k: 'rate', l: 'Cost per hour (€)', t: 'number' }, { k: 'phone', l: 'Phone' }],
+    get: r => ({ n: r.n, role: r.role, cap: String(r.cap), rate: euro(r.rate), phone: r.phone || '' }),
+    set: (r, v) => { Object.assign(r, { n: v.n, s: v.n.split(' ')[0], role: v.role, cap: parseFloat(v.cap) || r.cap, rate: cents(v.rate), phone: v.phone }); },
+    lock: r => (r.st === 'off' ? 'Reactivate the person to change their details.' : '') },
+  svc: { f: () => [{ k: 'n', l: 'Name', req: 1 }, { k: 'p', l: 'Price without VAT (€)', t: 'number', req: 1 }, { k: 'u', l: 'Charged', t: 'radio', o: [['month', 'Every month'], ['year', 'Once a year'], ['one-off', 'Once']] }, { k: 'from', l: 'New price applies from', t: 'date' }, { t: 'info', l: 'Clients on this service get a notice 30 days before a price change [verify]. A task is created for it.' }],
+    get: r => ({ n: r.n, p: euro(r.p), u: r.u, from: '2027-01-01' }),
+    set: (r, v) => { const old = r.p; Object.assign(r, { n: v.n, p: cents(v.p), u: v.u }); if (old !== r.p) RX.task.unshift(mkTask('Send fee change notices: ' + r.n + ' from ' + dd(v.from), '', ME, '2026-12-01' > v.from ? TODAY : '2026-12-01')); },
+    lock: r => (r.st === 'retired' ? 'Offer the service again to change it.' : '') },
+  rule: { f: () => [{ k: 'when', l: 'When', t: 'sel', o: v => withCur(TRIGGERS, v.when) }, { k: 'then', l: 'Then', t: 'sel', o: v => withCur(ACTIONS, v.then) }] },
+  appr: { lock: () => 'Sent approvals do not change. If the return changes, send a new one.' },
+  time: { flow: r => (r.st === 'open' && r.who === ME ? 'logtime' : null), lock: r => (r.st !== 'open' ? 'Submitted weeks are locked. A partner can send the week back.' : r.who !== ME ? 'Only ' + MEM[r.who].s + ' can add time to this week.' : '') },
+};
+const DEL = {
+  task: { l: 'Delete', what: r => `The task “${r.t}” is removed from every list.`, go: r => { drop(RX.task, r); return 'Task deleted'; } },
+  deadline: { l: 'Delete', what: () => 'The deadline is removed from the calendar and from Today.', go: r => { drop(EV, r); return 'Deadline deleted'; } },
+  meet: { l: 'Delete', ok: r => r.st === 'cancelled', what: () => 'The cancelled meeting is removed from the calendar.', go: r => { drop(EV, r); return 'Meeting deleted'; } },
+  file: { l: 'Delete', ok: r => r.st !== 'booked', what: r => r.name + ' goes to the bin and is deleted for good after 30 days. Booked files cannot be deleted.', go: r => { r.del = true; return r.name + ' moved to the bin'; } },
+  up: { l: 'Delete', ok: r => r.st !== 'filed', what: r => r.t + ' is deleted. The client is not told.', go: r => { drop(RX.up, r); return 'Upload deleted'; } },
+  rep: { l: 'Delete', what: r => (r.st === 'scheduled' ? 'The schedule stops and the export is removed.' : 'The export is deleted.'), go: r => { drop(RX.rep, r); return 'Export deleted'; } },
+  mbox: { l: 'Disconnect', what: r => 'E-mails to ' + r.t + ' stop arriving in Triage. E-mails already there stay.', go: r => { drop(RX.mbox, r); return r.t + ' disconnected'; } },
+  rule: { l: 'Delete', what: () => 'The rule stops. What it already did stays in the history of each record.', go: r => { drop(AUTO, r); return 'Automation deleted'; } },
+  mail: { l: 'Cancel sending', ok: r => r.st === 'scheduled', what: () => 'The scheduled e-mail is not sent.', go: r => { drop(RX.mail, r); return 'E-mail cancelled'; } },
+  invite: { l: 'Delete', ok: r => r.st === 'revoked', what: () => 'The revoked invite is removed from the list.', go: r => { drop(RX.invite, r); return 'Invite deleted'; } },
+  ent: { l: 'Remove', ok: r => !J.some(j => j.e === r.id) && !r.svc.length && G[r.g].ents.length > 1, what: r => r.n + ' is removed from ' + G[r.g].n + '. Companies with jobs or services are marked closed instead.', go: r => { G[r.g].ents.splice(G[r.g].ents.indexOf(r.id), 1); if (S.docSel.e === r.id) S.docSel = { g: r.g, e: G[r.g].ents[0], y: '2026', type: null }; delete E[r.id]; return 'Removed'; } },
+  svc: { l: 'Delete', ok: r => !Object.values(E).some(e => e.svc.some(s => s[0] === r.id)) && !P.some(p => p.lines.some(l => l[1] === r.id)), what: () => 'Unused services can be deleted. Services in use are retired instead.', go: r => { delete SV[r.id]; return 'Service deleted'; } },
+};
+
+/* ---------- record panel: fields, extras, edit, delete, comments, history ---------- */
+recView = function () {
+  const t = S.rec.t; const r = rec(t, S.rec.id); if (!r) return '';
+  const rows = RF[t] ? RF[t](r) : []; const D = EDIT[t]; const lk = D && D.lock ? D.lock(r) : '';
+  const canEdit = D && !lk && (D.f || (D.flow && D.flow(r)));
+  const del = DEL[t] && (!DEL[t].ok || DEL[t].ok(r)) ? `<button class="btn sm ghost" data-act="flow" data-arg="remove|${t}|${r.id}">${esc(DEL[t].l)}</button>` : '';
+  const cm = (r.cm || []).map(c => `<div class="msg note" style="align-self:flex-start;max-width:100%">${esc(c[2])}<div class="meta">${MEM[c[0]].s} · ${c[1]}</div></div>`).join('');
+  return `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(recTitle(t, r))}"><div class="dlg">
+    <header><div class="row between"><span class="small muted">${esc(LIFE[t].n)}</span><button class="btn sm ghost" data-act="recClose">Close</button></div><div class="row between"><b class="h2">${esc(recTitle(t, r))}</b>${t === 'inv' ? invChip(r) : stChip(t, r)}</div>${lifeBar(t, r)}</header>
+    <div class="body"><dl class="kv small">${rows.map(x => `<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('')}</dl>${lk ? `<div class="notice small" style="display:block">${esc(lk)}</div>` : ''}${RB[t] ? RB[t](r) : ''}
+    <div class="stack" style="gap:6px"><span class="small muted">Comments (the firm only)</span>${cm}<div class="row" style="flex-wrap:nowrap"><input class="in" id="recComment" placeholder="Write a comment; @Даниела notifies her" aria-label="Comment"><button class="btn sm" data-act="recComment">Comment</button></div></div>
+    <div class="stack" style="gap:6px"><span class="small muted">History</span><div class="hist">${(r.h || []).map(x => `<div><b>${x[0]}</b><span>${esc(x[1])}</span></div>`).join('') || '<div class="muted">Nothing yet.</div>'}</div></div></div>
+    <footer>${acts(t, r) || '<span class="small muted">No next step.</span>'}<span class="grow"></span>${canEdit ? `<button class="btn sm" data-act="edit" data-arg="${t}|${r.id}">Edit</button>` : ''}${del}</footer></div></div>`;
+};
+
+/* ---------- generic edit and delete flows ---------- */
+const normV = x => (Array.isArray(x) ? x.slice().sort().join(',') : x == null ? '' : String(x));
+const plain = s => String(s).replace(/<br>/g, ' ').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const short = s => (s.length > 48 ? s.slice(0, 46) + '…' : s);
+function diffs(v) { return EDIT[v._t].f(v).filter(f => f.k && normV(v._b[f.k]) !== normV(v[f.k])).map(f => f.l + ': ' + short(plain(fmtVal(f, v._b))) + ' → ' + short(plain(fmtVal(f, v)))); }
+FLOW.edit = {
+  t: a => { const [t, id] = a.split('|'); return 'Edit · ' + recTitle(t, rec(t, id)); }, fin: 'Save changes',
+  init: a => { const [t, id] = a.split('|'); const D = EDIT[t]; const r = rec(t, id); let v = {};
+    if (D.get) v = D.get(r); else D.f(r).forEach(f => { if (f.k) v[f.k] = Array.isArray(r[f.k]) ? r[f.k].slice() : r[f.k] == null ? '' : r[f.k]; });
+    v._b = JSON.parse(JSON.stringify(v)); v._t = t; v._id = id; return v; },
+  steps: v => [{ t: 'Edit', f: EDIT[v._t].f }, { t: 'Review', review: 1 }],
+  check: (v, i) => (i === 0 && EDIT[v._t].check ? EDIT[v._t].check(v) : ''),
+  reviewHtml: v => { const c = diffs(v); return c.length ? `<p class="muted" style="margin:0">These changes are saved and written to the history:</p><ul class="small" style="margin:0;padding-left:18px;line-height:1.8">${c.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted" style="margin:0">Nothing has changed. Go back to change a field.</p>'; },
+  done: v => { const t = v._t; const D = EDIT[t]; const r = rec(t, v._id); const ch = diffs(v); S.rec = { t, id: v._id }; if (!ch.length) return 'No changes';
+    if (D.set) D.set(r, v); else D.f(v).filter(f => f.k).forEach(f => { r[f.k] = v[f.k]; });
+    logRec(r, 'Edited · Георги: ' + ch.join('; ')); return 'Saved ' + ch.length + ' change' + (ch.length > 1 ? 's' : ''); },
+};
+FLOW.remove = {
+  t: a => { const [t, id] = a.split('|'); return DEL[t].l + ' · ' + recTitle(t, rec(t, id)); },
+  get fin() { return S.flow ? DEL[S.flow.arg.split('|')[0]].l : 'Confirm'; },
+  init: () => ({ why: '' }),
+  steps: [{ t: 'Confirm', f: [{ t: 'info', l: () => { const [t, id] = S.flow.arg.split('|'); return esc(DEL[t].what(rec(t, id))); } }, { k: 'why', l: 'Reason (kept in the audit log)', t: 'area', rows: 2 }] }],
+  done: (v, a) => { const [t, id] = a.split('|'); const r = rec(t, id); S.rec = null; S.feed.unshift({ t: DEL[t].l + ': ' + recTitle(t, r), at: 'now' }); return DEL[t].go(r); },
+};
+
+/* ---------- people, facts, companies, services, extra work ---------- */
+FLOW.person = {
+  t: a => 'Edit person · ' + G[a.split('|')[0]].contacts[+a.split('|')[1]][0], fin: 'Save',
+  init: a => { const [g, i] = a.split('|'); const c = G[g].contacts[+i]; return { name: c[0], role: c[1], pref: c[2], mail: c[3] || '', phone: c[4] || '' }; },
+  steps: [{ t: 'Person', f: [{ k: 'name', l: 'Name', req: 1 }, { k: 'role', l: 'Role' }, { k: 'pref', l: 'Prefers', t: 'sel', o: v => withCur(['E-mail', 'Viber', 'Phone', 'Portal chat'], v.pref) }, { k: 'mail', l: 'E-mail', t: 'email' }, { k: 'phone', l: 'Phone', t: 'tel' }] }],
+  done: (v, a) => { const [g, i] = a.split('|'); const c = G[g].contacts[+i]; const old = c[0]; c.splice(0, 5, v.name, v.role, v.pref, v.mail, v.phone); const r = RX.contact.find(x => x.g === g && x.t === old); if (r) { r.t = v.name; r.role = v.role; logRec(r, 'Details edited · Георги'); } return 'Saved: ' + v.name; },
+};
+FLOW.personRm = {
+  t: a => 'Remove · ' + G[a.split('|')[0]].contacts[+a.split('|')[1]][0], fin: 'Remove',
+  init: () => ({}),
+  steps: [{ t: 'Confirm', f: [{ t: 'info', l: () => { const [g, i] = S.flow.arg.split('|'); return esc(G[g].contacts[+i][0]) + ' is removed from ' + esc(G[g].n) + ' and loses portal access. Messages they sent stay.'; } }] }],
+  check: () => { const g = S.flow.arg.split('|')[0]; return G[g].contacts.length < 2 ? 'A client needs at least one person. Add another first.' : ''; },
+  done: (v, a) => { const [g, i] = a.split('|'); const c = G[g].contacts.splice(+i, 1)[0]; const r = RX.contact.find(x => x.g === g && x.t === c[0]); if (r) { r.st = 'removed'; logRec(r, 'Removed from the client · Георги'); } return c[0] + ' removed'; },
+};
+FLOW.factEdit = {
+  t: 'Edit pinned fact', fin: 'Save',
+  init: a => { const [g, i] = a.split('|'); return { txt: G[g].facts[+i] }; },
+  steps: [{ t: 'Fact', f: [{ k: 'txt', l: 'What everyone on the team should know', t: 'area', req: 1 }] }],
+  done: (v, a) => { const [g, i] = a.split('|'); G[g].facts[+i] = v.txt; return 'Saved'; },
+};
+FLOW.ent = {
+  t: a => 'Add a company or person · ' + G[a].n, fin: 'Add',
+  init: () => ({ n: '', kind: 'ЕООД', eik: '', vat: 'no', addr: '', svc: [], how: 'prop' }),
+  steps: [
+    { t: 'Details', f: [{ k: 'n', l: 'Name', req: 1 }, { k: 'kind', l: 'Legal form', t: 'sel', o: KINDS }, { k: 'eik', l: 'EIK (empty for a person)', ph: '9 or 13 digits' }, { k: 'vat', l: 'VAT registered', t: 'radio', o: [['no', 'No'], ['yes', 'Yes, monthly returns']] }, { k: 'addr', l: 'Registered address' }] },
+    { t: 'Services', f: v => [{ k: 'svc', l: 'Services for it', t: 'checks', o: liveSvc, live: 1 }, ...((v.svc || []).length ? [{ k: 'how', l: 'How the fee is agreed', t: 'radio', o: [['prop', 'Prepare a proposal for the client to sign', 'Recommended when the fee changes'], ['now', 'Add to the engagement now', 'Already agreed in writing']] }] : [])] },
+    { t: 'Review', review: 1 }],
+  check: (v, i) => (i === 0 && v.eik && !/^\d{9}(\d{4})?$/.test(v.eik.replace(/\s/g, '')) ? 'An EIK has 9 or 13 digits' : ''),
+  done: (v, g) => {
+    const id = uid('e'); E[id] = { id, g, n: v.n, kind: v.kind, eik: v.eik || null, vat: v.vat === 'yes', svc: v.how === 'now' ? (v.svc || []).map(k => [k, 1]) : [], st: 'active', addr: v.addr, h: [] };
+    logRec(E[id], 'Added by Георги'); G[g].ents.push(id);
+    if (v.how === 'prop' && (v.svc || []).length) { const pid = 'p' + (P.length + 1); P.push({ id: pid, g, title: 'Services for ' + v.n, st: 'draft', sent: null, lines: v.svc.map(k => [id, k, 1]), h: [[clock(), 'Drafted when the company was added']] }); return v.n + ' added; a draft proposal is waiting in Proposals'; }
+    return v.n + ' added to ' + G[g].n;
+  },
+};
+FLOW.svc = {
+  t: 'Add a service', fin: 'Add to the catalogue',
+  init: () => ({ n: '', p: '', u: 'month' }),
+  steps: [{ t: 'Service', f: [{ k: 'n', l: 'Name', req: 1 }, { k: 'p', l: 'Price without VAT (€)', t: 'number', req: 1 }, { k: 'u', l: 'Charged', t: 'radio', o: [['month', 'Every month'], ['year', 'Once a year'], ['one-off', 'Once']] }, { t: 'info', l: 'New services can go into proposals straight away. Existing clients get them only through a signed proposal.' }] }],
+  done: v => { const k = uid('s'); SV[k] = { id: k, n: v.n, u: v.u, p: cents(v.p), st: 'live', h: [] }; logRec(SV[k], 'Added by Георги'); return v.n + ' added to the catalogue'; },
+};
+FLOW.extra = {
+  t: a => (a ? 'Edit extra work' : 'Add extra work'), fin: 'Save',
+  init: a => { const x = EXTRA.find(e => e.id === a); return x ? { g: x.g, t: x.t, hrs: String(x.hrs || ''), amt: euro(x.amt) } : { g: 'g2', t: '', hrs: '', amt: '' }; },
+  steps: [{ t: 'Extra work', f: [{ k: 'g', l: 'Client', t: 'sel', o: optsG }, { k: 't', l: 'What was done', req: 1 }, { k: 'hrs', l: 'Hours', t: 'number' }, { k: 'amt', l: 'Amount without VAT (€)', t: 'number', req: 1 }] }],
+  done: (v, a) => { const x = EXTRA.find(e => e.id === a); const o = { g: v.g, t: v.t, hrs: parseFloat(v.hrs) || 0, amt: cents(v.amt) }; if (x) Object.assign(x, o); else EXTRA.push(Object.assign({ id: uid('x') }, o)); return (x ? 'Saved: ' : 'Added to the next invoice run: ') + v.t; },
+};
+
+/* ---------- offboarding a client, deactivating a colleague ---------- */
+FLOW.offboard = {
+  t: a => 'Offboard · ' + G[a.split('|')[1]].n, fin: 'Start offboarding',
+  init: () => ({ why: 'Moving to another accountant', last: '2026-12-31', to: '', toMail: '', plan: ['final', 'docs', 'poa', 'portal'], tell: true }),
+  steps: [
+    { t: 'Why and when', f: [{ k: 'why', l: 'Reason', t: 'sel', o: ['Moving to another accountant', 'Closing the business', 'The firm ends the engagement', 'Other'] }, { k: 'last', l: 'Last month we work on', t: 'date', req: 1 }, { k: 'to', l: 'New accountant (if any)' }, { k: 'toMail', l: 'Their e-mail', t: 'email' }] },
+    { t: 'Handover plan', f: [{ k: 'plan', l: 'Handover tasks for the client lead', t: 'checks', o: [['final', 'Final invoice for the work up to the last month'], ['docs', 'Hand the documents over, with a signed protocol'], ['poa', 'Revoke the powers of attorney at NRA and NSSI'], ['portal', 'Close portal access 30 days after the last month']] }, { k: 'tell', l: 'Send the client a confirmation e-mail with the dates', t: 'check' }, { t: 'info', l: 'The AML file is kept for 5 years after the relationship ends [verify].' }] },
+    { t: 'Review', review: 1 }],
+  done: (v, a) => {
+    const g = a.split('|')[1]; const gr = G[g]; gr.leave = { why: v.why, last: v.last, to: v.to };
+    advance('grp', g, 'leaving', true);
+    (v.plan || []).forEach(p => RX.task.unshift(mkTask({ final: 'Final invoice', docs: 'Hand over the documents', poa: 'Revoke the powers of attorney', portal: 'Close portal access' }[p] + ' · ' + gr.n, g, gr.lead, v.last)));
+    if (v.tell) { const m = { id: uid('m'), g, t: 'Край на договора: дати и предаване на документите', to: gr.contacts[0][0], from: S.brand.sender, st: 'sent', h: [] }; logRec(m, 'Sent at offboarding'); RX.mail.unshift(m); }
+    return gr.n + ' is leaving after ' + dd(v.last) + '; ' + (v.plan || []).length + ' handover task(s) created';
+  },
+};
+FLOW.handover = {
+  t: a => 'Finish the handover · ' + G[a.split('|')[1]].n, fin: 'Close the client',
+  init: () => ({ done: [] }),
+  steps: [{ t: 'Checklist', f: [{ k: 'done', l: 'Done', t: 'checks', o: [['final', 'Final invoice sent'], ['docs', 'Documents handed over, protocol signed'], ['poa', 'Powers of attorney revoked'], ['portal', 'Portal access closed']] }, { t: 'info', l: 'Closing stops recurring jobs and invoices. The client file becomes read-only; the AML file is kept for 5 years [verify].' }] }],
+  check: v => ((v.done || []).length < 4 ? 'Tick all four steps first (' + (v.done || []).length + ' of 4 done)' : ''),
+  done: (v, a) => {
+    const g = a.split('|')[1]; advance('grp', g, 'former', true);
+    POA.filter(p => G[g].ents.includes(p.e) && p.st !== 'revoked').forEach(p => { p.st = 'revoked'; logRec(p, 'Revoked at offboarding'); });
+    RX.contact.filter(c => c.g === g && c.st !== 'removed').forEach(c => { c.st = 'removed'; logRec(c, 'Access closed at offboarding'); });
+    RX.task.filter(k => k.g === g && !['done', 'cancelled'].includes(k.st) && /^(Final invoice|Hand over|Revoke|Close portal)/.test(k.t)).forEach(k => { k.st = 'done'; logRec(k, 'Done at handover'); });
+    return G[g].n + ' is now a former client';
+  },
+};
+FLOW.offmember = {
+  t: a => 'Deactivate · ' + MEM[a.split('|')[1]].n, fin: 'Deactivate',
+  init: a => { const m = a.split('|')[1]; return { m, to: m === 'dn' ? 'gp' : 'dn', when: 'now' }; },
+  steps: [{ t: 'Hand over', f: v => [{ t: 'info', l: `${esc(MEM[v.m].s)} leads ${Object.keys(G).filter(g => G[g].lead === v.m).length} client group(s) and has ${J.filter(j => open(j) && j.who === v.m).length} open job(s).` }, { k: 'to', l: 'Give their clients and open jobs to', t: 'sel', o: () => optsM().filter(o => o[0] !== v.m) }, { k: 'when', l: 'Sign-in stops', t: 'radio', o: [['now', 'Now'], ['eom', 'At the end of the month']] }, { t: 'info', l: 'Powers of attorney in their name must be replaced; the new lead gets a task for each.' }] }, { t: 'Review', review: 1 }],
+  check: v => (v.m === ME ? 'You cannot deactivate yourself' : ''),
+  done: v => {
+    Object.keys(G).forEach(g => { if (G[g].lead === v.m) G[g].lead = v.to; if (G[g].backup === v.m) G[g].backup = v.to === G[g].lead ? (v.to === 'gp' ? 'dn' : 'gp') : v.to; });
+    J.filter(j => open(j) && (j.who === v.m || j.rev === v.m)).forEach(j => { if (j.who === v.m) j.who = v.to; if (j.rev === v.m || j.rev === j.who) j.rev = j.who === 'gp' ? 'dn' : 'gp'; logRec(j, 'Reassigned to ' + MEM[v.to].s + ' (colleague deactivated)'); });
+    POA.filter(p => p.holder === v.m && p.st === 'active').forEach(p => RX.task.unshift(mkTask('Replace the power of attorney held by ' + MEM[v.m].s + ' · ' + E[p.e].n, E[p.e].g, v.to, '2026-12-31')));
+    advance('member', v.m, 'off', true); return MEM[v.m].n + ' deactivated; their work moved to ' + MEM[v.to].s;
+  },
+};
+
+/* ---------- the job itself: time, review, client approval, filing ---------- */
+function myWeek(m) { let r = RX.time.find(x => x.who === m && x.wk === WK); if (!r) { r = { id: uid('ts'), who: m, wk: WK, st: 'open', e: [], h: [] }; logRec(r, 'Week started'); RX.time.unshift(r); } return r; }
+const workLabel = k => { const [t, id] = k.split('|'); const r = t === 'job' || t === 'task' ? rec(t, id) : null; return r ? recTitle(t, r) : 'Firm admin'; };
+const workOpts = () => [...J.filter(j => open(j) && actual(j.who) === ME).map(j => ['job|' + j.id, SVC_FILING[j.s] + ' · ' + E[j.e].n]), ...RX.task.filter(k => !['done', 'cancelled'].includes(k.st) && actual(k.who) === ME).map(k => ['task|' + k.id, 'Task: ' + k.t]), ['admin|', 'Firm admin (not billable)']];
+FLOW.logtime = {
+  t: 'Log time', fin: 'Log',
+  init: a => { const [t, id] = (a || '').split('|'); return { on: t && id ? t + '|' + id : workOpts()[0][0], d: TODAY, hrs: '1', bill: t === 'task' && !rec('task', id).g ? 'none' : 'fee', note: '' }; },
+  steps: [{ t: 'Time', f: [{ k: 'on', l: 'On', t: 'sel', o: v => withCur(workOpts(), v.on).map(x => (Array.isArray(x) ? x : [x, workLabel(x)])) }, { k: 'd', l: 'Date', t: 'date', req: 1 }, { k: 'hrs', l: 'Hours', t: 'number', req: 1 }, { k: 'bill', l: 'Billing', t: 'radio', o: [['fee', 'Part of the monthly fee'], ['extra', 'Extra work, bill it', 'Added to Billing → Unbilled extra work at 80 €/h [verify]'], ['none', 'Not billable']] }, { k: 'note', l: 'What you did' }] }],
+  check: v => { const h = parseFloat(String(v.hrs).replace(',', '.')); if (!(h >= 0.25 && h <= 12)) return 'Hours must be between 0.25 and 12'; return myWeek(ME).st !== 'open' ? 'Your week is submitted. Ask a partner to send it back first.' : ''; },
+  done: v => {
+    const h = parseFloat(String(v.hrs).replace(',', '.')); const [t, id] = v.on.split('|'); const r = t === 'job' || t === 'task' ? rec(t, id) : null; const ts = myWeek(ME);
+    ts.e.unshift([dd(v.d), v.on, workLabel(v.on), h, v.bill]); logRec(ts, h + ' h on ' + workLabel(v.on));
+    if (r) { if (t === 'job') r.spent = Math.round((r.spent + h) * 10) / 10; logRec(r, h + ' h logged by Георги' + (v.note ? ': ' + v.note : '')); }
+    const g = r && (r.g || (r.e && E[r.e].g)); if (v.bill === 'extra' && g) EXTRA.push({ id: uid('x'), g, t: v.note || workLabel(v.on), hrs: h, amt: Math.round(h * 8000) });
+    return h + ' h logged on ' + workLabel(v.on) + (v.bill === 'extra' && g ? '; added to unbilled extra work' : '');
+  },
+};
+const jobOf = () => rec('job', S.flow.arg.split('|')[1]);
+FLOW.toreview = {
+  t: 'Send for review', fin: 'Send',
+  init: a => { const j = rec('job', a.split('|')[1]); return { rev: j.rev && j.rev !== j.who ? j.rev : (j.who === 'gp' ? 'dn' : 'gp'), note: '' }; },
+  steps: [{ t: 'Review', f: () => { const j = jobOf(); const left = chkList(j).filter((x, i) => !(j.chk || [])[i]).length; return [...(left ? [{ t: 'info', l: left + ' checklist step(s) are not ticked yet. You can still send it.' }] : []), { k: 'rev', l: 'Reviewer', t: 'sel', o: () => optsM().filter(o => o[0] !== j.who) }, { k: 'note', l: 'Note for the reviewer', t: 'area' }]; } }],
+  done: (v, a) => { const j = rec('job', a.split('|')[1]); j.rev = v.rev; advance('job', j.id, 'review'); logRec(j, 'Sent to ' + MEM[v.rev].s + ' for review' + (v.note ? ': ' + v.note : '')); S.feed.unshift({ t: MEM[actual(v.rev)].s + ' has a review: ' + recTitle('job', j), at: 'now' }); return 'Sent to ' + MEM[actual(v.rev)].s + ' for review'; },
+};
+FLOW.sendback = {
+  t: 'Send back with comments', fin: 'Send back',
+  init: () => ({ c: '' }),
+  steps: [{ t: 'Comments', f: [{ k: 'c', l: 'What needs changing', t: 'area', rows: 4, req: 1 }, { t: 'info', l: 'The job goes back to In progress and the preparer is notified.' }] }],
+  done: (v, a) => { const j = rec('job', a.split('|')[1]); (j.cm = j.cm || []).unshift([ME, clock(), 'Review: ' + v.c]); advance('job', j.id, 'progress'); logRec(j, 'Sent back by Георги: ' + short(v.c)); return 'Sent back to ' + MEM[actual(j.who)].s; },
+};
+FLOW.approval = {
+  t: 'Ask the client to approve', fin: 'Send for approval',
+  init: a => { const j = rec('job', a.split('|')[1]); return { job: j.id, t: SVC_FILING[j.s] + ' ' + j.per + ' · ' + E[j.e].n, msg: 'Моля, прегледайте и одобрете преди подаване.', due: j.due < '2026-12-10' ? j.due : '2026-12-10', att: ['Return (PDF)'] }; },
+  steps: [{ t: 'Approval', f: [{ k: 't', l: 'What they approve', req: 1 }, { k: 'msg', l: 'Message', t: 'area' }, { k: 'due', l: 'Needed by', t: 'date', req: 1 }, { k: 'att', l: 'Attach', t: 'checks', o: ['Return (PDF)', 'Ledgers', 'Financial statements', 'Payslips'] }] }, { t: 'Review', review: 1 }],
+  after: () => 'The client sees it on the portal home with Approve and Ask a question. An approval moves the job to Ready to file.',
+  done: v => { const j = rec('job', v.job); const r = { id: uid('ap'), g: j.g, job: j.id, t: v.t, msg: v.msg, att: v.att, due: v.due, st: 'sent', h: [] }; logRec(r, 'Sent to ' + G[j.g].contacts[0][0] + ' · Георги'); RX.appr.unshift(r); logRec(j, 'Sent to the client for approval'); return 'Sent to ' + G[j.g].contacts[0][0] + ' for approval'; },
+};
+FLOW.filejob = {
+  t: a => 'File with КЕП · ' + recTitle('job', rec('job', a.split('|')[1])), fin: 'Mark as filed',
+  init: () => ({ by: ME, d: TODAY, ref: '', rcpt: true, tell: true }),
+  steps: [{ t: 'Filing', f: () => { const j = jobOf(); const poa = POA.find(p => p.e === j.e && p.auth === 'NRA' && ['active', 'renewing'].includes(p.st)); const ap = RX.appr.find(x => x.job === j.id);
+    return [{ t: 'info', l: (poa ? 'NRA power of attorney: ' + MEM[poa.holder].s + (poa.exp ? ', valid until ' + dd(poa.exp) : '') + '.' : '<b>No active NRA power of attorney.</b> File with the client’s own КЕП.') + (ap ? ' Client approval: ' + esc(stInfo('appr', ap.st)[1]) + '.' : '') },
+      { k: 'by', l: 'Filed with the КЕП of', t: 'sel', o: optsM }, { k: 'd', l: 'Filed on', t: 'date', req: 1 }, { k: 'ref', l: 'NRA incoming number', req: 1, ph: 'from the NRA receipt' }, { k: 'rcpt', l: 'Save the NRA receipt to Documents → Filings', t: 'check' }, { k: 'tell', l: 'Tell the client in the portal (template “Filed”)', t: 'check' }]; } }],
+  check: v => { const k = RX.kep.find(x => x.m === v.by); return k && days(k.exp) < 0 ? 'That КЕП has expired. Pick someone else or renew it.' : ''; },
+  done: (v, a) => {
+    const j = rec('job', a.split('|')[1]); j.ref = v.ref; logRec(j, 'Filed with the КЕП of ' + MEM[v.by].s + ', NRA no. ' + v.ref);
+    if (v.tell) { const th = MSGS[j.g] || (MSGS[j.g] = []); th.push({ f: ME, t: fillTpl(TPL.Messages[1][1][0], j.g), at: 'now', st: 'sent' }); }
+    advance('job', j.id, 'filed'); return SVC_FILING[j.s] + ' filed for ' + E[j.e].n + (v.tell ? '; the client was told' : '');
+  },
+};
+
+/* ---------- firm details and my profile ---------- */
+FLOW.firm = {
+  t: 'Firm details', fin: 'Save',
+  init: () => Object.assign({}, S.firm),
+  steps: [
+    { t: 'Company', f: [{ k: 'n', l: 'Legal name', req: 1 }, { k: 'eik', l: 'EIK', req: 1 }, { k: 'vat', l: 'VAT number' }, { k: 'addr', l: 'Address', req: 1 }, { k: 'hours', l: 'Working hours (shown to clients)' }] },
+    { t: 'Invoices', f: [{ k: 'iban', l: 'Bank account (IBAN) on invoices' }, { k: 'series', l: 'Invoice number prefix' }, { k: 'terms', l: 'Default payment terms', t: 'sel', o: [['7', '7 days'], ['14', '14 days'], ['30', '30 days']] }, { k: 'rate', l: 'VAT rate on fees', t: 'sel', o: [['20', '20%'], ['0', 'Not VAT registered']] }, { t: 'info', l: 'Rates and invoice rules are [verify] against the VAT Act before go-live.' }] },
+    { t: 'Review', review: 1 }],
+  done: v => { Object.keys(S.firm).forEach(k => { S.firm[k] = v[k]; }); S.feed.unshift({ t: 'Firm details changed by Георги', at: 'now' }); return 'Firm details saved'; },
+};
+FLOW.me = {
+  t: 'My profile', fin: 'Save',
+  init: () => Object.assign({}, S.me),
+  steps: [{ t: 'Profile', f: [{ k: 'n', l: 'Name', req: 1 }, { k: 'phone', l: 'Phone for SMS and Viber', t: 'tel' }, { k: 'lang', l: 'Language', t: 'sel', o: ['English', 'Български'] }, { k: 'sig', l: 'E-mail signature', t: 'area' }, { t: 'info', l: 'Two-step sign-in is on and cannot be turned off. Your КЕП is managed under Today → Compliance alerts.' }] }],
+  done: v => { Object.assign(S.me, { n: v.n, phone: v.phone, lang: v.lang, sig: v.sig }); return 'Profile saved'; },
+};
+
+/* ---------- client portal flows ---------- */
+const PG = 'g1';
+FLOW.cchange = {
+  t: 'Tell us about a change', fin: 'Send',
+  init: () => ({ what: 'hire', e: G[PG].ents[1], d: '2026-12-15', txt: '', files: [] }),
+  steps: [{ t: 'Change', f: [{ k: 'what', l: 'What changes', t: 'radio', o: [['hire', 'A new employee'], ['leave', 'An employee leaves'], ['bank', 'A new bank account'], ['addr', 'A new address'], ['company', 'A new company'], ['other', 'Something else']] }, { k: 'e', l: 'Company', t: 'sel', o: () => optsE(PG) }, { k: 'd', l: 'From', t: 'date' }, { k: 'txt', l: 'Details', t: 'area', req: 1 }, { k: 'files', l: 'Documents (contract, ID copy…)', t: 'file' }] }],
+  done: v => { const lbl = { hire: 'New employee', leave: 'Employee leaves', bank: 'New bank account', addr: 'New address', company: 'New company', other: 'Change' }[v.what]; T.unshift({ id: uid('t'), from: G[PG].contacts[0][0], addr: 'portal', subj: lbl + ' from ' + dd(v.d) + ' · ' + E[v.e].n, body: v.txt, at: 'now', e: v.e, att: v.files || [], who: G[PG].lead, done: false, pri: false }); S.feed.unshift({ t: 'Portal: ' + lbl + ' · ' + E[v.e].n, at: 'now' }); return 'Sent. ' + MEM[actual(G[PG].lead)].s + ' replies in Messages.'; },
+};
+FLOW.cbook = {
+  t: 'Book a meeting', fin: 'Book',
+  init: () => ({ topic: 'Year-end planning', slot: '2026-12-08|10:00', how: 'video', note: '' }),
+  steps: [{ t: 'Meeting', f: [{ k: 'topic', l: 'About', t: 'sel', o: ['Year-end planning', 'A tax question', 'A new company', 'Payroll', 'Something else'] }, { k: 'slot', l: 'Free times', t: 'radio', o: [['2026-12-08|10:00', 'Tue 8 Dec, 10:00'], ['2026-12-10|14:00', 'Thu 10 Dec, 14:00'], ['2026-12-15|09:30', 'Tue 15 Dec, 09:30']] }, { k: 'how', l: 'How', t: 'radio', o: [['office', 'At the office'], ['video', 'Video call'], ['phone', 'Phone or Viber']] }, { k: 'note', l: 'Anything we should prepare', t: 'area' }] }],
+  done: v => { const [d, tm] = v.slot.split('|'); const m = addMeet(PG, v.topic, d, tm, actual(G[PG].lead), { office: 'Office', video: 'Video call', phone: 'Phone' }[v.how], 'accepted'); m.h[0][1] = 'Booked by the client in the portal'; m.notes = v.note; S.feed.unshift({ t: 'Portal booking: ' + v.topic + ', ' + dd(d), at: 'now' }); return 'Booked for ' + dd(d) + ' at ' + tm + '. It is in your calendar invite.'; },
+};
+FLOW.cupload = {
+  t: 'Send documents', fin: 'Send',
+  init: () => ({ e: G[PG].ents[1], type: '', files: ['IMG_2077.jpg'], picked: [] }),
+  steps: [{ t: 'Documents', f: [{ k: 'e', l: 'Company', t: 'sel', o: () => optsE(PG) }, { k: 'type', l: 'What is it', t: 'sel', o: () => [['', 'Not sure'], ...DOC_TYPES.filter(t => !['NRA letters', 'Filings'].includes(t))] }, { k: 'picked', l: 'Choose files', t: 'file' }, { k: 'files', l: 'Or demo files', t: 'checks', o: SAMPLE_FILES }] }],
+  check: v => (!(v.files || []).length && !(v.picked || []).length ? 'Choose at least one file' : ''),
+  done: v => { const ups = (v.picked || []).concat(v.files || []).map(n => ({ id: uid('u'), t: n, g: PG, e: v.e, y: '2026', type: v.type, st: 'scanning', h: [[clock(), 'Uploaded by the client in the portal']] })); RX.up.unshift(...ups); scanLater(ups); return ups.length + ' file(s) sent. Your accountant sees them now.'; },
+};
+FLOW.cinvite = {
+  t: 'Add a colleague', fin: 'Invite',
+  init: () => ({ name: '', mail: '', ents: G[PG].ents.slice(1, 2), can: 'docs' }),
+  steps: [{ t: 'Colleague', f: [{ k: 'name', l: 'Name', req: 1 }, { k: 'mail', l: 'E-mail', t: 'email', req: 1 }, { k: 'ents', l: 'Companies they can see', t: 'checks', o: () => optsE(PG), req: 1 }, { k: 'can', l: 'They can', t: 'radio', o: [['docs', 'Send documents and messages'], ['all', 'Everything, including invoices and signing']] }] }],
+  done: v => { G[PG].contacts.push([v.name, 'Added by ' + G[PG].contacts[0][0].split(' ')[0], 'E-mail', v.mail, '']); const r = { id: uid('c'), g: PG, t: v.name, role: v.can === 'all' ? 'Full access' : 'Documents and messages', st: 'invited', h: [] }; logRec(r, 'Invited by the client in the portal'); RX.contact.unshift(r); return 'Invite sent to ' + v.mail; },
+};
+FLOW.cprofile = {
+  t: 'Suggest a correction', fin: 'Send',
+  init: () => ({ e: G[PG].ents[1], what: 'Registered address', val: '' }),
+  steps: [{ t: 'Correction', f: [{ k: 'e', l: 'Company', t: 'sel', o: () => optsE(PG) }, { k: 'what', l: 'What is wrong', t: 'sel', o: ['Registered address', 'Bank account', 'Manager', 'E-mail for invoices', 'Phone'] }, { k: 'val', l: 'Correct value', req: 1 }] }],
+  done: v => { RX.task.unshift(mkTask('Update ' + v.what.toLowerCase() + ' · ' + E[v.e].n + ' (asked by the client)', PG, G[PG].lead, '2026-12-07')); return 'Sent. Your accountant updates it and confirms.'; },
+};
+FLOW.cquery = {
+  t: 'Ask a question', fin: 'Send',
+  init: () => ({ q: '' }),
+  steps: [{ t: 'Question', f: [{ k: 'q', l: 'Your question', t: 'area', rows: 4, req: 1 }] }],
+  done: (v, a) => { const [t, id] = a.split('|'); MSG.push({ f: 'c', t: v.q, at: 'now' }); const r = rec(t, id); if (t === 'appr') advance('appr', id, 'query', true); logRec(r, 'Client asked: ' + short(v.q)); S.feed.unshift({ t: G[PG].contacts[0][0] + ' asked about ' + recTitle(t, r), at: 'now' }); return 'Sent. Your accountant replies in Messages.'; },
+};
+FLOW.cresched = {
+  t: 'Suggest another time', fin: 'Send',
+  init: () => ({ d: '2026-12-16', tm: '10:00', note: '' }),
+  steps: [{ t: 'Time', f: [{ k: 'd', l: 'Date', t: 'date', req: 1 }, { k: 'tm', l: 'Time', t: 'time', req: 1 }, { k: 'note', l: 'Note' }] }],
+  done: (v, id) => { const r = rec('meet', id); logRec(r, 'Client asked for ' + dd(v.d) + ' ' + v.tm + ' (client)'); r.ask = dd(v.d) + ' ' + v.tm; S.feed.unshift({ t: 'New time asked for: ' + r.n, at: 'now' }); return 'Sent. ' + MEM[actual(r.who || G[PG].lead)].s + ' confirms the new time.'; },
+};
+FLOW.view = {
+  t: a => a, fin: 'Close',
+  init: () => ({}),
+  steps: [{ t: 'Preview', f: [{ t: 'html', l: () => `<div class="panel" style="min-height:180px;display:grid;place-items:center;text-align:center"><div><div class="h2">${esc(S.flow.arg)}</div><p class="small muted">The real portal shows the PDF here and offers a download. This demo has no files.</p></div></div>` }] }],
+  done: () => '',
+};
+
+/* ---------- hooks, guards, small actions ---------- */
+const _hookInvite = HOOK.invite;
+Object.assign(HOOK, {
+  invite: (r, f, to) => { const m = _hookInvite(r, f, to); if (to === 'active' && MEM[r.id]) Object.assign(MEM[r.id], { id: r.id, st: 'active', h: [[clock(), 'Joined the firm']] }); return m; },
+  rule: (r, f, to) => { r.on = to === 'on'; return ''; },
+  grp: (r, f, to) => (to === 'client' && f === 'former' ? 'Make a new proposal for their services' : to === 'former' ? 'Recurring jobs and invoices stop; the file is read-only' : ''),
+  appr: (r, f, to) => { const j = rec('job', r.job); if (to === 'approved' && j && j.st === 'review') { j.st = 'ready'; logRec(j, 'Ready to file (the client approved)'); return 'The job moved to Ready to file'; } return to === 'query' ? 'The question is in the client’s Messages' : ''; },
+  time: (r, f, to) => (to === 'submitted' ? 'Sent to a partner for approval' : to === 'approved' ? 'The hours count in the budgets and the profit report' : ''),
+});
+Object.assign(GUARD, { time: (r, to) => (to === 'submitted' && !r.e.length ? 'Log some time first' : to === 'approved' && MEM[ME].role !== 'Partner' ? 'Only a partner approves timesheets' : '') });
+const _remindInit = FLOW.remind.init;
+FLOW.remind.init = a => { const [t, id] = a.split('|'); const r = rec(t, id); if (r && !r.g && r.e) r.g = E[r.e].g; const v = _remindInit(a); if (t === 'appr') v.txt = 'Здравейте, ' + G[r.g].contacts[0][0].split(' ')[0] + '! Очакваме одобрението ви преди подаване: ' + S.brand.slug; return v; };
+Object.assign(ACT, {
+  edit: a => { const [t, id] = a.split('|'); const D = EDIT[t]; const f = D.flow ? D.flow(rec(t, id)) : null; if (f) ACT.flow(f); else openFlow('edit', a); },
+  recComment: () => { const el = $('#recComment'); const v = el ? el.value.trim() : ''; if (!v) { toast('Write a comment first'); return 'keep'; } const r = rec(S.rec.t, S.rec.id); (r.cm = r.cm || []).push([ME, clock(), v]); const who = Object.keys(MEM).filter(m => v.includes('@' + MEM[m].s)); who.forEach(m => S.feed.unshift({ t: 'Георги mentioned ' + MEM[m].s + ' on ' + recTitle(S.rec.t, r), at: 'now' })); toast(who.length ? 'Comment added; ' + who.map(m => MEM[m].s).join(', ') + ' notified' : 'Comment added'); },
+  cAccept: id => { advance('meet', id, 'accepted', true); toast('Accepted. The firm sees it as accepted.'); },
+  cPoa: id => { const p = rec('poa', id); if (p.st === 'renewing') { advance('poa', id, 'active', true); p.h[0][1] = 'Renewal signed by the client; valid for another year'; } else advance('poa', id, 'signed', true); toast('Signed with your КЕП. The firm registers it.'); },
+  cApprove: id => { advance('appr', id, 'approved', true); toast('Approved. The firm files it and sends you the NRA receipt.'); },
+  creq: a => { const [id, k, m] = a.split('|'); const r = rec('req', id); r.ok = r.ok || []; if (r.ok[k]) return; r.ok[k] = m; r.got = (r.got || 0) + 1; logRec(r, (m === 'none' ? 'Client has none: item ' : 'Client uploaded: item ') + (+k + 1)); if (['sent', 'viewed'].includes(r.st)) r.st = 'partial'; if (r.got >= r.items) { r.st = 'complete'; logRec(r, 'Complete (client)'); toast('All sent. Your accountant is told.'); } else toast('Received. ' + (r.items - r.got) + ' still to go.'); },
+  sign: a => { const n = ($('#signName').value || '').trim(); if (n.length < 5 || !S.sign.agree) { toast('Type your full name and tick the box to sign.'); return 'keep'; } advance('prop', a || 'p2', 'signed'); S.sign = { name: '', agree: false }; },
+  pay: a => { const i = I.find(x => x.no === a) || I[0]; const o = i.amt - (i.paid || 0); i.paid = i.amt; i.st = 'paid'; logRec(i, eur(o) + ' paid by card in the portal (client)'); toast('Payment received. The firm sees invoice ' + i.no + ' as paid.'); },
+  signOut: () => { toast('Signed out on all other devices'); return 'keep'; },
+});
+Object.assign(CH, {
+  chk: (v, a, el) => { const [t, id, i] = a.split('|'); const r = rec(t, id); (r.chk = r.chk || [])[+i] = el.checked; logRec(r, (el.checked ? 'Ticked: ' : 'Unticked: ') + chkList(r)[+i]); },
+  bTitle: v => { S.builder.title = v; const p = P.find(x => x.id === S.builder.id); if (p && p.st === 'draft') p.title = v; },
+  bStart: v => { S.builder.start = v; const p = P.find(x => x.id === S.builder.id); if (p) p.start = v; return 'keep'; },
+  bTerm: v => { S.builder.term = v; const p = P.find(x => x.id === S.builder.id); if (p) p.term = v; return 'keep'; },
+  auto: (v, a, el) => { const r = AUTO.find(x => x.id === a); r.on = el.checked; r.st = r.on ? 'on' : 'off'; logRec(r, (r.on ? 'Turned on' : 'Turned off') + ' · Георги'); toast((r.on ? 'On: ' : 'Off: ') + r.then); },
+  role: (v, a) => { MEM[a].role = v; logRec(fill(MEM[a], a), 'Role changed to ' + v + ' · Георги'); toast(MEM[a].s + ' is now ' + v + '. Access changes at their next sign-in.'); },
+  reassign: (v, a) => { const j = J.find(x => x.id === a); j.who = v; if (j.rev === v) j.rev = v === 'gp' ? 'dn' : 'gp'; logRec(j, 'Reassigned to ' + MEM[v].s + ' · Георги'); toast(`${E[j.e].n} ${SVC_FILING[j.s]} → ${MEM[v].s}`); },
+});
+
+/* ---------- firm screens with edit entry points ---------- */
+const _today = R.today;
+R.today = () => {
+  const rv = J.filter(j => j.st === 'review' && actual(j.rev || 'gp') === ME); const ap = RX.appr.filter(a => a.st !== 'approved'); const ts = myWeek(ME);
+  const review = `<div class="panel flush"><div class="ph"><span class="h2">Waiting for my review</span><span class="small muted">${rv.length} job(s) · ${ap.length} client approval(s)</span></div><div class="tw"><table class="tbl"><tbody>${rv.map(j => recRow('job', j, 'Prepared by ' + MEM[j.who].s + ' · due ' + dd(j.due), 2)).join('')}${ap.map(a => recRow('appr', a, 'Client approval · needed by ' + dd(a.due), 1)).join('') || (rv.length ? '' : '<tr><td class="empty">Nothing to review.</td></tr>')}</tbody></table></div></div>`;
+  const time = `<div class="panel stack"><div class="row between"><span class="h2">My time this week</span><span class="num">${hrsOf(ts).toFixed(1)} h · ${stChip('time', ts)}</span></div><div class="list small">${ts.e.slice(0, 4).map(e => `<div class="row between" style="flex-wrap:nowrap"><span style="min-width:0">${e[0]} · ${esc(e[2])}</span><span class="num">${e[3]} h</span></div>`).join('') || '<div class="muted">No time yet this week.</div>'}</div><div class="row">${ts.st === 'open' ? '<button class="btn sm pri" data-act="flow" data-arg="logtime">Log time</button>' : ''}${acts('time', ts, 1).replace(' pri', '')}<button class="btn sm ghost" data-act="rec" data-arg="time|${ts.id}">Open the week</button></div></div>`;
+  return _today().replace('<div class="cols">', `<div class="cols">${review}${time}</div><div class="cols">`);
+};
+R.clients = () => {
+  const f = S.cf || 'all';
+  const ok = g => (f === 'all' ? G[g].st !== 'former' : f === 'att' ? G[g].st === 'client' && (G[g].aml.st !== 'ok' || J.some(j => E[j.e].g === g && risk(j)[1] === 'bad')) : f === 'pro' ? G[g].st === 'prospect' : f === 'cover' ? away(G[g].lead) : ['leaving', 'former'].includes(G[g].st));
+  const b = (k, l) => `<button data-act="cf" data-arg="${k}" aria-pressed="${f === k}">${l}</button>`;
+  return `<div class="head"><div><h1 class="h1">Clients</h1><p class="sub">The firm owns each client group. A group holds people and companies, each with its own services and documents. Open a client to edit it.</p></div><div class="row"><div class="seg">${b('all', 'All')}${b('att', 'Needs attention')}${b('pro', 'Prospects')}${Object.keys(MEM).some(away) ? b('cover', 'Covering') : ''}${b('gone', 'Leaving and former')}</div><button class="btn pri" data-act="flow" data-arg="enq">New client</button></div></div>
+    <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Client group</th><th>Companies and people</th><th>Lead / backup</th><th class="r">Monthly fee</th><th>AML</th><th>Open work</th><th>Status</th></tr></thead><tbody>
+    ${Object.keys(G).filter(ok).map(g => { const gr = G[g]; const ow = J.filter(j => open(j) && E[j.e].g === g); return `<tr class="click" data-go="client-${g}"><td class="nw">${dotG(g)} <b>${esc(gr.n)}</b><span class="sec">since ${gr.since}${gr.risk ? ' · ' + gr.risk + ' risk' : ''}</span></td><td class="small">${gr.ents.map(e => esc(E[e].n)).join('<br>')}</td><td>${whoTxt(gr.lead)} / ${MEM[gr.backup].s}</td><td class="r num">${eur(grpFee(g))}</td><td>${amlChip(g)}</td><td class="num">${ow.length}${ow.some(j => risk(j)[1] === 'bad') ? ' ' + chip('at risk', 'bad') : ''}</td><td>${stChip('grp', fill(gr, g))}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">No clients here.</td></tr>'}</tbody></table></div></div>`;
+};
+R.client = (g, tab, ent) => {
+  g = G[g] ? g : 'g1'; tab = CT[tab] ? tab : 'overview'; S.ent = ent && E[ent] ? ent : 'all';
+  const gr = fill(G[g], g); const ents = S.ent === 'all' ? gr.ents : [S.ent];
+  const tabs = [['overview', 'Overview'], ['work', 'Work'], ['documents', 'Documents'], ['messages', 'Messages'], ['compliance', 'Compliance'], ['billing', 'Engagement and billing']];
+  const head = `<div class="head"><div><p class="sub small" style="margin:0"><a href="#clients" class="muted">Clients</a> ›</p><h1 class="h1">${dotG(g)} ${esc(gr.n)}</h1><p class="sub">Lead ${whoTxt(gr.lead)} · backup ${MEM[gr.backup].s} · ${gr.ents.length} ${gr.ents.length === 1 ? 'entity' : 'entities'} · ${amlChip(g)} · <button class="lnk" data-act="rec" data-arg="grp|${g}" title="Status and history">${stChip('grp', gr)}</button></p></div><div class="row"><button class="btn" data-act="edit" data-arg="grp|${g}" ${gr.st === 'former' ? 'disabled' : ''}>Edit</button><button class="btn" data-go="client-${g}-messages">Message</button><button class="btn" data-act="flow" data-arg="mail|${g}">E-mail</button><button class="btn" data-act="flow" data-arg="meet|${g}">Meeting</button><button class="btn" data-act="flow" data-arg="task|${g}">Task</button><button class="btn pri" data-act="flow" data-arg="request|${g}">Request documents</button></div></div>`;
+  const note = gr.st === 'leaving' ? `<div class="notice warn"><b>Leaving after ${dd(gr.leave ? gr.leave.last : TODAY)}.</b><span>Handover tasks are under Work. Finish the handover when every step is done.</span><button class="btn sm" data-act="flow" data-arg="handover|grp|${g}">Finish the handover</button></div>` : gr.st === 'former' ? `<div class="notice"><b>Former client.</b><span>The file is read-only; the AML file is kept for 5 years [verify].</span><button class="btn sm" data-act="rec" data-arg="grp|${g}">Status</button></div>` : '';
+  const entSw = `<div class="row"><span class="small muted">Show</span><div class="seg"><button data-go="client-${g}-${tab}" aria-pressed="${S.ent === 'all'}">Everything</button>${gr.ents.map(e => `<button data-go="client-${g}-${tab}-${e}" aria-pressed="${S.ent === e}">${esc(E[e].n.replace(/ (ЕООД|ООД|ЕАД|ЕТ)$/, ''))}</button>`).join('')}</div></div>`;
+  const tb = `<div class="tabs">${tabs.map(t => `<button data-go="client-${g}-${t[0]}${S.ent !== 'all' ? '-' + S.ent : ''}" aria-current="${t[0] === tab}">${t[1]}</button>`).join('')}</div>`;
+  return head + note + (gr.ents.length > 1 ? entSw : '') + tb + CT[tab](g, ents);
+};
+CT.overview = (g, ents) => {
+  const gr = G[g]; const reqs = RX.req.filter(r => r.g === g);
+  const portal = n => { const c = RX.contact.find(x => x.g === g && x.t === n); return c ? `${stChip('contact', c)}${acts('contact', c, 1)}` : `<button class="btn sm ghost" data-act="invitePortal" data-arg="${g}|${esc(n)}">Invite to portal</button>`; };
+  return `<div class="cols">
+    <div class="panel flush"><div class="ph"><span class="h2">People</span><button class="btn sm" data-act="flow" data-arg="contact|${g}">Add</button></div><div class="tw"><table class="tbl"><tbody>${gr.contacts.map((c, i) => `<tr><td><b>${esc(c[0])}</b><span class="sec">${esc(c[1])} · ${esc(c[2])}${c[3] ? ' · ' + esc(c[3]) : ''}</span></td><td class="r"><div class="acts">${portal(c[0])}<button class="btn sm ghost" data-act="flow" data-arg="person|${g}|${i}">Edit</button><button class="btn sm ghost" data-act="flow" data-arg="personRm|${g}|${i}">Remove</button></div></td></tr>`).join('')}</tbody></table></div></div>
+    <div class="panel"><div class="ph"><span class="h2">Pinned facts</span><button class="btn sm" data-act="flow" data-arg="fact|${g}">Pin</button></div><div class="list">${gr.facts.map((f, i) => `<div class="row between" style="flex-wrap:nowrap"><span style="min-width:0">${esc(f)}</span><span class="acts" style="flex-wrap:nowrap"><button class="btn sm ghost" data-act="flow" data-arg="factEdit|${g}|${i}">Edit</button><button class="btn sm ghost" data-act="unpin" data-arg="${g}|${i}">Unpin</button></span></div>`).join('') || '<div class="muted">Nothing pinned.</div>'}</div></div></div>
+    <div class="panel flush"><div class="ph"><span class="h2">Document requests and forms</span><button class="btn sm" data-act="flow" data-arg="request|${g}">Request documents</button></div><div class="tw"><table class="tbl"><tbody>${reqs.map(r => recRow('req', r, `${r.got || 0} of ${r.items} received · needed by ${dd(r.due)}`)).join('') || '<tr><td class="empty">No requests yet.</td></tr>'}</tbody></table></div></div>
+    <div class="row between"><span class="h2">Companies and people</span><button class="btn sm" data-act="flow" data-arg="ent|${g}">Add a company or person</button></div>
+    <div class="cols">${ents.map(e => { const en = rec('ent', e); return `<div class="panel stack" style="gap:10px"><div class="row between"><button class="lnk h2" data-act="rec" data-arg="ent|${e}">${esc(en.n)}</button><span class="row">${chip(en.kind)}${stChip('ent', en)}</span></div><dl class="kv small"><dt>EIK</dt><dd class="mono">${esc(en.eik || '—')}</dd><dt>VAT</dt><dd>${en.vat ? 'Registered, monthly' : 'Not registered'}</dd><dt>Address</dt><dd>${esc(en.addr || '—')}</dd><dt>Services</dt><dd>${esc(svcOf(e)) === '—' ? 'Proposal pending' : esc(svcOf(e))}</dd><dt>Fee</dt><dd class="num">${eur(monthly(en.svc))} / month</dd></dl><div class="row"><button class="btn sm" data-act="edit" data-arg="ent|${e}">Edit</button><button class="btn sm ghost" data-act="rec" data-arg="ent|${e}">Status and history</button></div></div>`; }).join('')}</div>`;
+};
+CT.work = (g, ents) => {
+  const js = J.filter(j => ents.includes(j.e));
+  return `<div class="panel flush"><div class="ph"><span class="h2">Jobs</span><button class="btn sm" data-act="flow" data-arg="job|${g}">One-off job</button></div><div class="tw"><table class="tbl"><thead><tr><th>Job</th><th>Stage</th><th>Documents</th><th>Who</th><th>Due</th><th class="r">Hours</th><th></th></tr></thead><tbody>${js.map(j => `<tr><td><button class="lnk" data-act="rec" data-arg="job|${j.id}"><b>${SVC_FILING[j.s]}</b></button><span class="sec">${esc(E[j.e].n)} · ${j.per}</span></td><td>${stChip('job', j)}</td><td style="min-width:110px">${docBar(j)}<span class="small muted">${j.docs[0]} of ${j.docs[1]}</span></td><td>${whoTxt(j.who)}</td><td class="num">${dd(j.due)}</td><td class="r num">${j.spent}/${j.bud}</td><td class="r"><div class="acts">${acts('job', j, 1)}${open(j) ? `<button class="btn sm ghost" data-act="flow" data-arg="logtime|job|${j.id}">Log time</button>` : ''}</div></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No work yet.</td></tr>'}</tbody></table></div></div>${tasksPanel(r => r.g === g, 'Tasks', g)}`;
+};
+R.proposals = () => `<div class="head"><div><h1 class="h1">Proposals</h1><p class="sub">Services and fees from the catalogue. Clients sign online; a signed proposal sets up the engagements, the recurring jobs and the billing.</p></div><button class="btn pri" data-go="proposal-new">New proposal</button></div>
+  <div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Proposal</th><th>Client</th><th class="r">Monthly</th><th class="r">Yearly items</th><th>Status</th><th></th></tr></thead><tbody>${P.map(p => { const t = totals(p.lines); return `<tr class="click" data-go="proposal-${p.id}"><td><b>${esc(p.title)}</b></td><td class="nw">${dotG(p.g)} ${esc(G[p.g].n)}</td><td class="r num">${eur(t.month)}</td><td class="r num">${eur(t.year)}</td><td>${propChip(p)}</td><td class="r"><button class="btn sm ghost" data-act="rec" data-arg="prop|${p.id}">Status</button></td></tr>`; }).join('')}</tbody></table></div></div>
+  <div class="panel flush"><div class="ph"><span class="h2">Service catalogue</span><button class="btn sm" data-act="flow" data-arg="svc">Add a service</button></div><div class="tw"><table class="tbl"><thead><tr><th>Service</th><th class="r">Price</th><th>Per</th><th>Status</th><th></th></tr></thead><tbody>${list('svc').map(x => `<tr><td><button class="lnk" data-act="rec" data-arg="svc|${x.id}">${esc(x.n)}</button></td><td class="r num">${eur(x.p)}</td><td class="muted nw">per ${x.u}</td><td>${stChip('svc', x)}</td><td class="r">${x.st === 'live' ? `<button class="btn sm" data-act="edit" data-arg="svc|${x.id}">Edit</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>`;
+R.firm = () => {
+  const team = Object.keys(MEM).map(m => { const x = fill(MEM[m], m); const off = x.st === 'off'; const ab = RX.abs.find(a => a.who === m && a.st !== 'ended');
+    return `<tr><td class="nw">${ava(m)} <button class="lnk" data-act="rec" data-arg="member|${m}"><b>${esc(x.n)}</b></button>${off ? ' ' + chip('Deactivated') : ''}</td><td><select class="in" style="width:auto" data-ch="role" data-arg="${m}" aria-label="Role of ${esc(x.n)}" ${off ? 'disabled' : ''}>${['Partner', 'Accountant', 'Assistant', 'Reception', 'Read-only'].map(r => `<option ${x.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></td><td class="num">${x.cap} h</td><td>${off ? '—' : ab ? `<div class="acts" style="justify-content:flex-start">${stChip('abs', ab)}<button class="lnk small" data-act="rec" data-arg="abs|${ab.id}">${dd(ab.from)} – ${dd(ab.to)}</button></div>` : `<button class="btn sm" data-act="flow" data-arg="absence|${m}">Plan absence</button>`}</td><td>${ab ? MEM[ab.cover].s : '—'}</td><td class="num">${Object.keys(G).filter(g => G[g].lead === m).length}</td></tr>`; }).join('');
+  const invites = RX.invite.length ? `<div class="tw"><table class="tbl"><tbody>${RX.invite.map(r => recRow('invite', r, esc(r.email) + ' · ' + r.role)).join('')}</tbody></table></div>` : '';
+  const past = RX.abs.filter(a => a.st === 'ended'); const F = S.firm; const M = S.me;
+  return `<div class="head"><div><h1 class="h1">Settings</h1><p class="sub">The firm, your profile, the team and cover, timesheets, e-mail inboxes, notifications, automations and the portal your clients see.</p></div><button class="btn" data-go="workflows">All workflows</button></div>
+  <div class="cols"><div class="panel stack"><div class="row between"><span class="h2">Firm details</span><button class="btn sm" data-act="flow" data-arg="firm">Edit</button></div><dl class="kv small"><dt>Name</dt><dd>${esc(F.n)}</dd><dt>EIK · VAT</dt><dd class="mono">${esc(F.eik)} · ${esc(F.vat || '—')}</dd><dt>Address</dt><dd>${esc(F.addr)}</dd><dt>Bank account</dt><dd class="mono">${esc(F.iban || '—')}</dd><dt>Invoices</dt><dd>${esc(F.series)}… · ${F.terms} days · VAT ${F.rate}%</dd><dt>Hours</dt><dd>${esc(F.hours)}</dd></dl></div>
+  <div class="panel stack"><div class="row between"><span class="h2">My profile</span><button class="btn sm" data-act="flow" data-arg="me">Edit</button></div><dl class="kv small"><dt>Name</dt><dd>${esc(M.n)}</dd><dt>Phone</dt><dd>${esc(M.phone)}</dd><dt>Language</dt><dd>${esc(M.lang)}</dd><dt>Signature</dt><dd style="white-space:pre-line">${esc(M.sig)}</dd></dl></div></div>
+  <div class="panel flush"><div class="ph"><span class="h2">Team and cover</span><button class="btn sm" data-act="flow" data-arg="invite">Invite a colleague</button></div><div class="tw"><table class="tbl"><thead><tr><th>Person</th><th>Role</th><th>Hours</th><th>Away</th><th>Covered by</th><th>Clients led</th></tr></thead><tbody>${team}</tbody></table></div>${invites}${past.length ? `<div class="tw"><table class="tbl"><tbody>${past.map(a => recRow('abs', a, 'Covered by ' + MEM[a.cover].s)).join('')}</tbody></table></div>` : ''}</div>
+  <div class="panel flush"><div class="ph"><span class="h2">Timesheets</span><span class="small muted">Submitted weeks wait for a partner</span></div><div class="tw"><table class="tbl"><tbody>${RX.time.map(r => recRow('time', r, hrsOf(r).toFixed(1) + ' h', 2)).join('')}</tbody></table></div></div>
+  <div class="panel flush"><div class="ph"><span class="h2">E-mail inboxes</span><button class="btn sm" data-act="flow" data-arg="mbox">Connect a mailbox</button></div><div class="tw"><table class="tbl"><tbody>${RX.mbox.map(r => recRow('mbox', r, (r.kind === 'personal' ? 'Personal' : 'Shared') + ' · ' + esc(r.method) + ' · owner ' + (MEM[r.owner] ? MEM[r.owner].s : '—'))).join('')}</tbody></table></div></div>
+  ${notifGrid()}
+  <div class="panel"><div class="ph"><span class="h2">Automations</span><button class="btn sm" data-act="flow" data-arg="rule">New rule</button></div><div class="list">${AUTO.map(a => `<div class="row between" style="flex-wrap:nowrap"><button class="lnk" data-act="rec" data-arg="rule|${a.id}"><b>When</b> ${esc(a.when.toLowerCase())}<br><span class="small muted">→ ${esc(a.then)}</span></button><input type="checkbox" class="toggle" aria-label="Rule on or off" data-ch="auto" data-arg="${a.id}" ${a.on ? 'checked' : ''}></div>`).join('')}</div></div>
+  <div class="cols"><div class="panel stack"><div class="row between"><span class="h2">Portal and branding</span><button class="btn sm" data-act="flow" data-arg="brand">Edit</button></div><dl class="kv"><dt>Address</dt><dd class="mono">${esc(S.brand.slug)}</dd><dt>Sender</dt><dd class="mono">${esc(S.brand.sender)}</dd><dt>Accent</dt><dd>${esc(S.brand.color)}</dd><dt>Welcome</dt><dd>${esc(S.brand.welcome)}</dd><dt>Booking link</dt><dd>${S.bookOn === false ? 'Off' : 'On'}</dd></dl></div>
+  <div class="panel stack"><span class="h2">Security</span><label class="row between check"><span>Two-step sign-in for every member</span><input type="checkbox" class="toggle" checked disabled></label><label class="row between check"><span>Log who opened which client</span><input type="checkbox" class="toggle" checked disabled></label><button class="btn" data-act="flow" data-arg="access">Open the access log</button></div></div>`;
+};
+
+/* ---------- client portal: everything from the records ---------- */
+function portalTodos() {
+  const g = PG; const out = [];
+  P.filter(p => p.g === g && ['sent', 'viewed'].includes(p.st)).forEach(p => out.push(['Sign: ' + p.title, 'New fees and services. Takes two minutes.', 'portal-sign-' + p.id, 'Review and sign']));
+  RX.appr.filter(a => a.g === g && a.st === 'sent').forEach(a => out.push(['Approve: ' + a.t, 'Needed by ' + dd(a.due) + ' so we can file on time.', 'portal-approve-' + a.id, 'Check and approve']));
+  POA.filter(p => G[g].ents.includes(p.e) && ['signing', 'renewing'].includes(p.st)).forEach(p => out.push([`Sign the ${p.auth} power of attorney · ${E[p.e].n}`, 'Lets us file for this company. Sign with your КЕП.', 'act:cPoa:' + p.id, 'Sign']));
+  RX.req.filter(r => r.g === g && !['complete', 'cancelled'].includes(r.st)).forEach(r => { const q = /questionnaire/i.test(r.t); out.push([r.t, `${r.got || 0} of ${r.items} done · needed by ${dd(r.due)}`, r.job === 'j2' ? 'portal-upload' : q ? 'portal-form' : 'portal-req-' + r.id, q ? 'Answer' : 'Send documents']); });
+  EV.filter(e => e.k === 'meet' && e.g === g && e.st === 'scheduled').forEach(e => out.push(['Meeting: ' + e.n.split(':')[0], dd(e.d) + ' at ' + e.t + ' · ' + (e.place || 'Office') + (e.ask ? ' · you asked for ' + e.ask : ''), 'act:cAccept:' + e.id, 'Accept', 'flow:cresched|' + e.id, 'Suggest another time']));
+  I.filter(i => i.g === g && ['sent', 'overdue', 'partial'].includes(i.st)).forEach(i => out.push(['Pay invoice ' + i.no, eur(i.amt - (i.paid || 0)) + ' · ' + i.per + ', due ' + dd(i.due), 'portal-pay-' + i.no.replace('-', ''), 'Pay']));
+  return out;
+}
+const pBtn = (to, label, pri) => { const c = 'btn' + (pri ? ' pri' : ''); if (to.startsWith('act:')) { const [, a, id] = to.split(':'); return `<button class="${c}" data-act="${a}" data-arg="${id}">${label}</button>`; } if (to.startsWith('flow:')) return `<button class="${c}" data-act="flow" data-arg="${esc(to.slice(5))}">${label}</button>`; return `<button class="${c}" data-go="${to}">${label}</button>`; };
+clientNav = function () { return [['Your account', [['portal-home', 'Home', portalTodos().length], ['portal-messages', 'Messages', 1], ['portal-docs', 'Documents'], ['portal-invoices', 'Invoices'], ['portal-account', 'Your details']]]]; };
+isCur = function (key, r) { return r === key || r.startsWith(key + '-') || (key === 'clients' && r.startsWith('client-')) || (key === 'proposals' && r.startsWith('proposal-')) || (key === 'portal-home' && /^portal-(sign|upload|pay|form|req|approve)/.test(r)); };
+const crumb = t => `<p class="sub small" style="margin:0"><a href="#portal-home" class="muted">Home</a> ›</p><h1 class="h1">${t}</h1>`;
+const doneCard = (t, s) => `<div class="panel stack"><span class="h1">${t}</span><p class="muted">${s}</p><div><button class="btn pri" data-go="portal-home">Back home</button></div></div>`;
+PR.home = () => {
+  const todo = portalTodos();
+  return `<div class="head"><div><h1 class="h1">Hello, Мария</h1><p class="sub">${esc(S.brand.welcome)} ${away('iv') ? 'Иво is away until 10 December; Даниела is looking after you.' : 'Иво looks after your companies.'}</p></div><div class="row"><button class="btn" data-act="flow" data-arg="cbook">Book a meeting</button><button class="btn" data-act="flow" data-arg="cchange">Tell us about a change</button><button class="btn pri" data-act="flow" data-arg="cupload">Send documents</button></div></div>
+    <div class="cols">${todo.map(t => `<div class="panel stack" style="gap:8px"><span class="h2">${esc(t[0])}</span><span class="muted">${esc(t[1])}</span><div class="row">${pBtn(t[2], t[3], true)}${t[4] ? pBtn(t[4], t[5]) : ''}</div></div>`).join('') || '<div class="panel">All done. Nothing needs you right now.</div>'}</div>
+    <div class="cols"><div class="panel"><div class="ph"><span class="h2">Latest from the firm</span><button class="btn sm ghost" data-go="portal-messages">Open chat</button></div>${(() => { const m = MSG.filter(x => x.f !== 'c' && x.f !== 'note' && x.f !== 'sys').slice(-1)[0]; return m ? `<div class="msg me" style="max-width:100%">${esc(m.t)}<div class="meta">${MEM[m.f].s} · ${m.at}</div></div>` : '<div class="muted">No messages yet.</div>'; })()}</div>
+    <div class="panel"><div class="ph"><span class="h2">What we file for you this month</span></div><div class="list">${J.filter(j => G[PG].ents.includes(j.e) && days(j.due) < 40).map(j => `<div class="row between"><span>${SVC_FILING[j.s]} · ${esc(E[j.e].n)}</span>${chip(j.st === 'waiting' ? 'Needs your documents' : ['filed', 'invoiced'].includes(j.st) ? 'Filed' : j.st === 'review' && RX.appr.some(a => a.job === j.id && a.st === 'sent') ? 'Needs your approval' : 'We are on it', j.st === 'waiting' ? 'warn' : ['filed', 'invoiced'].includes(j.st) ? 'ok' : 'info')}</div>`).join('')}</div></div></div>`;
+};
+PR.sign = id => {
+  const p = P.find(x => x.id === id) || P.find(x => x.g === PG && ['sent', 'viewed'].includes(x.st)) || P.find(x => x.id === 'p2'); const t = totals(p.lines);
+  if (p.st === 'signed') return doneCard('Signed. Thank you.', 'A copy is in Documents → Contracts. The new fees start on ' + dd(p.start || '2027-01-01') + '.');
+  if (p.st === 'sent') { p.st = 'viewed'; logRec(p, 'Viewed by the client'); }
+  return `<div class="head"><div>${crumb(esc(p.title))}<p class="sub">From ${esc(S.firm.n)} · sent ${p.sent ? dd(p.sent) : 'today'}</p></div></div>
+    <div class="split wide"><div class="panel stack"><div class="tw"><table class="tbl"><thead><tr><th>Company</th><th>Service</th><th class="r">Price</th></tr></thead><tbody>${p.lines.map(l => `<tr><td class="small">${esc(E[l[0]].n)}</td><td>${SV[l[1]].n}${l[2] > 1 ? ' × ' + l[2] : ''}</td><td class="r num">${eur(lineAmt(l))} /${SV[l[1]].u}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="panel stack"><dl class="kv num"><dt>Every month</dt><dd><b>${eur(t.month)}</b></dd><dt>Once a year</dt><dd>${eur(t.year)}</dd></dl><span class="small muted">Prices without VAT.</span>
+      <label class="field"><span>Type your full name to sign</span><input class="in" id="signName" value="${esc(S.sign.name)}" placeholder="Мария Стоянова"></label>
+      <label class="check"><input type="checkbox" data-ch="signAgree" ${S.sign.agree ? 'checked' : ''}><span>I have read the agreement and the annex, and I sign for the companies listed.</span></label>
+      <div class="row"><button class="btn pri" data-act="sign" data-arg="${p.id}">Sign the agreement</button><button class="btn" data-act="flow" data-arg="cquery|prop|${p.id}">Ask a question</button></div><p class="small muted" style="margin:0">Demo signature. The real one uses a qualified e-signature or a one-time code [verify].</p></div></div>`;
+};
+PR.approve = id => {
+  const r = rec('appr', id); if (!r) return PR.home();
+  if (r.st === 'approved') return doneCard('Approved. Thank you.', 'We file it and send you the NRA receipt in Documents.');
+  if (r.st === 'query') return doneCard('Question sent.', 'Your accountant answers in Messages and sends it again.');
+  return `<div class="head"><div>${crumb('Approve: ' + esc(r.t))}<p class="sub">Needed by ${dd(r.due)} so we can file on time.</p></div></div>
+    <div class="panel stack"><p style="margin:0">${esc(r.msg)}</p><div class="list">${(r.att || []).map(a => `<div class="row between"><span>📄 ${esc(a)}</span><button class="btn sm" data-act="flow" data-arg="view|${esc(a)}">View</button></div>`).join('')}</div>
+    <div class="row"><button class="btn pri" data-act="cApprove" data-arg="${r.id}">Approve</button><button class="btn" data-act="flow" data-arg="cquery|appr|${r.id}">Ask a question</button></div><p class="small muted" style="margin:0">Approving tells your accountant to file it as it is.</p></div>`;
+};
+PR.pay = arg => {
+  const i = I.find(x => x.no.replace('-', '') === arg) || I.find(x => x.g === PG && x.st !== 'paid') || I[0];
+  if (i.st === 'paid') return doneCard('Paid. Thank you.', 'The receipt for ' + i.no + ' is in Invoices.');
+  const o = i.amt - (i.paid || 0);
+  return `<div class="head"><div>${crumb('Invoice ' + i.no)}<p class="sub">${esc(i.per)} · due ${dd(i.due)}</p></div><span class="h1 num">${eur(o)}</span></div>
+    <div class="cols"><div class="panel stack"><span class="h2">Pay by card</span><p class="muted small" style="margin:0">Card details are entered on the payment provider's page, never in Danak.</p><button class="btn pri" data-act="pay" data-arg="${i.no}">Pay ${eur(o)} (demo)</button></div>
+    <div class="panel stack"><span class="h2">Or by bank transfer</span><dl class="kv small"><dt>Recipient</dt><dd>${esc(S.firm.n)}</dd><dt>IBAN</dt><dd class="mono">shown in the real portal</dd><dt>Reference</dt><dd class="mono">${i.no}</dd></dl><button class="btn" data-act="flow" data-arg="view|Invoice ${i.no}.pdf">View the invoice</button></div></div>`;
+};
+PR.req = id => {
+  const r = rec('req', id); if (!r) return PR.home();
+  if (r.st === 'sent') { r.st = 'viewed'; logRec(r, 'Opened by the client'); }
+  const l = TPL['Request lists'].find(x => r.t.startsWith(x[0])); const ok = r.ok || [];
+  const items = Array.from({ length: r.items }, (_, k) => (l ? l[1][k % l[1].length] : 'Document ' + (k + 1)));
+  if (r.st === 'complete') return doneCard('All sent. Thank you.', 'Your accountant has everything for ' + esc(r.t) + '.');
+  return `<div class="head"><div>${crumb(esc(r.t))}<p class="sub">Needed by ${dd(r.due)}.</p></div>${chip((r.got || 0) + ' of ' + r.items, 'warn')}</div>
+    <div class="panel flush">${items.map((x, k) => `<div class="row between" style="padding:14px 16px;border-bottom:1px solid var(--line)"><span>${ok[k] ? '✓ ' : ''}<b>${esc(x)}</b>${ok[k] ? `<br><span class="small muted">${ok[k] === 'none' ? 'None this time' : 'Sent just now'}</span>` : ''}</span>${ok[k] ? chip('Done', 'ok') : `<span class="row"><button class="btn pri sm" data-act="creq" data-arg="${r.id}|${k}|up">Upload file</button><button class="btn sm ghost" data-act="creq" data-arg="${r.id}|${k}|none">I have none</button></span>`}</div>`).join('')}</div>`;
+};
+const PAST = [['VAT return (СД + дневници)', 'e2', 'Oct 2026'], ['VAT return (СД + дневници)', 'e3', 'Oct 2026'], ['Declarations 1 and 6', 'e4', 'Oct 2026'], ['Annual return (чл. 50)', 'e1', '2025']];
+PR.docs = () => {
+  const filed = J.filter(j => G[PG].ents.includes(j.e) && ['filed', 'invoiced'].includes(j.st)).map(j => [SVC_FILING[j.s], j.e, j.per, j.ref]).concat(PAST);
+  const mine = RX.up.filter(u => u.g === PG);
+  return `<div class="head"><div><h1 class="h1">Documents</h1><p class="sub">Everything you sent us and everything we filed for you, by company and year.</p></div><button class="btn pri" data-act="flow" data-arg="cupload">Send documents</button></div>
+  <div class="cols"><div class="panel flush"><div class="ph"><span class="h2">Filed for you</span><span class="small muted">With the NRA receipt</span></div><div class="tw"><table class="tbl"><tbody>${filed.map(f => `<tr><td><b>${esc(f[0])}</b><span class="sec">${esc(E[f[1]].n)} · ${esc(f[2])}${f[3] ? ' · NRA no. ' + esc(f[3]) : ''}</span></td><td class="r"><button class="btn sm" data-act="flow" data-arg="view|${esc(f[0] + ' · ' + f[2])}">View</button></td></tr>`).join('')}</tbody></table></div></div>
+  <div class="panel flush"><div class="ph"><span class="h2">Sent by you</span></div><div class="tw"><table class="tbl"><tbody>${mine.map(u => `<tr><td><span class="mono small">${esc(u.t)}</span><span class="sec">${u.e ? esc(E[u.e].n) : 'Not sorted yet'}</span></td><td>${chip(u.st === 'scanning' ? 'Reading' : u.st === 'tosort' ? 'Received' : 'Filed by your accountant', u.st === 'scanning' ? 'info' : 'ok')}</td><td class="r"><button class="btn sm" data-act="flow" data-arg="view|${esc(u.t)}">View</button></td></tr>`).join('') || '<tr><td class="empty">Nothing yet.</td></tr>'}</tbody></table></div></div></div>
+  <div class="panel flush"><div class="ph"><span class="h2">All files, 2026</span></div><div class="tw"><table class="tbl"><thead><tr><th>Company</th>${DOC_TYPES.map(t => `<th class="r">${t}</th>`).join('')}</tr></thead><tbody>${G[PG].ents.map(e => `<tr><td>${esc(E[e].n)}</td>${DOC_TYPES.map(t => `<td class="r num">${docCount(e, '2026', t) || '·'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+};
+PR.invoices = () => {
+  const rows = I.filter(i => i.g === PG).concat([{ no: '2026-0377', per: 'October 2026', amt: 148600, st: 'paid', due: '2026-11-10' }, { no: '2026-0341', per: 'September 2026', amt: 148600, st: 'paid', due: '2026-10-10' }]);
+  return `<div class="head"><div><h1 class="h1">Invoices</h1><p class="sub">From ${esc(S.firm.n)} for all your companies.</p></div></div>
+  <div class="panel flush"><div class="tw"><table class="tbl"><tbody>${rows.map(i => `<tr><td class="mono">${i.no}</td><td>${esc(i.per)}</td><td class="r num">${eur(i.amt)}</td><td>${invChip(i)}</td><td class="r"><div class="acts">${['sent', 'overdue', 'partial'].includes(i.st) ? `<button class="btn sm pri" data-go="portal-pay-${i.no.replace('-', '')}">Pay</button>` : ''}<button class="btn sm" data-act="flow" data-arg="view|${i.st === 'paid' ? 'Receipt ' : 'Invoice '}${i.no}.pdf">${i.st === 'paid' ? 'Receipt' : 'View'}</button></div></td></tr>`).join('')}</tbody></table></div></div>`;
+};
+PR.account = () => `<div class="head"><div><h1 class="h1">Your details</h1><p class="sub">Your companies, who can use this portal, and how we reach you.</p></div><div class="row"><button class="btn" data-act="flow" data-arg="cprofile">Suggest a correction</button><button class="btn pri" data-act="flow" data-arg="cchange">Tell us about a change</button></div></div>
+  <div class="cols">${G[PG].ents.map(e => `<div class="panel stack" style="gap:8px"><span class="h2">${esc(E[e].n)}</span><dl class="kv small"><dt>Form</dt><dd>${esc(E[e].kind)}</dd><dt>EIK</dt><dd class="mono">${esc(E[e].eik || '—')}</dd><dt>VAT</dt><dd>${E[e].vat ? 'Registered' : 'Not registered'}</dd><dt>We do</dt><dd>${esc(svcOf(e))}</dd></dl></div>`).join('')}</div>
+  <div class="panel flush"><div class="ph"><span class="h2">People who can use the portal</span><button class="btn sm" data-act="flow" data-arg="cinvite">Add a colleague</button></div><div class="tw"><table class="tbl"><tbody>${RX.contact.filter(c => c.g === PG).map(c => `<tr><td><b>${esc(c.t)}</b><span class="sec">${esc(c.role || '')}</span></td><td class="r">${stChip('contact', c)}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="cols"><div class="panel stack"><span class="h2">How we reach you</span><label class="row between check"><span>Viber for reminders and urgent questions</span><input type="checkbox" class="toggle" data-ch="pref" data-arg="How we reach you" checked></label><label class="row between check"><span>No messages 19:00 – 09:00</span><input type="checkbox" class="toggle" data-ch="pref" data-arg="How we reach you" checked></label><label class="row between check"><span>E-mail me a copy of every document request</span><input type="checkbox" class="toggle" data-ch="pref" data-arg="How we reach you"></label></div>
+  <div class="panel stack"><span class="h2">Sign-in and security</span><dl class="kv small"><dt>Two-step sign-in</dt><dd>On</dd><dt>Last sign-in</dt><dd>Today 08:02, this device</dd></dl><div><button class="btn" data-act="signOut">Sign out on other devices</button></div></div></div>`;
+
+/* ---------- workflows page: who does what each day ---------- */
+const JOURNEYS = [
+  ['Partner', 'Георги runs the firm and signs off the work', [
+    ['Check the day', 'Deadlines by risk, overdue invoices, expiring powers of attorney and КЕП', 'today'],
+    ['Clear Triage', 'Give every new e-mail an owner, a client or the archive', 'triage'],
+    ['Review work', 'Approve jobs or send them back with comments (Today → Waiting for my review)', 'today'],
+    ['Approve timesheets and high-risk files', 'Weekly hours; partner approval on enhanced AML checks', 'firm'],
+    ['Win and set up clients', 'Meetings, AML checks, proposals, set-up; offboard leavers', 'onboarding'],
+    ['Bill and chase', 'Monthly invoice run, extra work, payments, reminders', 'billing'],
+    ['Watch the business', 'Profit by client, open work per person, budgets', 'reports'],
+    ['Run the firm', 'Firm details, team and cover, inboxes, automations, prices', 'firm']]],
+  ['Accountant', 'Даниела prepares and files the returns for her clients', [
+    ['Start on Today', 'My work, tasks, mentions, my time this week', 'today'],
+    ['My e-mails', 'Triage → Mine: reply, make a task, save attachments', 'triage'],
+    ['Chase documents', 'Requests, reminders and the client chat', 'client-g1-overview'],
+    ['Do the job', 'Open the job: tick the checklist, log time, send for review', 'pipelines'],
+    ['Approval and filing', 'Ask the client to approve, file with КЕП, the receipt goes to the client', 'client-g1-work'],
+    ['Documents', 'Sort, check and book what clients sent', 'documents'],
+    ['Meetings', 'Invites, bookings from the portal, notes and follow-ups', 'calendar'],
+    ['Cover a colleague', 'Their clients under Clients → Covering while they are away', 'clients']]],
+  ['Assistant', 'Мила keeps documents and requests moving', [
+    ['Sort uploads', 'Documents → To sort, one file per step', 'documents'],
+    ['Shared inbox', 'office@ in Triage: file to a client, hand to an accountant', 'triage'],
+    ['Requests', 'Remind clients who are behind; edit due dates', 'client-g1-overview'],
+    ['Payroll documents', 'Sick notes, hires and leavers into the payroll jobs', 'pipelines'],
+    ['Portal access', 'Invite client staff, resend invites, remove leavers', 'client-g2-overview']]],
+  ['Client', 'Мария runs five companies and uses the portal', [
+    ['See what is needed', 'Sign, approve, send documents, pay, answer, accept meetings', 'portal-home'],
+    ['Send documents', 'Per requested item, or anything at any time', 'portal-upload'],
+    ['Approve before filing', 'Check the return; approve or ask a question', 'portal-approve-ap1'],
+    ['Pay', 'By card or bank transfer; receipts stay in Invoices', 'portal-invoices'],
+    ['Talk to the firm', 'One chat for all companies', 'portal-messages'],
+    ['Tell the firm about a change', 'New employee, bank account, address, new company', 'portal-account'],
+    ['Find documents', 'Filed returns with their NRA numbers, and what they sent', 'portal-docs'],
+    ['Manage access', 'Add a colleague, suggest a correction, sign-in', 'portal-account']]],
+];
+BTNMAP.push(
+  ['Every record', 'Name or row → panel: Edit · Delete or archive · Comment · next-step buttons', 'Edit covers every field the lists show, shows the changes before saving and writes them to the history; locked records say why'],
+  ['Today', 'Waiting for my review · My time this week', 'Approve or send back; client approvals; Log time; Submit the week'],
+  ['Job', 'Checklist · Log time · Send for review · Approve · Send back · Ask the client to approve · File with КЕП', 'Preparer → reviewer → client approval → filing with the NRA number → the receipt to the client'],
+  ['Client page', 'Edit · status chip · Add a company · person Edit / Remove · fact Edit · company Edit', 'Client, company and contact details; Start offboarding → Finish the handover → Former client'],
+  ['Proposals', 'Service catalogue: Add a service · Edit · Retire · Delete', 'Prices with a history; a price change creates a notice task'],
+  ['Billing', 'Unbilled extra work: Add · Edit · Bill now · Write off', 'Extra work with hours and amount'],
+  ['Settings', 'Firm details · My profile · team member · Deactivate · Timesheets · rule', 'Firm and personal details; hand a leaver’s clients over; approve weekly hours; edit or delete automations'],
+  ['Client portal', 'Sign · Approve · Ask a question · Sign a power of attorney · Accept or move a meeting · Send per item · Pay', 'Each moves the firm-side record at once'],
+  ['Client portal', 'Book a meeting · Tell us about a change · Send documents · Add a colleague · Suggest a correction · View', 'Lands in the calendar, Triage, Documents, People or a task for the client lead'],
+);
+R.workflows = () => `<div class="head"><div><h1 class="h1">Workflows</h1><p class="sub">Who does what each day, then every workflow with its statuses and live counts. Click any record name anywhere to edit it, move it on, comment or see its history. In this demo, client and system steps are buttons marked Simulate.</p></div></div>
+  <div class="cols">${JOURNEYS.map(j => `<div class="panel stack" style="gap:8px"><div><span class="h2">${j[0]}</span><p class="small muted" style="margin:2px 0 0">${esc(j[1])}</p></div><ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">${j[2].map(s => `<li><button class="lnk" data-go="${s[2]}"><b>${esc(s[0])}</b></button><br><span class="small muted">${esc(s[1])}</span></li>`).join('')}</ol></div>`).join('')}</div>
+  <div class="panel stack"><span class="h2">Editing rules</span><div class="list small"><div>Every row opens its record. The panel shows the fields, the status bar, the next step, <b>Edit</b>, <b>Delete</b> where allowed, comments and the history.</div><div>Edit shows every change before it is saved and writes “Edited: field: old → new” to the history.</div><div>Locked on purpose: issued invoices (credit note instead), signed proposals (new proposal), booked files and filed jobs (reopen first), sent e-mails (follow-up), submitted timesheets (partner sends back), former clients (take back first).</div></div></div>
+  ${WF_ORDER.map(wfCard).join('')}
+  <div class="panel flush"><div class="ph"><span class="h2">Every button</span><span class="small muted">What each button in the workspace starts</span></div><div class="tw"><table class="tbl"><thead><tr><th>Where</th><th>Buttons</th><th>What happens</th></tr></thead><tbody>${BTNMAP.map(b => `<tr><td class="nw"><b>${esc(b[0])}</b></td><td>${esc(b[1])}</td><td class="small">${esc(b[2])}</td></tr>`).join('')}</tbody></table></div></div>`;
 
 document.addEventListener('click', e => {
   const d = e.target.closest('[data-dir]'); if (d) { S.dir = d.dataset.dir; S.menu = null; try { localStorage.setItem('fw-dir-v2', S.dir); } catch (x) { /* ignore */ } render(); return; }

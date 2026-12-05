@@ -33,5 +33,13 @@ each workflow with its statuses, live counts and who moves each step (staff, the
 system), plus a table of what every button starts. Client and system steps are buttons marked
 "Simulate" so the demo can be walked through alone.
 
+Every record can be edited from its panel (click its name or row): Edit covers every field the lists show,
+shows the changes before saving and writes them to the history. Records that must not change say why
+(issued invoices, signed proposals, booked files, filed jobs, sent e-mails, submitted timesheets, former
+clients). The panel also has Delete or archive where allowed and team comments with @mentions. The
+Workflows page opens with what a partner, an accountant, an assistant and a client do each day. Jobs run
+preparer → reviewer → client approval → filing with the NRA number; clients can be offboarded and
+colleagues deactivated with their work handed over.
+
 - Published copy (for comments): https://claude.ai/artifact/7YVE68e6UqE5qC6QzjoQwC
 - To-dos: AF00–AF43 and AF00b in "UI · To-do". Bulgarian deadlines and fines are `[verify]`.
