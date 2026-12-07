@@ -4,14 +4,17 @@
 # Shape: catalogue.schema.json. Rules and meaning: README.md next to this file.
 #
 #   permissions     `<resource>.<action>` (lower case, dots); description in one line;
-#                   audience user | staff; inPerson true: only the owner in person, never a delegate
-#                   or a staff member (services in serviceSets are not people and are exempt)
+#                   audience user | staff | firm | portal; inPerson true: only the owner in person, never a
+#                   delegate or a staff member (services in serviceSets are not people and are exempt)
 #   conditions      closed list of extra checks a bundle may attach to one permission
 #   roles           exactly the role names of `Role` in libs/security Principal.kt
-#   relationships   bundles that follow from whose data it is (owner) or a grant (delegate)
+#   firmRoles       roles a person holds in the active firm (token `ws_roles`), each with its bundle (AX01)
+#   relationships   bundles that follow from whose data it is (owner), a grant (delegate), firm membership
+#                   (member: the bundle of the firm role) or portal access to a client (contact)
 #   serviceSets     what a service may do when it calls with its own client token
 #   staffClients    OAuth clients (`azp`) through which staff permissions may be used
-#   denyReasons     closed list of reason codes for a refused request (audit, logs and the 403 `code`)
+#   denyReasons     closed list of reason codes for a refused request (audit, logs and the 403 `code`);
+#                   workflow true: returned by a record's state machine guard, never by the decision function
 version: 1
 
 permissions:
@@ -106,6 +109,118 @@ permissions:
     description: Read the audit trail of every user
     audience: staff
 
+  # Firm workspace (phase AX). Held through membership of the firm that owns the record (`ws` = record firm).
+  firm.read:
+    description: See the firm's profile, members, teams and absences
+    audience: firm
+  firm.manage:
+    description: Change firm settings, roles, teams, services and templates
+    audience: firm
+  firm.members.manage:
+    description: Invite, change and deactivate members and hand over their work
+    audience: firm
+  client.read:
+    description: Read client groups, entities, contacts, facts and engagements
+    audience: firm
+  client.write:
+    description: Create and edit client groups, entities, contacts, facts and engagements
+    audience: firm
+  client.assign:
+    description: Change who works on a client and restrict access to it
+    audience: firm
+  client.offboard:
+    description: Offboard a client or take a former client back
+    audience: firm
+  client.restricted.read:
+    description: See restricted clients without being assigned to them
+    audience: firm
+  proposal.write:
+    description: Draft, send and withdraw proposals and engagement letters
+    audience: firm
+  poa.write:
+    description: Record powers of attorney and KEP certificates with their expiry
+    audience: firm
+  job.read:
+    description: Read jobs, tasks, deadlines, document requests, approvals and letters
+    audience: firm
+  job.write:
+    description: Create and work on jobs, tasks, checklists, requests and letters
+    audience: firm
+  job.review:
+    description: Approve a job or send it back as its reviewer
+    audience: firm
+  job.file:
+    description: Record a job as filed with the NRA number and date
+    audience: firm
+  meeting.write:
+    description: Book, move and cancel meetings and booking slots
+    audience: firm
+  time.submit:
+    description: Record own time and submit own weekly timesheet
+    audience: firm
+  time.approve:
+    description: Approve or send back other members' timesheets
+    audience: firm
+  invoice.read:
+    description: Read the firm's invoices to clients, payments and extra work
+    audience: firm
+  invoice.issue:
+    description: Issue invoices, record payments and extra work, send reminders
+    audience: firm
+  invoice.credit:
+    description: Issue credit notes and write off amounts
+    audience: firm
+  aml.read:
+    description: Read AML (ZMIP) files, risk ratings and the training log
+    audience: firm
+  aml.write:
+    description: Fill in and submit AML files and record training
+    audience: firm
+  aml.approve:
+    description: Approve a high-risk AML file before work starts
+    audience: firm
+  mail.read:
+    description: Read shared mailboxes, threads and client messages
+    audience: firm
+  mail.send:
+    description: Send e-mail and messages to clients in the firm's name
+    audience: firm
+  triage.manage:
+    description: Assign, snooze, file and close triage items
+    audience: firm
+  comment.write:
+    description: Comment on firm records and mention colleagues
+    audience: firm
+  automation.manage:
+    description: Create, change and pause automations
+    audience: firm
+  report.read:
+    description: Read firm reports, workload, the planner and the audit of client access
+    audience: firm
+
+  # Client portal (phase AX). Held by a client's contact, per client, with the rights the firm gave them.
+  portal.read:
+    description: See own requests, documents, approvals, invoices and messages
+    audience: portal
+  portal.upload:
+    description: Upload requested documents and tell the firm about changes
+    audience: portal
+  portal.approve:
+    description: Approve prepared work or ask the firm a question about it
+    audience: portal
+  portal.sign:
+    description: Sign proposals, engagement letters and powers of attorney
+    audience: portal
+  portal.pay:
+    description: Pay the firm's invoices online
+    audience: portal
+  portal.message:
+    description: Write to the firm and book or move meetings
+    audience: portal
+  portal.colleagues:
+    description: Invite colleagues of the client to the portal
+    audience: portal
+
 conditions:
   secondApprover:
     description: A second staff member approves before the action takes effect
@@ -141,6 +256,100 @@ roles:
     description: Reads usage numbers
     permissions: [usage.read]
 
+# Firm roles (AF03, AX01): held in the active firm only, named in the token's `ws_roles`. A member's bundle is the
+# bundle of each role they hold, tried in this order. Every firm role needs a second factor. `contact` (portal) is a
+# relationship below, not a firm role.
+firmRoles:
+  partner:
+    description: Runs the firm; approves high-risk clients, credits and other members' time
+    permissions:
+      - firm.read
+      - firm.manage
+      - firm.members.manage
+      - client.read
+      - client.write
+      - client.assign
+      - client.offboard
+      - client.restricted.read
+      - proposal.write
+      - poa.write
+      - job.read
+      - job.write
+      - job.review
+      - job.file
+      - meeting.write
+      - time.submit
+      - time.approve
+      - invoice.read
+      - invoice.issue
+      - invoice.credit
+      - aml.read
+      - aml.write
+      - aml.approve
+      - mail.read
+      - mail.send
+      - triage.manage
+      - comment.write
+      - automation.manage
+      - report.read
+  accountant:
+    description: Prepares and reviews clients' work, files it and talks to clients
+    permissions:
+      - firm.read
+      - client.read
+      - client.write
+      - proposal.write
+      - poa.write
+      - job.read
+      - job.write
+      - job.review
+      - job.file
+      - meeting.write
+      - time.submit
+      - invoice.read
+      - aml.read
+      - aml.write
+      - mail.read
+      - mail.send
+      - triage.manage
+      - comment.write
+      - report.read
+  assistant:
+    description: Collects documents, keeps tasks moving and books meetings
+    permissions:
+      - firm.read
+      - client.read
+      - job.read
+      - job.write
+      - meeting.write
+      - time.submit
+      - invoice.read
+      - aml.read
+      - aml.write
+      - mail.read
+      - mail.send
+      - triage.manage
+      - comment.write
+  reception:
+    description: Answers the shared inboxes and the phone, books meetings
+    permissions:
+      - firm.read
+      - client.read
+      - job.read
+      - meeting.write
+      - mail.read
+      - mail.send
+      - triage.manage
+      - comment.write
+  read-only:
+    description: Reads clients, work, invoices and reports; changes nothing
+    permissions:
+      - firm.read
+      - client.read
+      - job.read
+      - invoice.read
+      - report.read
+
 relationships:
   owner:
     description: The caller is the subject whose data it is and acts without a delegate
@@ -175,6 +384,19 @@ relationships:
       documents:read: document.read
       documents:write: document.upload
       filing:prepare: filing.prepare
+  member:
+    description: An active member of the firm that owns the record, with their firm roles
+    permissions: []
+  contact:
+    description: A portal contact of the record's client, with the rights the firm gave them
+    permissions:
+      - portal.read
+      - portal.upload
+      - portal.approve
+      - portal.sign
+      - portal.pay
+      - portal.message
+      - portal.colleagues
 
 # No service client of these services is registered in identity-service yet (ClientsConfig.kt has
 # taxfiller-bff, taxfiller-admin, taxfiller-mobile, taxfiller-bff-service). The keys are the service
@@ -223,3 +445,10 @@ denyReasons:
     description: Support reads user data only in a break-glass session for its owner
   case_locked:
     description: The case is being filed or was filed and its data no longer changes
+  member_inactive:
+    description: The caller's firm membership was deactivated after the token was issued
+  partner_only:
+    description: Only a partner of the firm holds the permission
+  reviewer_must_differ:
+    description: The reviewer of a job must be someone other than its preparer
+    workflow: true

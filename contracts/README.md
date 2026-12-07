@@ -21,7 +21,18 @@ client-facing API of the BFF, and the events on NATS.
 | [openapi/document.yaml](openapi/document.yaml) | document-service: upload, scan, pages | built (checked against the code) |
 | [openapi/submission.yaml](openapi/submission.yaml) | submission-service: prepare a return and download the PDF | **design only**, the service is not built |
 | [openapi/audit.yaml](openapi/audit.yaml) | audit-service: "who saw my data" (`/v1/audit/me`) and the hash-chain check (PV09) | built (from the code) |
+| [openapi/bff-firm.yaml](openapi/bff-firm.yaml) | Client-facing API of `apps/bff` for the firm workspace (`/api/firm/v1`: screen routes, SSE, record routes) and the client portal (`/api/portal/v1`) | **design only** (AX01) |
+| [openapi/practice.yaml](openapi/practice.yaml) | practice-service: client groups, entities, contacts, facts, assignments, services, engagements, proposals, powers of attorney, KEP register, intake forms, portal access | **design only** (AX01) |
+| [openapi/work.yaml](openapi/work.yaml) | work-service: jobs, tasks, checklists, deadlines, document requests, meetings, NRA letters, client approvals, time and timesheets, capacity, automations | **design only** (AX01) |
+| [openapi/conversation.yaml](openapi/conversation.yaml) | conversation-service: mailboxes, inbound mail, triage, threads, client chat, firm e-mail, comments and mentions, templates | **design only** (AX01) |
+| [openapi/compliance.yaml](openapi/compliance.yaml) | compliance-service: AML (ЗМИП) files, risk rating, partner approval, re-review, training log | **design only** (AX01) |
+| [openapi/insights.yaml](openapi/insights.yaml) | insights-service: Today counts, reports, planner, search (read only, event-fed) | **design only** (AX01) |
 | [asyncapi/events.yaml](asyncapi/events.yaml) | Every event and command on NATS, with publishers and consumers (AsyncAPI 3.0) | built (from the code) |
+
+The firm-workspace files (AX01) share one record shape: a `RecordEnvelope` (`id`, `type`, `version`, `firmId`, `data`,
+`status`, `actions`, `lock`, `links`), edits as JSON Merge Patch with `If-Match`, status changes through
+`POST /{records}/{id}/transitions`, and 409 `record_changed`, `record_locked`, `transition_not_allowed`,
+`delete_not_allowed`. Their permissions are the catalogue's firm and portal keys ([permissions](permissions/README.md#firms)).
 
 Every service and the BFF answer `GET /version` without a token (`{service, version, commit, builtAt}`, PV22): it is in
 each OpenAPI file above; the BFF adds `GET /api/admin/system/versions` for the admin System page.

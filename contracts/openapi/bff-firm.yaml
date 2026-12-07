@@ -1,0 +1,1318 @@
+openapi: 3.1.0
+info:
+  title: bff (firm and portal)
+  version: 1.0.0-draft
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    The client-facing API of `apps/bff` for the firm workspace (`/api/firm/v1`) and the client portal
+    (`/api/portal/v1`). Design only, AX01: the routes are not built yet. The taxpayer and admin APIs are in
+    [bff.yaml](bff.yaml); health and version operations are there too.
+
+    **Authentication.** A browser uses the session cookie (`__Host-tf_session`, `tf_session` without TLS) and must send
+    the `X-CSRF-Token` header (from `GET /api/firm/v1/me`) on every non-safe request, else 403 `csrf_token_invalid`.
+    The phone app sends `Authorization: Bearer <access token>`, which is not subject to CSRF. No token and no session is
+    401 `unauthenticated`.
+
+    **Authorization and tenancy.** The BFF passes the user's token to the services; each service checks permissions on
+    its own (`x-permission`). The firm comes from the token claim `ws`; records of another firm, or of a client the member
+    may not see, answer 404 `not_found`. A portal contact's token carries `ws_roles: [contact]` and only the portal
+    permissions.
+
+    **Screens.** `today`, `triage`, `planner`, `reports/{name}`, `search` and `clients/{id}/overview` fan out to the
+    services in parallel with a 2 s deadline per call. A part that fails does not fail the screen: the response carries
+    `partial: [section names]` and the client shows those sections with "try again". `events` is a server-sent event
+    stream (type and id only, heartbeat every 25 s).
+
+    **Records.** Firm records are passed through to the owning service using the record pattern (libs/records). They
+    are described once, with a path parameter `records` (clients, entities, contacts, engagements, services, proposals,
+    poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets,
+    automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites,
+    absences). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
+    practice: a client shows an unknown key with its `label` and tone. Not every type has every operation (bulk,
+    delete): a type that does not allow one answers 404 `not_found` for it.
+
+    **Labels.** The BFF adds `label` to every `status` and `actions` entry from the copy catalogue, in `bg` or `en`
+    according to `Accept-Language`. Services return keys only.
+
+    **Concurrency and idempotency.** Edits, transitions and deletes take `If-Match: "<version>"` (stale: 409
+    `record_changed`); creating POSTs take an `Idempotency-Key`.
+
+    **Errors.** Problem details (`application/problem+json`, RFC 9457) with a stable `code`. Errors of a service keep
+    their status and code. A refusal by the permission check is 403 with a deny reason as `code`.
+
+    **No personal data.** Examples use made-up names and ids. Logs and events hold ids and codes only.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: firm-screens
+    description: Composed firm screens, the event stream, the firm and the signed-in member
+  - name: firm-records
+    description: Firm records passed through to the services (record pattern)
+  - name: portal
+    description: The client portal
+security:
+  - sessionCookie: []
+  - bearer: []
+paths:
+  /api/firm/v1/today:
+    get:
+      tags: [firm-screens]
+      operationId: firmToday
+      summary: 'My work today: waiting for my review, risk, my time this week'
+      x-permission: firm.read
+      x-permission-note: 'Each section is filtered by the services with the caller''s own permissions and client access.'
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The screen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Screen' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/triage:
+    get:
+      tags: [firm-screens]
+      operationId: firmTriage
+      summary: 'The triage inbox with counts'
+      x-permission: triage.manage
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The screen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Screen' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/planner:
+    get:
+      tags: [firm-screens]
+      operationId: firmPlanner
+      summary: 'The planner for one week'
+      x-permission: job.read
+      parameters:
+        - name: week
+          in: query
+          required: false
+          description: ISO week (`2026-W50`); default the current week
+          schema: { type: string, pattern: '^[0-9]{4}-W[0-9]{2}$' }
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The screen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Screen' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/reports/{name}:
+    get:
+      tags: [firm-screens]
+      operationId: firmReport
+      summary: 'One report'
+      x-permission: report.read
+      parameters:
+        - name: name
+          in: path
+          required: true
+          description: Report name (insights-service owns the list)
+          schema: { type: string, maxLength: 60 }
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The screen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Screen' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/search:
+    get:
+      tags: [firm-screens]
+      operationId: firmSearch
+      summary: 'Search across clients, entities, jobs and more'
+      x-permission: firm.read
+      x-permission-note: 'insights-service filters every hit by firm and the client_access projection.'
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Free text
+          schema: { type: string, minLength: 2, maxLength: 200 }
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Hits (at most 20)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResult' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/overview:
+    get:
+      tags: [firm-screens]
+      operationId: firmClientOverview
+      summary: 'One client: group, entities, people, facts, open work, requests, invoices'
+      x-permission: client.read
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The screen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Screen' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/events:
+    get:
+      tags: [firm-screens]
+      operationId: firmEvents
+      summary: 'Server-sent events for the open screens'
+      x-permission: firm.read
+      x-permission-note: 'Events carry only the member''s own scope; the stream is cut off when the token expires.'
+      responses:
+        '200':
+          description: |
+            `text/event-stream`. Each event has a `type` (for example `job.changed`) and the record `id` only; the client
+            re-reads what it shows. A comment line `:hb` is sent as a heartbeat every 25 s (the gateway idle timeout is 60 s).
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/firm:
+    get:
+      tags: [firm-screens]
+      operationId: getFirm
+      summary: 'Read the firm settings'
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The firm
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Firm' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [firm-screens]
+      operationId: patchFirm
+      summary: 'Edit the firm settings'
+      x-permission: firm.manage
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/FirmPatch' }
+      responses:
+        '200':
+          description: The firm after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Firm' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/me:
+    get:
+      tags: [firm-screens]
+      operationId: getMe
+      summary: 'The signed-in member: roles, permissions and the CSRF token'
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The member
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/{records}:
+    get:
+      tags: [firm-records]
+      operationId: listRecords
+      summary: 'List records of one type'
+      x-permission: firm.read
+      x-permission-note: 'The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member.'
+      parameters:
+        - $ref: '#/components/parameters/Records'
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: status
+          in: query
+          required: false
+          description: A status key, or several separated by commas
+          schema: { type: string }
+        - name: assignee
+          in: query
+          required: false
+          description: Member id, or `me`
+          schema: { type: string }
+        - name: client
+          in: query
+          required: false
+          description: Client id
+          schema: { type: string }
+        - name: entity
+          in: query
+          required: false
+          description: Entity id
+          schema: { type: string }
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: A page (filters that do not apply to the type are ignored)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [firm-records]
+      operationId: createRecord
+      summary: 'Create a record'
+      x-permission: firm.read
+      x-permission-note: 'The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member.'
+      parameters:
+        - $ref: '#/components/parameters/Records'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: The record's own fields (the owning service's `*Data` schema) }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/{records}/{id}:
+    get:
+      tags: [firm-records]
+      operationId: getRecord
+      summary: 'Read one record'
+      x-permission: firm.read
+      x-permission-note: 'The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member.'
+      parameters:
+        - $ref: '#/components/parameters/Records'
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [firm-records]
+      operationId: editRecord
+      summary: 'Edit a record'
+      x-permission: firm.read
+      x-permission-note: 'The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member.'
+      parameters:
+        - $ref: '#/components/parameters/Records'
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/MergePatch' }
+      responses:
+        '200':
+          description: The record after the change
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [firm-records]
+      operationId: deleteRecord
+      summary: 'Delete or archive a record (types that allow it)'
+      x-permission: firm.read
+      x-permission-note: 'The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member.'
+      parameters:
+        - $ref: '#/components/parameters/Records'
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted or archived
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/{records}/{id}/transitions:
+    post:
+      tags: [firm-records]
+      operationId: transitionRecord
+      summary: 'Move a record to another status'
+      x-permission: firm.read
+      x-permission-note: 'The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member.'
+      parameters:
+        - $ref: '#/components/parameters/Records'
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The record after the transition
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/{records}/{id}/history:
+    get:
+      tags: [firm-records]
+      operationId: recordHistory
+      summary: 'Changes of one record'
+      x-permission: firm.read
+      x-permission-note: 'The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member.'
+      parameters:
+        - $ref: '#/components/parameters/Records'
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/{records}/bulk:
+    post:
+      tags: [firm-records]
+      operationId: bulkRecords
+      summary: 'Apply one action to several records'
+      x-permission: firm.read
+      x-permission-note: 'The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member.'
+      parameters:
+        - $ref: '#/components/parameters/Records'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkRequest' }
+      responses:
+        '200':
+          description: One result per id; a failed id does not stop the others
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/home:
+    get:
+      tags: [portal]
+      operationId: portalHome
+      summary: 'To-dos: sign, approve, power of attorney, meetings, requested items, pay'
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The home screen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalHome' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/entities:
+    get:
+      tags: [portal]
+      operationId: portalEntities
+      summary: 'The entities the contact may see (switcher)'
+      x-permission: portal.read
+      responses:
+        '200':
+          description: Entities
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalEntity' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/requests/{id}/items/{itemId}/upload:
+    post:
+      tags: [portal]
+      operationId: portalRequestItemUpload
+      summary: 'Ask for a pre-signed upload URL for a requested item'
+      x-permission: portal.upload
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UploadRequest' }
+      responses:
+        '200':
+          description: Where to PUT the bytes (object store, not the BFF)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadTarget' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/approvals/{id}:
+    post:
+      tags: [portal]
+      operationId: portalAnswerApproval
+      summary: 'Approve, or ask a question'
+      x-permission: portal.approve
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalAnswer' }
+      responses:
+        '200':
+          description: The approval after the answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/proposals/{id}/sign:
+    post:
+      tags: [portal]
+      operationId: portalSignProposal
+      summary: 'Sign a proposal'
+      x-permission: portal.sign
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Signature started or done
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignResult' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/poas/{id}/sign:
+    post:
+      tags: [portal]
+      operationId: portalSignPoa
+      summary: 'Sign a power of attorney'
+      x-permission: portal.sign
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Signature started or done
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignResult' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/meetings:
+    get:
+      tags: [portal]
+      operationId: portalListMeetings
+      summary: 'Meetings of the contact entities'
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [portal]
+      operationId: portalBookMeeting
+      summary: 'Book a meeting'
+      x-permission: portal.message
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MeetingRequest' }
+      responses:
+        '201':
+          description: Booked (proposed to the firm)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/meetings/{id}/transitions:
+    post:
+      tags: [portal]
+      operationId: portalMeetingTransition
+      summary: 'Accept, move or cancel a meeting'
+      x-permission: portal.message
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortalMeetingTransition' }
+      responses:
+        '200':
+          description: The meeting after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/invoices:
+    get:
+      tags: [portal]
+      operationId: portalListInvoices
+      summary: 'Invoices addressed to the contact entities'
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/invoices/{id}:
+    get:
+      tags: [portal]
+      operationId: portalGetInvoice
+      summary: 'One invoice'
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The invoice
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/invoices/{id}/pay:
+    post:
+      tags: [portal]
+      operationId: portalPayInvoice
+      summary: 'Start payment of an invoice'
+      x-permission: portal.pay
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Where to pay
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckoutLink' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/messages:
+    get:
+      tags: [portal]
+      operationId: portalListMessages
+      summary: 'Messages with the firm'
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [portal]
+      operationId: portalSendMessage
+      summary: 'Send a message to the firm'
+      x-permission: portal.message
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortalMessageRequest' }
+      responses:
+        '201':
+          description: Sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/documents:
+    get:
+      tags: [portal]
+      operationId: portalListDocuments
+      summary: 'Documents the firm shared with the contact'
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/changes:
+    post:
+      tags: [portal]
+      operationId: portalReportChange
+      summary: 'Tell the firm about a change (creates a triage item)'
+      x-permission: portal.upload
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeRequest' }
+      responses:
+        '201':
+          description: The triage item created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/colleagues:
+    get:
+      tags: [portal]
+      operationId: portalListColleagues
+      summary: 'Colleagues of the contact at the same entities'
+      x-permission: portal.colleagues
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [portal]
+      operationId: portalInviteColleague
+      summary: 'Invite a colleague'
+      x-permission: portal.colleagues
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ColleagueInvite' }
+      responses:
+        '201':
+          description: Invited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/account:
+    get:
+      tags: [portal]
+      operationId: portalAccount
+      summary: 'The contact account'
+      x-permission: portal.read
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-tf_session
+      description: |
+        Browser session cookie (`tf_session` without TLS), set after the OIDC code flow with PKCE; the tokens stay in
+        the BFF. Non-safe requests also need the `X-CSRF-Token` header.
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from identity-service (RS256, audience `taxfiller-api`), used by the phone app. Not subject to
+        CSRF. Firm members carry `ws` (the active firm) and `ws_roles`; portal contacts carry `ws` and `ws_roles: [contact]`.
+  parameters:
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: false
+      description: |
+        Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+        else 403 `csrf_token_invalid`. Not needed with a bearer token.
+      schema: { type: string }
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: '`bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`)'
+      schema: { type: string, enum: [bg, en] }
+    Records:
+      name: records
+      in: path
+      required: true
+      description: The record type (see the list in the API description)
+      schema: { $ref: '#/components/schemas/RecordType' }
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`.
+      schema: { type: string, example: '"7"' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A client-made UUID; a retry with the same key returns the first answer and creates nothing new.
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page (opaque)
+      schema: { type: string, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Query:
+      name: q
+      in: query
+      required: false
+      description: Free text, matched against names and numbers (PostgreSQL full text with trigram)
+      schema: { type: string, maxLength: 200 }
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: A field name, `-` in front for descending (`-due`)
+      schema: { type: string, maxLength: 40 }
+  headers:
+    ETag:
+      description: The record `version`, quoted
+      schema: { type: string, example: '"7"' }
+  responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotFound:
+      description: "`not_found`: no such record, or the caller may not know it exists (another firm, a restricted client)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: |
+        `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
+        `delete_not_allowed` (with `reason`) or `duplicate`
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ConflictProblem' }
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    DenyReason:
+      type: string
+      description: |
+        Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+        403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+    DenyProblem:
+      description: A 403 from the permission check or a guard
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
+    LockReason:
+      type: string
+      description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+      enum: [invoice_issued, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
+    ConflictProblem:
+      description: A 409
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate] }
+            lockReason: { $ref: '#/components/schemas/LockReason' }
+            reason: { type: string, description: 'Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...)' }
+            currentVersion: { type: integer, description: With `record_changed` }
+    Status:
+      type: object
+      description: The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out).
+      required: [key, tone]
+      properties:
+        key: { type: string, example: review }
+        label: { type: string, example: In review }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+    Action:
+      type: object
+      description: Something this caller may do to the record now. The server decides; the client never hard-codes guards.
+      required: [key, kind]
+      properties:
+        key: { type: string, example: approve }
+        label: { type: string, description: Added by the BFF }
+        kind: { type: string, enum: [transition, edit, delete, command] }
+        to: { type: string, description: Target status key of a transition }
+        input:
+          type: array
+          description: Fields the action asks for (`comment`, `nraNumber`, `filedAt`)
+          items: { type: string }
+    Lock:
+      type: [object, 'null']
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/LockReason' }
+        since: { type: string, format: date-time }
+    RecordEnvelope:
+      type: object
+      description: |
+        Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+        of its type); `version` goes back in `If-Match`; `links` are relative paths.
+      required: [id, type, version, firmId, data, status, actions, lock]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, example: job }
+        version: { type: integer, minimum: 1 }
+        firmId: { type: string, format: uuid }
+        data: { type: object }
+        status: { $ref: '#/components/schemas/Status' }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/Action' }
+        lock: { $ref: '#/components/schemas/Lock' }
+        links:
+          type: object
+          additionalProperties: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RecordPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/RecordEnvelope' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          description: Records per status key for the filter chips (first page only)
+          additionalProperties: { type: integer }
+    MergePatch:
+      type: object
+      description: JSON Merge Patch (RFC 7396) of the record's `data`; `null` clears a field. Sent as `application/merge-patch+json`.
+    TransitionRequest:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string, description: Target status key (one of the record's `actions`) }
+        input:
+          type: object
+          description: The fields the action asks for
+          additionalProperties: true
+    HistoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryLine' }
+        nextCursor: { type: [string, 'null'] }
+    HistoryLine:
+      type: object
+      description: One change. Field values are not repeated here when they hold personal data; `changes` names the fields.
+      required: [at, actorId, kind]
+      properties:
+        at: { type: string, format: date-time }
+        actorId: { type: string, description: 'Member id, contact id or `system`' }
+        kind: { type: string, enum: [created, edited, transition, deleted, restored, comment, system] }
+        from: { type: string, description: Status key before a transition }
+        to: { type: string, description: Status key after a transition }
+        changes:
+          type: array
+          items: { type: string, description: Changed field name }
+        note: { type: string, maxLength: 500 }
+    BulkRequest:
+      type: object
+      required: [ids, action]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, format: uuid }
+        action: { type: string, description: 'An action key (`assign`, `approve`, `archive`)' }
+        input: { type: object, additionalProperties: true }
+    BulkResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [id, ok]
+            properties:
+              id: { type: string, format: uuid }
+              ok: { type: boolean }
+              code: { type: string, description: The error code when not ok }
+    Money:
+      type: object
+      description: A decimal amount as a string, with its currency (BGN for periods up to 2025, EUR from 2026)
+      required: [amount, currency]
+      properties:
+        amount: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', example: '120.00' }
+        currency: { type: string, enum: [BGN, EUR] }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: 'Stable machine-readable code' }
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+    RecordType:
+      type: string
+      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites, absences]
+    Partial:
+      type: array
+      description: Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered.
+      items: { type: string, example: invoices }
+    Section:
+      type: object
+      description: One block of a composed screen. `items` are record envelopes or small rows, depending on the section; they hold ids and codes, labels come from the BFF.
+      properties:
+        key: { type: string, example: waiting-for-review }
+        count: { type: integer }
+        items:
+          type: array
+          items: { type: object, additionalProperties: true }
+    Screen:
+      type: object
+      description: A composed firm screen (fan-out over the services)
+      required: [sections]
+      properties:
+        sections:
+          type: array
+          items: { $ref: '#/components/schemas/Section' }
+        partial: { $ref: '#/components/schemas/Partial' }
+    SearchResult:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [type, id, title]
+            properties:
+              type: { $ref: '#/components/schemas/RecordType' }
+              id: { type: string, format: uuid }
+              title: { type: string, example: Sample Trade EOOD }
+        partial: { $ref: '#/components/schemas/Partial' }
+    Firm:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Sample Accounting Ltd }
+        defaultLanguage: { type: string, enum: [bg, en] }
+        timezone: { type: string, example: Europe/Sofia }
+        mailDomain: { type: string, example: firm.example }
+    FirmPatch:
+      type: object
+      properties:
+        name: { type: string, maxLength: 200 }
+        defaultLanguage: { type: string, enum: [bg, en] }
+        timezone: { type: string }
+    Me:
+      type: object
+      required: [memberId, firmId, roles, csrfToken]
+      properties:
+        memberId: { type: string, format: uuid }
+        firmId: { type: string, format: uuid }
+        displayName: { type: string, example: Sample Member }
+        roles: { type: array, items: { type: string, example: accountant } }
+        permissions: { type: array, items: { type: string, example: job.read } }
+        csrfToken: { type: string, description: Cookie sessions only }
+    TodoKind:
+      type: string
+      enum: [sign, approve, poa, meeting, request_item, pay]
+    PortalTodo:
+      type: object
+      required: [kind, id, title]
+      properties:
+        kind: { $ref: '#/components/schemas/TodoKind' }
+        id: { type: string, format: uuid, description: Id of the record the to-do comes from }
+        title: { type: string }
+        due: { type: string, format: date }
+        status: { $ref: '#/components/schemas/Status' }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/Action' }
+    PortalHome:
+      type: object
+      required: [todos]
+      properties:
+        todos:
+          type: array
+          items: { $ref: '#/components/schemas/PortalTodo' }
+        partial: { $ref: '#/components/schemas/Partial' }
+    PortalEntity:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Sample Trade EOOD }
+        kind: { type: string, example: company }
+    UploadRequest:
+      type: object
+      required: [fileName, contentType, size]
+      properties:
+        fileName: { type: string, maxLength: 200, example: statement.pdf }
+        contentType: { type: string, example: application/pdf }
+        size: { type: integer, minimum: 1, description: Bytes }
+    UploadTarget:
+      type: object
+      required: [uploadUrl, expiresAt]
+      properties:
+        uploadUrl: { type: string, format: uri, description: 'Pre-signed object-store URL: the client PUTs the bytes there, not through the BFF' }
+        headers: { type: object, additionalProperties: { type: string }, description: Headers the PUT must send }
+        expiresAt: { type: string, format: date-time }
+        fileId: { type: string, format: uuid }
+    ApprovalAnswer:
+      type: object
+      required: [answer]
+      properties:
+        answer: { type: string, enum: [approve, question] }
+        comment: { type: string, maxLength: 2000, description: Required with `question` }
+    SignResult:
+      type: object
+      properties:
+        signUrl: { type: string, format: uri, description: 'Where the e-signature provider continues, when the signature is not done in the page' }
+        status: { $ref: '#/components/schemas/Status' }
+    MeetingRequest:
+      type: object
+      required: [slot]
+      properties:
+        slot: { type: string, format: date-time }
+        entityId: { type: string, format: uuid }
+        topic: { type: string, maxLength: 200 }
+    PortalMeetingTransition:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [accept, move, cancel] }
+        slot: { type: string, format: date-time, description: With `move` }
+        reason: { type: string, maxLength: 500 }
+    PortalMessageRequest:
+      type: object
+      required: [body]
+      properties:
+        threadId: { type: string, format: uuid, description: Absent starts a new thread }
+        entityId: { type: string, format: uuid }
+        body: { type: string, maxLength: 5000 }
+    CheckoutLink:
+      type: object
+      required: [checkoutUrl]
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+        checkoutUrl: { type: string, format: uri, description: 'Payment provider page: the invoice turns paid through the provider webhook' }
+    ChangeRequest:
+      type: object
+      required: [kind, text]
+      properties:
+        kind: { type: string, example: address_changed, description: What changed }
+        entityId: { type: string, format: uuid }
+        text: { type: string, maxLength: 2000 }
+        fileIds: { type: array, items: { type: string, format: uuid } }
+    ColleagueInvite:
+      type: object
+      required: [email, entityIds]
+      properties:
+        email: { type: string, format: email, example: colleague@example.com }
+        entityIds: { type: array, items: { type: string, format: uuid } }
+    Account:
+      type: object
+      properties:
+        contactId: { type: string, format: uuid }
+        displayName: { type: string, example: Sample Contact }
+        language: { type: string, enum: [bg, en] }
+        firmName: { type: string }

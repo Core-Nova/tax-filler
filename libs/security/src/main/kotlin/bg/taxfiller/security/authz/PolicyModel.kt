@@ -9,7 +9,8 @@ sealed interface Subject {
      * A person's token. [sub] is whose data the token is for; [actor] (`act.sub`) is set when someone else acts
      * under [grant]. [amr] says how the session signed in; [azp] is the client the token was issued to (staff
      * permissions need one of [StaffClients.ALL]); [breakGlassTicket] is the support ticket of an open break-glass session and
-     * [breakGlassSubject] the user it was opened for (token claim `bg`, PV13).
+     * [breakGlassSubject] the user it was opened for (token claim `bg`, PV13). [ws] is the active firm (token claim
+     * `ws`) and [wsRoles] the roles held in it (`ws_roles`: [FirmRole] keys, or `contact` for a client's portal contact).
      */
     data class Person(
         val sub: String,
@@ -20,6 +21,8 @@ sealed interface Subject {
         val azp: String? = null,
         val breakGlassTicket: String? = null,
         val breakGlassSubject: String? = null,
+        val ws: String? = null,
+        val wsRoles: Set<String> = emptySet(),
     ) : Subject {
         /** True when the session passed a second factor (identity-service puts `otp` and `mfa` in `amr`). */
         val hasSecondFactor: Boolean get() = amr.any { it in SECOND_FACTOR_METHODS }
@@ -56,6 +59,8 @@ data class Grant(
 /**
  * What is asked about. [owner] is the subject whose data it is (null for platform records such as flags or
  * rule packs); [locked] is true once the case is being filed or filed (PV11; approved cases are not locked). For a grant record [id] is the grant id.
+ * [firm] is the firm that owns a firm record (AX01; null for everything else) and [client] the client group it belongs
+ * to, if any.
  */
 data class Resource(
     val type: String,
@@ -63,12 +68,22 @@ data class Resource(
     val owner: String?,
     val taxYear: Int? = null,
     val locked: Boolean = false,
+    val firm: String? = null,
+    val client: String? = null,
 )
 
-/** What the decision needs from outside: the time and the grants revoked since their tokens were issued. */
+/**
+ * What the decision needs from outside: the time and the grants revoked since their tokens were issued. For firm
+ * records also the service's projections: [inactiveMembers] (subs deactivated since their token was issued,
+ * `member.deactivated`), [restrictedClients] (restricted client id to the subs assigned to it, `client.access_changed`)
+ * and [portalAccess] (contact sub to client id to the portal permissions the firm gave them).
+ */
 data class DecisionContext(
     val clock: Clock,
     val revokedGrantIds: Set<String> = emptySet(),
+    val inactiveMembers: Set<String> = emptySet(),
+    val restrictedClients: Map<String, Set<String>> = emptyMap(),
+    val portalAccess: Map<String, Map<String, Set<Permission>>> = emptyMap(),
 ) {
     val now: Instant get() = clock.instant()
 }
@@ -81,6 +96,8 @@ enum class RelationshipKind(
     DELEGATE("delegate"),
     STAFF("staff"),
     SERVICE("service"),
+    MEMBER("member"),
+    CONTACT("contact"),
     ;
 
     companion object {

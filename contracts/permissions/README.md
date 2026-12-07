@@ -13,12 +13,13 @@ agree; the BFF and document-service do not use the decision function yet.
 
 | Section | Meaning |
 | --- | --- |
-| `permissions` | `<resource>.<action>` keys with a one-line description, an `audience` (`user` or `staff`) and `inPerson`. An in-person permission is held only by the owner acting without a delegate (approve, submit, delete or export the account, create a grant, reveal personal identifiers). Services in `serviceSets` are not people and are exempt. |
+| `permissions` | `<resource>.<action>` keys with a one-line description, an `audience` (`user`, `staff`, `firm` for members of the firm that owns the record, `portal` for a client's portal contacts) and `inPerson`. An in-person permission is held only by the owner acting without a delegate (approve, submit, delete or export the account, create a grant, reveal personal identifiers). Services in `serviceSets` are not people and are exempt. |
 | `conditions` | Closed list of extra checks a bundle may attach to one permission: `secondApprover`, `breakGlass` (support reads user data only in a recorded break-glass session, read only), `ownGrant`. |
 | `roles` | Exactly the role names of `Role` in [libs/security](../../libs/security/README.md) `Principal.kt` (a Kotlin test fails when they differ). User roles grant nothing by themselves; their data access comes from the relationships. Staff roles list their permissions; a `conditional` permission is held only while its condition holds. |
-| `relationships` | `owner`: the subject acting on their own data, holds every user permission. `delegate`: acts under a grant; each grant scope maps to one permission (`scopes`), and may revoke and use (`grant.use`, the token exchange) only the grant it acts under (`ownGrant`). The grant's tax years still apply. |
+| `firmRoles` | Roles held in the active firm (token `ws_roles`): `partner`, `accountant`, `assistant`, `reception`, `read-only`, each with its bundle. Not the platform `roles`. See [Firms](#firms). |
+| `relationships` | `member`: an active member of the record's firm, with the bundle of each firm role. `contact`: a client's portal contact, with the rights the firm gave them. `owner`: the subject acting on their own data, holds every user permission. `delegate`: acts under a grant; each grant scope maps to one permission (`scopes`), and may revoke and use (`grant.use`, the token exchange) only the grant it acts under (`ownGrant`). The grant's tax years still apply. |
 | `serviceSets` | What a service may do with its own client token. No such client is registered in identity-service yet: `clientId` is the planned id (`taxfiller-<service>`) and `registered: false`. |
-| `denyReasons` | Closed list of reason codes for a refused request (`audit_unavailable`, a 503, is not one). A record the caller may not know about is 404 with the record's own code; any other refusal is 403 with the reason as `code` (`DenyReason` in each OpenAPI file; the client shows a message per reason, `apps/client/src/i18n/errorMessages.ts`). |
+| `denyReasons` | Closed list of reason codes for a refused request (`workflow: true`: returned by a record's state machine guard, such as `reviewer_must_differ`, never by the decision function) (`audit_unavailable`, a 503, is not one). A record the caller may not know about is 404 with the record's own code; any other refusal is 403 with the reason as `code` (`DenyReason` in each OpenAPI file; the client shows a message per reason, `apps/client/src/i18n/errorMessages.ts`). |
 
 ## Generated code
 
@@ -60,6 +61,26 @@ answered 404 (with the record's own code, such as `case_not_found`), every other
 4. **Allow** with the relationship and bundle name (`owner`, `delegate`, the role name or the service name).
    `secondApprover` allows with `needsSecondApprover: true`; the caller runs the approval workflow.
 
+## Firms
+
+Phase AX (design doc tab "Firm workspace architecture"). A firm record carries `firm` (the owning firm) and usually
+`client` (its client group) on the resource; the decision context adds three projections each firm service keeps
+from events: `inactiveMembers` (`member.deactivated`), `restrictedClients` (restricted client id to the members
+assigned, `client.access_changed`) and `portalAccess` (contact to client to the portal permissions given).
+
+1. On a firm record only firm relationships count. A person acting in person (no actor) whose `ws` equals the
+   record's firm is a **member** (one candidate per firm role in `ws_roles`, catalogue order) and, with `contact` in
+   `ws_roles` and portal access to the record's client, a **contact** (the contact bundle narrowed to those rights).
+   Another firm, no `ws`, a delegated token, platform staff: no relationship, `not_found`.
+2. A restricted client does not exist (`not_found`) for a member not assigned to it unless a role holds
+   `client.restricted.read`.
+3. A permission only the partner role holds → `partner_only`; other missing permissions → `permission_missing`.
+4. A member or contact in `inactiveMembers` → `member_inactive` (the token may live 10 more minutes; this refuses at once).
+5. Members need a second factor (`second_factor_required`), as staff do; contacts do not.
+
+The `ws` and `ws_roles` claims are issued by identity-service from AX04; until then no token has them and every firm
+record answers `not_found`.
+
 ## Decision test vectors
 
 [vectors.yaml](vectors.yaml) holds the cases every implementation runs; plain YAML (no anchors, no tags, times as quoted
@@ -68,13 +89,13 @@ ISO-8601 strings, grant scopes quoted), so any YAML 1.1 or 1.2 loader reads it t
 | Key | Shape |
 | --- | --- |
 | `version` | `1` |
-| `context` | Defaults for every case: `now` (ISO-8601 instant), `revokedGrants` (grant ids). |
-| `subjects` | Map of name → subject. With `service: <serviceSets key>` it is a service token. Otherwise a person: `sub`, `actor` (optional, `act.sub`), `roles` (role names), `grant` (optional: `id`, `scopes`, `taxYears`, `expiresAt` optional), `amr`, `azp` (optional), `breakGlassTicket` and `breakGlassSubject` (optional: the support ticket of an open break-glass session and the user it was opened for). |
-| `resources` | Map of name → `type`, `id`, `owner` (absent: platform record), `taxYear` (optional), `locked` (default false). |
+| `context` | Defaults for every case: `now` (ISO-8601 instant), `revokedGrants` (grant ids), `inactiveMembers` (subs), `restrictedClients` (client id → subs), `portalAccess` (contact sub → client id → permission keys). |
+| `subjects` | Map of name → subject. With `service: <serviceSets key>` it is a service token. Otherwise a person: `sub`, `actor` (optional, `act.sub`), `roles` (role names), `ws` and `wsRoles` (optional: active firm and firm roles), `grant` (optional: `id`, `scopes`, `taxYears`, `expiresAt` optional), `amr`, `azp` (optional), `breakGlassTicket` and `breakGlassSubject` (optional: the support ticket of an open break-glass session and the user it was opened for). |
+| `resources` | Map of name → `type`, `id`, `owner` (absent: platform record), `taxYear` (optional), `locked` (default false), `firm` and `client` (optional: a firm record). |
 | `cases` | List of `name` (unique), `subject` and `resource` (names from the maps above), `permission` (catalogue key), `context` (optional; each field it names replaces the default), `expect`: `{decision: allow, relationship: owner\|delegate\|staff\|service, bundle, needsSecondApprover (default false)}` or `{decision: deny, reason: <denyReasons key>}`. |
 
 Unknown keys are an error. The Kotlin runner (`PolicyVectorsTest`) also fails when the file stops covering every deny
-reason, every relationship, every in-person permission asked with an actor, a locked case, a second-approver allow and
+reason except the workflow ones, every relationship, every firm role, every in-person permission asked with an actor, a locked case, a second-approver allow and
 every service set; add a case when the catalogue grows.
 
 ## Decision records

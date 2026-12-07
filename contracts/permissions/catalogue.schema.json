@@ -10,6 +10,7 @@
     "permissions",
     "conditions",
     "roles",
+    "firmRoles",
     "relationships",
     "serviceSets",
     "staffClients",
@@ -32,16 +33,24 @@
       "propertyNames": { "pattern": "^[A-Z][A-Z_]+$" },
       "additionalProperties": { "$ref": "#/$defs/role" }
     },
+    "firmRoles": {
+      "description": "Roles held in the active firm (token `ws_roles`), each with its bundle.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z]+(-[a-z]+)*$" },
+      "additionalProperties": { "$ref": "#/$defs/bundle" }
+    },
     "relationships": {
       "type": "object",
-      "required": ["owner", "delegate"],
+      "required": ["owner", "delegate", "member", "contact"],
       "additionalProperties": false,
       "properties": {
         "owner": { "$ref": "#/$defs/bundle" },
         "delegate": {
           "allOf": [{ "$ref": "#/$defs/bundle" }],
           "required": ["scopes"]
-        }
+        },
+        "member": { "$ref": "#/$defs/bundle" },
+        "contact": { "$ref": "#/$defs/bundle" }
       }
     },
     "serviceSets": {
@@ -58,7 +67,7 @@
     "denyReasons": {
       "type": "object",
       "propertyNames": { "pattern": "^[a-z]+(_[a-z]+)*$" },
-      "additionalProperties": { "$ref": "#/$defs/described" }
+      "additionalProperties": { "$ref": "#/$defs/denyReason" }
     }
   },
   "$defs": {
@@ -69,13 +78,26 @@
       "required": ["description"],
       "properties": { "description": { "type": "string", "minLength": 1 } }
     },
+    "denyReason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "properties": {
+        "description": { "type": "string", "minLength": 1 },
+        "workflow": {
+          "description": "Returned by a record's state machine guard, never by the decision function.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
     "permission": {
       "type": "object",
       "additionalProperties": false,
       "required": ["description", "audience"],
       "properties": {
         "description": { "type": "string", "minLength": 1 },
-        "audience": { "enum": ["user", "staff"] },
+        "audience": { "enum": ["user", "staff", "firm", "portal"] },
         "inPerson": { "type": "boolean", "default": false }
       }
     },

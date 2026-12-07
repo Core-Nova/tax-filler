@@ -28,9 +28,46 @@ export type Permission =
   | 'admin.system.versions'
   | 'admin.rulepacks.publish'
   | 'usage.read'
-  | 'audit.read.all';
+  | 'audit.read.all'
+  | 'firm.read'
+  | 'firm.manage'
+  | 'firm.members.manage'
+  | 'client.read'
+  | 'client.write'
+  | 'client.assign'
+  | 'client.offboard'
+  | 'client.restricted.read'
+  | 'proposal.write'
+  | 'poa.write'
+  | 'job.read'
+  | 'job.write'
+  | 'job.review'
+  | 'job.file'
+  | 'meeting.write'
+  | 'time.submit'
+  | 'time.approve'
+  | 'invoice.read'
+  | 'invoice.issue'
+  | 'invoice.credit'
+  | 'aml.read'
+  | 'aml.write'
+  | 'aml.approve'
+  | 'mail.read'
+  | 'mail.send'
+  | 'triage.manage'
+  | 'comment.write'
+  | 'automation.manage'
+  | 'report.read'
+  | 'portal.read'
+  | 'portal.upload'
+  | 'portal.approve'
+  | 'portal.sign'
+  | 'portal.pay'
+  | 'portal.message'
+  | 'portal.colleagues';
 export type Condition = 'secondApprover' | 'breakGlass' | 'ownGrant';
 export type RoleName = 'TAX_USER' | 'ACCOUNTANT' | 'SUPPORT' | 'ADMIN' | 'ANALYST';
+export type FirmRoleName = 'partner' | 'accountant' | 'assistant' | 'reception' | 'read-only';
 export type ServiceName =
   'filing-service' | 'submission-service' | 'document-service' | 'audit-service';
 export type DenyReason =
@@ -43,11 +80,14 @@ export type DenyReason =
   | 'staff_role_required'
   | 'staff_client_required'
   | 'break_glass_required'
-  | 'case_locked';
+  | 'case_locked'
+  | 'member_inactive'
+  | 'partner_only'
+  | 'reviewer_must_differ';
 
 export interface PermissionInfo {
   readonly description: string;
-  readonly audience: 'user' | 'staff';
+  readonly audience: 'user' | 'staff' | 'firm' | 'portal';
   /** Only the owner in person, never a delegate or staff (services are exempt). */
   readonly inPerson: boolean;
 }
@@ -202,6 +242,186 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     audience: 'staff',
     inPerson: false,
   },
+  'firm.read': {
+    description: "See the firm's profile, members, teams and absences",
+    audience: 'firm',
+    inPerson: false,
+  },
+  'firm.manage': {
+    description: 'Change firm settings, roles, teams, services and templates',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'firm.members.manage': {
+    description: 'Invite, change and deactivate members and hand over their work',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'client.read': {
+    description: 'Read client groups, entities, contacts, facts and engagements',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'client.write': {
+    description: 'Create and edit client groups, entities, contacts, facts and engagements',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'client.assign': {
+    description: 'Change who works on a client and restrict access to it',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'client.offboard': {
+    description: 'Offboard a client or take a former client back',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'client.restricted.read': {
+    description: 'See restricted clients without being assigned to them',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'proposal.write': {
+    description: 'Draft, send and withdraw proposals and engagement letters',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'poa.write': {
+    description: 'Record powers of attorney and KEP certificates with their expiry',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'job.read': {
+    description: 'Read jobs, tasks, deadlines, document requests, approvals and letters',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'job.write': {
+    description: 'Create and work on jobs, tasks, checklists, requests and letters',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'job.review': {
+    description: 'Approve a job or send it back as its reviewer',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'job.file': {
+    description: 'Record a job as filed with the NRA number and date',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'meeting.write': {
+    description: 'Book, move and cancel meetings and booking slots',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'time.submit': {
+    description: 'Record own time and submit own weekly timesheet',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'time.approve': {
+    description: "Approve or send back other members' timesheets",
+    audience: 'firm',
+    inPerson: false,
+  },
+  'invoice.read': {
+    description: "Read the firm's invoices to clients, payments and extra work",
+    audience: 'firm',
+    inPerson: false,
+  },
+  'invoice.issue': {
+    description: 'Issue invoices, record payments and extra work, send reminders',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'invoice.credit': {
+    description: 'Issue credit notes and write off amounts',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'aml.read': {
+    description: 'Read AML (ZMIP) files, risk ratings and the training log',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'aml.write': {
+    description: 'Fill in and submit AML files and record training',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'aml.approve': {
+    description: 'Approve a high-risk AML file before work starts',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'mail.read': {
+    description: 'Read shared mailboxes, threads and client messages',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'mail.send': {
+    description: "Send e-mail and messages to clients in the firm's name",
+    audience: 'firm',
+    inPerson: false,
+  },
+  'triage.manage': {
+    description: 'Assign, snooze, file and close triage items',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'comment.write': {
+    description: 'Comment on firm records and mention colleagues',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'automation.manage': {
+    description: 'Create, change and pause automations',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'report.read': {
+    description: 'Read firm reports, workload, the planner and the audit of client access',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'portal.read': {
+    description: 'See own requests, documents, approvals, invoices and messages',
+    audience: 'portal',
+    inPerson: false,
+  },
+  'portal.upload': {
+    description: 'Upload requested documents and tell the firm about changes',
+    audience: 'portal',
+    inPerson: false,
+  },
+  'portal.approve': {
+    description: 'Approve prepared work or ask the firm a question about it',
+    audience: 'portal',
+    inPerson: false,
+  },
+  'portal.sign': {
+    description: 'Sign proposals, engagement letters and powers of attorney',
+    audience: 'portal',
+    inPerson: false,
+  },
+  'portal.pay': {
+    description: "Pay the firm's invoices online",
+    audience: 'portal',
+    inPerson: false,
+  },
+  'portal.message': {
+    description: 'Write to the firm and book or move meetings',
+    audience: 'portal',
+    inPerson: false,
+  },
+  'portal.colleagues': {
+    description: 'Invite colleagues of the client to the portal',
+    audience: 'portal',
+    inPerson: false,
+  },
 };
 
 export const CONDITIONS: Readonly<Record<Condition, string>> = {
@@ -251,37 +471,158 @@ export const ROLES: Readonly<Record<RoleName, RoleBundle>> = {
   },
 };
 
-export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate', Bundle>> = {
-  owner: {
-    description: 'The caller is the subject whose data it is and acts without a delegate',
+/** Firm roles (token `ws_roles`) and their bundles, in the order a member's roles are tried. */
+export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = {
+  partner: {
+    description: "Runs the firm; approves high-risk clients, credits and other members' time",
     permissions: [
-      'case.read',
-      'case.write',
-      'case.personal.reveal',
-      'case.manage',
-      'document.read',
-      'document.upload',
-      'filing.prepare',
-      'filing.approve',
-      'filing.submit',
-      'account.delete',
-      'account.export',
-      'account.manage',
-      'grant.create',
-      'grant.revoke',
-      'grant.read.own',
-      'grant.accept',
-      'grant.use',
-      'audit.read.own',
+      'firm.read',
+      'firm.manage',
+      'firm.members.manage',
+      'client.read',
+      'client.write',
+      'client.assign',
+      'client.offboard',
+      'client.restricted.read',
+      'proposal.write',
+      'poa.write',
+      'job.read',
+      'job.write',
+      'job.review',
+      'job.file',
+      'meeting.write',
+      'time.submit',
+      'time.approve',
+      'invoice.read',
+      'invoice.issue',
+      'invoice.credit',
+      'aml.read',
+      'aml.write',
+      'aml.approve',
+      'mail.read',
+      'mail.send',
+      'triage.manage',
+      'comment.write',
+      'automation.manage',
+      'report.read',
     ],
     conditional: {},
   },
-  delegate: {
-    description: 'The caller acts for the subject under a grant, within its scopes and tax years',
-    permissions: [],
-    conditional: { 'grant.revoke': 'ownGrant', 'grant.use': 'ownGrant' },
+  accountant: {
+    description: "Prepares and reviews clients' work, files it and talks to clients",
+    permissions: [
+      'firm.read',
+      'client.read',
+      'client.write',
+      'proposal.write',
+      'poa.write',
+      'job.read',
+      'job.write',
+      'job.review',
+      'job.file',
+      'meeting.write',
+      'time.submit',
+      'invoice.read',
+      'aml.read',
+      'aml.write',
+      'mail.read',
+      'mail.send',
+      'triage.manage',
+      'comment.write',
+      'report.read',
+    ],
+    conditional: {},
+  },
+  assistant: {
+    description: 'Collects documents, keeps tasks moving and books meetings',
+    permissions: [
+      'firm.read',
+      'client.read',
+      'job.read',
+      'job.write',
+      'meeting.write',
+      'time.submit',
+      'invoice.read',
+      'aml.read',
+      'aml.write',
+      'mail.read',
+      'mail.send',
+      'triage.manage',
+      'comment.write',
+    ],
+    conditional: {},
+  },
+  reception: {
+    description: 'Answers the shared inboxes and the phone, books meetings',
+    permissions: [
+      'firm.read',
+      'client.read',
+      'job.read',
+      'meeting.write',
+      'mail.read',
+      'mail.send',
+      'triage.manage',
+      'comment.write',
+    ],
+    conditional: {},
+  },
+  'read-only': {
+    description: 'Reads clients, work, invoices and reports; changes nothing',
+    permissions: ['firm.read', 'client.read', 'job.read', 'invoice.read', 'report.read'],
+    conditional: {},
   },
 };
+
+export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate' | 'member' | 'contact', Bundle>> =
+  {
+    owner: {
+      description: 'The caller is the subject whose data it is and acts without a delegate',
+      permissions: [
+        'case.read',
+        'case.write',
+        'case.personal.reveal',
+        'case.manage',
+        'document.read',
+        'document.upload',
+        'filing.prepare',
+        'filing.approve',
+        'filing.submit',
+        'account.delete',
+        'account.export',
+        'account.manage',
+        'grant.create',
+        'grant.revoke',
+        'grant.read.own',
+        'grant.accept',
+        'grant.use',
+        'audit.read.own',
+      ],
+      conditional: {},
+    },
+    delegate: {
+      description: 'The caller acts for the subject under a grant, within its scopes and tax years',
+      permissions: [],
+      conditional: { 'grant.revoke': 'ownGrant', 'grant.use': 'ownGrant' },
+    },
+    member: {
+      description: 'An active member of the firm that owns the record, with their firm roles',
+      permissions: [],
+      conditional: {},
+    },
+    contact: {
+      description: "A portal contact of the record's client, with the rights the firm gave them",
+      permissions: [
+        'portal.read',
+        'portal.upload',
+        'portal.approve',
+        'portal.sign',
+        'portal.pay',
+        'portal.message',
+        'portal.colleagues',
+      ],
+      conditional: {},
+    },
+  };
 
 /** Grant scope to the permission a delegate gets from it. */
 export const DELEGATE_SCOPES: Readonly<Record<string, Permission>> = {
@@ -331,4 +672,10 @@ export const DENY_REASONS: Readonly<Record<DenyReason, string>> = {
     'Staff permissions are used only through the admin client (azp), not another app',
   break_glass_required: 'Support reads user data only in a break-glass session for its owner',
   case_locked: 'The case is being filed or was filed and its data no longer changes',
+  member_inactive: "The caller's firm membership was deactivated after the token was issued",
+  partner_only: 'Only a partner of the firm holds the permission',
+  reviewer_must_differ: 'The reviewer of a job must be someone other than its preparer',
 };
+
+/** Deny reasons returned by a record's state machine guard, never by the decision function. */
+export const WORKFLOW_DENY_REASONS: readonly DenyReason[] = ['reviewer_must_differ'];

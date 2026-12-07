@@ -5,7 +5,6 @@ import {
   ROLES,
   SERVICE_SETS,
   STAFF_CLIENTS,
-  type Condition,
   type DenyReason,
   type Permission,
   type RoleName,
@@ -15,10 +14,10 @@ import type {
   DecisionContext,
   Grant,
   PersonSubject,
-  RelationshipKind,
   Resource,
   Subject,
 } from './model.js';
+import { firmCandidates, inactiveReason, partnerOnly, type Candidate } from './firm.js';
 
 /** Permissions that change a case; refused once the case is locked (being filed or filed; PV11). */
 export const WRITE_PERMISSIONS: readonly Permission[] = [
@@ -29,14 +28,6 @@ export const WRITE_PERMISSIONS: readonly Permission[] = [
 
 /** `amr` values that prove a second factor (RFC 8176). */
 const SECOND_FACTOR_METHODS: readonly string[] = ['otp', 'mfa'];
-
-/** One relationship the subject has to the resource, with what its bundle holds. */
-interface Candidate {
-  readonly kind: RelationshipKind;
-  readonly bundle: string;
-  readonly permissions: ReadonlySet<Permission>;
-  readonly conditional: Readonly<Partial<Record<Permission, Condition>>>;
-}
 
 function deny(reason: DenyReason): Decision {
   return { decision: 'deny', reason };
@@ -96,11 +87,16 @@ function personCandidates(subject: PersonSubject, resource: Resource): Candidate
   return [...(ownsRecord ? [ownerCandidate()] : []), ...staffCandidates(subject)];
 }
 
-function relationshipsOf(subject: Subject, resource: Resource): Candidate[] {
+function relationshipsOf(
+  subject: Subject,
+  resource: Resource,
+  context: DecisionContext,
+): Candidate[] {
   if (subject.kind === 'service') {
     const candidate = serviceCandidate(subject.name);
     return candidate === undefined ? [] : [candidate];
   }
+  if (resource.firm !== undefined) return firmCandidates(subject, resource, context);
   return personCandidates(subject, resource);
 }
 
@@ -119,6 +115,7 @@ function missingPermissionReason(
   const notInPerson = subject.actor !== undefined || first.kind === 'staff';
   if (PERMISSIONS[permission].inPerson && notInPerson) return 'owner_in_person_required';
   if (PERMISSIONS[permission].audience === 'staff') return 'staff_role_required';
+  if (first.kind === 'member' && partnerOnly(permission)) return 'partner_only';
   return 'permission_missing';
 }
 
@@ -140,7 +137,8 @@ function grantReason(
 
 function secondFactorReason(subject: PersonSubject, match: Candidate): DenyReason | undefined {
   const hasFactor = subject.amr.some((method) => SECOND_FACTOR_METHODS.includes(method));
-  return match.kind === 'staff' && !hasFactor ? 'second_factor_required' : undefined;
+  const needed = match.kind === 'staff' || match.kind === 'member';
+  return needed && !hasFactor ? 'second_factor_required' : undefined;
 }
 
 /** Staff permissions only through a staff client (the admin panel): `azp` must be one of STAFF_CLIENTS. */
@@ -183,6 +181,7 @@ function conditionReason(
   if (subject.kind === 'person') {
     const personReason =
       grantReason(subject, resource, context, match) ??
+      inactiveReason(subject, context, match) ??
       secondFactorReason(subject, match) ??
       staffClientReason(subject, match) ??
       conditionalReason(subject, permission, resource, match);
@@ -193,8 +192,8 @@ function conditionReason(
 
 /**
  * The permission decision, mirroring the Kotlin `CataloguePolicyDecider`. Pure: no I/O, time from the context.
- * Order: relationships (service, owner, delegate, staff roles; the first whose bundle holds the permission wins),
- * then the reason when none does, then the conditions of the winner, then allow.
+ * Order: relationships (service, owner, delegate, staff roles; on a firm record member and contact; the first
+ * whose bundle holds the permission wins), then the reason when none does, then the conditions of the winner, then allow.
  */
 export function decide(
   subject: Subject,
@@ -202,7 +201,7 @@ export function decide(
   resource: Resource,
   context: DecisionContext,
 ): Decision {
-  const candidates = relationshipsOf(subject, resource);
+  const candidates = relationshipsOf(subject, resource, context);
   const first = candidates[0];
   if (first === undefined) return deny(noRelationshipReason(subject, permission));
   const match = candidates.find((candidate) => covers(candidate, permission));

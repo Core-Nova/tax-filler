@@ -21,8 +21,9 @@ data class PolicyVector(
 /** Reads the shared decision vectors; the shape is documented in contracts/permissions/README.md. */
 @Suppress("UNCHECKED_CAST")
 object PolicyVectors {
-    private val SUBJECT_KEYS = setOf("sub", "actor", "roles", "grant", "amr", "azp", "breakGlassTicket", "breakGlassSubject", "service")
-    private val RESOURCE_KEYS = setOf("type", "id", "owner", "taxYear", "locked")
+    private val SUBJECT_KEYS =
+        setOf("sub", "actor", "roles", "grant", "amr", "azp", "breakGlassTicket", "breakGlassSubject", "service", "ws", "wsRoles")
+    private val RESOURCE_KEYS = setOf("type", "id", "owner", "taxYear", "locked", "firm", "client")
     private val CASE_KEYS = setOf("name", "subject", "permission", "resource", "context", "expect")
 
     /** The vectors file of the repository (the test task passes its folder as `permissions.dir`). */
@@ -60,6 +61,8 @@ object PolicyVectors {
             azp = raw["azp"] as String?,
             breakGlassTicket = raw["breakGlassTicket"] as String?,
             breakGlassSubject = raw["breakGlassSubject"] as String?,
+            ws = raw["ws"] as String?,
+            wsRoles = strings(raw["wsRoles"]),
         )
     }
 
@@ -79,6 +82,8 @@ object PolicyVectors {
             owner = raw["owner"] as String?,
             taxYear = raw["taxYear"] as Int?,
             locked = raw["locked"] as Boolean? ?: false,
+            firm = raw["firm"] as String?,
+            client = raw["client"] as String?,
         )
     }
 
@@ -86,6 +91,14 @@ object PolicyVectors {
         DecisionContext(
             clock = Clock.fixed(Instant.parse(raw["now"] as String), ZoneOffset.UTC),
             revokedGrantIds = strings(raw["revokedGrants"]),
+            inactiveMembers = strings(raw["inactiveMembers"]),
+            restrictedClients = (raw["restrictedClients"] as Map<String, Any?>? ?: emptyMap()).mapValues { strings(it.value) },
+            portalAccess =
+                (raw["portalAccess"] as Map<String, Map<String, Any?>>? ?: emptyMap()).mapValues { contact ->
+                    contact.value.mapValues { rights ->
+                        strings(rights.value).map { requireNotNull(Permission.fromKey(it)) { it } }.toSet()
+                    }
+                },
         )
 
     private fun expected(raw: Map<String, Any?>): Decision =

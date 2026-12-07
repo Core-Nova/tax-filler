@@ -28,9 +28,22 @@ class PolicyVectorsTest {
 
     @Test
     fun `the vectors cover every deny reason and every relationship`() {
-        vectors.mapNotNull { (it.expected as? Decision.Deny)?.reason }.toSet() shouldBe DenyReason.entries.toSet()
+        vectors.mapNotNull { (it.expected as? Decision.Deny)?.reason }.toSet() shouldBe
+            DenyReason.entries.filterNot { it.workflow }.toSet()
         vectors.mapNotNull { (it.expected as? Decision.Allow)?.relationship }.toSet() shouldBe
             RelationshipKind.entries.toSet()
+    }
+
+    @Test
+    fun `the vectors try every firm role`() {
+        val bundles =
+            vectors.mapNotNull {
+                (it.expected as? Decision.Allow)
+                    ?.takeIf { a ->
+                        a.relationship == RelationshipKind.MEMBER
+                    }?.bundle
+            }
+        bundles.toSet() shouldBe FirmRole.entries.map { it.key }.toSet()
     }
 
     @Test

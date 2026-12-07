@@ -199,6 +199,222 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="staff",
         in_person=False,
     ),
+    "firm.read": Permission(
+        key="firm.read",
+        description="See the firm's profile, members, teams and absences",
+        audience="firm",
+        in_person=False,
+    ),
+    "firm.manage": Permission(
+        key="firm.manage",
+        description="Change firm settings, roles, teams, services and templates",
+        audience="firm",
+        in_person=False,
+    ),
+    "firm.members.manage": Permission(
+        key="firm.members.manage",
+        description="Invite, change and deactivate members and hand over their work",
+        audience="firm",
+        in_person=False,
+    ),
+    "client.read": Permission(
+        key="client.read",
+        description="Read client groups, entities, contacts, facts and engagements",
+        audience="firm",
+        in_person=False,
+    ),
+    "client.write": Permission(
+        key="client.write",
+        description="Create and edit client groups, entities, contacts, facts and engagements",
+        audience="firm",
+        in_person=False,
+    ),
+    "client.assign": Permission(
+        key="client.assign",
+        description="Change who works on a client and restrict access to it",
+        audience="firm",
+        in_person=False,
+    ),
+    "client.offboard": Permission(
+        key="client.offboard",
+        description="Offboard a client or take a former client back",
+        audience="firm",
+        in_person=False,
+    ),
+    "client.restricted.read": Permission(
+        key="client.restricted.read",
+        description="See restricted clients without being assigned to them",
+        audience="firm",
+        in_person=False,
+    ),
+    "proposal.write": Permission(
+        key="proposal.write",
+        description="Draft, send and withdraw proposals and engagement letters",
+        audience="firm",
+        in_person=False,
+    ),
+    "poa.write": Permission(
+        key="poa.write",
+        description="Record powers of attorney and KEP certificates with their expiry",
+        audience="firm",
+        in_person=False,
+    ),
+    "job.read": Permission(
+        key="job.read",
+        description="Read jobs, tasks, deadlines, document requests, approvals and letters",
+        audience="firm",
+        in_person=False,
+    ),
+    "job.write": Permission(
+        key="job.write",
+        description="Create and work on jobs, tasks, checklists, requests and letters",
+        audience="firm",
+        in_person=False,
+    ),
+    "job.review": Permission(
+        key="job.review",
+        description="Approve a job or send it back as its reviewer",
+        audience="firm",
+        in_person=False,
+    ),
+    "job.file": Permission(
+        key="job.file",
+        description="Record a job as filed with the NRA number and date",
+        audience="firm",
+        in_person=False,
+    ),
+    "meeting.write": Permission(
+        key="meeting.write",
+        description="Book, move and cancel meetings and booking slots",
+        audience="firm",
+        in_person=False,
+    ),
+    "time.submit": Permission(
+        key="time.submit",
+        description="Record own time and submit own weekly timesheet",
+        audience="firm",
+        in_person=False,
+    ),
+    "time.approve": Permission(
+        key="time.approve",
+        description="Approve or send back other members' timesheets",
+        audience="firm",
+        in_person=False,
+    ),
+    "invoice.read": Permission(
+        key="invoice.read",
+        description="Read the firm's invoices to clients, payments and extra work",
+        audience="firm",
+        in_person=False,
+    ),
+    "invoice.issue": Permission(
+        key="invoice.issue",
+        description="Issue invoices, record payments and extra work, send reminders",
+        audience="firm",
+        in_person=False,
+    ),
+    "invoice.credit": Permission(
+        key="invoice.credit",
+        description="Issue credit notes and write off amounts",
+        audience="firm",
+        in_person=False,
+    ),
+    "aml.read": Permission(
+        key="aml.read",
+        description="Read AML (ZMIP) files, risk ratings and the training log",
+        audience="firm",
+        in_person=False,
+    ),
+    "aml.write": Permission(
+        key="aml.write",
+        description="Fill in and submit AML files and record training",
+        audience="firm",
+        in_person=False,
+    ),
+    "aml.approve": Permission(
+        key="aml.approve",
+        description="Approve a high-risk AML file before work starts",
+        audience="firm",
+        in_person=False,
+    ),
+    "mail.read": Permission(
+        key="mail.read",
+        description="Read shared mailboxes, threads and client messages",
+        audience="firm",
+        in_person=False,
+    ),
+    "mail.send": Permission(
+        key="mail.send",
+        description="Send e-mail and messages to clients in the firm's name",
+        audience="firm",
+        in_person=False,
+    ),
+    "triage.manage": Permission(
+        key="triage.manage",
+        description="Assign, snooze, file and close triage items",
+        audience="firm",
+        in_person=False,
+    ),
+    "comment.write": Permission(
+        key="comment.write",
+        description="Comment on firm records and mention colleagues",
+        audience="firm",
+        in_person=False,
+    ),
+    "automation.manage": Permission(
+        key="automation.manage",
+        description="Create, change and pause automations",
+        audience="firm",
+        in_person=False,
+    ),
+    "report.read": Permission(
+        key="report.read",
+        description="Read firm reports, workload, the planner and the audit of client access",
+        audience="firm",
+        in_person=False,
+    ),
+    "portal.read": Permission(
+        key="portal.read",
+        description="See own requests, documents, approvals, invoices and messages",
+        audience="portal",
+        in_person=False,
+    ),
+    "portal.upload": Permission(
+        key="portal.upload",
+        description="Upload requested documents and tell the firm about changes",
+        audience="portal",
+        in_person=False,
+    ),
+    "portal.approve": Permission(
+        key="portal.approve",
+        description="Approve prepared work or ask the firm a question about it",
+        audience="portal",
+        in_person=False,
+    ),
+    "portal.sign": Permission(
+        key="portal.sign",
+        description="Sign proposals, engagement letters and powers of attorney",
+        audience="portal",
+        in_person=False,
+    ),
+    "portal.pay": Permission(
+        key="portal.pay",
+        description="Pay the firm's invoices online",
+        audience="portal",
+        in_person=False,
+    ),
+    "portal.message": Permission(
+        key="portal.message",
+        description="Write to the firm and book or move meetings",
+        audience="portal",
+        in_person=False,
+    ),
+    "portal.colleagues": Permission(
+        key="portal.colleagues",
+        description="Invite colleagues of the client to the portal",
+        audience="portal",
+        in_person=False,
+    ),
 }
 
 CONDITIONS: Final[dict[str, str]] = {
@@ -237,6 +453,35 @@ ROLES: Final[dict[str, Bundle]] = {
 
 ROLE_NAMES: Final[frozenset[str]] = frozenset(ROLES)
 
+# Firm roles (token ws_roles) and their bundles, in the order a member's roles are tried.
+FIRM_ROLES: Final[dict[str, Bundle]] = {
+    "partner": Bundle(
+        description="Runs the firm; approves high-risk clients, credits and other members' time",
+        permissions=frozenset({"firm.read", "firm.manage", "firm.members.manage", "client.read", "client.write", "client.assign", "client.offboard", "client.restricted.read", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "time.approve", "invoice.read", "invoice.issue", "invoice.credit", "aml.read", "aml.write", "aml.approve", "mail.read", "mail.send", "triage.manage", "comment.write", "automation.manage", "report.read"}),
+        conditional={},
+    ),
+    "accountant": Bundle(
+        description="Prepares and reviews clients' work, files it and talks to clients",
+        permissions=frozenset({"firm.read", "client.read", "client.write", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "invoice.read", "aml.read", "aml.write", "mail.read", "mail.send", "triage.manage", "comment.write", "report.read"}),
+        conditional={},
+    ),
+    "assistant": Bundle(
+        description="Collects documents, keeps tasks moving and books meetings",
+        permissions=frozenset({"firm.read", "client.read", "job.read", "job.write", "meeting.write", "time.submit", "invoice.read", "aml.read", "aml.write", "mail.read", "mail.send", "triage.manage", "comment.write"}),
+        conditional={},
+    ),
+    "reception": Bundle(
+        description="Answers the shared inboxes and the phone, books meetings",
+        permissions=frozenset({"firm.read", "client.read", "job.read", "meeting.write", "mail.read", "mail.send", "triage.manage", "comment.write"}),
+        conditional={},
+    ),
+    "read-only": Bundle(
+        description="Reads clients, work, invoices and reports; changes nothing",
+        permissions=frozenset({"firm.read", "client.read", "job.read", "invoice.read", "report.read"}),
+        conditional={},
+    ),
+}
+
 RELATIONSHIPS: Final[dict[str, Bundle]] = {
     "owner": Bundle(
         description="The caller is the subject whose data it is and acts without a delegate",
@@ -247,6 +492,16 @@ RELATIONSHIPS: Final[dict[str, Bundle]] = {
         description="The caller acts for the subject under a grant, within its scopes and tax years",
         permissions=frozenset({}),
         conditional={"grant.revoke": "ownGrant", "grant.use": "ownGrant"},
+    ),
+    "member": Bundle(
+        description="An active member of the firm that owns the record, with their firm roles",
+        permissions=frozenset({}),
+        conditional={},
+    ),
+    "contact": Bundle(
+        description="A portal contact of the record's client, with the rights the firm gave them",
+        permissions=frozenset({"portal.read", "portal.upload", "portal.approve", "portal.sign", "portal.pay", "portal.message", "portal.colleagues"}),
+        conditional={},
     ),
 }
 
@@ -295,4 +550,10 @@ DENY_REASONS: Final[dict[str, str]] = {
     "staff_client_required": "Staff permissions are used only through the admin client (azp), not another app",
     "break_glass_required": "Support reads user data only in a break-glass session for its owner",
     "case_locked": "The case is being filed or was filed and its data no longer changes",
+    "member_inactive": "The caller's firm membership was deactivated after the token was issued",
+    "partner_only": "Only a partner of the firm holds the permission",
+    "reviewer_must_differ": "The reviewer of a job must be someone other than its preparer",
 }
+
+# Deny reasons returned by a record's state machine guard, never by the decision function.
+WORKFLOW_DENY_REASONS: Final[frozenset[str]] = frozenset({"reviewer_must_differ"})

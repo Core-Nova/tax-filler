@@ -7,6 +7,11 @@ version: 1
 context:
   now: '2026-03-01T12:00:00Z'
   revokedGrants: ['g-revoked-1']
+  # Firm projections (AX01): deactivated members, restricted clients with the members assigned to them, and the
+  # portal rights each contact holds per client.
+  inactiveMembers: ['m-inactive-1']
+  restrictedClients: { cl-restricted: ['m-acct-1'] }
+  portalAccess: { c-contact-1: { cl-1: ['portal.read', 'portal.upload', 'portal.approve'] } }
 
 # Named subjects. A subject with `service` is a service token; otherwise a person's token.
 subjects:
@@ -71,6 +76,20 @@ subjects:
     { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-admin, breakGlassTicket: t-4 }
   support-ticket-taxpayer-app:
     { sub: s-support-1, roles: [SUPPORT], amr: [pwd, otp, mfa], azp: taxfiller-mobile, breakGlassTicket: t-1, breakGlassSubject: p-owner-1 }
+  # firm members and portal contacts (`ws` = active firm, `wsRoles` = token `ws_roles`)
+  partner: { sub: m-partner-1, ws: f-1, wsRoles: [partner], amr: [pwd, otp], azp: taxfiller-bff }
+  firm-accountant: { sub: m-acct-1, ws: f-1, wsRoles: [accountant], amr: [pwd, otp], azp: taxfiller-bff }
+  firm-accountant-2: { sub: m-acct-2, ws: f-1, wsRoles: [accountant], amr: [pwd, otp], azp: taxfiller-bff }
+  firm-assistant: { sub: m-asst-1, ws: f-1, wsRoles: [assistant], amr: [pwd, otp], azp: taxfiller-bff }
+  firm-reception: { sub: m-rec-1, ws: f-1, wsRoles: [reception], amr: [pwd, otp], azp: taxfiller-mobile }
+  firm-read-only: { sub: m-ro-1, ws: f-1, wsRoles: [read-only], amr: [pwd, otp], azp: taxfiller-bff }
+  firm-two-roles: { sub: m-mix-1, ws: f-1, wsRoles: [reception, accountant], amr: [pwd, otp], azp: taxfiller-bff }
+  firm-no-mfa: { sub: m-acct-3, ws: f-1, wsRoles: [accountant], amr: [pwd], azp: taxfiller-bff }
+  firm-inactive: { sub: m-inactive-1, ws: f-1, wsRoles: [accountant], amr: [pwd, otp], azp: taxfiller-bff }
+  other-firm-partner: { sub: m-partner-2, ws: f-2, wsRoles: [partner], amr: [pwd, otp], azp: taxfiller-bff }
+  firm-member-no-ws: { sub: m-acct-1, wsRoles: [accountant], amr: [pwd, otp], azp: taxfiller-bff }
+  firm-delegated: { sub: m-acct-1, actor: acct-1, ws: f-1, wsRoles: [accountant], amr: [pwd, otp], grant: { id: g-6, scopes: ['case:read'], taxYears: [2025] } }
+  contact: { sub: c-contact-1, ws: f-1, wsRoles: [contact], amr: [pwd], azp: taxfiller-mobile }
   svc-filing: { service: filing-service }
   svc-submission: { service: submission-service }
   svc-document: { service: document-service }
@@ -89,6 +108,13 @@ resources:
   grant-other: { type: grant, id: g-9, owner: p-owner-1 }
   platform: { type: platform, id: platform }
   rulepack: { type: rulepack, id: rp-2026-1 }
+  # firm records (`firm` = owning firm, `client` = client group)
+  firm-job: { type: job, id: j-1, firm: f-1, client: cl-1 }
+  firm-job-restricted: { type: job, id: j-2, firm: f-1, client: cl-restricted }
+  firm-job-client-2: { type: job, id: j-3, firm: f-1, client: cl-2 }
+  firm-aml-file: { type: aml-file, id: aml-1, firm: f-1, client: cl-1 }
+  firm-invoice: { type: invoice, id: i-1, firm: f-1, client: cl-1 }
+  firm-settings: { type: firm, id: f-1, firm: f-1 }
 
 cases:
   # owner
@@ -194,3 +220,34 @@ cases:
   - { name: audit-service reads every audit trail, subject: svc-audit, permission: audit.read.all, resource: platform, expect: { decision: allow, relationship: service, bundle: audit-service } }
   - { name: filing-service cannot read every audit trail, subject: svc-filing, permission: audit.read.all, resource: platform, expect: { decision: deny, reason: permission_missing } }
   - { name: unknown service, subject: svc-unknown, permission: case.read, resource: case-2025, expect: { decision: deny, reason: not_found } }
+
+  # firm members (AX01)
+  - { name: partner approves a high-risk AML file, subject: partner, permission: aml.approve, resource: firm-aml-file, expect: { decision: allow, relationship: member, bundle: partner } }
+  - { name: accountant cannot approve a high-risk AML file, subject: firm-accountant, permission: aml.approve, resource: firm-aml-file, expect: { decision: deny, reason: partner_only } }
+  - { name: accountant cannot issue a credit note, subject: firm-accountant, permission: invoice.credit, resource: firm-invoice, expect: { decision: deny, reason: partner_only } }
+  - { name: partner issues a credit note, subject: partner, permission: invoice.credit, resource: firm-invoice, expect: { decision: allow, relationship: member, bundle: partner } }
+  - { name: accountant reviews a job, subject: firm-accountant, permission: job.review, resource: firm-job, expect: { decision: allow, relationship: member, bundle: accountant } }
+  - { name: assistant cannot review a job, subject: firm-assistant, permission: job.review, resource: firm-job, expect: { decision: deny, reason: permission_missing } }
+  - { name: assistant works on a job, subject: firm-assistant, permission: job.write, resource: firm-job, expect: { decision: allow, relationship: member, bundle: assistant } }
+  - { name: reception books a meeting from the phone, subject: firm-reception, permission: meeting.write, resource: firm-job, expect: { decision: allow, relationship: member, bundle: reception } }
+  - { name: read-only member cannot change a job, subject: firm-read-only, permission: job.write, resource: firm-job, expect: { decision: deny, reason: permission_missing } }
+  - { name: read-only member reads reports, subject: firm-read-only, permission: report.read, resource: firm-settings, expect: { decision: allow, relationship: member, bundle: read-only } }
+  - { name: member with two roles uses the first role that holds it, subject: firm-two-roles, permission: job.review, resource: firm-job, expect: { decision: allow, relationship: member, bundle: accountant } }
+  - { name: firm member without second factor, subject: firm-no-mfa, permission: job.read, resource: firm-job, expect: { decision: deny, reason: second_factor_required } }
+  - { name: deactivated member is refused at once, subject: firm-inactive, permission: job.read, resource: firm-job, expect: { decision: deny, reason: member_inactive } }
+  - { name: partner of another firm does not see the record, subject: other-firm-partner, permission: job.read, resource: firm-job, expect: { decision: deny, reason: not_found } }
+  - { name: token without an active firm sees no firm record, subject: firm-member-no-ws, permission: job.read, resource: firm-job, expect: { decision: deny, reason: not_found } }
+  - { name: delegated token sees no firm record, subject: firm-delegated, permission: job.read, resource: firm-job, expect: { decision: deny, reason: not_found } }
+  - { name: platform admin does not see firm records, subject: admin, permission: firm.read, resource: firm-settings, expect: { decision: deny, reason: not_found } }
+  - { name: restricted client is hidden from an unassigned accountant, subject: firm-accountant-2, permission: job.read, resource: firm-job-restricted, expect: { decision: deny, reason: not_found } }
+  - { name: assigned accountant sees a restricted client, subject: firm-accountant, permission: job.read, resource: firm-job-restricted, expect: { decision: allow, relationship: member, bundle: accountant } }
+  - { name: partner sees a restricted client without assignment, subject: partner, permission: job.read, resource: firm-job-restricted, expect: { decision: allow, relationship: member, bundle: partner } }
+  - { name: member cannot use taxpayer permissions on firm records, subject: firm-accountant, permission: case.read, resource: firm-job, expect: { decision: deny, reason: permission_missing } }
+  - { name: firm permission on a taxpayer case is not a firm relationship, subject: firm-accountant, permission: job.read, resource: case-2025, expect: { decision: deny, reason: not_found } }
+
+  # portal contacts (AX01)
+  - { name: contact uploads for their client without a second factor, subject: contact, permission: portal.upload, resource: firm-job, expect: { decision: allow, relationship: contact, bundle: contact } }
+  - { name: contact without the signing right cannot sign, subject: contact, permission: portal.sign, resource: firm-job, expect: { decision: deny, reason: permission_missing } }
+  - { name: contact does not see another client, subject: contact, permission: portal.read, resource: firm-job-client-2, expect: { decision: deny, reason: not_found } }
+  - { name: contact holds no firm permission, subject: contact, permission: job.read, resource: firm-job, expect: { decision: deny, reason: permission_missing } }
+  - { name: removed contact is refused at once, subject: contact, permission: portal.read, resource: firm-job, context: { inactiveMembers: ['c-contact-1'] }, expect: { decision: deny, reason: member_inactive } }

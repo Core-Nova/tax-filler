@@ -38,9 +38,20 @@ export function constName(key) {
     .toUpperCase();
 }
 
-/** Every role and relationship bundle as [name, bundle] pairs. */
+/** Every role, firm role and relationship bundle as [name, bundle] pairs. */
 export function bundles(cat) {
-  return [...Object.entries(cat.roles ?? {}), ...Object.entries(cat.relationships ?? {})];
+  return [
+    ...Object.entries(cat.roles ?? {}),
+    ...Object.entries(cat.firmRoles ?? {}),
+    ...Object.entries(cat.relationships ?? {}),
+  ];
+}
+
+/** Keys of the deny reasons a state machine guard returns (`workflow: true`), not the decision function. */
+export function workflowReasons(cat) {
+  return Object.entries(cat.denyReasons)
+    .filter(([, v]) => v.workflow === true)
+    .map(([k]) => k);
 }
 
 /** Problems in one bundle: unknown permissions or conditions, unknown scope targets. */
@@ -65,7 +76,7 @@ function bundleProblems(cat, name, bundle) {
 
 /** Problems with descriptions: every entry has one line of at most MAX_DESCRIPTION characters. */
 function descriptionProblems(cat) {
-  const sections = ['permissions', 'conditions', 'roles', 'denyReasons'];
+  const sections = ['permissions', 'conditions', 'roles', 'firmRoles', 'denyReasons'];
   const entries = sections.flatMap((s) => Object.entries(cat[s] ?? {}).map(([k, v]) => [k, v]));
   entries.push(...Object.entries(cat.relationships ?? {}));
   return entries
@@ -80,7 +91,14 @@ function descriptionProblems(cat) {
 
 /** All problems of a parsed catalogue; empty when it can be generated. */
 export function validateCatalogue(cat) {
-  const required = ['permissions', 'conditions', 'roles', 'relationships', 'serviceSets'];
+  const required = [
+    'permissions',
+    'conditions',
+    'roles',
+    'firmRoles',
+    'relationships',
+    'serviceSets',
+  ];
   const missing = [...required, 'denyReasons'].filter((s) => !cat?.[s]);
   if (missing.length > 0) return missing.map((s) => `section ${s} missing`);
   const problems = Object.keys(cat.permissions)
@@ -98,8 +116,9 @@ export function validateCatalogue(cat) {
   ) {
     problems.push('staffClients must be a non-empty list of client ids');
   }
-  if (!cat.relationships.owner || !cat.relationships.delegate?.scopes) {
-    problems.push('relationships need owner and delegate (with scopes)');
+  const rels = cat.relationships;
+  if (!rels.owner || !rels.delegate?.scopes || !rels.member || !rels.contact) {
+    problems.push('relationships need owner, delegate (with scopes), member and contact');
   }
   return problems.concat(descriptionProblems(cat));
 }
@@ -153,10 +172,15 @@ function ktPermissions(cat) {
         `    /** ${p.description} */\n    ${constName(key)}(${ktString(key)}, Audience.${constName(p.audience)}, ${p.inPerson === true}),\n`,
     )
     .join('\n');
-  return `/** Who a permission is for: people acting on their own or a client's data, or platform staff. */
+  return `/**
+ * Who a permission is for: people acting on their own or a client's data, platform staff, members of a firm (on the
+ * firm's records) or a client's portal contacts.
+ */
 enum class Audience {
     USER,
     STAFF,
+    FIRM,
+    PORTAL,
 }
 
 /** Every permission of the catalogue. [inPerson]: only the owner in person (services are exempt). */
@@ -218,6 +242,57 @@ object AllowedRoles {
 `;
 }
 
+function ktFirmRoles(cat) {
+  const entries = Object.entries(cat.firmRoles)
+    .map(([key, r]) => `    /** ${r.description} */\n    ${constName(key)}(${ktString(key)}),\n`)
+    .join('\n');
+  const vals = Object.entries(cat.firmRoles).map(([n, b]) => ktBundleVal(n, b));
+  const byRole = Object.keys(cat.firmRoles)
+    .map((n) => `            FirmRole.${constName(n)} to ${constName(n)},\n`)
+    .join('');
+  return `/** Roles a person holds in the active firm (token \`ws_roles\`); [key] is the claim value. */
+enum class FirmRole(
+    val key: String,
+) {
+${entries}    ;
+
+    companion object {
+        private val byKey = entries.associateBy { it.key }
+
+        /** The firm role with this claim value, or null when it is unknown. */
+        fun fromKey(key: String): FirmRole? = byKey[key]
+    }
+}
+
+/** What each firm role grants on the firm's records; tried in catalogue order. */
+object FirmRoleBundles {
+${vals.join('\n')}
+    val BY_ROLE: Map<FirmRole, Bundle> =
+        mapOf(
+${byRole}        )
+}
+`;
+}
+
+function ktDenyReasons(cat) {
+  const entries = Object.entries(cat.denyReasons)
+    .map(
+      ([key, v]) =>
+        `    /** ${v.description} */\n    ${constName(key)}(${ktString(key)}, ${v.workflow === true}),\n`,
+    )
+    .join('\n');
+  return `/**
+ * Why a request was refused: for audit and logs, never shown to the client. [workflow]: returned by a record's state
+ * machine guard, never by the decision function.
+ */
+enum class DenyReason(
+    val code: String,
+    val workflow: Boolean,
+) {
+${entries}}
+`;
+}
+
 function ktBundles(cat) {
   const roleVals = Object.entries(cat.roles).map(([n, b]) => ktBundleVal(n, b));
   const relVals = Object.entries(cat.relationships).map(([n, b]) => ktBundleVal(n, b));
@@ -242,7 +317,7 @@ ${roleVals.join('\n')}
 ${byRole}        )
 }
 
-/** Bundles that follow from whose data it is (owner) or from a grant (delegate). */
+/** Bundles that follow from whose data it is (owner), a grant (delegate), firm membership or portal access. */
 object Relationships {
 ${relVals.join('\n')}
     /** Grant scope to the permission a delegate gets from it. */
@@ -303,15 +378,11 @@ export function renderKotlin(cat) {
       cat.conditions,
     ),
     ktRoles(cat),
+    ktFirmRoles(cat),
     ktBundles(cat),
     ktServiceSets(cat),
     ktStaffClients(cat),
-    ktKeyedEnum(
-      'Why a request was refused: for audit and logs, never shown to the client.',
-      'DenyReason',
-      'code',
-      cat.denyReasons,
-    ),
+    ktDenyReasons(cat),
   ];
   return `// ${NOTICE}
 // ${NOTICE_2}
@@ -347,12 +418,13 @@ function tsTypes(cat) {
   return `${tsUnion('Permission', Object.keys(cat.permissions))}
 ${tsUnion('Condition', Object.keys(cat.conditions))}
 ${tsUnion('RoleName', Object.keys(cat.roles))}
+${tsUnion('FirmRoleName', Object.keys(cat.firmRoles))}
 ${tsUnion('ServiceName', Object.keys(cat.serviceSets))}
 ${tsUnion('DenyReason', Object.keys(cat.denyReasons))}
 
 export interface PermissionInfo {
   readonly description: string;
-  readonly audience: 'user' | 'staff';
+  readonly audience: 'user' | 'staff' | 'firm' | 'portal';
   /** Only the owner in person, never a delegate or staff (services are exempt). */
   readonly inPerson: boolean;
 }
@@ -386,6 +458,7 @@ export function renderTypeScriptRaw(cat) {
   }));
   const roles = tsRecord(cat.roles, (r) => ({ kind: r.kind, ...tsBundle(r) }));
   const rels = tsRecord(cat.relationships, tsBundle);
+  const firmRoles = tsRecord(cat.firmRoles, tsBundle);
   const services = tsRecord(cat.serviceSets, (s) => ({
     clientId: s.clientId,
     registered: s.registered === true,
@@ -401,7 +474,10 @@ export const CONDITIONS: Readonly<Record<Condition, string>> = ${tsDescribed(cat
 
 export const ROLES: Readonly<Record<RoleName, RoleBundle>> = ${roles};
 
-export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate', Bundle>> = ${rels};
+/** Firm roles (token \`ws_roles\`) and their bundles, in the order a member's roles are tried. */
+export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = ${firmRoles};
+
+export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate' | 'member' | 'contact', Bundle>> = ${rels};
 
 /** Grant scope to the permission a delegate gets from it. */
 export const DELEGATE_SCOPES: Readonly<Record<string, Permission>> = ${JSON.stringify(cat.relationships.delegate.scopes)};
@@ -413,6 +489,9 @@ export const STAFF_CLIENTS: readonly string[] = ${JSON.stringify(cat.staffClient
 
 /** Why a request was refused: for audit and logs, never shown to the client. */
 export const DENY_REASONS: Readonly<Record<DenyReason, string>> = ${tsDescribed(cat.denyReasons)};
+
+/** Deny reasons returned by a record's state machine guard, never by the decision function. */
+export const WORKFLOW_DENY_REASONS: readonly DenyReason[] = ${JSON.stringify(workflowReasons(cat))};
 `;
 }
 
@@ -507,6 +586,12 @@ export function renderPython(cat) {
   const rels = Object.entries(cat.relationships)
     .map(([n, b]) => pyBundle(n, b, '    '))
     .join('');
+  const firmRoles = Object.entries(cat.firmRoles)
+    .map(([n, b]) => pyBundle(n, b, '    '))
+    .join('');
+  const workflow = workflowReasons(cat)
+    .map((k) => JSON.stringify(k))
+    .join(', ');
   const scopes = Object.entries(cat.relationships.delegate.scopes)
     .map(([s, p]) => `    ${JSON.stringify(s)}: ${JSON.stringify(p)},\n`)
     .join('');
@@ -533,6 +618,10 @@ ${roles}}
 
 ROLE_NAMES: Final[frozenset[str]] = frozenset(ROLES)
 
+# Firm roles (token ws_roles) and their bundles, in the order a member's roles are tried.
+FIRM_ROLES: Final[dict[str, Bundle]] = {
+${firmRoles}}
+
 RELATIONSHIPS: Final[dict[str, Bundle]] = {
 ${rels}}
 
@@ -547,6 +636,9 @@ STAFF_CLIENTS: Final[frozenset[str]] = frozenset({${cat.staffClients.map((c) => 
 
 DENY_REASONS: Final[dict[str, str]] = {
 ${pyDescribed(cat.denyReasons)}}
+
+# Deny reasons returned by a record's state machine guard, never by the decision function.
+WORKFLOW_DENY_REASONS: Final[frozenset[str]] = frozenset({${workflow}})
 `;
 }
 

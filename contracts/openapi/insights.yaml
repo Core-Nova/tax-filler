@@ -1,0 +1,391 @@
+openapi: 3.1.0
+info:
+  title: insights-service
+  version: 1.0.0-draft
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    Design only, AX01 (the service is not built yet). Read models of the firm workspace, fed by events (job, deadline,
+    request, timesheet, invoice, client access, AML and member events) and rebuildable from them at any time:
+
+    - `GET /v1/today/{memberId}`: the counts behind the Today page (my work, waiting for my review, risk, my time this week).
+    - `GET /v1/reports/{name}`: `wip`, `workload`, `aging`, `utilisation`, `deadlines-at-risk`.
+    - `GET /v1/planner?week=`: what falls on each day of a week, per member.
+    - `GET /v1/search?q=`: the global search (Ctrl+K), PostgreSQL full text with trigram and `unaccent`.
+
+    The service is read only: there are no edits, so no record pattern (no `ETag`, `If-Match` or transitions); responses
+    are plain schemas. It holds ids, counts and states only; the BFF resolves names, labels and copy. The one exception
+    is the search index, which holds names for matching and returns them only as `label`, filtered by access.
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`). The firm comes from the token `ws`; every
+    query is filtered by that firm and by the `client_access` projection (the clients the caller may see), so a
+    restricted or foreign client never appears in a count, row or result, and one of another firm answers 404.
+    Every operation is checked with the shared decision function (`x-permission`); a request whose decision record
+    cannot be written is refused with 503 `audit_unavailable`.
+
+    **No personal data.** Responses carry ids, counts, states and dates. Errors are problem details
+    (`application/problem+json`, RFC 9457) with a stable `code`.
+servers:
+  - url: http://localhost:8095
+    description: Local development
+tags:
+  - name: today
+    description: Counts for the Today page
+  - name: reports
+    description: Management reports
+  - name: planner
+    description: Week planner
+  - name: search
+    description: Global search
+  - name: ops
+    description: Health and build
+security:
+  - bearer: []
+paths:
+  /v1/today/{memberId}:
+    get:
+      tags: [today]
+      operationId: getToday
+      summary: Today counts for one member
+      description: |
+        Counts of the member's open work, jobs waiting for their review, items at risk, and their time this week. A
+        member reads their own page; another member's page is 403 `permission_missing` unless the caller is a partner.
+        Counts cover only clients the caller may see.
+      x-permission: job.read
+      parameters:
+        - { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The counts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Today' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/reports/{name}:
+    get:
+      tags: [reports]
+      operationId: getReport
+      summary: One management report
+      description: |
+        `wip` (open work and unbilled time per client), `workload` (open jobs and hours per member), `aging` (open
+        invoices by days overdue), `utilisation` (billable against available hours per member), `deadlines-at-risk`
+        (deadlines due soon or missed). Rows hold ids and numbers; the BFF adds names. An unknown name is 404.
+      x-permission: report.read
+      parameters:
+        - { name: name, in: path, required: true, schema: { $ref: '#/components/schemas/ReportName' } }
+        - { name: from, in: query, required: false, description: Start of the period (default start of the month), schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: End of the period (default today), schema: { type: string, format: date } }
+        - { name: client, in: query, required: false, description: Only this client group, schema: { type: string, format: uuid } }
+        - { name: member, in: query, required: false, description: Only this member, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/planner:
+    get:
+      tags: [planner]
+      operationId: getPlanner
+      summary: What falls on each day of a week
+      description: |
+        Job due dates, deadlines, meetings and absences of the week, per member, for the clients the caller may see.
+        `week` is any date in the wanted week; the week runs Monday to Sunday (default: this week). A bad date is 400
+        `invalid_week`.
+      x-permission: report.read
+      parameters:
+        - { name: week, in: query, required: false, schema: { type: string, format: date } }
+        - { name: member, in: query, required: false, description: Only this member, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The week
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Planner' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/search:
+    get:
+      tags: [search]
+      operationId: search
+      summary: Search clients, jobs, people and files
+      description: |
+        Matches `q` against the search index (names and numbers, Cyrillic and Latin, accents ignored). Results are ids,
+        types and labels, limited to what the caller may see: clients outside the `client_access` projection and
+        restricted clients never match. A query shorter than 2 characters is 400 `query_too_short`.
+      x-permission: client.read
+      parameters:
+        - { name: q, in: query, required: true, description: The text to find, schema: { type: string, minLength: 2, maxLength: 200 } }
+        - { name: type, in: query, required: false, description: Only these result types (repeat the parameter), schema: { type: array, items: { $ref: '#/components/schemas/SearchType' } } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: The best matches
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResults' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /actuator/health/liveness:
+    get:
+      tags: [ops]
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+  /version:
+    get:
+      tags: [ops]
+      operationId: version
+      summary: Which build is running (public)
+      description: |
+        Build identity for the admin System page: `version` and `commit` come from `TAXFILLER_VERSION` and
+        `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+      security: []
+      x-permission: none
+      x-permission-reason: 'build identity only; no data'
+      responses:
+        '200':
+          description: The running build
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionInfo' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from identity-service (RS256, audience `taxfiller-api`). Firm members carry `ws` (the active firm)
+        and `ws_roles` (their firm roles); portal contacts carry `ws` and `ws_roles: [contact]`.
+  responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotFound:
+      description: "`not_found`: no such record, or the caller may not know it exists (another firm, a restricted client)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    VersionInfo:
+      type: object
+      required: [service, version, commit, builtAt]
+      properties:
+        service: { type: string, example: insights-service }
+        version: { type: string, example: 1.0.0, description: "`dev` when not set" }
+        commit: { type: string, example: abc1234, description: "`unknown` when not set" }
+        builtAt: { type: string, example: '2026-12-01T10:00:00Z', description: "`unknown` when not set" }
+    DenyReason:
+      type: string
+      description: |
+        Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+        403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+    DenyProblem:
+      description: A 403 from the permission check or a guard
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
+    Money:
+      type: object
+      description: A decimal amount as a string, with its currency (BGN for periods up to 2025, EUR from 2026)
+      required: [amount, currency]
+      properties:
+        amount: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', example: '120.00' }
+        currency: { type: string, enum: [BGN, EUR] }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: 'Stable machine-readable code' }
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+    Today:
+      type: object
+      description: Counts only; the BFF adds the lists and labels.
+      required: [memberId, asOf, myWork, waitingForMyReview, risk, myTimeThisWeek]
+      properties:
+        memberId: { type: string, format: uuid }
+        asOf: { type: string, format: date-time, description: When the projection was last updated }
+        myWork:
+          type: object
+          required: [open, dueToday, overdue]
+          properties:
+            open: { type: integer, minimum: 0 }
+            dueToday: { type: integer, minimum: 0 }
+            overdue: { type: integer, minimum: 0 }
+        waitingForMyReview:
+          type: object
+          required: [jobs, approvals, timesheets]
+          properties:
+            jobs: { type: integer, minimum: 0 }
+            approvals: { type: integer, minimum: 0, description: 'Client approvals the member asked for and is waiting on' }
+            timesheets: { type: integer, minimum: 0, description: 'Submitted timesheets to approve (`time.approve` holders only)' }
+        risk:
+          type: object
+          required: [atRisk, missed, amlDue, expiring]
+          properties:
+            atRisk: { type: integer, minimum: 0, description: Jobs whose deadline is close with work left }
+            missed: { type: integer, minimum: 0 }
+            amlDue: { type: integer, minimum: 0, description: AML reviews due }
+            expiring: { type: integer, minimum: 0, description: 'Powers of attorney and КЕП expiring' }
+        myTimeThisWeek:
+          type: object
+          required: [weekStart, hours, targetHours, submitted]
+          properties:
+            weekStart: { type: string, format: date }
+            hours: { type: string, pattern: '^[0-9]{1,3}(\.[0-9]{1,2})?$', example: '23.50' }
+            targetHours: { type: string, pattern: '^[0-9]{1,3}(\.[0-9]{1,2})?$', example: '40.00' }
+            submitted: { type: boolean }
+    ReportName:
+      type: string
+      enum: [wip, workload, aging, utilisation, deadlines-at-risk]
+    Report:
+      type: object
+      description: One report. `columns` names the keys of every row; the shape of `rows` follows `name`.
+      required: [name, asOf, rows]
+      properties:
+        name: { $ref: '#/components/schemas/ReportName' }
+        asOf: { type: string, format: date-time }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rows:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/WipRow'
+              - $ref: '#/components/schemas/WorkloadRow'
+              - $ref: '#/components/schemas/AgingRow'
+              - $ref: '#/components/schemas/UtilisationRow'
+              - $ref: '#/components/schemas/DeadlineRiskRow'
+        totals:
+          type: object
+          description: Sums over the rows; amounts are decimal strings in the currency of the period
+          additionalProperties: { type: string }
+    WipRow:
+      type: object
+      required: [clientId, openJobs, unbilledHours]
+      properties:
+        clientId: { type: string, format: uuid }
+        openJobs: { type: integer, minimum: 0 }
+        unbilledHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '12.50' }
+        unbilledAmount: { $ref: '#/components/schemas/Money' }
+    WorkloadRow:
+      type: object
+      required: [memberId, openJobs, plannedHours, capacityHours]
+      properties:
+        memberId: { type: string, format: uuid }
+        openJobs: { type: integer, minimum: 0 }
+        plannedHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '31.00' }
+        capacityHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '40.00' }
+    AgingRow:
+      type: object
+      required: [clientId, bucket, invoices, amount]
+      properties:
+        clientId: { type: string, format: uuid }
+        bucket: { type: string, enum: [current, d1_30, d31_60, d61_90, d90_plus] }
+        invoices: { type: integer, minimum: 0 }
+        amount: { $ref: '#/components/schemas/Money' }
+    UtilisationRow:
+      type: object
+      required: [memberId, billableHours, availableHours]
+      properties:
+        memberId: { type: string, format: uuid }
+        billableHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '112.00' }
+        availableHours: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$', example: '160.00' }
+    DeadlineRiskRow:
+      type: object
+      required: [deadlineId, clientId, due, state]
+      properties:
+        deadlineId: { type: string, format: uuid }
+        jobId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        assigneeId: { type: string, format: uuid }
+        due: { type: string, format: date }
+        state: { type: string, enum: [due_soon, missed] }
+        daysLeft: { type: integer, description: Negative when missed }
+    Planner:
+      type: object
+      required: [weekStart, weekEnd, items]
+      properties:
+        weekStart: { type: string, format: date }
+        weekEnd: { type: string, format: date }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PlannerItem' }
+    PlannerItem:
+      type: object
+      required: [date, kind, refId]
+      properties:
+        date: { type: string, format: date }
+        kind: { type: string, enum: [job_due, deadline, meeting, absence] }
+        refId: { type: string, format: uuid, description: 'Id of the job, deadline, meeting or absence' }
+        memberId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        state: { type: string, description: State key of the referenced record, example: in_progress }
+        startsAt: { type: string, format: date-time, description: Meetings only }
+    SearchType:
+      type: string
+      enum: [client, entity, person, job, file, invoice]
+    SearchResults:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SearchHit' }
+    SearchHit:
+      type: object
+      required: [type, id, label]
+      properties:
+        type: { $ref: '#/components/schemas/SearchType' }
+        id: { type: string, format: uuid }
+        label: { type: string, description: The matched name or number, example: Примерна Фирма ЕООД }
+        clientId: { type: string, format: uuid, description: The client group the hit belongs to }
+        state: { type: string, description: 'State key, when the type has one' }
+        rank: { type: number }

@@ -1,0 +1,1718 @@
+openapi: 3.1.0
+info:
+  title: conversation-service
+  version: 1.0.0-draft
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    Design only (AX01): the service is not built yet. conversation-service holds the firm workspace's conversations:
+    shared and personal mailboxes, inbound e-mail and its triage items (new, assigned, snoozed, done), threads per
+    client group tagged by entity, messages and client chat, the firm's outbound e-mail (draft to sent), team comments
+    with @mentions on any record, and message templates and snippets.
+
+    **The firm's own correspondence.** This service sends the e-mail the firm writes to its clients, through the
+    firm's own mailbox. That is an approved exception to the rule that notification-service sends all e-mail: a
+    message the firm writes is conversation; system notices (reminders, sign-in, receipts) stay with
+    notification-service.
+
+    **Records.** Mailboxes, triage items, threads, messages, mail and templates follow the firm record pattern: the
+    `RecordEnvelope` with `version` (`ETag` and `If-Match`), `status`, `actions` and `lock`; creates carry an
+    `Idempotency-Key`; edits are JSON Merge Patch. Status keys are listed per type but are open in practice; a
+    client shows an unknown key with a generic label. Comments are their own small shape, keyed by a record
+    reference (`work:job:{id}`).
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`); every operation is checked with the
+    shared decision function (`x-permission`). The firm comes from the token `ws` (the active firm) and every row
+    is scoped to it: a record of another firm, or of a restricted client, answers 404 `not_found`. The inbound
+    webhook has no token; it is checked by the per-mailbox token and the provider signature.
+
+    **No personal data in events or logs.** Message bodies, subjects, addresses and comment text are personal data:
+    they are stored encrypted, returned only by these operations, and never put in events, logs or history lines.
+    Events carry ids and codes only. Errors are problem details (`application/problem+json`, RFC 9457) with a
+    stable `code`. Examples use made-up names.
+servers:
+  - url: http://localhost:8093
+    description: Local development
+tags:
+  - name: mailboxes
+    description: Shared and personal mailboxes
+  - name: triage
+    description: Inbound e-mail waiting for the firm
+  - name: threads
+    description: Conversations per client group, tagged by entity
+  - name: messages
+    description: Messages and client chat
+  - name: mail
+    description: The firm's outbound e-mail
+  - name: templates
+    description: Message templates and snippets
+  - name: comments
+    description: Team comments on any record
+  - name: inbound
+    description: Provider webhook
+  - name: operations
+    description: Health and build identity
+security:
+  - bearer: []
+paths:
+  /v1/mailboxes:
+    get:
+      tags: [mailboxes]
+      operationId: listMailboxes
+      summary: List shared and personal mailboxes
+      description: |
+        Every mailbox of the firm that feeds Triage. Listing needs `mail.read`; changing one needs `firm.manage`.
+      x-permission: mail.read
+      parameters:
+        - { name: status, in: query, required: false, description: "Status key (`setup`, `testing`, `live`, `paused`)", schema: { type: string } }
+        - { name: kind, in: query, required: false, description: "shared or personal", schema: { type: string } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of shared and personal mailboxes, with `counts` per status on the first page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [mailboxes]
+      operationId: createMailbox
+      summary: Create a mailbox
+      description: |
+        Connects a mailbox. The service makes the per-mailbox inbound address and its secret token; the token is shown once in `inboundAddress` of the created record and never again.
+        A new mailbox starts in `setup`.
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MailboxData' }
+      responses:
+        '201':
+          description: The new a mailbox
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mailbox' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/mailboxes/{id}:
+    get:
+      tags: [mailboxes]
+      operationId: getMailbox
+      summary: Read a mailbox
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The a mailbox
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mailbox' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [mailboxes]
+      operationId: updateMailbox
+      summary: Edit a mailbox
+      description: |
+        Change the owner or the method. The address itself cannot change once the mailbox is live.
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/MailboxData' }
+      responses:
+        '200':
+          description: The a mailbox after the change
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mailbox' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [mailboxes]
+      operationId: deleteMailbox
+      summary: Delete a mailbox
+      description: |
+        Disconnects the mailbox and revokes its token. Triage items already created stay. Not allowed while the mailbox is the sender of a scheduled e-mail (409 `delete_not_allowed`).
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/mailboxes/{id}/transitions:
+    post:
+      tags: [mailboxes]
+      operationId: transitionMailbox
+      summary: Move a mailbox to another status
+      description: |
+        `setup` to `testing` sends the test e-mail; the first inbound message moves it to `live` (automatic). `live` and `paused` switch both ways.
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The a mailbox after the move
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mailbox' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/mailboxes/{id}/history:
+    get:
+      tags: [mailboxes]
+      operationId: getMailboxHistory
+      summary: History of a mailbox
+      description: |
+        Lines name the changed fields; message bodies and subjects are never repeated.
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/triage-items:
+    get:
+      tags: [triage]
+      operationId: listTriageItems
+      summary: List triage items (inbound e-mail waiting for the firm)
+      description: |
+        Items from every mailbox the caller may read, oldest unassigned first unless `sort` says otherwise. Items are created by the inbound webhook and by the BFF when a portal contact tells the firm about a change; there is no create operation.
+      x-permission: mail.read
+      parameters:
+        - { name: status, in: query, required: false, description: "Status key (`new`, `assigned`, `snoozed`, `done`)", schema: { type: string } }
+        - { name: assignee, in: query, required: false, description: "Member id", schema: { type: string, format: uuid } }
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id", schema: { type: string, format: uuid } }
+        - { name: mailbox, in: query, required: false, description: "Mailbox id", schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of triage items (inbound e-mail waiting for the firm), with `counts` per status on the first page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/triage-items/{id}:
+    get:
+      tags: [triage]
+      operationId: getTriageItem
+      summary: Read a triage item
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The a triage item
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriageItem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/triage-items/{id}/history:
+    get:
+      tags: [triage]
+      operationId: getTriageItemHistory
+      summary: History of a triage item
+      description: |
+        Lines name the changed fields; message bodies and subjects are never repeated.
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/triage-items/bulk:
+    post:
+      tags: [triage]
+      operationId: bulkTriageItems
+      summary: Run one action on many triage items (inbound e-mail waiting for the firm)
+      description: |
+        Actions: `assign`, `snooze`, `done` (same `input` as the single commands). Partial success is reported per id.
+      x-permission: triage.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkRequest' }
+      responses:
+        '200':
+          description: A result per id (partial success is normal)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/triage-items/{id}/assign:
+    post:
+      tags: [triage]
+      operationId: assignTriageItem
+      summary: Assign to a member
+      description: |
+        Moves `new`, `assigned` or `snoozed` to `assigned`. Assigning to oneself is the "Assign to me" button.
+      x-permission: triage.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignInput' }
+      responses:
+        '200':
+          description: The triage item after the command
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriageItem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/triage-items/{id}/snooze:
+    post:
+      tags: [triage]
+      operationId: snoozeTriageItem
+      summary: Hide until a time
+      description: |
+        Moves to `snoozed`; at `until` the item returns to `assigned` (or `new` when it had no assignee).
+      x-permission: triage.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SnoozeInput' }
+      responses:
+        '200':
+          description: The triage item after the command
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriageItem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/triage-items/{id}/file:
+    post:
+      tags: [triage]
+      operationId: fileTriageItem
+      summary: File the e-mail to a client
+      description: |
+        Tags the message thread to a client group and entity. With `saveAttachments` the attachments are sent to document-service as uploads in "To sort" (event, no body). Does not close the item; the next step is `done` or `to-task`.
+      x-permission: triage.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileInput' }
+      responses:
+        '200':
+          description: The triage item after the command
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriageItem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/triage-items/{id}/to-task:
+    post:
+      tags: [triage]
+      operationId: triageItemToTask
+      summary: Make the e-mail a task
+      description: |
+        Asks work-service (event `work.create_task`) for a task linked to the item and records its id in `data.taskId`. The e-mail body is not copied into the task, which holds a link only. The item becomes `done` with resolution `task`.
+      x-permission: triage.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ToTaskInput' }
+      responses:
+        '200':
+          description: The triage item after the command
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriageItem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/triage-items/{id}/done:
+    post:
+      tags: [triage]
+      operationId: doneTriageItem
+      summary: Close the item
+      description: |
+        Moves to `done` with a `resolution`. A closed item is reopened with `assign`.
+      x-permission: triage.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DoneInput' }
+      responses:
+        '200':
+          description: The triage item after the command
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriageItem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/threads:
+    get:
+      tags: [threads]
+      operationId: listThreads
+      summary: List conversation threads per client group
+      description: |
+        Threads grouped by client group, each tagged with the entities it is about. `q` matches the subject only, never message bodies. Threads are created by inbound mail, by the first outbound e-mail and by the first chat message; there is no create operation.
+      x-permission: mail.read
+      parameters:
+        - { name: status, in: query, required: false, description: "Status key (`open`, `archived`)", schema: { type: string } }
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id the thread is tagged with", schema: { type: string, format: uuid } }
+        - { name: channel, in: query, required: false, description: "email or chat", schema: { type: string } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of conversation threads per client group, with `counts` per status on the first page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/threads/{id}:
+    get:
+      tags: [threads]
+      operationId: getThread
+      summary: Read a thread
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The a thread
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Thread' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [threads]
+      operationId: updateThread
+      summary: Edit a thread
+      description: |
+        Change the entity tags or the subject. Moving a thread to another client group is `file` on its triage item.
+      x-permission: triage.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/ThreadData' }
+      responses:
+        '200':
+          description: The a thread after the change
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Thread' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/threads/{id}/transitions:
+    post:
+      tags: [threads]
+      operationId: transitionThread
+      summary: Move a thread to another status
+      description: |
+        `open` and `archived` switch both ways.
+      x-permission: triage.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The a thread after the move
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Thread' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/threads/{id}/history:
+    get:
+      tags: [threads]
+      operationId: getThreadHistory
+      summary: History of a thread
+      description: |
+        Lines name the changed fields; message bodies and subjects are never repeated.
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/messages:
+    get:
+      tags: [messages]
+      operationId: listMessages
+      summary: List the messages of a thread
+      description: |
+        Oldest first. Bodies are personal data: they are returned here and nowhere else (not in events, logs or history).
+        Client chat and e-mail share the thread; `channel` tells them apart.
+      x-permission: mail.read
+      parameters:
+        - { name: thread, in: query, required: true, description: Thread id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of messages
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [messages]
+      operationId: sendChatMessage
+      summary: Send a client chat message
+      description: |
+        A firm member writes to the client in the portal chat of the thread (created on first use). The client answers through the BFF, which checks `portal.message` and writes with a service token acting for the contact.
+        E-mail goes through `/v1/mail`, not here.
+      x-permission: mail.send
+      x-permission-note: 'a portal contact writing through the BFF needs `portal.message`, decided by the BFF and the contact grant'
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageData' }
+      responses:
+        '201':
+          description: The new message
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/messages/{id}:
+    get:
+      tags: [messages]
+      operationId: getMessage
+      summary: Read one message
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The message
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/messages/{id}/transitions:
+    post:
+      tags: [messages]
+      operationId: transitionMessage
+      summary: Mark a message read or unread
+      description: |
+        Only `received` and `read` switch; sent messages do not change. Messages are never edited or deleted here: they go with the client file.
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The message after the move
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/mail:
+    get:
+      tags: [mail]
+      operationId: listMail
+      summary: List firm e-mails to clients
+      description: |
+        The firm's own correspondence. Reading needs `mail.read`, writing and sending need `mail.send`.
+      x-permission: mail.read
+      parameters:
+        - { name: status, in: query, required: false, description: "Status key (`draft`, `scheduled`, `sent`, `opened`, `replied`, `bounced`)", schema: { type: string } }
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id", schema: { type: string, format: uuid } }
+        - { name: assignee, in: query, required: false, description: "Member id of the author", schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of firm e-mails to clients, with `counts` per status on the first page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [mail]
+      operationId: createMail
+      summary: Create an e-mail
+      description: |
+        Creates a draft (optionally from a template with `templateId`; the service fills the placeholders). Nothing is sent until `send`.
+      x-permission: mail.send
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MailData' }
+      responses:
+        '201':
+          description: The new an e-mail
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/mail/{id}:
+    get:
+      tags: [mail]
+      operationId: getMail
+      summary: Read an e-mail
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The an e-mail
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mail' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [mail]
+      operationId: updateMail
+      summary: Edit an e-mail
+      description: |
+        Edit a draft or scheduled e-mail. After sending the record is locked (409 `record_locked`, lock reason `mail_sent`).
+      x-permission: mail.send
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/MailData' }
+      responses:
+        '200':
+          description: The an e-mail after the change
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [mail]
+      operationId: deleteMail
+      summary: Delete an e-mail
+      description: |
+        Deletes a draft or cancels a scheduled e-mail. A sent e-mail cannot be deleted (409 `record_locked`, `mail_sent`).
+      x-permission: mail.send
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/mail/{id}/transitions:
+    post:
+      tags: [mail]
+      operationId: transitionMail
+      summary: Move an e-mail to another status
+      description: |
+        For the states the provider reports: `sent` to `opened` or `replied` (automatic from provider events), `sent` to `bounced`, and `bounced` back to `sent` to resend. Sending a draft is `send`.
+      x-permission: mail.send
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The an e-mail after the move
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/mail/{id}/history:
+    get:
+      tags: [mail]
+      operationId: getMailHistory
+      summary: History of an e-mail
+      description: |
+        Lines name the changed fields; message bodies and subjects are never repeated.
+      x-permission: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/mail/{id}/send:
+    post:
+      tags: [mail]
+      operationId: sendMail
+      summary: Send an e-mail now or at a time
+      description: |
+        Moves `draft` to `sent` (or to `scheduled` when `sendAt` is set). The service sends through the firm's own mailbox of `data.mailboxId`: this is the approved exception to the rule that notification-service sends all e-mail. The record is locked with `mail_sent` once sent. A bounce comes back as a provider event.
+      x-permission: mail.send
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendInput' }
+      responses:
+        '200':
+          description: The e-mail after sending
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/templates:
+    get:
+      tags: [templates]
+      operationId: listTemplates
+      summary: List message templates and snippets
+      description: |
+        Every member reads templates (`firm.read`) because every member writes e-mail; only `firm.manage` changes them. A snippet is a short reusable text; a template is a whole message with a subject.
+      x-permission: firm.read
+      parameters:
+        - { name: status, in: query, required: false, description: "Status key (`draft`, `live`, `archived`)", schema: { type: string } }
+        - { name: kind, in: query, required: false, description: "template or snippet", schema: { type: string } }
+        - { name: category, in: query, required: false, description: "Category such as `mail`, `request`, `nra-letter`", schema: { type: string } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of message templates and snippets, with `counts` per status on the first page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [templates]
+      operationId: createTemplate
+      summary: Create a template or snippet
+      description: |
+        Creates a draft template or snippet. Placeholders are `{{client}}`, `{{entity}}`, `{{deadline}}` and similar names listed in `variables`; the body holds no client data.
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TemplateData' }
+      responses:
+        '201':
+          description: The new a template or snippet
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Template' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/templates/{id}:
+    get:
+      tags: [templates]
+      operationId: getTemplate
+      summary: Read a template or snippet
+      x-permission: firm.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The a template or snippet
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Template' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [templates]
+      operationId: updateTemplate
+      summary: Edit a template or snippet
+      description: |
+        Edit text or category. A published template stays editable; mail already made from it is unchanged.
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/TemplateData' }
+      responses:
+        '200':
+          description: The a template or snippet after the change
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Template' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [templates]
+      operationId: deleteTemplate
+      summary: Delete a template or snippet
+      description: |
+        Deletes a draft. A published template is archived instead (409 `delete_not_allowed`, reason `published`).
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/templates/{id}/transitions:
+    post:
+      tags: [templates]
+      operationId: transitionTemplate
+      summary: Move a template or snippet to another status
+      description: |
+        `draft` to `live` publishes to the firm; `live` and `archived` switch both ways.
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The a template or snippet after the move
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Template' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/templates/{id}/history:
+    get:
+      tags: [templates]
+      operationId: getTemplateHistory
+      summary: History of a template or snippet
+      description: |
+        Lines name the changed fields; message bodies and subjects are never repeated.
+      x-permission: firm.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/comments:
+    get:
+      tags: [comments]
+      operationId: listComments
+      summary: The comment thread of a record
+      description: |
+        Oldest first, for the record named by `record`, a reference such as `work:job:{id}`. Mentions are returned as member ids; the BFF resolves names.
+        The service asks the owning service whether the caller may read that record and answers 404 when not.
+      x-permission: firm.read
+      x-permission-note: 'the record''s own read permission (for example `job.read`) is decided in service by asking the owning service; the answer is 404 when it fails'
+      parameters:
+        - { name: record, in: query, required: true, description: "Record reference, service:type:id", schema: { $ref: '#/components/schemas/RecordRef' } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of comments
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommentPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [comments]
+      operationId: createComment
+      summary: Comment on a record, mentioning colleagues
+      description: |
+        Every `@mention` must be an active member of the firm who may read the record (else 400 `mention_not_allowed`). Each mention raises `mention.created` (ids only) for notification-service. The comment text is personal data and stays out of events and logs.
+      x-permission: comment.write
+      x-permission-note: 'the record''s own read permission is also decided in service; the answer is 404 when the caller cannot read the record'
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentInput' }
+      responses:
+        '201':
+          description: The new comment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/comments/{id}:
+    patch:
+      tags: [comments]
+      operationId: updateComment
+      summary: Edit own comment
+      description: |
+        Only the author edits a comment (others get 403 `permission_missing`). `editedAt` is set.
+      x-permission: comment.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/CommentInput' }
+      responses:
+        '200':
+          description: The comment after the change
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [comments]
+      operationId: deleteComment
+      summary: Delete own comment
+      description: |
+        The author, or a member with `firm.manage`, deletes it. The text is erased and a "comment deleted" line stays.
+      x-permission: comment.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/inbound/{mailboxToken}:
+    post:
+      tags: [inbound]
+      operationId: receiveInboundMail
+      summary: Inbound e-mail from the mail provider (webhook)
+      description: |
+        The provider posts each message sent to a mailbox's inbound address. The path token identifies the mailbox
+        and must match; the provider's signature header is checked against the firm's webhook secret over the raw
+        body, and a timestamp older than five minutes is refused. A repeat of the same `messageId` answers 202 and
+        creates nothing. A good message creates or extends a thread, stores the body encrypted and creates a triage
+        item (`new`); the first message of a `setup` or `testing` mailbox makes it `live`. The event
+        `message.received` carries ids only. The body is never logged.
+      security: []
+      x-permission: none
+      x-permission-reason: 'provider webhook, per-mailbox token and signature checked'
+      parameters:
+        - name: mailboxToken
+          in: path
+          required: true
+          description: Secret per-mailbox token from the inbound address
+          schema: { type: string, minLength: 32, maxLength: 128 }
+        - name: X-Signature
+          in: header
+          required: true
+          description: HMAC-SHA256 of the raw body with the webhook secret, hex
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+        - name: X-Timestamp
+          in: header
+          required: true
+          description: Provider time of sending (RFC 3339)
+          schema: { type: string, format: date-time }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InboundMail' }
+      responses:
+        '202': { description: Accepted (or already received) }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/Problem' }
+  /actuator/health/liveness:
+    get:
+      tags: [operations]
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+  /version:
+    get:
+      tags: [operations]
+      operationId: version
+      summary: Which build is running (public)
+      security: []
+      x-permission: none
+      x-permission-reason: 'build identity only; no data'
+      responses:
+        '200':
+          description: The running build
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionInfo' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from identity-service (RS256, audience `taxfiller-api`). Firm members carry `ws` (the active firm)
+        and `ws_roles` (their firm roles); portal contacts carry `ws` and `ws_roles: [contact]`.
+  parameters:
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`.
+      schema: { type: string, example: '"7"' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A client-made UUID; a retry with the same key returns the first answer and creates nothing new.
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page (opaque)
+      schema: { type: string, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Query:
+      name: q
+      in: query
+      required: false
+      description: Free text, matched against names and numbers (PostgreSQL full text with trigram)
+      schema: { type: string, maxLength: 200 }
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: A field name, `-` in front for descending (`-due`)
+      schema: { type: string, maxLength: 40 }
+  headers:
+    ETag:
+      description: The record `version`, quoted
+      schema: { type: string, example: '"7"' }
+  responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotFound:
+      description: "`not_found`: no such record, or the caller may not know it exists (another firm, a restricted client)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: |
+        `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
+        `delete_not_allowed` (with `reason`) or `duplicate`
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ConflictProblem' }
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    VersionInfo:
+      type: object
+      required: [service, version, commit, builtAt]
+      properties:
+        service: { type: string, example: practice-service }
+        version: { type: string, example: 1.0.0, description: "`dev` when not set" }
+        commit: { type: string, example: abc1234, description: "`unknown` when not set" }
+        builtAt: { type: string, example: '2026-12-01T10:00:00Z', description: "`unknown` when not set" }
+    DenyReason:
+      type: string
+      description: |
+        Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+        403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+    DenyProblem:
+      description: A 403 from the permission check or a guard
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
+    LockReason:
+      type: string
+      description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+      enum: [invoice_issued, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
+    ConflictProblem:
+      description: A 409
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate] }
+            lockReason: { $ref: '#/components/schemas/LockReason' }
+            reason: { type: string, description: 'Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...)' }
+            currentVersion: { type: integer, description: With `record_changed` }
+    Status:
+      type: object
+      description: The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out).
+      required: [key, tone]
+      properties:
+        key: { type: string, example: review }
+        label: { type: string, example: In review }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+    Action:
+      type: object
+      description: Something this caller may do to the record now. The server decides; the client never hard-codes guards.
+      required: [key, kind]
+      properties:
+        key: { type: string, example: approve }
+        label: { type: string, description: Added by the BFF }
+        kind: { type: string, enum: [transition, edit, delete, command] }
+        to: { type: string, description: Target status key of a transition }
+        input:
+          type: array
+          description: Fields the action asks for (`comment`, `nraNumber`, `filedAt`)
+          items: { type: string }
+    Lock:
+      type: [object, 'null']
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/LockReason' }
+        since: { type: string, format: date-time }
+    RecordEnvelope:
+      type: object
+      description: |
+        Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+        of its type); `version` goes back in `If-Match`; `links` are relative paths.
+      required: [id, type, version, firmId, data, status, actions, lock]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, example: job }
+        version: { type: integer, minimum: 1 }
+        firmId: { type: string, format: uuid }
+        data: { type: object }
+        status: { $ref: '#/components/schemas/Status' }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/Action' }
+        lock: { $ref: '#/components/schemas/Lock' }
+        links:
+          type: object
+          additionalProperties: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RecordPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/RecordEnvelope' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          description: Records per status key for the filter chips (first page only)
+          additionalProperties: { type: integer }
+    TransitionRequest:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string, description: Target status key (one of the record's `actions`) }
+        input:
+          type: object
+          description: The fields the action asks for
+          additionalProperties: true
+    HistoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryLine' }
+        nextCursor: { type: [string, 'null'] }
+    HistoryLine:
+      type: object
+      description: One change. Field values are not repeated here when they hold personal data; `changes` names the fields.
+      required: [at, actorId, kind]
+      properties:
+        at: { type: string, format: date-time }
+        actorId: { type: string, description: 'Member id, contact id or `system`' }
+        kind: { type: string, enum: [created, edited, transition, deleted, restored, comment, system] }
+        from: { type: string, description: Status key before a transition }
+        to: { type: string, description: Status key after a transition }
+        changes:
+          type: array
+          items: { type: string, description: Changed field name }
+        note: { type: string, maxLength: 500 }
+    BulkRequest:
+      type: object
+      required: [ids, action]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, format: uuid }
+        action: { type: string, description: "An action key (`assign`, `approve`, `archive`)" }
+        input: { type: object, additionalProperties: true }
+    BulkResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [id, ok]
+            properties:
+              id: { type: string, format: uuid }
+              ok: { type: boolean }
+              code: { type: string, description: The error code when not ok }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: 'Stable machine-readable code' }
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+    RecordRef:
+      type: string
+      description: 'Reference to a record of any service: `<service>:<type>:<uuid>`'
+      pattern: '^[a-z]+:[a-z-]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      example: 'work:job:7f0c1d2e-3a4b-4c5d-8e6f-0a1b2c3d4e5f'
+    AttachmentRef:
+      type: object
+      description: A file held by document-service (the bytes never pass through this service)
+      required: [documentId]
+      properties:
+        documentId: { type: string, format: uuid }
+        mimeType: { type: string, example: application/pdf }
+        sizeBytes: { type: integer, minimum: 0 }
+    MailboxData:
+      type: object
+      required: [address, kind, method]
+      properties:
+        address: { type: string, format: email, example: office@example.test }
+        kind: { type: string, enum: [shared, personal] }
+        ownerId: { type: string, format: uuid, description: 'Member who owns a personal mailbox, or looks after a shared one' }
+        method: { type: string, enum: [forwarding, microsoft365], description: How mail arrives; forwarding uses the inbound address }
+        inboundAddress: { type: string, description: 'Per-mailbox inbound address; read-only; its secret token is shown once, in the response to create' }
+        lastReceivedAt: { type: string, format: date-time }
+    TriageItemData:
+      type: object
+      properties:
+        mailboxId: { type: string, format: uuid }
+        threadId: { type: string, format: uuid }
+        messageId: { type: string, format: uuid }
+        fromAddress: { type: string, format: email, example: anna@example.test }
+        subject: { type: string, maxLength: 300 }
+        receivedAt: { type: string, format: date-time }
+        attachmentCount: { type: integer, minimum: 0 }
+        clientId: { type: [string, 'null'], format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+        assigneeId: { type: [string, 'null'], format: uuid }
+        snoozedUntil: { type: [string, 'null'], format: date-time }
+        resolution: { type: [string, 'null'], enum: [replied, task, filed, archived, null] }
+        taskId: { type: [string, 'null'], format: uuid, description: 'The work-service task made by `to-task`' }
+    AssignInput:
+      type: object
+      required: [assigneeId]
+      properties:
+        assigneeId: { type: string, format: uuid }
+    SnoozeInput:
+      type: object
+      required: [until]
+      properties:
+        until: { type: string, format: date-time }
+    FileInput:
+      type: object
+      required: [clientId]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        saveAttachments: { type: boolean, default: false }
+    ToTaskInput:
+      type: object
+      properties:
+        title: { type: string, maxLength: 200 }
+        assigneeId: { type: string, format: uuid }
+        due: { type: string, format: date }
+    DoneInput:
+      type: object
+      required: [resolution]
+      properties:
+        resolution: { type: string, enum: [replied, task, filed, archived] }
+    ThreadData:
+      type: object
+      properties:
+        clientId: { type: [string, 'null'], format: uuid }
+        entityIds: { type: array, items: { type: string, format: uuid } }
+        subject: { type: string, maxLength: 300 }
+        channel: { type: string, enum: [email, chat] }
+        messageCount: { type: integer, minimum: 0 }
+        lastMessageAt: { type: string, format: date-time }
+        unreadCount: { type: integer, minimum: 0 }
+    MessageData:
+      type: object
+      required: [threadId, body]
+      properties:
+        threadId: { type: string, format: uuid }
+        direction: { type: string, enum: [in, out], description: Read-only }
+        channel: { type: string, enum: [email, chat], description: Read-only }
+        authorKind: { type: string, enum: [member, contact, external], description: Read-only }
+        authorId: { type: string, description: Member or contact id; read-only }
+        body: { type: string, maxLength: 20000, description: Personal data; never in events or logs }
+        attachments: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/AttachmentRef' } }
+        sentAt: { type: string, format: date-time, description: Read-only }
+    MailData:
+      type: object
+      required: [clientId, to, subject, body]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+        threadId: { type: [string, 'null'], format: uuid, description: Set when this is a reply }
+        mailboxId: { type: string, format: uuid, description: The firm mailbox it is sent from }
+        templateId: { type: [string, 'null'], format: uuid }
+        to: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: email, example: tania@example.test } }
+        cc: { type: array, maxItems: 20, items: { type: string, format: email, example: boris@example.test } }
+        subject: { type: string, maxLength: 300 }
+        body: { type: string, maxLength: 50000, description: Personal data; never in events or logs }
+        attachments: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/AttachmentRef' } }
+        sendAt: { type: [string, 'null'], format: date-time }
+        sentAt: { type: [string, 'null'], format: date-time }
+    SendInput:
+      type: object
+      properties:
+        sendAt: { type: string, format: date-time, description: Later than now; leave out to send now }
+    TemplateData:
+      type: object
+      required: [kind, name, body]
+      properties:
+        kind: { type: string, enum: [template, snippet] }
+        category: { type: string, example: mail, description: 'Open list: mail, request, nra-letter, proposal, invoice' }
+        name: { type: string, maxLength: 120, example: Document reminder }
+        subject: { type: string, maxLength: 300, description: Templates only }
+        body: { type: string, maxLength: 20000, example: 'Hello {{client}}, please send {{documents}} by {{deadline}}.' }
+        language: { type: string, enum: [bg, en] }
+        variables: { type: array, items: { type: string, example: client } }
+    CommentInput:
+      type: object
+      required: [body]
+      properties:
+        record: { $ref: '#/components/schemas/RecordRef' }
+        body: { type: string, minLength: 1, maxLength: 5000, description: Personal data; never in events or logs }
+        mentions: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: Member ids mentioned in the text }
+    Comment:
+      type: object
+      required: [id, record, authorId, body, mentions, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        record: { $ref: '#/components/schemas/RecordRef' }
+        authorId: { type: string, format: uuid }
+        body: { type: string }
+        mentions: { type: array, items: { type: string, format: uuid } }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        editedAt: { type: [string, 'null'], format: date-time }
+    CommentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Comment' }
+        nextCursor: { type: [string, 'null'] }
+    InboundMail:
+      type: object
+      description: The provider's parsed message (field names are mapped by the provider adapter)
+      required: [messageId, from, to, receivedAt]
+      properties:
+        messageId: { type: string, maxLength: 300, description: The provider's id; makes the call idempotent }
+        inReplyTo: { type: string, maxLength: 300 }
+        from: { type: string, format: email, example: sender@example.test }
+        to: { type: array, minItems: 1, items: { type: string, format: email, example: office@example.test } }
+        subject: { type: string, maxLength: 998 }
+        text: { type: string, maxLength: 200000 }
+        receivedAt: { type: string, format: date-time }
+        attachments:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            required: [contentRef]
+            properties:
+              contentRef: { type: string, description: Where the provider holds the bytes for a short time }
+              mimeType: { type: string }
+              sizeBytes: { type: integer, minimum: 0 }
+    Mailbox:
+      description: A mailbox record
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/MailboxData' }
+            status:
+              properties:
+                key: { enum: [setup, testing, live, paused] }
+    TriageItem:
+      description: A triage item record
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/TriageItemData' }
+            status:
+              properties:
+                key: { enum: [new, assigned, snoozed, done] }
+    Thread:
+      description: A thread record
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/ThreadData' }
+            status:
+              properties:
+                key: { enum: [open, archived] }
+    Message:
+      description: A message record
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/MessageData' }
+            status:
+              properties:
+                key: { enum: [received, read, sent] }
+    Mail:
+      description: A firm e-mail record
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/MailData' }
+            status:
+              properties:
+                key: { enum: [draft, scheduled, sent, opened, replied, bounced] }
+    Template:
+      description: A template or snippet record
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/TemplateData' }
+            status:
+              properties:
+                key: { enum: [draft, live, archived] }

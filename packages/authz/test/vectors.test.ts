@@ -3,15 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import {
   DENY_REASONS,
+  FIRM_ROLES,
   PERMISSIONS,
   ROLES,
   SERVICE_SETS,
+  WORKFLOW_DENY_REASONS,
   decide,
   isPermission,
   type Decision,
   type Grant,
   type DecisionContext,
   type Permission,
+  type RelationshipKind,
   type Resource,
   type RoleName,
   type Subject,
@@ -38,8 +41,10 @@ const SUBJECT_KEYS = [
   'breakGlassTicket',
   'breakGlassSubject',
   'service',
+  'ws',
+  'wsRoles',
 ];
-const RESOURCE_KEYS = ['type', 'id', 'owner', 'taxYear', 'locked'];
+const RESOURCE_KEYS = ['type', 'id', 'owner', 'taxYear', 'locked', 'firm', 'client'];
 const CASE_KEYS = ['name', 'subject', 'permission', 'resource', 'context', 'expect'];
 const GRANT_KEYS = ['id', 'scopes', 'taxYears', 'expiresAt'];
 
@@ -80,6 +85,8 @@ function toSubject(raw: Raw): Subject {
     azp: raw.azp as string | undefined,
     breakGlassTicket: raw.breakGlassTicket as string | undefined,
     breakGlassSubject: raw.breakGlassSubject as string | undefined,
+    ws: raw.ws as string | undefined,
+    wsRoles: strings(raw.wsRoles),
   };
 }
 
@@ -91,13 +98,39 @@ function toResource(raw: Raw): Resource {
     owner: raw.owner as string | undefined,
     taxYear: raw.taxYear as number | undefined,
     locked: (raw.locked as boolean | undefined) ?? false,
+    firm: raw.firm as string | undefined,
+    client: raw.client as string | undefined,
   };
 }
 
 function toContext(raw: Raw): DecisionContext {
-  checkKeys(raw, ['now', 'revokedGrants'], 'context');
+  checkKeys(
+    raw,
+    ['now', 'revokedGrants', 'inactiveMembers', 'restrictedClients', 'portalAccess'],
+    'context',
+  );
   const now = new Date(raw.now as string);
-  return { now: () => now, revokedGrantIds: new Set(strings(raw.revokedGrants)) };
+  const restricted = (raw.restrictedClients as Record<string, string[]> | undefined) ?? {};
+  const portal = (raw.portalAccess as Record<string, Record<string, string[]>> | undefined) ?? {};
+  return {
+    now: () => now,
+    revokedGrantIds: new Set(strings(raw.revokedGrants)),
+    inactiveMembers: new Set(strings(raw.inactiveMembers)),
+    restrictedClients: new Map(
+      Object.entries(restricted).map(([client, subs]) => [client, new Set(subs)]),
+    ),
+    portalAccess: new Map(
+      Object.entries(portal).map(([sub, clients]) => [
+        sub,
+        new Map(
+          Object.entries(clients).map(([client, rights]) => [
+            client,
+            new Set(rights.filter(isPermission)),
+          ]),
+        ),
+      ]),
+    ),
+  };
 }
 
 function toExpected(raw: Raw): Decision {
@@ -111,7 +144,7 @@ function toExpected(raw: Raw): Decision {
   checkKeys(raw, ['decision', 'relationship', 'bundle', 'needsSecondApprover'], 'expect');
   return {
     decision: 'allow',
-    relationship: raw.relationship as 'owner' | 'delegate' | 'staff' | 'service',
+    relationship: raw.relationship as RelationshipKind,
     bundle: raw.bundle as string,
     needsSecondApprover: (raw.needsSecondApprover as boolean | undefined) ?? false,
   };
@@ -164,8 +197,29 @@ describe('decision vectors', () => {
       if (expected.decision === 'deny') reasons.add(expected.reason);
       else relationships.add(expected.relationship);
     }
-    expect([...reasons].sort()).toEqual(Object.keys(DENY_REASONS).sort());
-    expect([...relationships].sort()).toEqual(['delegate', 'owner', 'service', 'staff']);
+    const decidable = Object.keys(DENY_REASONS).filter(
+      (reason) => !(WORKFLOW_DENY_REASONS as readonly string[]).includes(reason),
+    );
+    expect([...reasons].sort()).toEqual(decidable.sort());
+    expect([...relationships].sort()).toEqual([
+      'contact',
+      'delegate',
+      'member',
+      'owner',
+      'service',
+      'staff',
+    ]);
+  });
+
+  it('tries every firm role as a member allow bundle', () => {
+    const bundles = new Set(
+      vectors.flatMap((v) =>
+        v.expected.decision === 'allow' && v.expected.relationship === 'member'
+          ? [v.expected.bundle]
+          : [],
+      ),
+    );
+    expect([...bundles].sort()).toEqual(Object.keys(FIRM_ROLES).sort());
   });
 
   it('tries every in-person permission with an actor', () => {

@@ -1,12 +1,11 @@
 """The permission decision over the generated catalogue; same order of checks as the Kotlin decider.
 
 Pure: no I/O, time from the context. Order: (1) the relationships the subject has to the
-resource (service, owner, delegate, staff roles), the first whose bundle holds the permission wins;
-none at all is not_found or staff_role_required. (2) No bundle holds it: in-person, staff-role or
-plain missing permission. (3) The conditions of the winner. (4) Allow.
+resource (service, owner, delegate, staff roles; on a firm record member and contact), the first
+whose bundle holds the permission wins; none at all is not_found or staff_role_required. (2) No
+bundle holds it: in-person, staff-role, partner-only or plain missing permission. (3) The
+conditions of the winner. (4) Allow.
 """
-
-from dataclasses import dataclass
 
 from docscan.authz.catalogue import (
     DELEGATE_SCOPES,
@@ -16,6 +15,7 @@ from docscan.authz.catalogue import (
     SERVICE_SETS,
     STAFF_CLIENTS,
 )
+from docscan.authz.firm import Candidate, firm_candidates, inactive_reason, partner_only
 from docscan.authz.model import (
     Allow,
     Decision,
@@ -23,7 +23,6 @@ from docscan.authz.model import (
     Deny,
     Grant,
     Person,
-    RelationshipKind,
     Resource,
     Service,
     Subject,
@@ -40,47 +39,34 @@ SECOND_FACTOR_METHODS: frozenset[str] = frozenset({"otp", "mfa"})
 USER_ROLES: frozenset[str] = frozenset({"TAX_USER", "ACCOUNTANT"})
 
 
-@dataclass(frozen=True)
-class _Candidate:
-    """One relationship the subject has to the resource, with what its bundle holds."""
-
-    kind: RelationshipKind
-    bundle: str
-    permissions: frozenset[str]
-    conditional: dict[str, str]
-
-    def covers(self, permission: str) -> bool:
-        return permission in self.permissions or permission in self.conditional
-
-
-def _service_candidate(subject: Service) -> _Candidate | None:
+def _service_candidate(subject: Service) -> Candidate | None:
     service_set = SERVICE_SETS.get(subject.name)
     if service_set is None:
         return None
-    return _Candidate("service", subject.name, service_set.permissions, {})
+    return Candidate("service", subject.name, service_set.permissions, {})
 
 
-def _owner_candidate() -> _Candidate:
+def _owner_candidate() -> Candidate:
     owner = RELATIONSHIPS["owner"]
-    return _Candidate("owner", "owner", owner.permissions, owner.conditional)
+    return Candidate("owner", "owner", owner.permissions, owner.conditional)
 
 
-def _delegate_candidate(grant: Grant) -> _Candidate:
+def _delegate_candidate(grant: Grant) -> Candidate:
     delegate = RELATIONSHIPS["delegate"]
     scoped = {DELEGATE_SCOPES[scope] for scope in grant.scopes if scope in DELEGATE_SCOPES}
-    return _Candidate("delegate", "delegate", delegate.permissions | scoped, delegate.conditional)
+    return Candidate("delegate", "delegate", delegate.permissions | scoped, delegate.conditional)
 
 
-def _staff_candidates(subject: Person) -> list[_Candidate]:
-    candidates: list[_Candidate] = []
+def _staff_candidates(subject: Person) -> list[Candidate]:
+    candidates: list[Candidate] = []
     for role, bundle in ROLES.items():
         if role in USER_ROLES or role not in subject.roles:
             continue
-        candidates.append(_Candidate("staff", role, bundle.permissions, bundle.conditional))
+        candidates.append(Candidate("staff", role, bundle.permissions, bundle.conditional))
     return candidates
 
 
-def _person_candidates(subject: Person, resource: Resource) -> list[_Candidate]:
+def _person_candidates(subject: Person, resource: Resource) -> list[Candidate]:
     owns_record = resource.owner is not None and subject.sub == resource.owner
     if subject.actor is not None:
         if not owns_record or subject.grant is None:
@@ -90,10 +76,14 @@ def _person_candidates(subject: Person, resource: Resource) -> list[_Candidate]:
     return owner + _staff_candidates(subject)
 
 
-def _relationships_of(subject: Subject, resource: Resource) -> list[_Candidate]:
+def _relationships_of(
+    subject: Subject, resource: Resource, context: DecisionContext
+) -> list[Candidate]:
     if isinstance(subject, Service):
         candidate = _service_candidate(subject)
         return [] if candidate is None else [candidate]
+    if resource.firm is not None:
+        return firm_candidates(subject, resource, context)
     return _person_candidates(subject, resource)
 
 
@@ -103,7 +93,7 @@ def _no_relationship_reason(subject: Subject, permission: str) -> str:
     return "not_found"
 
 
-def _missing_permission_reason(subject: Subject, permission: str, first: _Candidate) -> str:
+def _missing_permission_reason(subject: Subject, permission: str, first: Candidate) -> str:
     if not isinstance(subject, Person):
         return "permission_missing"
     info = PERMISSIONS[permission]
@@ -112,11 +102,13 @@ def _missing_permission_reason(subject: Subject, permission: str, first: _Candid
         return "owner_in_person_required"
     if info.audience == "staff":
         return "staff_role_required"
+    if first.kind == "member" and partner_only(permission):
+        return "partner_only"
     return "permission_missing"
 
 
 def _grant_reason(
-    subject: Person, resource: Resource, context: DecisionContext, match: _Candidate
+    subject: Person, resource: Resource, context: DecisionContext, match: Candidate
 ) -> str | None:
     grant = subject.grant
     if match.kind != "delegate" or grant is None:
@@ -129,13 +121,13 @@ def _grant_reason(
     return None
 
 
-def _second_factor_reason(subject: Person, match: _Candidate) -> str | None:
-    if match.kind == "staff" and not (subject.amr & SECOND_FACTOR_METHODS):
+def _second_factor_reason(subject: Person, match: Candidate) -> str | None:
+    if match.kind in ("staff", "member") and not (subject.amr & SECOND_FACTOR_METHODS):
         return "second_factor_required"
     return None
 
 
-def _staff_client_reason(subject: Person, match: _Candidate) -> str | None:
+def _staff_client_reason(subject: Person, match: Candidate) -> str | None:
     """Staff permissions only through a staff client (the admin panel): azp in STAFF_CLIENTS."""
     if match.kind == "staff" and subject.azp not in STAFF_CLIENTS:
         return "staff_client_required"
@@ -152,7 +144,7 @@ def _break_glass_reason(subject: Person, resource: Resource) -> str | None:
 
 
 def _conditional_reason(
-    subject: Person, permission: str, resource: Resource, match: _Candidate
+    subject: Person, permission: str, resource: Resource, match: Candidate
 ) -> str | None:
     condition = match.conditional.get(permission)
     if condition == "breakGlass":
@@ -168,11 +160,12 @@ def _condition_reason(
     permission: str,
     resource: Resource,
     context: DecisionContext,
-    match: _Candidate,
+    match: Candidate,
 ) -> str | None:
     if isinstance(subject, Person):
         person_reason = (
             _grant_reason(subject, resource, context, match)
+            or inactive_reason(subject, context, match)
             or _second_factor_reason(subject, match)
             or _staff_client_reason(subject, match)
             or _conditional_reason(subject, permission, resource, match)
@@ -188,7 +181,7 @@ def decide(
     subject: Subject, permission: str, resource: Resource, context: DecisionContext
 ) -> Decision:
     """Allow(relationship, bundle, needs_second_approver) or Deny(reason)."""
-    candidates = _relationships_of(subject, resource)
+    candidates = _relationships_of(subject, resource, context)
     if not candidates:
         return Deny(_no_relationship_reason(subject, permission))
     match = next((c for c in candidates if c.covers(permission)), None)

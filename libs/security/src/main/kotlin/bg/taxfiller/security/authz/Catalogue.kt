@@ -2,10 +2,15 @@
 // change the catalogue and run `pnpm authz:gen`.
 package bg.taxfiller.security.authz
 
-/** Who a permission is for: people acting on their own or a client's data, or platform staff. */
+/**
+ * Who a permission is for: people acting on their own or a client's data, platform staff, members of a firm (on the
+ * firm's records) or a client's portal contacts.
+ */
 enum class Audience {
     USER,
     STAFF,
+    FIRM,
+    PORTAL,
 }
 
 /** Every permission of the catalogue. [inPerson]: only the owner in person (services are exempt). */
@@ -94,6 +99,114 @@ enum class Permission(
 
     /** Read the audit trail of every user */
     AUDIT_READ_ALL("audit.read.all", Audience.STAFF, false),
+
+    /** See the firm's profile, members, teams and absences */
+    FIRM_READ("firm.read", Audience.FIRM, false),
+
+    /** Change firm settings, roles, teams, services and templates */
+    FIRM_MANAGE("firm.manage", Audience.FIRM, false),
+
+    /** Invite, change and deactivate members and hand over their work */
+    FIRM_MEMBERS_MANAGE("firm.members.manage", Audience.FIRM, false),
+
+    /** Read client groups, entities, contacts, facts and engagements */
+    CLIENT_READ("client.read", Audience.FIRM, false),
+
+    /** Create and edit client groups, entities, contacts, facts and engagements */
+    CLIENT_WRITE("client.write", Audience.FIRM, false),
+
+    /** Change who works on a client and restrict access to it */
+    CLIENT_ASSIGN("client.assign", Audience.FIRM, false),
+
+    /** Offboard a client or take a former client back */
+    CLIENT_OFFBOARD("client.offboard", Audience.FIRM, false),
+
+    /** See restricted clients without being assigned to them */
+    CLIENT_RESTRICTED_READ("client.restricted.read", Audience.FIRM, false),
+
+    /** Draft, send and withdraw proposals and engagement letters */
+    PROPOSAL_WRITE("proposal.write", Audience.FIRM, false),
+
+    /** Record powers of attorney and KEP certificates with their expiry */
+    POA_WRITE("poa.write", Audience.FIRM, false),
+
+    /** Read jobs, tasks, deadlines, document requests, approvals and letters */
+    JOB_READ("job.read", Audience.FIRM, false),
+
+    /** Create and work on jobs, tasks, checklists, requests and letters */
+    JOB_WRITE("job.write", Audience.FIRM, false),
+
+    /** Approve a job or send it back as its reviewer */
+    JOB_REVIEW("job.review", Audience.FIRM, false),
+
+    /** Record a job as filed with the NRA number and date */
+    JOB_FILE("job.file", Audience.FIRM, false),
+
+    /** Book, move and cancel meetings and booking slots */
+    MEETING_WRITE("meeting.write", Audience.FIRM, false),
+
+    /** Record own time and submit own weekly timesheet */
+    TIME_SUBMIT("time.submit", Audience.FIRM, false),
+
+    /** Approve or send back other members' timesheets */
+    TIME_APPROVE("time.approve", Audience.FIRM, false),
+
+    /** Read the firm's invoices to clients, payments and extra work */
+    INVOICE_READ("invoice.read", Audience.FIRM, false),
+
+    /** Issue invoices, record payments and extra work, send reminders */
+    INVOICE_ISSUE("invoice.issue", Audience.FIRM, false),
+
+    /** Issue credit notes and write off amounts */
+    INVOICE_CREDIT("invoice.credit", Audience.FIRM, false),
+
+    /** Read AML (ZMIP) files, risk ratings and the training log */
+    AML_READ("aml.read", Audience.FIRM, false),
+
+    /** Fill in and submit AML files and record training */
+    AML_WRITE("aml.write", Audience.FIRM, false),
+
+    /** Approve a high-risk AML file before work starts */
+    AML_APPROVE("aml.approve", Audience.FIRM, false),
+
+    /** Read shared mailboxes, threads and client messages */
+    MAIL_READ("mail.read", Audience.FIRM, false),
+
+    /** Send e-mail and messages to clients in the firm's name */
+    MAIL_SEND("mail.send", Audience.FIRM, false),
+
+    /** Assign, snooze, file and close triage items */
+    TRIAGE_MANAGE("triage.manage", Audience.FIRM, false),
+
+    /** Comment on firm records and mention colleagues */
+    COMMENT_WRITE("comment.write", Audience.FIRM, false),
+
+    /** Create, change and pause automations */
+    AUTOMATION_MANAGE("automation.manage", Audience.FIRM, false),
+
+    /** Read firm reports, workload, the planner and the audit of client access */
+    REPORT_READ("report.read", Audience.FIRM, false),
+
+    /** See own requests, documents, approvals, invoices and messages */
+    PORTAL_READ("portal.read", Audience.PORTAL, false),
+
+    /** Upload requested documents and tell the firm about changes */
+    PORTAL_UPLOAD("portal.upload", Audience.PORTAL, false),
+
+    /** Approve prepared work or ask the firm a question about it */
+    PORTAL_APPROVE("portal.approve", Audience.PORTAL, false),
+
+    /** Sign proposals, engagement letters and powers of attorney */
+    PORTAL_SIGN("portal.sign", Audience.PORTAL, false),
+
+    /** Pay the firm's invoices online */
+    PORTAL_PAY("portal.pay", Audience.PORTAL, false),
+
+    /** Write to the firm and book or move meetings */
+    PORTAL_MESSAGE("portal.message", Audience.PORTAL, false),
+
+    /** Invite colleagues of the client to the portal */
+    PORTAL_COLLEAGUES("portal.colleagues", Audience.PORTAL, false),
     ;
 
     companion object {
@@ -150,6 +263,170 @@ object AllowedRoles {
 
     /** The check expression the role column uses in migrations. */
     const val SQL_CHECK = "role in ('TAX_USER', 'ACCOUNTANT', 'SUPPORT', 'ADMIN', 'ANALYST')"
+}
+
+/** Roles a person holds in the active firm (token `ws_roles`); [key] is the claim value. */
+enum class FirmRole(
+    val key: String,
+) {
+    /** Runs the firm; approves high-risk clients, credits and other members' time */
+    PARTNER("partner"),
+
+    /** Prepares and reviews clients' work, files it and talks to clients */
+    ACCOUNTANT("accountant"),
+
+    /** Collects documents, keeps tasks moving and books meetings */
+    ASSISTANT("assistant"),
+
+    /** Answers the shared inboxes and the phone, books meetings */
+    RECEPTION("reception"),
+
+    /** Reads clients, work, invoices and reports; changes nothing */
+    READ_ONLY("read-only"),
+    ;
+
+    companion object {
+        private val byKey = entries.associateBy { it.key }
+
+        /** The firm role with this claim value, or null when it is unknown. */
+        fun fromKey(key: String): FirmRole? = byKey[key]
+    }
+}
+
+/** What each firm role grants on the firm's records; tried in catalogue order. */
+object FirmRoleBundles {
+    /** Runs the firm; approves high-risk clients, credits and other members' time */
+    val PARTNER: Bundle =
+        Bundle(
+            name = "partner",
+            permissions =
+                setOf(
+                    Permission.FIRM_READ,
+                    Permission.FIRM_MANAGE,
+                    Permission.FIRM_MEMBERS_MANAGE,
+                    Permission.CLIENT_READ,
+                    Permission.CLIENT_WRITE,
+                    Permission.CLIENT_ASSIGN,
+                    Permission.CLIENT_OFFBOARD,
+                    Permission.CLIENT_RESTRICTED_READ,
+                    Permission.PROPOSAL_WRITE,
+                    Permission.POA_WRITE,
+                    Permission.JOB_READ,
+                    Permission.JOB_WRITE,
+                    Permission.JOB_REVIEW,
+                    Permission.JOB_FILE,
+                    Permission.MEETING_WRITE,
+                    Permission.TIME_SUBMIT,
+                    Permission.TIME_APPROVE,
+                    Permission.INVOICE_READ,
+                    Permission.INVOICE_ISSUE,
+                    Permission.INVOICE_CREDIT,
+                    Permission.AML_READ,
+                    Permission.AML_WRITE,
+                    Permission.AML_APPROVE,
+                    Permission.MAIL_READ,
+                    Permission.MAIL_SEND,
+                    Permission.TRIAGE_MANAGE,
+                    Permission.COMMENT_WRITE,
+                    Permission.AUTOMATION_MANAGE,
+                    Permission.REPORT_READ,
+                ),
+            conditional = emptyMap(),
+        )
+
+    /** Prepares and reviews clients' work, files it and talks to clients */
+    val ACCOUNTANT: Bundle =
+        Bundle(
+            name = "accountant",
+            permissions =
+                setOf(
+                    Permission.FIRM_READ,
+                    Permission.CLIENT_READ,
+                    Permission.CLIENT_WRITE,
+                    Permission.PROPOSAL_WRITE,
+                    Permission.POA_WRITE,
+                    Permission.JOB_READ,
+                    Permission.JOB_WRITE,
+                    Permission.JOB_REVIEW,
+                    Permission.JOB_FILE,
+                    Permission.MEETING_WRITE,
+                    Permission.TIME_SUBMIT,
+                    Permission.INVOICE_READ,
+                    Permission.AML_READ,
+                    Permission.AML_WRITE,
+                    Permission.MAIL_READ,
+                    Permission.MAIL_SEND,
+                    Permission.TRIAGE_MANAGE,
+                    Permission.COMMENT_WRITE,
+                    Permission.REPORT_READ,
+                ),
+            conditional = emptyMap(),
+        )
+
+    /** Collects documents, keeps tasks moving and books meetings */
+    val ASSISTANT: Bundle =
+        Bundle(
+            name = "assistant",
+            permissions =
+                setOf(
+                    Permission.FIRM_READ,
+                    Permission.CLIENT_READ,
+                    Permission.JOB_READ,
+                    Permission.JOB_WRITE,
+                    Permission.MEETING_WRITE,
+                    Permission.TIME_SUBMIT,
+                    Permission.INVOICE_READ,
+                    Permission.AML_READ,
+                    Permission.AML_WRITE,
+                    Permission.MAIL_READ,
+                    Permission.MAIL_SEND,
+                    Permission.TRIAGE_MANAGE,
+                    Permission.COMMENT_WRITE,
+                ),
+            conditional = emptyMap(),
+        )
+
+    /** Answers the shared inboxes and the phone, books meetings */
+    val RECEPTION: Bundle =
+        Bundle(
+            name = "reception",
+            permissions =
+                setOf(
+                    Permission.FIRM_READ,
+                    Permission.CLIENT_READ,
+                    Permission.JOB_READ,
+                    Permission.MEETING_WRITE,
+                    Permission.MAIL_READ,
+                    Permission.MAIL_SEND,
+                    Permission.TRIAGE_MANAGE,
+                    Permission.COMMENT_WRITE,
+                ),
+            conditional = emptyMap(),
+        )
+
+    /** Reads clients, work, invoices and reports; changes nothing */
+    val READ_ONLY: Bundle =
+        Bundle(
+            name = "read-only",
+            permissions =
+                setOf(
+                    Permission.FIRM_READ,
+                    Permission.CLIENT_READ,
+                    Permission.JOB_READ,
+                    Permission.INVOICE_READ,
+                    Permission.REPORT_READ,
+                ),
+            conditional = emptyMap(),
+        )
+
+    val BY_ROLE: Map<FirmRole, Bundle> =
+        mapOf(
+            FirmRole.PARTNER to PARTNER,
+            FirmRole.ACCOUNTANT to ACCOUNTANT,
+            FirmRole.ASSISTANT to ASSISTANT,
+            FirmRole.RECEPTION to RECEPTION,
+            FirmRole.READ_ONLY to READ_ONLY,
+        )
 }
 
 /** A named set of permissions; [conditional] ones are held only while their [Condition] holds. */
@@ -235,7 +512,7 @@ object RoleBundles {
         )
 }
 
-/** Bundles that follow from whose data it is (owner) or from a grant (delegate). */
+/** Bundles that follow from whose data it is (owner), a grant (delegate), firm membership or portal access. */
 object Relationships {
     /** The caller is the subject whose data it is and acts without a delegate */
     val OWNER: Bundle =
@@ -275,6 +552,31 @@ object Relationships {
                     Permission.GRANT_REVOKE to Condition.OWN_GRANT,
                     Permission.GRANT_USE to Condition.OWN_GRANT,
                 ),
+        )
+
+    /** An active member of the firm that owns the record, with their firm roles */
+    val MEMBER: Bundle =
+        Bundle(
+            name = "member",
+            permissions = emptySet(),
+            conditional = emptyMap(),
+        )
+
+    /** A portal contact of the record's client, with the rights the firm gave them */
+    val CONTACT: Bundle =
+        Bundle(
+            name = "contact",
+            permissions =
+                setOf(
+                    Permission.PORTAL_READ,
+                    Permission.PORTAL_UPLOAD,
+                    Permission.PORTAL_APPROVE,
+                    Permission.PORTAL_SIGN,
+                    Permission.PORTAL_PAY,
+                    Permission.PORTAL_MESSAGE,
+                    Permission.PORTAL_COLLEAGUES,
+                ),
+            conditional = emptyMap(),
         )
 
     /** Grant scope to the permission a delegate gets from it. */
@@ -352,37 +654,50 @@ object StaffClients {
     val ALL: Set<String> = setOf("taxfiller-admin")
 }
 
-/** Why a request was refused: for audit and logs, never shown to the client. */
+/**
+ * Why a request was refused: for audit and logs, never shown to the client. [workflow]: returned by a record's state
+ * machine guard, never by the decision function.
+ */
 enum class DenyReason(
     val code: String,
+    val workflow: Boolean,
 ) {
     /** The record does not exist or the caller may not know it exists (answered as 404) */
-    NOT_FOUND("not_found"),
+    NOT_FOUND("not_found", false),
 
     /** No bundle of the caller holds the permission */
-    PERMISSION_MISSING("permission_missing"),
+    PERMISSION_MISSING("permission_missing", false),
 
     /** The permission is in-person and the caller is a delegate or staff */
-    OWNER_IN_PERSON_REQUIRED("owner_in_person_required"),
+    OWNER_IN_PERSON_REQUIRED("owner_in_person_required", false),
 
     /** The session has no second factor and the action needs one */
-    SECOND_FACTOR_REQUIRED("second_factor_required"),
+    SECOND_FACTOR_REQUIRED("second_factor_required", false),
 
     /** The grant the delegate acts under has ended or was revoked */
-    GRANT_EXPIRED("grant_expired"),
+    GRANT_EXPIRED("grant_expired", false),
 
     /** The grant does not cover the tax year of the record */
-    GRANT_YEAR_MISMATCH("grant_year_mismatch"),
+    GRANT_YEAR_MISMATCH("grant_year_mismatch", false),
 
     /** The action needs a staff role the caller does not hold */
-    STAFF_ROLE_REQUIRED("staff_role_required"),
+    STAFF_ROLE_REQUIRED("staff_role_required", false),
 
     /** Staff permissions are used only through the admin client (azp), not another app */
-    STAFF_CLIENT_REQUIRED("staff_client_required"),
+    STAFF_CLIENT_REQUIRED("staff_client_required", false),
 
     /** Support reads user data only in a break-glass session for its owner */
-    BREAK_GLASS_REQUIRED("break_glass_required"),
+    BREAK_GLASS_REQUIRED("break_glass_required", false),
 
     /** The case is being filed or was filed and its data no longer changes */
-    CASE_LOCKED("case_locked"),
+    CASE_LOCKED("case_locked", false),
+
+    /** The caller's firm membership was deactivated after the token was issued */
+    MEMBER_INACTIVE("member_inactive", false),
+
+    /** Only a partner of the firm holds the permission */
+    PARTNER_ONLY("partner_only", false),
+
+    /** The reviewer of a job must be someone other than its preparer */
+    REVIEWER_MUST_DIFFER("reviewer_must_differ", true),
 }

@@ -119,7 +119,24 @@ class DecisionAuditTest {
             .filter { DecisionSampling.isRead(it.key) }
             .map { it.key }
             .toSet() shouldBe
-            setOf("case.read", "document.read", "grant.read.own", "audit.read.own", "admin.users.read", "usage.read", "audit.read.all")
+            setOf(
+                "case.read",
+                "document.read",
+                "grant.read.own",
+                "audit.read.own",
+                "admin.users.read",
+                "usage.read",
+                "audit.read.all",
+                "firm.read",
+                "client.read",
+                "client.restricted.read",
+                "job.read",
+                "invoice.read",
+                "aml.read",
+                "mail.read",
+                "report.read",
+                "portal.read",
+            )
     }
 
     @Test

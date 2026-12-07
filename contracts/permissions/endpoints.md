@@ -18,6 +18,48 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
+## bff (firm and portal) ([bff-firm.yaml](../openapi/bff-firm.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/api/firm/v1/today` | `firm.read`; Each section is filtered by the services with the caller's own permissions and client access. | not compared |
+| GET | `/api/firm/v1/triage` | `triage.manage` | not compared |
+| GET | `/api/firm/v1/planner` | `job.read` | not compared |
+| GET | `/api/firm/v1/reports/{name}` | `report.read` | not compared |
+| GET | `/api/firm/v1/search` | `firm.read`; insights-service filters every hit by firm and the client_access projection. | not compared |
+| GET | `/api/firm/v1/clients/{id}/overview` | `client.read` | not compared |
+| GET | `/api/firm/v1/events` | `firm.read`; Events carry only the member's own scope; the stream is cut off when the token expires. | not compared |
+| GET | `/api/firm/v1/firm` | `firm.read` | not compared |
+| PATCH | `/api/firm/v1/firm` | `firm.manage` | not compared |
+| GET | `/api/firm/v1/me` | `firm.read` | not compared |
+| GET | `/api/firm/v1/{records}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
+| POST | `/api/firm/v1/{records}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
+| GET | `/api/firm/v1/{records}/{id}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
+| DELETE | `/api/firm/v1/{records}/{id}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
+| PATCH | `/api/firm/v1/{records}/{id}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
+| POST | `/api/firm/v1/{records}/{id}/transitions` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
+| GET | `/api/firm/v1/{records}/{id}/history` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
+| POST | `/api/firm/v1/{records}/bulk` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
+| GET | `/api/portal/v1/home` | `portal.read` | not compared |
+| GET | `/api/portal/v1/entities` | `portal.read` | not compared |
+| POST | `/api/portal/v1/requests/{id}/items/{itemId}/upload` | `portal.upload` | not compared |
+| POST | `/api/portal/v1/approvals/{id}` | `portal.approve` | not compared |
+| POST | `/api/portal/v1/proposals/{id}/sign` | `portal.sign` | not compared |
+| POST | `/api/portal/v1/poas/{id}/sign` | `portal.sign` | not compared |
+| GET | `/api/portal/v1/meetings` | `portal.read` | not compared |
+| POST | `/api/portal/v1/meetings` | `portal.message` | not compared |
+| POST | `/api/portal/v1/meetings/{id}/transitions` | `portal.message` | not compared |
+| GET | `/api/portal/v1/invoices` | `portal.read` | not compared |
+| GET | `/api/portal/v1/invoices/{id}` | `portal.read` | not compared |
+| POST | `/api/portal/v1/invoices/{id}/pay` | `portal.pay` | not compared |
+| GET | `/api/portal/v1/messages` | `portal.read` | not compared |
+| POST | `/api/portal/v1/messages` | `portal.message` | not compared |
+| GET | `/api/portal/v1/documents` | `portal.read` | not compared |
+| POST | `/api/portal/v1/changes` | `portal.upload` | not compared |
+| GET | `/api/portal/v1/colleagues` | `portal.colleagues` | not compared |
+| POST | `/api/portal/v1/colleagues` | `portal.colleagues` | not compared |
+| GET | `/api/portal/v1/account` | `portal.read` | not compared |
+
 ## tax-filler BFF ([bff.yaml](../openapi/bff.yaml))
 
 | Method | Path | Permission | Declared in code |
@@ -90,6 +132,82 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/clients/{grantId}/session` | `grant.use` | not compared |
 | DELETE | `/api/v1/clients/{grantId}/session` | none (drops the caller's own acting context in the BFF session; touches no stored user data) | not compared |
 | GET | `/api/admin/system/versions` | `admin.system.versions` | not compared |
+| GET | `/version` | none (build identity only; no data) | not compared |
+
+## compliance-service ([compliance.yaml](../openapi/compliance.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/v1/aml-files` | `aml.read` | not compared |
+| POST | `/v1/aml-files` | `aml.write` | not compared |
+| GET | `/v1/aml-files/{id}` | `aml.read` | not compared |
+| DELETE | `/v1/aml-files/{id}` | `aml.write` | not compared |
+| PATCH | `/v1/aml-files/{id}` | `aml.write` | not compared |
+| POST | `/v1/aml-files/{id}/transitions` | `aml.write` | not compared |
+| GET | `/v1/aml-files/{id}/history` | `aml.read` | not compared |
+| PUT | `/v1/aml-files/{id}/answers` | `aml.write` | not compared |
+| PUT | `/v1/aml-files/{id}/checks/{key}` | `aml.write` | not compared |
+| POST | `/v1/aml-files/{id}/owners` | `aml.write` | not compared |
+| DELETE | `/v1/aml-files/{id}/owners/{ownerId}` | `aml.write` | not compared |
+| PATCH | `/v1/aml-files/{id}/owners/{ownerId}` | `aml.write` | not compared |
+| POST | `/v1/aml-files/{id}/documents` | `aml.write` | not compared |
+| DELETE | `/v1/aml-files/{id}/documents/{documentId}` | `aml.write` | not compared |
+| GET | `/v1/training-log` | `aml.read` | not compared |
+| POST | `/v1/training-log` | `aml.write` | not compared |
+| DELETE | `/v1/training-log/{id}` | `aml.approve` | not compared |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
+| GET | `/version` | none (build identity only; no data) | not compared |
+
+## conversation-service ([conversation.yaml](../openapi/conversation.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/v1/mailboxes` | `mail.read` | not compared |
+| POST | `/v1/mailboxes` | `firm.manage` | not compared |
+| GET | `/v1/mailboxes/{id}` | `mail.read` | not compared |
+| DELETE | `/v1/mailboxes/{id}` | `firm.manage` | not compared |
+| PATCH | `/v1/mailboxes/{id}` | `firm.manage` | not compared |
+| POST | `/v1/mailboxes/{id}/transitions` | `firm.manage` | not compared |
+| GET | `/v1/mailboxes/{id}/history` | `mail.read` | not compared |
+| GET | `/v1/triage-items` | `mail.read` | not compared |
+| GET | `/v1/triage-items/{id}` | `mail.read` | not compared |
+| GET | `/v1/triage-items/{id}/history` | `mail.read` | not compared |
+| POST | `/v1/triage-items/bulk` | `triage.manage` | not compared |
+| POST | `/v1/triage-items/{id}/assign` | `triage.manage` | not compared |
+| POST | `/v1/triage-items/{id}/snooze` | `triage.manage` | not compared |
+| POST | `/v1/triage-items/{id}/file` | `triage.manage` | not compared |
+| POST | `/v1/triage-items/{id}/to-task` | `triage.manage` | not compared |
+| POST | `/v1/triage-items/{id}/done` | `triage.manage` | not compared |
+| GET | `/v1/threads` | `mail.read` | not compared |
+| GET | `/v1/threads/{id}` | `mail.read` | not compared |
+| PATCH | `/v1/threads/{id}` | `triage.manage` | not compared |
+| POST | `/v1/threads/{id}/transitions` | `triage.manage` | not compared |
+| GET | `/v1/threads/{id}/history` | `mail.read` | not compared |
+| GET | `/v1/messages` | `mail.read` | not compared |
+| POST | `/v1/messages` | `mail.send`; a portal contact writing through the BFF needs `portal.message`, decided by the BFF and the contact grant | not compared |
+| GET | `/v1/messages/{id}` | `mail.read` | not compared |
+| POST | `/v1/messages/{id}/transitions` | `mail.read` | not compared |
+| GET | `/v1/mail` | `mail.read` | not compared |
+| POST | `/v1/mail` | `mail.send` | not compared |
+| GET | `/v1/mail/{id}` | `mail.read` | not compared |
+| DELETE | `/v1/mail/{id}` | `mail.send` | not compared |
+| PATCH | `/v1/mail/{id}` | `mail.send` | not compared |
+| POST | `/v1/mail/{id}/transitions` | `mail.send` | not compared |
+| GET | `/v1/mail/{id}/history` | `mail.read` | not compared |
+| POST | `/v1/mail/{id}/send` | `mail.send` | not compared |
+| GET | `/v1/templates` | `firm.read` | not compared |
+| POST | `/v1/templates` | `firm.manage` | not compared |
+| GET | `/v1/templates/{id}` | `firm.read` | not compared |
+| DELETE | `/v1/templates/{id}` | `firm.manage` | not compared |
+| PATCH | `/v1/templates/{id}` | `firm.manage` | not compared |
+| POST | `/v1/templates/{id}/transitions` | `firm.manage` | not compared |
+| GET | `/v1/templates/{id}/history` | `firm.read` | not compared |
+| GET | `/v1/comments` | `firm.read`; the record's own read permission (for example `job.read`) is decided in service by asking the owning service; the answer is 404 when it fails | not compared |
+| POST | `/v1/comments` | `comment.write`; the record's own read permission is also decided in service; the answer is 404 when the caller cannot read the record | not compared |
+| DELETE | `/v1/comments/{id}` | `comment.write` | not compared |
+| PATCH | `/v1/comments/{id}` | `comment.write` | not compared |
+| POST | `/v1/inbound/{mailboxToken}` | none (provider webhook, per-mailbox token and signature checked) | not compared |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |
 
 ## document-service ([document.yaml](../openapi/document.yaml))
@@ -189,6 +307,110 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
+## insights-service ([insights.yaml](../openapi/insights.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/v1/today/{memberId}` | `job.read` | not compared |
+| GET | `/v1/reports/{name}` | `report.read` | not compared |
+| GET | `/v1/planner` | `report.read` | not compared |
+| GET | `/v1/search` | `client.read` | not compared |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
+| GET | `/version` | none (build identity only; no data) | not compared |
+
+## practice-service ([practice.yaml](../openapi/practice.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/v1/clients` | `client.read`; restricted clients are hidden (404) unless the caller also holds `client.restricted.read` | not compared |
+| POST | `/v1/clients` | `client.write` | not compared |
+| GET | `/v1/clients/{id}` | `client.read`; restricted clients are hidden (404) unless the caller also holds `client.restricted.read` | not compared |
+| PATCH | `/v1/clients/{id}` | `client.write` | not compared |
+| POST | `/v1/clients/{id}/transitions` | `client.offboard` | not compared |
+| GET | `/v1/clients/{id}/history` | `client.read`; restricted clients are hidden (404) unless the caller also holds `client.restricted.read` | not compared |
+| POST | `/v1/clients/bulk` | `client.assign` | not compared |
+| GET | `/v1/entities` | `client.read` | not compared |
+| POST | `/v1/entities` | `client.write` | not compared |
+| GET | `/v1/entities/{id}` | `client.read` | not compared |
+| DELETE | `/v1/entities/{id}` | `client.write` | not compared |
+| PATCH | `/v1/entities/{id}` | `client.write` | not compared |
+| POST | `/v1/entities/{id}/transitions` | `client.write` | not compared |
+| GET | `/v1/entities/{id}/history` | `client.read` | not compared |
+| GET | `/v1/contacts` | `client.read` | not compared |
+| POST | `/v1/contacts` | `client.write` | not compared |
+| GET | `/v1/contacts/{id}` | `client.read` | not compared |
+| DELETE | `/v1/contacts/{id}` | `client.write` | not compared |
+| PATCH | `/v1/contacts/{id}` | `client.write` | not compared |
+| POST | `/v1/contacts/{id}/transitions` | `client.write` | not compared |
+| GET | `/v1/contacts/{id}/history` | `client.read` | not compared |
+| GET | `/v1/facts` | `client.read` | not compared |
+| POST | `/v1/facts` | `client.write` | not compared |
+| GET | `/v1/facts/{id}` | `client.read` | not compared |
+| DELETE | `/v1/facts/{id}` | `client.write` | not compared |
+| PATCH | `/v1/facts/{id}` | `client.write` | not compared |
+| POST | `/v1/facts/{id}/transitions` | `client.write` | not compared |
+| GET | `/v1/facts/{id}/history` | `client.read` | not compared |
+| GET | `/v1/assignments` | `client.read` | not compared |
+| POST | `/v1/assignments` | `client.assign` | not compared |
+| GET | `/v1/assignments/{id}` | `client.read` | not compared |
+| DELETE | `/v1/assignments/{id}` | `client.assign` | not compared |
+| PATCH | `/v1/assignments/{id}` | `client.assign` | not compared |
+| POST | `/v1/assignments/{id}/transitions` | `client.assign` | not compared |
+| GET | `/v1/assignments/{id}/history` | `client.read` | not compared |
+| GET | `/v1/services` | `client.read` | not compared |
+| POST | `/v1/services` | `firm.manage` | not compared |
+| GET | `/v1/services/{id}` | `client.read` | not compared |
+| DELETE | `/v1/services/{id}` | `firm.manage` | not compared |
+| PATCH | `/v1/services/{id}` | `firm.manage` | not compared |
+| POST | `/v1/services/{id}/transitions` | `firm.manage` | not compared |
+| GET | `/v1/services/{id}/history` | `client.read` | not compared |
+| GET | `/v1/engagements` | `client.read` | not compared |
+| POST | `/v1/engagements` | `client.write` | not compared |
+| GET | `/v1/engagements/{id}` | `client.read` | not compared |
+| DELETE | `/v1/engagements/{id}` | `client.write` | not compared |
+| PATCH | `/v1/engagements/{id}` | `client.write` | not compared |
+| POST | `/v1/engagements/{id}/transitions` | `client.write` | not compared |
+| GET | `/v1/engagements/{id}/history` | `client.read` | not compared |
+| GET | `/v1/proposals` | `client.read` | not compared |
+| POST | `/v1/proposals` | `proposal.write` | not compared |
+| GET | `/v1/proposals/{id}` | `client.read` | not compared |
+| DELETE | `/v1/proposals/{id}` | `proposal.write` | not compared |
+| PATCH | `/v1/proposals/{id}` | `proposal.write` | not compared |
+| POST | `/v1/proposals/{id}/transitions` | `proposal.write` | not compared |
+| GET | `/v1/proposals/{id}/history` | `client.read` | not compared |
+| POST | `/v1/proposals/{id}/send` | `proposal.write` | not compared |
+| POST | `/v1/proposals/{id}/sign-callback` | none (provider callback, signature checked) | not compared |
+| GET | `/v1/poas` | `client.read` | not compared |
+| POST | `/v1/poas` | `poa.write` | not compared |
+| GET | `/v1/poas/{id}` | `client.read` | not compared |
+| DELETE | `/v1/poas/{id}` | `poa.write` | not compared |
+| PATCH | `/v1/poas/{id}` | `poa.write` | not compared |
+| POST | `/v1/poas/{id}/transitions` | `poa.write` | not compared |
+| GET | `/v1/poas/{id}/history` | `client.read` | not compared |
+| GET | `/v1/keps` | `client.read` | not compared |
+| POST | `/v1/keps` | `poa.write` | not compared |
+| GET | `/v1/keps/{id}` | `client.read` | not compared |
+| DELETE | `/v1/keps/{id}` | `poa.write` | not compared |
+| PATCH | `/v1/keps/{id}` | `poa.write` | not compared |
+| POST | `/v1/keps/{id}/transitions` | `poa.write` | not compared |
+| GET | `/v1/keps/{id}/history` | `client.read` | not compared |
+| GET | `/v1/intake-forms` | `client.read` | not compared |
+| POST | `/v1/intake-forms` | `client.write` | not compared |
+| GET | `/v1/intake-forms/{id}` | `client.read` | not compared |
+| DELETE | `/v1/intake-forms/{id}` | `client.write` | not compared |
+| PATCH | `/v1/intake-forms/{id}` | `client.write` | not compared |
+| POST | `/v1/intake-forms/{id}/transitions` | `client.write` | not compared |
+| GET | `/v1/intake-forms/{id}/history` | `client.read` | not compared |
+| GET | `/v1/portal-access` | `client.read` | not compared |
+| POST | `/v1/portal-access` | `client.write` | not compared |
+| GET | `/v1/portal-access/{id}` | `client.read` | not compared |
+| DELETE | `/v1/portal-access/{id}` | `client.write` | not compared |
+| PATCH | `/v1/portal-access/{id}` | `client.write` | not compared |
+| POST | `/v1/portal-access/{id}/transitions` | `client.write` | not compared |
+| GET | `/v1/portal-access/{id}/history` | `client.read` | not compared |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
+| GET | `/version` | none (build identity only; no data) | not compared |
+
 ## submission-service ([submission.yaml](../openapi/submission.yaml))
 
 | Method | Path | Permission | Declared in code |
@@ -216,5 +438,91 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/estimate` | none (anonymous: public estimate without an account; no case, no principal, no storage) | @NoPermission |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
+
+## work-service ([work.yaml](../openapi/work.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/v1/jobs` | `job.read` | not compared |
+| POST | `/v1/jobs` | `job.write` | not compared |
+| GET | `/v1/jobs/{id}` | `job.read` | not compared |
+| DELETE | `/v1/jobs/{id}` | `job.write` | not compared |
+| PATCH | `/v1/jobs/{id}` | `job.write` | not compared |
+| GET | `/v1/jobs/{id}/history` | `job.read` | not compared |
+| POST | `/v1/jobs/bulk` | `job.write` | not compared |
+| GET | `/v1/tasks` | `job.read` | not compared |
+| POST | `/v1/tasks` | `job.write` | not compared |
+| GET | `/v1/tasks/{id}` | `job.read` | not compared |
+| DELETE | `/v1/tasks/{id}` | `job.write` | not compared |
+| PATCH | `/v1/tasks/{id}` | `job.write` | not compared |
+| POST | `/v1/tasks/{id}/transitions` | `job.write` | not compared |
+| GET | `/v1/tasks/{id}/history` | `job.read` | not compared |
+| POST | `/v1/tasks/bulk` | `job.write` | not compared |
+| GET | `/v1/deadlines` | `job.read` | not compared |
+| POST | `/v1/deadlines` | `job.write` | not compared |
+| GET | `/v1/deadlines/{id}` | `job.read` | not compared |
+| DELETE | `/v1/deadlines/{id}` | `job.write` | not compared |
+| PATCH | `/v1/deadlines/{id}` | `job.write` | not compared |
+| POST | `/v1/deadlines/{id}/transitions` | `job.write` | not compared |
+| GET | `/v1/deadlines/{id}/history` | `job.read` | not compared |
+| POST | `/v1/deadlines/generate` | `firm.manage` | not compared |
+| GET | `/v1/requests` | `job.read` | not compared |
+| POST | `/v1/requests` | `job.write` | not compared |
+| GET | `/v1/requests/{id}` | `job.read` | not compared |
+| DELETE | `/v1/requests/{id}` | `job.write` | not compared |
+| PATCH | `/v1/requests/{id}` | `job.write` | not compared |
+| POST | `/v1/requests/{id}/transitions` | `job.write` | not compared |
+| GET | `/v1/requests/{id}/history` | `job.read` | not compared |
+| POST | `/v1/requests/{id}/items/{itemId}/received` | `job.write` | not compared |
+| POST | `/v1/requests/{id}/remind` | `job.write` | not compared |
+| GET | `/v1/meetings` | `job.read` | not compared |
+| POST | `/v1/meetings` | `meeting.write` | not compared |
+| GET | `/v1/meetings/{id}` | `job.read` | not compared |
+| DELETE | `/v1/meetings/{id}` | `meeting.write` | not compared |
+| PATCH | `/v1/meetings/{id}` | `meeting.write` | not compared |
+| POST | `/v1/meetings/{id}/transitions` | `meeting.write` | not compared |
+| GET | `/v1/meetings/{id}/history` | `job.read` | not compared |
+| GET | `/v1/slots` | `job.read` | not compared |
+| POST | `/v1/slots` | `meeting.write` | not compared |
+| GET | `/v1/slots/{id}` | `job.read` | not compared |
+| DELETE | `/v1/slots/{id}` | `meeting.write` | not compared |
+| GET | `/v1/nra-letters` | `job.read` | not compared |
+| POST | `/v1/nra-letters` | `job.write` | not compared |
+| GET | `/v1/nra-letters/{id}` | `job.read` | not compared |
+| PATCH | `/v1/nra-letters/{id}` | `job.write` | not compared |
+| POST | `/v1/nra-letters/{id}/transitions` | `job.write` | not compared |
+| GET | `/v1/nra-letters/{id}/history` | `job.read` | not compared |
+| GET | `/v1/approvals` | `job.read` | not compared |
+| POST | `/v1/approvals` | `job.write` | not compared |
+| GET | `/v1/approvals/{id}` | `job.read` | not compared |
+| DELETE | `/v1/approvals/{id}` | `job.write` | not compared |
+| PATCH | `/v1/approvals/{id}` | `job.write` | not compared |
+| POST | `/v1/approvals/{id}/transitions` | `job.write` | not compared |
+| GET | `/v1/approvals/{id}/history` | `job.read` | not compared |
+| POST | `/v1/approvals/{id}/answer` | `portal.approve` | not compared |
+| GET | `/v1/time-entries` | `job.read` | not compared |
+| POST | `/v1/time-entries` | `time.submit` | not compared |
+| GET | `/v1/time-entries/{id}` | `job.read` | not compared |
+| DELETE | `/v1/time-entries/{id}` | `time.submit` | not compared |
+| PATCH | `/v1/time-entries/{id}` | `time.submit` | not compared |
+| GET | `/v1/timesheets` | `time.approve` | not compared |
+| GET | `/v1/timesheets/{memberId}/{week}` | `time.submit`; another member's week also needs time.approve | not compared |
+| POST | `/v1/timesheets/{memberId}/{week}/submit` | `time.submit` | not compared |
+| POST | `/v1/timesheets/{memberId}/{week}/approve` | `time.approve` | not compared |
+| POST | `/v1/timesheets/{memberId}/{week}/sendback` | `time.approve` | not compared |
+| GET | `/v1/timesheets/{memberId}/{week}/history` | `time.submit` | not compared |
+| GET | `/v1/checklists/{jobId}` | `job.read` | not compared |
+| PUT | `/v1/checklists/{jobId}` | `job.write` | not compared |
+| GET | `/v1/capacity` | `report.read` | not compared |
+| GET | `/v1/automations` | `automation.manage` | not compared |
+| POST | `/v1/automations` | `automation.manage` | not compared |
+| GET | `/v1/automations/{id}` | `automation.manage` | not compared |
+| DELETE | `/v1/automations/{id}` | `automation.manage` | not compared |
+| PATCH | `/v1/automations/{id}` | `automation.manage` | not compared |
+| POST | `/v1/automations/{id}/transitions` | `automation.manage` | not compared |
+| GET | `/v1/automations/{id}/history` | `automation.manage` | not compared |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
+| GET | `/version` | none (build identity only; no data) | not compared |
+| POST | `/v1/jobs/{id}/transitions` | `job.write`; the service also checks per transition: approve and sendback need job.review (guard: a reviewer who is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt}; reopen needs job.file | not compared |
 
 Back to [permissions](README.md).

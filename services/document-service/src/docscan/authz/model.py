@@ -1,11 +1,11 @@
 """Inputs and outputs of the permission decision (mirror of Kotlin PolicyModel, packages/authz)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-RelationshipKind = Literal["owner", "delegate", "staff", "service"]
+RelationshipKind = Literal["owner", "delegate", "staff", "service", "member", "contact"]
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,8 @@ class Person:
     azp: str | None = None
     break_glass_ticket: str | None = None
     break_glass_subject: str | None = None
+    ws: str | None = None  # active firm (token claim ws)
+    ws_roles: frozenset[str] = frozenset()  # roles in it (ws_roles; firm role keys or contact)
 
 
 @dataclass(frozen=True)
@@ -51,14 +53,24 @@ class Resource:
     owner: str | None = None
     tax_year: int | None = None
     locked: bool = False
+    firm: str | None = None  # the firm that owns a firm record
+    client: str | None = None  # the client group a firm record belongs to
 
 
 @dataclass(frozen=True)
 class DecisionContext:
-    """The time (timezone-aware) and the grants revoked since their tokens were issued."""
+    """The time (timezone-aware) and the grants revoked since their tokens were issued.
+
+    For firm records also the service's projections: inactive_members (subs deactivated since
+    their token was issued), restricted_clients (restricted client id to the subs assigned to it)
+    and portal_access (contact sub to client id to the portal permissions the firm gave them).
+    """
 
     now: Callable[[], datetime]
     revoked_grant_ids: frozenset[str] = field(default_factory=frozenset)
+    inactive_members: frozenset[str] = field(default_factory=frozenset)
+    restricted_clients: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    portal_access: Mapping[str, Mapping[str, frozenset[str]]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

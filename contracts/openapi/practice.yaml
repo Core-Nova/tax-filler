@@ -1,0 +1,2757 @@
+openapi: 3.1.0
+info:
+  title: practice-service
+  version: 1.0.0-draft
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    The firm's client side (design only, AX01; the service is not built yet). practice-service owns client groups
+    (prospect, client, leaving, former), entities, contacts and their roles, pinned facts, client assignment (team,
+    lead, backup, restricted), the service catalogue, engagements (entity x service x period x fee), proposals and
+    engagement letters with e-signature, powers of attorney and the KEP register (both with expiry), intake forms and
+    portal access (which identity account may use which client group, with the rights sign, pay, upload, approve).
+
+    **Records.** Every record type follows the one pattern of the firm workspace (architecture, "One shape for every
+    record"): list with `RecordPage`, read with `ETag`, create with `Idempotency-Key`, edit with `If-Match` and
+    `application/merge-patch+json`, transitions, delete, history. A record is `RecordEnvelope` with the type's `*Data`
+    schema in `data`. Status enums are open in practice: a client shows an unknown key with a generic label.
+    Transitions that need data (offboard, send) take it in `input`.
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`); every operation is checked with the
+    shared decision function (`x-permission`). Every row is firm-scoped: the firm comes from the token `ws` (the active
+    firm), never from the request. Records of another firm, and clients the caller may not see because they are
+    restricted, answer 404 `not_found`. Reading a restricted client also needs `client.restricted.read`
+    (`x-permission-note`). The only unchecked write is the e-signature provider callback, whose signature is verified.
+    A request whose access decision cannot be recorded is refused with 503 `audit_unavailable`.
+
+    **No personal data in contract examples.** Examples use made-up names and fake ids. The records hold personal data
+    (names, contacts); it never goes to logs, events or analytics, and events carry ids only. Errors are problem
+    details (`application/problem+json`, RFC 9457) with a stable `code`. Money is the `Money` schema; dates are
+    `format: date`, times `date-time`.
+servers:
+  - url: http://localhost:8091
+    description: Local development
+tags:
+  - name: clients
+    description: "A client group: the family or business relationship the firm serves. Statuses prospect, client, leaving, former."
+  - name: entities
+    description: "A company or person that belongs to a client group."
+  - name: contacts
+    description: "A person the firm talks to, with roles per entity."
+  - name: facts
+    description: "A short fact pinned on a client page."
+  - name: assignments
+    description: "Who works on a client group: team, lead, backup, and whether the client is restricted."
+  - name: services
+    description: "A service the firm offers (the service catalogue)."
+  - name: engagements
+    description: "Entity x service x period x fee. Recurring jobs and the billing schedule follow from it."
+  - name: proposals
+    description: "A proposal and engagement letter with e-signature. Draft, sent, viewed, signed, declined or withdrawn."
+  - name: poas
+    description: "A power of attorney, with an expiry date."
+  - name: keps
+    description: "A qualified electronic signature certificate (KEP) of a team member or client person, with expiry."
+  - name: intake-forms
+    description: "The questions a new client answers, and their answers."
+  - name: portal-access
+    description: "Links an identity account to a client group with rights sign, pay, upload, approve."
+  - name: ops
+    description: Health and build identity
+security:
+  - bearer: []
+paths:
+  /v1/clients:
+    get:
+      tags: [clients]
+      operationId: listClientGroups
+      summary: List client groups
+      description: Firm-scoped page of client group records with per-status counts on the first page.
+      x-permission: client.read
+      x-permission-note: restricted clients are hidden (404) unless the caller also holds `client.restricted.read`
+      parameters:
+        - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
+        - { name: assignee, in: query, required: false, description: Member id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientGroupPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [clients]
+      operationId: createClientGroup
+      summary: Create a client group
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientGroupData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientGroup' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/clients/{id}:
+    get:
+      tags: [clients]
+      operationId: getClientGroup
+      summary: Read a client group
+      x-permission: client.read
+      x-permission-note: restricted clients are hidden (404) unless the caller also holds `client.restricted.read`
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientGroup' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [clients]
+      operationId: updateClientGroup
+      summary: Edit a client group
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/ClientGroupData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientGroup' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/clients/{id}/transitions:
+    post:
+      tags: [clients]
+      operationId: transitionClientGroup
+      summary: Move a client group to another status
+      description: "Moves the client group: `to: leaving` starts offboarding (input `handoverDate`), `to: former` finishes the handover, `to: client` takes a former client back. `prospect` becomes `client` when the proposal is signed and the AML file approved (events), not here."
+      x-permission: client.offboard
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientGroup' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/clients/{id}/history:
+    get:
+      tags: [clients]
+      operationId: listClientGroupHistory
+      summary: History of a client group
+      x-permission: client.read
+      x-permission-note: restricted clients are hidden (404) unless the caller also holds `client.restricted.read`
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/clients/bulk:
+    post:
+      tags: [clients]
+      operationId: bulkClientGroup
+      summary: Act on several client groups (assign)
+      description: Action `assign` with `input` {leadId, backupId, teamIds}. Partial success is reported per id.
+      x-permission: client.assign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkRequest' }
+      responses:
+        '200':
+          description: One result per id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/entities:
+    get:
+      tags: [entities]
+      operationId: listEntitys
+      summary: List entitys
+      description: Firm-scoped page of entity records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [entities]
+      operationId: createEntity
+      summary: Create a entity
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntityData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Entity' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/entities/{id}:
+    get:
+      tags: [entities]
+      operationId: getEntity
+      summary: Read a entity
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Entity' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [entities]
+      operationId: updateEntity
+      summary: Edit a entity
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/EntityData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Entity' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [entities]
+      operationId: deleteEntity
+      summary: Delete a entity
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/entities/{id}/transitions:
+    post:
+      tags: [entities]
+      operationId: transitionEntity
+      summary: Move a entity to another status
+      description: "Moves the entity to another status; `actions` on the record lists what is allowed now."
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Entity' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/entities/{id}/history:
+    get:
+      tags: [entities]
+      operationId: listEntityHistory
+      summary: History of a entity
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/contacts:
+    get:
+      tags: [contacts]
+      operationId: listContacts
+      summary: List contacts
+      description: Firm-scoped page of contact records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: Entity id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [contacts]
+      operationId: createContact
+      summary: Create a contact
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/contacts/{id}:
+    get:
+      tags: [contacts]
+      operationId: getContact
+      summary: Read a contact
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contact' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [contacts]
+      operationId: updateContact
+      summary: Edit a contact
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/ContactData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [contacts]
+      operationId: deleteContact
+      summary: Delete a contact
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/contacts/{id}/transitions:
+    post:
+      tags: [contacts]
+      operationId: transitionContact
+      summary: Move a contact to another status
+      description: "Moves the contact to another status; `actions` on the record lists what is allowed now."
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/contacts/{id}/history:
+    get:
+      tags: [contacts]
+      operationId: listContactHistory
+      summary: History of a contact
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/facts:
+    get:
+      tags: [facts]
+      operationId: listFacts
+      summary: List pinned facts
+      description: Firm-scoped page of pinned fact records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: Entity id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FactPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [facts]
+      operationId: createFact
+      summary: Create a pinned fact
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FactData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/facts/{id}:
+    get:
+      tags: [facts]
+      operationId: getFact
+      summary: Read a pinned fact
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fact' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [facts]
+      operationId: updateFact
+      summary: Edit a pinned fact
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/FactData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [facts]
+      operationId: deleteFact
+      summary: Delete a pinned fact
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/facts/{id}/transitions:
+    post:
+      tags: [facts]
+      operationId: transitionFact
+      summary: Move a pinned fact to another status
+      description: "Moves the pinned fact to another status; `actions` on the record lists what is allowed now."
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/facts/{id}/history:
+    get:
+      tags: [facts]
+      operationId: listFactHistory
+      summary: History of a pinned fact
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/assignments:
+    get:
+      tags: [assignments]
+      operationId: listAssignments
+      summary: List client assignments
+      description: Firm-scoped page of client assignment records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: assignee, in: query, required: false, description: Member id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssignmentPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [assignments]
+      operationId: createAssignment
+      summary: Create a client assignment
+      x-permission: client.assign
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignmentData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Assignment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/assignments/{id}:
+    get:
+      tags: [assignments]
+      operationId: getAssignment
+      summary: Read a client assignment
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Assignment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [assignments]
+      operationId: updateAssignment
+      summary: Edit a client assignment
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: client.assign
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/AssignmentData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Assignment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [assignments]
+      operationId: deleteAssignment
+      summary: Delete a client assignment
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: client.assign
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/assignments/{id}/transitions:
+    post:
+      tags: [assignments]
+      operationId: transitionAssignment
+      summary: Move a client assignment to another status
+      description: "Moves the client assignment to another status; `actions` on the record lists what is allowed now."
+      x-permission: client.assign
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Assignment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/assignments/{id}/history:
+    get:
+      tags: [assignments]
+      operationId: listAssignmentHistory
+      summary: History of a client assignment
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/services:
+    get:
+      tags: [services]
+      operationId: listServices
+      summary: List catalogue services
+      description: Firm-scoped page of catalogue service records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServicePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [services]
+      operationId: createService
+      summary: Create a catalogue service
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/services/{id}:
+    get:
+      tags: [services]
+      operationId: getService
+      summary: Read a catalogue service
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [services]
+      operationId: updateService
+      summary: Edit a catalogue service
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/ServiceData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [services]
+      operationId: deleteService
+      summary: Delete a catalogue service
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/services/{id}/transitions:
+    post:
+      tags: [services]
+      operationId: transitionService
+      summary: Move a catalogue service to another status
+      description: "Moves the catalogue service to another status; `actions` on the record lists what is allowed now."
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/services/{id}/history:
+    get:
+      tags: [services]
+      operationId: listServiceHistory
+      summary: History of a catalogue service
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/engagements:
+    get:
+      tags: [engagements]
+      operationId: listEngagements
+      summary: List engagements
+      description: Firm-scoped page of engagement records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: Entity id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EngagementPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [engagements]
+      operationId: createEngagement
+      summary: Create a engagement
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EngagementData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Engagement' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/engagements/{id}:
+    get:
+      tags: [engagements]
+      operationId: getEngagement
+      summary: Read a engagement
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Engagement' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [engagements]
+      operationId: updateEngagement
+      summary: Edit a engagement
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/EngagementData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Engagement' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [engagements]
+      operationId: deleteEngagement
+      summary: Delete a engagement
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/engagements/{id}/transitions:
+    post:
+      tags: [engagements]
+      operationId: transitionEngagement
+      summary: Move a engagement to another status
+      description: "Moves the engagement to another status; `actions` on the record lists what is allowed now."
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Engagement' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/engagements/{id}/history:
+    get:
+      tags: [engagements]
+      operationId: listEngagementHistory
+      summary: History of a engagement
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/proposals:
+    get:
+      tags: [proposals]
+      operationId: listProposals
+      summary: List proposal or engagement letters
+      description: Firm-scoped page of proposal or engagement letter records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: assignee, in: query, required: false, description: Member id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProposalPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [proposals]
+      operationId: createProposal
+      summary: Create a proposal or engagement letter
+      x-permission: proposal.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProposalData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/proposals/{id}:
+    get:
+      tags: [proposals]
+      operationId: getProposal
+      summary: Read a proposal or engagement letter
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposal' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [proposals]
+      operationId: updateProposal
+      summary: Edit a proposal or engagement letter
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: proposal.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/ProposalData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [proposals]
+      operationId: deleteProposal
+      summary: Delete a proposal or engagement letter
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: proposal.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/proposals/{id}/transitions:
+    post:
+      tags: [proposals]
+      operationId: transitionProposal
+      summary: Move a proposal or engagement letter to another status
+      description: "Moves the proposal (withdraw, reopen as a draft, client declined). Sending is `/send`, signing is the provider callback or `portal.sign` through the BFF. A signed proposal is locked (`proposal_signed`)."
+      x-permission: proposal.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/proposals/{id}/history:
+    get:
+      tags: [proposals]
+      operationId: listProposalHistory
+      summary: History of a proposal or engagement letter
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/proposals/{id}/send:
+    post:
+      tags: [proposals]
+      operationId: sendProposal
+      summary: Send a proposal for e-signature
+      description: |
+        Moves a draft to `sent`, asks the e-signature provider for a signing request and emits `proposal.sent`.
+        The proposal must have at least one line and a recipient contact, else 400 `validation_failed`.
+      x-permission: proposal.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendProposalRequest' }
+      responses:
+        '200':
+          description: The proposal, now sent
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/proposals/{id}/sign-callback:
+    post:
+      tags: [proposals]
+      operationId: proposalSignCallback
+      summary: E-signature provider webhook (signed or declined)
+      description: |
+        Called by the provider through the gateway route `/webhooks/esign/*`. The signature header is verified
+        against the provider key before anything is read; a bad signature is 401 `invalid_signature`. Repeated
+        `eventId`s change nothing. A `signed` event locks the proposal (`proposal_signed`), creates its engagements in
+        the same transaction and emits `proposal.signed`. No firm token is present: the firm is read from the proposal.
+      security: []
+      x-permission: none
+      x-permission-reason: provider callback, signature checked
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - name: X-Signature
+          in: header
+          required: true
+          description: The provider's HMAC of the raw body
+          schema: { type: string, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignCallback' }
+      responses:
+        '204': { description: Accepted }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/poas:
+    get:
+      tags: [poas]
+      operationId: listPoas
+      summary: List power of attorneys
+      description: Firm-scoped page of power of attorney records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: Entity id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoaPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [poas]
+      operationId: createPoa
+      summary: Create a power of attorney
+      x-permission: poa.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PoaData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Poa' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/poas/{id}:
+    get:
+      tags: [poas]
+      operationId: getPoa
+      summary: Read a power of attorney
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Poa' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [poas]
+      operationId: updatePoa
+      summary: Edit a power of attorney
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: poa.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/PoaData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Poa' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [poas]
+      operationId: deletePoa
+      summary: Delete a power of attorney
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: poa.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/poas/{id}/transitions:
+    post:
+      tags: [poas]
+      operationId: transitionPoa
+      summary: Move a power of attorney to another status
+      description: "Moves the power of attorney to another status; `actions` on the record lists what is allowed now."
+      x-permission: poa.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Poa' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/poas/{id}/history:
+    get:
+      tags: [poas]
+      operationId: listPoaHistory
+      summary: History of a power of attorney
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/keps:
+    get:
+      tags: [keps]
+      operationId: listKeps
+      summary: List KEP certificates
+      description: Firm-scoped page of KEP certificate records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
+        - { name: assignee, in: query, required: false, description: Member id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KepPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [keps]
+      operationId: createKep
+      summary: Create a KEP certificate
+      x-permission: poa.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KepData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Kep' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/keps/{id}:
+    get:
+      tags: [keps]
+      operationId: getKep
+      summary: Read a KEP certificate
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Kep' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [keps]
+      operationId: updateKep
+      summary: Edit a KEP certificate
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: poa.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/KepData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Kep' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [keps]
+      operationId: deleteKep
+      summary: Delete a KEP certificate
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: poa.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/keps/{id}/transitions:
+    post:
+      tags: [keps]
+      operationId: transitionKep
+      summary: Move a KEP certificate to another status
+      description: "Moves the KEP certificate to another status; `actions` on the record lists what is allowed now."
+      x-permission: poa.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Kep' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/keps/{id}/history:
+    get:
+      tags: [keps]
+      operationId: listKepHistory
+      summary: History of a KEP certificate
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/intake-forms:
+    get:
+      tags: [intake-forms]
+      operationId: listIntakeForms
+      summary: List intake forms
+      description: Firm-scoped page of intake form records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeFormPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [intake-forms]
+      operationId: createIntakeForm
+      summary: Create a intake form
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IntakeFormData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeForm' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/intake-forms/{id}:
+    get:
+      tags: [intake-forms]
+      operationId: getIntakeForm
+      summary: Read a intake form
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeForm' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [intake-forms]
+      operationId: updateIntakeForm
+      summary: Edit a intake form
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/IntakeFormData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeForm' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [intake-forms]
+      operationId: deleteIntakeForm
+      summary: Delete a intake form
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/intake-forms/{id}/transitions:
+    post:
+      tags: [intake-forms]
+      operationId: transitionIntakeForm
+      summary: Move a intake form to another status
+      description: "Moves the intake form to another status; `actions` on the record lists what is allowed now."
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeForm' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/intake-forms/{id}/history:
+    get:
+      tags: [intake-forms]
+      operationId: listIntakeFormHistory
+      summary: History of a intake form
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal-access:
+    get:
+      tags: [portal-access]
+      operationId: listPortalAccesss
+      summary: List portal accesss
+      description: Firm-scoped page of portal access records with per-status counts on the first page.
+      x-permission: client.read
+      parameters:
+        - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalAccessPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [portal-access]
+      operationId: createPortalAccess
+      summary: Create a portal access
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortalAccessData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalAccess' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/portal-access/{id}:
+    get:
+      tags: [portal-access]
+      operationId: getPortalAccess
+      summary: Read a portal access
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalAccess' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [portal-access]
+      operationId: updatePortalAccess
+      summary: Edit a portal access
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/PortalAccessData' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalAccess' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [portal-access]
+      operationId: deletePortalAccess
+      summary: Delete a portal access
+      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/portal-access/{id}/transitions:
+    post:
+      tags: [portal-access]
+      operationId: transitionPortalAccess
+      summary: Move a portal access to another status
+      description: "Moves the portal access to another status; `actions` on the record lists what is allowed now."
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalAccess' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/portal-access/{id}/history:
+    get:
+      tags: [portal-access]
+      operationId: listPortalAccessHistory
+      summary: History of a portal access
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of history lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /actuator/health/liveness:
+    get:
+      tags: [ops]
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+  /version:
+    get:
+      tags: [ops]
+      operationId: version
+      summary: Which build is running (public)
+      security: []
+      x-permission: none
+      x-permission-reason: 'build identity only; no data'
+      responses:
+        '200':
+          description: The running build
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionInfo' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from identity-service (RS256, audience `taxfiller-api`). Firm members carry `ws` (the active firm)
+        and `ws_roles` (their firm roles); portal contacts carry `ws` and `ws_roles: [contact]`.
+  parameters:
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`.
+      schema: { type: string, example: '"7"' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A client-made UUID; a retry with the same key returns the first answer and creates nothing new.
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page (opaque)
+      schema: { type: string, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Query:
+      name: q
+      in: query
+      required: false
+      description: Free text, matched against names and numbers (PostgreSQL full text with trigram)
+      schema: { type: string, maxLength: 200 }
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: A field name, `-` in front for descending (`-due`)
+      schema: { type: string, maxLength: 40 }
+  headers:
+    ETag:
+      description: The record `version`, quoted
+      schema: { type: string, example: '"7"' }
+  responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotFound:
+      description: "`not_found`: no such record, or the caller may not know it exists (another firm, a restricted client)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: |
+        `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
+        `delete_not_allowed` (with `reason`) or `duplicate`
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ConflictProblem' }
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    VersionInfo:
+      type: object
+      required: [service, version, commit, builtAt]
+      properties:
+        service: { type: string, example: practice-service }
+        version: { type: string, example: 1.0.0, description: "`dev` when not set" }
+        commit: { type: string, example: abc1234, description: "`unknown` when not set" }
+        builtAt: { type: string, example: '2026-12-01T10:00:00Z', description: "`unknown` when not set" }
+    DenyReason:
+      type: string
+      description: |
+        Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+        403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+    DenyProblem:
+      description: A 403 from the permission check or a guard
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
+    LockReason:
+      type: string
+      description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+      enum: [invoice_issued, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
+    ConflictProblem:
+      description: A 409
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate] }
+            lockReason: { $ref: '#/components/schemas/LockReason' }
+            reason: { type: string, description: 'Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...)' }
+            currentVersion: { type: integer, description: With `record_changed` }
+    Status:
+      type: object
+      description: The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out).
+      required: [key, tone]
+      properties:
+        key: { type: string, example: review }
+        label: { type: string, example: In review }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+    Action:
+      type: object
+      description: Something this caller may do to the record now. The server decides; the client never hard-codes guards.
+      required: [key, kind]
+      properties:
+        key: { type: string, example: approve }
+        label: { type: string, description: Added by the BFF }
+        kind: { type: string, enum: [transition, edit, delete, command] }
+        to: { type: string, description: Target status key of a transition }
+        input:
+          type: array
+          description: Fields the action asks for (`comment`, `nraNumber`, `filedAt`)
+          items: { type: string }
+    Lock:
+      type: [object, 'null']
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/LockReason' }
+        since: { type: string, format: date-time }
+    RecordEnvelope:
+      type: object
+      description: |
+        Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+        of its type); `version` goes back in `If-Match`; `links` are relative paths.
+      required: [id, type, version, firmId, data, status, actions, lock]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, example: job }
+        version: { type: integer, minimum: 1 }
+        firmId: { type: string, format: uuid }
+        data: { type: object }
+        status: { $ref: '#/components/schemas/Status' }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/Action' }
+        lock: { $ref: '#/components/schemas/Lock' }
+        links:
+          type: object
+          additionalProperties: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TransitionRequest:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string, description: Target status key (one of the record's `actions`) }
+        input:
+          type: object
+          description: The fields the action asks for
+          additionalProperties: true
+    HistoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryLine' }
+        nextCursor: { type: [string, 'null'] }
+    HistoryLine:
+      type: object
+      description: One change. Field values are not repeated here when they hold personal data; `changes` names the fields.
+      required: [at, actorId, kind]
+      properties:
+        at: { type: string, format: date-time }
+        actorId: { type: string, description: 'Member id, contact id or `system`' }
+        kind: { type: string, enum: [created, edited, transition, deleted, restored, comment, system] }
+        from: { type: string, description: Status key before a transition }
+        to: { type: string, description: Status key after a transition }
+        changes:
+          type: array
+          items: { type: string, description: Changed field name }
+        note: { type: string, maxLength: 500 }
+    BulkRequest:
+      type: object
+      required: [ids, action]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, format: uuid }
+        action: { type: string, description: 'An action key (`assign`, `approve`, `archive`)' }
+        input: { type: object, additionalProperties: true }
+    BulkResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [id, ok]
+            properties:
+              id: { type: string, format: uuid }
+              ok: { type: boolean }
+              code: { type: string, description: The error code when not ok }
+    Money:
+      type: object
+      description: A decimal amount as a string, with its currency (BGN for periods up to 2025, EUR from 2026)
+      required: [amount, currency]
+      properties:
+        amount: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', example: '120.00' }
+        currency: { type: string, enum: [BGN, EUR] }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: 'Stable machine-readable code' }
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+    # practice-service record types
+    ClientGroupData:
+      type: object
+      description: Fields of a client group
+      required: [name, kind]
+      properties:
+        name: { type: string, maxLength: 120, example: Example Family }
+        kind: { type: string, enum: [person, company, family], description: What the group mostly is }
+        since: { type: integer, description: Year the relationship started, example: 2026 }
+        leadId: { type: string, format: uuid, description: Lead member (from the assignment) }
+        riskNote: { type: [string, 'null'], maxLength: 300 }
+        handoverDate: { type: [string, 'null'], format: date, description: Set when offboarding starts }
+        restricted: { type: boolean, description: Mirrors the assignment flag, readOnly: true }
+    ClientGroup:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/ClientGroupData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [prospect, client, leaving, former] }
+    ClientGroupPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ClientGroup' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    EntityData:
+      type: object
+      description: A company or person in a client group
+      required: [clientId, name, entityKind]
+      properties:
+        clientId: { type: string, format: uuid }
+        name: { type: string, maxLength: 160, example: Example Ltd }
+        entityKind: { type: string, enum: [company, sole_trader, person, association] }
+        registerId: { type: [string, 'null'], maxLength: 20, description: Company register number (no personal identifier), example: '000000000' }
+        vatRegistered: { type: boolean }
+        yearEnd: { type: [string, 'null'], pattern: '^[0-9]{2}-[0-9]{2}$', description: MM-DD, example: 12-31 }
+    Entity:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/EntityData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [active, dormant, closed] }
+    EntityPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Entity' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    ContactData:
+      type: object
+      description: A person the firm talks to
+      required: [clientId, name, roles]
+      properties:
+        clientId: { type: string, format: uuid }
+        name: { type: string, maxLength: 120, example: Example Person }
+        email: { type: [string, 'null'], format: email }
+        phone: { type: [string, 'null'], maxLength: 30 }
+        language: { type: string, enum: [bg, en] }
+        roles:
+          type: array
+          items:
+            type: object
+            required: [role]
+            properties:
+              entityId: { type: [string, 'null'], format: uuid, description: Null means the whole client group }
+              role: { type: string, enum: [owner, director, accountant_contact, billing, approver, other] }
+    Contact:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/ContactData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [active, inactive] }
+    ContactPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Contact' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    FactData:
+      type: object
+      description: A pinned fact
+      required: [clientId, text]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+        text: { type: string, maxLength: 300, example: Prefers e-mail in the morning }
+        pinnedBy: { type: string, format: uuid }
+    Fact:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/FactData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [pinned] }
+    FactPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Fact' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    AssignmentData:
+      type: object
+      description: Who works on a client group
+      required: [clientId, leadId]
+      properties:
+        clientId: { type: string, format: uuid }
+        leadId: { type: string, format: uuid }
+        backupId: { type: [string, 'null'], format: uuid }
+        teamIds:
+          type: array
+          items: { type: string, format: uuid }
+        restricted: { type: boolean, description: Only the listed members (and partners) may see the client; others get 404 }
+    Assignment:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/AssignmentData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [active] }
+    AssignmentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Assignment' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    ServiceData:
+      type: object
+      description: A catalogue service
+      required: [key, name]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{1,39}$', example: vat_monthly }
+        name: { type: string, maxLength: 120, example: Monthly VAT return }
+        recurrence: { type: string, enum: [none, monthly, quarterly, yearly] }
+        defaultFee: { anyOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        description: { type: string, maxLength: 500 }
+    Service:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/ServiceData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [live, retired] }
+    ServicePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Service' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    EngagementData:
+      type: object
+      description: Entity x service x period x fee
+      required: [entityId, serviceKey, from, fee]
+      properties:
+        entityId: { type: string, format: uuid }
+        serviceKey: { type: string, example: vat_monthly }
+        from: { type: string, format: date }
+        to: { type: [string, 'null'], format: date }
+        fee: { $ref: '#/components/schemas/Money' }
+        feeUnit: { type: string, enum: [per_period, one_off, per_hour] }
+        proposalId: { type: [string, 'null'], format: uuid, description: The signed proposal that created it }
+    Engagement:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/EngagementData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [active, ended] }
+    EngagementPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Engagement' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    ProposalData:
+      type: object
+      description: A proposal and engagement letter
+      required: [clientId, title, lines]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+        title: { type: string, maxLength: 160, example: Bookkeeping and VAT }
+        recipientId: { type: [string, 'null'], format: uuid, description: Contact who signs }
+        validUntil: { type: [string, 'null'], format: date }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [serviceKey, fee]
+            properties:
+              serviceKey: { type: string }
+              entityId: { type: [string, 'null'], format: uuid }
+              from: { type: string, format: date }
+              fee: { $ref: '#/components/schemas/Money' }
+        total: { anyOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ], readOnly: true }
+        sentAt: { type: [string, 'null'], format: date-time }
+        signedAt: { type: [string, 'null'], format: date-time }
+        documentId: { type: [string, 'null'], format: uuid, description: The signed letter in document-service }
+    Proposal:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/ProposalData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [draft, sent, viewed, signed, declined, withdrawn] }
+    ProposalPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Proposal' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    PoaData:
+      type: object
+      description: A power of attorney
+      required: [clientId, entityId, scope]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        scope: { type: string, enum: [general, tax_authority, social_security, vat] }
+        signedOn: { type: [string, 'null'], format: date }
+        expiresOn: { type: [string, 'null'], format: date }
+        registeredOn: { type: [string, 'null'], format: date, description: When it was registered with the authority }
+        documentId: { type: [string, 'null'], format: uuid, description: The scanned original in document-service }
+    Poa:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PoaData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [draft, signing, signed, active, renewing, revoked] }
+    PoaPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Poa' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    KepData:
+      type: object
+      description: A KEP certificate
+      required: [holderId, expiresOn]
+      properties:
+        holderId: { type: string, format: uuid, description: Member id or contact id }
+        holderKind: { type: string, enum: [member, contact] }
+        provider: { type: string, maxLength: 80, example: Example Trust Services }
+        expiresOn: { type: string, format: date }
+    Kep:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/KepData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [valid, ordered] }
+    KepPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Kep' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    IntakeFormData:
+      type: object
+      description: An intake form and its answers
+      required: [clientId]
+      properties:
+        clientId: { type: string, format: uuid }
+        templateKey: { type: string, example: new_company }
+        sentAt: { type: [string, 'null'], format: date-time }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        answers:
+          type: array
+          items:
+            type: object
+            required: [question]
+            properties:
+              question: { type: string, example: registered_address }
+              answer: { type: [string, number, boolean, 'null'], description: Personal data; never logged }
+    IntakeForm:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/IntakeFormData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [draft, sent, submitted] }
+    IntakeFormPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/IntakeForm' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    PortalAccessData:
+      type: object
+      description: Links an identity account to a client group
+      required: [clientId, contactId, rights]
+      properties:
+        clientId: { type: string, format: uuid }
+        contactId: { type: string, format: uuid }
+        accountId: { type: [string, 'null'], format: uuid, description: The identity-service account once the invite is accepted }
+        entityIds:
+          type: array
+          description: Entities the person may use; empty means all of the group
+          items: { type: string, format: uuid }
+        rights:
+          type: array
+          items: { type: string, enum: [sign, pay, upload, approve] }
+        invitedAt: { type: [string, 'null'], format: date-time }
+    PortalAccess:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PortalAccessData' }
+            status:
+              type: object
+              properties:
+                key: { type: string, enum: [invited, active, removed] }
+    PortalAccessPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PortalAccess' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    SendProposalRequest:
+      type: object
+      properties:
+        message: { type: string, maxLength: 1000, description: Cover text for the e-mail }
+        channel: { type: string, enum: [portal, email], default: portal }
+    SignCallback:
+      type: object
+      required: [eventId, outcome]
+      properties:
+        eventId: { type: string, maxLength: 80, description: Provider event id; repeats are ignored }
+        outcome: { type: string, enum: [signed, declined] }
+        occurredAt: { type: string, format: date-time }
+        signedDocumentRef: { type: string, maxLength: 200, description: Provider reference of the signed file }

@@ -1,0 +1,4267 @@
+openapi: 3.1.0
+info:
+  title: work-service
+  version: 1.0.0-draft
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: >-
+    Design only (AX01): work-service is not built yet; this file is the contract it will be built to.
+
+
+    work-service owns the firm's work: jobs and their pipeline (waiting, in_progress, review, client_approval,
+    ready_to_file,
+
+    filed, invoiced), tasks, checklists per job, deadlines (instances made from tax-engine rule packs, never computed
+    here),
+
+    document requests and items, meetings and booking slots, the NRA letters register, client approvals, time entries
+    and
+
+    weekly timesheets, capacity, and automation rules (trigger event, conditions, action command).
+
+
+    **Records.** Every record type follows the shared record pattern: list with filters and `counts`, read with an
+    `ETag`,
+
+    create with `Idempotency-Key`, edit as a merge patch with `If-Match`, transitions, delete, history and bulk where
+    the
+
+    workflow has them. Each record is the `RecordEnvelope` with its own `data` schema; `actions` lists what the caller
+    may
+
+    do now, and `lock` says why a record no longer changes (`job_filed` on filed jobs, `timesheet_submitted` on
+    submitted
+
+    timesheets). Status keys are listed as enums for documentation, but the set is open in practice: clients treat an
+    unknown
+
+    key as neutral. Jobs move with `POST /v1/jobs/{id}/transitions`; the service also checks a permission per target
+    (see that operation).
+
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`) with `ws` (the active firm) and `ws_roles`.
+
+    Every row is firm-scoped: the firm comes from the token `ws`, and a record of another firm or of a restricted client
+
+    answers 404, never 403. Operations are checked with the shared decision function (`x-permission`); other refusals
+    are 403
+
+    with a deny reason as `code`, including `reviewer_must_differ` from a state machine guard. A staff or delegate
+    request
+
+    whose access record cannot be written is refused with 503 `audit_unavailable`.
+
+
+    **No personal data.** Records hold ids, codes, dates and short titles; notes and questions are free text the firm
+
+    controls but are never logged. Money is a decimal string with its currency. Errors are problem details
+
+    (`application/problem+json`, RFC 9457) with a stable `code`.
+servers:
+  - url: http://localhost:8092
+    description: Local development
+tags:
+  - name: jobs
+    description: Jobs and their pipeline
+  - name: tasks
+    description: Tasks
+  - name: checklists
+    description: Checklists per job
+  - name: deadlines
+    description: Deadlines made from rule packs
+  - name: requests
+    description: Document requests and their items
+  - name: meetings
+    description: Meetings
+  - name: slots
+    description: Booking slots
+  - name: nra-letters
+    description: NRA letters register
+  - name: approvals
+    description: Client approvals
+  - name: time-entries
+    description: Time entries
+  - name: timesheets
+    description: Weekly timesheets
+  - name: capacity
+    description: Capacity
+  - name: automations
+    description: Automation rules
+  - name: ops
+    description: Health and build
+security:
+  - bearer: []
+paths:
+  /v1/jobs:
+    get:
+      tags:
+        - jobs
+      operationId: listJobs
+      summary: List jobs
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - name: assignee
+          in: query
+          required: false
+          description: Member id
+          schema:
+            type: string
+            format: uuid
+        - name: client
+          in: query
+          required: false
+          description: Client (group) id
+          schema:
+            type: string
+            format: uuid
+        - name: entity
+          in: query
+          required: false
+          description: Company or person id
+          schema:
+            type: string
+            format: uuid
+        - name: period
+          in: query
+          required: false
+          description: Period such as `2026-11`
+          schema:
+            type: string
+        - name: due
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - jobs
+      operationId: createJob
+      summary: Create job
+      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
+        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/jobs/{id}:
+    get:
+      tags:
+        - jobs
+      operationId: getJob
+      summary: Read job
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - jobs
+      operationId: editJob
+      summary: Edit job
+      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/JobData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - jobs
+      operationId: deleteJob
+      summary: Delete job
+      description: A record that may not go is 409 `delete_not_allowed` with `reason`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/jobs/{id}/history:
+    get:
+      tags:
+        - jobs
+      operationId: getJobHistory
+      summary: History of job
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/jobs/bulk:
+    post:
+      tags:
+        - jobs
+      operationId: bulkJob
+      summary: Act on several jobs
+      description: Partial success is reported per id.
+      x-permission: job.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkRequest"
+      responses:
+        "200":
+          description: Per-id result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/tasks:
+    get:
+      tags:
+        - tasks
+      operationId: listTasks
+      summary: List tasks
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - name: assignee
+          in: query
+          required: false
+          description: Member id
+          schema:
+            type: string
+            format: uuid
+        - name: client
+          in: query
+          required: false
+          description: Client (group) id
+          schema:
+            type: string
+            format: uuid
+        - name: entity
+          in: query
+          required: false
+          description: Company or person id
+          schema:
+            type: string
+            format: uuid
+        - name: job
+          in: query
+          required: false
+          description: Job id
+          schema:
+            type: string
+            format: uuid
+        - name: due
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - tasks
+      operationId: createTask
+      summary: Create task
+      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
+        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/tasks/{id}:
+    get:
+      tags:
+        - tasks
+      operationId: getTask
+      summary: Read task
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - tasks
+      operationId: editTask
+      summary: Edit task
+      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/TaskData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - tasks
+      operationId: deleteTask
+      summary: Delete task
+      description: A record that may not go is 409 `delete_not_allowed` with `reason`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/tasks/{id}/transitions:
+    post:
+      tags:
+        - tasks
+      operationId: transitionTask
+      summary: Move task to another status
+      description: The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: The record in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/tasks/{id}/history:
+    get:
+      tags:
+        - tasks
+      operationId: getTaskHistory
+      summary: History of task
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/tasks/bulk:
+    post:
+      tags:
+        - tasks
+      operationId: bulkTask
+      summary: Act on several tasks
+      description: Partial success is reported per id.
+      x-permission: job.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkRequest"
+      responses:
+        "200":
+          description: Per-id result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/deadlines:
+    get:
+      tags:
+        - deadlines
+      operationId: listDeadlines
+      summary: List deadlines
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - name: client
+          in: query
+          required: false
+          description: Client (group) id
+          schema:
+            type: string
+            format: uuid
+        - name: entity
+          in: query
+          required: false
+          description: Company or person id
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - deadlines
+      operationId: createDeadline
+      summary: Create deadline
+      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
+        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeadlineData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deadline"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/deadlines/{id}:
+    get:
+      tags:
+        - deadlines
+      operationId: getDeadline
+      summary: Read deadline
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deadline"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - deadlines
+      operationId: editDeadline
+      summary: Edit deadline
+      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/DeadlineData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deadline"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - deadlines
+      operationId: deleteDeadline
+      summary: Delete deadline
+      description: A record that may not go is 409 `delete_not_allowed` with `reason`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/deadlines/{id}/transitions:
+    post:
+      tags:
+        - deadlines
+      operationId: transitionDeadline
+      summary: Move deadline to another status
+      description: The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: The record in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deadline"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/deadlines/{id}/history:
+    get:
+      tags:
+        - deadlines
+      operationId: getDeadlineHistory
+      summary: History of deadline
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/deadlines/generate:
+    post:
+      tags:
+        - deadlines
+      operationId: generateDeadlines
+      summary: Make the deadline instances of a year from the rule packs
+      description: Reads the obligations of each entity from tax-engine (`GET /v1/{year}/deadlines`) and creates the missing
+        deadline records; dates and rules are never computed here. Running it twice creates nothing twice. Returns how
+        many were created.
+      x-permission: firm.manage
+      parameters:
+        - name: year
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 2020
+            maximum: 2100
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/requests:
+    get:
+      tags:
+        - requests
+      operationId: listRequests
+      summary: List document requests
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - name: assignee
+          in: query
+          required: false
+          description: Member id
+          schema:
+            type: string
+            format: uuid
+        - name: client
+          in: query
+          required: false
+          description: Client (group) id
+          schema:
+            type: string
+            format: uuid
+        - name: entity
+          in: query
+          required: false
+          description: Company or person id
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - requests
+      operationId: createRequest
+      summary: Create document request
+      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
+        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Request"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/requests/{id}:
+    get:
+      tags:
+        - requests
+      operationId: getRequest
+      summary: Read document request
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Request"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - requests
+      operationId: editRequest
+      summary: Edit document request
+      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/RequestData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Request"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - requests
+      operationId: deleteRequest
+      summary: Delete document request
+      description: A record that may not go is 409 `delete_not_allowed` with `reason`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/requests/{id}/transitions:
+    post:
+      tags:
+        - requests
+      operationId: transitionRequest
+      summary: Move document request to another status
+      description: The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: The record in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Request"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/requests/{id}/history:
+    get:
+      tags:
+        - requests
+      operationId: getRequestHistory
+      summary: History of document request
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/requests/{id}/items/{itemId}/received:
+    post:
+      tags:
+        - requests
+      operationId: markRequestItemReceived
+      summary: Mark one requested item as received
+      description: Also done by the `document.received` event when a portal upload matches the item. When the last item
+        arrives the request is `complete` and the linked job may start.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemReceivedInput"
+      responses:
+        "200":
+          description: The request
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Request"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/requests/{id}/remind:
+    post:
+      tags:
+        - requests
+      operationId: remindRequest
+      summary: Send the client a reminder
+      description: Issues the command `notify.requested` for the open items; counted in `data.reminders`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "202":
+          description: Reminder requested
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/meetings:
+    get:
+      tags:
+        - meetings
+      operationId: listMeetings
+      summary: List meetings
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - name: assignee
+          in: query
+          required: false
+          description: Member id
+          schema:
+            type: string
+            format: uuid
+        - name: client
+          in: query
+          required: false
+          description: Client (group) id
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - meetings
+      operationId: createMeeting
+      summary: Create meeting
+      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
+        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: meeting.write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meeting"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/meetings/{id}:
+    get:
+      tags:
+        - meetings
+      operationId: getMeeting
+      summary: Read meeting
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meeting"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - meetings
+      operationId: editMeeting
+      summary: Edit meeting
+      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: meeting.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/MeetingData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meeting"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - meetings
+      operationId: deleteMeeting
+      summary: Delete meeting
+      description: A record that may not go is 409 `delete_not_allowed` with `reason`.
+      x-permission: meeting.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/meetings/{id}/transitions:
+    post:
+      tags:
+        - meetings
+      operationId: transitionMeeting
+      summary: Move meeting to another status
+      description: The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+      x-permission: meeting.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: The record in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meeting"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/meetings/{id}/history:
+    get:
+      tags:
+        - meetings
+      operationId: getMeetingHistory
+      summary: History of meeting
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/slots:
+    get:
+      tags:
+        - slots
+      operationId: listSlots
+      summary: List booking slots
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.read
+      parameters:
+        - name: assignee
+          in: query
+          required: false
+          description: Member id
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - slots
+      operationId: createSlot
+      summary: Create booking slot
+      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
+        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: meeting.write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SlotData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Slot"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/slots/{id}:
+    get:
+      tags:
+        - slots
+      operationId: getSlot
+      summary: Read booking slot
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Slot"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - slots
+      operationId: deleteSlot
+      summary: Delete booking slot
+      description: A record that may not go is 409 `delete_not_allowed` with `reason`.
+      x-permission: meeting.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/nra-letters:
+    get:
+      tags:
+        - nra-letters
+      operationId: listNraLetters
+      summary: List NRA letters
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - name: assignee
+          in: query
+          required: false
+          description: Member id
+          schema:
+            type: string
+            format: uuid
+        - name: client
+          in: query
+          required: false
+          description: Client (group) id
+          schema:
+            type: string
+            format: uuid
+        - name: entity
+          in: query
+          required: false
+          description: Company or person id
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - nra-letters
+      operationId: createNraLetter
+      summary: Create NRA letter
+      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
+        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NraLetterData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NraLetter"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/nra-letters/{id}:
+    get:
+      tags:
+        - nra-letters
+      operationId: getNraLetter
+      summary: Read NRA letter
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NraLetter"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - nra-letters
+      operationId: editNraLetter
+      summary: Edit NRA letter
+      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/NraLetterData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NraLetter"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/nra-letters/{id}/transitions:
+    post:
+      tags:
+        - nra-letters
+      operationId: transitionNraLetter
+      summary: Move NRA letter to another status
+      description: The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: The record in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NraLetter"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/nra-letters/{id}/history:
+    get:
+      tags:
+        - nra-letters
+      operationId: getNraLetterHistory
+      summary: History of NRA letter
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/approvals:
+    get:
+      tags:
+        - approvals
+      operationId: listApprovals
+      summary: List client approvals
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - name: client
+          in: query
+          required: false
+          description: Client (group) id
+          schema:
+            type: string
+            format: uuid
+        - name: entity
+          in: query
+          required: false
+          description: Company or person id
+          schema:
+            type: string
+            format: uuid
+        - name: job
+          in: query
+          required: false
+          description: Job id
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - approvals
+      operationId: createApproval
+      summary: Create client approval
+      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
+        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Approval"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/approvals/{id}:
+    get:
+      tags:
+        - approvals
+      operationId: getApproval
+      summary: Read client approval
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Approval"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - approvals
+      operationId: editApproval
+      summary: Edit client approval
+      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/ApprovalData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Approval"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - approvals
+      operationId: deleteApproval
+      summary: Delete client approval
+      description: A record that may not go is 409 `delete_not_allowed` with `reason`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/approvals/{id}/transitions:
+    post:
+      tags:
+        - approvals
+      operationId: transitionApproval
+      summary: Move client approval to another status
+      description: The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: The record in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Approval"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/approvals/{id}/history:
+    get:
+      tags:
+        - approvals
+      operationId: getApprovalHistory
+      summary: History of client approval
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/approvals/{id}/answer:
+    post:
+      tags:
+        - approvals
+      operationId: answerApproval
+      summary: Record the client's answer (approve or ask a question)
+      description: "Called by the BFF for a portal contact (`ws_roles: [contact]`) who holds the approval's entity. Approving
+        moves the linked job to `ready_to_file`; a question sets the approval to `query` and the job stays in
+        `client_approval`."
+      x-permission: portal.approve
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalAnswer"
+      responses:
+        "200":
+          description: The approval
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Approval"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/time-entries:
+    get:
+      tags:
+        - time-entries
+      operationId: listTimeEntrys
+      summary: List time entrys
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - name: member
+          in: query
+          required: false
+          description: Member id
+          schema:
+            type: string
+            format: uuid
+        - name: job
+          in: query
+          required: false
+          description: Job id
+          schema:
+            type: string
+            format: uuid
+        - name: week
+          in: query
+          required: false
+          description: ISO week such as `2026-W49`
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-W[0-9]{2}$
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - time-entries
+      operationId: createTimeEntry
+      summary: Create time entry
+      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
+        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: time.submit
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimeEntryData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeEntry"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/time-entries/{id}:
+    get:
+      tags:
+        - time-entries
+      operationId: getTimeEntry
+      summary: Read time entry
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeEntry"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - time-entries
+      operationId: editTimeEntry
+      summary: Edit time entry
+      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: time.submit
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/TimeEntryData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeEntry"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - time-entries
+      operationId: deleteTimeEntry
+      summary: Delete time entry
+      description: A record that may not go is 409 `delete_not_allowed` with `reason`.
+      x-permission: time.submit
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/timesheets:
+    get:
+      tags:
+        - timesheets
+      operationId: listTimesheets
+      summary: List weekly timesheets
+      description: "For approvers: filter by `status` (open, submitted, approved), `week` or member. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404."
+      x-permission: time.approve
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - name: member
+          in: query
+          required: false
+          description: Member id
+          schema:
+            type: string
+            format: uuid
+        - name: week
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-W[0-9]{2}$
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/timesheets/{memberId}/{week}:
+    get:
+      tags:
+        - timesheets
+      operationId: getTimesheet
+      summary: Read one member's week
+      description: Created empty on first read. Members read their own week; another member's week also needs `time.approve`
+        (otherwise 404).
+      x-permission: time.submit
+      x-permission-note: another member's week also needs time.approve
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: week
+          in: path
+          required: true
+          description: ISO week such as `2026-W49`
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-W[0-9]{2}$
+            example: 2026-W49
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Timesheet"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/timesheets/{memberId}/{week}/submit:
+    post:
+      tags:
+        - timesheets
+      operationId: submitTimesheet
+      summary: Submit the week
+      description: Locks the entries of the week (`timesheet_submitted`) and raises `timesheet.submitted`. Only the member's
+        own week.
+      x-permission: time.submit
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: week
+          in: path
+          required: true
+          description: ISO week such as `2026-W49`
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-W[0-9]{2}$
+            example: 2026-W49
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The timesheet in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Timesheet"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/timesheets/{memberId}/{week}/approve:
+    post:
+      tags:
+        - timesheets
+      operationId: approveTimesheet
+      summary: Approve the week
+      description: "Raises `timesheet.approved` (billing reads time-based fees from it). An approver may not approve their own
+        week: 403 `reviewer_must_differ`."
+      x-permission: time.approve
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: week
+          in: path
+          required: true
+          description: ISO week such as `2026-W49`
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-W[0-9]{2}$
+            example: 2026-W49
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The timesheet in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Timesheet"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/timesheets/{memberId}/{week}/sendback:
+    post:
+      tags:
+        - timesheets
+      operationId: sendTimesheetBack
+      summary: Send the week back
+      description: Unlocks the entries; the comment is written to the history.
+      x-permission: time.approve
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: week
+          in: path
+          required: true
+          description: ISO week such as `2026-W49`
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-W[0-9]{2}$
+            example: 2026-W49
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentInput"
+      responses:
+        "200":
+          description: The timesheet in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Timesheet"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/timesheets/{memberId}/{week}/history:
+    get:
+      tags:
+        - timesheets
+      operationId: getTimesheetHistory
+      summary: History of a week
+      x-permission: time.submit
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: week
+          in: path
+          required: true
+          description: ISO week such as `2026-W49`
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-W[0-9]{2}$
+            example: 2026-W49
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/checklists/{jobId}:
+    get:
+      tags:
+        - checklists
+      operationId: getChecklist
+      summary: The checklist of a job
+      description: Steps come from the template of the service when the job is made.
+      x-permission: job.read
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The checklist
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checklist"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    put:
+      tags:
+        - checklists
+      operationId: saveChecklist
+      summary: Tick, add or reorder checklist steps
+      description: Replaces the steps. A filed job's checklist is locked (409 `record_locked`, `job_filed`).
+      x-permission: job.write
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChecklistInput"
+      responses:
+        "200":
+          description: The checklist
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checklist"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/capacity:
+    get:
+      tags:
+        - capacity
+      operationId: getCapacity
+      summary: Planned hours against capacity
+      description: "Per member and week: hours planned from job budgets, due dates and recurring admin, against working hours
+        less absences. Read only. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404."
+      x-permission: report.read
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: member
+          in: query
+          required: false
+          description: Member id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Capacity rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapacityReport"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/automations:
+    get:
+      tags:
+        - automations
+      operationId: listAutomations
+      summary: List automation rules
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: automation.manage
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - automations
+      operationId: createAutomation
+      summary: Create automation rule
+      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
+        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: automation.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutomationData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Automation"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/automations/{id}:
+    get:
+      tags:
+        - automations
+      operationId: getAutomation
+      summary: Read automation rule
+      x-permission: automation.manage
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Automation"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - automations
+      operationId: editAutomation
+      summary: Edit automation rule
+      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: automation.manage
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/AutomationData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Automation"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - automations
+      operationId: deleteAutomation
+      summary: Delete automation rule
+      description: A record that may not go is 409 `delete_not_allowed` with `reason`.
+      x-permission: automation.manage
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/automations/{id}/transitions:
+    post:
+      tags:
+        - automations
+      operationId: transitionAutomation
+      summary: Move automation rule to another status
+      description: The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+      x-permission: automation.manage
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: The record in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Automation"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/automations/{id}/history:
+    get:
+      tags:
+        - automations
+      operationId: getAutomationHistory
+      summary: History of automation rule
+      x-permission: automation.manage
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /actuator/health/liveness:
+    get:
+      tags:
+        - ops
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      x-permission: none
+      x-permission-reason: liveness or readiness probe; no data
+      responses:
+        "200":
+          description: Up
+        "503":
+          description: Down
+  /version:
+    get:
+      tags:
+        - ops
+      operationId: version
+      summary: Which build is running (public)
+      description: "Build identity: `version`, `commit` and `builtAt` come from `TAXFILLER_VERSION`, `TAXFILLER_COMMIT` and
+        `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token."
+      security: []
+      x-permission: none
+      x-permission-reason: build identity only; no data
+      responses:
+        "200":
+          description: The running build
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionInfo"
+  /v1/jobs/{id}/transitions:
+    post:
+      tags:
+        - jobs
+      operationId: transitionJob
+      summary: Move a job to another status
+      description: "The target `to` must be one of the job's `actions`, otherwise 409 `transition_not_allowed`. Target status
+        keys: `in_progress` (start, or send back with `input.comment`, or reopen), `review` (send for review, or reopen
+        a ready_to_file job), `client_approval` (ask the client to approve; creates a client approval record),
+        `ready_to_file` (approve), `filed` (file; `input` is {nraNumber, filedAt}; locks the job, `job_filed`),
+        `invoiced` (set by billing after filing). Reopening a filed job is 409 `record_locked`."
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: The record in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+      x-permission-note: "the service also checks per transition: approve and sendback need job.review (guard: a reviewer who
+        is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt}; reopen
+        needs job.file"
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from identity-service (RS256, audience `taxfiller-api`). Firm members carry `ws` (the active firm)
+        and `ws_roles` (their firm roles); portal contacts carry `ws` and `ws_roles: [contact]`.
+  parameters:
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`.
+      schema:
+        type: string
+        example: '"7"'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A client-made UUID; a retry with the same key returns the first answer and creates nothing new.
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page (opaque)
+      schema:
+        type: string
+        maxLength: 200
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    Query:
+      name: q
+      in: query
+      required: false
+      description: Free text, matched against names and numbers (PostgreSQL full text with trigram)
+      schema:
+        type: string
+        maxLength: 200
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: A field name, `-` in front for descending (`-due`)
+      schema:
+        type: string
+        maxLength: 40
+  headers:
+    ETag:
+      description: The record `version`, quoted
+      schema:
+        type: string
+        example: '"7"'
+  responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request is refused, try
+        again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/DenyProblem"
+    NotFound:
+      description: "`not_found`: no such record, or the caller may not know it exists (another firm, a restricted client)"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: |
+        `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
+        `delete_not_allowed` (with `reason`) or `duplicate`
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ConflictProblem"
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    VersionInfo:
+      type: object
+      required:
+        - service
+        - version
+        - commit
+        - builtAt
+      properties:
+        service:
+          type: string
+          example: practice-service
+        version:
+          type: string
+          example: 1.0.0
+          description: "`dev` when not set"
+        commit:
+          type: string
+          example: abc1234
+          description: "`unknown` when not set"
+        builtAt:
+          type: string
+          example: 2026-12-01T10:00:00Z
+          description: "`unknown` when not set"
+    DenyReason:
+      type: string
+      description: >
+        Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+
+        403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission
+        check.
+      enum:
+        - not_found
+        - permission_missing
+        - owner_in_person_required
+        - second_factor_required
+        - grant_expired
+        - grant_year_mismatch
+        - staff_role_required
+        - staff_client_required
+        - break_glass_required
+        - case_locked
+        - member_inactive
+        - partner_only
+        - reviewer_must_differ
+    DenyProblem:
+      description: A 403 from the permission check or a guard
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            code:
+              $ref: "#/components/schemas/DenyReason"
+    LockReason:
+      type: string
+      description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+      enum:
+        - invoice_issued
+        - proposal_signed
+        - job_filed
+        - mail_sent
+        - timesheet_submitted
+        - client_former
+        - file_booked
+    ConflictProblem:
+      description: A 409
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            code:
+              type: string
+              enum:
+                - record_changed
+                - record_locked
+                - transition_not_allowed
+                - delete_not_allowed
+                - duplicate
+            lockReason:
+              $ref: "#/components/schemas/LockReason"
+            reason:
+              type: string
+              description: Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...)
+            currentVersion:
+              type: integer
+              description: With `record_changed`
+    Status:
+      type: object
+      description: The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue
+        (services send the key only and leave `label` out).
+      required:
+        - key
+        - tone
+      properties:
+        key:
+          type: string
+          example: review
+        label:
+          type: string
+          example: In review
+        tone:
+          type: string
+          enum:
+            - neutral
+            - info
+            - success
+            - warning
+            - danger
+    Action:
+      type: object
+      description: Something this caller may do to the record now. The server decides; the client never hard-codes guards.
+      required:
+        - key
+        - kind
+      properties:
+        key:
+          type: string
+          example: approve
+        label:
+          type: string
+          description: Added by the BFF
+        kind:
+          type: string
+          enum:
+            - transition
+            - edit
+            - delete
+            - command
+        to:
+          type: string
+          description: Target status key of a transition
+        input:
+          type: array
+          description: Fields the action asks for (`comment`, `nraNumber`, `filedAt`)
+          items:
+            type: string
+    Lock:
+      type:
+        - object
+        - "null"
+      required:
+        - reason
+      properties:
+        reason:
+          $ref: "#/components/schemas/LockReason"
+        since:
+          type: string
+          format: date-time
+    RecordEnvelope:
+      type: object
+      description: |
+        Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+        of its type); `version` goes back in `If-Match`; `links` are relative paths.
+      required:
+        - id
+        - type
+        - version
+        - firmId
+        - data
+        - status
+        - actions
+        - lock
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          example: job
+        version:
+          type: integer
+          minimum: 1
+        firmId:
+          type: string
+          format: uuid
+        data:
+          type: object
+        status:
+          $ref: "#/components/schemas/Status"
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Action"
+        lock:
+          $ref: "#/components/schemas/Lock"
+        links:
+          type: object
+          additionalProperties:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    RecordPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecordEnvelope"
+        nextCursor:
+          type:
+            - string
+            - "null"
+        counts:
+          type: object
+          description: Records per status key for the filter chips (first page only)
+          additionalProperties:
+            type: integer
+    TransitionRequest:
+      type: object
+      required:
+        - to
+      properties:
+        to:
+          type: string
+          description: Target status key (one of the record's `actions`)
+        input:
+          type: object
+          description: The fields the action asks for
+          additionalProperties: true
+    HistoryPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryLine"
+        nextCursor:
+          type:
+            - string
+            - "null"
+    HistoryLine:
+      type: object
+      description: One change. Field values are not repeated here when they hold personal data; `changes` names the fields.
+      required:
+        - at
+        - actorId
+        - kind
+      properties:
+        at:
+          type: string
+          format: date-time
+        actorId:
+          type: string
+          description: Member id, contact id or `system`
+        kind:
+          type: string
+          enum:
+            - created
+            - edited
+            - transition
+            - deleted
+            - restored
+            - comment
+            - system
+        from:
+          type: string
+          description: Status key before a transition
+        to:
+          type: string
+          description: Status key after a transition
+        changes:
+          type: array
+          items:
+            type: string
+            description: Changed field name
+        note:
+          type: string
+          maxLength: 500
+    BulkRequest:
+      type: object
+      required:
+        - ids
+        - action
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+        action:
+          type: string
+          description: An action key (`assign`, `approve`, `archive`)
+        input:
+          type: object
+          additionalProperties: true
+    BulkResult:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - ok
+            properties:
+              id:
+                type: string
+                format: uuid
+              ok:
+                type: boolean
+              code:
+                type: string
+                description: The error code when not ok
+    Money:
+      type: object
+      description: A decimal amount as a string, with its currency (BGN for periods up to 2025, EUR from 2026)
+      required:
+        - amount
+        - currency
+      properties:
+        amount:
+          type: string
+          pattern: ^-?[0-9]+(\.[0-9]{1,2})?$
+          example: "120.00"
+        currency:
+          type: string
+          enum:
+            - BGN
+            - EUR
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable machine-readable code
+        detail:
+          type: string
+        requestId:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+              - field
+              - code
+            properties:
+              field:
+                type: string
+              code:
+                type: string
+    Job:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/JobData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - waiting
+                    - in_progress
+                    - review
+                    - client_approval
+                    - ready_to_file
+                    - filed
+                    - invoiced
+    Task:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/TaskData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - open
+                    - in_progress
+                    - done
+                    - cancelled
+    Deadline:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/DeadlineData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - upcoming
+                    - met
+                    - missed
+    Request:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/RequestData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - sent
+                    - viewed
+                    - partial
+                    - complete
+                    - cancelled
+    Meeting:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/MeetingData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - scheduled
+                    - accepted
+                    - done
+                    - cancelled
+    Slot:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/SlotData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - free
+                    - booked
+    NraLetter:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/NraLetterData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - received
+                    - drafting
+                    - approval
+                    - filed
+                    - closed
+    Approval:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/ApprovalData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - sent
+                    - approved
+                    - query
+    TimeEntry:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/TimeEntryData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - open
+                    - submitted
+                    - approved
+    Timesheet:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/TimesheetData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - open
+                    - submitted
+                    - approved
+    Automation:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/AutomationData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - on
+                    - off
+    JobData:
+      type: object
+      description: A piece of recurring or one-off work for a company or person
+      required:
+        - entityId
+        - serviceKey
+        - title
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          example: VAT return, November
+        entityId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        serviceKey:
+          type: string
+          description: Service from the catalogue (`vat`, `payroll`, `bookkeeping`, `annual-return`)
+          example: vat
+        period:
+          type: string
+          example: 2026-11
+        engagementId:
+          type: string
+          format: uuid
+        preparerId:
+          type: string
+          format: uuid
+        reviewerId:
+          type: string
+          format: uuid
+        due:
+          type: string
+          format: date
+        budgetHours:
+          type: number
+          minimum: 0
+          example: 2
+        spentHours:
+          type: number
+          minimum: 0
+          readOnly: true
+        documents:
+          type: object
+          readOnly: true
+          properties:
+            received:
+              type: integer
+            expected:
+              type: integer
+        nraNumber:
+          type: string
+          readOnly: true
+          description: Set by `file`
+        filedAt:
+          type: string
+          format: date-time
+          readOnly: true
+        fee:
+          $ref: "#/components/schemas/Money"
+    CommentInput:
+      type: object
+      properties:
+        comment:
+          type: string
+          maxLength: 500
+    TaskData:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        clientId:
+          type: string
+          format: uuid
+        entityId:
+          type: string
+          format: uuid
+        jobId:
+          type: string
+          format: uuid
+        assigneeId:
+          type: string
+          format: uuid
+        due:
+          type: string
+          format: date
+        priority:
+          type: string
+          enum:
+            - normal
+            - urgent
+        templateKey:
+          type: string
+          description: Task list the steps came from
+        note:
+          type: string
+          maxLength: 2000
+        source:
+          type: string
+          enum:
+            - manual
+            - triage
+            - template
+            - automation
+    DeadlineData:
+      type: object
+      required:
+        - entityId
+        - ruleKey
+        - due
+      properties:
+        entityId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        ruleKey:
+          type: string
+          description: Obligation key from the tax-engine rule pack
+          example: vat-return
+        year:
+          type: integer
+        period:
+          type: string
+        title:
+          type: string
+          maxLength: 200
+        due:
+          type: string
+          format: date
+        jobId:
+          type: string
+          format: uuid
+        generated:
+          type: boolean
+          readOnly: true
+          description: Made by `/deadlines/generate`
+    GenerateResult:
+      type: object
+      required:
+        - year
+        - created
+        - existing
+      properties:
+        year:
+          type: integer
+        created:
+          type: integer
+        existing:
+          type: integer
+    RequestData:
+      type: object
+      required:
+        - clientId
+        - items
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        clientId:
+          type: string
+          format: uuid
+        entityIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Companies the request covers
+        jobId:
+          type: string
+          format: uuid
+        due:
+          type: string
+          format: date
+        channels:
+          type: array
+          items:
+            type: string
+            enum:
+              - portal
+              - email
+              - viber
+              - sms
+        reminders:
+          type: integer
+          readOnly: true
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestItem"
+    RequestItem:
+      type: object
+      required:
+        - title
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+          example: Bank statements, November
+        received:
+          type: boolean
+          readOnly: true
+        documentId:
+          type: string
+          format: uuid
+          readOnly: true
+    ItemReceivedInput:
+      type: object
+      properties:
+        documentId:
+          type: string
+          format: uuid
+          description: The stored document that satisfies the item
+    MeetingData:
+      type: object
+      required:
+        - clientId
+        - title
+        - start
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        clientId:
+          type: string
+          format: uuid
+        hostId:
+          type: string
+          format: uuid
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        place:
+          type: string
+          enum:
+            - office
+            - video
+            - phone
+            - client_site
+        slotId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          maxLength: 4000
+    SlotData:
+      type: object
+      required:
+        - memberId
+        - start
+        - end
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        place:
+          type: string
+          enum:
+            - office
+            - video
+            - phone
+        meetingId:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Set when booked
+    NraLetterData:
+      type: object
+      required:
+        - entityId
+        - title
+        - due
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        entityId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        due:
+          type: string
+          format: date
+        ownerId:
+          type: string
+          format: uuid
+        receivedVia:
+          type: string
+          enum:
+            - email
+            - post
+            - portal
+        documentId:
+          type: string
+          format: uuid
+        nraReference:
+          type: string
+          maxLength: 60
+        partnerApprovedBy:
+          type: string
+          format: uuid
+          readOnly: true
+    ApprovalData:
+      type: object
+      required:
+        - jobId
+        - clientId
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        entityId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 200
+        documentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Documents the client is shown (the draft return)
+        question:
+          type: string
+          readOnly: true
+          maxLength: 1000
+          description: The client's question, when `query`
+        answeredAt:
+          type: string
+          format: date-time
+          readOnly: true
+        reminders:
+          type: integer
+          readOnly: true
+    ApprovalAnswer:
+      type: object
+      required:
+        - answer
+      properties:
+        answer:
+          type: string
+          enum:
+            - approve
+            - question
+        question:
+          type: string
+          maxLength: 1000
+    TimeEntryData:
+      type: object
+      required:
+        - memberId
+        - date
+        - minutes
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        jobId:
+          type: string
+          format: uuid
+        taskId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        minutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          example: 90
+        billable:
+          type: boolean
+          default: true
+        note:
+          type: string
+          maxLength: 200
+        week:
+          type: string
+          readOnly: true
+          example: 2026-W49
+    TimesheetData:
+      type: object
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        week:
+          type: string
+          example: 2026-W49
+        totalMinutes:
+          type: integer
+          readOnly: true
+        billableMinutes:
+          type: integer
+          readOnly: true
+        entryIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Entries of the week
+          readOnly: true
+        submittedAt:
+          type: string
+          format: date-time
+          readOnly: true
+        approvedBy:
+          type: string
+          format: uuid
+          readOnly: true
+    ChecklistItem:
+      type: object
+      required:
+        - text
+        - done
+      properties:
+        text:
+          type: string
+          maxLength: 200
+        done:
+          type: boolean
+        doneBy:
+          type: string
+          format: uuid
+          readOnly: true
+        doneAt:
+          type: string
+          format: date-time
+          readOnly: true
+    Checklist:
+      type: object
+      required:
+        - jobId
+        - version
+        - items
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+        lock:
+          $ref: "#/components/schemas/Lock"
+    ChecklistInput:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+    CapacityReport:
+      type: object
+      required:
+        - rows
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required:
+              - memberId
+              - week
+              - capacityHours
+              - plannedHours
+            properties:
+              memberId:
+                type: string
+                format: uuid
+              week:
+                type: string
+                example: 2026-W49
+              capacityHours:
+                type: number
+              plannedHours:
+                type: number
+              absenceHours:
+                type: number
+    AutomationData:
+      type: object
+      required:
+        - name
+        - trigger
+        - action
+      description: "A rule: when the trigger event happens and the conditions hold, issue the action command (never a direct call)"
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        trigger:
+          type: object
+          required:
+            - event
+          properties:
+            event:
+              type: string
+              description: An event key such as `job.status_changed`, `request.completed`, `proposal.signed`
+              example: job.status_changed
+            afterDays:
+              type: integer
+              minimum: 0
+              description: Wait this long, then check the conditions (for example a job waiting 3 days)
+        conditions:
+          type: array
+          items:
+            type: object
+            required:
+              - field
+              - op
+              - value
+            properties:
+              field:
+                type: string
+                example: to
+              op:
+                type: string
+                enum:
+                  - eq
+                  - ne
+                  - in
+                  - gte
+                  - lte
+              value:
+                example: filed
+        action:
+          type: object
+          required:
+            - command
+          properties:
+            command:
+              type: string
+              description: A command key such as `notify.requested` or `work.create_from_template`
+              example: notify.requested
+            params:
+              type: object
+              additionalProperties: true
+        repeatEveryDays:
+          type: integer
+          minimum: 1

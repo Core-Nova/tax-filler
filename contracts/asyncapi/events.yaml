@@ -219,6 +219,222 @@ channels:
       (the `libs/flags` readers) use a plain subscription, not a durable consumer; they also poll the snapshot.
     messages:
       changed: { $ref: '#/components/messages/FlagsChanged' }
+  identityFirmCreated:
+    address: identity.firm.created.v1
+    description: |
+      A firm was created and its first member (the owner) exists. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityFirmCreated' }
+  identityMemberJoined:
+    address: identity.member.joined.v1
+    description: |
+      A member joined the firm. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityMemberJoined' }
+  identityMemberDeactivated:
+    address: identity.member.deactivated.v1
+    description: |
+      A member was deactivated; work and conversations reassign. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityMemberDeactivated' }
+  identityMemberAbsenceSet:
+    address: identity.member.absence_set.v1
+    description: |
+      A member set an absence (from, to dates; no reason). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityMemberAbsenceSet' }
+  practiceClientStatusChanged:
+    address: practice.client.status_changed.v1
+    description: |
+      A client moved to another status. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticeClientStatusChanged' }
+  practiceClientAccessChanged:
+    address: practice.client.access_changed.v1
+    description: |
+      The members who may see a client changed. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticeClientAccessChanged' }
+  practiceEngagementCreated:
+    address: practice.engagement.created.v1
+    description: |
+      An engagement started (recurring jobs and fee schedule follow). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticeEngagementCreated' }
+  practiceEngagementEnded:
+    address: practice.engagement.ended.v1
+    description: |
+      An engagement ended. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticeEngagementEnded' }
+  practiceProposalSent:
+    address: practice.proposal.sent.v1
+    description: |
+      A proposal was sent to a client. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticeProposalSent' }
+  practiceProposalSigned:
+    address: practice.proposal.signed.v1
+    description: |
+      A client signed a proposal; work-service creates jobs through `work.create_from_template`. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticeProposalSigned' }
+  practicePoaSigned:
+    address: practice.poa.signed.v1
+    description: |
+      A power of attorney was signed. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticePoaSigned' }
+  practicePoaExpiring:
+    address: practice.poa.expiring.v1
+    description: |
+      A power of attorney is about to expire. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticePoaExpiring' }
+  practiceKepExpiring:
+    address: practice.kep.expiring.v1
+    description: |
+      A qualified electronic signature (KEP) is about to expire. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticeKepExpiring' }
+  workJobStatusChanged:
+    address: work.job.status_changed.v1
+    description: |
+      A job moved to another status (`filed` triggers the invoice in billing). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkJobStatusChanged' }
+  workJobAssigned:
+    address: work.job.assigned.v1
+    description: |
+      A job was assigned to members. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkJobAssigned' }
+  workRequestSent:
+    address: work.request.sent.v1
+    description: |
+      A document or information request was sent to a client. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkRequestSent' }
+  workRequestCompleted:
+    address: work.request.completed.v1
+    description: |
+      Every item of a request is in. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkRequestCompleted' }
+  workApprovalRequested:
+    address: work.approval.requested.v1
+    description: |
+      A client approval was requested. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkApprovalRequested' }
+  workApprovalAnswered:
+    address: work.approval.answered.v1
+    description: |
+      A client answered an approval request (code only, never the note). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkApprovalAnswered' }
+  workDeadlineDueSoon:
+    address: work.deadline.due_soon.v1
+    description: |
+      A deadline is due soon (scheduler). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkDeadlineDueSoon' }
+  workDeadlineMissed:
+    address: work.deadline.missed.v1
+    description: |
+      A deadline was missed (scheduler). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkDeadlineMissed' }
+  workTimesheetSubmitted:
+    address: work.timesheet.submitted.v1
+    description: |
+      A member submitted a week of time. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkTimesheetSubmitted' }
+  workTimesheetApproved:
+    address: work.timesheet.approved.v1
+    description: |
+      A timesheet week was approved (time-based fees follow). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkTimesheetApproved' }
+  conversationTriageItemCreated:
+    address: conversation.triage.item_created.v1
+    description: |
+      A triage item was created. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ConversationTriageItemCreated' }
+  conversationMessageReceived:
+    address: conversation.message.received.v1
+    description: |
+      A message arrived (ids and channel only, never its text). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ConversationMessageReceived' }
+  conversationMentionCreated:
+    address: conversation.mention.created.v1
+    description: |
+      A member was mentioned. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ConversationMentionCreated' }
+  complianceAmlSubmitted:
+    address: compliance.aml.submitted.v1
+    description: |
+      An AML onboarding file was submitted for review. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ComplianceAmlSubmitted' }
+  complianceAmlHighRisk:
+    address: compliance.aml.high_risk.v1
+    description: |
+      An AML file was rated high risk. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ComplianceAmlHighRisk' }
+  complianceAmlApproved:
+    address: compliance.aml.approved.v1
+    description: |
+      An AML file was approved; the client may start work. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ComplianceAmlApproved' }
+  complianceAmlRereviewDue:
+    address: compliance.aml.rereview_due.v1
+    description: |
+      An AML file is due for re-review. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ComplianceAmlRereviewDue' }
+  billingFirmInvoiceIssued:
+    address: billing.firm_invoice.issued.v1
+    description: |
+      A firm invoice (the firm to its client) was issued. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/BillingFirmInvoiceIssued' }
+  billingFirmInvoicePaid:
+    address: billing.firm_invoice.paid.v1
+    description: |
+      A firm invoice was paid. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/BillingFirmInvoicePaid' }
+  billingFirmInvoiceOverdue:
+    address: billing.firm_invoice.overdue.v1
+    description: |
+      A firm invoice is overdue (work-service pauses new work). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/BillingFirmInvoiceOverdue' }
+  documentReceived:
+    address: document.received
+    description: |
+      A document arrived for a request item; extends `document.uploaded` with `requestItemId`. Work-service clears the item. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/DocumentReceived' }
+  notifyRequested:
+    address: notify.requested
+    description: |
+      Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Design (AX01, not built). Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/NotifyRequested' }
+  workCreateFromTemplate:
+    address: work.create_from_template
+    description: |
+      Command: create jobs from a template, issued by automations and by signed proposals. Handled by work-service. Design (AX01, not built). Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkCreateFromTemplate' }
 operations:
   documentService_publishScan:
     action: send
@@ -448,6 +664,602 @@ operations:
     action: receive
     channel: { $ref: '#/channels/flagsChanged' }
     title: services and the BFF that use libs/flags and `@taxfiller/flags` refresh their snapshot
+  identity-service_publishIdentityFirmCreated:
+    action: send
+    channel: { $ref: '#/channels/identityFirmCreated' }
+    title: identity-service publishes identity.firm.created.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  practice-service_receiveIdentityFirmCreated:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmCreated' }
+    title: practice-service consumes identity.firm.created.v1 (design, AX01, not built; durable `practice-identity-firm-created`)
+  work-service_receiveIdentityFirmCreated:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmCreated' }
+    title: work-service consumes identity.firm.created.v1 (design, AX01, not built; durable `work-identity-firm-created`)
+  conversation-service_receiveIdentityFirmCreated:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmCreated' }
+    title: conversation-service consumes identity.firm.created.v1 (design, AX01, not built; durable `conversation-identity-firm-created`)
+  insights-service_receiveIdentityFirmCreated:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmCreated' }
+    title: insights-service consumes identity.firm.created.v1 (design, AX01, not built; durable `insights-identity-firm-created`)
+  notification-service_receiveIdentityFirmCreated:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmCreated' }
+    title: notification-service consumes identity.firm.created.v1 (design, AX01, not built; durable `notification-identity-firm-created`)
+  identity-service_publishIdentityMemberJoined:
+    action: send
+    channel: { $ref: '#/channels/identityMemberJoined' }
+    title: identity-service publishes identity.member.joined.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  practice-service_receiveIdentityMemberJoined:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberJoined' }
+    title: practice-service consumes identity.member.joined.v1 (design, AX01, not built; durable `practice-identity-member-joined`)
+  work-service_receiveIdentityMemberJoined:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberJoined' }
+    title: work-service consumes identity.member.joined.v1 (design, AX01, not built; durable `work-identity-member-joined`)
+  conversation-service_receiveIdentityMemberJoined:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberJoined' }
+    title: conversation-service consumes identity.member.joined.v1 (design, AX01, not built; durable `conversation-identity-member-joined`)
+  insights-service_receiveIdentityMemberJoined:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberJoined' }
+    title: insights-service consumes identity.member.joined.v1 (design, AX01, not built; durable `insights-identity-member-joined`)
+  notification-service_receiveIdentityMemberJoined:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberJoined' }
+    title: notification-service consumes identity.member.joined.v1 (design, AX01, not built; durable `notification-identity-member-joined`)
+  identity-service_publishIdentityMemberDeactivated:
+    action: send
+    channel: { $ref: '#/channels/identityMemberDeactivated' }
+    title: identity-service publishes identity.member.deactivated.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  practice-service_receiveIdentityMemberDeactivated:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberDeactivated' }
+    title: practice-service consumes identity.member.deactivated.v1 (design, AX01, not built; durable `practice-identity-member-deactivated`)
+  work-service_receiveIdentityMemberDeactivated:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberDeactivated' }
+    title: work-service consumes identity.member.deactivated.v1 (design, AX01, not built; durable `work-identity-member-deactivated`)
+  conversation-service_receiveIdentityMemberDeactivated:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberDeactivated' }
+    title: conversation-service consumes identity.member.deactivated.v1 (design, AX01, not built; durable `conversation-identity-member-deactivated`)
+  insights-service_receiveIdentityMemberDeactivated:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberDeactivated' }
+    title: insights-service consumes identity.member.deactivated.v1 (design, AX01, not built; durable `insights-identity-member-deactivated`)
+  notification-service_receiveIdentityMemberDeactivated:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberDeactivated' }
+    title: notification-service consumes identity.member.deactivated.v1 (design, AX01, not built; durable `notification-identity-member-deactivated`)
+  identity-service_publishIdentityMemberAbsenceSet:
+    action: send
+    channel: { $ref: '#/channels/identityMemberAbsenceSet' }
+    title: identity-service publishes identity.member.absence_set.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  practice-service_receiveIdentityMemberAbsenceSet:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberAbsenceSet' }
+    title: practice-service consumes identity.member.absence_set.v1 (design, AX01, not built; durable `practice-identity-member-absence-set`)
+  work-service_receiveIdentityMemberAbsenceSet:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberAbsenceSet' }
+    title: work-service consumes identity.member.absence_set.v1 (design, AX01, not built; durable `work-identity-member-absence-set`)
+  conversation-service_receiveIdentityMemberAbsenceSet:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberAbsenceSet' }
+    title: conversation-service consumes identity.member.absence_set.v1 (design, AX01, not built; durable `conversation-identity-member-absence-set`)
+  insights-service_receiveIdentityMemberAbsenceSet:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberAbsenceSet' }
+    title: insights-service consumes identity.member.absence_set.v1 (design, AX01, not built; durable `insights-identity-member-absence-set`)
+  notification-service_receiveIdentityMemberAbsenceSet:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberAbsenceSet' }
+    title: notification-service consumes identity.member.absence_set.v1 (design, AX01, not built; durable `notification-identity-member-absence-set`)
+  practice-service_publishPracticeClientStatusChanged:
+    action: send
+    channel: { $ref: '#/channels/practiceClientStatusChanged' }
+    title: practice-service publishes practice.client.status_changed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receivePracticeClientStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientStatusChanged' }
+    title: work-service consumes practice.client.status_changed.v1 (design, AX01, not built; durable `work-practice-client-status-changed`)
+  conversation-service_receivePracticeClientStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientStatusChanged' }
+    title: conversation-service consumes practice.client.status_changed.v1 (design, AX01, not built; durable `conversation-practice-client-status-changed`)
+  billing-service_receivePracticeClientStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientStatusChanged' }
+    title: billing-service consumes practice.client.status_changed.v1 (design, AX01, not built; durable `billing-practice-client-status-changed`)
+  insights-service_receivePracticeClientStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientStatusChanged' }
+    title: insights-service consumes practice.client.status_changed.v1 (design, AX01, not built; durable `insights-practice-client-status-changed`)
+  notification-service_receivePracticeClientStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientStatusChanged' }
+    title: notification-service consumes practice.client.status_changed.v1 (design, AX01, not built; durable `notification-practice-client-status-changed`)
+  practice-service_publishPracticeClientAccessChanged:
+    action: send
+    channel: { $ref: '#/channels/practiceClientAccessChanged' }
+    title: practice-service publishes practice.client.access_changed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receivePracticeClientAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientAccessChanged' }
+    title: work-service consumes practice.client.access_changed.v1 (design, AX01, not built; durable `work-practice-client-access-changed`)
+  conversation-service_receivePracticeClientAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientAccessChanged' }
+    title: conversation-service consumes practice.client.access_changed.v1 (design, AX01, not built; durable `conversation-practice-client-access-changed`)
+  billing-service_receivePracticeClientAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientAccessChanged' }
+    title: billing-service consumes practice.client.access_changed.v1 (design, AX01, not built; durable `billing-practice-client-access-changed`)
+  insights-service_receivePracticeClientAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientAccessChanged' }
+    title: insights-service consumes practice.client.access_changed.v1 (design, AX01, not built; durable `insights-practice-client-access-changed`)
+  notification-service_receivePracticeClientAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientAccessChanged' }
+    title: notification-service consumes practice.client.access_changed.v1 (design, AX01, not built; durable `notification-practice-client-access-changed`)
+  practice-service_publishPracticeEngagementCreated:
+    action: send
+    channel: { $ref: '#/channels/practiceEngagementCreated' }
+    title: practice-service publishes practice.engagement.created.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receivePracticeEngagementCreated:
+    action: receive
+    channel: { $ref: '#/channels/practiceEngagementCreated' }
+    title: work-service consumes practice.engagement.created.v1 (design, AX01, not built; durable `work-practice-engagement-created`)
+  billing-service_receivePracticeEngagementCreated:
+    action: receive
+    channel: { $ref: '#/channels/practiceEngagementCreated' }
+    title: billing-service consumes practice.engagement.created.v1 (design, AX01, not built; durable `billing-practice-engagement-created`)
+  practice-service_publishPracticeEngagementEnded:
+    action: send
+    channel: { $ref: '#/channels/practiceEngagementEnded' }
+    title: practice-service publishes practice.engagement.ended.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receivePracticeEngagementEnded:
+    action: receive
+    channel: { $ref: '#/channels/practiceEngagementEnded' }
+    title: work-service consumes practice.engagement.ended.v1 (design, AX01, not built; durable `work-practice-engagement-ended`)
+  billing-service_receivePracticeEngagementEnded:
+    action: receive
+    channel: { $ref: '#/channels/practiceEngagementEnded' }
+    title: billing-service consumes practice.engagement.ended.v1 (design, AX01, not built; durable `billing-practice-engagement-ended`)
+  practice-service_publishPracticeProposalSent:
+    action: send
+    channel: { $ref: '#/channels/practiceProposalSent' }
+    title: practice-service publishes practice.proposal.sent.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receivePracticeProposalSent:
+    action: receive
+    channel: { $ref: '#/channels/practiceProposalSent' }
+    title: work-service consumes practice.proposal.sent.v1 (design, AX01, not built; durable `work-practice-proposal-sent`)
+  notification-service_receivePracticeProposalSent:
+    action: receive
+    channel: { $ref: '#/channels/practiceProposalSent' }
+    title: notification-service consumes practice.proposal.sent.v1 (design, AX01, not built; durable `notification-practice-proposal-sent`)
+  insights-service_receivePracticeProposalSent:
+    action: receive
+    channel: { $ref: '#/channels/practiceProposalSent' }
+    title: insights-service consumes practice.proposal.sent.v1 (design, AX01, not built; durable `insights-practice-proposal-sent`)
+  practice-service_publishPracticeProposalSigned:
+    action: send
+    channel: { $ref: '#/channels/practiceProposalSigned' }
+    title: practice-service publishes practice.proposal.signed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receivePracticeProposalSigned:
+    action: receive
+    channel: { $ref: '#/channels/practiceProposalSigned' }
+    title: work-service consumes practice.proposal.signed.v1 (design, AX01, not built; durable `work-practice-proposal-signed`)
+  notification-service_receivePracticeProposalSigned:
+    action: receive
+    channel: { $ref: '#/channels/practiceProposalSigned' }
+    title: notification-service consumes practice.proposal.signed.v1 (design, AX01, not built; durable `notification-practice-proposal-signed`)
+  insights-service_receivePracticeProposalSigned:
+    action: receive
+    channel: { $ref: '#/channels/practiceProposalSigned' }
+    title: insights-service consumes practice.proposal.signed.v1 (design, AX01, not built; durable `insights-practice-proposal-signed`)
+  practice-service_publishPracticePoaSigned:
+    action: send
+    channel: { $ref: '#/channels/practicePoaSigned' }
+    title: practice-service publishes practice.poa.signed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receivePracticePoaSigned:
+    action: receive
+    channel: { $ref: '#/channels/practicePoaSigned' }
+    title: work-service consumes practice.poa.signed.v1 (design, AX01, not built; durable `work-practice-poa-signed`)
+  notification-service_receivePracticePoaSigned:
+    action: receive
+    channel: { $ref: '#/channels/practicePoaSigned' }
+    title: notification-service consumes practice.poa.signed.v1 (design, AX01, not built; durable `notification-practice-poa-signed`)
+  insights-service_receivePracticePoaSigned:
+    action: receive
+    channel: { $ref: '#/channels/practicePoaSigned' }
+    title: insights-service consumes practice.poa.signed.v1 (design, AX01, not built; durable `insights-practice-poa-signed`)
+  practice-service_publishPracticePoaExpiring:
+    action: send
+    channel: { $ref: '#/channels/practicePoaExpiring' }
+    title: practice-service publishes practice.poa.expiring.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receivePracticePoaExpiring:
+    action: receive
+    channel: { $ref: '#/channels/practicePoaExpiring' }
+    title: work-service consumes practice.poa.expiring.v1 (design, AX01, not built; durable `work-practice-poa-expiring`)
+  notification-service_receivePracticePoaExpiring:
+    action: receive
+    channel: { $ref: '#/channels/practicePoaExpiring' }
+    title: notification-service consumes practice.poa.expiring.v1 (design, AX01, not built; durable `notification-practice-poa-expiring`)
+  insights-service_receivePracticePoaExpiring:
+    action: receive
+    channel: { $ref: '#/channels/practicePoaExpiring' }
+    title: insights-service consumes practice.poa.expiring.v1 (design, AX01, not built; durable `insights-practice-poa-expiring`)
+  practice-service_publishPracticeKepExpiring:
+    action: send
+    channel: { $ref: '#/channels/practiceKepExpiring' }
+    title: practice-service publishes practice.kep.expiring.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receivePracticeKepExpiring:
+    action: receive
+    channel: { $ref: '#/channels/practiceKepExpiring' }
+    title: work-service consumes practice.kep.expiring.v1 (design, AX01, not built; durable `work-practice-kep-expiring`)
+  notification-service_receivePracticeKepExpiring:
+    action: receive
+    channel: { $ref: '#/channels/practiceKepExpiring' }
+    title: notification-service consumes practice.kep.expiring.v1 (design, AX01, not built; durable `notification-practice-kep-expiring`)
+  insights-service_receivePracticeKepExpiring:
+    action: receive
+    channel: { $ref: '#/channels/practiceKepExpiring' }
+    title: insights-service consumes practice.kep.expiring.v1 (design, AX01, not built; durable `insights-practice-kep-expiring`)
+  work-service_publishWorkJobStatusChanged:
+    action: send
+    channel: { $ref: '#/channels/workJobStatusChanged' }
+    title: work-service publishes work.job.status_changed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  billing-service_receiveWorkJobStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/workJobStatusChanged' }
+    title: billing-service consumes work.job.status_changed.v1 (design, AX01, not built; durable `billing-work-job-status-changed`)
+  notification-service_receiveWorkJobStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/workJobStatusChanged' }
+    title: notification-service consumes work.job.status_changed.v1 (design, AX01, not built; durable `notification-work-job-status-changed`)
+  insights-service_receiveWorkJobStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/workJobStatusChanged' }
+    title: insights-service consumes work.job.status_changed.v1 (design, AX01, not built; durable `insights-work-job-status-changed`)
+  conversation-service_receiveWorkJobStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/workJobStatusChanged' }
+    title: conversation-service consumes work.job.status_changed.v1 (design, AX01, not built; durable `conversation-work-job-status-changed`)
+  work-service_publishWorkJobAssigned:
+    action: send
+    channel: { $ref: '#/channels/workJobAssigned' }
+    title: work-service publishes work.job.assigned.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  billing-service_receiveWorkJobAssigned:
+    action: receive
+    channel: { $ref: '#/channels/workJobAssigned' }
+    title: billing-service consumes work.job.assigned.v1 (design, AX01, not built; durable `billing-work-job-assigned`)
+  notification-service_receiveWorkJobAssigned:
+    action: receive
+    channel: { $ref: '#/channels/workJobAssigned' }
+    title: notification-service consumes work.job.assigned.v1 (design, AX01, not built; durable `notification-work-job-assigned`)
+  insights-service_receiveWorkJobAssigned:
+    action: receive
+    channel: { $ref: '#/channels/workJobAssigned' }
+    title: insights-service consumes work.job.assigned.v1 (design, AX01, not built; durable `insights-work-job-assigned`)
+  conversation-service_receiveWorkJobAssigned:
+    action: receive
+    channel: { $ref: '#/channels/workJobAssigned' }
+    title: conversation-service consumes work.job.assigned.v1 (design, AX01, not built; durable `conversation-work-job-assigned`)
+  work-service_publishWorkRequestSent:
+    action: send
+    channel: { $ref: '#/channels/workRequestSent' }
+    title: work-service publishes work.request.sent.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveWorkRequestSent:
+    action: receive
+    channel: { $ref: '#/channels/workRequestSent' }
+    title: notification-service consumes work.request.sent.v1 (design, AX01, not built; durable `notification-work-request-sent`)
+  insights-service_receiveWorkRequestSent:
+    action: receive
+    channel: { $ref: '#/channels/workRequestSent' }
+    title: insights-service consumes work.request.sent.v1 (design, AX01, not built; durable `insights-work-request-sent`)
+  conversation-service_receiveWorkRequestSent:
+    action: receive
+    channel: { $ref: '#/channels/workRequestSent' }
+    title: conversation-service consumes work.request.sent.v1 (design, AX01, not built; durable `conversation-work-request-sent`)
+  work-service_publishWorkRequestCompleted:
+    action: send
+    channel: { $ref: '#/channels/workRequestCompleted' }
+    title: work-service publishes work.request.completed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveWorkRequestCompleted:
+    action: receive
+    channel: { $ref: '#/channels/workRequestCompleted' }
+    title: notification-service consumes work.request.completed.v1 (design, AX01, not built; durable `notification-work-request-completed`)
+  insights-service_receiveWorkRequestCompleted:
+    action: receive
+    channel: { $ref: '#/channels/workRequestCompleted' }
+    title: insights-service consumes work.request.completed.v1 (design, AX01, not built; durable `insights-work-request-completed`)
+  conversation-service_receiveWorkRequestCompleted:
+    action: receive
+    channel: { $ref: '#/channels/workRequestCompleted' }
+    title: conversation-service consumes work.request.completed.v1 (design, AX01, not built; durable `conversation-work-request-completed`)
+  work-service_publishWorkApprovalRequested:
+    action: send
+    channel: { $ref: '#/channels/workApprovalRequested' }
+    title: work-service publishes work.approval.requested.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveWorkApprovalRequested:
+    action: receive
+    channel: { $ref: '#/channels/workApprovalRequested' }
+    title: notification-service consumes work.approval.requested.v1 (design, AX01, not built; durable `notification-work-approval-requested`)
+  insights-service_receiveWorkApprovalRequested:
+    action: receive
+    channel: { $ref: '#/channels/workApprovalRequested' }
+    title: insights-service consumes work.approval.requested.v1 (design, AX01, not built; durable `insights-work-approval-requested`)
+  conversation-service_receiveWorkApprovalRequested:
+    action: receive
+    channel: { $ref: '#/channels/workApprovalRequested' }
+    title: conversation-service consumes work.approval.requested.v1 (design, AX01, not built; durable `conversation-work-approval-requested`)
+  work-service_publishWorkApprovalAnswered:
+    action: send
+    channel: { $ref: '#/channels/workApprovalAnswered' }
+    title: work-service publishes work.approval.answered.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveWorkApprovalAnswered:
+    action: receive
+    channel: { $ref: '#/channels/workApprovalAnswered' }
+    title: notification-service consumes work.approval.answered.v1 (design, AX01, not built; durable `notification-work-approval-answered`)
+  insights-service_receiveWorkApprovalAnswered:
+    action: receive
+    channel: { $ref: '#/channels/workApprovalAnswered' }
+    title: insights-service consumes work.approval.answered.v1 (design, AX01, not built; durable `insights-work-approval-answered`)
+  conversation-service_receiveWorkApprovalAnswered:
+    action: receive
+    channel: { $ref: '#/channels/workApprovalAnswered' }
+    title: conversation-service consumes work.approval.answered.v1 (design, AX01, not built; durable `conversation-work-approval-answered`)
+  work-service_publishWorkDeadlineDueSoon:
+    action: send
+    channel: { $ref: '#/channels/workDeadlineDueSoon' }
+    title: work-service publishes work.deadline.due_soon.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveWorkDeadlineDueSoon:
+    action: receive
+    channel: { $ref: '#/channels/workDeadlineDueSoon' }
+    title: notification-service consumes work.deadline.due_soon.v1 (design, AX01, not built; durable `notification-work-deadline-due-soon`)
+  insights-service_receiveWorkDeadlineDueSoon:
+    action: receive
+    channel: { $ref: '#/channels/workDeadlineDueSoon' }
+    title: insights-service consumes work.deadline.due_soon.v1 (design, AX01, not built; durable `insights-work-deadline-due-soon`)
+  work-service_publishWorkDeadlineMissed:
+    action: send
+    channel: { $ref: '#/channels/workDeadlineMissed' }
+    title: work-service publishes work.deadline.missed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveWorkDeadlineMissed:
+    action: receive
+    channel: { $ref: '#/channels/workDeadlineMissed' }
+    title: notification-service consumes work.deadline.missed.v1 (design, AX01, not built; durable `notification-work-deadline-missed`)
+  insights-service_receiveWorkDeadlineMissed:
+    action: receive
+    channel: { $ref: '#/channels/workDeadlineMissed' }
+    title: insights-service consumes work.deadline.missed.v1 (design, AX01, not built; durable `insights-work-deadline-missed`)
+  work-service_publishWorkTimesheetSubmitted:
+    action: send
+    channel: { $ref: '#/channels/workTimesheetSubmitted' }
+    title: work-service publishes work.timesheet.submitted.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveWorkTimesheetSubmitted:
+    action: receive
+    channel: { $ref: '#/channels/workTimesheetSubmitted' }
+    title: notification-service consumes work.timesheet.submitted.v1 (design, AX01, not built; durable `notification-work-timesheet-submitted`)
+  billing-service_receiveWorkTimesheetSubmitted:
+    action: receive
+    channel: { $ref: '#/channels/workTimesheetSubmitted' }
+    title: billing-service consumes work.timesheet.submitted.v1 (design, AX01, not built; durable `billing-work-timesheet-submitted`)
+  insights-service_receiveWorkTimesheetSubmitted:
+    action: receive
+    channel: { $ref: '#/channels/workTimesheetSubmitted' }
+    title: insights-service consumes work.timesheet.submitted.v1 (design, AX01, not built; durable `insights-work-timesheet-submitted`)
+  work-service_publishWorkTimesheetApproved:
+    action: send
+    channel: { $ref: '#/channels/workTimesheetApproved' }
+    title: work-service publishes work.timesheet.approved.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveWorkTimesheetApproved:
+    action: receive
+    channel: { $ref: '#/channels/workTimesheetApproved' }
+    title: notification-service consumes work.timesheet.approved.v1 (design, AX01, not built; durable `notification-work-timesheet-approved`)
+  billing-service_receiveWorkTimesheetApproved:
+    action: receive
+    channel: { $ref: '#/channels/workTimesheetApproved' }
+    title: billing-service consumes work.timesheet.approved.v1 (design, AX01, not built; durable `billing-work-timesheet-approved`)
+  insights-service_receiveWorkTimesheetApproved:
+    action: receive
+    channel: { $ref: '#/channels/workTimesheetApproved' }
+    title: insights-service consumes work.timesheet.approved.v1 (design, AX01, not built; durable `insights-work-timesheet-approved`)
+  conversation-service_publishConversationTriageItemCreated:
+    action: send
+    channel: { $ref: '#/channels/conversationTriageItemCreated' }
+    title: conversation-service publishes conversation.triage.item_created.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveConversationTriageItemCreated:
+    action: receive
+    channel: { $ref: '#/channels/conversationTriageItemCreated' }
+    title: notification-service consumes conversation.triage.item_created.v1 (design, AX01, not built; durable `notification-conversation-triage-item-created`)
+  insights-service_receiveConversationTriageItemCreated:
+    action: receive
+    channel: { $ref: '#/channels/conversationTriageItemCreated' }
+    title: insights-service consumes conversation.triage.item_created.v1 (design, AX01, not built; durable `insights-conversation-triage-item-created`)
+  conversation-service_publishConversationMessageReceived:
+    action: send
+    channel: { $ref: '#/channels/conversationMessageReceived' }
+    title: conversation-service publishes conversation.message.received.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveConversationMessageReceived:
+    action: receive
+    channel: { $ref: '#/channels/conversationMessageReceived' }
+    title: notification-service consumes conversation.message.received.v1 (design, AX01, not built; durable `notification-conversation-message-received`)
+  insights-service_receiveConversationMessageReceived:
+    action: receive
+    channel: { $ref: '#/channels/conversationMessageReceived' }
+    title: insights-service consumes conversation.message.received.v1 (design, AX01, not built; durable `insights-conversation-message-received`)
+  conversation-service_publishConversationMentionCreated:
+    action: send
+    channel: { $ref: '#/channels/conversationMentionCreated' }
+    title: conversation-service publishes conversation.mention.created.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  notification-service_receiveConversationMentionCreated:
+    action: receive
+    channel: { $ref: '#/channels/conversationMentionCreated' }
+    title: notification-service consumes conversation.mention.created.v1 (design, AX01, not built; durable `notification-conversation-mention-created`)
+  insights-service_receiveConversationMentionCreated:
+    action: receive
+    channel: { $ref: '#/channels/conversationMentionCreated' }
+    title: insights-service consumes conversation.mention.created.v1 (design, AX01, not built; durable `insights-conversation-mention-created`)
+  compliance-service_publishComplianceAmlSubmitted:
+    action: send
+    channel: { $ref: '#/channels/complianceAmlSubmitted' }
+    title: compliance-service publishes compliance.aml.submitted.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  practice-service_receiveComplianceAmlSubmitted:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlSubmitted' }
+    title: practice-service consumes compliance.aml.submitted.v1 (design, AX01, not built; durable `practice-compliance-aml-submitted`)
+  notification-service_receiveComplianceAmlSubmitted:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlSubmitted' }
+    title: notification-service consumes compliance.aml.submitted.v1 (design, AX01, not built; durable `notification-compliance-aml-submitted`)
+  insights-service_receiveComplianceAmlSubmitted:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlSubmitted' }
+    title: insights-service consumes compliance.aml.submitted.v1 (design, AX01, not built; durable `insights-compliance-aml-submitted`)
+  compliance-service_publishComplianceAmlHighRisk:
+    action: send
+    channel: { $ref: '#/channels/complianceAmlHighRisk' }
+    title: compliance-service publishes compliance.aml.high_risk.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  practice-service_receiveComplianceAmlHighRisk:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlHighRisk' }
+    title: practice-service consumes compliance.aml.high_risk.v1 (design, AX01, not built; durable `practice-compliance-aml-high-risk`)
+  notification-service_receiveComplianceAmlHighRisk:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlHighRisk' }
+    title: notification-service consumes compliance.aml.high_risk.v1 (design, AX01, not built; durable `notification-compliance-aml-high-risk`)
+  insights-service_receiveComplianceAmlHighRisk:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlHighRisk' }
+    title: insights-service consumes compliance.aml.high_risk.v1 (design, AX01, not built; durable `insights-compliance-aml-high-risk`)
+  compliance-service_publishComplianceAmlApproved:
+    action: send
+    channel: { $ref: '#/channels/complianceAmlApproved' }
+    title: compliance-service publishes compliance.aml.approved.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  practice-service_receiveComplianceAmlApproved:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlApproved' }
+    title: practice-service consumes compliance.aml.approved.v1 (design, AX01, not built; durable `practice-compliance-aml-approved`)
+  notification-service_receiveComplianceAmlApproved:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlApproved' }
+    title: notification-service consumes compliance.aml.approved.v1 (design, AX01, not built; durable `notification-compliance-aml-approved`)
+  insights-service_receiveComplianceAmlApproved:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlApproved' }
+    title: insights-service consumes compliance.aml.approved.v1 (design, AX01, not built; durable `insights-compliance-aml-approved`)
+  compliance-service_publishComplianceAmlRereviewDue:
+    action: send
+    channel: { $ref: '#/channels/complianceAmlRereviewDue' }
+    title: compliance-service publishes compliance.aml.rereview_due.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  practice-service_receiveComplianceAmlRereviewDue:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlRereviewDue' }
+    title: practice-service consumes compliance.aml.rereview_due.v1 (design, AX01, not built; durable `practice-compliance-aml-rereview-due`)
+  notification-service_receiveComplianceAmlRereviewDue:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlRereviewDue' }
+    title: notification-service consumes compliance.aml.rereview_due.v1 (design, AX01, not built; durable `notification-compliance-aml-rereview-due`)
+  insights-service_receiveComplianceAmlRereviewDue:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlRereviewDue' }
+    title: insights-service consumes compliance.aml.rereview_due.v1 (design, AX01, not built; durable `insights-compliance-aml-rereview-due`)
+  billing-service_publishBillingFirmInvoiceIssued:
+    action: send
+    channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
+    title: billing-service publishes billing.firm_invoice.issued.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receiveBillingFirmInvoiceIssued:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
+    title: work-service consumes billing.firm_invoice.issued.v1 (design, AX01, not built; durable `work-billing-firm-invoice-issued`)
+  notification-service_receiveBillingFirmInvoiceIssued:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
+    title: notification-service consumes billing.firm_invoice.issued.v1 (design, AX01, not built; durable `notification-billing-firm-invoice-issued`)
+  insights-service_receiveBillingFirmInvoiceIssued:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
+    title: insights-service consumes billing.firm_invoice.issued.v1 (design, AX01, not built; durable `insights-billing-firm-invoice-issued`)
+  conversation-service_receiveBillingFirmInvoiceIssued:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
+    title: conversation-service consumes billing.firm_invoice.issued.v1 (design, AX01, not built; durable `conversation-billing-firm-invoice-issued`)
+  billing-service_publishBillingFirmInvoicePaid:
+    action: send
+    channel: { $ref: '#/channels/billingFirmInvoicePaid' }
+    title: billing-service publishes billing.firm_invoice.paid.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receiveBillingFirmInvoicePaid:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoicePaid' }
+    title: work-service consumes billing.firm_invoice.paid.v1 (design, AX01, not built; durable `work-billing-firm-invoice-paid`)
+  notification-service_receiveBillingFirmInvoicePaid:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoicePaid' }
+    title: notification-service consumes billing.firm_invoice.paid.v1 (design, AX01, not built; durable `notification-billing-firm-invoice-paid`)
+  insights-service_receiveBillingFirmInvoicePaid:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoicePaid' }
+    title: insights-service consumes billing.firm_invoice.paid.v1 (design, AX01, not built; durable `insights-billing-firm-invoice-paid`)
+  conversation-service_receiveBillingFirmInvoicePaid:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoicePaid' }
+    title: conversation-service consumes billing.firm_invoice.paid.v1 (design, AX01, not built; durable `conversation-billing-firm-invoice-paid`)
+  billing-service_publishBillingFirmInvoiceOverdue:
+    action: send
+    channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
+    title: billing-service publishes billing.firm_invoice.overdue.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receiveBillingFirmInvoiceOverdue:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
+    title: work-service consumes billing.firm_invoice.overdue.v1 (design, AX01, not built; durable `work-billing-firm-invoice-overdue`)
+  notification-service_receiveBillingFirmInvoiceOverdue:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
+    title: notification-service consumes billing.firm_invoice.overdue.v1 (design, AX01, not built; durable `notification-billing-firm-invoice-overdue`)
+  insights-service_receiveBillingFirmInvoiceOverdue:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
+    title: insights-service consumes billing.firm_invoice.overdue.v1 (design, AX01, not built; durable `insights-billing-firm-invoice-overdue`)
+  conversation-service_receiveBillingFirmInvoiceOverdue:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
+    title: conversation-service consumes billing.firm_invoice.overdue.v1 (design, AX01, not built; durable `conversation-billing-firm-invoice-overdue`)
+  document-service_publishDocumentReceived:
+    action: send
+    channel: { $ref: '#/channels/documentReceived' }
+    title: document-service publishes document.received (design, AX01, not built; Nats-Msg-Id = eventId)
+  work-service_receiveDocumentReceived:
+    action: receive
+    channel: { $ref: '#/channels/documentReceived' }
+    title: work-service consumes document.received (design, AX01, not built; durable `work-document-received`)
+  insights-service_receiveDocumentReceived:
+    action: receive
+    channel: { $ref: '#/channels/documentReceived' }
+    title: insights-service consumes document.received (design, AX01, not built; durable `insights-document-received`)
+  firmServices_sendNotifyRequested:
+    action: send
+    channel: { $ref: '#/channels/notifyRequested' }
+    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (design, AX01, not built)
+  notification-service_receiveNotifyRequested:
+    action: receive
+    channel: { $ref: '#/channels/notifyRequested' }
+    title: notification-service consumes notify.requested (design, AX01, not built; durable `notification-notify-requested`)
+  automations_sendWorkCreateFromTemplate:
+    action: send
+    channel: { $ref: '#/channels/workCreateFromTemplate' }
+    title: work-service automations and practice-service on a signed proposal ask for jobs (design, AX01, not built)
+  work-service_receiveWorkCreateFromTemplate:
+    action: receive
+    channel: { $ref: '#/channels/workCreateFromTemplate' }
+    title: work-service consumes work.create_from_template (design, AX01, not built; durable `work-work-create-from-template`)
 components:
   messages:
     DocumentScanJob:
@@ -533,6 +1345,186 @@ components:
       name: audit.decision.v1
       title: Access decision record
       payload: { $ref: '#/components/schemas/DecisionRecord' }
+    IdentityFirmCreated:
+      x-schema-version: 1
+      name: identity.firm.created.v1
+      summary: "A firm was created and its first member (the owner) exists. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/IdentityFirmCreated' }
+    IdentityMemberJoined:
+      x-schema-version: 1
+      name: identity.member.joined.v1
+      summary: "A member joined the firm. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/IdentityMemberJoined' }
+    IdentityMemberDeactivated:
+      x-schema-version: 1
+      name: identity.member.deactivated.v1
+      summary: "A member was deactivated; work and conversations reassign. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/IdentityMemberDeactivated' }
+    IdentityMemberAbsenceSet:
+      x-schema-version: 1
+      name: identity.member.absence_set.v1
+      summary: "A member set an absence (from, to dates; no reason). Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/IdentityMemberAbsenceSet' }
+    PracticeClientStatusChanged:
+      x-schema-version: 1
+      name: practice.client.status_changed.v1
+      summary: "A client moved to another status. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/PracticeClientStatusChanged' }
+    PracticeClientAccessChanged:
+      x-schema-version: 1
+      name: practice.client.access_changed.v1
+      summary: "The members who may see a client changed. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/PracticeClientAccessChanged' }
+    PracticeEngagementCreated:
+      x-schema-version: 1
+      name: practice.engagement.created.v1
+      summary: "An engagement started (recurring jobs and fee schedule follow). Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/PracticeEngagementCreated' }
+    PracticeEngagementEnded:
+      x-schema-version: 1
+      name: practice.engagement.ended.v1
+      summary: "An engagement ended. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/PracticeEngagementEnded' }
+    PracticeProposalSent:
+      x-schema-version: 1
+      name: practice.proposal.sent.v1
+      summary: "A proposal was sent to a client. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/PracticeProposalSent' }
+    PracticeProposalSigned:
+      x-schema-version: 1
+      name: practice.proposal.signed.v1
+      summary: "A client signed a proposal; work-service creates jobs through `work.create_from_template`. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/PracticeProposalSigned' }
+    PracticePoaSigned:
+      x-schema-version: 1
+      name: practice.poa.signed.v1
+      summary: "A power of attorney was signed. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/PracticePoaSigned' }
+    PracticePoaExpiring:
+      x-schema-version: 1
+      name: practice.poa.expiring.v1
+      summary: "A power of attorney is about to expire. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/PracticePoaExpiring' }
+    PracticeKepExpiring:
+      x-schema-version: 1
+      name: practice.kep.expiring.v1
+      summary: "A qualified electronic signature (KEP) is about to expire. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/PracticeKepExpiring' }
+    WorkJobStatusChanged:
+      x-schema-version: 1
+      name: work.job.status_changed.v1
+      summary: "A job moved to another status (`filed` triggers the invoice in billing). Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkJobStatusChanged' }
+    WorkJobAssigned:
+      x-schema-version: 1
+      name: work.job.assigned.v1
+      summary: "A job was assigned to members. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkJobAssigned' }
+    WorkRequestSent:
+      x-schema-version: 1
+      name: work.request.sent.v1
+      summary: "A document or information request was sent to a client. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkRequestSent' }
+    WorkRequestCompleted:
+      x-schema-version: 1
+      name: work.request.completed.v1
+      summary: "Every item of a request is in. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkRequestCompleted' }
+    WorkApprovalRequested:
+      x-schema-version: 1
+      name: work.approval.requested.v1
+      summary: "A client approval was requested. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkApprovalRequested' }
+    WorkApprovalAnswered:
+      x-schema-version: 1
+      name: work.approval.answered.v1
+      summary: "A client answered an approval request (code only, never the note). Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkApprovalAnswered' }
+    WorkDeadlineDueSoon:
+      x-schema-version: 1
+      name: work.deadline.due_soon.v1
+      summary: "A deadline is due soon (scheduler). Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkDeadlineDueSoon' }
+    WorkDeadlineMissed:
+      x-schema-version: 1
+      name: work.deadline.missed.v1
+      summary: "A deadline was missed (scheduler). Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkDeadlineMissed' }
+    WorkTimesheetSubmitted:
+      x-schema-version: 1
+      name: work.timesheet.submitted.v1
+      summary: "A member submitted a week of time. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkTimesheetSubmitted' }
+    WorkTimesheetApproved:
+      x-schema-version: 1
+      name: work.timesheet.approved.v1
+      summary: "A timesheet week was approved (time-based fees follow). Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkTimesheetApproved' }
+    ConversationTriageItemCreated:
+      x-schema-version: 1
+      name: conversation.triage.item_created.v1
+      summary: "A triage item was created. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/ConversationTriageItemCreated' }
+    ConversationMessageReceived:
+      x-schema-version: 1
+      name: conversation.message.received.v1
+      summary: "A message arrived (ids and channel only, never its text). Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/ConversationMessageReceived' }
+    ConversationMentionCreated:
+      x-schema-version: 1
+      name: conversation.mention.created.v1
+      summary: "A member was mentioned. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/ConversationMentionCreated' }
+    ComplianceAmlSubmitted:
+      x-schema-version: 1
+      name: compliance.aml.submitted.v1
+      summary: "An AML onboarding file was submitted for review. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/ComplianceAmlSubmitted' }
+    ComplianceAmlHighRisk:
+      x-schema-version: 1
+      name: compliance.aml.high_risk.v1
+      summary: "An AML file was rated high risk. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/ComplianceAmlHighRisk' }
+    ComplianceAmlApproved:
+      x-schema-version: 1
+      name: compliance.aml.approved.v1
+      summary: "An AML file was approved; the client may start work. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/ComplianceAmlApproved' }
+    ComplianceAmlRereviewDue:
+      x-schema-version: 1
+      name: compliance.aml.rereview_due.v1
+      summary: "An AML file is due for re-review. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/ComplianceAmlRereviewDue' }
+    BillingFirmInvoiceIssued:
+      x-schema-version: 1
+      name: billing.firm_invoice.issued.v1
+      summary: "A firm invoice (the firm to its client) was issued. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/BillingFirmInvoiceIssued' }
+    BillingFirmInvoicePaid:
+      x-schema-version: 1
+      name: billing.firm_invoice.paid.v1
+      summary: "A firm invoice was paid. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/BillingFirmInvoicePaid' }
+    BillingFirmInvoiceOverdue:
+      x-schema-version: 1
+      name: billing.firm_invoice.overdue.v1
+      summary: "A firm invoice is overdue (work-service pauses new work). Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/BillingFirmInvoiceOverdue' }
+    DocumentReceived:
+      x-schema-version: 1
+      name: document.received
+      summary: "A document arrived for a request item; extends `document.uploaded` with `requestItemId`. Work-service clears the item. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/DocumentReceived' }
+    NotifyRequested:
+      x-schema-version: 1
+      name: notify.requested
+      summary: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/NotifyRequested' }
+    WorkCreateFromTemplate:
+      x-schema-version: 1
+      name: work.create_from_template
+      summary: "Command: create jobs from a template, issued by automations and by signed proposals. Handled by work-service. Design (AX01, not built)."
+      payload: { $ref: '#/components/schemas/WorkCreateFromTemplate' }
   schemas:
     DocumentScanJob:
       type: object
@@ -831,3 +1823,462 @@ components:
         needsSecondApprover: { type: boolean, description: An allow that still needs the second-approver workflow }
         requestId: { type: [string, 'null'], description: The request's `X-Request-Id` }
         traceId: { type: [string, 'null'], description: The trace id when the service runs a tracer (none does yet) }
+    IdentityFirmCreated:
+      type: object
+      description: "A firm was created and its first member (the owner) exists. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, memberId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        memberId: { type: string, format: uuid }
+    IdentityMemberJoined:
+      type: object
+      description: "A member joined the firm. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, memberId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        memberId: { type: string, format: uuid }
+        role: { type: string, description: Role code }
+    IdentityMemberDeactivated:
+      type: object
+      description: "A member was deactivated; work and conversations reassign. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, memberId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        memberId: { type: string, format: uuid }
+    IdentityMemberAbsenceSet:
+      type: object
+      description: "A member set an absence (from, to dates; no reason). Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, memberId, fromDate, toDate]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        memberId: { type: string, format: uuid }
+        fromDate: { type: string, format: date }
+        toDate: { type: string, format: date }
+    PracticeClientStatusChanged:
+      type: object
+      description: "A client moved to another status. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, clientId, from, to]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        clientId: { type: string, format: uuid }
+        from: { type: string }
+        to: { type: string }
+    PracticeClientAccessChanged:
+      type: object
+      description: "The members who may see a client changed. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, clientId, memberIds]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        clientId: { type: string, format: uuid }
+        memberIds: { type: array, items: { type: string, format: uuid }, description: Members with access after the change }
+    PracticeEngagementCreated:
+      type: object
+      description: "An engagement started (recurring jobs and fee schedule follow). Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, engagementId, entityId, serviceKey, period]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        engagementId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        serviceKey: { type: string, description: Service code }
+        period: { type: string, description: "Period code, e.g. 2026 or 2026-Q1" }
+    PracticeEngagementEnded:
+      type: object
+      description: "An engagement ended. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, engagementId, entityId, serviceKey, period]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        engagementId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        serviceKey: { type: string, description: Service code }
+        period: { type: string, description: "Period code, e.g. 2026 or 2026-Q1" }
+    PracticeProposalSent:
+      type: object
+      description: "A proposal was sent to a client. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, proposalId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        proposalId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+    PracticeProposalSigned:
+      type: object
+      description: "A client signed a proposal; work-service creates jobs through `work.create_from_template`. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, proposalId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        proposalId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+    PracticePoaSigned:
+      type: object
+      description: "A power of attorney was signed. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, poaId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        poaId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+    PracticePoaExpiring:
+      type: object
+      description: "A power of attorney is about to expire. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, poaId, clientId, expiresOn]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        poaId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        expiresOn: { type: string, format: date }
+    PracticeKepExpiring:
+      type: object
+      description: "A qualified electronic signature (KEP) is about to expire. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, kepId, clientId, expiresOn]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        kepId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        expiresOn: { type: string, format: date }
+    WorkJobStatusChanged:
+      type: object
+      description: "A job moved to another status (`filed` triggers the invoice in billing). Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, jobId, from, to]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        jobId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        from: { type: string }
+        to: { type: string }
+        memberIds: { type: array, items: { type: string, format: uuid } }
+    WorkJobAssigned:
+      type: object
+      description: "A job was assigned to members. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, jobId, memberIds]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        jobId: { type: string, format: uuid }
+        memberIds: { type: array, items: { type: string, format: uuid } }
+    WorkRequestSent:
+      type: object
+      description: "A document or information request was sent to a client. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, requestId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        requestId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+    WorkRequestCompleted:
+      type: object
+      description: "Every item of a request is in. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, requestId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        requestId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+    WorkApprovalRequested:
+      type: object
+      description: "A client approval was requested. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, approvalId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        approvalId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        jobId: { type: string, format: uuid }
+    WorkApprovalAnswered:
+      type: object
+      description: "A client answered an approval request (code only, never the note). Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, approvalId, answer]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        approvalId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        answer: { type: string, enum: [approved, changes_requested, declined], description: Answer code }
+    WorkDeadlineDueSoon:
+      type: object
+      description: "A deadline is due soon (scheduler). Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, deadlineId, days]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        deadlineId: { type: string, format: uuid }
+        jobId: { type: string, format: uuid }
+        days: { type: integer, description: Days left }
+    WorkDeadlineMissed:
+      type: object
+      description: "A deadline was missed (scheduler). Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, deadlineId, days]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        deadlineId: { type: string, format: uuid }
+        jobId: { type: string, format: uuid }
+        days: { type: integer, description: Days late }
+    WorkTimesheetSubmitted:
+      type: object
+      description: "A member submitted a week of time. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, memberId, week]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        memberId: { type: string, format: uuid }
+        week: { type: string, description: ISO week, e.g. 2026-W49 }
+    WorkTimesheetApproved:
+      type: object
+      description: "A timesheet week was approved (time-based fees follow). Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, memberId, week]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        memberId: { type: string, format: uuid }
+        week: { type: string, description: ISO week }
+    ConversationTriageItemCreated:
+      type: object
+      description: "A triage item was created. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, itemId, channel]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        itemId: { type: string, format: uuid }
+        channel: { type: string, enum: [email, sms, chat, portal, phone], description: Channel code }
+    ConversationMessageReceived:
+      type: object
+      description: "A message arrived (ids and channel only, never its text). Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, messageId, channel]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        messageId: { type: string, format: uuid }
+        threadId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        channel: { type: string, enum: [email, sms, chat, portal, phone], description: Channel code }
+    ConversationMentionCreated:
+      type: object
+      description: "A member was mentioned. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, mentionId, memberId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        mentionId: { type: string, format: uuid }
+        memberId: { type: string, format: uuid }
+        threadId: { type: string, format: uuid }
+        channel: { type: string, enum: [email, sms, chat, portal, phone], description: Channel code }
+    ComplianceAmlSubmitted:
+      type: object
+      description: "An AML onboarding file was submitted for review. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, amlFileId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        amlFileId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        rating: { type: string, enum: [low, medium, high], description: Risk rating code }
+    ComplianceAmlHighRisk:
+      type: object
+      description: "An AML file was rated high risk. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, amlFileId, clientId, rating]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        amlFileId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        rating: { type: string, enum: [low, medium, high], description: Risk rating code }
+    ComplianceAmlApproved:
+      type: object
+      description: "An AML file was approved; the client may start work. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, amlFileId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        amlFileId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        rating: { type: string, enum: [low, medium, high], description: Risk rating code }
+    ComplianceAmlRereviewDue:
+      type: object
+      description: "An AML file is due for re-review. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, amlFileId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        amlFileId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        rating: { type: string, enum: [low, medium, high], description: Risk rating code }
+    BillingFirmInvoiceIssued:
+      type: object
+      description: "A firm invoice (the firm to its client) was issued. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, invoiceId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        invoiceId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+    BillingFirmInvoicePaid:
+      type: object
+      description: "A firm invoice was paid. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, invoiceId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        invoiceId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+    BillingFirmInvoiceOverdue:
+      type: object
+      description: "A firm invoice is overdue (work-service pauses new work). Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, invoiceId, clientId, days]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        invoiceId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        days: { type: integer, description: Days overdue }
+    DocumentReceived:
+      type: object
+      description: "A document arrived for a request item; extends `document.uploaded` with `requestItemId`. Work-service clears the item. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, documentId, requestItemId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        documentId: { type: string, format: uuid }
+        requestItemId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+    NotifyRequested:
+      type: object
+      description: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, eventKey, recipientIds]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        eventKey: { type: string, description: Notification key, a template or rule code }
+        recipientIds: { type: array, items: { type: string, format: uuid } }
+        refs: { type: object, additionalProperties: { type: string }, description: Ids only, never names or amounts }
+    WorkCreateFromTemplate:
+      type: object
+      description: "Command: create jobs from a template, issued by automations and by signed proposals. Handled by work-service. Design (AX01, not built)."
+      required: [eventId, occurredAt, firmId, templateId, clientId, source]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        templateId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        engagementId: { type: string, format: uuid }
+        source: { type: string, enum: [automation, proposal], description: What asked }
+        period: { type: string }

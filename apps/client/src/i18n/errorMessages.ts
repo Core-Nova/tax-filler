@@ -20,6 +20,10 @@ const bg = {
   'error.staff_client_required': 'Служебните действия се правят само в административния панел.',
   'error.break_glass_required': 'Поддръжката вижда тези данни само при отворен случай.',
   'error.case_locked': 'Декларацията е одобрена и вече не може да се променя.',
+  // Firm workspace (AX01); drafts from the design doc tab "UI 6 · Copy", pending native review.
+  'error.member_inactive': 'Достъпът ти до тази фирма е спрян. Обърни се към партньор.',
+  'error.partner_only': 'Само партньор може да направи това.',
+  'error.reviewer_must_differ': 'Проверяващият трябва да е друг човек, не изготвилият.',
   'error.csrf_token_invalid': 'Сесията трябва да се опресни. Зареди страницата отново.',
 } as const satisfies Record<ForbiddenKey, string>;
 
@@ -34,6 +38,9 @@ const en = {
   'error.staff_client_required': 'Staff actions are only available in the admin panel.',
   'error.break_glass_required': 'Support can see this data only in an open support case.',
   'error.case_locked': 'The return is approved and can no longer be changed.',
+  'error.member_inactive': 'Your access to this firm was turned off. Ask a partner.',
+  'error.partner_only': 'Only a partner can do this.',
+  'error.reviewer_must_differ': 'The reviewer must be someone other than the preparer.',
   'error.csrf_token_invalid': 'Your session needs a refresh. Reload the page.',
 } as const satisfies Record<ForbiddenKey, string>;
 

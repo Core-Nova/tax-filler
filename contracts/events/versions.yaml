@@ -38,3 +38,39 @@ events:
   notify.email.failed: 1
   audit.decision.v1: 1
   flags.changed: 1
+  identity.firm.created.v1: 1
+  identity.member.joined.v1: 1
+  identity.member.deactivated.v1: 1
+  identity.member.absence_set.v1: 1
+  practice.client.status_changed.v1: 1
+  practice.client.access_changed.v1: 1
+  practice.engagement.created.v1: 1
+  practice.engagement.ended.v1: 1
+  practice.proposal.sent.v1: 1
+  practice.proposal.signed.v1: 1
+  practice.poa.signed.v1: 1
+  practice.poa.expiring.v1: 1
+  practice.kep.expiring.v1: 1
+  work.job.status_changed.v1: 1
+  work.job.assigned.v1: 1
+  work.request.sent.v1: 1
+  work.request.completed.v1: 1
+  work.approval.requested.v1: 1
+  work.approval.answered.v1: 1
+  work.deadline.due_soon.v1: 1
+  work.deadline.missed.v1: 1
+  work.timesheet.submitted.v1: 1
+  work.timesheet.approved.v1: 1
+  conversation.triage.item_created.v1: 1
+  conversation.message.received.v1: 1
+  conversation.mention.created.v1: 1
+  compliance.aml.submitted.v1: 1
+  compliance.aml.high_risk.v1: 1
+  compliance.aml.approved.v1: 1
+  compliance.aml.rereview_due.v1: 1
+  billing.firm_invoice.issued.v1: 1
+  billing.firm_invoice.paid.v1: 1
+  billing.firm_invoice.overdue.v1: 1
+  document.received: 1
+  notify.requested: 1
+  work.create_from_template: 1

@@ -22,7 +22,15 @@ from docscan.authz import (
     Subject,
     decide,
 )
-from docscan.authz.catalogue import DELEGATE_SCOPES, DENY_REASONS, PERMISSIONS, ROLES, SERVICE_SETS
+from docscan.authz.catalogue import (
+    DELEGATE_SCOPES,
+    DENY_REASONS,
+    FIRM_ROLES,
+    PERMISSIONS,
+    ROLES,
+    SERVICE_SETS,
+    WORKFLOW_DENY_REASONS,
+)
 from docscan.authz.decide import USER_ROLES
 
 REPO = Path(__file__).resolve().parents[3]
@@ -39,8 +47,17 @@ SUBJECT_KEYS = {
     "breakGlassTicket",
     "breakGlassSubject",
     "service",
+    "ws",
+    "wsRoles",
 }
-RESOURCE_KEYS = {"type", "id", "owner", "taxYear", "locked"}
+RESOURCE_KEYS = {"type", "id", "owner", "taxYear", "locked", "firm", "client"}
+CONTEXT_KEYS = {
+    "now",
+    "revokedGrants",
+    "inactiveMembers",
+    "restrictedClients",
+    "portalAccess",
+}
 CASE_KEYS = {"name", "subject", "permission", "resource", "context", "expect"}
 GRANT_KEYS = {"id", "scopes", "taxYears", "expiresAt"}
 
@@ -94,6 +111,8 @@ def _subject(raw: dict[str, Any]) -> Subject:
         azp=raw.get("azp"),
         break_glass_ticket=raw.get("breakGlassTicket"),
         break_glass_subject=raw.get("breakGlassSubject"),
+        ws=raw.get("ws"),
+        ws_roles=frozenset(raw.get("wsRoles", [])),
     )
 
 
@@ -105,14 +124,26 @@ def _resource(raw: dict[str, Any]) -> Resource:
         owner=raw.get("owner"),
         tax_year=raw.get("taxYear"),
         locked=raw.get("locked", False),
+        firm=raw.get("firm"),
+        client=raw.get("client"),
     )
 
 
 def _context(raw: dict[str, Any]) -> DecisionContext:
-    _check_keys(raw, {"now", "revokedGrants"}, "context")
+    _check_keys(raw, CONTEXT_KEYS, "context")
     now = _instant(raw["now"])
-    revoked = frozenset(raw.get("revokedGrants", []))
-    return DecisionContext(now=lambda: now, revoked_grant_ids=revoked)
+    return DecisionContext(
+        now=lambda: now,
+        revoked_grant_ids=frozenset(raw.get("revokedGrants", [])),
+        inactive_members=frozenset(raw.get("inactiveMembers", [])),
+        restricted_clients={
+            client: frozenset(subs) for client, subs in raw.get("restrictedClients", {}).items()
+        },
+        portal_access={
+            sub: {client: frozenset(rights) for client, rights in clients.items()}
+            for sub, clients in raw.get("portalAccess", {}).items()
+        },
+    )
 
 
 def _expected(raw: dict[str, Any]) -> Decision:
@@ -166,8 +197,17 @@ def test_names_unique_and_enough() -> None:
 def test_covers_every_deny_reason_and_relationship() -> None:
     reasons = {v.expected.reason for v in VECTORS if isinstance(v.expected, Deny)}
     kinds = {v.expected.relationship for v in VECTORS if isinstance(v.expected, Allow)}
-    assert reasons == set(DENY_REASONS)
-    assert kinds == {"owner", "delegate", "staff", "service"}
+    assert reasons == set(DENY_REASONS) - WORKFLOW_DENY_REASONS
+    assert kinds == {"owner", "delegate", "staff", "service", "member", "contact"}
+
+
+def test_tries_every_firm_role_as_a_member_allow_bundle() -> None:
+    bundles = {
+        v.expected.bundle
+        for v in VECTORS
+        if isinstance(v.expected, Allow) and v.expected.relationship == "member"
+    }
+    assert bundles == set(FIRM_ROLES)
 
 
 def test_tries_every_in_person_permission_with_an_actor() -> None:

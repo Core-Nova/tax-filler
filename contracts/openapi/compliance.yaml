@@ -1,0 +1,885 @@
+openapi: 3.1.0
+info:
+  title: compliance-service
+  version: 1.0.0-draft
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    Design only, AX01 (the service is not built yet). The anti-money-laundering file (ЗМИП) of a client group: risk
+    answers and the rating they give (low, medium, high), identity and commercial register checks, beneficial owners,
+    document references, the partner approval of a high-risk file, re-review dates, and the staff training log.
+    Retention is 5 years after the relationship ends `[verify]`, then the file is deleted. Personal fields (ID
+    numbers, dates of birth, owner details) are encrypted at rest.
+
+    **Files.** One AML file per client group and review round. States: `draft` (being filled in) -> `submitted` (sent
+    for approval) -> `approved` or `rejected`; an approved file moves to `rereview` when its review date comes (or on
+    request), which reopens it for new answers and checks, and it is submitted and approved again. A `high` rating
+    needs the partner: approving it takes `aml.approve`; a member who only has `aml.write` gets 403 `partner_only`.
+    The reviewer of a file must differ from its preparer (403 `reviewer_must_differ`). Status keys are open enums in
+    practice: a client shows an unknown key with a generic text.
+
+    **Records.** Files follow the firm record pattern (libs/records): list, read with `ETag`, create with
+    `Idempotency-Key`, edit with `If-Match` and merge patch, transitions, history. Edits are refused with 409
+    `record_locked` once a file is `approved` or `submitted`. Events: `aml.submitted`, `aml.high_risk`,
+    `aml.approved`, `aml.rereview_due` (contracts/events).
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`). The firm comes from the token `ws`; every
+    row is scoped to it, and a file of another firm or of a client the caller may not see answers 404 (not 403).
+    Every operation is checked with the shared decision function (`x-permission`); a request whose decision record
+    cannot be written is refused with 503 `audit_unavailable`.
+
+    **No personal data in logs, events or examples.** Events carry ids and the rating only. Errors are problem
+    details (`application/problem+json`, RFC 9457) with a stable `code`.
+servers:
+  - url: http://localhost:8094
+    description: Local development
+tags:
+  - name: aml-files
+    description: AML files per client group and their review
+  - name: aml-parts
+    description: Answers, checks, beneficial owners and documents of a file
+  - name: training-log
+    description: Staff AML training log
+  - name: ops
+    description: Health and build
+security:
+  - bearer: []
+paths:
+  /v1/aml-files:
+    get:
+      tags: [aml-files]
+      operationId: listAmlFiles
+      summary: List AML files
+      description: |
+        Files of the firm that the caller may see, newest first by default. `counts` holds files per status for the filter chips.
+      x-permission: aml.read
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [draft, submitted, approved, rejected, rereview] } }
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: rating, in: query, required: false, schema: { $ref: '#/components/schemas/RiskRating' } }
+        - { name: dueBefore, in: query, required: false, description: Files whose next review is before this date, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of files
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFilePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [aml-files]
+      operationId: createAmlFile
+      summary: Start an AML file for a client group (draft)
+      description: |
+        Creates a `draft` file with empty answers. A group with an open file (`draft`, `submitted`, `rereview`) answers 409 `duplicate`. Rating is computed from the answers; it stays empty until they are given.
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmlFileCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/aml-files/{id}:
+    get:
+      tags: [aml-files]
+      operationId: getAmlFile
+      summary: Read one AML file
+      x-permission: aml.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The file (with its answers, checks, owners and document references)
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [aml-files]
+      operationId: updateAmlFile
+      summary: Edit the file header (review dates, note)
+      description: |
+        Merge patch of the file data. Answers, checks, owners and documents have their own operations. 409 `record_locked` when the file is `submitted` or `approved`.
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/AmlFileData' }
+      responses:
+        '200':
+          description: The updated file
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [aml-files]
+      operationId: deleteAmlFile
+      summary: Delete a draft file
+      description: |
+        Only a `draft` that was never submitted; anything else is 409 `delete_not_allowed`. Files are otherwise kept for the retention period.
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/aml-files/{id}/transitions:
+    post:
+      tags: [aml-files]
+      operationId: transitionAmlFile
+      summary: Submit, approve, reject or reopen a file for review
+      description: |
+        `to` is one of the file's `actions`: `submitted` (all checks done, rating set), `approved` or `rejected` (needs `input.comment`), `rereview` (reopen an approved file).
+        A file rated `high` is approved only with `aml.approve`: a member without it gets 403 `partner_only`; the preparer approving their own file gets 403 `reviewer_must_differ`. Approving sets `lastReview` and `nextReview` (low: 2 years, medium: 1 year, high: 6 months `[verify]`). Submitting emits `aml.submitted` (and `aml.high_risk` for a high rating); approving emits `aml.approved`. A move the state machine does not allow is 409 `transition_not_allowed`; open checks are 422 `checks_incomplete`.
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The file in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/aml-files/{id}/history:
+    get:
+      tags: [aml-files]
+      operationId: listAmlFileHistory
+      summary: History of one AML file
+      x-permission: aml.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/aml-files/{id}/answers:
+    put:
+      tags: [aml-parts]
+      operationId: setAmlAnswers
+      summary: Set the risk answers; the rating follows
+      description: |
+        Replaces the answers and recomputes `rating` and `ratingReasons` with the rule pack of the firm (country, cash, politically exposed person, ownership structure). A rating change on a `submitted` file is refused (409 `record_locked`).
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmlAnswers' }
+      responses:
+        '200':
+          description: The file with the new rating
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/aml-files/{id}/checks/{key}:
+    put:
+      tags: [aml-parts]
+      operationId: setAmlCheck
+      summary: Record the result of one check (identity, register, source of funds, sanctions)
+      description: |
+        Check keys: `id`, `reg`, `ubo`, `funds`, `pep`, `rating`, and `partner` (high risk only, set by approval, not by this operation). A register extract older than 6 months is 422 `extract_too_old` `[verify]`.
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/CheckKey' } }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmlCheckInput' }
+      responses:
+        '200':
+          description: The file with the check
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/aml-files/{id}/owners:
+    post:
+      tags: [aml-parts]
+      operationId: addBeneficialOwner
+      summary: Add a beneficial owner
+      description: |
+        Owner details (name, identifier, date of birth, share) are encrypted at rest and never leave the service in events or logs.
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BeneficialOwnerData' }
+      responses:
+        '201':
+          description: The file with the owner added
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/aml-files/{id}/owners/{ownerId}:
+    patch:
+      tags: [aml-parts]
+      operationId: updateBeneficialOwner
+      summary: Edit a beneficial owner
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: ownerId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/BeneficialOwnerData' }
+      responses:
+        '200':
+          description: The file with the owner changed
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [aml-parts]
+      operationId: removeBeneficialOwner
+      summary: Remove a beneficial owner
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: ownerId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '200':
+          description: The file without the owner
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/aml-files/{id}/documents:
+    post:
+      tags: [aml-parts]
+      operationId: addAmlDocument
+      summary: Attach a document reference (the file itself stays in document-service)
+      description: |
+        Holds the document id and its kind only. The caller must be allowed to read the document (checked by document-service when it is opened).
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmlDocumentRef' }
+      responses:
+        '201':
+          description: The file with the reference added
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/aml-files/{id}/documents/{documentId}:
+    delete:
+      tags: [aml-parts]
+      operationId: removeAmlDocument
+      summary: Remove a document reference
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '200':
+          description: The file without the reference
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AmlFile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/training-log:
+    get:
+      tags: [training-log]
+      operationId: listTrainingLog
+      summary: List AML training entries
+      description: |
+        Entries of the firm, newest first; filter by member or year.
+      x-permission: aml.read
+      parameters:
+        - { name: member, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: year, in: query, required: false, schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [training-log]
+      operationId: addTrainingEntry
+      summary: Log a training
+      description: |
+        Records that a member took an AML training on a date. Entries are not edited; a wrong one is corrected with a new entry and the old one is deleted by a partner (`DELETE`).
+      x-permission: aml.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrainingEntryData' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingEntry' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/training-log/{id}:
+    delete:
+      tags: [training-log]
+      operationId: deleteTrainingEntry
+      summary: Delete a training entry (partner)
+      x-permission: aml.approve
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /actuator/health/liveness:
+    get:
+      tags: [ops]
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+  /version:
+    get:
+      tags: [ops]
+      operationId: version
+      summary: Which build is running (public)
+      description: |
+        Build identity for the admin System page: `version` and `commit` come from `TAXFILLER_VERSION` and
+        `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+      security: []
+      x-permission: none
+      x-permission-reason: 'build identity only; no data'
+      responses:
+        '200':
+          description: The running build
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionInfo' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from identity-service (RS256, audience `taxfiller-api`). Firm members carry `ws` (the active firm)
+        and `ws_roles` (their firm roles); portal contacts carry `ws` and `ws_roles: [contact]`.
+  parameters:
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`.
+      schema: { type: string, example: '"7"' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A client-made UUID; a retry with the same key returns the first answer and creates nothing new.
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page (opaque)
+      schema: { type: string, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Query:
+      name: q
+      in: query
+      required: false
+      description: Free text, matched against names and numbers (PostgreSQL full text with trigram)
+      schema: { type: string, maxLength: 200 }
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: A field name, `-` in front for descending (`-due`)
+      schema: { type: string, maxLength: 40 }
+  headers:
+    ETag:
+      description: The record `version`, quoted
+      schema: { type: string, example: '"7"' }
+  responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotFound:
+      description: "`not_found`: no such record, or the caller may not know it exists (another firm, a restricted client)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: |
+        `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
+        `delete_not_allowed` (with `reason`) or `duplicate`
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ConflictProblem' }
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    VersionInfo:
+      type: object
+      required: [service, version, commit, builtAt]
+      properties:
+        service: { type: string, example: compliance-service }
+        version: { type: string, example: 1.0.0, description: "`dev` when not set" }
+        commit: { type: string, example: abc1234, description: "`unknown` when not set" }
+        builtAt: { type: string, example: '2026-12-01T10:00:00Z', description: "`unknown` when not set" }
+    DenyReason:
+      type: string
+      description: |
+        Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+        403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+    DenyProblem:
+      description: A 403 from the permission check or a guard
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
+    LockReason:
+      type: string
+      description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+      enum: [invoice_issued, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
+    ConflictProblem:
+      description: A 409
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate] }
+            lockReason: { $ref: '#/components/schemas/LockReason' }
+            reason: { type: string, description: 'Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...)' }
+            currentVersion: { type: integer, description: With `record_changed` }
+    Status:
+      type: object
+      description: The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out).
+      required: [key, tone]
+      properties:
+        key: { type: string, example: review }
+        label: { type: string, example: In review }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+    Action:
+      type: object
+      description: Something this caller may do to the record now. The server decides; the client never hard-codes guards.
+      required: [key, kind]
+      properties:
+        key: { type: string, example: approve }
+        label: { type: string, description: Added by the BFF }
+        kind: { type: string, enum: [transition, edit, delete, command] }
+        to: { type: string, description: Target status key of a transition }
+        input:
+          type: array
+          description: Fields the action asks for (`comment`, `nraNumber`, `filedAt`)
+          items: { type: string }
+    Lock:
+      type: [object, 'null']
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/LockReason' }
+        since: { type: string, format: date-time }
+    RecordEnvelope:
+      type: object
+      description: |
+        Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+        of its type); `version` goes back in `If-Match`; `links` are relative paths.
+      required: [id, type, version, firmId, data, status, actions, lock]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, example: job }
+        version: { type: integer, minimum: 1 }
+        firmId: { type: string, format: uuid }
+        data: { type: object }
+        status: { $ref: '#/components/schemas/Status' }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/Action' }
+        lock: { $ref: '#/components/schemas/Lock' }
+        links:
+          type: object
+          additionalProperties: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RecordPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/RecordEnvelope' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          description: Records per status key for the filter chips (first page only)
+          additionalProperties: { type: integer }
+    TransitionRequest:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string, description: Target status key (one of the record's `actions`) }
+        input:
+          type: object
+          description: The fields the action asks for
+          additionalProperties: true
+    HistoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryLine' }
+        nextCursor: { type: [string, 'null'] }
+    HistoryLine:
+      type: object
+      description: One change. Field values are not repeated here when they hold personal data; `changes` names the fields.
+      required: [at, actorId, kind]
+      properties:
+        at: { type: string, format: date-time }
+        actorId: { type: string, description: 'Member id, contact id or `system`' }
+        kind: { type: string, enum: [created, edited, transition, deleted, restored, comment, system] }
+        from: { type: string, description: Status key before a transition }
+        to: { type: string, description: Status key after a transition }
+        changes:
+          type: array
+          items: { type: string, description: Changed field name }
+        note: { type: string, maxLength: 500 }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: 'Stable machine-readable code' }
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+    RiskRating:
+      type: string
+      enum: [low, medium, high]
+    CheckKey:
+      type: string
+      enum: [id, reg, ubo, funds, pep, rating, partner]
+    AmlAnswers:
+      type: object
+      description: The risk questions of the firm. The rating is computed from them; the answers are encrypted at rest.
+      required: [country, cash, pep, owners]
+      properties:
+        country: { type: string, description: 'ISO 3166 code of the client''s main country', example: BG }
+        cash: { type: string, enum: ['yes', 'no'], description: Cash-intensive business }
+        pep: { type: string, enum: ['yes', 'no'], description: A politically exposed person is involved }
+        owners: { type: string, enum: [simple, complex], description: Ownership structure }
+    AmlCheck:
+      type: object
+      required: [key, done]
+      properties:
+        key: { $ref: '#/components/schemas/CheckKey' }
+        done: { type: boolean }
+        doneAt: { type: string, format: date-time }
+        doneBy: { type: string, description: Member id }
+        evidenceDate: { type: string, format: date, description: 'Date of the evidence (for `reg`, the extract date)' }
+        note: { type: string, maxLength: 500 }
+    AmlCheckInput:
+      type: object
+      required: [done]
+      properties:
+        done: { type: boolean }
+        evidenceDate: { type: string, format: date }
+        note: { type: string, maxLength: 500 }
+    BeneficialOwnerData:
+      type: object
+      description: Fields are encrypted at rest.
+      required: [name, sharePercent]
+      properties:
+        name: { type: string, maxLength: 200, example: Иван Примерен }
+        identifier: { type: string, maxLength: 40, description: National identifier or foreign equivalent (fake in examples), example: '0000000000' }
+        birthDate: { type: string, format: date }
+        country: { type: string, example: BG }
+        sharePercent: { type: string, pattern: '^[0-9]{1,3}(\.[0-9]{1,2})?$', example: '51.00' }
+        control: { type: string, enum: [shares, voting, other], description: How control is held }
+    BeneficialOwner:
+      allOf:
+        - $ref: '#/components/schemas/BeneficialOwnerData'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+    AmlDocumentRef:
+      type: object
+      required: [documentId, kind]
+      properties:
+        documentId: { type: string, format: uuid }
+        kind: { type: string, enum: [id_card, register_extract, ownership_declaration, funds_evidence, other] }
+        addedAt: { type: string, format: date-time }
+    AmlFileCreate:
+      type: object
+      required: [clientId]
+      properties:
+        clientId: { type: string, format: uuid, description: The client group }
+        answers: { $ref: '#/components/schemas/AmlAnswers' }
+        note: { type: string, maxLength: 500 }
+    AmlFileData:
+      type: object
+      properties:
+        clientId: { type: string, format: uuid, description: The client group (read only after creation) }
+        rating: { $ref: '#/components/schemas/RiskRating' }
+        ratingReasons:
+          type: array
+          description: Answer keys that raised the rating (`country`, `cash`, `pep`, `owners`)
+          items: { type: string }
+        answers: { $ref: '#/components/schemas/AmlAnswers' }
+        checks:
+          type: array
+          items: { $ref: '#/components/schemas/AmlCheck' }
+        owners:
+          type: array
+          items: { $ref: '#/components/schemas/BeneficialOwner' }
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/AmlDocumentRef' }
+        preparedBy: { type: string, description: Member id }
+        approvedBy: { type: string, description: Member id of the reviewer }
+        lastReview: { type: string, format: date }
+        nextReview: { type: string, format: date }
+        keepUntil: { type: string, format: date, description: 'Set when the relationship ends: 5 years later `[verify]`' }
+        note: { type: string, maxLength: 500 }
+    AmlFile:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/AmlFileData' }
+            status:
+              properties:
+                key: { enum: [draft, submitted, approved, rejected, rereview] }
+    AmlFilePage:
+      allOf:
+        - $ref: '#/components/schemas/RecordPage'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/AmlFile' }
+    TrainingEntryData:
+      type: object
+      required: [memberId, trainedOn, topic]
+      properties:
+        memberId: { type: string, format: uuid }
+        trainedOn: { type: string, format: date }
+        topic: { type: string, maxLength: 200, example: Yearly AML refresher }
+        hours: { type: string, pattern: '^[0-9]{1,2}(\.[05])?$', example: '2.0' }
+        provider: { type: string, maxLength: 200 }
+    TrainingEntry:
+      allOf:
+        - $ref: '#/components/schemas/TrainingEntryData'
+        - type: object
+          required: [id, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            createdAt: { type: string, format: date-time }
+    TrainingPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/TrainingEntry' }
+        nextCursor: { type: [string, 'null'] }

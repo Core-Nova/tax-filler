@@ -9,6 +9,7 @@ import {
   toDecisionRecord,
   type Decision,
   type DecisionSampling,
+  type RelationshipKind,
   type Resource,
   type RoleName,
   type Subject,
@@ -61,7 +62,7 @@ function toDecision(raw: Raw): Decision {
   }
   return {
     decision: 'allow',
-    relationship: raw.relationship as 'owner' | 'delegate' | 'staff' | 'service',
+    relationship: raw.relationship as RelationshipKind,
     bundle: raw.bundle as string,
     needsSecondApprover: (raw.needsSecondApprover as boolean | undefined) ?? false,
   };

@@ -3,10 +3,11 @@ package bg.taxfiller.security.authz
 /**
  * The [PolicyDecider] over the generated permission catalogue. Pure: no I/O, time from the context.
  *
- * Order: (1) the relationships the subject has to the resource (service, owner, delegate, staff roles), the first
- * one whose bundle holds the permission wins; none at all is `not_found`. (2) No bundle holds it: in-person,
- * staff-role or plain missing permission. (3) The conditions of the winning relationship (grant, second factor,
- * staff client, conditional bundle entries, locked case). (4) Allow.
+ * Order: (1) the relationships the subject has to the resource (service, owner, delegate, staff roles; on a firm
+ * record only member and contact, see [FirmCandidates]), the first one whose bundle holds the permission wins; none at
+ * all is `not_found`. (2) No bundle holds it: in-person, staff-role, partner-only or plain missing permission. (3) The
+ * conditions of the winning relationship (grant, inactive member, second factor, staff client, conditional bundle
+ * entries, locked case). (4) Allow.
  */
 class CataloguePolicyDecider : PolicyDecider {
     override fun decide(
@@ -15,7 +16,7 @@ class CataloguePolicyDecider : PolicyDecider {
         resource: Resource,
         context: DecisionContext,
     ): Decision {
-        val candidates = relationshipsOf(subject, resource)
+        val candidates = relationshipsOf(subject, resource, context)
         if (candidates.isEmpty()) return Decision.Deny(noRelationshipReason(subject, permission))
         val match =
             candidates.firstOrNull { it.covers(permission) }
@@ -32,10 +33,16 @@ class CataloguePolicyDecider : PolicyDecider {
     private fun relationshipsOf(
         subject: Subject,
         resource: Resource,
+        context: DecisionContext,
     ): List<Candidate> =
         when (subject) {
             is Subject.Service -> listOfNotNull(serviceCandidate(subject))
-            is Subject.Person -> personCandidates(subject, resource)
+            is Subject.Person ->
+                if (resource.firm != null) {
+                    FirmCandidates.of(subject, resource, context)
+                } else {
+                    personCandidates(subject, resource)
+                }
         }
 
     private fun serviceCandidate(subject: Subject.Service): Candidate? {
@@ -89,6 +96,7 @@ class CataloguePolicyDecider : PolicyDecider {
         return when {
             permission.inPerson && notInPerson -> DenyReason.OWNER_IN_PERSON_REQUIRED
             permission.audience == Audience.STAFF -> DenyReason.STAFF_ROLE_REQUIRED
+            first.kind == RelationshipKind.MEMBER && FirmCandidates.partnerOnly(permission) -> DenyReason.PARTNER_ONLY
             else -> DenyReason.PERMISSION_MISSING
         }
     }
@@ -103,6 +111,7 @@ class CataloguePolicyDecider : PolicyDecider {
         if (subject is Subject.Person) {
             val personReason =
                 grantReason(subject, resource, context, match)
+                    ?: FirmCandidates.inactiveReason(subject, context, match)
                     ?: secondFactorReason(subject, match)
                     ?: staffClientReason(subject, match)
                     ?: conditionalReason(subject, permission, resource, match)
@@ -131,7 +140,7 @@ class CataloguePolicyDecider : PolicyDecider {
         subject: Subject.Person,
         match: Candidate,
     ): DenyReason? =
-        if (match.kind == RelationshipKind.STAFF && !subject.hasSecondFactor) {
+        if (match.kind in SECOND_FACTOR_KINDS && !subject.hasSecondFactor) {
             DenyReason.SECOND_FACTOR_REQUIRED
         } else {
             null
@@ -170,17 +179,10 @@ class CataloguePolicyDecider : PolicyDecider {
         return if (open && resource.owner == subject.breakGlassSubject) null else DenyReason.BREAK_GLASS_REQUIRED
     }
 
-    /** One relationship the subject has to the resource, with what its bundle holds. */
-    private data class Candidate(
-        val kind: RelationshipKind,
-        val bundle: String,
-        val permissions: Set<Permission>,
-        val conditional: Map<Permission, Condition>,
-    ) {
-        fun covers(permission: Permission): Boolean = permission in permissions || permission in conditional
-    }
-
     companion object {
+        /** Relationships that need a second factor in the session: platform staff and firm members. */
+        private val SECOND_FACTOR_KINDS = setOf(RelationshipKind.STAFF, RelationshipKind.MEMBER)
+
         /** Permissions that change a case; refused once the case is locked (being filed or filed; PV11). */
         val WRITE_PERMISSIONS: Set<Permission> =
             setOf(Permission.CASE_WRITE, Permission.DOCUMENT_UPLOAD, Permission.FILING_PREPARE)
