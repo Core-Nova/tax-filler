@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "demo",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8791", "--bind", "127.0.0.1", "--directory", "docs/demo"],
+      "port": 8791
+    },
+    {
+      "name": "demo-std",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8792", "--bind", "127.0.0.1", "--directory", "C:/Users/fiher/AppData/Local/Temp/claude/1c2a0b248a53771d/9ca705af-0098-408d-a274-5b545bfa8955/scratchpad/www"],
+      "port": 8792
+    }
+  ]
+}

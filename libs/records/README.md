@@ -16,6 +16,7 @@ one firm twice: by `firm_id` in every query and by PostgreSQL row-level security
 | `IdempotencyStore`                                     | `Idempotency-Key` on creates: a retry returns the first answer; the same key with another body is 422 `idempotency_key_reused`. Only a hash of the body is kept.                                                                          |
 | `FirmScope`, `RecordsSchema.rowLevelSecurity`          | Binds the firm of the transaction (`app.firm_id`, transaction-local) and the forced RLS policy per table: no firm bound, no rows.                                                                                                         |
 | `AccessProjection`                                     | The service's copy of `client_access` and `member_status` from events; it is the `FirmFacts` bean, so a deactivated member or an unassigned person is refused at once (`member_inactive`, 404).                                           |
+| `FirmScopedFacts`                                      | Wraps the projection for the guard: reads it in a transaction bound to the decision's firm (the tables are under forced RLS and the guard decides before the handler's transaction). Wire `FirmScopedFacts(projection, scope, tx)` as the `FirmFacts` bean. |
 
 Problems are `ProblemException`s from libs/web; 409s carry their extension members (`currentVersion`, `lockReason`,
 `reason`) at the top level of the body.
@@ -25,11 +26,13 @@ Problems are `ProblemException`s from libs/web; 409s carry their extension membe
 1. `implementation(project(":libs:records"))`.
 2. First Flyway migration: paste `RecordsSchema.TABLES`, then `RecordsSchema.rowLevelSecurity(t)` for each of
    `RecordsSchema.FIRM_TABLES` and for each of your own firm-owned tables (they all have `firm_id`).
-3. Beans: `ActivityLog`, `IdempotencyStore`, `FirmScope` and `AccessProjection` (it replaces `FirmFacts.NONE`).
+3. Beans: `ActivityLog`, `IdempotencyStore`, `FirmScope`, `AccessProjection`, and `FirmScopedFacts` over it as the
+   `FirmFacts` bean (it replaces `FirmFacts.NONE`).
 4. Every transaction starts with `firmScope.bind(firmId)`; every query still filters by `firm_id`.
 5. Feed `AccessProjection` from `practice.client.access_changed.v1` and `identity.member.*.v1`.
 
-Not here yet: the portal contacts' access (practice-service owns it, AX06) and cursor paging of record lists.
+Not here yet: the portal contacts' access (practice-service owns it, AX06 slice C) and cursor paging of record lists
+(practice-service pages by offset for now).
 
 - Build and test: `.\gradlew.bat :libs:records:check` (the database test uses the PostgreSQL of `pnpm infra:up`, in a
   throwaway schema of the filing database).

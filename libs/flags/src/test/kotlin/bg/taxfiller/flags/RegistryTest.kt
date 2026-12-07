@@ -46,6 +46,7 @@ class RegistryTest {
             "client.min_version_ios",
             "client.min_version_android",
             "client.min_version_web",
+            "firm.practice",
         )
         registry.find("questionnaire.guide")!!.default shouldBe true
         registry.find("email.reminders")!!.client shouldBe false

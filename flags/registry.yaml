@@ -94,3 +94,13 @@ flags:
     default: '0.0.0'
     client: false
     removeBy: '2027-12-31'
+
+  # Firm workspace (AX06): practice-service as a whole; off, every /v1 route of the service answers 404. Targeting
+  # key is the firm (token `ws`), so a firm can be let in by allow list.
+  firm.practice:
+    description: practice-service (client groups, entities, contacts, facts, assignments) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

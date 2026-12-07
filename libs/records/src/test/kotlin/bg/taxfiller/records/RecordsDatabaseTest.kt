@@ -120,4 +120,17 @@ class RecordsDatabaseTest {
         inFirm(firmA) { projection.of(Subject.Person("m-1"), job).inactiveMembers } shouldBe emptySet()
         inFirm(firmA) { projection.of(Subject.Person("m-1"), job.copy(firm = null)) } shouldBe FirmContext()
     }
+
+    @Test
+    fun `scoped facts bind the record's firm, so the guard sees the projection outside a transaction`() {
+        val projection = AccessProjection(jdbc)
+        val client = UUID.randomUUID()
+        val job = Resource("job", "j-2", owner = null, firm = firmA.toString(), client = client.toString())
+        inFirm(firmA) { projection.clientAccessChanged(firmA, client, restricted = true, members = setOf("m-7")) }
+        projection.of(Subject.Person("m-8"), job) shouldBe FirmContext()
+        val scoped = FirmScopedFacts(projection, FirmScope(jdbc), tx)
+        scoped.of(Subject.Person("m-8"), job).restrictedClients shouldBe mapOf(client.toString() to setOf("m-7"))
+        scoped.of(Subject.Person("m-8"), job.copy(firm = firmB.toString())) shouldBe FirmContext()
+        scoped.of(Subject.Person("m-8"), job.copy(firm = null)) shouldBe FirmContext()
+    }
 }

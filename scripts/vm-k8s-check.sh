@@ -30,7 +30,7 @@ fi
 echo "== postgres databases"
 DBS="$(kubectl -n taxfiller-data exec postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -tAc "select datname from pg_database order by 1"' 2>&1)"
 MISSING=""
-for d in identity filing document submission audit notification admin; do echo "$DBS" | grep -qx "$d" || MISSING="$MISSING $d"; done
+for d in identity filing document submission audit notification admin practice; do echo "$DBS" | grep -qx "$d" || MISSING="$MISSING $d"; done
 [ -z "$MISSING" ] && ok "all service databases present" || bad "missing databases:$MISSING"
 
 echo "== network policy"

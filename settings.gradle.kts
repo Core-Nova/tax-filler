@@ -23,4 +23,5 @@ include(
     "services:filing-service",
     "services:submission-service",
     "services:audit-service",
+    "services:practice-service",
 )

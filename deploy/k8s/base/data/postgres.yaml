@@ -13,7 +13,7 @@ data:
 
     PASS="${SERVICE_DB_PASSWORD:-dev-service}"
 
-    for svc in identity filing document submission audit notification admin; do
+    for svc in identity filing document submission audit notification admin practice; do
       psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<SQL
     SELECT 'CREATE ROLE ${svc}_svc LOGIN PASSWORD ''${PASS}'''
       WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${svc}_svc')\gexec

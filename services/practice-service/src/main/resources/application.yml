@@ -1,0 +1,42 @@
+server:
+  port: 8091
+
+spring:
+  application:
+    name: practice-service
+  datasource:
+    url: ${PRACTICE_DB_URL:jdbc:postgresql://localhost:5432/practice}
+    username: ${PRACTICE_DB_USER:practice_svc}
+    password: ${PRACTICE_DB_PASSWORD:dev-service}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+taxfiller:
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+  practice:
+    nats-url: ${NATS_URL:nats://localhost:4222}
+    # the durable consumers of identity.member.joined.v1 and identity.member.deactivated.v1 (stream MEMBERS)
+    consumers-enabled: ${PRACTICE_CONSUMERS_ENABLED:true}
+    outbox:
+      # publishes practice.* events and audit.decision.v1 records written in the change's transaction
+      relay-enabled: ${PRACTICE_OUTBOX_RELAY_ENABLED:true}
+      interval-ms: 2000
+    flags:
+      # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml). Until the
+      # service reads admin-service's snapshot (it needs a service token), this is how an environment turns on
+      # `firm.practice`; everything else keeps its registry default.
+      enabled: ${PRACTICE_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}

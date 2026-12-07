@@ -97,6 +97,7 @@ describe('registry', () => {
       'cookies.consent_banner',
       'documents.qr_handoff',
       'email.reminders',
+      'firm.practice',
       'questionnaire.desktop_block_page',
       'questionnaire.guide',
       'questionnaire.question_urls',
