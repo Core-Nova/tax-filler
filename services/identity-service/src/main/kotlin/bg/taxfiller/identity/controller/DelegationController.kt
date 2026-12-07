@@ -6,6 +6,7 @@ import bg.taxfiller.identity.dto.InvitationCreateRequest
 import bg.taxfiller.identity.dto.InvitationDto
 import bg.taxfiller.identity.dto.MyDelegationsDto
 import bg.taxfiller.identity.mapper.DelegationMapper
+import bg.taxfiller.identity.service.DelegationAcceptanceService
 import bg.taxfiller.identity.service.DelegationGrantService
 import bg.taxfiller.identity.service.DelegationInvitationService
 import bg.taxfiller.security.authz.DecidedInService
@@ -33,6 +34,7 @@ import java.util.UUID
 @RequestMapping("/delegations")
 class DelegationController(
     private val invitations: DelegationInvitationService,
+    private val acceptance: DelegationAcceptanceService,
     private val grants: DelegationGrantService,
     private val mapper: DelegationMapper,
 ) {
@@ -61,7 +63,7 @@ class DelegationController(
         @AuthenticationPrincipal jwt: Jwt,
         @Valid @RequestBody body: InvitationAcceptRequest,
     ): ResponseEntity<GrantDto> {
-        val grant = invitations.accept(mapper.self(jwt), body.code)
+        val grant = acceptance.accept(mapper.self(jwt), body.code, body.forFirm == true)
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toDto(grant))
     }
 

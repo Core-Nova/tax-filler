@@ -19,6 +19,8 @@ export type Permission =
   | 'grant.read.own'
   | 'grant.accept'
   | 'grant.use'
+  | 'firm.create'
+  | 'firm.join'
   | 'audit.read.own'
   | 'admin.users.read'
   | 'admin.users.roles'
@@ -191,6 +193,16 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     description: 'Act for the client under a grant (exchange for a delegated token)',
     audience: 'user',
     inPerson: false,
+  },
+  'firm.create': {
+    description: 'Create an accountancy firm and become its partner',
+    audience: 'user',
+    inPerson: true,
+  },
+  'firm.join': {
+    description: 'Accept an invitation to join a firm',
+    audience: 'user',
+    inPerson: true,
   },
   'audit.read.own': {
     description: 'Read the audit trail of own data',
@@ -596,6 +608,8 @@ export const RELATIONSHIPS: Readonly<Record<'owner' | 'delegate' | 'member' | 'c
         'grant.accept',
         'grant.use',
         'audit.read.own',
+        'firm.create',
+        'firm.join',
       ],
       conditional: {},
     },

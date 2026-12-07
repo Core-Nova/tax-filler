@@ -19,7 +19,10 @@ info:
     `AccessTokenClaims`: `aud`, `azp` (client), `roles` (people: from the account; machines: empty),
     `amr` (`["pwd"]` or `["pwd","otp","mfa"]`), `sid`, and for client-credentials tokens `scope`
     (the client's registered scopes, e.g. `flags:read`). Delegation tokens (token exchange, PV10) carry `act.sub`,
-    `delegation_id`, `tax_years`, `countries` and `grant_exp`.
+    `delegation_id`, `tax_years`, `countries` and `grant_exp`. A member of a firm (AX04) whose active firm membership is
+    active also gets `ws` (the active firm's id) and `ws_roles` (the firm role keys held there); refreshing recomputes
+    them, so switching the active firm or being deactivated shows at the next refresh. Every active firm member must
+    pass the second factor at sign-in.
 
     Authorization rule everywhere: authorize on the token `sub`, audit on `act.sub` when present.
     Admin operations here take the audit actor from `act.sub`, else `sub`, and read the staff roles
@@ -61,6 +64,8 @@ tags:
     description: Admin API for accounts; used through the BFF admin proxy
   - name: delegation
     description: Invitations, grants and the decision function as a call (PV10, D18; bearer token)
+  - name: firm
+    description: Firm tenancy (AX04) - firms, members, invitations to join, absences, the active firm (bearer token)
   - name: oidc
     description: Standard OpenID Connect endpoints (listed, not fully described)
 security:
@@ -768,7 +773,8 @@ paths:
       operationId: listMyDelegations
       summary: My grants as a client and as an accountant, and my open invitations (PV10)
       description: |
-        `given`: grants the caller gave (as a client); `held`: grants the caller holds (as an accountant); `invitations`:
+        `given`: grants the caller gave (as a client); `held`: grants the caller holds (as an accountant), and the grants
+        to the caller's active firm while their membership is active (AX04); `invitations`:
         invitations the caller sent that are still open. Account ids only, no names or addresses. Newest first.
         A delegated token is refused (`grant.read.own` is not in the delegate bundle).
       x-permission: grant.read.own
@@ -788,7 +794,8 @@ paths:
       summary: End a grant (client, or the accountant who holds it)
       description: |
         The client may end it (in person, or as a delegate acting under this very grant: condition `ownGrant`); so may
-        the accountant who holds it, with their own token (decided as the delegate of that grant). Anyone else gets 404
+        the accountant who holds it, with their own token (decided as the delegate of that grant), and for a grant to a
+        firm an active partner of that firm (AX04). Anyone else gets 404
         `grant_not_found`. A grant that already ended is left as it is (204). Ending writes `identity.grant.revoked.v1`
         (reason `revoked`, `revokedBy` the person) to the outbox; new exchanges under it are refused at once, and
         identity's own decisions (`POST /v1/authz/check`) refuse tokens that carry it (`grant_expired`).
@@ -864,7 +871,11 @@ paths:
       summary: Accept an invitation (accountant in person)
       description: |
         The code travels in the body, never in a URL (paths end up in access logs). Needs the ACCOUNTANT role (else 403
-        `permission_missing`) and an account whose address is the invited one. A code that is unknown, used, cancelled,
+        `permission_missing`) and an account whose address is the invited one. With `forFirm: true` (AX04) the grant goes
+        to the caller's active firm instead: the caller must be an active `partner` or `accountant` there (else 403
+        `permission_missing`); `accountantUserId` stays the accepting member, for the audit. Any active partner,
+        accountant or assistant of that firm may then use it at the token exchange (`act.sub` = that member); a
+        deactivated member is refused like under a revoked grant (`grant_expired`), other roles `permission_missing`. A code that is unknown, used, cancelled,
         run out, or sent to another address is 404 `invitation_not_found`, all alike. Creates the grant and writes
         `identity.grant.created.v1` to the outbox.
       x-permission: grant.accept
@@ -877,6 +888,10 @@ paths:
               required: [code]
               properties:
                 code: { type: string, maxLength: 200 }
+                forFirm:
+                  type: [boolean, 'null']
+                  default: false
+                  description: Give the grant to the caller's active firm (AX04) instead of to the caller
       responses:
         '201':
           description: The new grant
@@ -923,6 +938,461 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/firms:
+    post:
+      tags: [firm]
+      operationId: createFirm
+      summary: Create an accountancy firm and become its partner (AX04)
+      description: |
+        Only an account with the ACCOUNTANT role (else 403 `permission_missing`) that has a second factor enrolled (else
+        403 `second_factor_required`: every firm role needs one). Creates the firm and the caller's membership as
+        `partner`, and makes it the caller's active firm: the client then refreshes its token to get `ws` and
+        `ws_roles`. Writes `identity.firm.created.v1` and `identity.member.joined.v1` to the outbox. `ETag` is the version.
+      x-permission: firm.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmCreate' }
+      responses:
+        '201':
+          description: The new firm
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Firm' }
+        '400':
+          description: "`validation_failed`, `timezone_invalid`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/firms/current:
+    get:
+      tags: [firm]
+      operationId: getCurrentFirm
+      summary: The caller's active firm (token `ws`)
+      description: A token without an active firm is 404 `not_found`; a member deactivated since the token was issued gets 403 `member_inactive`.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The firm; `ETag` is its version
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Firm' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (no active firm in the token), `firm_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [firm]
+      operationId: changeCurrentFirm
+      summary: Change the active firm's settings (partner)
+      description: |
+        JSON Merge Patch of `FirmPatch`; an absent or null field stays as it is. `If-Match` carries the version the
+        caller read (`3`, `"3"` or `W/"3"`); a firm changed since is 409 `record_changed` with `currentVersion`.
+        Other roles get 403 `partner_only`.
+      x-permission: firm.manage
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/FirmPatch' }
+      responses:
+        '200':
+          description: The changed firm; `ETag` is its new version
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Firm' }
+        '400':
+          description: "`validation_failed`, `timezone_invalid`, `if_match_invalid`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`record_changed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ConflictProblem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/firms:
+    get:
+      tags: [firm]
+      operationId: listMyFirms
+      summary: My firm memberships, for the firm switcher
+      description: Every membership of the caller (active or deactivated) with the firm's name; `active` marks the active firm.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: My firms
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyFirms' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/active-firm:
+    post:
+      tags: [firm]
+      operationId: switchActiveFirm
+      summary: Choose the active firm
+      description: |
+        Only a firm in which the caller is an active member (else 404 `firm_not_found`). The current access token keeps
+        its old `ws`: the client refreshes its token (refresh grant) to get the new `ws` and `ws_roles`.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActiveFirmRequest' }
+      responses:
+        '204': { description: Switched; refresh the token }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`firm_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/members:
+    get:
+      tags: [firm]
+      operationId: listMembers
+      summary: Members of the active firm
+      description: |
+        Record envelopes of type `member` (status `active` success, `inactive` neutral), active first; at most 500, so
+        `nextCursor` is null. `actions` lists `edit`, `deactivate` or `reactivate` for a caller holding
+        `firm.members.manage`. Account ids, roles and dates only: no name or address.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The members
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/members/{id}:
+    get:
+      tags: [firm]
+      operationId: getMember
+      summary: One member of the active firm
+      description: A member of another firm, or an unknown id, is 404 `member_not_found`.
+      x-permission: firm.read
+      parameters: [{ $ref: '#/components/parameters/RecordId' }]
+      responses:
+        '200':
+          description: The member
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberRecord' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`member_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [firm]
+      operationId: changeMember
+      summary: Change a member's roles and team (partner)
+      description: |
+        Merge patch: `roles` (firm role keys) replaces the roles, `team` sets the team (an empty string clears it); an
+        absent or null field stays. `If-Match` is optional; a stale version is 409 `record_changed`. Taking the partner
+        role from the last active partner is 409 `last_partner`. The member's token shows new roles at its next refresh.
+      x-permission: firm.members.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/MemberPatch' }
+      responses:
+        '200':
+          description: The changed member
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberRecord' }
+        '400':
+          description: "`validation_failed`, `role_unknown`, `if_match_invalid`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`member_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`record_changed` (with `currentVersion`), `last_partner`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/members/{id}/transitions:
+    post:
+      tags: [firm]
+      operationId: transitionMember
+      summary: Deactivate or reactivate a member (partner)
+      description: |
+        `to: inactive` with optional `input.handoverTo` (another active member's id, else 400 `handover_invalid`): never
+        the last active partner (409 `last_partner`). Ends every session (refresh token) of that person, clears their
+        active firm if it was this one, and writes `identity.member.deactivated.v1`. Their access token, still valid for
+        up to 10 minutes, is refused at once with 403 `member_inactive` here and by every firm service that follows the
+        event. `to: active` reactivates and writes `identity.member.joined.v1`. Any other move is 409 `transition_not_allowed`.
+      x-permission: firm.members.manage
+      parameters: [{ $ref: '#/components/parameters/RecordId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The member after the move
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberRecord' }
+        '400':
+          description: "`validation_failed`, `handover_invalid`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`member_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`last_partner`, `transition_not_allowed`, `record_changed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invites:
+    get:
+      tags: [firm]
+      operationId: listInvites
+      summary: Invitations to the active firm (partner)
+      description: |
+        Record envelopes of type `invite` (status `open` info, `expired` warning, `accepted` success, `cancelled`
+        neutral), newest first, at most 500. Never the address (only its hash is stored) nor the code.
+      x-permission: firm.members.manage
+      responses:
+        '200':
+          description: The invitations
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvitePage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [firm]
+      operationId: createInvite
+      summary: Invite someone to join the active firm (partner)
+      description: |
+        Stores the invitation with the firm roles the person will hold and asks notification-service for the mail
+        (`firm_invitation`, after commit, filed under the inviting member's id) with a link to
+        `<web app>/firm/invitations/accept?code=...`. The code is single use and works for 7 days; only its SHA-256 and the
+        SHA-256 of the normalized address are stored. The answer is the same whether or not the address has an account.
+      x-permission: firm.members.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InviteCreate' }
+      responses:
+        '201':
+          description: Invitation stored, mail requested
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InviteRecord' }
+        '400':
+          description: "`validation_failed`, `role_unknown`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invites/{id}:
+    delete:
+      tags: [firm]
+      operationId: cancelInvite
+      summary: Cancel an invitation (partner)
+      description: An open invitation stops working; one already accepted, cancelled or run out is left as it is (204).
+      x-permission: firm.members.manage
+      parameters: [{ $ref: '#/components/parameters/RecordId' }]
+      responses:
+        '204': { description: Cancelled (or not open any more) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`invitation_not_found`: no such invitation of the active firm"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invites/accept:
+    post:
+      tags: [firm]
+      operationId: acceptInvite
+      summary: Join a firm with the code from the invitation mail (in person)
+      description: |
+        The code travels in the body, never in a URL. The account's address must be the invited one. A code that is
+        unknown, used, cancelled, run out, or sent to another address is 404 `invitation_not_found`, all alike. Creates the
+        membership with the invited roles (or reactivates a former one; an active member gets 409 `already_member`),
+        makes the firm the active firm when the person has none, and writes `identity.member.joined.v1`. The next sign-in
+        asks for a second factor (every firm role needs one); refresh the token to get `ws`.
+      x-permission: firm.join
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InviteAccept' }
+      responses:
+        '201':
+          description: The new membership
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberRecord' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`invitation_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`already_member`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/absences:
+    get:
+      tags: [firm]
+      operationId: listAbsences
+      summary: Absences in the active firm
+      description: |
+        Record envelopes of type `absence` (status `set`), latest start first, at most 500. Dates and membership ids only,
+        never a reason. `actions` has `delete` when the caller may remove it (their own, or with `firm.members.manage`).
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The absences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AbsencePage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [firm]
+      operationId: createAbsence
+      summary: Set a member's absence
+      description: |
+        `membershipId` must be a member of the active firm (else 404 `member_not_found`); `endsOn` not before `startsOn`
+        (400 `absence_dates_invalid`); `coverMembershipId` another active member (400 `cover_invalid`). Writes
+        `identity.member.absence_set.v1` (ids and dates only).
+      x-permission: firm.read
+      x-permission-note: "decided in the service: one's own absence, or anyone's with `firm.members.manage` (else 403 `permission_missing`)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AbsenceCreate' }
+      responses:
+        '201':
+          description: The absence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AbsenceRecord' }
+        '400':
+          description: "`validation_failed`, `absence_dates_invalid`, `cover_invalid`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`member_not_found`, `not_found` (no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/absences/{id}:
+    delete:
+      tags: [firm]
+      operationId: deleteAbsence
+      summary: Remove an absence
+      description: Another firm's absence, or an unknown id, is 404 `absence_not_found`.
+      x-permission: firm.read
+      x-permission-note: "decided in the service: one's own absence, or anyone's with `firm.members.manage` (else 403 `permission_missing`)"
+      parameters: [{ $ref: '#/components/parameters/RecordId' }]
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`absence_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /login:
     get:
@@ -1280,6 +1750,12 @@ components:
       required: true
       description: Break-glass session id (UUID); anything else is 404 `break_glass_not_found`.
       schema: { type: string }
+    RecordId:
+      name: id
+      in: path
+      required: true
+      description: Record id (UUID); anything else names no record (404 with the record's own code).
+      schema: { type: string }
   responses:
     AuditUnavailable:
       description: "`audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md)"
@@ -1374,7 +1850,10 @@ components:
             admin_account_protected, cannot_lock_self, cannot_remove_own_admin, already_verified,
             mfa_already_enabled, session_not_found, invalid_code, too_many_attempts, not_found, method_not_allowed,
             internal_error, scope_not_delegable, tax_years_invalid, countries_invalid, grant_end_out_of_range,
-            cannot_invite_self, invitation_not_found, grant_not_found, unknown_permission, permission_missing.
+            cannot_invite_self, invitation_not_found, grant_not_found, unknown_permission, permission_missing,
+            firm_not_found, member_not_found, absence_not_found, timezone_invalid, role_unknown, if_match_invalid,
+            handover_invalid, absence_dates_invalid, cover_invalid, last_partner, already_member, record_changed,
+            transition_not_allowed (AX04).
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -1384,11 +1863,13 @@ components:
             properties: { field: { type: string }, code: { type: string } }
     Grant:
       type: object
-      required: [id, clientUserId, accountantUserId, scopes, taxYears, countries, expiresAt, status, createdAt, revokedAt]
+      required: [id, clientUserId, accountantUserId, scopes, taxYears, countries, expiresAt, status, createdAt, revokedAt, granteeKind, firmId]
       properties:
         id: { type: string, format: uuid }
         clientUserId: { type: string, format: uuid }
-        accountantUserId: { type: string, format: uuid }
+        accountantUserId: { type: string, format: uuid, description: The accountant; for a firm grant the member who accepted it }
+        granteeKind: { type: string, enum: [accountant, firm], description: 'Who holds it: the accountant, or the whole firm (AX04)' }
+        firmId: { type: [string, 'null'], format: uuid, description: The firm of a firm grant; null for an accountant grant }
         scopes: { type: array, items: { type: string } }
         taxYears: { type: array, items: { type: integer } }
         countries: { type: array, items: { type: string } }
@@ -1577,3 +2058,209 @@ components:
         recoveryCodes:
           type: array
           items: { type: string }
+    Firm:
+      type: object
+      required: [id, name, defaultLanguage, timezone, mailDomain, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Sample Accounting Ltd }
+        defaultLanguage: { type: string, enum: [bg, en] }
+        timezone: { type: string, example: Europe/Sofia }
+        mailDomain: { type: [string, 'null'], example: firm.example }
+        version: { type: integer, minimum: 1, description: Goes back in `If-Match` }
+    FirmCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 200 }
+        defaultLanguage: { type: string, enum: [bg, en], default: bg }
+        timezone: { type: string, maxLength: 60, default: Europe/Sofia }
+        mailDomain: { type: string, maxLength: 253, example: firm.example }
+    FirmPatch:
+      type: object
+      properties:
+        name: { type: string, maxLength: 200 }
+        defaultLanguage: { type: string, enum: [bg, en] }
+        timezone: { type: string, maxLength: 60 }
+    MyFirm:
+      type: object
+      required: [firmId, name, roles, status, active]
+      properties:
+        firmId: { type: string, format: uuid }
+        name: { type: string }
+        roles: { type: array, items: { $ref: '#/components/schemas/FirmRole' } }
+        status: { type: string, enum: [active, inactive] }
+        active: { type: boolean, description: The caller's active firm (in the token after the next refresh) }
+    MyFirms:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MyFirm' } }
+    ActiveFirmRequest:
+      type: object
+      required: [firmId]
+      properties:
+        firmId: { type: string, format: uuid }
+    FirmRole:
+      type: string
+      description: A firm role key (contracts/permissions/catalogue.yaml `firmRoles`)
+      enum: [partner, accountant, assistant, reception, read-only]
+    MemberData:
+      type: object
+      required: [userId, roles, team, joinedAt, deactivatedAt, handoverTo]
+      properties:
+        userId: { type: string, format: uuid }
+        roles: { type: array, items: { $ref: '#/components/schemas/FirmRole' } }
+        team: { type: [string, 'null'], maxLength: 60 }
+        joinedAt: { type: string, format: date-time }
+        deactivatedAt: { type: [string, 'null'], format: date-time }
+        handoverTo: { type: [string, 'null'], format: uuid, description: The member who took over the work }
+    MemberRecord:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/MemberData' }
+    MemberPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MemberRecord' } }
+        nextCursor: { type: [string, 'null'] }
+    MemberPatch:
+      type: object
+      properties:
+        roles: { type: array, minItems: 1, maxItems: 5, items: { $ref: '#/components/schemas/FirmRole' } }
+        team: { type: string, maxLength: 60, description: An empty string clears the team }
+    InviteCreate:
+      type: object
+      required: [email, roles]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        roles: { type: array, minItems: 1, maxItems: 5, items: { $ref: '#/components/schemas/FirmRole' } }
+    InviteData:
+      type: object
+      required: [roles, expiresAt, createdBy, acceptedBy, acceptedAt]
+      properties:
+        roles: { type: array, items: { $ref: '#/components/schemas/FirmRole' } }
+        expiresAt: { type: string, format: date-time, description: When the code stops working (7 days) }
+        createdBy: { type: string, format: uuid }
+        acceptedBy: { type: [string, 'null'], format: uuid }
+        acceptedAt: { type: [string, 'null'], format: date-time }
+    InviteRecord:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/InviteData' }
+    InvitePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/InviteRecord' } }
+        nextCursor: { type: [string, 'null'] }
+    InviteAccept:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, maxLength: 200 }
+    AbsenceCreate:
+      type: object
+      required: [membershipId, startsOn, endsOn]
+      properties:
+        membershipId: { type: string, format: uuid }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        coverMembershipId: { type: [string, 'null'], format: uuid }
+    AbsenceData:
+      type: object
+      required: [membershipId, startsOn, endsOn, coverMembershipId]
+      properties:
+        membershipId: { type: string, format: uuid }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        coverMembershipId: { type: [string, 'null'], format: uuid }
+    AbsenceRecord:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/AbsenceData' }
+    AbsencePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AbsenceRecord' } }
+        nextCursor: { type: [string, 'null'] }
+    RecordEnvelope:
+      type: object
+      description: |
+        Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+        of its type); `version` goes back in `If-Match`; `links` are relative paths.
+      required: [id, type, version, firmId, data, status, actions, lock]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, example: job }
+        version: { type: integer, minimum: 1 }
+        firmId: { type: string, format: uuid }
+        data: { type: object }
+        status: { $ref: '#/components/schemas/Status' }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/Action' }
+        lock: { $ref: '#/components/schemas/Lock' }
+        links:
+          type: object
+          additionalProperties: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Status:
+      type: object
+      description: The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out).
+      required: [key, tone]
+      properties:
+        key: { type: string, example: review }
+        label: { type: string, example: In review }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+    Action:
+      type: object
+      description: Something this caller may do to the record now. The server decides; the client never hard-codes guards.
+      required: [key, kind]
+      properties:
+        key: { type: string, example: approve }
+        label: { type: string, description: Added by the BFF }
+        kind: { type: string, enum: [transition, edit, delete, command] }
+        to: { type: string, description: Target status key of a transition }
+        input:
+          type: array
+          description: Fields the action asks for (`comment`, `nraNumber`, `filedAt`)
+          items: { type: string }
+    Lock:
+      type: [object, 'null']
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/LockReason' }
+        since: { type: string, format: date-time }
+    LockReason:
+      type: string
+      description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+      enum: [invoice_issued, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
+    TransitionRequest:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string, description: Target status key (one of the record's `actions`) }
+        input:
+          type: object
+          description: The fields the action asks for
+          additionalProperties: true
+    ConflictProblem:
+      description: A 409
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate] }
+            lockReason: { $ref: '#/components/schemas/LockReason' }
+            reason: { type: string, description: 'Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...)' }
+            currentVersion: { type: integer, description: With `record_changed` }

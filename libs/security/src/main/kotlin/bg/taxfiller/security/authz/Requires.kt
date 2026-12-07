@@ -7,6 +7,7 @@ package bg.taxfiller.security.authz
  * The record is found by [resource]:
  * - [ResourceTypes.PLATFORM] (default): a platform record with no owner (flags, usage, accounts in the admin API):
  *   only staff roles and service sets can hold the permission.
+ * - [ResourceTypes.ACTIVE_FIRM]: the caller's active firm (`ws`), for firm-wide calls such as the member list.
  * - [ResourceTypes.SELF]: the caller's own data (`owner` = token `sub`), for `/users/me/...` and for endpoints that
  *   compute on data the caller sends; [yearParam] names the path variable with the tax year, if any.
  * - any other type: loaded by the service's [ResourceOwnerLoader] from the path variable named [idParam].
@@ -66,6 +67,15 @@ object ResourceTypes {
 
     /** The [Resource.type] a [SELF] check uses. */
     const val ACCOUNT = "account"
+
+    /**
+     * The caller's active firm (token `ws`, AX04), for firm-wide calls that name no record (the member list, the
+     * firm's settings): decided as a [FIRM] record of that firm. A caller without an active firm gets 404.
+     */
+    const val ACTIVE_FIRM = "active-firm"
+
+    /** The [Resource.type] an [ACTIVE_FIRM] check uses (catalogue resource `firm`). */
+    const val FIRM = "firm"
 }
 
 /**

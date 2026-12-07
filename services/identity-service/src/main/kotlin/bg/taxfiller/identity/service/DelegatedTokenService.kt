@@ -1,10 +1,8 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.UserRepository
 import bg.taxfiller.identity.model.DelegationGrant
 import bg.taxfiller.identity.model.GrantStatus
 import bg.taxfiller.identity.repository.DelegationGrantRepository
-import bg.taxfiller.security.Role
 import bg.taxfiller.security.authz.AuditOutcome
 import bg.taxfiller.security.authz.Decision
 import bg.taxfiller.security.authz.DecisionAudit
@@ -42,12 +40,15 @@ sealed interface ExchangeOutcome {
  * The accountant is asked as the delegate of that grant would be (`grant.use`, held by the delegate of its own grant):
  * the shared decision function checks the end and the revocation (`grant_expired`); this service checks that the grant
  * is the caller's (else `not_found`), that they still hold the ACCOUNTANT role and that the asked scopes are in the
- * grant (else `permission_missing`). Every answer is recorded as a decision (`audit.decision.v1`).
+ * grant (else `permission_missing`). A grant to a firm (AX04) is the caller's when they are a member of that firm: an
+ * active partner, accountant or assistant may use it, a deactivated member is refused as under a revoked grant
+ * (`grant_expired`), other roles get `permission_missing` ([FirmGrantPolicy]). Every answer is recorded as a decision
+ * (`audit.decision.v1`).
  */
 @Service
 class DelegatedTokenService(
     private val grants: DelegationGrantRepository,
-    private val users: UserRepository,
+    private val holders: FirmGrantPolicy,
     private val decider: PolicyDecider,
     private val audit: DecisionAudit,
     private val clock: Clock,
@@ -62,7 +63,8 @@ class DelegatedTokenService(
         requestedScopes: Set<String>,
     ): ExchangeOutcome {
         val grant = runCatching { UUID.fromString(grantId) }.getOrNull()?.let { grants.findById(it) }
-        if (grant == null || accountant.actor != null || grant.accountantUserId.toString() != accountant.sub) {
+        val holder = runCatching { UUID.fromString(accountant.sub) }.getOrNull()
+        if (grant == null || holder == null || accountant.actor != null || !holders.isHolder(grant, holder)) {
             return refuse(DecisionInput(accountant, Permission.GRANT_USE, Resource(GRANT_TYPE, grantId, owner = null), NOT_FOUND))
         }
         val delegate =
@@ -85,7 +87,7 @@ class DelegatedTokenService(
         grant: DelegationGrant,
         requestedScopes: Set<String>,
     ): Decision {
-        if (Role.ACCOUNTANT !in users.roles(grant.accountantUserId)) return Decision.Deny(DenyReason.PERMISSION_MISSING)
+        holders.useDenial(grant, UUID.fromString(delegate.actor))?.let { return Decision.Deny(it) }
         val revoked = if (grant.status == GrantStatus.ACTIVE) emptySet() else setOf(grant.id.toString())
         val decision = decider.decide(delegate, Permission.GRANT_USE, resource, DecisionContext(clock, revoked))
         if (decision is Decision.Allow &&

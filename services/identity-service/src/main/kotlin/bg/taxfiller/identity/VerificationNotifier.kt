@@ -113,6 +113,40 @@ class NotifyDelegationInvitationNotifier(
     }
 }
 
+/**
+ * Asks for the invitation e-mail to join a firm (template `firm_invitation`, params `link` and `date`, the last day the
+ * code works, AX04). The invited person may have no account yet, so the message is filed under the inviting member's
+ * account id ([inviterUserId]); the address is used to deliver only.
+ */
+interface FirmInvitationNotifier {
+    fun requestInvitation(
+        inviterUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    )
+}
+
+class NotifyFirmInvitationNotifier(
+    publisher: CommandPublisher,
+    json: ObjectMapper,
+    props: IdentityProperties,
+) : FirmInvitationNotifier {
+    private val sender = EmailCommandSender(publisher, json, props, "firm invitation email")
+
+    override fun requestInvitation(
+        inviterUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    ) = sender.requestAfterCommit(TEMPLATE, inviterUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
+
+    companion object {
+        const val TEMPLATE = "firm_invitation"
+        const val REASON = "firm.invited"
+    }
+}
+
 /** Wiring for the email command: a lazily connecting publisher, so the service starts without NATS. */
 @Configuration
 class NotifyConfig {
@@ -143,4 +177,11 @@ class NotifyConfig {
         json: ObjectMapper,
         props: IdentityProperties,
     ): DelegationInvitationNotifier = NotifyDelegationInvitationNotifier(publisher, json, props)
+
+    @Bean
+    fun firmInvitationNotifier(
+        @Qualifier("notifyPublisher") publisher: JetStreamCommandPublisher,
+        json: ObjectMapper,
+        props: IdentityProperties,
+    ): FirmInvitationNotifier = NotifyFirmInvitationNotifier(publisher, json, props)
 }

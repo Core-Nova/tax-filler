@@ -1,0 +1,7 @@
+Hello,
+
+an accountancy firm on Tax Filler invites you to join it as a member. Open the link and sign in (or create an account with this same address) to accept:
+
+{{link}}
+
+The invitation is valid until {{date}} inclusive and can be accepted once. Firm members sign in with a second factor (a code from an app). If you did not expect this invitation, ignore this message.

@@ -10,6 +10,7 @@ import bg.taxfiller.security.authz.RevokedGrants
 import bg.taxfiller.web.authz.AccessDeniedListener
 import bg.taxfiller.web.authz.AuthorizedRecordResolver
 import bg.taxfiller.web.authz.DecisionAuditProperties
+import bg.taxfiller.web.authz.FirmFacts
 import bg.taxfiller.web.authz.MicrometerDecisionMetrics
 import bg.taxfiller.web.authz.PermissionGuard
 import bg.taxfiller.web.authz.PrincipalSubjectResolver
@@ -151,12 +152,14 @@ class WebAutoConfiguration {
         clock: ObjectProvider<Clock>,
         audit: DecisionAudit,
         revoked: ObjectProvider<RevokedGrants>,
+        firmFacts: ObjectProvider<FirmFacts>,
     ): PermissionGuard =
         PermissionGuard(
             decider,
             clock.getIfUnique { Clock.systemUTC() },
             revoked.getIfUnique { RevokedGrants.NONE },
             audit,
+            firmFacts = firmFacts.getIfUnique { FirmFacts.NONE },
         )
 
     /** Enforces `@Requires` on every controller method that carries it. */

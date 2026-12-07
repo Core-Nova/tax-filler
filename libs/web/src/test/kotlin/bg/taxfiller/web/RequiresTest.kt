@@ -16,6 +16,8 @@ import bg.taxfiller.security.authz.Resource
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.security.authz.ResourceTypes
 import bg.taxfiller.web.authz.AccessDeniedListener
+import bg.taxfiller.web.authz.FirmContext
+import bg.taxfiller.web.authz.FirmFacts
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -74,6 +76,14 @@ class BoxController {
         @PathVariable year: Int,
     ) = mapOf("year" to year)
 
+    @GetMapping("/firm/members")
+    @Requires("firm.read", resource = ResourceTypes.ACTIVE_FIRM)
+    fun members() = mapOf("ok" to true)
+
+    @PostMapping("/firm/settings")
+    @Requires("firm.manage", resource = ResourceTypes.ACTIVE_FIRM)
+    fun settings() = mapOf("ok" to true)
+
     @GetMapping("/open/estimate")
     @NoPermission("computes on what the caller sends; nothing stored")
     fun estimate() = mapOf("ok" to true)
@@ -109,6 +119,10 @@ class AuthzTestConfig {
 
             override fun notFoundCode(type: String): String = "box_not_found"
         }
+
+    /** identity knows which members were deactivated after their token was issued. */
+    @Bean
+    fun firmFacts(): FirmFacts = FirmFacts { _, _ -> FirmContext(inactiveMembers = setOf("m-gone")) }
 
     @Bean
     fun denialListener(): AccessDeniedListener =
@@ -200,6 +214,29 @@ class RequiresTest {
             status { isForbidden() }
             jsonPath("$.code") { value(DenyReason.CASE_LOCKED.code) }
         }
+    }
+
+    @Test
+    fun `firm-wide calls are decided on the caller's active firm by its roles (AX04)`() {
+        val partner = "Bearer ${tokens.member("m-1", "f-1", listOf("partner"))}"
+        val reception = "Bearer ${tokens.member("m-2", "f-1", listOf("reception"))}"
+        mvc.get("/firm/members") { header("Authorization", reception) }.andExpect { status { isOk() } }
+        mvc.post("/firm/settings") { header("Authorization", partner) }.andExpect { status { isOk() } }
+        mvc.post("/firm/settings") { header("Authorization", reception) }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value(DenyReason.PARTNER_ONLY.code) }
+        }
+    }
+
+    @Test
+    fun `no active firm is 404, a deactivated member and a missing second factor are refused`() {
+        mvc.get("/firm/members") { header("Authorization", owner()) }.andExpect { status { isNotFound() } }
+        mvc
+            .get("/firm/members") { header("Authorization", "Bearer ${tokens.member("m-gone", "f-1", listOf("partner"))}") }
+            .andExpect { jsonPath("$.code") { value(DenyReason.MEMBER_INACTIVE.code) } }
+        mvc
+            .get("/firm/members") { header("Authorization", "Bearer ${tokens.member("m-1", "f-1", listOf("partner"), listOf("pwd"))}") }
+            .andExpect { jsonPath("$.code") { value(DenyReason.SECOND_FACTOR_REQUIRED.code) } }
     }
 
     @Test

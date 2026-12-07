@@ -35,6 +35,8 @@ object Subjects {
             azp = principal.azp,
             breakGlassTicket = principal.breakGlass?.ticket,
             breakGlassSubject = principal.breakGlass?.subject,
+            ws = principal.ws,
+            wsRoles = principal.wsRoles,
         )
 
     private fun grantOf(

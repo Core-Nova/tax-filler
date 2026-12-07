@@ -1,0 +1,7 @@
+params:
+  date:
+    kind: date
+    sample: '2026-12-07'
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/firm/invitations/accept?code=sample-code

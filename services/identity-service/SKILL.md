@@ -1,6 +1,6 @@
 ---
 name: svc-identity-service
-description: Contract and rules for the user service — accounts, authentication, roles (tax user, accountant), the accountant network and delegation grants. Use when touching login, tokens, permissions or anything where one person accesses another's tax data.
+description: Contract and rules for the user service — accounts, authentication, roles (tax user, accountant), the accountant network, delegation grants and firm tenancy (firms, members, invitations, the active firm in the token). Use when touching login, tokens, permissions or anything where one person accesses another's tax data.
 ---
 
 # identity-service
@@ -37,7 +37,15 @@ accountant_profile(user_id, firm_name, eik, verified_at, verified_by)
 delegation_invitation(id, client_user_id, accountant_email_hash, code_hash, scopes[], tax_years[], countries[],
                       grant_expires_at, expires_at, status, created_at, accepted_at, grant_id)      -- V8, PV10
 delegation_grant(id, client_user_id, accountant_user_id, scopes[], tax_years[], countries[], expires_at,
-                 status, created_at, revoked_at, revoked_by, invitation_id)                          -- V8, PV10
+                 status, created_at, revoked_at, revoked_by, invitation_id,                          -- V8, PV10
+                 grantee_kind accountant|firm, firm_id)                                              -- V10, AX04
+firm(id, name, default_language, timezone, mail_domain, version, created_by, created_at, updated_at)  -- V10, AX04
+membership(id, firm_id, user_id, roles[] firm role keys, status active|inactive, team, version, joined_at,
+           deactivated_at, handover_to)                                                         -- V10, unique (firm, user)
+firm_invitation(id, firm_id, email_hash, code_hash, roles[], status, expires_at, created_by, created_at,
+                accepted_by, accepted_at, version)                                              -- V10
+absence(id, firm_id, membership_id, starts_on, ends_on, cover_membership_id, version, created_by, created_at) -- V10
+app_user.active_firm_id                                                                        -- V10: the token's `ws`
 consent(user_id, kind, version, given_at)
 ```
 
@@ -86,6 +94,8 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
 - Delegation (PV10, section "Delegation" below): `POST /v1/delegations/invitations`, `DELETE /v1/delegations/invitations/{id}`,
   `POST /v1/delegations/invitations/accept`, `GET /v1/delegations`, `DELETE /v1/delegations/{id}`; token exchange at `/oauth2/token`
 - `POST /v1/authz/check` (D18): `{permission, resource}` -> the decision for the caller's own token
+- Firm tenancy (AX04, section "Firm tenancy" below): `/v1/firms`, `/v1/firms/current`, `/v1/users/me/firms`,
+  `/v1/users/me/active-firm`, `/v1/members`, `/v1/invites`, `/v1/absences`
 
 **Access per endpoint (PV07).** Every controller method declares it, and `pnpm contracts:check` compares it with
 `x-permission` in identity.yaml ([endpoint matrix](../../contracts/permissions/endpoints.md)): the account itself
@@ -97,7 +107,8 @@ person only (a delegated token gets 403 `owner_in_person_required`); `DELETE /v1
 
 `user.registered`, `user.verified`, `user.deleted`, `user.login_failed` (the design name is `login.failed`, for abuse
 detection), `identity.grant.created.v1`, `identity.grant.revoked.v1` (PV10; the design names were `delegation.granted` and
-`delegation.revoked`; stream `GRANTS`), `accountant.verified` (not built). All but the last are outbox events (see "Account events:
+`delegation.revoked`; stream `GRANTS`), the firm events `identity.firm.created.v1` and `identity.member.joined|deactivated|absence_set.v1`
+(AX04, stream `MEMBERS`), `accountant.verified` (not built). All but the last are outbox events (see "Account events:
 the outbox").
 
 ## Email
@@ -149,7 +160,8 @@ deliver (see `scripts/smoke-identity.mjs`).
   second factor), `taxfiller-mobile` (public, PKCE), `taxfiller-bff-service` (client credentials,
   scope `flags:read` only). Secrets: `BFF_CLIENT_SECRET`, `ADMIN_CLIENT_SECRET`,
   `BFF_SERVICE_CLIENT_SECRET` (the BFF's `FLAGS_CLIENT_SECRET` must match).
-- Access tokens carry `roles`, `azp`, `sid` and `amr` (`["pwd"]` or `["pwd","otp","mfa"]`).
+- Access tokens carry `roles`, `azp`, `sid` and `amr` (`["pwd"]` or `["pwd","otp","mfa"]`); a firm member also `ws` and
+  `ws_roles` (section "Firm tenancy").
 - Self-service: `GET /v1/users/me/mfa`, `POST /v1/users/me/mfa/enrol`, `POST /v1/users/me/mfa/activate`,
   `POST /v1/users/me/mfa/recovery-codes`.
 - Admin API (bearer token, roles from the token): `GET /v1/admin/users?email=` (exact, case-insensitive),
@@ -233,6 +245,46 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
 - **`POST /v1/authz/check`** (D18, `@NoPermission`: it answers about the caller's own token and reads no stored record): body
   `{permission, resource {type, id, owner?, taxYear?, country?, locked?}}`, answer `{decision, relationship, bundle,
   needsSecondApprover, reason}` (always 200); unknown permission 400 `unknown_permission`. Recorded like every decision.
+
+## Firm tenancy (AX04)
+
+Code: `FirmController`, `MyFirmsController`, `MemberController`, `FirmInvitationController`, `AbsenceController` ->
+`FirmService`, `MemberService`, `FirmInvitationService`, `FirmJoinService`, `AbsenceService` -> `FirmRepository`,
+`ActiveFirmRepository`, `MembershipRepository`, `FirmInvitationRepository`, `AbsenceRepository` (V10); mapper `FirmMapper`;
+events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTest`, `FirmInvitationTest`, `FirmDelegationTest`
+(`FirmTestBase`). Settings `taxfiller.identity.firms.*` (`invitation-days` 7, `accept-path`).
+
+- **Create** `POST /v1/firms` (`firm.create`, in person): ACCOUNTANT role (403 `permission_missing`) and a second factor enrolled
+  (403 `second_factor_required`). The caller becomes the `partner` and the firm their active firm. Events `firm.created`, `member.joined`.
+- **Active firm** `GET /v1/users/me/firms`, `POST /v1/users/me/active-firm {firmId}` (`account.manage`): only a firm with an active
+  membership (404 `firm_not_found`). `AccessTokenClaims` puts `ws` (firm id) and `ws_roles` (role keys) into every access token
+  while that membership is active, so a switch or a deactivation shows at the next refresh.
+- **Firm-wide calls** use `@Requires(..., resource = ACTIVE_FIRM)`: decided on the token's `ws` with its `ws_roles` (no `ws`: 404).
+  `MembershipFirmFacts` (the `FirmFacts` bean, also given to identity's own `PermissionGuard`) puts the caller into
+  `inactiveMembers` unless they have an active membership of that firm, so a deactivated member's still valid token gets 403
+  `member_inactive` at once. Records answer in the record envelope of practice.yaml (`member`, `invite`, `absence`; `actions`
+  computed from the caller's firm roles; lists are one page, at most 500, `nextCursor` null).
+- **Settings** `GET|PATCH /v1/firms/current` (`firm.read`, `firm.manage` partner only): `If-Match` version, stale 409 `record_changed`.
+- **Members** `GET /v1/members[/{id}]` (`firm.read`; another firm's member 404 `member_not_found`), `PATCH` roles and team and
+  `POST .../transitions` `inactive|active` (`firm.members.manage`). The last active partner keeps the role and stays (409
+  `last_partner`). Deactivating revokes every session of the person (`UserSessions.revokeAll`), clears their active firm if it was
+  this one, and writes `member.deactivated {firmId, memberId, userId, handoverTo, actorId}`; reactivating writes `member.joined`.
+- **Invitations** `POST|GET /v1/invites`, `DELETE /v1/invites/{id}` (`firm.members.manage`): code and address as SHA-256 only,
+  7 days, mail `firm_invitation` (`link` to `<web app>/firm/invitations/accept?code=...`, `date`) filed under the inviter's id.
+  `POST /v1/invites/accept {code}` (`firm.join`, in person): the account's address must be the invited one, else 404
+  `invitation_not_found` like any unusable code; creates or reactivates the membership (an active member: 409 `already_member`).
+- **Absences** `GET|POST /v1/absences`, `DELETE /v1/absences/{id}` (`firm.read`; the service allows one's own, or anyone's with
+  `firm.members.manage`, else 403 `permission_missing`). Dates and membership ids only; `member.absence_set` on create.
+- **Second factor**: `MfaPolicy` makes every account with an active membership pass (or first enrol) the second factor at sign-in,
+  as staff do.
+- **Firm grants**: `POST /v1/delegations/invitations/accept {code, forFirm: true}` (`DelegationAcceptanceService`) gives the grant to
+  the caller's active firm (`grantee_kind` `firm`, `firm_id`; `accountant_user_id` the accepting member) when they are an active
+  partner or accountant there (else 403 `permission_missing`). `FirmGrantPolicy`: at the token exchange any member of that firm
+  is a holder; an active partner, accountant or assistant may use it (`act.sub` = that member), a deactivated member is refused as
+  under a revoked grant (`grant_expired`), other roles `permission_missing`; no ACCOUNTANT platform role is needed for a firm grant.
+  `GET /v1/delegations` `held` includes the grants of the caller's active firm; an active partner of the firm may end a firm grant.
+- Events: `identity.firm.created.v1`, `identity.member.joined.v1`, `identity.member.deactivated.v1`,
+  `identity.member.absence_set.v1` through the outbox, stream `MEMBERS` (`libs/messaging` `FirmEvents`); ids, role keys, dates.
 
 ## Break-glass (PV13)
 

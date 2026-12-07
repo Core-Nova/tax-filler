@@ -91,6 +91,7 @@ class RequiresInterceptor(
         when (requires.resource) {
             ResourceTypes.PLATFORM -> OwnedResource(Resource(ResourceTypes.PLATFORM, "-", owner = null))
             ResourceTypes.SELF -> OwnedResource(self(subject, pathVariable(request, requires.yearParam)?.toIntOrNull()))
+            ResourceTypes.ACTIVE_FIRM -> activeFirm(subject)
             else -> pathVariable(request, requires.idParam)?.let { loader(requires.resource).load(requires.resource, it) }
         }
 
@@ -103,8 +104,14 @@ class RequiresInterceptor(
             is Subject.Service -> Resource(ResourceTypes.ACCOUNT, subject.name, owner = null, taxYear = taxYear)
         }
 
+    /** The caller's active firm as a firm record; null (404) for a caller without one. */
+    private fun activeFirm(subject: Subject): OwnedResource? {
+        val firm = (subject as? Subject.Person)?.ws ?: return null
+        return OwnedResource(Resource(ResourceTypes.FIRM, firm, owner = null, firm = firm))
+    }
+
     private fun notFoundCode(type: String): String =
-        if (type == ResourceTypes.PLATFORM || type == ResourceTypes.SELF) {
+        if (type in LOADERLESS) {
             DenyReason.NOT_FOUND.code
         } else {
             loader(type).notFoundCode(type)
@@ -125,6 +132,8 @@ class RequiresInterceptor(
     companion object {
         /** Request attribute with the record the loader returned, for [AuthorizedRecord] parameters. */
         const val RECORD = "taxfiller.authorizedRecord"
+
+        private val LOADERLESS = setOf(ResourceTypes.PLATFORM, ResourceTypes.SELF, ResourceTypes.ACTIVE_FIRM)
     }
 }
 

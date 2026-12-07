@@ -12,6 +12,9 @@ and the NATS JetStream implementation (`Bus`, `DurableConsumer`). Commands are p
 `IdentityEvents` also names `user.login_failed` with payload `LoginFailed` and `LoginFailureReason` codes (D17; no personal data).
 `GrantEvents` (PV10): stream `GRANTS` (`identity.grant.>`, 30 days), `identity.grant.created.v1` (`GrantCreated`) and
 `identity.grant.revoked.v1` (`GrantRevoked`, `GrantEndReason` `revoked` or `expired`); ids, scopes, years and times only.
+`FirmEvents` (AX04): stream `MEMBERS` (`identity.firm.>`, `identity.member.>`, 30 days), `identity.firm.created.v1`
+(`FirmCreated`), `identity.member.joined.v1` (`MemberJoined`), `identity.member.deactivated.v1` (`MemberDeactivated`) and
+`identity.member.absence_set.v1` (`MemberAbsenceSet`); ids, firm role keys and dates only.
 Revoked-grant cache (PV11): `RevokedGrantCache` is libs/security's `RevokedGrants` (libs/web's `PermissionGuard` reads it);
 it keeps a revoked grant id until the grant's planned end, at most 24 hours after the revocation, and reads the event
 payload (ISO or numeric times). `RevokedGrantFeed` fills it: one ordered, ephemeral consumer per instance (every

@@ -14,6 +14,7 @@ import bg.taxfiller.security.authz.PolicyDecider
 import bg.taxfiller.security.authz.Resource
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.security.authz.RevokedGrants
+import bg.taxfiller.web.authz.FirmFacts
 import bg.taxfiller.web.authz.PermissionGuard
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
@@ -44,7 +45,8 @@ class DelegationConfig {
 
     /**
      * identity-service owns the grants, so its decisions (and `POST /v1/authz/check`) see a revocation at once: a grant
-     * ended before its planned end counts as revoked for every token that still carries it.
+     * ended before its planned end counts as revoked for every token that still carries it. Firm decisions read the
+     * memberships ([FirmFacts], AX04), so a deactivated member is refused at once too.
      */
     @Bean
     fun permissionGuard(
@@ -52,7 +54,9 @@ class DelegationConfig {
         clock: Clock,
         audit: DecisionAudit,
         grants: DelegationGrantRepository,
-    ): PermissionGuard = PermissionGuard(decider, clock, RevokedGrants { grants.endedEarlyIds(clock.instant()) }, audit)
+        firmFacts: FirmFacts,
+    ): PermissionGuard =
+        PermissionGuard(decider, clock, RevokedGrants { grants.endedEarlyIds(clock.instant()) }, audit, firmFacts = firmFacts)
 
     /** Invitations for `@Requires(resource = "invitation")`: owned by the client who sent them. */
     @Bean

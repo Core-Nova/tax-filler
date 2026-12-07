@@ -28,6 +28,7 @@ data class IdentityProperties(
     val passwordReset: PasswordReset = PasswordReset(),
     val delegation: Delegation = Delegation(),
     val breakGlass: BreakGlass = BreakGlass(),
+    val firms: Firms = Firms(),
 ) {
     data class Clients(
         val bff: Client,
@@ -113,6 +114,12 @@ data class IdentityProperties(
         val openHours: Long = 4,
         val tokenMinutes: Long = 30,
         val activityPath: String = "/data-access",
+    )
+
+    /** Firm tenancy (AX04): an invitation to join a firm works for [invitationDays]; its mail links to [acceptPath] on `publicBaseUrl`. */
+    data class Firms(
+        val invitationDays: Long = 7,
+        val acceptPath: String = "/firm/invitations/accept",
     )
 
     /** Development-only staff accounts, see DevSeedRunner. Active only with profile dev or local. */

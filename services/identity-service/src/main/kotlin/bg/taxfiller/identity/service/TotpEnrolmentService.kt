@@ -7,6 +7,7 @@ import bg.taxfiller.identity.model.StaffRoles
 import bg.taxfiller.identity.model.Totp
 import bg.taxfiller.identity.model.TotpEnrolment
 import bg.taxfiller.identity.repository.AdminUserRepository
+import bg.taxfiller.identity.repository.MembershipRepository
 import bg.taxfiller.identity.repository.TotpRepository
 import bg.taxfiller.web.NotFoundException
 import org.springframework.stereotype.Service
@@ -68,11 +69,14 @@ class TotpEnrolmentService(
 @Service
 class MfaPolicy(
     private val users: AdminUserRepository,
+    private val memberships: MembershipRepository,
 ) {
+    /** Staff and active members of a firm (AX04: every firm role needs a second factor) enrol at sign-in when they have none. */
     fun requirementFor(userId: UUID): MfaRequirement {
         val enabled = users.findById(userId)?.mfaEnabled == true
         if (enabled) return MfaRequirement.VERIFY
-        return if (StaffRoles.hasAny(users.roles(userId))) MfaRequirement.ENROL else MfaRequirement.NONE
+        val mustHave = StaffRoles.hasAny(users.roles(userId)) || memberships.hasAnyActive(userId)
+        return if (mustHave) MfaRequirement.ENROL else MfaRequirement.NONE
     }
 }
 

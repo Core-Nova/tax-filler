@@ -62,6 +62,8 @@ class DelegationMapper {
             status = grant.status.code,
             createdAt = grant.createdAt,
             revokedAt = grant.revokedAt,
+            granteeKind = grant.granteeKind.code,
+            firmId = grant.firmId?.toString(),
         )
 
     fun toDto(mine: MyDelegations): MyDelegationsDto =

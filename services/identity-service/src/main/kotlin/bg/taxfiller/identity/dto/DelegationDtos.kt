@@ -16,9 +16,13 @@ data class InvitationCreateRequest(
     @field:NotNull val lastDay: LocalDate?,
 )
 
-/** `POST /v1/delegations/invitations/accept`: the code from the invitation mail (in the body, never in a URL). */
+/**
+ * `POST /v1/delegations/invitations/accept`: the code from the invitation mail (in the body, never in a URL); [forFirm]
+ * gives the grant to the caller's active firm instead of to the caller (AX04).
+ */
 data class InvitationAcceptRequest(
     @field:NotBlank @field:Size(max = 200) val code: String,
+    val forFirm: Boolean? = null,
 )
 
 /** An invitation as its sender sees it: no address (only its hash is stored) and no code. */
@@ -33,7 +37,10 @@ data class InvitationDto(
     val createdAt: Instant,
 )
 
-/** A grant; [clientUserId] and [accountantUserId] are account ids (no names or addresses here). */
+/**
+ * A grant; [clientUserId] and [accountantUserId] are account ids (no names or addresses here). [granteeKind] is
+ * `accountant` or `firm`; [firmId] is the firm of a firm grant (null otherwise), [accountantUserId] then the member who accepted.
+ */
 data class GrantDto(
     val id: String,
     val clientUserId: String,
@@ -45,6 +52,8 @@ data class GrantDto(
     val status: String,
     val createdAt: Instant,
     val revokedAt: Instant?,
+    val granteeKind: String,
+    val firmId: String?,
 )
 
 /** `GET /v1/delegations`: what I gave (as a client), what I hold (as an accountant) and my open invitations. */

@@ -41,7 +41,10 @@ data class GrantTerms(
     val expiresAt: Instant,
 )
 
-/** A client's permission for an accountant to act for them (`delegation_grant`). */
+/**
+ * A client's permission for an accountant to act for them (`delegation_grant`). A grant to a firm ([granteeKind]
+ * `FIRM`, AX04) may be used by the working members of [firmId]; [accountantUserId] is then the member who accepted it.
+ */
 data class DelegationGrant(
     val id: UUID,
     val clientUserId: UUID,
@@ -51,6 +54,8 @@ data class DelegationGrant(
     val createdAt: Instant,
     val revokedAt: Instant?,
     val revokedBy: UUID?,
+    val granteeKind: GranteeKind = GranteeKind.ACCOUNTANT,
+    val firmId: UUID? = null,
 ) {
     /** Active and not past its end at [now]; the expiry job may not have marked it yet. */
     fun isLive(now: Instant): Boolean = status == GrantStatus.ACTIVE && now.isBefore(terms.expiresAt)

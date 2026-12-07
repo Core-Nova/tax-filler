@@ -289,6 +289,22 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/delegations/invitations/{id}` | `grant.create` (in person) | @Requires |
 | POST | `/v1/delegations/invitations/accept` | `grant.accept` (in person) | @Requires |
 | POST | `/v1/authz/check` | none (asks about the caller's own token; reads no stored record and answers only allow or deny) | @NoPermission |
+| POST | `/v1/firms` | `firm.create` (in person) | @Requires |
+| GET | `/v1/firms/current` | `firm.read` | @Requires |
+| PATCH | `/v1/firms/current` | `firm.manage` | @Requires |
+| GET | `/v1/users/me/firms` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/active-firm` | `account.manage` (in person) | @Requires |
+| GET | `/v1/members` | `firm.read` | @Requires |
+| GET | `/v1/members/{id}` | `firm.read` | @Requires |
+| PATCH | `/v1/members/{id}` | `firm.members.manage` | @Requires |
+| POST | `/v1/members/{id}/transitions` | `firm.members.manage` | @Requires |
+| GET | `/v1/invites` | `firm.members.manage` | @Requires |
+| POST | `/v1/invites` | `firm.members.manage` | @Requires |
+| DELETE | `/v1/invites/{id}` | `firm.members.manage` | @Requires |
+| POST | `/v1/invites/accept` | `firm.join` (in person) | @Requires |
+| GET | `/v1/absences` | `firm.read` | @Requires |
+| POST | `/v1/absences` | `firm.read`; decided in the service: one's own absence, or anyone's with `firm.members.manage` (else 403 `permission_missing`) | @Requires |
+| DELETE | `/v1/absences/{id}` | `firm.read`; decided in the service: one's own absence, or anyone's with `firm.members.manage` (else 403 `permission_missing`) | @Requires |
 | GET | `/login` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | POST | `/login` | none (sign-in form post handled by Spring Security; no token yet) | framework (no controller) |
 | GET | `/login/otp` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |

@@ -534,7 +534,8 @@ export interface paths {
         };
         /**
          * My grants as a client and as an accountant, and my open invitations (PV10)
-         * @description `given`: grants the caller gave (as a client); `held`: grants the caller holds (as an accountant); `invitations`:
+         * @description `given`: grants the caller gave (as a client); `held`: grants the caller holds (as an accountant), and the grants
+         *     to the caller's active firm while their membership is active (AX04); `invitations`:
          *     invitations the caller sent that are still open. Account ids only, no names or addresses. Newest first.
          *     A delegated token is refused (`grant.read.own` is not in the delegate bundle).
          */
@@ -560,7 +561,8 @@ export interface paths {
         /**
          * End a grant (client, or the accountant who holds it)
          * @description The client may end it (in person, or as a delegate acting under this very grant: condition `ownGrant`); so may
-         *     the accountant who holds it, with their own token (decided as the delegate of that grant). Anyone else gets 404
+         *     the accountant who holds it, with their own token (decided as the delegate of that grant), and for a grant to a
+         *     firm an active partner of that firm (AX04). Anyone else gets 404
          *     `grant_not_found`. A grant that already ended is left as it is (204). Ending writes `identity.grant.revoked.v1`
          *     (reason `revoked`, `revokedBy` the person) to the outbox; new exchanges under it are refused at once, and
          *     identity's own decisions (`POST /v1/authz/check`) refuse tokens that carry it (`grant_expired`).
@@ -628,7 +630,11 @@ export interface paths {
         /**
          * Accept an invitation (accountant in person)
          * @description The code travels in the body, never in a URL (paths end up in access logs). Needs the ACCOUNTANT role (else 403
-         *     `permission_missing`) and an account whose address is the invited one. A code that is unknown, used, cancelled,
+         *     `permission_missing`) and an account whose address is the invited one. With `forFirm: true` (AX04) the grant goes
+         *     to the caller's active firm instead: the caller must be an active `partner` or `accountant` there (else 403
+         *     `permission_missing`); `accountantUserId` stays the accepting member, for the audit. Any active partner,
+         *     accountant or assistant of that firm may then use it at the token exchange (`act.sub` = that member); a
+         *     deactivated member is refused like under a revoked grant (`grant_expired`), other roles `permission_missing`. A code that is unknown, used, cancelled,
          *     run out, or sent to another address is 404 `invitation_not_found`, all alike. Creates the grant and writes
          *     `identity.grant.created.v1` to the outbox.
          */
@@ -659,6 +665,287 @@ export interface paths {
          */
         post: operations["authzCheck"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/firms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an accountancy firm and become its partner (AX04)
+         * @description Only an account with the ACCOUNTANT role (else 403 `permission_missing`) that has a second factor enrolled (else
+         *     403 `second_factor_required`: every firm role needs one). Creates the firm and the caller's membership as
+         *     `partner`, and makes it the caller's active firm: the client then refreshes its token to get `ws` and
+         *     `ws_roles`. Writes `identity.firm.created.v1` and `identity.member.joined.v1` to the outbox. `ETag` is the version.
+         */
+        post: operations["createFirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/firms/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's active firm (token `ws`)
+         * @description A token without an active firm is 404 `not_found`; a member deactivated since the token was issued gets 403 `member_inactive`.
+         */
+        get: operations["getCurrentFirm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the active firm's settings (partner)
+         * @description JSON Merge Patch of `FirmPatch`; an absent or null field stays as it is. `If-Match` carries the version the
+         *     caller read (`3`, `"3"` or `W/"3"`); a firm changed since is 409 `record_changed` with `currentVersion`.
+         *     Other roles get 403 `partner_only`.
+         */
+        patch: operations["changeCurrentFirm"];
+        trace?: never;
+    };
+    "/v1/users/me/firms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My firm memberships, for the firm switcher
+         * @description Every membership of the caller (active or deactivated) with the firm's name; `active` marks the active firm.
+         */
+        get: operations["listMyFirms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/active-firm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose the active firm
+         * @description Only a firm in which the caller is an active member (else 404 `firm_not_found`). The current access token keeps
+         *     its old `ws`: the client refreshes its token (refresh grant) to get the new `ws` and `ws_roles`.
+         */
+        post: operations["switchActiveFirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Members of the active firm
+         * @description Record envelopes of type `member` (status `active` success, `inactive` neutral), active first; at most 500, so
+         *     `nextCursor` is null. `actions` lists `edit`, `deactivate` or `reactivate` for a caller holding
+         *     `firm.members.manage`. Account ids, roles and dates only: no name or address.
+         */
+        get: operations["listMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One member of the active firm
+         * @description A member of another firm, or an unknown id, is 404 `member_not_found`.
+         */
+        get: operations["getMember"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a member's roles and team (partner)
+         * @description Merge patch: `roles` (firm role keys) replaces the roles, `team` sets the team (an empty string clears it); an
+         *     absent or null field stays. `If-Match` is optional; a stale version is 409 `record_changed`. Taking the partner
+         *     role from the last active partner is 409 `last_partner`. The member's token shows new roles at its next refresh.
+         */
+        patch: operations["changeMember"];
+        trace?: never;
+    };
+    "/v1/members/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate or reactivate a member (partner)
+         * @description `to: inactive` with optional `input.handoverTo` (another active member's id, else 400 `handover_invalid`): never
+         *     the last active partner (409 `last_partner`). Ends every session (refresh token) of that person, clears their
+         *     active firm if it was this one, and writes `identity.member.deactivated.v1`. Their access token, still valid for
+         *     up to 10 minutes, is refused at once with 403 `member_inactive` here and by every firm service that follows the
+         *     event. `to: active` reactivates and writes `identity.member.joined.v1`. Any other move is 409 `transition_not_allowed`.
+         */
+        post: operations["transitionMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Invitations to the active firm (partner)
+         * @description Record envelopes of type `invite` (status `open` info, `expired` warning, `accepted` success, `cancelled`
+         *     neutral), newest first, at most 500. Never the address (only its hash is stored) nor the code.
+         */
+        get: operations["listInvites"];
+        put?: never;
+        /**
+         * Invite someone to join the active firm (partner)
+         * @description Stores the invitation with the firm roles the person will hold and asks notification-service for the mail
+         *     (`firm_invitation`, after commit, filed under the inviting member's id) with a link to
+         *     `<web app>/firm/invitations/accept?code=...`. The code is single use and works for 7 days; only its SHA-256 and the
+         *     SHA-256 of the normalized address are stored. The answer is the same whether or not the address has an account.
+         */
+        post: operations["createInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an invitation (partner)
+         * @description An open invitation stops working; one already accepted, cancelled or run out is left as it is (204).
+         */
+        delete: operations["cancelInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a firm with the code from the invitation mail (in person)
+         * @description The code travels in the body, never in a URL. The account's address must be the invited one. A code that is
+         *     unknown, used, cancelled, run out, or sent to another address is 404 `invitation_not_found`, all alike. Creates the
+         *     membership with the invited roles (or reactivates a former one; an active member gets 409 `already_member`),
+         *     makes the firm the active firm when the person has none, and writes `identity.member.joined.v1`. The next sign-in
+         *     asks for a second factor (every firm role needs one); refresh the token to get `ws`.
+         */
+        post: operations["acceptInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/absences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Absences in the active firm
+         * @description Record envelopes of type `absence` (status `set`), latest start first, at most 500. Dates and membership ids only,
+         *     never a reason. `actions` has `delete` when the caller may remove it (their own, or with `firm.members.manage`).
+         */
+        get: operations["listAbsences"];
+        put?: never;
+        /**
+         * Set a member's absence
+         * @description `membershipId` must be a member of the active firm (else 404 `member_not_found`); `endsOn` not before `startsOn`
+         *     (400 `absence_dates_invalid`); `coverMembershipId` another active member (400 `cover_invalid`). Writes
+         *     `identity.member.absence_set.v1` (ids and dates only).
+         */
+        post: operations["createAbsence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/absences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an absence
+         * @description Another firm's absence, or an unknown id, is 404 `absence_not_found`.
+         */
+        delete: operations["deleteAbsence"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1022,7 +1309,10 @@ export interface components {
              *     admin_account_protected, cannot_lock_self, cannot_remove_own_admin, already_verified,
              *     mfa_already_enabled, session_not_found, invalid_code, too_many_attempts, not_found, method_not_allowed,
              *     internal_error, scope_not_delegable, tax_years_invalid, countries_invalid, grant_end_out_of_range,
-             *     cannot_invite_self, invitation_not_found, grant_not_found, unknown_permission, permission_missing.
+             *     cannot_invite_self, invitation_not_found, grant_not_found, unknown_permission, permission_missing,
+             *     firm_not_found, member_not_found, absence_not_found, timezone_invalid, role_unknown, if_match_invalid,
+             *     handover_invalid, absence_dates_invalid, cover_invalid, last_partner, already_member, record_changed,
+             *     transition_not_allowed (AX04).
              */
             code: string;
             detail?: string;
@@ -1037,8 +1327,21 @@ export interface components {
             id: string;
             /** Format: uuid */
             clientUserId: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The accountant; for a firm grant the member who accepted it
+             */
             accountantUserId: string;
+            /**
+             * @description Who holds it: the accountant, or the whole firm (AX04)
+             * @enum {string}
+             */
+            granteeKind: "accountant" | "firm";
+            /**
+             * Format: uuid
+             * @description The firm of a firm grant; null for an accountant grant
+             */
+            firmId: string | null;
             scopes: string[];
             taxYears: number[];
             countries: string[];
@@ -1212,6 +1515,217 @@ export interface components {
         RecoveryCodes: {
             recoveryCodes: string[];
         };
+        Firm: {
+            /** Format: uuid */
+            id: string;
+            /** @example Sample Accounting Ltd */
+            name: string;
+            /** @enum {string} */
+            defaultLanguage: "bg" | "en";
+            /** @example Europe/Sofia */
+            timezone: string;
+            /** @example firm.example */
+            mailDomain: string | null;
+            /** @description Goes back in `If-Match` */
+            version: number;
+        };
+        FirmCreate: {
+            name: string;
+            /**
+             * @default bg
+             * @enum {string}
+             */
+            defaultLanguage: "bg" | "en";
+            /** @default Europe/Sofia */
+            timezone: string;
+            /** @example firm.example */
+            mailDomain?: string;
+        };
+        FirmPatch: {
+            name?: string;
+            /** @enum {string} */
+            defaultLanguage?: "bg" | "en";
+            timezone?: string;
+        };
+        MyFirm: {
+            /** Format: uuid */
+            firmId: string;
+            name: string;
+            roles: components["schemas"]["FirmRole"][];
+            /** @enum {string} */
+            status: "active" | "inactive";
+            /** @description The caller's active firm (in the token after the next refresh) */
+            active: boolean;
+        };
+        MyFirms: {
+            items: components["schemas"]["MyFirm"][];
+        };
+        ActiveFirmRequest: {
+            /** Format: uuid */
+            firmId: string;
+        };
+        /**
+         * @description A firm role key (contracts/permissions/catalogue.yaml `firmRoles`)
+         * @enum {string}
+         */
+        FirmRole: "partner" | "accountant" | "assistant" | "reception" | "read-only";
+        MemberData: {
+            /** Format: uuid */
+            userId: string;
+            roles: components["schemas"]["FirmRole"][];
+            team: string | null;
+            /** Format: date-time */
+            joinedAt: string;
+            /** Format: date-time */
+            deactivatedAt: string | null;
+            /**
+             * Format: uuid
+             * @description The member who took over the work
+             */
+            handoverTo: string | null;
+        };
+        MemberRecord: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["MemberData"];
+        };
+        MemberPage: {
+            items: components["schemas"]["MemberRecord"][];
+            nextCursor: string | null;
+        };
+        MemberPatch: {
+            roles?: components["schemas"]["FirmRole"][];
+            /** @description An empty string clears the team */
+            team?: string;
+        };
+        InviteCreate: {
+            /** Format: email */
+            email: string;
+            roles: components["schemas"]["FirmRole"][];
+        };
+        InviteData: {
+            roles: components["schemas"]["FirmRole"][];
+            /**
+             * Format: date-time
+             * @description When the code stops working (7 days)
+             */
+            expiresAt: string;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: uuid */
+            acceptedBy: string | null;
+            /** Format: date-time */
+            acceptedAt: string | null;
+        };
+        InviteRecord: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["InviteData"];
+        };
+        InvitePage: {
+            items: components["schemas"]["InviteRecord"][];
+            nextCursor: string | null;
+        };
+        InviteAccept: {
+            code: string;
+        };
+        AbsenceCreate: {
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            /** Format: uuid */
+            coverMembershipId?: string | null;
+        };
+        AbsenceData: {
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            /** Format: uuid */
+            coverMembershipId: string | null;
+        };
+        AbsenceRecord: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["AbsenceData"];
+        };
+        AbsencePage: {
+            items: components["schemas"]["AbsenceRecord"][];
+            nextCursor: string | null;
+        };
+        /**
+         * @description Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+         *     of its type); `version` goes back in `If-Match`; `links` are relative paths.
+         */
+        RecordEnvelope: {
+            /** Format: uuid */
+            id: string;
+            /** @example job */
+            type: string;
+            version: number;
+            /** Format: uuid */
+            firmId: string;
+            data: Record<string, unknown>;
+            status: components["schemas"]["Status"];
+            actions: components["schemas"]["Action"][];
+            lock: components["schemas"]["Lock"];
+            links?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        /** @description The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out). */
+        Status: {
+            /** @example review */
+            key: string;
+            /** @example In review */
+            label?: string;
+            /** @enum {string} */
+            tone: "neutral" | "info" | "success" | "warning" | "danger";
+        };
+        /** @description Something this caller may do to the record now. The server decides; the client never hard-codes guards. */
+        Action: {
+            /** @example approve */
+            key: string;
+            /** @description Added by the BFF */
+            label?: string;
+            /** @enum {string} */
+            kind: "transition" | "edit" | "delete" | "command";
+            /** @description Target status key of a transition */
+            to?: string;
+            /** @description Fields the action asks for (`comment`, `nraNumber`, `filedAt`) */
+            input?: string[];
+        };
+        Lock: {
+            reason: components["schemas"]["LockReason"];
+            /** Format: date-time */
+            since?: string;
+        } | null;
+        /**
+         * @description Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+         * @enum {string}
+         */
+        LockReason: "invoice_issued" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked";
+        TransitionRequest: {
+            /** @description Target status key (one of the record's `actions`) */
+            to: string;
+            /** @description The fields the action asks for */
+            input?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description A 409 */
+        ConflictProblem: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate";
+            lockReason?: components["schemas"]["LockReason"];
+            /** @description Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...) */
+            reason?: string;
+            /** @description With `record_changed` */
+            currentVersion?: number;
+        };
     };
     responses: {
         /** @description `audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md) */
@@ -1255,6 +1769,8 @@ export interface components {
         UserId: string;
         /** @description Break-glass session id (UUID); anything else is 404 `break_glass_not_found`. */
         BreakGlassId: string;
+        /** @description Record id (UUID); anything else names no record (404 with the record's own code). */
+        RecordId: string;
     };
     requestBodies: never;
     headers: never;
@@ -2304,6 +2820,11 @@ export interface operations {
             content: {
                 "application/json": {
                     code: string;
+                    /**
+                     * @description Give the grant to the caller's active firm (AX04) instead of to the caller
+                     * @default false
+                     */
+                    forFirm?: boolean | null;
                 };
             };
         };
@@ -2364,6 +2885,640 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createFirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmCreate"];
+            };
+        };
+        responses: {
+            /** @description The new firm */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Firm"];
+                };
+            };
+            /** @description `validation_failed`, `timezone_invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getCurrentFirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The firm; `ETag` is its version */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Firm"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (no active firm in the token), `firm_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    changeCurrentFirm: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["FirmPatch"];
+            };
+        };
+        responses: {
+            /** @description The changed firm; `ETag` is its new version */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Firm"];
+                };
+            };
+            /** @description `validation_failed`, `timezone_invalid`, `if_match_invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `record_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listMyFirms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My firms */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyFirms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    switchActiveFirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActiveFirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Switched; refresh the token */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `firm_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Record id (UUID); anything else names no record (404 with the record's own code). */
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `member_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    changeMember: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                /** @description Record id (UUID); anything else names no record (404 with the record's own code). */
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["MemberPatch"];
+            };
+        };
+        responses: {
+            /** @description The changed member */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRecord"];
+                };
+            };
+            /** @description `validation_failed`, `role_unknown`, `if_match_invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `member_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `record_changed` (with `currentVersion`), `last_partner` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Record id (UUID); anything else names no record (404 with the record's own code). */
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The member after the move */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRecord"];
+                };
+            };
+            /** @description `validation_failed`, `handover_invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `member_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `last_partner`, `transition_not_allowed`, `record_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invitations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteCreate"];
+            };
+        };
+        responses: {
+            /** @description Invitation stored, mail requested */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteRecord"];
+                };
+            };
+            /** @description `validation_failed`, `role_unknown` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    cancelInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Record id (UUID); anything else names no record (404 with the record's own code). */
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled (or not open any more) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `invitation_not_found`: no such invitation of the active firm */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    acceptInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteAccept"];
+            };
+        };
+        responses: {
+            /** @description The new membership */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRecord"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `invitation_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `already_member` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listAbsences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The absences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AbsencePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createAbsence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbsenceCreate"];
+            };
+        };
+        responses: {
+            /** @description The absence */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AbsenceRecord"];
+                };
+            };
+            /** @description `validation_failed`, `absence_dates_invalid`, `cover_invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `member_not_found`, `not_found` (no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteAbsence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Record id (UUID); anything else names no record (404 with the record's own code). */
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `absence_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             503: components["responses"]["AuditUnavailable"];
         };
     };

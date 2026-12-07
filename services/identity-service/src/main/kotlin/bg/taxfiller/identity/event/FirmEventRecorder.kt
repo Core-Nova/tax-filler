@@ -1,0 +1,97 @@
+package bg.taxfiller.identity.event
+
+import bg.taxfiller.identity.model.Absence
+import bg.taxfiller.identity.model.Membership
+import bg.taxfiller.messaging.FirmCreated
+import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.MemberAbsenceSet
+import bg.taxfiller.messaging.MemberDeactivated
+import bg.taxfiller.messaging.MemberJoined
+import bg.taxfiller.messaging.OutboxStore
+import com.fasterxml.jackson.databind.ObjectMapper
+import java.time.Clock
+import java.util.UUID
+
+/**
+ * Records the firm events (`identity.firm.created.v1`, `identity.member.*`, AX04) in the caller's transaction through
+ * identity's outbox. Ids, role keys and dates only: never a name, an address or a team. [actor] is the person who acted.
+ */
+interface FirmEventRecorder {
+    fun firmCreated(
+        partner: Membership,
+        actor: UUID,
+    )
+
+    fun memberJoined(
+        member: Membership,
+        actor: UUID,
+    )
+
+    fun memberDeactivated(
+        member: Membership,
+        actor: UUID,
+    )
+
+    fun absenceSet(
+        absence: Absence,
+        actor: UUID,
+    )
+}
+
+class OutboxFirmEventRecorder(
+    private val outbox: OutboxStore,
+    private val json: ObjectMapper,
+    private val clock: Clock,
+) : FirmEventRecorder {
+    override fun firmCreated(
+        partner: Membership,
+        actor: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        add(id, FirmEvents.FIRM_CREATED, FirmCreated(id, clock.instant(), partner.firmId, actor, partner.id, partner.userId))
+    }
+
+    override fun memberJoined(
+        member: Membership,
+        actor: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        val payload = MemberJoined(id, clock.instant(), member.firmId, actor, member.id, member.userId, member.roles.sorted())
+        add(id, FirmEvents.MEMBER_JOINED, payload)
+    }
+
+    override fun memberDeactivated(
+        member: Membership,
+        actor: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        val payload = MemberDeactivated(id, clock.instant(), member.firmId, actor, member.id, member.userId, member.handoverTo)
+        add(id, FirmEvents.MEMBER_DEACTIVATED, payload)
+    }
+
+    override fun absenceSet(
+        absence: Absence,
+        actor: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            MemberAbsenceSet(
+                eventId = id,
+                occurredAt = clock.instant(),
+                firmId = absence.firmId,
+                actorId = actor,
+                memberId = absence.membershipId,
+                absenceId = absence.id,
+                fromDate = absence.startsOn,
+                toDate = absence.endsOn,
+                coverMemberId = absence.coverMembershipId,
+            )
+        add(id, FirmEvents.ABSENCE_SET, payload)
+    }
+
+    private fun add(
+        id: UUID,
+        subject: String,
+        payload: Any,
+    ) = outbox.add(id, subject, json.writeValueAsString(payload), clock.instant())
+}

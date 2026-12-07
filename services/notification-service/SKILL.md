@@ -51,7 +51,9 @@ Services never send email themselves and never hold SMTP settings. They publish
 
 Templates in place: `verify_email` and `password_reset` (both used by identity-service; reset link valid 30 minutes, param
 `link`), `delegation_invitation` (identity-service, PV10: a client invites an accountant; params `link` to the web app's
-accept page with the code, `date` the last day the code works; filed under the inviting client's id), `welcome` and
+accept page with the code, `date` the last day the code works; filed under the inviting client's id), `firm_invitation`
+(identity-service, AX04: a partner invites someone to join the firm; params `link` to `<web app>/firm/invitations/accept?code=...`,
+`date` the last day; filed under the inviting member's id), `welcome` and
 `password_changed` (templates only until their flows exist).
 
 ## Triggers

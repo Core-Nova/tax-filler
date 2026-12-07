@@ -14,6 +14,12 @@ object TokenClaims {
     /** Claim with the countries (ISO 3166-1 alpha-2) the grant of a delegated token covers. */
     const val COUNTRIES = "countries"
 
+    /** The active firm of a firm member or portal contact (AX04). */
+    const val WS = "ws"
+
+    /** The roles held in the active firm: firm role keys, or `contact` for a portal contact (AX04). */
+    const val WS_ROLES = "ws_roles"
+
     /** Break-glass session (PV13): `{id, ticket, sub}`. */
     const val BREAK_GLASS = "bg"
 
@@ -38,6 +44,14 @@ object TokenClaims {
 
     /** `tax_years`: a list of numbers; anything else is no years. */
     fun taxYears(raw: Any?): Set<Int> = (raw as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }?.toSet() ?: emptySet()
+
+    /** `ws_roles`: a list of role keys as issued (lower case); anything else is none. */
+    fun wsRoles(raw: Any?): Set<String> =
+        (raw as? List<*>)
+            .orEmpty()
+            .filterIsInstance<String>()
+            .filter { it.isNotBlank() }
+            .toSet()
 
     /** `countries`: a list of country codes, upper-cased; anything else is none. */
     fun countries(raw: Any?): Set<String> =
@@ -78,6 +92,8 @@ object TokenClaims {
             grantExpiresAt = instant(claims[GRANT_EXPIRES_AT]),
             countries = countries(claims[COUNTRIES]),
             breakGlass = breakGlass(claims[BREAK_GLASS]),
+            ws = (claims[WS] as? String)?.takeIf(String::isNotBlank),
+            wsRoles = if ((claims[WS] as? String).isNullOrBlank()) emptySet() else wsRoles(claims[WS_ROLES]),
         )
 
     /** The `bg` claim, or null when it is missing or any of its parts is not a non-blank string. */

@@ -3,6 +3,8 @@ package bg.taxfiller.identity.config
 import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.UserRepository
 import bg.taxfiller.identity.model.StaffRoles
+import bg.taxfiller.identity.service.FirmService
+import bg.taxfiller.security.TokenClaims
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.core.Authentication
@@ -17,12 +19,15 @@ import java.util.UUID
 
 /**
  * Adds what the other services need to an access token: audience, `azp` (the client), and for
- * people the roles, session id and `amr`. Tokens of the admin client are refused for anyone who
+ * people the roles, session id and `amr`, and for a member of a firm (AX04) the active firm `ws` and the roles held in
+ * it `ws_roles`, while that membership is active (every refresh recomputes them, so a switch or a deactivation shows on
+ * the next refresh). Tokens of the admin client are refused for anyone who
  * is not staff or did not use a second factor, whatever happened earlier in the flow.
  */
 class AccessTokenClaims(
     private val props: IdentityProperties,
     private val users: UserRepository,
+    private val firms: FirmService,
 ) : OAuth2TokenCustomizer<JwtEncodingContext> {
     override fun customize(context: JwtEncodingContext) {
         if (context.tokenType != OAuth2TokenType.ACCESS_TOKEN) return
@@ -52,6 +57,10 @@ class AccessTokenClaims(
         context.claims.claim("roles", roles.map { it.name }.sorted())
         context.claims.claim("amr", if (usedSecondFactor) listOf("pwd", "otp", "mfa") else listOf("pwd"))
         context.authorization?.id?.let { context.claims.claim("sid", it) }
+        firms.activeMembership(userId)?.let { member ->
+            context.claims.claim(TokenClaims.WS, member.firmId.toString())
+            context.claims.claim(TokenClaims.WS_ROLES, member.roles.sorted())
+        }
     }
 }
 
@@ -61,5 +70,6 @@ class TokenClaimsConfig {
     fun tokenCustomizer(
         props: IdentityProperties,
         users: UserRepository,
-    ): OAuth2TokenCustomizer<JwtEncodingContext> = AccessTokenClaims(props, users)
+        firms: FirmService,
+    ): OAuth2TokenCustomizer<JwtEncodingContext> = AccessTokenClaims(props, users, firms)
 }

@@ -38,7 +38,8 @@ object Roles {
  * [azp] is the client the token was issued to. [grantExpiresAt] is the end of the grant a delegated token was
  * exchanged under (claim `grant_exp`, issued by identity-service's token exchange since PV10); a token without it is
  * treated as an open grant (the token's own 5-minute life still limits it). [countries] is the grant's `countries`
- * claim (empty when the token has none).
+ * claim (empty when the token has none). [ws] is the active firm (claim `ws`) and [wsRoles] the roles held in it
+ * (claim `ws_roles`), both set by identity-service for firm members (AX04).
  *
  * Access decisions are not made here: turn the principal into a decision subject (`authz.Subjects.of`) and ask the
  * shared `PolicyDecider` (PV06 removed the old `mayAct` and `isOwnerInPerson`).
@@ -56,6 +57,8 @@ data class Principal(
     val grantExpiresAt: Instant? = null,
     val countries: Set<String> = emptySet(),
     val breakGlass: BreakGlassClaim? = null,
+    val ws: String? = null,
+    val wsRoles: Set<String> = emptySet(),
 ) {
     /** The person to record in the audit trail. */
     val auditActor: String get() = actor ?: subject

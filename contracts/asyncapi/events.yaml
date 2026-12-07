@@ -25,6 +25,7 @@ info:
     | `FLAGS` | `flags.>` | 24 hours | admin-service |
     | `AUDIT` | `audit.>` | 30 days | every service that decides access (no consumer until audit-service is built) |
     | `GRANTS` | `identity.grant.>` | 30 days | identity-service (delegation grants, PV10) |
+    | `MEMBERS` | `identity.firm.>`, `identity.member.>` | 30 days | identity-service (firm tenancy, AX04) |
 
     **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
     stream de-duplicates within its window (120 s). Consumers are durable pull consumers with explicit
@@ -222,25 +223,25 @@ channels:
   identityFirmCreated:
     address: identity.firm.created.v1
     description: |
-      A firm was created and its first member (the owner) exists. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A firm was created and its first member (the partner who created it) exists. Published by identity-service through its outbox (AX04). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/IdentityFirmCreated' }
   identityMemberJoined:
     address: identity.member.joined.v1
     description: |
-      A member joined the firm. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A member joined the firm. Published by identity-service through its outbox (AX04). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/IdentityMemberJoined' }
   identityMemberDeactivated:
     address: identity.member.deactivated.v1
     description: |
-      A member was deactivated; work and conversations reassign. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A member was deactivated; work and conversations reassign. Published by identity-service through its outbox (AX04). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/IdentityMemberDeactivated' }
   identityMemberAbsenceSet:
     address: identity.member.absence_set.v1
     description: |
-      A member set an absence (from, to dates; no reason). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A member set an absence (from, to dates; no reason). Published by identity-service through its outbox (AX04). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/IdentityMemberAbsenceSet' }
   practiceClientStatusChanged:
@@ -667,7 +668,7 @@ operations:
   identity-service_publishIdentityFirmCreated:
     action: send
     channel: { $ref: '#/channels/identityFirmCreated' }
-    title: identity-service publishes identity.firm.created.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: identity-service publishes identity.firm.created.v1 (AX04, outbox; Nats-Msg-Id = eventId)
   practice-service_receiveIdentityFirmCreated:
     action: receive
     channel: { $ref: '#/channels/identityFirmCreated' }
@@ -691,7 +692,7 @@ operations:
   identity-service_publishIdentityMemberJoined:
     action: send
     channel: { $ref: '#/channels/identityMemberJoined' }
-    title: identity-service publishes identity.member.joined.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: identity-service publishes identity.member.joined.v1 (AX04, outbox; Nats-Msg-Id = eventId)
   practice-service_receiveIdentityMemberJoined:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
@@ -715,7 +716,7 @@ operations:
   identity-service_publishIdentityMemberDeactivated:
     action: send
     channel: { $ref: '#/channels/identityMemberDeactivated' }
-    title: identity-service publishes identity.member.deactivated.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: identity-service publishes identity.member.deactivated.v1 (AX04, outbox; Nats-Msg-Id = eventId)
   practice-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
@@ -739,7 +740,7 @@ operations:
   identity-service_publishIdentityMemberAbsenceSet:
     action: send
     channel: { $ref: '#/channels/identityMemberAbsenceSet' }
-    title: identity-service publishes identity.member.absence_set.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: identity-service publishes identity.member.absence_set.v1 (AX04, outbox; Nats-Msg-Id = eventId)
   practice-service_receiveIdentityMemberAbsenceSet:
     action: receive
     channel: { $ref: '#/channels/identityMemberAbsenceSet' }
@@ -1348,22 +1349,22 @@ components:
     IdentityFirmCreated:
       x-schema-version: 1
       name: identity.firm.created.v1
-      summary: "A firm was created and its first member (the owner) exists. Design (AX01, not built)."
+      summary: "A firm was created and its first member (the partner who created it) exists. Published by identity-service (AX04)."
       payload: { $ref: '#/components/schemas/IdentityFirmCreated' }
     IdentityMemberJoined:
       x-schema-version: 1
       name: identity.member.joined.v1
-      summary: "A member joined the firm. Design (AX01, not built)."
+      summary: "A member joined the firm. Published by identity-service (AX04)."
       payload: { $ref: '#/components/schemas/IdentityMemberJoined' }
     IdentityMemberDeactivated:
       x-schema-version: 1
       name: identity.member.deactivated.v1
-      summary: "A member was deactivated; work and conversations reassign. Design (AX01, not built)."
+      summary: "A member was deactivated; work and conversations reassign. Published by identity-service (AX04)."
       payload: { $ref: '#/components/schemas/IdentityMemberDeactivated' }
     IdentityMemberAbsenceSet:
       x-schema-version: 1
       name: identity.member.absence_set.v1
-      summary: "A member set an absence (from, to dates; no reason). Design (AX01, not built)."
+      summary: "A member set an absence (from, to dates; no reason). Published by identity-service (AX04)."
       payload: { $ref: '#/components/schemas/IdentityMemberAbsenceSet' }
     PracticeClientStatusChanged:
       x-schema-version: 1
@@ -1825,51 +1826,57 @@ components:
         traceId: { type: [string, 'null'], description: The trace id when the service runs a tracer (none does yet) }
     IdentityFirmCreated:
       type: object
-      description: "A firm was created and its first member (the owner) exists. Design (AX01, not built)."
-      required: [eventId, occurredAt, firmId, memberId]
+      description: "A firm was created and its first member (the partner who created it) exists. Published by identity-service (AX04)."
+      required: [eventId, occurredAt, firmId, actorId, memberId, userId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
         occurredAt: { type: string, format: date-time }
         firmId: { type: string, format: uuid }
-        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
-        memberId: { type: string, format: uuid }
+        actorId: { type: string, format: uuid, description: The account that acted (token `sub`) }
+        memberId: { type: string, format: uuid, description: The partner's membership id }
+        userId: { type: string, format: uuid, description: The partner's account id }
     IdentityMemberJoined:
       type: object
-      description: "A member joined the firm. Design (AX01, not built)."
-      required: [eventId, occurredAt, firmId, memberId]
+      description: "A member joined the firm. Published by identity-service (AX04)."
+      required: [eventId, occurredAt, firmId, actorId, memberId, userId, roles]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
         occurredAt: { type: string, format: date-time }
         firmId: { type: string, format: uuid }
-        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        actorId: { type: string, format: uuid, description: The account that acted (token `sub`) }
         memberId: { type: string, format: uuid }
-        role: { type: string, description: Role code }
+        userId: { type: string, format: uuid, description: The member's account id (the `sub` of their tokens) }
+        roles: { type: array, items: { type: string }, description: 'Firm role keys (catalogue `firmRoles`)' }
     IdentityMemberDeactivated:
       type: object
-      description: "A member was deactivated; work and conversations reassign. Design (AX01, not built)."
-      required: [eventId, occurredAt, firmId, memberId]
+      description: "A member was deactivated; work and conversations reassign. Published by identity-service (AX04)."
+      required: [eventId, occurredAt, firmId, actorId, memberId, userId, handoverTo]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
         occurredAt: { type: string, format: date-time }
         firmId: { type: string, format: uuid }
-        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        actorId: { type: string, format: uuid, description: The account that acted (token `sub`) }
         memberId: { type: string, format: uuid }
+        userId: { type: string, format: uuid, description: 'The member''s account id: firm services refuse its tokens at once (`member_inactive`)' }
+        handoverTo: { type: [string, 'null'], format: uuid, description: The membership that takes over the work }
     IdentityMemberAbsenceSet:
       type: object
-      description: "A member set an absence (from, to dates; no reason). Design (AX01, not built)."
-      required: [eventId, occurredAt, firmId, memberId, fromDate, toDate]
+      description: "A member set an absence (from, to dates; no reason). Published by identity-service (AX04)."
+      required: [eventId, occurredAt, firmId, actorId, memberId, absenceId, fromDate, toDate, coverMemberId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
         occurredAt: { type: string, format: date-time }
         firmId: { type: string, format: uuid }
-        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        actorId: { type: string, format: uuid, description: The account that acted (token `sub`) }
         memberId: { type: string, format: uuid }
+        absenceId: { type: string, format: uuid }
         fromDate: { type: string, format: date }
         toDate: { type: string, format: date }
+        coverMemberId: { type: [string, 'null'], format: uuid, description: The membership that covers }
     PracticeClientStatusChanged:
       type: object
       description: "A client moved to another status. Design (AX01, not built)."

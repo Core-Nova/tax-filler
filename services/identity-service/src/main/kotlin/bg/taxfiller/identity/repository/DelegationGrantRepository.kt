@@ -3,6 +3,7 @@ package bg.taxfiller.identity.repository
 import bg.taxfiller.identity.model.DelegationGrant
 import bg.taxfiller.identity.model.GrantStatus
 import bg.taxfiller.identity.model.GrantTerms
+import bg.taxfiller.identity.model.GranteeKind
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
@@ -45,8 +46,8 @@ class DelegationGrantRepository(
             .sql(
                 """
                 insert into delegation_grant (id, client_user_id, accountant_user_id, scopes, tax_years, countries, expires_at,
-                                              status, created_at, invitation_id)
-                values (?, ?, ?, cast(? as text[]), cast(? as integer[]), cast(? as text[]), ?, ?, ?, ?)
+                                              status, created_at, invitation_id, grantee_kind, firm_id)
+                values (?, ?, ?, cast(? as text[]), cast(? as integer[]), cast(? as text[]), ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).params(
                 grant.id,
@@ -59,6 +60,8 @@ class DelegationGrantRepository(
                 grant.status.code,
                 pgTime(grant.createdAt),
                 invitationId,
+                grant.granteeKind.code,
+                grant.firmId,
             ).update()
     }
 
@@ -83,6 +86,14 @@ class DelegationGrantRepository(
         jdbc
             .sql("select * from delegation_grant where accountant_user_id = ? order by created_at desc")
             .param(accountantUserId)
+            .query { rs: ResultSet, _: Int -> map(rs) }
+            .list()
+
+    /** Grants given to the firm (AX04), newest first. */
+    fun listHeldByFirm(firmId: UUID): List<DelegationGrant> =
+        jdbc
+            .sql("select * from delegation_grant where firm_id = ? and grantee_kind = 'firm' order by created_at desc")
+            .param(firmId)
             .query { rs: ResultSet, _: Int -> map(rs) }
             .list()
 
@@ -155,5 +166,7 @@ class DelegationGrantRepository(
             createdAt = rs.pgInstant("created_at")!!,
             revokedAt = rs.pgInstant("revoked_at"),
             revokedBy = rs.getObject("revoked_by", UUID::class.java),
+            granteeKind = GranteeKind.of(rs.getString("grantee_kind")),
+            firmId = rs.getObject("firm_id", UUID::class.java),
         )
 }

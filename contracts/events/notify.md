@@ -54,6 +54,7 @@ in a template or in `reason`.
 | `password_changed` | `date`, `link` | not wired yet |
 | `delegation_invitation` | `link`, `date` | identity-service, `POST /v1/delegations/invitations` (PV10): link to `<web app>/accountant/invitations/accept?code=...`, `date` the last day the code works (7 days, single use); `recipient.userId` is the inviting client's id (the accountant may have no account yet); `reason` `delegation.invited` |
 | `break_glass_opened` | `date`, `link` | identity-service, `POST /v1/admin/break-glass/{id}/token` (PV13): a support member opened the user's data in an approved break-glass session; `link` to `<web app>/data-access`; `reason` `breakglass.opened`; no ticket, reason or staff name in the message |
+| `firm_invitation` | `link`, `date` | identity-service, `POST /v1/invites` (AX04): link to `<web app>/firm/invitations/accept?code=...`, `date` the last day the code works (7 days, single use); `recipient.userId` is the inviting member's id (the invited person may have no account yet); `reason` `firm.invited` |
 
 ## Outcomes
 

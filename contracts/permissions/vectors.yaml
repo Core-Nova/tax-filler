@@ -133,6 +133,8 @@ cases:
   - { name: owner reads own audit trail, subject: owner, permission: audit.read.own, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner lists own grants, subject: owner, permission: grant.read.own, resource: account, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: accountant accepts an invitation in person, subject: accountant-self, permission: grant.accept, resource: account-accountant, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: accountant creates a firm in person, subject: accountant-self, permission: firm.create, resource: account-accountant, expect: { decision: allow, relationship: owner, bundle: owner } }
+  - { name: accountant joins a firm in person, subject: accountant-self, permission: firm.join, resource: account-accountant, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: accountant lists the grants they hold, subject: accountant-self, permission: grant.read.own, resource: account-accountant, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner reads a locked case, subject: owner, permission: case.read, resource: case-locked, expect: { decision: allow, relationship: owner, bundle: owner } }
   - { name: owner cannot write a locked case, subject: owner, permission: case.write, resource: case-locked, expect: { decision: deny, reason: case_locked } }
@@ -179,6 +181,8 @@ cases:
   - { name: delegate cannot use an ended grant, subject: delegate-full, permission: grant.use, resource: grant-held, context: { now: '2026-07-01T00:00:00Z' }, expect: { decision: deny, reason: grant_expired } }
   - { name: delegate cannot list the client's grants, subject: delegate-full, permission: grant.read.own, resource: account, expect: { decision: deny, reason: permission_missing } }
   - { name: delegate cannot accept an invitation, subject: delegate-full, permission: grant.accept, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: delegate cannot create a firm, subject: delegate-full, permission: firm.create, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
+  - { name: delegate cannot join a firm, subject: delegate-full, permission: firm.join, resource: account, expect: { decision: deny, reason: owner_in_person_required } }
   - { name: accountant without token exchange cannot use a grant, subject: accountant-self, permission: grant.use, resource: grant-held, expect: { decision: deny, reason: not_found } }
   - { name: delegate cannot read the audit trail, subject: delegate-full, permission: audit.read.own, resource: account, expect: { decision: deny, reason: permission_missing } }
   - { name: delegate asks for a staff permission, subject: delegate-full, permission: admin.users.read, resource: account, expect: { decision: deny, reason: staff_role_required } }

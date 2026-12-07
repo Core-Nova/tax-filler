@@ -70,6 +70,25 @@ class TestTokens(
         return sign(claims.build())
     }
 
+    /**
+     * A firm member's token (AX04): active firm [ws], firm roles [wsRoles] (`ws_roles`), app client, and by default a
+     * second factor (every firm role needs one).
+     */
+    fun member(
+        subject: String,
+        ws: String,
+        wsRoles: List<String>,
+        amr: List<String> = listOf("pwd", "otp", "mfa"),
+    ): String =
+        sign(
+            baseClaims(subject, setOf(Role.ACCOUNTANT), Instant.now().plusSeconds(600), issuer, audience)
+                .claim("amr", amr)
+                .claim("azp", APP_CLIENT)
+                .claim("ws", ws)
+                .claim("ws_roles", wsRoles)
+                .build(),
+        )
+
     /** A token for a calling service (a machine subject) with the given scopes and no roles. */
     fun service(
         subject: String,

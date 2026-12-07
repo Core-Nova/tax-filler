@@ -139,6 +139,18 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="user",
         in_person=False,
     ),
+    "firm.create": Permission(
+        key="firm.create",
+        description="Create an accountancy firm and become its partner",
+        audience="user",
+        in_person=True,
+    ),
+    "firm.join": Permission(
+        key="firm.join",
+        description="Accept an invitation to join a firm",
+        audience="user",
+        in_person=True,
+    ),
     "audit.read.own": Permission(
         key="audit.read.own",
         description="Read the audit trail of own data",
@@ -485,7 +497,7 @@ FIRM_ROLES: Final[dict[str, Bundle]] = {
 RELATIONSHIPS: Final[dict[str, Bundle]] = {
     "owner": Bundle(
         description="The caller is the subject whose data it is and acts without a delegate",
-        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "case.manage", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "account.manage", "grant.create", "grant.revoke", "grant.read.own", "grant.accept", "grant.use", "audit.read.own"}),
+        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "case.manage", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "account.manage", "grant.create", "grant.revoke", "grant.read.own", "grant.accept", "grant.use", "audit.read.own", "firm.create", "firm.join"}),
         conditional={},
     ),
     "delegate": Bundle(

@@ -70,6 +70,12 @@ enum class Permission(
     /** Act for the client under a grant (exchange for a delegated token) */
     GRANT_USE("grant.use", Audience.USER, false),
 
+    /** Create an accountancy firm and become its partner */
+    FIRM_CREATE("firm.create", Audience.USER, true),
+
+    /** Accept an invitation to join a firm */
+    FIRM_JOIN("firm.join", Audience.USER, true),
+
     /** Read the audit trail of own data */
     AUDIT_READ_OWN("audit.read.own", Audience.USER, false),
 
@@ -538,6 +544,8 @@ object Relationships {
                     Permission.GRANT_ACCEPT,
                     Permission.GRANT_USE,
                     Permission.AUDIT_READ_OWN,
+                    Permission.FIRM_CREATE,
+                    Permission.FIRM_JOIN,
                 ),
             conditional = emptyMap(),
         )

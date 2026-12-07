@@ -78,6 +78,14 @@ permissions:
   grant.use:
     description: Act for the client under a grant (exchange for a delegated token)
     audience: user
+  firm.create:
+    description: Create an accountancy firm and become its partner
+    audience: user
+    inPerson: true
+  firm.join:
+    description: Accept an invitation to join a firm
+    audience: user
+    inPerson: true
   audit.read.own:
     description: Read the audit trail of own data
     audience: user
@@ -372,6 +380,8 @@ relationships:
       - grant.accept
       - grant.use
       - audit.read.own
+      - firm.create
+      - firm.join
   delegate:
     description: The caller acts for the subject under a grant, within its scopes and tax years
     permissions: []

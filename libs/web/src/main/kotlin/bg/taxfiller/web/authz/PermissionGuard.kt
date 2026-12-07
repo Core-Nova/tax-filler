@@ -46,6 +46,7 @@ class PermissionGuard(
     private val revoked: RevokedGrants = RevokedGrants.NONE,
     private val audit: DecisionAudit = DecisionAudit(DecisionRecorder.UNAVAILABLE, "unknown"),
     private val trace: RequestTraceSource = RequestTraceSource.MDC_TRACE,
+    private val firmFacts: FirmFacts = FirmFacts.NONE,
 ) {
     /** Allowed only when every permission is: the first refusal wins. No permission at all is refused. */
     fun decide(
@@ -54,10 +55,20 @@ class PermissionGuard(
         resource: Resource,
     ): Decision {
         if (permissions.isEmpty()) return Decision.Deny(DenyReason.PERMISSION_MISSING)
-        val context = DecisionContext(clock, revoked.ids())
+        val context = contextFor(subject, resource)
         val decisions = permissions.map { decider.decide(subject, it, resource, context) }
         recordAll(subject, permissions.zip(decisions), resource)
         return decisions.firstOrNull { it is Decision.Deny } ?: decisions.first()
+    }
+
+    /** Time and revoked grants for every decision; for a firm record also the service's [FirmFacts]. */
+    private fun contextFor(
+        subject: Subject,
+        resource: Resource,
+    ): DecisionContext {
+        if (resource.firm == null) return DecisionContext(clock, revoked.ids())
+        val firm = firmFacts.of(subject, resource)
+        return DecisionContext(clock, revoked.ids(), firm.inactiveMembers, firm.restrictedClients, firm.portalAccess)
     }
 
     /**

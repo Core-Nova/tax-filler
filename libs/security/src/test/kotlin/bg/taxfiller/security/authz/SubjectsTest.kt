@@ -133,4 +133,20 @@ class SubjectsTest {
         p.amr shouldBe setOf("pwd")
         p.grantExpiresAt shouldBe null
     }
+
+    @Test
+    fun `a firm member's token carries the active firm and its roles to the subject (AX04)`() {
+        val claims = mapOf("sub" to "m-1", "ws" to "f-1", "ws_roles" to listOf("partner", "accountant", " ", 7))
+        val person = Subjects.of(TokenClaims.principal(claims)).shouldBeInstanceOf<Subject.Person>()
+        person.ws shouldBe "f-1"
+        person.wsRoles shouldBe setOf("partner", "accountant")
+    }
+
+    @Test
+    fun `roles without an active firm, or a blank firm, count for nothing`() {
+        TokenClaims.principal(mapOf("sub" to "m-1", "ws_roles" to listOf("partner"))).wsRoles shouldBe emptySet()
+        val blank = TokenClaims.principal(mapOf("sub" to "m-1", "ws" to " ", "ws_roles" to listOf("partner")))
+        blank.ws shouldBe null
+        blank.wsRoles shouldBe emptySet()
+    }
 }

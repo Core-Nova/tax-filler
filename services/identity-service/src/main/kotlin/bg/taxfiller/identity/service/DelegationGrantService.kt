@@ -2,6 +2,7 @@ package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.event.GrantEventRecorder
 import bg.taxfiller.identity.model.DelegationGrant
+import bg.taxfiller.identity.model.GranteeKind
 import bg.taxfiller.identity.model.MyDelegations
 import bg.taxfiller.identity.repository.DelegationGrantRepository
 import bg.taxfiller.identity.repository.DelegationInvitationRepository
@@ -28,22 +29,30 @@ class DelegationGrantService(
     private val invitations: DelegationInvitationRepository,
     private val events: GrantEventRecorder,
     private val guard: PermissionGuard,
+    private val firmGrants: FirmGrantPolicy,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(DelegationGrantService::class.java)
 
-    /** The grants the person gave and holds, and the invitations they sent that are still open. */
+    /**
+     * The grants the person gave and holds, and the invitations they sent that are still open. Held are their own
+     * accountant grants and the grants to their active firm (AX04), while their membership of it is active.
+     */
     @Transactional(readOnly = true)
-    fun mine(userId: UUID): MyDelegations =
-        MyDelegations(
+    fun mine(userId: UUID): MyDelegations {
+        val own = grants.listHeld(userId).filter { it.granteeKind == GranteeKind.ACCOUNTANT }
+        val firm = firmGrants.heldFirm(userId)?.let { grants.listHeldByFirm(it) }.orEmpty()
+        return MyDelegations(
             given = grants.listGiven(userId),
-            held = grants.listHeld(userId),
+            held = (own + firm).sortedByDescending { it.createdAt },
             openInvitations = invitations.listOpen(userId, clock.instant()),
         )
+    }
 
     /**
      * Ends a grant. The client may (in person, or a delegate under this very grant: `ownGrant`), and so may the accountant
-     * who holds it, with their own token: they are asked as the delegate of that grant would be. Anyone else gets 404
+     * who holds it, with their own token: they are asked as the delegate of that grant would be. A grant to a firm is
+     * ended by an active partner of that firm (AX04), asked the same way. Anyone else gets 404
      * `grant_not_found`, recorded as a `not_found` decision. A grant that already ended is left alone (204 either way).
      */
     @Transactional
@@ -86,10 +95,12 @@ class DelegationGrantService(
         grant: DelegationGrant,
     ): Boolean {
         if (caller.sub == grant.clientUserId.toString()) return true
-        return caller.actor == null && caller.sub == grant.accountantUserId.toString()
+        if (caller.actor != null) return false
+        if (grant.granteeKind == GranteeKind.ACCOUNTANT) return caller.sub == grant.accountantUserId.toString()
+        return runCatching { UUID.fromString(caller.sub) }.getOrNull()?.let { firmGrants.isFirmPartner(grant, it) } == true
     }
 
-    /** The accountant with their own token is asked as the delegate of this grant; anyone else as they are. */
+    /** The accountant (or the firm's partner) with their own token is asked as the delegate of this grant; the client as they are. */
     private fun asRevoker(
         caller: Subject.Person,
         grant: DelegationGrant,

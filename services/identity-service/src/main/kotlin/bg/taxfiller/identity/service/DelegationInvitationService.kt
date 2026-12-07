@@ -3,21 +3,14 @@ package bg.taxfiller.identity.service
 import bg.taxfiller.identity.DelegationInvitationNotifier
 import bg.taxfiller.identity.IdentityProperties
 import bg.taxfiller.identity.UserRepository
-import bg.taxfiller.identity.event.GrantEventRecorder
-import bg.taxfiller.identity.model.DelegationGrant
 import bg.taxfiller.identity.model.DelegationInvitation
 import bg.taxfiller.identity.model.EmailHashes
-import bg.taxfiller.identity.model.GrantStatus
 import bg.taxfiller.identity.model.GrantTerms
 import bg.taxfiller.identity.model.InvitationRequest
 import bg.taxfiller.identity.model.NewInvitation
 import bg.taxfiller.identity.model.OneTimeTokens
-import bg.taxfiller.identity.repository.DelegationGrantRepository
 import bg.taxfiller.identity.repository.DelegationInvitationRepository
-import bg.taxfiller.security.Role
 import bg.taxfiller.security.Scopes
-import bg.taxfiller.security.authz.DenyReason
-import bg.taxfiller.web.ForbiddenException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import org.slf4j.LoggerFactory
@@ -32,16 +25,14 @@ import java.util.UUID
 
 /**
  * Invitations (N02): a client invites an accountant by e-mail with the terms of the future grant; the accountant
- * accepts with the single-use code from the mail (7 days) and the grant (N03) is created. The code and the address
- * are stored as SHA-256 only; neither is ever logged.
+ * accepts with the single-use code from the mail (7 days, [DelegationAcceptanceService]) and the grant (N03) is
+ * created. The code and the address are stored as SHA-256 only; neither is ever logged.
  */
 @Service
 class DelegationInvitationService(
     private val invitations: DelegationInvitationRepository,
-    private val grants: DelegationGrantRepository,
     private val users: UserRepository,
     private val notifier: DelegationInvitationNotifier,
-    private val events: GrantEventRecorder,
     private val props: IdentityProperties,
     private val clock: Clock,
 ) {
@@ -75,45 +66,6 @@ class DelegationInvitationService(
     @Transactional
     fun cancel(invitationId: UUID) {
         if (invitations.cancel(invitationId)) log.info("delegation invitation cancelled invitation={}", invitationId)
-    }
-
-    /**
-     * Turns the invitation into a grant for the accountant. Refused with 403 `permission_missing` when the account has
-     * no ACCOUNTANT role. A code that is unknown, used, cancelled or past its time, or that was sent to another address,
-     * is 404 `invitation_not_found`, all alike.
-     */
-    @Transactional
-    fun accept(
-        accountantUserId: UUID,
-        code: String,
-    ): DelegationGrant {
-        if (Role.ACCOUNTANT !in users.roles(accountantUserId)) throw ForbiddenException(DenyReason.PERMISSION_MISSING.code)
-        val accountant = users.findById(accountantUserId) ?: throw NotFoundException("user_not_found")
-        val now = clock.instant()
-        val invitation = invitations.findByCodeHashForUpdate(OneTimeTokens.hash(code))
-        val usable =
-            invitation != null &&
-                invitation.isOpen(now) &&
-                now.isBefore(invitation.terms.expiresAt) &&
-                invitation.clientUserId != accountantUserId &&
-                invitation.accountantEmailHash == EmailHashes.of(accountant.email)
-        if (!usable) throw NotFoundException(INVITATION_NOT_FOUND)
-        val grant =
-            DelegationGrant(
-                id = UUID.randomUUID(),
-                clientUserId = invitation!!.clientUserId,
-                accountantUserId = accountantUserId,
-                terms = invitation.terms,
-                status = GrantStatus.ACTIVE,
-                createdAt = now,
-                revokedAt = null,
-                revokedBy = null,
-            )
-        grants.insert(grant, invitation.id)
-        invitations.markAccepted(invitation.id, grant.id, now)
-        events.created(grant)
-        log.info("delegation grant created grant={} invitation={}", grant.id, invitation.id)
-        return grant
     }
 
     /** Checks the asked terms: delegable scopes, at least one plausible year, country codes, an end within the limit. */
