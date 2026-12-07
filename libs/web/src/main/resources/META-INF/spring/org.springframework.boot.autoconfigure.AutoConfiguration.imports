@@ -1,1 +1,2 @@
 bg.taxfiller.web.WebAutoConfiguration
+bg.taxfiller.web.OpenApiDocsConfiguration

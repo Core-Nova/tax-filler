@@ -263,6 +263,13 @@ test('the real repository: a change to any OpenAPI contract runs api-types and t
   assert.ok(names.includes('@taxfiller/bff'), 'the BFF depends on api-types');
 });
 
+test('the real repository: a service contract change runs the service whose test compares it (AX03)', () => {
+  const filing = computeAffected(repoRoot, ['contracts/openapi/filing.yaml']);
+  assert.ok(kotlinNames(filing).includes('services/filing-service'));
+  const document = computeAffected(repoRoot, ['contracts/openapi/document.yaml']);
+  assert.ok(document.python.some((p) => p.name === 'document-service'));
+});
+
 test('the real repository: libs/messaging reaches every service that depends on it', () => {
   const result = computeAffected(repoRoot, ['libs/messaging/src/main/kotlin/x.kt']);
   const names = kotlinNames(result);

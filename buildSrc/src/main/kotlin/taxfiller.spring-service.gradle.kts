@@ -25,4 +25,7 @@ dependencies {
     "testImplementation"("org.springframework.boot:spring-boot-starter-test")
     "testImplementation"(testFixtures(project(":libs:security")))
     "testImplementation"(project(":libs:testing"))
+    // AX03: the service's OpenAPI, served in tests only (MockMvc `/v3/api-docs`) and compared with its contract
+    // file by ServedContract. Not on the runtime classpath, so no environment serves it.
+    "testImplementation"("org.springdoc:springdoc-openapi-starter-webmvc-api:2.6.0")
 }

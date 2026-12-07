@@ -61,11 +61,37 @@ const FILE_RULES = [
   { re: /^docs\//, set: ['docs'] },
 ];
 
+/** AX03: each service's ServedContractTest compares what it serves with its contract file. */
+const SERVED_CONTRACTS = [
+  ['audit', 'services/audit-service', 'bg/taxfiller/audit'],
+  ['filing', 'services/filing-service', 'bg/taxfiller/filing'],
+  ['identity', 'services/identity-service', 'bg/taxfiller/identity'],
+  ['submission', 'services/submission-service', 'bg/taxfiller/submission'],
+  ['tax-engine', 'services/tax-engine', 'bg/taxfiller/engine'],
+].map(([contract, dir, pkg]) => ({
+  re: new RegExp(`^contracts/openapi/${contract}\\.yaml$`),
+  kotlin: [dir],
+  guards: [
+    {
+      file: `${dir}/src/test/kotlin/${pkg}/ServedContractTest.kt`,
+      needle: `contractFile("${contract}")`,
+    },
+  ],
+}));
+
 /**
  * Files read by a test of another project (a different language or folder), so the graph cannot see them.
  * `guards` name the test file and the text it must still contain: `linkProblems` fails when a link rots.
  */
 export const CROSS_LINKS = [
+  ...SERVED_CONTRACTS,
+  {
+    re: /^contracts\/openapi\/document\.yaml$/,
+    python: ['services/document-service'],
+    guards: [
+      { file: 'services/document-service/tests/test_served_contract.py', needle: 'document.yaml' },
+    ],
+  },
   {
     re: /^contracts\//,
     kotlin: ['services/tax-engine'],
@@ -296,6 +322,7 @@ function applyLinks(file, state) {
     if (!link.re.test(file)) continue;
     for (const dir of link.kotlin ?? []) state.kotlin.add(dir);
     for (const name of link.ts ?? []) state.ts.add(name);
+    for (const dir of link.python ?? []) state.python.add(dir);
   }
 }
 

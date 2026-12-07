@@ -79,8 +79,11 @@ class ContractTest {
             .andExpect { jsonPath("$.packChecksum") { value(checksum) } }
     }
 
+    // springdoc's own `/v3/api-docs` (test classpath only, AX03) is not part of the API.
     private fun servedOperations(): Set<String> =
-        mapping.handlerMethods.keys
+        mapping.handlerMethods
+            .filterValues { !it.beanType.name.startsWith("org.springdoc") }
+            .keys
             .flatMap { info ->
                 info.methodsCondition.methods.flatMap { method ->
                     info.patternValues.map { "${method.name} $it" }

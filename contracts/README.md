@@ -54,9 +54,16 @@ Be clear about what exists today:
   AX02; `pnpm --filter @taxfiller/api-types check` is part of `pnpm lint`). The client, the admin app and the
   BFF use them, so for the TypeScript side a shape change in a contract fails `tsc` where the code no longer
   fits it.
-- **Shapes are not compared with the code automatically.** The lint (`pnpm contracts:lint`, below) checks
-  that each file is valid OpenAPI 3.1 or AsyncAPI 3.0 and follows the recommended style rules; a DTO and its
-  contract can drift apart without any test failing. The one exception is access: `pnpm contracts:check`
+- **What each service serves is compared with its file (AX03).** A `ServedContractTest` in filing, identity,
+  submission, tax-engine and audit (springdoc, on the test classpath only, so no environment serves it) and
+  `tests/test_served_contract.py` in document-service (FastAPI's own document) compare the operations (method and
+  path), query parameter names, whether a request body is taken, and the top-level property names of the JSON
+  request and the first 2xx JSON response (`libs/testing` `ServedContract`). Free-form objects, nested shapes,
+  headers and status codes are not compared. What springdoc cannot see is listed with its reason in the test (the
+  Spring Authorization Server endpoints, form fields, `@JsonUnwrapped`). The test runs in the service's `check`,
+  and CI reruns it when the contract file alone changes. The firm-workspace files (AX01) are design only until
+  their services exist; each new service adds the same test.
+- **Access is checked too.** `pnpm contracts:check`
   (part of `pnpm lint`) fails when an operation's `x-permission` differs from what the Kotlin controller
   declares, or when a controller endpoint is missing from the contract (filing, identity, submission,
   tax-engine; see [permissions](permissions/README.md#endpoint-matrix)).
@@ -71,9 +78,8 @@ Be clear about what exists today:
   contract file in the same commit, and `pnpm contracts:lint` passes. Changes are additive within a version
   (old mobile app versions live for months).
 
-A possible later step, not started: document-service is FastAPI and can serve its own `/openapi.json`, and
-the Spring services could do the same; either could be diffed against these files in CI. Until someone
-builds that, treat the files as reviewed documentation.
+The BFF (Fastify) is not compared this way: its routes are not described by a schema it serves. Its types come
+from bff.yaml instead (packages/api-types), so what it sends fails `tsc` when it no longer fits the contract.
 
 ## Conventions the files follow
 
