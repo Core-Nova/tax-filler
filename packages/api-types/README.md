@@ -1,23 +1,35 @@
 # api-types
 
-TypeScript types generated from [contracts/openapi/bff.yaml](../../contracts/openapi/bff.yaml) with
-`openapi-typescript` (pinned, exact version in `package.json`). The client imports them from
-`@taxfiller/api-types` instead of hand-writing request and response shapes, so a contract change that
-breaks the client fails `tsc`.
+TypeScript types generated from every contract in [contracts/openapi](../../contracts/openapi) with
+`openapi-typescript` (pinned, exact version in `package.json`). The client, the admin app and the BFF import
+them from `@taxfiller/api-types` instead of hand-writing request and response shapes, so a contract change
+that breaks one of them fails `tsc`.
 
-- `src/generated/bff.ts`: generated, committed, ignored by Prettier. Never edit it.
-- `src/index.ts`: friendly aliases (`Case`, `Review`, `HomeView`, `UploadTicket`, ...) plus `components`,
-  `operations` and `paths`. Add an alias when a new schema is used by the client.
+- `src/generated/<contract>.ts`: one file per `contracts/openapi/<contract>.yaml`, generated, committed,
+  ignored by Prettier and ESLint. Never edit them. Free-form objects (`type: object` without properties, such
+  as a record's `data`) are `Record<string, unknown>`.
+- `src/index.ts`: the client BFF (bff.yaml) at the top level (`components`, `operations`, `paths` and friendly
+  aliases such as `Case`, `Review`, `HomeView`), and every other contract as a namespace: `AuditApi`,
+  `BffFirmApi`, `ComplianceApi`, `ConversationApi`, `DocumentApi`, `FilingApi`, `IdentityApi`, `InsightsApi`,
+  `PracticeApi`, `SubmissionApi`, `TaxEngineApi`, `WorkApi` (`FilingApi.components['schemas']['Case']`).
+- `src/firm.ts`: firm workspace aliases (`RecordEnvelope`, `RecordPage`, `FirmRecord<JobData>`, `FirmMe`,
+  the record `*Data` shapes). Add an alias when an app starts using a schema.
 
 ```bash
-pnpm --filter @taxfiller/api-types generate    # rewrite src/generated/bff.ts after a contract change
-pnpm --filter @taxfiller/api-types check       # fails when the committed file differs from the contract (part of pnpm lint)
+pnpm --filter @taxfiller/api-types generate    # rewrite src/generated after a contract change (also removes files whose contract is gone)
+pnpm --filter @taxfiller/api-types check       # fails when a generated file is missing, out of date or stale (part of pnpm lint)
 pnpm --filter @taxfiller/api-types typecheck   # tsc --noEmit
+pnpm --filter @taxfiller/api-types test        # the generator's own tests
 ```
 
-Rule: the contract follows the BFF code, the client follows the contract. Where a schema is opaque in the
-contract (`InterviewResponse.step` is the tax-engine `InterviewStep`; the details bodies are filing-service
-shapes), the client keeps its own type until the contract describes it.
+Rules:
 
-CI: a change to `contracts/openapi/bff.yaml` runs this package and its dependents (cross link in
+- The contract follows the producer's code, the consumer follows the contract. What the BFF sends is the
+  bff.yaml type itself (`apps/bff/src/models`). Where the BFF reads only part of an upstream answer it keeps
+  a narrower type, and `apps/bff/test/contractTypes.test.ts` checks at compile time that the upstream contract
+  type still fits it.
+- Where a schema is opaque in the contract (`InterviewResponse.step` is the tax-engine `InterviewStep`), the
+  consumer keeps its own type until the contract describes it.
+
+CI: a change to any file in `contracts/openapi` runs this package and its dependents (cross link in
 `scripts/ci-affected.mjs`).

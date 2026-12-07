@@ -1,0 +1,4330 @@
+/**
+ * GENERATED from contracts/openapi/work.yaml by scripts/generate.mjs. Do not edit:
+ * change the contract and run `pnpm --filter @taxfiller/api-types generate`.
+ */
+
+export interface paths {
+    "/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List jobs
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listJobs"];
+        put?: never;
+        /**
+         * Create job
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read job */
+        get: operations["getJob"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete job
+         * @description A record that may not go is 409 `delete_not_allowed` with `reason`.
+         */
+        delete: operations["deleteJob"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit job
+         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        patch: operations["editJob"];
+        trace?: never;
+    };
+    "/v1/jobs/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of job */
+        get: operations["getJobHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Act on several jobs
+         * @description Partial success is reported per id.
+         */
+        post: operations["bulkJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tasks
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listTasks"];
+        put?: never;
+        /**
+         * Create task
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read task */
+        get: operations["getTask"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete task
+         * @description A record that may not go is 409 `delete_not_allowed` with `reason`.
+         */
+        delete: operations["deleteTask"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit task
+         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        patch: operations["editTask"];
+        trace?: never;
+    };
+    "/v1/tasks/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move task to another status
+         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         */
+        post: operations["transitionTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of task */
+        get: operations["getTaskHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Act on several tasks
+         * @description Partial success is reported per id.
+         */
+        post: operations["bulkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deadlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List deadlines
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listDeadlines"];
+        put?: never;
+        /**
+         * Create deadline
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createDeadline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deadlines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read deadline */
+        get: operations["getDeadline"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete deadline
+         * @description A record that may not go is 409 `delete_not_allowed` with `reason`.
+         */
+        delete: operations["deleteDeadline"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit deadline
+         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        patch: operations["editDeadline"];
+        trace?: never;
+    };
+    "/v1/deadlines/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move deadline to another status
+         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         */
+        post: operations["transitionDeadline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deadlines/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of deadline */
+        get: operations["getDeadlineHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deadlines/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the deadline instances of a year from the rule packs
+         * @description Reads the obligations of each entity from tax-engine (`GET /v1/{year}/deadlines`) and creates the missing deadline records; dates and rules are never computed here. Running it twice creates nothing twice. Returns how many were created.
+         */
+        post: operations["generateDeadlines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List document requests
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listRequests"];
+        put?: never;
+        /**
+         * Create document request
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read document request */
+        get: operations["getRequest"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete document request
+         * @description A record that may not go is 409 `delete_not_allowed` with `reason`.
+         */
+        delete: operations["deleteRequest"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit document request
+         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        patch: operations["editRequest"];
+        trace?: never;
+    };
+    "/v1/requests/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move document request to another status
+         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         */
+        post: operations["transitionRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of document request */
+        get: operations["getRequestHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests/{id}/items/{itemId}/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one requested item as received
+         * @description Also done by the `document.received` event when a portal upload matches the item. When the last item arrives the request is `complete` and the linked job may start.
+         */
+        post: operations["markRequestItemReceived"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests/{id}/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the client a reminder
+         * @description Issues the command `notify.requested` for the open items; counted in `data.reminders`.
+         */
+        post: operations["remindRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List meetings
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listMeetings"];
+        put?: never;
+        /**
+         * Create meeting
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read meeting */
+        get: operations["getMeeting"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete meeting
+         * @description A record that may not go is 409 `delete_not_allowed` with `reason`.
+         */
+        delete: operations["deleteMeeting"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit meeting
+         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        patch: operations["editMeeting"];
+        trace?: never;
+    };
+    "/v1/meetings/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move meeting to another status
+         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         */
+        post: operations["transitionMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of meeting */
+        get: operations["getMeetingHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List booking slots
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listSlots"];
+        put?: never;
+        /**
+         * Create booking slot
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/slots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read booking slot */
+        get: operations["getSlot"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete booking slot
+         * @description A record that may not go is 409 `delete_not_allowed` with `reason`.
+         */
+        delete: operations["deleteSlot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/nra-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List NRA letters
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listNraLetters"];
+        put?: never;
+        /**
+         * Create NRA letter
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createNraLetter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/nra-letters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read NRA letter */
+        get: operations["getNraLetter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit NRA letter
+         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        patch: operations["editNraLetter"];
+        trace?: never;
+    };
+    "/v1/nra-letters/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move NRA letter to another status
+         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         */
+        post: operations["transitionNraLetter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/nra-letters/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of NRA letter */
+        get: operations["getNraLetterHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List client approvals
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listApprovals"];
+        put?: never;
+        /**
+         * Create client approval
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read client approval */
+        get: operations["getApproval"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete client approval
+         * @description A record that may not go is 409 `delete_not_allowed` with `reason`.
+         */
+        delete: operations["deleteApproval"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit client approval
+         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        patch: operations["editApproval"];
+        trace?: never;
+    };
+    "/v1/approvals/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move client approval to another status
+         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         */
+        post: operations["transitionApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approvals/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of client approval */
+        get: operations["getApprovalHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approvals/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the client's answer (approve or ask a question)
+         * @description Called by the BFF for a portal contact (`ws_roles: [contact]`) who holds the approval's entity. Approving moves the linked job to `ready_to_file`; a question sets the approval to `query` and the job stays in `client_approval`.
+         */
+        post: operations["answerApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/time-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List time entrys
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listTimeEntrys"];
+        put?: never;
+        /**
+         * Create time entry
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createTimeEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/time-entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read time entry */
+        get: operations["getTimeEntry"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete time entry
+         * @description A record that may not go is 409 `delete_not_allowed` with `reason`.
+         */
+        delete: operations["deleteTimeEntry"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit time entry
+         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        patch: operations["editTimeEntry"];
+        trace?: never;
+    };
+    "/v1/timesheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List weekly timesheets
+         * @description For approvers: filter by `status` (open, submitted, approved), `week` or member. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listTimesheets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timesheets/{memberId}/{week}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one member's week
+         * @description Created empty on first read. Members read their own week; another member's week also needs `time.approve` (otherwise 404).
+         */
+        get: operations["getTimesheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timesheets/{memberId}/{week}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit the week
+         * @description Locks the entries of the week (`timesheet_submitted`) and raises `timesheet.submitted`. Only the member's own week.
+         */
+        post: operations["submitTimesheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timesheets/{memberId}/{week}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the week
+         * @description Raises `timesheet.approved` (billing reads time-based fees from it). An approver may not approve their own week: 403 `reviewer_must_differ`.
+         */
+        post: operations["approveTimesheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timesheets/{memberId}/{week}/sendback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the week back
+         * @description Unlocks the entries; the comment is written to the history.
+         */
+        post: operations["sendTimesheetBack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timesheets/{memberId}/{week}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of a week */
+        get: operations["getTimesheetHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checklists/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The checklist of a job
+         * @description Steps come from the template of the service when the job is made.
+         */
+        get: operations["getChecklist"];
+        /**
+         * Tick, add or reorder checklist steps
+         * @description Replaces the steps. A filed job's checklist is locked (409 `record_locked`, `job_filed`).
+         */
+        put: operations["saveChecklist"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Planned hours against capacity
+         * @description Per member and week: hours planned from job budgets, due dates and recurring admin, against working hours less absences. Read only. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["getCapacity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List automation rules
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listAutomations"];
+        put?: never;
+        /**
+         * Create automation rule
+         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/automations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read automation rule */
+        get: operations["getAutomation"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete automation rule
+         * @description A record that may not go is 409 `delete_not_allowed` with `reason`.
+         */
+        delete: operations["deleteAutomation"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit automation rule
+         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        patch: operations["editAutomation"];
+        trace?: never;
+    };
+    "/v1/automations/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move automation rule to another status
+         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         */
+        post: operations["transitionAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/automations/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of automation rule */
+        get: operations["getAutomationHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/actuator/health/liveness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`) */
+        get: operations["healthLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which build is running (public)
+         * @description Build identity: `version`, `commit` and `builtAt` come from `TAXFILLER_VERSION`, `TAXFILLER_COMMIT` and `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+         */
+        get: operations["version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a job to another status
+         * @description The target `to` must be one of the job's `actions`, otherwise 409 `transition_not_allowed`. Target status keys: `in_progress` (start, or send back with `input.comment`, or reopen), `review` (send for review, or reopen a ready_to_file job), `client_approval` (ask the client to approve; creates a client approval record), `ready_to_file` (approve), `filed` (file; `input` is {nraNumber, filedAt}; locks the job, `job_filed`), `invoiced` (set by billing after filing). Reopening a filed job is 409 `record_locked`.
+         */
+        post: operations["transitionJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        VersionInfo: {
+            /** @example practice-service */
+            service: string;
+            /**
+             * @description `dev` when not set
+             * @example 1.0.0
+             */
+            version: string;
+            /**
+             * @description `unknown` when not set
+             * @example abc1234
+             */
+            commit: string;
+            /**
+             * @description `unknown` when not set
+             * @example 2026-12-01T10:00:00Z
+             */
+            builtAt: string;
+        };
+        /**
+         * @description Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+         *     (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+         *     403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
+         * @enum {string}
+         */
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ";
+        /** @description A 403 from the permission check or a guard */
+        DenyProblem: components["schemas"]["Problem"] & {
+            code?: components["schemas"]["DenyReason"];
+        };
+        /**
+         * @description Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+         * @enum {string}
+         */
+        LockReason: "invoice_issued" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked";
+        /** @description A 409 */
+        ConflictProblem: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate";
+            lockReason?: components["schemas"]["LockReason"];
+            /** @description Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...) */
+            reason?: string;
+            /** @description With `record_changed` */
+            currentVersion?: number;
+        };
+        /** @description The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out). */
+        Status: {
+            /** @example review */
+            key: string;
+            /** @example In review */
+            label?: string;
+            /** @enum {string} */
+            tone: "neutral" | "info" | "success" | "warning" | "danger";
+        };
+        /** @description Something this caller may do to the record now. The server decides; the client never hard-codes guards. */
+        Action: {
+            /** @example approve */
+            key: string;
+            /** @description Added by the BFF */
+            label?: string;
+            /** @enum {string} */
+            kind: "transition" | "edit" | "delete" | "command";
+            /** @description Target status key of a transition */
+            to?: string;
+            /** @description Fields the action asks for (`comment`, `nraNumber`, `filedAt`) */
+            input?: string[];
+        };
+        Lock: {
+            reason: components["schemas"]["LockReason"];
+            /** Format: date-time */
+            since?: string;
+        } | null;
+        /**
+         * @description Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+         *     of its type); `version` goes back in `If-Match`; `links` are relative paths.
+         */
+        RecordEnvelope: {
+            /** Format: uuid */
+            id: string;
+            /** @example job */
+            type: string;
+            version: number;
+            /** Format: uuid */
+            firmId: string;
+            data: Record<string, unknown>;
+            status: components["schemas"]["Status"];
+            actions: components["schemas"]["Action"][];
+            lock: components["schemas"]["Lock"];
+            links?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        RecordPage: {
+            items: components["schemas"]["RecordEnvelope"][];
+            nextCursor: string | null;
+            /** @description Records per status key for the filter chips (first page only) */
+            counts?: {
+                [key: string]: number;
+            };
+        };
+        TransitionRequest: {
+            /** @description Target status key (one of the record's `actions`) */
+            to: string;
+            /** @description The fields the action asks for */
+            input?: {
+                [key: string]: unknown;
+            };
+        };
+        HistoryPage: {
+            items: components["schemas"]["HistoryLine"][];
+            nextCursor: string | null;
+        };
+        /** @description One change. Field values are not repeated here when they hold personal data; `changes` names the fields. */
+        HistoryLine: {
+            /** Format: date-time */
+            at: string;
+            /** @description Member id, contact id or `system` */
+            actorId: string;
+            /** @enum {string} */
+            kind: "created" | "edited" | "transition" | "deleted" | "restored" | "comment" | "system";
+            /** @description Status key before a transition */
+            from?: string;
+            /** @description Status key after a transition */
+            to?: string;
+            changes?: string[];
+            note?: string;
+        };
+        BulkRequest: {
+            ids: string[];
+            /** @description An action key (`assign`, `approve`, `archive`) */
+            action: string;
+            input?: {
+                [key: string]: unknown;
+            };
+        };
+        BulkResult: {
+            results: {
+                /** Format: uuid */
+                id: string;
+                ok: boolean;
+                /** @description The error code when not ok */
+                code?: string;
+            }[];
+        };
+        /** @description A decimal amount as a string, with its currency (BGN for periods up to 2025, EUR from 2026) */
+        Money: {
+            /** @example 120.00 */
+            amount: string;
+            /** @enum {string} */
+            currency: "BGN" | "EUR";
+        };
+        Problem: {
+            type: string;
+            title: string;
+            status: number;
+            /** @description Stable machine-readable code */
+            code: string;
+            detail?: string;
+            requestId?: string;
+            errors?: {
+                field: string;
+                code: string;
+            }[];
+        };
+        Job: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["JobData"];
+            status?: {
+                /** @enum {string} */
+                key?: "waiting" | "in_progress" | "review" | "client_approval" | "ready_to_file" | "filed" | "invoiced";
+            };
+        };
+        Task: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["TaskData"];
+            status?: {
+                /** @enum {string} */
+                key?: "open" | "in_progress" | "done" | "cancelled";
+            };
+        };
+        Deadline: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["DeadlineData"];
+            status?: {
+                /** @enum {string} */
+                key?: "upcoming" | "met" | "missed";
+            };
+        };
+        Request: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["RequestData"];
+            status?: {
+                /** @enum {string} */
+                key?: "sent" | "viewed" | "partial" | "complete" | "cancelled";
+            };
+        };
+        Meeting: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["MeetingData"];
+            status?: {
+                /** @enum {string} */
+                key?: "scheduled" | "accepted" | "done" | "cancelled";
+            };
+        };
+        Slot: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["SlotData"];
+            status?: {
+                /** @enum {string} */
+                key?: "free" | "booked";
+            };
+        };
+        NraLetter: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["NraLetterData"];
+            status?: {
+                /** @enum {string} */
+                key?: "received" | "drafting" | "approval" | "filed" | "closed";
+            };
+        };
+        Approval: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["ApprovalData"];
+            status?: {
+                /** @enum {string} */
+                key?: "sent" | "approved" | "query";
+            };
+        };
+        TimeEntry: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["TimeEntryData"];
+            status?: {
+                /** @enum {string} */
+                key?: "open" | "submitted" | "approved";
+            };
+        };
+        Timesheet: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["TimesheetData"];
+            status?: {
+                /** @enum {string} */
+                key?: "open" | "submitted" | "approved";
+            };
+        };
+        Automation: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["AutomationData"];
+            status?: {
+                /** @enum {string} */
+                key?: "on" | "off";
+            };
+        };
+        /** @description A piece of recurring or one-off work for a company or person */
+        JobData: {
+            /** @example VAT return, November */
+            title: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId?: string;
+            /**
+             * @description Service from the catalogue (`vat`, `payroll`, `bookkeeping`, `annual-return`)
+             * @example vat
+             */
+            serviceKey: string;
+            /** @example 2026-11 */
+            period?: string;
+            /** Format: uuid */
+            engagementId?: string;
+            /** Format: uuid */
+            preparerId?: string;
+            /** Format: uuid */
+            reviewerId?: string;
+            /** Format: date */
+            due?: string;
+            /** @example 2 */
+            budgetHours?: number;
+            readonly spentHours?: number;
+            readonly documents?: {
+                received?: number;
+                expected?: number;
+            };
+            /** @description Set by `file` */
+            readonly nraNumber?: string;
+            /** Format: date-time */
+            readonly filedAt?: string;
+            fee?: components["schemas"]["Money"];
+        };
+        CommentInput: {
+            comment?: string;
+        };
+        TaskData: {
+            title: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            entityId?: string;
+            /** Format: uuid */
+            jobId?: string;
+            /** Format: uuid */
+            assigneeId?: string;
+            /** Format: date */
+            due?: string;
+            /** @enum {string} */
+            priority?: "normal" | "urgent";
+            /** @description Task list the steps came from */
+            templateKey?: string;
+            note?: string;
+            /** @enum {string} */
+            source?: "manual" | "triage" | "template" | "automation";
+        };
+        DeadlineData: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId?: string;
+            /**
+             * @description Obligation key from the tax-engine rule pack
+             * @example vat-return
+             */
+            ruleKey: string;
+            year?: number;
+            period?: string;
+            title?: string;
+            /** Format: date */
+            due: string;
+            /** Format: uuid */
+            jobId?: string;
+            /** @description Made by `/deadlines/generate` */
+            readonly generated?: boolean;
+        };
+        GenerateResult: {
+            year: number;
+            created: number;
+            existing: number;
+        };
+        RequestData: {
+            title?: string;
+            /** Format: uuid */
+            clientId: string;
+            /** @description Companies the request covers */
+            entityIds?: string[];
+            /** Format: uuid */
+            jobId?: string;
+            /** Format: date */
+            due?: string;
+            channels?: ("portal" | "email" | "viber" | "sms")[];
+            readonly reminders?: number;
+            items: components["schemas"]["RequestItem"][];
+        };
+        RequestItem: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** @example Bank statements, November */
+            title: string;
+            readonly received?: boolean;
+            /** Format: uuid */
+            readonly documentId?: string;
+        };
+        ItemReceivedInput: {
+            /**
+             * Format: uuid
+             * @description The stored document that satisfies the item
+             */
+            documentId?: string;
+        };
+        MeetingData: {
+            title: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            hostId?: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end?: string;
+            /** @enum {string} */
+            place?: "office" | "video" | "phone" | "client_site";
+            /** Format: uuid */
+            slotId?: string;
+            notes?: string;
+        };
+        SlotData: {
+            /** Format: uuid */
+            memberId: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            /** @enum {string} */
+            place?: "office" | "video" | "phone";
+            /**
+             * Format: uuid
+             * @description Set when booked
+             */
+            readonly meetingId?: string;
+        };
+        NraLetterData: {
+            title: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: date */
+            due: string;
+            /** Format: uuid */
+            ownerId?: string;
+            /** @enum {string} */
+            receivedVia?: "email" | "post" | "portal";
+            /** Format: uuid */
+            documentId?: string;
+            nraReference?: string;
+            /** Format: uuid */
+            readonly partnerApprovedBy?: string;
+        };
+        ApprovalData: {
+            /** Format: uuid */
+            jobId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId?: string;
+            title?: string;
+            /** @description Documents the client is shown (the draft return) */
+            documentIds?: string[];
+            /** @description The client's question, when `query` */
+            readonly question?: string;
+            /** Format: date-time */
+            readonly answeredAt?: string;
+            readonly reminders?: number;
+        };
+        ApprovalAnswer: {
+            /** @enum {string} */
+            answer: "approve" | "question";
+            question?: string;
+        };
+        TimeEntryData: {
+            /** Format: uuid */
+            memberId: string;
+            /** Format: uuid */
+            jobId?: string;
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: date */
+            date: string;
+            /** @example 90 */
+            minutes: number;
+            /** @default true */
+            billable: boolean;
+            note?: string;
+            /** @example 2026-W49 */
+            readonly week?: string;
+        };
+        TimesheetData: {
+            /** Format: uuid */
+            memberId?: string;
+            /** @example 2026-W49 */
+            week?: string;
+            readonly totalMinutes?: number;
+            readonly billableMinutes?: number;
+            /** @description Entries of the week */
+            readonly entryIds?: string[];
+            /** Format: date-time */
+            readonly submittedAt?: string;
+            /** Format: uuid */
+            readonly approvedBy?: string;
+        };
+        ChecklistItem: {
+            text: string;
+            done: boolean;
+            /** Format: uuid */
+            readonly doneBy?: string;
+            /** Format: date-time */
+            readonly doneAt?: string;
+        };
+        Checklist: {
+            /** Format: uuid */
+            jobId: string;
+            version: number;
+            items: components["schemas"]["ChecklistItem"][];
+            lock?: components["schemas"]["Lock"];
+        };
+        ChecklistInput: {
+            items: components["schemas"]["ChecklistItem"][];
+        };
+        CapacityReport: {
+            rows: {
+                /** Format: uuid */
+                memberId: string;
+                /** @example 2026-W49 */
+                week: string;
+                capacityHours: number;
+                plannedHours: number;
+                absenceHours?: number;
+            }[];
+        };
+        /** @description A rule: when the trigger event happens and the conditions hold, issue the action command (never a direct call) */
+        AutomationData: {
+            name: string;
+            trigger: {
+                /**
+                 * @description An event key such as `job.status_changed`, `request.completed`, `proposal.signed`
+                 * @example job.status_changed
+                 */
+                event: string;
+                /** @description Wait this long, then check the conditions (for example a job waiting 3 days) */
+                afterDays?: number;
+            };
+            conditions?: {
+                /** @example to */
+                field: string;
+                /** @enum {string} */
+                op: "eq" | "ne" | "in" | "gte" | "lte";
+                /** @example filed */
+                value: unknown;
+            }[];
+            action: {
+                /**
+                 * @description A command key such as `notify.requested` or `work.create_from_template`
+                 * @example notify.requested
+                 */
+                command: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+            };
+            repeatEveryDays?: number;
+        };
+    };
+    responses: {
+        /** @description `audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md) */
+        AuditUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["DenyProblem"];
+            };
+        };
+        /** @description `not_found`: no such record, or the caller may not know it exists (another firm, a restricted client) */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
+         *     `delete_not_allowed` (with `reason`) or `duplicate`
+         */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ConflictProblem"];
+            };
+        };
+        /** @description Error (problem details with a stable `code`) */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: {
+        RecordId: string;
+        /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+        IfMatch: string;
+        /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+        IdempotencyKey: string;
+        /** @description The `nextCursor` of the previous page (opaque) */
+        Cursor: string;
+        Limit: number;
+        /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+        Query: string;
+        /** @description A field name, `-` in front for descending (`-due`) */
+        Sort: string;
+    };
+    requestBodies: never;
+    headers: {
+        /** @description The record `version`, quoted */
+        ETag: string;
+    };
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    listJobs: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description Member id */
+                assignee?: string;
+                /** @description Client (group) id */
+                client?: string;
+                /** @description Company or person id */
+                entity?: string;
+                /** @description Period such as `2026-11` */
+                period?: string;
+                due?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createJob: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteJob: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editJob: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["JobData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getJobHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    bulkJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkRequest"];
+            };
+        };
+        responses: {
+            /** @description Per-id result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listTasks: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description Member id */
+                assignee?: string;
+                /** @description Client (group) id */
+                client?: string;
+                /** @description Company or person id */
+                entity?: string;
+                /** @description Job id */
+                job?: string;
+                due?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["TaskData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The record in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getTaskHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    bulkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkRequest"];
+            };
+        };
+        responses: {
+            /** @description Per-id result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listDeadlines: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description Client (group) id */
+                client?: string;
+                /** @description Company or person id */
+                entity?: string;
+                from?: string;
+                to?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createDeadline: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeadlineData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deadline"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getDeadline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deadline"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteDeadline: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editDeadline: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["DeadlineData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deadline"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionDeadline: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The record in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deadline"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getDeadlineHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    generateDeadlines: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerateResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listRequests: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description Member id */
+                assignee?: string;
+                /** @description Client (group) id */
+                client?: string;
+                /** @description Company or person id */
+                entity?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["RequestData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The record in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getRequestHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    markRequestItemReceived: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ItemReceivedInput"];
+            };
+        };
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    remindRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reminder requested */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listMeetings: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description Member id */
+                assignee?: string;
+                /** @description Client (group) id */
+                client?: string;
+                from?: string;
+                to?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["MeetingData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The record in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getMeetingHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listSlots: {
+        parameters: {
+            query?: {
+                /** @description Member id */
+                assignee?: string;
+                from?: string;
+                to?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createSlot: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Slot"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getSlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Slot"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteSlot: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listNraLetters: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description Member id */
+                assignee?: string;
+                /** @description Client (group) id */
+                client?: string;
+                /** @description Company or person id */
+                entity?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createNraLetter: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NraLetterData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NraLetter"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getNraLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NraLetter"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editNraLetter: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["NraLetterData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NraLetter"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionNraLetter: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The record in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NraLetter"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getNraLetterHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listApprovals: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description Client (group) id */
+                client?: string;
+                /** @description Company or person id */
+                entity?: string;
+                /** @description Job id */
+                job?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["ApprovalData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The record in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getApprovalHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    answerApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalAnswer"];
+            };
+        };
+        responses: {
+            /** @description The approval */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listTimeEntrys: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description Member id */
+                member?: string;
+                /** @description Job id */
+                job?: string;
+                /** @description ISO week such as `2026-W49` */
+                week?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createTimeEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeEntryData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeEntry"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getTimeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeEntry"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteTimeEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editTimeEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["TimeEntryData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeEntry"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listTimesheets: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description Member id */
+                member?: string;
+                week?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getTimesheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+                /** @description ISO week such as `2026-W49` */
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timesheet"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    submitTimesheet: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                memberId: string;
+                /** @description ISO week such as `2026-W49` */
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The timesheet in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timesheet"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    approveTimesheet: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                memberId: string;
+                /** @description ISO week such as `2026-W49` */
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The timesheet in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timesheet"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    sendTimesheetBack: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                memberId: string;
+                /** @description ISO week such as `2026-W49` */
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentInput"];
+            };
+        };
+        responses: {
+            /** @description The timesheet in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timesheet"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getTimesheetHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                memberId: string;
+                /** @description ISO week such as `2026-W49` */
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checklist */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checklist"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    saveChecklist: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistInput"];
+            };
+        };
+        responses: {
+            /** @description The checklist */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checklist"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getCapacity: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                /** @description Member id */
+                member?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capacity rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityReport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listAutomations: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["AutomationData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The record in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getAutomationHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    healthLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The running build */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionInfo"];
+                };
+            };
+        };
+    };
+    transitionJob: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The record in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+}

@@ -29,7 +29,7 @@ const TILES: readonly Tile[] = [
 export function OverviewStats() {
   const state = useSummary();
   if (state.status !== 'ready') return <StateNote state={state} />;
-  const { today, '7d': week, '30d': month } = state.data.periods;
+  const { today = {}, '7d': week = {}, '30d': month = {} } = state.data.periods;
   if (!hasActivity(today) && !hasActivity(week) && !hasActivity(month)) return <EmptyNote />;
   return (
     <div className="tiles">

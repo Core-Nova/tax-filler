@@ -1212,6 +1212,7 @@ components:
         key: { type: string, description: "A question key, a document type, or a details field (name, egn, address, iban, or an engine key such as children.count)" }
         reason:
           type: object
+          required: [bg, en]
           properties: { bg: { type: string }, en: { type: string } }
         refs: { type: array, items: { type: string } }
     MissingResponse:

@@ -1,7 +1,24 @@
-/** Friendly names for the schemas of contracts/openapi/bff.yaml the client uses. */
+/**
+ * Types generated from every contract in contracts/openapi. The top-level names (`components`, `paths`,
+ * `Case`, ...) are the client BFF (bff.yaml); each other contract is a namespace (`IdentityApi.components`,
+ * `FilingApi.paths`, ...). Firm workspace aliases are in ./firm.ts.
+ */
 import type { components } from './generated/bff.js';
 
 export type { components, operations, paths } from './generated/bff.js';
+export type * as AuditApi from './generated/audit.js';
+export type * as BffFirmApi from './generated/bff-firm.js';
+export type * as ComplianceApi from './generated/compliance.js';
+export type * as ConversationApi from './generated/conversation.js';
+export type * as DocumentApi from './generated/document.js';
+export type * as FilingApi from './generated/filing.js';
+export type * as IdentityApi from './generated/identity.js';
+export type * as InsightsApi from './generated/insights.js';
+export type * as PracticeApi from './generated/practice.js';
+export type * as SubmissionApi from './generated/submission.js';
+export type * as TaxEngineApi from './generated/tax-engine.js';
+export type * as WorkApi from './generated/work.js';
+export type * from './firm.js';
 
 type Schemas = components['schemas'];
 

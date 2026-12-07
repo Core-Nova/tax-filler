@@ -87,11 +87,9 @@ export const CROSS_LINKS = [
     ],
   },
   {
-    re: /^contracts\/openapi\/bff\.yaml$/,
+    re: /^contracts\/openapi\/[^/]+\.yaml$/,
     ts: ['@taxfiller/api-types'],
-    guards: [
-      { file: 'packages/api-types/scripts/generate.mjs', needle: 'contracts/openapi/bff.yaml' },
-    ],
+    guards: [{ file: 'packages/api-types/scripts/generate.mjs', needle: 'contracts/openapi' }],
   },
   {
     re: /^flags\//,

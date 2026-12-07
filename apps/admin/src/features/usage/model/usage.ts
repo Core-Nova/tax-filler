@@ -1,14 +1,10 @@
+import type { components } from '@taxfiller/api-types';
+
 import { ApiError } from '../../../api/http';
 
 export type Counts = Record<string, number>;
-export interface UsageDay {
-  day: string;
-  metrics: Counts;
-}
-export interface FunnelStep {
-  step: string;
-  count: number;
-}
+export type UsageDay = components['schemas']['UsageDaily']['days'][number];
+export type FunnelStep = components['schemas']['UsageFunnel']['steps'][number];
 export interface UsageQuery {
   from: string;
   to: string;

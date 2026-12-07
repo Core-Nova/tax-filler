@@ -1,0 +1,1802 @@
+/**
+ * GENERATED from contracts/openapi/filing.yaml by scripts/generate.mjs. Do not edit:
+ * change the contract and run `pnpm --filter @taxfiller/api-types generate`.
+ */
+
+export interface paths {
+    "/v1/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's cases
+         * @description A delegate sees only the tax years the client granted. The answer is a bare array.
+         */
+        get: operations["listCases"];
+        put?: never;
+        /**
+         * Start (or get) the taxpayer's case for a tax year
+         * @description Answers 200 with the existing case when one exists for this taxpayer and year, else creates it
+         *     (also 200, not 201). Records `case.created` in the outbox once.
+         */
+        post: operations["createCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One case */
+        get: operations["getCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move the case to another status
+         * @description Moves the case along the status machine. Reachable today:
+         *     - `in_progress` to `ready_for_review` (only when `GET /v1/cases/{id}/missing` is empty, else 409 `case_not_complete`);
+         *     - `ready_for_review` to `prepared`;
+         *     - `ready_for_review` or `prepared` to `awaiting_client_approval` ("send to the client", PV11): also needs
+         *       `filing.prepare` (a delegate with scope `filing:prepare`, or the owner) and an empty missing list
+         *       (409 `case_not_complete`); records `case.awaiting_approval`;
+         *     - `awaiting_client_approval` to `approved`: also needs `filing.approve`, the taxpayer **in person** (a
+         *       delegated token gets 403 `owner_in_person_required`); records `case.approved`;
+         *     - `awaiting_client_approval` to `in_progress` ("send back"): also `filing.approve` in person; the body may
+         *       carry a `note` (at most 500 characters, else 400 `validation_failed`), returned as `Case.statusNote` until
+         *       the next status change; a note with any other move is 400 `validation_failed`;
+         *     - `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval` or `approved` to `abandoned`
+         *       (owner in person only, `case.manage`: a delegated token gets 403 `owner_in_person_required`).
+         *     The moves into `filing` and `filed` will need `filing.submit` in person; no endpoint reaches them yet.
+         *     Every other pair, including the status the case already has, is 409 `illegal_transition` with `detail`
+         *     `from=<status> to=<status>` (checked before the extra permission). An unknown status is 400 `unknown_status`.
+         *     The drop of `ready_for_review`, `prepared`, `awaiting_client_approval` and `approved` back to `in_progress`
+         *     is not requested here: it happens by itself in every write of answers, items, proposals confirmation,
+         *     typed documents or details (journey 13: a change voids the approval). Only `filing`, `filed` and
+         *     `closed` are locked for data writes (403 `case_locked`).
+         *
+         *     **A transition does not change the case `version`.** The version pins the case data; the status is
+         *     not data, so a reviewed version keeps its number through `ready_for_review` and `prepared`. The
+         *     call still needs the current version in `If-Match` when given (stale: 409 `case_changed`).
+         *     An abandoned case is final and refuses data writes with 409 `case_not_editable`.
+         *
+         *     Publishes `case.status_changed` through the outbox (plus `case.awaiting_approval` or `case.approved`).
+         */
+        post: operations["transitionCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/interview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The current interview step
+         * @description Asks tax-engine what comes next. Stored answers that no longer apply (`step.obsolete`) are
+         *     deleted. When the engine's `packVersion` differs from the one stored on the case, the stored
+         *     version moves up; answers stay and the case `version` is not bumped.
+         */
+        get: operations["getInterview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/answers/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the answer to one question; returns the next step
+         * @description The value is validated by tax-engine first; a refusal is 400 with the engine's code as `code`
+         *     (`not_an_option`, `too_large`, `not_a_date`, ...). Publishes `case.answered` once per case
+         *     (the first answer).
+         */
+        put: operations["putAnswer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/documents/required": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents the case's answers make necessary
+         * @description Calls tax-engine `POST /v1/{year}/documents/required` with the stored answers and returns its body unchanged.
+         */
+        get: operations["requiredDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The case's documents by source and state (never field values)
+         * @description One entry per document with a proposal or stored values. A document scanned and then typed by
+         *     hand is `TYPED` / `confirmed`; a typed document with no upload is listed too.
+         */
+        get: operations["listCaseDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/proposals/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scanner's proposed fields for a document, with labels from the rule pack
+         * @description Fields the scanner did not find are listed with no value and confidence 0 so they can be
+         *     typed. `warnings` is always present (possibly empty).
+         */
+        get: operations["getProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/proposals/{documentId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store the values a person confirmed from a proposal
+         * @description Keys and values are checked against the engine's field list for the document type; blank optional
+         *     values are skipped, required ones must be present. Stores items with source = document id and
+         *     `confirmed_by` = actor, bumps the case `version`, publishes `case.proposal_confirmed` (counts only)
+         *     and, the first time in the case, `case.documents_started`.
+         */
+        post: operations["confirmProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/documents/fields/{docType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The fields of a document type, to type one by hand
+         * @description Calls tax-engine `GET /v1/{year}/documents/fields/{docType}` and returns its body unchanged: labels in both
+         *     languages, types, which fields are required and, for a `choice` field, its `options` (J08).
+         */
+        get: operations["documentFields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/documents/{documentId}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The values stored for one document, to edit them
+         * @description Typed or confirmed values of one document, never cached. A delegate's read is recorded as
+         *     `case.data_accessed` (category `documents`). 404 `document_not_found` when nothing is stored for it.
+         */
+        get: operations["getDocumentValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove one document's stored values and proposal
+         * @description Removes the items and any proposal of the document (employer, sold property, donation, any other). It is case
+         *     data: the version moves, a stale `If-Match` is 409 `case_changed`, and a prepared return drops back to
+         *     `in_progress`. 404 `document_not_found` when the case holds nothing for the document (J08).
+         */
+        delete: operations["removeDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/documents/{documentId}/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Type the values of a document instead of scanning it
+         * @description "I do not have it" or "it could not be read". Typed values become items with source `typed`; a
+         *     pending proposal for the same document is set aside (`discarded`). `documentId` is chosen by the
+         *     caller (a new UUID for a document never uploaded).
+         */
+        post: operations["enterDocumentManually"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The taxpayer's details (names, personal number, IBAN, address, contact, computation inputs)
+         * @description `stored` is what is saved. The personal number is masked to its last four digits (`******1234`) unless
+         *     the **owner in person** adds `?reveal=egn`; a delegate who asks to reveal gets 403 `owner_in_person_required` (PV06).
+         *     The IBAN and address are returned whole to the owner and to a delegate with `case:read`. While nothing is
+         *     stored, `suggested` holds values read from confirmed documents (employee or recipient name, personal
+         *     number, payout IBAN), not stored; it is null otherwise. For anyone but the owner in person the suggested personal number and IBAN are masked to their last four characters. The response is `Cache-Control: no-store`.
+         *     The personal number, IBAN and address are field-encrypted at rest (AES-256-GCM, key id per row).
+         */
+        get: operations["getDetails"];
+        /**
+         * Replace the taxpayer's details
+         * @description Replaces the whole set; a missing or blank value clears the field. Echoing the masked personal number
+         *     back unchanged keeps the stored one. Details are case data: a save bumps the case `version`, so a stored
+         *     computation of the old version is not shown again. Validation: names are letters, spaces, `'`, `.` and `-`
+         *     (at most 100); personal number by checksum (ЕГН or ЛНЧ); IBAN by checksum and **Bulgarian only** (the refund
+         *     goes to a Bulgarian account); address at most 300; phone and e-mail by shape; `details` keys are
+         *     `children.count` and `children.disabled_count` (integers 0..20, disabled at most count) and the amounts
+         *     `relief.voluntary_pension`, `relief.voluntary_insurance`, `relief.donations.low|mid|high`,
+         *     `relief.mortgage.interest`, `relief.mortgage.principal`, `relief.pension_service`, `relief.home_repair`,
+         *     `advance.freelance` (decimal, 0 or more, at most two places; stored with two places). `taxResidence` is `BG`
+         *     or `EU_EEA`. `children` are the children of forms 2005 and 2006 (DX10): first and last name required, personal
+         *     number (ЕГН or ЛНЧ by checksum) required, birth date required unless the number is an ЕГН, `residence`, `role`
+         *     and `notInStateCare: true` required, at most 20; when children are given, `children.count` and
+         *     `children.disabled_count` are set from them (a different count sent with them is `children_count_mismatch`).
+         *     Echoing a child's masked number (or its other parent's) back unchanged keeps the stored one, matched by the
+         *     child's place in the list. The children are field-encrypted at rest as one JSON value. `spouse` (DX12b) is the
+         *     spouse of Appendix 10 Part V (young-family relief): first and last name and the personal number (ЕГН or ЛНЧ)
+         *     required when given, `loanSignedBy` `self`, `spouse` or `both` (т. 3); echoing its masked number back keeps the
+         *     stored one. `repairedHome` is the address of the repaired home of Part VIII т. 3: `settlement` and `street`
+         *     required when given, `postcode` four digits. An empty object is "not given". Both are field-encrypted at rest as
+         *     one JSON value each and never sent to tax-engine (it reads the answer L7B for the spouse). Every problem is
+         *     reported at once, by field path.
+         */
+        put: operations["putDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/details/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What forms 2005 and 2006 need, for submission-service to print them pre-filled
+         * @description The declarant (names and personal number of the details) and the children with their other parent and
+         *     disability decision, at the case's current `caseVersion`. Personal numbers are whole only for the **owner in
+         *     person** (`whole: true`); a delegate with `case:read` gets them masked to the last four characters, and the read
+         *     is recorded like any delegate read of the details. `personalIdKind` (`EGN` or `LNCH`, form code 1 or 3) is told
+         *     from the whole number. Not relayed by the BFF. `Cache-Control: no-store`; never logged.
+         */
+        get: operations["getChildrenDeclaration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/computation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The computation of the case's current version
+         * @description Builds tax-engine's `CaseInput` from the stored answers, the confirmed items (names, personal numbers and
+         *     IBANs left out) and the details, calls `POST /v1/{year}/compute` and stores the result with the rule pack
+         *     version in `computation`, keyed by (case, case version). While the case version is unchanged the stored
+         *     result is returned without calling the engine; a result of an older version is never returned: any change
+         *     to answers, items or details bumps the version and the next read computes again. The pack version in the
+         *     stored result is the one the engine used at that time.
+         */
+        get: operations["getComputation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is still needed to finish (the "to finish" screen)
+         * @description tax-engine's `missing` list for the current case (QUESTION, DOCUMENT and DETAIL entries, see
+         *     contracts/computation/README.md) followed by filing's own DETAIL entries: `name` (first and last name),
+         *     `egn`, `address`, and `iban` only when the computation result is a refund. The client opens a question by
+         *     `/interview/<key>`, a document tile, or the details field named by `key`. Uses the stored computation of the
+         *     current version (computing it when needed).
+         */
+        get: operations["getMissing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/actuator/health/liveness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`) */
+        get: operations["healthLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every case of the caller with what is stored for it, for "export my data" (M14)
+         * @description Cases with answers, the details opened (decrypted) for the owner, the confirmed document values by
+         *     document, and the last stored computation. Personal values are in clear: it is the owner's own copy.
+         *     The caller's token `sub` is the only filter. `Cache-Control: no-store`. Only counts are logged.
+         */
+        get: operations["exportMyCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which build is running (public)
+         * @description Build identity for the admin System page (PV22): `version` and `commit` come from `TAXFILLER_VERSION` and
+         *     `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+         */
+        get: operations["version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        VersionInfo: {
+            /** @example filing-service */
+            service: string;
+            /**
+             * @description `dev` when not set
+             * @example 1.4.0
+             */
+            version: string;
+            /**
+             * @description `unknown` when not set
+             * @example abc1234
+             */
+            commit: string;
+            /**
+             * @description `unknown` when not set
+             * @example 2026-12-01T10:00:00Z
+             */
+            builtAt: string;
+        };
+        /**
+         * @description Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+         *     (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404 with the
+         *     record's own code (such as `case_not_found`); every other reason is a 403 with the reason as `code`.
+         * @enum {string}
+         */
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ";
+        /** @description A 403 from the permission check */
+        DenyProblem: components["schemas"]["Problem"] & {
+            code?: components["schemas"]["DenyReason"];
+        };
+        FilingExport: {
+            cases: {
+                /** Format: uuid */
+                id: string;
+                taxYear: number;
+                /** @enum {string} */
+                currency: "BGN" | "EUR";
+                status: string;
+                version: number;
+                rulePackVersion?: string | null;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+                outcome?: {
+                    key?: string;
+                    reason?: string;
+                    questionKey?: string | null;
+                } | null;
+                answers: {
+                    [key: string]: unknown;
+                };
+                details?: {
+                    firstName?: string | null;
+                    middleName?: string | null;
+                    lastName?: string | null;
+                    egn?: string | null;
+                    iban?: string | null;
+                    address?: string | null;
+                    phone?: string | null;
+                    email?: string | null;
+                    values?: {
+                        [key: string]: string;
+                    };
+                    taxResidence?: string | null;
+                    children?: components["schemas"]["Child"][];
+                    spouse?: components["schemas"]["Spouse"] | null;
+                    repairedHome?: components["schemas"]["HomeAddress"] | null;
+                } | null;
+                documents: {
+                    /** Format: uuid */
+                    documentId?: string;
+                    docType?: string;
+                    /** @enum {string} */
+                    source?: "SCANNED" | "TYPED";
+                    /** Format: date-time */
+                    confirmedAt?: string;
+                    fields?: {
+                        [key: string]: unknown;
+                    };
+                }[];
+                computation?: {
+                    caseVersion?: number;
+                    rulePackVersion?: string;
+                    /** Format: date-time */
+                    computedAt?: string;
+                    result?: {
+                        [key: string]: unknown;
+                    };
+                } | null;
+            }[];
+        };
+        Problem: {
+            type: string;
+            title: string;
+            status: number;
+            /**
+             * @description Stable. Seen here: unauthenticated, invalid_token, case_not_found, tax_year_not_supported,
+             *     unknown_question, validation_failed, malformed_request, case_changed, proposal_not_found,
+             *     proposal_already_confirmed, proposal_not_confirmable, doc_type_required, unknown_document_type,
+             *     unknown_field, unknown_status, illegal_transition, case_not_complete, case_not_editable, case_locked, owner_in_person_required, permission_missing,
+             *     grant_year_mismatch, grant_expired,
+             *     the field codes listed under `FieldProblem`, the engine's answer codes
+             *     (not_an_option, too_large, ...), engine_unavailable, internal_error. On the
+             *     interview endpoints a tax-engine that cannot be reached is not mapped to a dedicated code: it
+             *     surfaces as 500 `internal_error`; the computation and missing endpoints answer 503
+             *     `engine_unavailable`.
+             */
+            code: string;
+            detail?: string;
+            requestId?: string;
+            errors?: {
+                field?: string;
+                code?: string;
+            }[];
+        };
+        CreateCaseRequest: {
+            taxYear: number;
+        };
+        Case: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Whose case it is (the owner's token `sub`), so a service holding the caller's token (submission-service) can decide on it with the shared decision function (PV06)
+             */
+            taxpayerId?: string;
+            taxYear: number;
+            /**
+             * @description BGN up to 2025, EUR from 2026
+             * @enum {string}
+             */
+            currency: "BGN" | "EUR";
+            /**
+             * @description Reachable today in_progress, ready_for_review, prepared, awaiting_client_approval, approved and abandoned; the rest belong to the filing phase (SKILL.md "Status machine").
+             * @enum {string}
+             */
+            status: "in_progress" | "ready_for_review" | "prepared" | "awaiting_client_approval" | "approved" | "filing" | "filed" | "correcting" | "closed" | "abandoned";
+            /** @description Why the client sent the return back (`awaiting_client_approval` to `in_progress`, PV11); cleared by the next status change. Never in an event or a log */
+            statusNote?: string | null;
+            /** @description Bumped by every change of the case data (answers, items, details); a status transition does not bump it. Send it in If-Match */
+            version: number;
+            /**
+             * @description The stop screen the case's interview ended in (J20), else null. Saved when an interview step ends in a
+             *     rule pack outcome, cleared when an answer change leaves a question open again; revisiting an earlier
+             *     question with `?at=` leaves it as it is. Keys only; the title and text come from `step.outcome`.
+             */
+            outcome?: components["schemas"]["SavedOutcome"] | null;
+        };
+        SavedOutcome: {
+            /** @description The outcome's key in the rule pack */
+            key: string;
+            /** @enum {string} */
+            reason: "noReturn" | "notCovered" | "handoff";
+            /** @description The question that decided it (`step.outcomeQuestion`) */
+            questionKey?: string | null;
+            /** @description The rule pack version that produced it */
+            packVersion?: string | null;
+        };
+        TransitionRequest: {
+            /** @description A status name; see Case.status. Anything outside the transitions listed on the operation is 409 illegal_transition */
+            to: string;
+            /** @description Only with the client's send-back (`awaiting_client_approval` to `in_progress`); blank is no note */
+            note?: string;
+        };
+        AnswerRequest: {
+            /**
+             * @description The answer; its JSON type follows the question type (string, array of strings, integer, decimal
+             *     string for money). Must not be null.
+             */
+            value: unknown;
+        };
+        InterviewResponse: {
+            case: components["schemas"]["Case"];
+            /** @description tax-engine `InterviewStep`, unchanged (see tax-engine.yaml); `outcome.reason` and `outcomeQuestion` come through */
+            step: {
+                [key: string]: unknown;
+            };
+            /** @description Stored answer to the question being asked, when the user revisits it; else null */
+            currentValue?: unknown;
+            /** @description All stored answers by question key */
+            answers: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description tax-engine `RequiredDocument`, unchanged */
+        RequiredDocument: {
+            docType: string;
+            required: boolean;
+            count?: number | null;
+            title?: {
+                [key: string]: string;
+            };
+            help?: {
+                [key: string]: string;
+            };
+            because: string[];
+            /** @description More than `count` may be added: the app offers "add another" (J08) */
+            repeatable?: boolean;
+            /** @description The text field that names one document in a list */
+            labelField?: string;
+        };
+        CaseDocument: {
+            /** Format: uuid */
+            documentId: string;
+            docType?: string;
+            /** @enum {string} */
+            source: "SCANNED" | "TYPED";
+            /** @enum {string} */
+            status: "proposed" | "confirmed" | "failed";
+            warnings: components["schemas"]["Warnings"];
+            /**
+             * Format: date-time
+             * @description When the entry last changed
+             */
+            at: string;
+            /**
+             * @description A short name for the document, the stored value of its type's `labelField` ("Acme Ltd"). The only
+             *     field value the list carries; absent when the type has none or it is not filled in (J08).
+             */
+            label?: string;
+        };
+        DocumentValues: {
+            /** Format: uuid */
+            documentId: string;
+            docType: string;
+            /** @enum {string} */
+            source: "SCANNED" | "TYPED";
+            /** @description Stored values by field key, in the stored form (money as decimal text) */
+            values: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * @description Today one kind: `{"code":"year_mismatch","documentYear":2022,"caseYear":2026}` when the document's
+         *     tax year differs from the case's. Empty for `TYPED`.
+         */
+        Warnings: ({
+            code: string;
+        } & {
+            [key: string]: unknown;
+        })[];
+        ProposalField: {
+            key: string;
+            label: {
+                bg: string;
+                en: string;
+            };
+            /** @description text, money, date, year, eik, egn, iban or checkbox */
+            type: string;
+            required: boolean;
+            /** @description The scanner's value; absent when not found */
+            value?: unknown;
+            confidence: number;
+            /** @description Zero-based */
+            page?: number;
+            /** @description x0, y0, x1, y1 relative to the page image (0..1) */
+            bbox?: number[];
+            checks?: {
+                [key: string]: unknown;
+            }[];
+        };
+        Proposal: {
+            /** Format: uuid */
+            documentId: string;
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "discarded" | "failed";
+            docType?: string;
+            /** @description Why it failed, when it did (document-service `reason`) */
+            reason?: string;
+            /** Format: date-time */
+            receivedAt: string;
+            fields: components["schemas"]["ProposalField"][];
+            warnings: components["schemas"]["Warnings"];
+        };
+        ConfirmRequest: {
+            /** @description Field key to confirmed value (blank values of optional fields are skipped) */
+            fields?: {
+                [key: string]: unknown;
+            };
+        };
+        ManualRequest: {
+            docType: string;
+            fields?: {
+                [key: string]: unknown;
+            };
+        };
+        PutDetailsRequest: {
+            firstName?: string | null;
+            middleName?: string | null;
+            lastName?: string | null;
+            /** @description ЕГН or ЛНЧ; the masked value from a GET keeps the stored one */
+            egn?: string | null;
+            /** @description Bulgarian IBAN */
+            iban?: string | null;
+            address?: string | null;
+            phone?: string | null;
+            email?: string | null;
+            /** @description Computation inputs by key; counts as integers, amounts as decimal strings or numbers */
+            details?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string|null} */
+            taxResidence?: "BG" | "EU_EEA" | null;
+            children?: components["schemas"]["Child"][] | null;
+            spouse?: components["schemas"]["Spouse"] | null;
+            repairedHome?: components["schemas"]["HomeAddress"] | null;
+        };
+        /**
+         * @description The spouse for the young-family relief (чл. 22а), Appendix 10 Part V т. 3 and т. 6 (DX12b). The personal number is
+         *     masked when shown unless revealed. Whether the spouse claims the relief is the answer L7B, not a field here.
+         */
+        Spouse: {
+            firstName?: string | null;
+            middleName?: string | null;
+            lastName?: string | null;
+            /** @description ЕГН or ЛНЧ */
+            personalId?: string | null;
+            /**
+             * @description Who signed the mortgage contract (т. 3)
+             * @enum {string|null}
+             */
+            loanSignedBy?: "self" | "spouse" | "both" | null;
+        };
+        /** @description The address of the repaired home (чл. 22е), Appendix 10 Part VIII т. 3.1 to 3.5 (DX12b); one per return. */
+        HomeAddress: {
+            /** @description Област (т. 3.1) */
+            region?: string | null;
+            /** @description Община (т. 3.2) */
+            municipality?: string | null;
+            /** @description Town or village (т. 3.3) */
+            settlement?: string | null;
+            postcode?: string | null;
+            /** @description Street, number, block, entrance, flat (т. 3.5) */
+            street?: string | null;
+        };
+        /** @description One child of forms 2005 and 2006 (Part II т. 1 to 7). Personal numbers are masked when shown unless revealed. */
+        Child: {
+            firstName?: string | null;
+            middleName?: string | null;
+            lastName?: string | null;
+            /** @description ЕГН or ЛНЧ */
+            personalId?: string | null;
+            /** Format: date */
+            birthDate?: string | null;
+            /** @enum {string|null} */
+            residence?: "BG" | "EU_EEA" | null;
+            /**
+             * @description The declarant's role on 31 December, form Part II т. 1 to 6
+             * @enum {string|null}
+             */
+            role?: "parent" | "foster_parent" | "guardian" | "relative_family" | "parent_after_divorce" | "parent_unmarried" | null;
+            /** @description Statement т. 6.8 */
+            notInStateCare?: boolean | null;
+            /** @description 50% or more disability; the child is on form 2006 too */
+            disabled?: boolean | null;
+            disabilityDecision?: {
+                number?: string | null;
+                /** Format: date */
+                date?: string | null;
+                /** Format: date */
+                validUntil?: string | null;
+            } | null;
+            otherParent?: {
+                firstName?: string | null;
+                middleName?: string | null;
+                lastName?: string | null;
+                personalId?: string | null;
+            } | null;
+        };
+        DeclaredPerson: {
+            firstName?: string | null;
+            middleName?: string | null;
+            lastName?: string | null;
+            personalId?: string | null;
+            /** @enum {string|null} */
+            personalIdKind?: "EGN" | "LNCH" | null;
+        };
+        ChildrenDeclaration: {
+            caseVersion: number;
+            /** @description True when the personal numbers are whole (owner in person) */
+            whole: boolean;
+            declarant: components["schemas"]["DeclaredPerson"];
+            taxResidence?: string | null;
+            children: {
+                person: components["schemas"]["DeclaredPerson"];
+                /** Format: date */
+                birthDate?: string | null;
+                residence?: string | null;
+                role?: string | null;
+                notInStateCare?: boolean | null;
+                disabled: boolean;
+                disabilityDecision?: {
+                    number?: string | null;
+                    date?: string | null;
+                    validUntil?: string | null;
+                } | null;
+                otherParent?: components["schemas"]["DeclaredPerson"] | null;
+            }[];
+        };
+        DetailsFields: {
+            firstName?: string | null;
+            middleName?: string | null;
+            lastName?: string | null;
+            egn?: string | null;
+            iban?: string | null;
+            address?: string | null;
+            phone?: string | null;
+            email?: string | null;
+            /** @description Keys as in PutDetailsRequest; every value is text ("2", "150.50") */
+            details: {
+                [key: string]: string;
+            };
+            taxResidence?: string | null;
+            /** @description The children of forms 2005 and 2006; personal numbers masked like `egn` unless revealed */
+            children?: components["schemas"]["Child"][];
+            /** @description The spouse of Appendix 10 Part V; the personal number masked like `egn` unless revealed */
+            spouse?: components["schemas"]["Spouse"] | null;
+            repairedHome?: components["schemas"]["HomeAddress"] | null;
+        };
+        DetailsResponse: {
+            case: components["schemas"]["Case"];
+            /** @description What is saved; the personal number is masked unless revealed */
+            stored: components["schemas"]["DetailsFields"];
+            /** @description From confirmed documents, only while nothing is stored */
+            suggested?: components["schemas"]["DetailsFields"] | null;
+        };
+        ComputationResponse: {
+            /** @description The case version this result belongs to */
+            caseVersion: number;
+            rulePackVersion: string;
+            /** @description SHA-256 of the rule pack files that produced the result (PV17); null for a result stored before it was kept */
+            rulePackChecksum?: string | null;
+            /** Format: date-time */
+            computedAt: string;
+            /** @description tax-engine's `Computation` unchanged (contracts/computation/README.md) */
+            computation: {
+                [key: string]: unknown;
+            };
+        };
+        MissingEntry: {
+            /** @enum {string} */
+            kind: "QUESTION" | "DOCUMENT" | "DETAIL";
+            /** @description A question key, a document type, or a details field (name, egn, address, iban, or an engine key such as children.count) */
+            key: string;
+            reason: {
+                bg: string;
+                en: string;
+            };
+            refs: string[];
+        };
+        MissingResponse: {
+            case: components["schemas"]["Case"];
+            /** @enum {string} */
+            currency: "BGN" | "EUR";
+            missing: components["schemas"]["MissingEntry"][];
+        };
+        StoredValue: {
+            key: string;
+            /** @description Normalized value (money as decimal string, date as YYYY-MM-DD) */
+            value?: unknown;
+        };
+        Items: {
+            case: components["schemas"]["Case"];
+            /** Format: uuid */
+            documentId: string;
+            docType: string;
+            /** @description The document id (confirmed proposal) or the literal `typed` */
+            source: string;
+            items: components["schemas"]["StoredValue"][];
+        };
+    };
+    responses: {
+        /** @description `audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md) */
+        AuditUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Refused by the permission check; `code` is a deny reason (`DenyReason`) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["DenyProblem"];
+            };
+        };
+        /** @description Error (problem details with a stable `code`) */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `case_changed`: someone else changed this return; reload the step */
+        CaseChanged: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description A value is not acceptable. `code` is one of invalid_money, invalid_year, invalid_date, invalid_egn,
+         *     invalid_eik, invalid_iban, invalid_checkbox, invalid_text, unknown_field_type, unknown_field,
+         *     required, or `unknown_document_type`. For field problems `detail` holds the field key; the value
+         *     is never echoed.
+         */
+        FieldProblem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: {
+        CaseId: string;
+        DocumentId: string;
+        /** @description `block` adds `step.page` (every applicable question of the current question's block, with the stored answer of each in `page.values`) for clients that show a block per page. Any other value is ignored. */
+        View: "block";
+        /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
+        IfMatch: string;
+    };
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    listCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCaseRequest"];
+            };
+        };
+        responses: {
+            /** @description The case */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description `tax_year_not_supported`, `validation_failed` or `malformed_request` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionCase: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The case with its new status (same version) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description `unknown_status` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `owner_in_person_required`: only the taxpayer in person may approve, send back or abandon; a delegate outside its grant gets `permission_missing` (also without `filing:prepare` when sending to the client), `grant_year_mismatch` or `grant_expired` (grant ended or revoked, PV11) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DenyProblem"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            /** @description `case_changed`, `illegal_transition` or `case_not_complete` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getInterview: {
+        parameters: {
+            query?: {
+                /** @description Question key to revisit (Back). A value that is not a plausible key is ignored. */
+                at?: string;
+                /** @description `block` adds `step.page` (every applicable question of the current question's block, with the stored answer of each in `page.values`) for clients that show a block per page. Any other value is ignored. */
+                view?: components["parameters"]["View"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Case, step and stored answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    putAnswer: {
+        parameters: {
+            query?: {
+                /** @description `block` adds `step.page` (every applicable question of the current question's block, with the stored answer of each in `page.values`) for clients that show a block per page. Any other value is ignored. */
+                view?: components["parameters"]["View"];
+            };
+            header?: {
+                /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Case (new version), the next step and stored answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewResponse"];
+                };
+            };
+            /**
+             * @description `unknown_question` (key malformed or unknown), an engine validation code, or `required`
+             *     when `value` is null.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["CaseChanged"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    requiredDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See tax-engine.yaml `RequiredDocument` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        documents: components["schemas"]["RequiredDocument"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listCaseDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        documents: components["schemas"]["CaseDocument"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            /** @description `case_not_found` or `proposal_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    confirmProposal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored items and the case with its new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Items"];
+                };
+            };
+            400: components["responses"]["FieldProblem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            /** @description `case_not_found` or `proposal_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `proposal_already_confirmed`, `proposal_not_confirmable` (no document type, or not pending) or `case_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    documentFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+                docType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See tax-engine.yaml `DocumentFields` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            /** @description `case_not_found` or `document_type_unknown` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getDocumentValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentValues"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    removeDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case with its new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["CaseChanged"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    enterDocumentManually: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored items and the case with its new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Items"];
+                };
+            };
+            /** @description `doc_type_required` or a field problem (see `FieldProblem`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `proposal_already_confirmed` or `case_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getDetails: {
+        parameters: {
+            query?: {
+                /** @description `egn` shows the personal number whole (owner in person only). Any other value is ignored. */
+                reveal?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The details */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailsResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `owner_in_person_required`: a delegate asked for the whole personal number; `permission_missing` / `grant_year_mismatch`: a delegate outside its grant (PV06) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DenyProblem"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    putDetails: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutDetailsRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved details (personal number masked) and the case with its new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailsResponse"];
+                };
+            };
+            /**
+             * @description `validation_failed` with `errors[{field, code}]`. Fields: `firstName`, `middleName`, `lastName`, `egn`,
+             *     `iban`, `address`, `phone`, `email`, `details.<key>`, `taxResidence`, `children`, `children[i].<field>`
+             *     (`otherParent.<field>` and `disabilityDecision.<field>` below it), `spouse.<field>`, `repairedHome.<field>`.
+             *     Codes: invalid_name, invalid_egn, invalid_iban, iban_not_bulgarian, invalid_address, invalid_phone,
+             *     invalid_email, invalid_count, invalid_money, unknown_detail, exceeds_children_count, children_count_mismatch,
+             *     invalid_residence, invalid_role, invalid_date, invalid_text, required, child_in_state_care, too_many_children,
+             *     invalid_choice, invalid_postcode. Values are never echoed.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["CaseChanged"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getChildrenDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The declaration data */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildrenDeclaration"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getComputation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The computation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputationResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["CaseChanged"];
+            /** @description `engine_unavailable`: tax-engine could not answer; nothing is stored, repeat the call; or `audit_unavailable` (see AuditUnavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMissing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The missing items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["CaseChanged"];
+            /** @description `engine_unavailable`; or `audit_unavailable` (see AuditUnavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    healthLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportMyCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's cases (an empty list when there are none) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilingExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The running build */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionInfo"];
+                };
+            };
+        };
+    };
+}

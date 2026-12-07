@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@taxfiller/api-types": "workspace:*",
     "@taxfiller/authz": "workspace:*",
     "react": "19.3.0",
     "react-dom": "19.3.0",

@@ -47,9 +47,13 @@ Index of every document: [docs/README.md](../docs/README.md).
 
 Be clear about what exists today:
 
-- **The YAML files are written by hand, from the code.** There is no generator, in either direction:
-  no DTO is generated from a contract and no contract is generated from code. DTOs (Kotlin data classes,
-  zod schemas in the BFF, pydantic models in document-service) are written by hand to match.
+- **The YAML files are written by hand, from the code.** No contract is generated from code, and no
+  server-side DTO is generated from a contract: Kotlin data classes, zod schemas in the BFF and pydantic
+  models in document-service are written by hand to match.
+- **TypeScript types are generated from every OpenAPI file** ([packages/api-types](../packages/api-types/README.md),
+  AX02; `pnpm --filter @taxfiller/api-types check` is part of `pnpm lint`). The client, the admin app and the
+  BFF use them, so for the TypeScript side a shape change in a contract fails `tsc` where the code no longer
+  fits it.
 - **Shapes are not compared with the code automatically.** The lint (`pnpm contracts:lint`, below) checks
   that each file is valid OpenAPI 3.1 or AsyncAPI 3.0 and follows the recommended style rules; a DTO and its
   contract can drift apart without any test failing. The one exception is access: `pnpm contracts:check`

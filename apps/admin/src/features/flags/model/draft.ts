@@ -10,7 +10,7 @@ export interface RuleDraft {
   variant: string;
 }
 
-export function toDraft(rule: FlagRule | null): RuleDraft {
+export function toDraft(rule: FlagRule | null | undefined): RuleDraft {
   const source = rule ?? NO_RULE;
   return {
     everyone: source.everyone,

@@ -1,0 +1,1092 @@
+/**
+ * GENERATED from contracts/openapi/tax-engine.yaml by scripts/generate.mjs. Do not edit:
+ * change the contract and run `pnpm --filter @taxfiller/api-types generate`.
+ */
+
+export interface paths {
+    "/v1/{year}/interview/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What to ask next, given the answers so far
+         * @description A pure function of the pack and the answers: same input, same step. `at` revisits an answered
+         *     (or the current) question; an unknown, non-applicable or not yet reachable key is ignored.
+         *     `outcome` is evaluated only when no applicable question is left unanswered.
+         */
+        post: operations["nextStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{year}/interview/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check one answer against its question
+         * @description An invalid answer is **not** an HTTP error: the answer is 200 with `valid: false` and a `code`.
+         *     Codes: unknown_question, required, not_an_option, not_a_list, duplicate_option, exclusive_option,
+         *     not_a_number, too_small, too_large, too_many_decimals, not_a_whole_number, not_a_country,
+         *     not_text, too_long, invalid_characters, not_a_date, out_of_range.
+         */
+        post: operations["validateAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{year}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The whole questions rule pack of the year (blocks, questions, outcomes) */
+        get: operations["getRulePack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{year}/documents/required": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which documents the answers make necessary */
+        post: operations["requiredDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{year}/documents/fields/{docType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The fields of one document type, with labels and answer types */
+        get: operations["documentFields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{year}/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The annual result of a case, with form rows and the explanation
+         * @description A pure function of the case and the year's rule pack. Only the answers that still apply are used.
+         *     Money is a string with 2 decimals; the currency follows the year (EUR from 2026). `formRows` are filled
+         *     from the year's `form.yaml` (code, label, value, provenance `refs`; 2 places half-up, except form rows 11 and 12,
+         *     which the form cuts down to whole units); `appendices` is form Part III. `verify` lists every provisional parameter and form appendix the result used.
+         */
+        post: operations["compute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{year}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Only the issues of a case (cheap, used on every answer) */
+        post: operations["validateCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{year}/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What is still needed to complete the case
+         * @description Unanswered questions, documents with too few items, and details the questionnaire does not collect.
+         */
+        post: operations["missing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anonymous quick estimate from a few numbers
+         * @description **Public: no token.** The path is listed in `taxfiller.security.public-paths`; every other computation
+         *     path still needs a token, and a bad token here is still 401. No case, nothing stored, nothing logged; an
+         *     error names the field, never the amount. The year's calculator runs on a synthetic case built from the
+         *     numbers; `low` and `high` are `result` minus and plus `estimate.band_percent` (provisional) of the tax due,
+         *     so the UI says "about". `verify` always contains `estimate.band_percent`.
+         */
+        post: operations["estimate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/actuator/health/liveness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`) */
+        get: operations["healthLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which build is running (public)
+         * @description Build identity for the admin System page (PV22): `version` and `commit` come from `TAXFILLER_VERSION` and
+         *     `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+         */
+        get: operations["version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        VersionInfo: {
+            /** @example tax-engine */
+            service: string;
+            /**
+             * @description `dev` when not set
+             * @example 1.4.0
+             */
+            version: string;
+            /**
+             * @description `unknown` when not set
+             * @example abc1234
+             */
+            commit: string;
+            /**
+             * @description `unknown` when not set
+             * @example 2026-12-01T10:00:00Z
+             */
+            builtAt: string;
+        };
+        Problem: {
+            type: string;
+            title: string;
+            status: number;
+            /** @description Stable. Seen here unauthenticated, invalid_token, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, internal_error. */
+            code: string;
+            detail?: string;
+            requestId?: string;
+            errors?: {
+                field?: string;
+                code?: string;
+            }[];
+        };
+        /**
+         * @description A decimal amount with 2 places as a string, rounded half-up (form rows 11 and 12 of Part IV are cut down to whole units, still written with 2 places). Never a JSON number.
+         * @example 1234.50
+         * @example -306.77
+         */
+        Money: string;
+        CaseItem: {
+            id: string;
+            docType: string;
+            /** @description SCANNED or TYPED */
+            source?: string;
+            /** @description Field values of the confirmed document item; never logged */
+            fields?: {
+                [key: string]: string | null;
+            };
+        };
+        CaseInput: {
+            packVersion?: string | null;
+            /** @description Answers by question key; only those that still apply are used */
+            answers?: {
+                [key: string]: unknown;
+            };
+            items?: components["schemas"]["CaseItem"][];
+            /** @description Values the questionnaire does not collect (children.count, relief.*, advance.freelance, selfinsured.months), as strings */
+            details?: {
+                [key: string]: string | null;
+            };
+        };
+        Transfer: {
+            /** @example tr-1 */
+            id: string;
+            /** @enum {string} */
+            kind: "REAL_ESTATE" | "SECURITIES";
+            refs: string[];
+            /** @description The person's part: a share of a co-owned property is applied */
+            proceeds: components["schemas"]["Money"];
+            cost: components["schemas"]["Money"];
+            /** @description Signed */
+            gain: components["schemas"]["Money"];
+            /** @description The gain when exempt */
+            exemptGain: components["schemas"]["Money"];
+            /** @description Why the gain is not taxed (regulated_market, home_over_3y, property_over_5y, land_over_5y, inherited), null when taxed */
+            exemption: string | null;
+            /**
+             * @description Appendix 5 income code: 501, 502 (Table 1); 508, 5082, 509 (Table 2)
+             * @example 501
+             */
+            code: string;
+            /** @description Property only: Table 1 column 6 (10% of a positive gain; 0 when exempt) */
+            statutoryExpenses?: components["schemas"]["Money"];
+            /** @description Code 502 only: the part of the price received in the year (column 7) */
+            received?: components["schemas"]["Money"];
+            /** @description Property only: Table 1 column 9, the taxable income of the year. A lot has none: Table 2 nets the year (Computation.securities) */
+            taxable?: components["schemas"]["Money"];
+        };
+        /** @description Appendix 5 Table 2 (чл. 33, ал. 3) over the taxed lots; exempt lots are in no row */
+        SecuritiesTable: {
+            /** @description One per code in the order of the form (508, 5082, 509), columns 3 to 6 */
+            rows: {
+                /** @example 508 */
+                code: string;
+                proceeds: components["schemas"]["Money"];
+                cost: components["schemas"]["Money"];
+                /** @description Sum of the gains per trade */
+                gains: components["schemas"]["Money"];
+                /** @description Sum of the losses per trade */
+                losses: components["schemas"]["Money"];
+                refs: string[];
+            }[];
+            /** @description Row 4 column 5 */
+            gains: components["schemas"]["Money"];
+            /** @description Row 4 column 6 */
+            losses: components["schemas"]["Money"];
+            /** @description Row 5 */
+            net: components["schemas"]["Money"];
+            /** @description Row 6 */
+            expenses: components["schemas"]["Money"];
+            /** @description Row 7 */
+            taxable: components["schemas"]["Money"];
+            refs: string[];
+        };
+        Equalisation: {
+            months: {
+                month: number;
+                minimum: components["schemas"]["Money"];
+                maximum: components["schemas"]["Money"];
+                advanceIncome: components["schemas"]["Money"];
+            }[];
+            activityIncome: components["schemas"]["Money"];
+            employmentIncome: components["schemas"]["Money"];
+            minimumTotal: components["schemas"]["Money"];
+            maximumTotal: components["schemas"]["Money"];
+            insurableIncome: components["schemas"]["Money"];
+            /** @enum {string} */
+            limit: "NONE" | "MINIMUM" | "MAXIMUM" | "EMPLOYMENT";
+            pensionDue: components["schemas"]["Money"];
+            healthDue: components["schemas"]["Money"];
+            /** @description Full amount for the year; reduces the tax base */
+            contributionsDue: components["schemas"]["Money"];
+            advancePaid: components["schemas"]["Money"];
+            /** @description Above 0 to pay */
+            balance: components["schemas"]["Money"];
+            refs: string[];
+        };
+        Income: {
+            /** @example inc-1 */
+            id: string;
+            /**
+             * @description TRANSFER = taxed part of sales (appendix 5); OTHER = other sources under чл. 35 (appendix 6)
+             * @enum {string}
+             */
+            category: "EMPLOYMENT" | "FREELANCE" | "RENT" | "TRANSFER" | "OTHER";
+            appendix: string;
+            /** @description Provenance: `answer:<key>`, `item:<id>`, `detail:<key>` */
+            refs: string[];
+            gross: components["schemas"]["Money"];
+            statutoryExpenses: components["schemas"]["Money"];
+            contributions: components["schemas"]["Money"];
+            taxable: components["schemas"]["Money"];
+            taxWithheld: components["schemas"]["Money"];
+            advancePaid: components["schemas"]["Money"];
+            /**
+             * @description Income code of the Appendix 3 or 4 code table (304, 307, 3061, 401...); absent for employment and sales and when the documents and answers do not tell it
+             * @example 307
+             */
+            code?: string;
+            /** @description Statutory expense rate in percent ("25"); for Appendix 3 it names the column of Part II (60, 40, 25) */
+            expenseRate?: string;
+            /** @description EIK of the payer whose document gave the income (Appendix 3 Part I lists payers of codes 304 and 307) */
+            payerEik?: string;
+            /** @description Name of that payer as on its document */
+            payerName?: string;
+        };
+        Relief: {
+            /** @example children */
+            key: string;
+            article: string;
+            claimed: components["schemas"]["Money"];
+            allowed: components["schemas"]["Money"];
+            alreadyApplied: components["schemas"]["Money"];
+            /**
+             * @description Children reliefs only, when the person uses the remainder another parent left (answer L1 "partly"): what the other
+             *     parent used (Appendix 10 Part VI row 4, Part VII row 3, answers L1A, L1B); `claimed` is then the full amount less it.
+             *     Left out otherwise.
+             */
+            usedByOther?: components["schemas"]["Money"];
+            /**
+             * @description Children reliefs only, for the first parent (L1 "no"): the part the base could not take, which the other parent may
+             *     use in their own return (чл. 22в, ал. 4; чл. 22г, ал. 4). Left out when nothing is left.
+             */
+            remainder?: components["schemas"]["Money"];
+            refs: string[];
+            /**
+             * @description The documents the claim was made of, left out when there are none: `home_repair_invoice` for home_repair
+             *     (Appendix 10 Part VIII т. 6: number, date, issuer EIK, total paid by the document) and `mortgage_bank_certificate`
+             *     for mortgage_interest (Part V: contract number and date, bank EIK, interest on the first part of the principal).
+             *     The issuer's name and a personal number never reach the engine.
+             */
+            documents?: {
+                /** @description The item id */
+                id: string;
+                refs: string[];
+                number?: string;
+                /** Format: date */
+                date?: string;
+                issuerEik?: string;
+                amount: components["schemas"]["Money"];
+            }[];
+        };
+        TaxResult: {
+            /**
+             * @description Percent as text
+             * @example 10
+             */
+            rate: string;
+            due: components["schemas"]["Money"];
+            /** @description Form Part IV row 6: tax withheld or paid by payers of income; never the advance tax the person paid themselves */
+            withheld: components["schemas"]["Money"];
+            /** @description Form Part IV row 8: advance tax the person paid themselves (form 4001) */
+            advancePaid: components["schemas"]["Money"];
+            /** @description Form Part IV row 5: the cashless-payment relief */
+            credits: components["schemas"]["Money"];
+            /** @description Form Part IV row 7: due minus credits minus withheld; negative when more was deducted than the tax */
+            afterDeductions: components["schemas"]["Money"];
+            /** @description Row 7 minus row 8: below 0 overpaid (row 12), above 0 to pay (row 9) */
+            result: components["schemas"]["Money"];
+            discount: {
+                eligible: boolean;
+                /** @description 5% of the whole tax to pay (form Part IV row 10), capped */
+                amount: components["schemas"]["Money"];
+                /** @description Tax to pay minus the discount (row 11), 0 when nothing is to pay; keeps cents here, the form row 11 is cut down to whole units */
+                toPayAfter: components["schemas"]["Money"];
+            };
+        };
+        FormRow: {
+            /** @description Stable code from the year's form.yaml, such as `main.IV.tax_due` or `app1.employer[2].taxable_income`; never an official row number */
+            code: string;
+            label: components["schemas"]["Text"];
+            value: components["schemas"]["Money"];
+            /** @description Provenance of the source the row was read from (empty for a relief that was not claimed) */
+            refs: string[];
+        };
+        Step: {
+            id: string;
+            label: components["schemas"]["Text"];
+            value: components["schemas"]["Money"];
+            article?: string | null;
+            inputs: string[];
+            refs: string[];
+        };
+        Issue: {
+            /** @enum {string} */
+            severity: "ERROR" | "WARNING";
+            code: string;
+            refs: string[];
+            text: components["schemas"]["Text"];
+        };
+        Missing: {
+            /** @enum {string} */
+            kind: "QUESTION" | "DOCUMENT" | "DETAIL";
+            key: string;
+            reason: components["schemas"]["Text"];
+            refs: string[];
+        };
+        Computation: {
+            taxYear: number;
+            /**
+             * @description Follows the tax year (EUR from 2026)
+             * @enum {string}
+             */
+            currency: "BGN" | "EUR";
+            packVersion: string;
+            /** @description SHA-256 (64 lower case hex characters) over the files of the year's rule pack, in name order; names the exact pack bytes the result came from */
+            packChecksum: string;
+            incomes: components["schemas"]["Income"][];
+            /** @description Sales reported in appendix 5 (H18), taxed or exempt */
+            transfers: components["schemas"]["Transfer"][];
+            /** @description Appendix 5 Table 2; null when no lot was taxed (DX13) */
+            securities?: components["schemas"]["SecuritiesTable"] | null;
+            totalBase: components["schemas"]["Money"];
+            reliefs: components["schemas"]["Relief"][];
+            /** @description Form Part IV row 2 and Appendix 10 Part VIII: what the reliefs took off totalBase (the employer-applied part included, the cashless relief excluded) */
+            totalReliefs: components["schemas"]["Money"];
+            taxableBase: components["schemas"]["Money"];
+            tax: components["schemas"]["TaxResult"];
+            /** @description Yearly contribution balance of a self-insured person (H16); null when F3 is not yes or it could not be computed */
+            equalisation?: components["schemas"]["Equalisation"] | null;
+            /** @description What the engine knows of the Part I checkboxes. Item 10 (insured under чл. 40, ал. 5 ЗЗО) is not asked by the questionnaire and is not here. */
+            partI: {
+                /** @description Item 9: the person pays their own social security (answer F3 is yes) */
+                selfInsured: boolean;
+            };
+            /** @description Rows of form 2001 and its appendices filled from the year's form.yaml (H21), in model order */
+            formRows: components["schemas"]["FormRow"][];
+            /** @description Form Part III, the ids of the appendices with at least one non-zero row, such as ["1","4"] */
+            appendices: string[];
+            /** @description Form Part III rows 14.1, 15 and 16, in that order, for the documents that belong to the return besides the appendices */
+            attachments: {
+                /**
+                 * @description Form number: 2004 statement of the final insurable income (row 14.1, a self-insured person), 2005 declaration under чл. 22в, ал. 8 (row 15, children relief claimed), 2006 declaration under чл. 22г, ал. 7 (row 16, relief for children with disabilities claimed)
+                 * @enum {string}
+                 */
+                id: "2004" | "2005" | "2006";
+                /** @example 14.1 */
+                partIIIRow: string;
+                title: components["schemas"]["Text"];
+            }[];
+            steps: components["schemas"]["Step"][];
+            issues: components["schemas"]["Issue"][];
+            /** @description Every provisional parameter (and `form.appendix.<id>`) the result used */
+            verify: string[];
+        };
+        /** @description Every number is optional. Money is a string with at most 2 decimals. */
+        EstimateInput: {
+            taxYear: number;
+            /** @example 18000.00 */
+            employmentTaxable?: string;
+            employmentTaxWithheld?: string;
+            freelanceGross?: string;
+            rentGross?: string;
+            rentTaxPaid?: string;
+            children?: number;
+            /** @description Counted as a voluntary pension contribution, with its cap of 10% of the base */
+            otherReliefs?: string;
+        };
+        EstimateResponse: {
+            currency: string;
+            result: components["schemas"]["Money"];
+            low: components["schemas"]["Money"];
+            high: components["schemas"]["Money"];
+            verify: string[];
+        };
+        Text: {
+            bg: string;
+            en: string;
+        };
+        Option: {
+            value: string;
+            label: components["schemas"]["Text"];
+            /** @description Picking it clears the others on a multi-choice question ("None of these") */
+            exclusive?: boolean;
+        };
+        /**
+         * @description A client that meets a value it does not know renders a TEXT field and sends the raw string.
+         * @enum {string}
+         */
+        QuestionType: "SINGLE" | "MULTI" | "MONEY" | "NUMBER" | "PERCENT" | "COUNTRY" | "TEXT" | "DATE";
+        /**
+         * @description Condition language for "ask this when": `{eq:[key,value]}`, `{in:[key,[values]]}`,
+         *     `{includes:[key,value]}`, `{answered:key}`, `{not:cond}`, `{all:[conds]}`, `{any:[conds]}`.
+         *     Present on questions and outcomes in the full pack (`GET /questions`); the step's `question` and
+         *     `outcome` are the pack's objects as they are, so they carry `when` too (clients ignore it).
+         */
+        Condition: {
+            [key: string]: unknown;
+        };
+        Question: {
+            key: string;
+            block: string;
+            type: components["schemas"]["QuestionType"];
+            text: components["schemas"]["Text"];
+            help?: components["schemas"]["Text"];
+            /** @description Only SINGLE and MULTI have options (at least two) */
+            options?: components["schemas"]["Option"][];
+            when?: components["schemas"]["Condition"];
+            /** @description Bound for MONEY, NUMBER, PERCENT */
+            min?: number;
+            max?: number;
+            /** @description For TEXT, default 500 */
+            maxLength?: number;
+            placeholder?: components["schemas"]["Text"];
+            guide?: components["schemas"]["Text"];
+        };
+        Block: {
+            key: string;
+            title: components["schemas"]["Text"];
+            guide?: components["schemas"]["Text"];
+        };
+        Outcome: {
+            key: string;
+            when?: components["schemas"]["Condition"];
+            needsReturn: boolean;
+            /**
+             * @description Why the interview stops here; the client draws one stop screen per reason (UI 4, screens 9 to 12).
+             *     `noReturn`: the person need not file (then `needsReturn` is false). `notCovered`: the situation is
+             *     outside what the product supports. `handoff`: supported only with an accountant. The loader refuses
+             *     any other value, and a `noReturn` with `needsReturn: true` or another reason with `needsReturn: false`.
+             *     A client that meets a value it does not know shows the generic stop screen.
+             * @enum {string}
+             */
+            reason: "noReturn" | "notCovered" | "handoff";
+            title: components["schemas"]["Text"];
+            text: components["schemas"]["Text"];
+            /** @description The rule is marked [verify]; the app adds the not-legal-advice line. */
+            verify?: boolean;
+        };
+        RulePack: {
+            taxYear: number;
+            /** @example 2026.0.4 */
+            version: string;
+            /** @description SHA-256 (64 lower case hex characters) over the files of the year's rule pack, in name order */
+            packChecksum: string;
+            /** @enum {string} */
+            currency: "BGN" | "EUR";
+            blocks: components["schemas"]["Block"][];
+            questions: components["schemas"]["Question"][];
+            outcomes: components["schemas"]["Outcome"][];
+        };
+        NextRequest: {
+            /** @description Stored answers by question key (strings, arrays of strings, integers, decimal strings) */
+            answers?: {
+                [key: string]: unknown;
+            };
+            /** @description Question key to revisit */
+            at?: string | null;
+            /** @description `block` adds `page` to the step; any other value is ignored */
+            view?: string | null;
+        };
+        ValidateRequest: {
+            key: string;
+            /** @description The answer; its JSON type depends on the question type */
+            value?: unknown;
+        };
+        ValidateResponse: {
+            valid: boolean;
+            /** @description Present when `valid` is false */
+            code?: string | null;
+        };
+        Progress: {
+            answered: number;
+            total: number;
+        };
+        BlockState: {
+            key: string;
+            title: components["schemas"]["Text"];
+            /** @enum {string} */
+            state: "done" | "current" | "todo";
+            guide?: components["schemas"]["Text"];
+        };
+        InterviewStep: {
+            /** @description The next question, or null when the interview is complete */
+            question: components["schemas"]["Question"] | null;
+            done: boolean;
+            /** @description Key of the last applicable, answered question before `question` (Back target) */
+            previous: string | null;
+            progress: components["schemas"]["Progress"];
+            blocks: components["schemas"]["BlockState"][];
+            /** @description Stored answers that no longer apply because an earlier answer changed (keys the pack no longer declares are not listed) */
+            obsolete: string[];
+            packVersion: string;
+            /** @description SHA-256 of the rule pack files, as in the computation */
+            packChecksum: string;
+            /** @description Question format version (1). A client that supports less shows "update the app". */
+            schemaVersion: number;
+            blockStart: boolean;
+            /** @description Only with `view=block` while a question is shown; omitted otherwise */
+            page?: components["schemas"]["BlockPage"] | null;
+            /** @description End-of-interview screen. Null while a question is shown. Serialized as null, not omitted. */
+            outcome?: components["schemas"]["Outcome"] | null;
+            /**
+             * @description Only with `outcome`: key of the question that decided it, the last answered question (in pack order)
+             *     that the outcome's `when` reads. "Change my answer" goes back to it (`?at=<key>`). Omitted without an outcome.
+             */
+            outcomeQuestion?: string;
+        };
+        /** @description Every applicable question of one block, in pack order */
+        BlockPage: {
+            block: string;
+            questions: components["schemas"]["Question"][];
+            /** @description Added by filing-service, not by tax-engine. Stored answers of the page's questions by key; keys without an answer are absent. */
+            values?: {
+                [key: string]: unknown;
+            };
+        };
+        RequiredDocumentsRequest: {
+            answers?: {
+                [key: string]: unknown;
+            };
+        };
+        RequiredDocument: {
+            docType: string;
+            required: boolean;
+            /** @description How many are needed; absent or null means any number */
+            count?: number | null;
+            title: components["schemas"]["Text"];
+            help: components["schemas"]["Text"];
+            /** @description Question keys behind the requirement */
+            because: string[];
+            /** @description More documents than `count` may be added (employers, sold properties, donations); the app offers "add another" */
+            repeatable?: boolean;
+            /** @description The text field whose value names one document in a list; filing-service sends it back as `label` */
+            labelField?: string;
+            /** @description Document types that stand in for this one when counting what is missing (the payer's annual certificate sb_45_5 for its payment slips); absent when none */
+            satisfiedBy?: string[];
+        };
+        DocumentFieldOption: {
+            value: string;
+            label: components["schemas"]["Text"];
+        };
+        DocumentField: {
+            key: string;
+            label: components["schemas"]["Text"];
+            /** @enum {string} */
+            type: "text" | "money" | "date" | "year" | "eik" | "egn" | "iban" | "checkbox" | "choice";
+            required: boolean;
+            /** @description Only for `choice`, the allowed values, each with a label in both languages */
+            options?: components["schemas"]["DocumentFieldOption"][];
+        };
+        DocumentFields: {
+            docType: string;
+            /** @description True when document-service has a scanner template for this type */
+            scanned: boolean;
+            fields: components["schemas"]["DocumentField"][];
+        };
+    };
+    responses: {
+        /** @description Error (problem details with a stable `code`) */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: {
+        /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+        Year: number;
+    };
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    nextStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NextRequest"];
+            };
+        };
+        responses: {
+            /** @description The step */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewStep"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    validateAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateRequest"];
+            };
+        };
+        responses: {
+            /** @description Verdict */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidateResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getRulePack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack as loaded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulePack"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    requiredDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequiredDocumentsRequest"];
+            };
+        };
+        responses: {
+            /** @description Documents with counts and the question keys behind each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        documents: components["schemas"]["RequiredDocument"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    documentFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+                docType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Field list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFields"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `tax_year_not_supported` or `document_type_unknown` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    compute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseInput"];
+            };
+        };
+        responses: {
+            /** @description The computation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Computation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    validateCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseInput"];
+            };
+        };
+        responses: {
+            /** @description The issues */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        issues: components["schemas"]["Issue"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    missing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseInput"];
+            };
+        };
+        responses: {
+            /** @description The gaps, questions first in questionnaire order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        missing: components["schemas"]["Missing"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    estimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateInput"];
+            };
+        };
+        responses: {
+            /** @description The estimate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateResponse"];
+                };
+            };
+            /** @description `tax_year_required`, `invalid_amount` (detail = field name) or `malformed_request` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `year_not_supported` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    healthLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The running build */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionInfo"];
+                };
+            };
+        };
+    };
+}

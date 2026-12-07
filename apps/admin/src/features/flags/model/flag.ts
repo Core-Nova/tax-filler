@@ -1,43 +1,15 @@
+import type { components } from '@taxfiller/api-types';
 import { ROLES, type RoleName } from '@taxfiller/authz';
 
 export type FlagValue = boolean | string;
 
-export interface FlagRule {
-  everyone: boolean;
-  percentage: number | null;
-  allowList: string[];
-  roles: string[];
-  variant: string | null;
-}
-
-export interface FlagDefinition {
-  key: string;
-  description: string;
-  owner: string;
-  type: 'boolean' | 'variant';
-  default: FlagValue;
-  client: boolean;
-  removeBy: string;
-  variants: string[];
-  rule: FlagRule | null;
-}
+export type FlagRule = components['schemas']['FlagRule'];
+export type FlagDefinition = components['schemas']['FlagState'];
 
 /** One row of `GET /api/admin/flags`. */
-export interface AdminFlag {
-  flag: FlagDefinition;
-  /** What an anonymous caller gets now. */
-  effective: FlagValue;
-  updatedBy: string | null;
-  updatedAt: string | null;
-}
+export type AdminFlag = components['schemas']['AdminFlagList']['flags'][number];
 
-export interface FlagChange {
-  id: number;
-  changedBy: string;
-  changedAt: string;
-  oldRule: FlagRule | null;
-  newRule: FlagRule | null;
-}
+export type FlagChange = components['schemas']['FlagChange'];
 
 /** Roles a flag rule can target: every role of the catalogue. */
 export const RULE_ROLES: readonly RoleName[] = Object.keys(ROLES) as RoleName[];
@@ -56,7 +28,7 @@ export function isStale(removeBy: string, today: Date): boolean {
 }
 
 /** One line for the table: who the rule lets in. */
-export function ruleSummary(rule: FlagRule | null): string {
+export function ruleSummary(rule: FlagRule | null | undefined): string {
   if (!rule) return 'Default';
   if (rule.everyone) return 'Everyone';
   const parts: string[] = [];
@@ -77,7 +49,7 @@ export interface FieldChange {
 }
 
 /** The fields that differ between the current rule and the edited one, as readable text. */
-export function diffRules(before: FlagRule | null, after: FlagRule): FieldChange[] {
+export function diffRules(before: FlagRule | null | undefined, after: FlagRule): FieldChange[] {
   const old = before ?? NO_RULE;
   const rows: FieldChange[] = [
     { field: 'Everyone', from: old.everyone ? 'on' : 'off', to: after.everyone ? 'on' : 'off' },

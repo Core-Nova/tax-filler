@@ -1,15 +1,9 @@
+import type { components } from '@taxfiller/api-types';
+
 /** Shapes of the delegation routes (PV10): the acting context as the browser sees it and the exchange's refusals. */
 
 /** What `POST /api/v1/clients/{grantId}/session` and `GET /api/v1/me` show of an acting context (no token). */
-export interface ActingView {
-  grantId: string;
-  clientUserId: string;
-  /** When the current acting token ends; the BFF renews it while the grant lasts. */
-  expiresAt: string;
-  grantExpiresAt: string | null;
-  scopes: string[];
-  taxYears: number[];
-}
+export type ActingView = components['schemas']['Acting'];
 
 /** Deny reasons the exchange answers in `error_description` and the BFF passes on as a 403 `code`. */
 export const EXCHANGE_DENY_CODES = new Set([

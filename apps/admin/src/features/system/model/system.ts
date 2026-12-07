@@ -1,20 +1,10 @@
+import type { components } from '@taxfiller/api-types';
+
 import { ApiError } from '../../../api/http';
 
 /** One service on the System page, as `GET /api/admin/system/versions` lists it (contracts/openapi/bff.yaml). */
-export interface ServiceVersion {
-  service: string;
-  status: 'up' | 'unreachable';
-  version: string;
-  commit: string;
-  builtAt: string;
-  drift: boolean;
-}
-
-export interface SystemVersions {
-  environment: string;
-  drift: boolean;
-  services: ServiceVersion[];
-}
+export type SystemVersions = components['schemas']['SystemVersions'];
+export type ServiceVersion = SystemVersions['services'][number];
 
 /** The values a service reports when it was built without version information. */
 const UNSET = new Set(['', 'unknown']);

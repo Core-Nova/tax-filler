@@ -1,32 +1,20 @@
-/** Shapes the finish routes read from filing-service and submission-service (contracts/openapi). */
+/**
+ * Shapes of the finish routes. What the BFF sends is the generated bff.yaml type; what it reads from
+ * filing-service and tax-engine (`MissingEntry`, `Issue`, `Computation`) are the parts it uses, kept
+ * in step with those contracts by test/contractTypes.test.ts.
+ */
+import type { components } from '@taxfiller/api-types';
 
-export interface Localized {
-  bg: string;
-  en: string;
-}
+type Bff = components['schemas'];
 
-export interface EditTarget {
-  screen: 'interview' | 'documents' | 'details';
-  key: string;
-}
+export type Localized = Bff['Localized'];
+export type EditTarget = Bff['EditTarget'];
 
-export interface CaseSummary {
-  id: string;
-  taxYear: number;
-  currency: string;
-  status: string;
-  version: number;
-  /** Why the client sent the return back (PV11), until the next status change; absent otherwise. */
-  statusNote?: string;
-}
+/** A case as the BFF sends it (filing-service `Case`, keys only). */
+export type CaseSummary = Bff['Case'];
 
 /** The stop screen a case's interview ended in, as filing-service saves it (keys only). */
-export interface SavedOutcome {
-  key: string;
-  reason: 'noReturn' | 'notCovered' | 'handoff';
-  questionKey: string | null;
-  packVersion: string | null;
-}
+export type SavedOutcome = Bff['SavedOutcome'];
 
 export interface MissingEntry {
   kind: 'QUESTION' | 'DOCUMENT' | 'DETAIL';
@@ -52,12 +40,7 @@ export interface Computation {
   verify?: string[];
 }
 
-export interface Preparation {
-  id: string;
-  caseId: string;
-  caseVersion: number;
-  createdAt: string;
-}
+export type Preparation = Bff['Preparation'];
 
 /** Why a finish operation did not succeed; the route turns it into a problem response. */
 export interface Failure {
@@ -78,21 +61,9 @@ export type Outcome<T> = { ok: true; status: number; value: T } | Failure;
 
 export const ok = <T>(value: T, status = 200): Outcome<T> => ({ ok: true, status, value });
 
-export type StageId = 'questions' | 'documents' | 'details' | 'review' | 'prepared';
-export type StageState = 'not_started' | 'in_progress' | 'done';
+export type HomeView = Bff['HomeView'];
+export type StageId = HomeView['stages'][number]['id'];
+export type StageState = HomeView['stages'][number]['state'];
 
 /** The place "Continue" leads to; the client maps it to a route. */
-export interface HomeNext {
-  screen: 'interview' | 'documents' | 'details' | 'review' | 'prepared';
-  /** The question, document or detail to open; absent means "where you left off". */
-  key?: string;
-}
-
-/** `GET /api/v1/home`: where the person stands, from what filing-service already reports. */
-export interface HomeView {
-  case: CaseSummary | null;
-  stages: { id: StageId; state: StageState }[];
-  progress: { answered: number; total: number } | null;
-  missingCount: number;
-  next: HomeNext;
-}
+export type HomeNext = HomeView['next'];

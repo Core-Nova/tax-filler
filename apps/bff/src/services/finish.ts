@@ -22,6 +22,19 @@ export interface Principal {
 /** Budget for the optional document lookup that names the tile behind an `item:` ref. */
 const DOC_LOOKUP_MS = 2000;
 const MISSING_KINDS = ['QUESTION', 'DOCUMENT', 'DETAIL'];
+const CURRENCIES: readonly CaseSummary['currency'][] = ['BGN', 'EUR'];
+const CASE_STATUSES: readonly CaseSummary['status'][] = [
+  'in_progress',
+  'ready_for_review',
+  'prepared',
+  'awaiting_client_approval',
+  'approved',
+  'abandoned',
+];
+
+function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
+  return typeof value === 'string' && (values as readonly string[]).includes(value);
+}
 
 export interface PdfResult {
   stream: Readable;
@@ -67,8 +80,8 @@ export function toCase(raw: unknown): CaseSummary | null {
   if (
     typeof c.id !== 'string' ||
     typeof c.taxYear !== 'number' ||
-    typeof c.currency !== 'string' ||
-    typeof c.status !== 'string' ||
+    !isOneOf(CURRENCIES, c.currency) ||
+    !isOneOf(CASE_STATUSES, c.status) ||
     typeof c.version !== 'number'
   ) {
     return null;

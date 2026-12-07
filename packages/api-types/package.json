@@ -3,14 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "TypeScript types generated from contracts/openapi/bff.yaml.",
+  "description": "TypeScript types generated from every contract in contracts/openapi.",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "generate": "node scripts/generate.mjs",
     "check": "node scripts/generate.mjs --check",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/generate.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.9.0",

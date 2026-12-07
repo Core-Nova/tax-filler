@@ -1,10 +1,9 @@
-import { api } from '../../../api/http';
-import type { AdminFlag, FlagChange, FlagRule } from '../model/flag';
+import type { components } from '@taxfiller/api-types';
 
-export interface FlagList {
-  environment: string;
-  flags: AdminFlag[];
-}
+import { api } from '../../../api/http';
+import type { FlagChange, FlagRule } from '../model/flag';
+
+export type FlagList = components['schemas']['AdminFlagList'];
 
 export function listFlags(): Promise<FlagList> {
   return api<FlagList>('/api/admin/flags');

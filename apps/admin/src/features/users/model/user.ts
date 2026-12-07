@@ -1,18 +1,11 @@
+import type { components } from '@taxfiller/api-types';
 import { ROLES, type RoleName } from '@taxfiller/authz';
 
 import { ApiError } from '../../../api/http';
 
-export type UserStatus = 'active' | 'locked' | 'unverified' | 'deletion_requested';
+export type UserStatus = components['schemas']['AdminUser']['status'];
 
-export interface AdminUser {
-  id: string;
-  email: string;
-  status: UserStatus;
-  roles: string[];
-  createdAt: string;
-  lastSignInAt: string | null;
-  mfaEnabled: boolean;
-}
+export type AdminUser = components['schemas']['AdminUser'];
 
 export interface UserSession {
   id: string;

@@ -37,31 +37,31 @@ Needs `pnpm infra:up` (Redis) and identity-service on :8081. Image: `apps/bff/Do
 
 Environment variables, parsed with zod in `src/config.ts` (defaults are for local development):
 
-| Variable                                                | Default                             | Meaning                                                                                         |
-| ------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `PORT`, `HOST`                                          | `8080`, `0.0.0.0`                   | Listen address                                                                                  |
-| `IDENTITY_ISSUER`                                       | `http://localhost:8081`             | Token issuer as seen by the browser                                                             |
-| `IDENTITY_INTERNAL_URL`                                 | `http://localhost:8081`             | Where this process reaches identity-service                                                     |
-| `CLIENT_ID`, `CLIENT_SECRET`                            | `taxfiller-bff`, dev secret         | OIDC client of the BFF                                                                          |
-| `PUBLIC_URL`, `APP_URL`                                 | `:8080`, `:8082`                    | Own public address, web app address                                                             |
-| `FILING_URL`, `DOCUMENT_URL`                            | `:8084`, `:8085`                    | Upstream services                                                                               |
-| `SUBMISSION_URL`                                        | `http://localhost:8089`             | submission-service: prepared returns and their PDF                                              |
-| `ADMIN_URL`                                             | `http://localhost:8087`             | admin-service, the feature flag snapshot                                                        |
-| `FLAGS_CLIENT_ID`, `FLAGS_CLIENT_SECRET`                | `taxfiller-bff-service`, dev secret | client_credentials client for the flag snapshot (scope `flags:read`, token cached until expiry) |
-| `FLAGS_SERVICE_TOKEN`                                   | none                                | Fixed `flags:read` token; when set it replaces the client-credentials fetch                     |
-| `ADMIN_CLIENT_ID`, `ADMIN_CLIENT_SECRET`                | `taxfiller-admin`, dev secret       | OIDC client of the admin panel                                                                  |
-| `ADMIN_APP_ORIGIN`                                      | `http://localhost:8088`             | Origin of `apps/admin`; `/api/admin/**` answers only to it (else 404) and gets CORS             |
-| `ADMIN_SESSION_IDLE_MINUTES`, `ADMIN_SESSION_MAX_HOURS` | `15`, `8`                           | Admin session lifetime                                                                          |
-| `IDENTITY_ADMIN_URL`                                    | `IDENTITY_INTERNAL_URL`             | Identity's `/admin/users` API                                                                   |
-| `FLAGS_ENVIRONMENT`, `FLAGS_REFRESH_SECONDS`            | `dev`, `30`                         | Flag environment and refresh period                                                             |
-| `VERSION_ENVIRONMENT`                                   | `FLAGS_ENVIRONMENT`                 | Environment name on the admin System page (PV22)                                                |
-| `TAXFILLER_VERSION`, `TAXFILLER_COMMIT`, `TAXFILLER_BUILT_AT` | `dev`, `unknown`, `unknown`   | This build, answered by `GET /version` (set by the image build or the deployment)               |
-| `FLAGS_REGISTRY_PATH`                                   | `flags/registry.yaml` in the repo   | Registry file when it is elsewhere                                                              |
-| `REDIS_URL`                                             | `redis://:dev-redis@localhost:6379` | Session store                                                                                   |
-| `AUDIENCE`                                              | `taxfiller-api`                     | Expected token audience                                                                         |
-| `COOKIE_SECURE`                                         | `false`                             | `true` behind TLS (cookie gets the `__Host-` prefix)                                            |
-| `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS`             | `30`, `12`                          | Session lifetime                                                                                |
-| `LOG_LEVEL`                                             | `info`                              | Log level                                                                                       |
+| Variable                                                      | Default                             | Meaning                                                                                         |
+| ------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `PORT`, `HOST`                                                | `8080`, `0.0.0.0`                   | Listen address                                                                                  |
+| `IDENTITY_ISSUER`                                             | `http://localhost:8081`             | Token issuer as seen by the browser                                                             |
+| `IDENTITY_INTERNAL_URL`                                       | `http://localhost:8081`             | Where this process reaches identity-service                                                     |
+| `CLIENT_ID`, `CLIENT_SECRET`                                  | `taxfiller-bff`, dev secret         | OIDC client of the BFF                                                                          |
+| `PUBLIC_URL`, `APP_URL`                                       | `:8080`, `:8082`                    | Own public address, web app address                                                             |
+| `FILING_URL`, `DOCUMENT_URL`                                  | `:8084`, `:8085`                    | Upstream services                                                                               |
+| `SUBMISSION_URL`                                              | `http://localhost:8089`             | submission-service: prepared returns and their PDF                                              |
+| `ADMIN_URL`                                                   | `http://localhost:8087`             | admin-service, the feature flag snapshot                                                        |
+| `FLAGS_CLIENT_ID`, `FLAGS_CLIENT_SECRET`                      | `taxfiller-bff-service`, dev secret | client_credentials client for the flag snapshot (scope `flags:read`, token cached until expiry) |
+| `FLAGS_SERVICE_TOKEN`                                         | none                                | Fixed `flags:read` token; when set it replaces the client-credentials fetch                     |
+| `ADMIN_CLIENT_ID`, `ADMIN_CLIENT_SECRET`                      | `taxfiller-admin`, dev secret       | OIDC client of the admin panel                                                                  |
+| `ADMIN_APP_ORIGIN`                                            | `http://localhost:8088`             | Origin of `apps/admin`; `/api/admin/**` answers only to it (else 404) and gets CORS             |
+| `ADMIN_SESSION_IDLE_MINUTES`, `ADMIN_SESSION_MAX_HOURS`       | `15`, `8`                           | Admin session lifetime                                                                          |
+| `IDENTITY_ADMIN_URL`                                          | `IDENTITY_INTERNAL_URL`             | Identity's `/admin/users` API                                                                   |
+| `FLAGS_ENVIRONMENT`, `FLAGS_REFRESH_SECONDS`                  | `dev`, `30`                         | Flag environment and refresh period                                                             |
+| `VERSION_ENVIRONMENT`                                         | `FLAGS_ENVIRONMENT`                 | Environment name on the admin System page (PV22)                                                |
+| `TAXFILLER_VERSION`, `TAXFILLER_COMMIT`, `TAXFILLER_BUILT_AT` | `dev`, `unknown`, `unknown`         | This build, answered by `GET /version` (set by the image build or the deployment)               |
+| `FLAGS_REGISTRY_PATH`                                         | `flags/registry.yaml` in the repo   | Registry file when it is elsewhere                                                              |
+| `REDIS_URL`                                                   | `redis://:dev-redis@localhost:6379` | Session store                                                                                   |
+| `AUDIENCE`                                                    | `taxfiller-api`                     | Expected token audience                                                                         |
+| `COOKIE_SECURE`                                               | `false`                             | `true` behind TLS (cookie gets the `__Host-` prefix)                                            |
+| `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS`                   | `30`, `12`                          | Session lifetime                                                                                |
+| `LOG_LEVEL`                                                   | `info`                              | Log level                                                                                       |
 
 ## Feature flags
 

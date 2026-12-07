@@ -1,9 +1,9 @@
-import { api } from '../../../api/http';
-import type { Counts, FunnelStep, UsageDay, UsageQuery } from '../model/usage';
+import type { components } from '@taxfiller/api-types';
 
-export interface UsageSummary {
-  periods: { today: Counts; '7d': Counts; '30d': Counts };
-}
+import { api } from '../../../api/http';
+import type { FunnelStep, UsageDay, UsageQuery } from '../model/usage';
+
+export type UsageSummary = components['schemas']['UsageSummary'];
 
 function search(q: UsageQuery): string {
   const params = new URLSearchParams({ from: q.from, to: q.to });

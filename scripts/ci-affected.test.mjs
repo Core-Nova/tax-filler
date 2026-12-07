@@ -256,6 +256,13 @@ test('the real repository: a change to the BFF contract runs api-types and the c
   assert.ok(names.includes('@taxfiller/client'), 'the client depends on api-types');
 });
 
+test('the real repository: a change to any OpenAPI contract runs api-types and the BFF that uses it', () => {
+  const result = computeAffected(repoRoot, ['contracts/openapi/work.yaml']);
+  const names = tsNames(result);
+  assert.ok(names.includes('@taxfiller/api-types'), 'the generated types are checked');
+  assert.ok(names.includes('@taxfiller/bff'), 'the BFF depends on api-types');
+});
+
 test('the real repository: libs/messaging reaches every service that depends on it', () => {
   const result = computeAffected(repoRoot, ['libs/messaging/src/main/kotlin/x.kt']);
   const names = kotlinNames(result);

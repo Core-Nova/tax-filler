@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  type FunnelStep,
   buildCsv,
   defaultRange,
   funnelRows,
@@ -27,7 +28,7 @@ const usageApi: Handler = (url) => {
   return { status: 200, body: { steps } };
 };
 
-const FUNNEL = [
+const FUNNEL: FunnelStep[] = [
   { step: 'signups', count: 200 },
   { step: 'verified', count: 150 },
   { step: 'first_answers', count: 75 },

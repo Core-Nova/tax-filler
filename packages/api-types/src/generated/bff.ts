@@ -1489,15 +1489,15 @@ export interface components {
             generatedAt: string;
             userId: string;
             /** @description identity-service `GET /v1/users/me/export` */
-            identity: Record<string, never>;
+            identity: Record<string, unknown>;
             /** @description filing-service `GET /v1/users/me/export` */
-            filing: Record<string, never>;
+            filing: Record<string, unknown>;
             /** @description document-service `GET /v1/users/me/export` */
-            documents: Record<string, never>;
+            documents: Record<string, unknown>;
             /** @description submission-service `GET /v1/users/me/export`, with `pdfLink` instead of `pdfPath` */
-            submission: Record<string, never>;
+            submission: Record<string, unknown>;
             /** @description notification-service `GET /v1/users/me/export` */
-            notifications: Record<string, never>;
+            notifications: Record<string, unknown>;
         };
         Problem: {
             type: string;
@@ -1857,7 +1857,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
             missingRequired?: string[];
-            checks?: Record<string, never>[];
+            checks?: Record<string, unknown>[];
             /**
              * @description Only in the page list
              * @enum {string}
@@ -1931,7 +1931,7 @@ export interface components {
                 confidence: number;
                 page?: number;
                 bbox?: number[];
-                checks?: Record<string, never>[];
+                checks?: Record<string, unknown>[];
             }[];
             warnings: {
                 [key: string]: unknown;
@@ -3228,7 +3228,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": Record<string, unknown>;
                 };
             };
             401: components["responses"]["Problem"];
@@ -3258,7 +3258,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": Record<string, unknown>;
             };
         };
         responses: {
@@ -3268,7 +3268,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": Record<string, unknown>;
                 };
             };
             400: components["responses"]["Problem"];

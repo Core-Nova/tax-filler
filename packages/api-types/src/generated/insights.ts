@@ -1,0 +1,559 @@
+/**
+ * GENERATED from contracts/openapi/insights.yaml by scripts/generate.mjs. Do not edit:
+ * change the contract and run `pnpm --filter @taxfiller/api-types generate`.
+ */
+
+export interface paths {
+    "/v1/today/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Today counts for one member
+         * @description Counts of the member's open work, jobs waiting for their review, items at risk, and their time this week. A
+         *     member reads their own page; another member's page is 403 `permission_missing` unless the caller is a partner.
+         *     Counts cover only clients the caller may see.
+         */
+        get: operations["getToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One management report
+         * @description `wip` (open work and unbilled time per client), `workload` (open jobs and hours per member), `aging` (open
+         *     invoices by days overdue), `utilisation` (billable against available hours per member), `deadlines-at-risk`
+         *     (deadlines due soon or missed). Rows hold ids and numbers; the BFF adds names. An unknown name is 404.
+         */
+        get: operations["getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What falls on each day of a week
+         * @description Job due dates, deadlines, meetings and absences of the week, per member, for the clients the caller may see.
+         *     `week` is any date in the wanted week; the week runs Monday to Sunday (default: this week). A bad date is 400
+         *     `invalid_week`.
+         */
+        get: operations["getPlanner"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search clients, jobs, people and files
+         * @description Matches `q` against the search index (names and numbers, Cyrillic and Latin, accents ignored). Results are ids,
+         *     types and labels, limited to what the caller may see: clients outside the `client_access` projection and
+         *     restricted clients never match. A query shorter than 2 characters is 400 `query_too_short`.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/actuator/health/liveness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`) */
+        get: operations["healthLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which build is running (public)
+         * @description Build identity for the admin System page: `version` and `commit` come from `TAXFILLER_VERSION` and
+         *     `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+         */
+        get: operations["version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        VersionInfo: {
+            /** @example insights-service */
+            service: string;
+            /**
+             * @description `dev` when not set
+             * @example 1.0.0
+             */
+            version: string;
+            /**
+             * @description `unknown` when not set
+             * @example abc1234
+             */
+            commit: string;
+            /**
+             * @description `unknown` when not set
+             * @example 2026-12-01T10:00:00Z
+             */
+            builtAt: string;
+        };
+        /**
+         * @description Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+         *     (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+         *     403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
+         * @enum {string}
+         */
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ";
+        /** @description A 403 from the permission check or a guard */
+        DenyProblem: components["schemas"]["Problem"] & {
+            code?: components["schemas"]["DenyReason"];
+        };
+        /** @description A decimal amount as a string, with its currency (BGN for periods up to 2025, EUR from 2026) */
+        Money: {
+            /** @example 120.00 */
+            amount: string;
+            /** @enum {string} */
+            currency: "BGN" | "EUR";
+        };
+        Problem: {
+            type: string;
+            title: string;
+            status: number;
+            /** @description Stable machine-readable code */
+            code: string;
+            detail?: string;
+            requestId?: string;
+            errors?: {
+                field: string;
+                code: string;
+            }[];
+        };
+        /** @description Counts only; the BFF adds the lists and labels. */
+        Today: {
+            /** Format: uuid */
+            memberId: string;
+            /**
+             * Format: date-time
+             * @description When the projection was last updated
+             */
+            asOf: string;
+            myWork: {
+                open: number;
+                dueToday: number;
+                overdue: number;
+            };
+            waitingForMyReview: {
+                jobs: number;
+                /** @description Client approvals the member asked for and is waiting on */
+                approvals: number;
+                /** @description Submitted timesheets to approve (`time.approve` holders only) */
+                timesheets: number;
+            };
+            risk: {
+                /** @description Jobs whose deadline is close with work left */
+                atRisk: number;
+                missed: number;
+                /** @description AML reviews due */
+                amlDue: number;
+                /** @description Powers of attorney and КЕП expiring */
+                expiring: number;
+            };
+            myTimeThisWeek: {
+                /** Format: date */
+                weekStart: string;
+                /** @example 23.50 */
+                hours: string;
+                /** @example 40.00 */
+                targetHours: string;
+                submitted: boolean;
+            };
+        };
+        /** @enum {string} */
+        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk";
+        /** @description One report. `columns` names the keys of every row; the shape of `rows` follows `name`. */
+        Report: {
+            name: components["schemas"]["ReportName"];
+            /** Format: date-time */
+            asOf: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"])[];
+            /** @description Sums over the rows; amounts are decimal strings in the currency of the period */
+            totals?: {
+                [key: string]: string;
+            };
+        };
+        WipRow: {
+            /** Format: uuid */
+            clientId: string;
+            openJobs: number;
+            /** @example 12.50 */
+            unbilledHours: string;
+            unbilledAmount?: components["schemas"]["Money"];
+        };
+        WorkloadRow: {
+            /** Format: uuid */
+            memberId: string;
+            openJobs: number;
+            /** @example 31.00 */
+            plannedHours: string;
+            /** @example 40.00 */
+            capacityHours: string;
+        };
+        AgingRow: {
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            bucket: "current" | "d1_30" | "d31_60" | "d61_90" | "d90_plus";
+            invoices: number;
+            amount: components["schemas"]["Money"];
+        };
+        UtilisationRow: {
+            /** Format: uuid */
+            memberId: string;
+            /** @example 112.00 */
+            billableHours: string;
+            /** @example 160.00 */
+            availableHours: string;
+        };
+        DeadlineRiskRow: {
+            /** Format: uuid */
+            deadlineId: string;
+            /** Format: uuid */
+            jobId?: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            assigneeId?: string;
+            /** Format: date */
+            due: string;
+            /** @enum {string} */
+            state: "due_soon" | "missed";
+            /** @description Negative when missed */
+            daysLeft?: number;
+        };
+        Planner: {
+            /** Format: date */
+            weekStart: string;
+            /** Format: date */
+            weekEnd: string;
+            items: components["schemas"]["PlannerItem"][];
+        };
+        PlannerItem: {
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            kind: "job_due" | "deadline" | "meeting" | "absence";
+            /**
+             * Format: uuid
+             * @description Id of the job, deadline, meeting or absence
+             */
+            refId: string;
+            /** Format: uuid */
+            memberId?: string;
+            /** Format: uuid */
+            clientId?: string;
+            /**
+             * @description State key of the referenced record
+             * @example in_progress
+             */
+            state?: string;
+            /**
+             * Format: date-time
+             * @description Meetings only
+             */
+            startsAt?: string;
+        };
+        /** @enum {string} */
+        SearchType: "client" | "entity" | "person" | "job" | "file" | "invoice";
+        SearchResults: {
+            items: components["schemas"]["SearchHit"][];
+        };
+        SearchHit: {
+            type: components["schemas"]["SearchType"];
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description The matched name or number
+             * @example Примерна Фирма ЕООД
+             */
+            label: string;
+            /**
+             * Format: uuid
+             * @description The client group the hit belongs to
+             */
+            clientId?: string;
+            /** @description State key, when the type has one */
+            state?: string;
+            rank?: number;
+        };
+    };
+    responses: {
+        /** @description `audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md) */
+        AuditUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["DenyProblem"];
+            };
+        };
+        /** @description `not_found`: no such record, or the caller may not know it exists (another firm, a restricted client) */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Error (problem details with a stable `code`) */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    getToday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Today"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getReport: {
+        parameters: {
+            query?: {
+                /** @description Start of the period (default start of the month) */
+                from?: string;
+                /** @description End of the period (default today) */
+                to?: string;
+                /** @description Only this client group */
+                client?: string;
+                /** @description Only this member */
+                member?: string;
+            };
+            header?: never;
+            path: {
+                name: components["schemas"]["ReportName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getPlanner: {
+        parameters: {
+            query?: {
+                week?: string;
+                /** @description Only this member */
+                member?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Planner"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                /** @description The text to find */
+                q: string;
+                /** @description Only these result types (repeat the parameter) */
+                type?: components["schemas"]["SearchType"][];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The best matches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResults"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    healthLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The running build */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionInfo"];
+                };
+            };
+        };
+    };
+}
