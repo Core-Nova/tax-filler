@@ -36,7 +36,13 @@ ROOT = yaml.safe_load(RECORDS_YAML.read_text(encoding="utf-8"))
 def _subject(raw: dict[str, Any]) -> Subject:
     if "service" in raw:
         return Service(raw["service"])
-    return Person(sub=raw["sub"], actor=raw.get("actor"), roles=frozenset(raw.get("roles", [])))
+    return Person(
+        sub=raw["sub"],
+        actor=raw.get("actor"),
+        roles=frozenset(raw.get("roles", [])),
+        ws=raw.get("ws"),
+        ws_roles=frozenset(raw.get("wsRoles", [])),
+    )
 
 
 def _resource(raw: dict[str, Any]) -> Resource:

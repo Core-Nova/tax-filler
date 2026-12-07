@@ -8,7 +8,7 @@ export interface JsonCall {
   path: string;
   body?: unknown;
   timeoutMs?: number;
-  /** Extra request headers such as `if-match` or `idempotency-key`. */
+  /** Extra request headers such as `if-match`, `idempotency-key` or a `content-type` other than JSON. */
   headers?: Record<string, string>;
 }
 
@@ -19,7 +19,9 @@ export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
     accept: 'application/json',
     ...call.headers,
   };
-  if (call.body !== undefined) headers['content-type'] = 'application/json';
+  if (call.body !== undefined && headers['content-type'] === undefined) {
+    headers['content-type'] = 'application/json';
+  }
   const res = await fetch(new URL(call.path, call.baseUrl), {
     method: call.method,
     headers,

@@ -4,14 +4,15 @@ Shared Kotlin code. Libraries may depend on other libraries, never on services (
 Every library uses the `taxfiller.kotlin-library` convention plugin in `buildSrc` (JDK 21, strict
 compiler, JUnit 5, Kotest, ktlint, detekt).
 
-| Library                            | Purpose                                                                                             |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| [common](common/README.md)         | `Money`: exact decimal amounts per currency                                                         |
-| [messaging](messaging/README.md)   | Event messages, idempotent handling, in-memory bus, NATS JetStream                                  |
-| [flags](flags/README.md)           | Feature flags through OpenFeature: shared evaluation, registry, snapshot provider                   |
-| [security](security/README.md)     | Access-token verification and the `Principal`                                                       |
-| [testing](testing/README.md)       | ArchUnit layered-architecture and endpoint-access helpers; served-API vs contract comparison (AX03) |
-| [validation](validation/README.md) | Checksums for Bulgarian identifiers, synthetic test identities                                      |
-| [web](web/README.md)               | Request ids, bearer-token filter, problem-details errors, log redaction                             |
+| Library                            | Purpose                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [common](common/README.md)         | `Money`: exact decimal amounts per currency                                                           |
+| [messaging](messaging/README.md)   | Event messages, idempotent handling, in-memory bus, NATS JetStream                                    |
+| [flags](flags/README.md)           | Feature flags through OpenFeature: shared evaluation, registry, snapshot provider                     |
+| [records](records/README.md)       | Firm record pattern: envelope, state machine, locks, history, merge patch, If-Match, idempotency, RLS |
+| [security](security/README.md)     | Access-token verification and the `Principal`                                                         |
+| [testing](testing/README.md)       | ArchUnit layered-architecture and endpoint-access helpers; served-API vs contract comparison (AX03)   |
+| [validation](validation/README.md) | Checksums for Bulgarian identifiers, synthetic test identities                                        |
+| [web](web/README.md)               | Request ids, bearer-token filter, problem-details errors, log redaction                               |
 
 Build all: `.\gradlew.bat build`. Index of every document: [docs/README.md](../docs/README.md).

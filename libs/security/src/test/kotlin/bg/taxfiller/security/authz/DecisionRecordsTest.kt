@@ -105,7 +105,14 @@ class DecisionRecordsTest {
         val service = raw["service"] as String?
         if (service != null) return Subject.Service(service)
         val roles = (raw["roles"] as List<String>? ?: emptyList()).map { CatalogueRole.valueOf(it) }.toSet()
-        return Subject.Person(sub = raw["sub"] as String, actor = raw["actor"] as String?, roles = roles)
+        val wsRoles = (raw["wsRoles"] as List<String>? ?: emptyList()).toSet()
+        return Subject.Person(
+            sub = raw["sub"] as String,
+            actor = raw["actor"] as String?,
+            roles = roles,
+            ws = raw["ws"] as String?,
+            wsRoles = wsRoles,
+        )
     }
 
     private fun resource(raw: Map<String, Any?>): Resource =

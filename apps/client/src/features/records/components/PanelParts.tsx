@@ -1,0 +1,202 @@
+import type { HistoryLine, RecordEnvelope } from '@taxfiller/api-types';
+import { View } from 'react-native';
+import { Field, LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
+import type { Language } from '../../../i18n/messages';
+import { useColors } from '../../../providers';
+import { radius, space } from '../../../theme/tokens';
+import { formatWhen } from '../../account/model/format';
+import type { ActionButton } from '../model/actions';
+import { copy, copyOrUndefined } from '../model/copy';
+import { lockText } from '../model/lock';
+import { toneColor } from '../model/tone';
+import type { FieldSpec } from '../model/types';
+
+/** The status as a small pill: the server's label, or the key when it sent none. */
+export function StatusChip({ status }: { status: RecordEnvelope['status'] }) {
+  const colors = useColors();
+  const tone = toneColor(status.tone, colors);
+  return (
+    <View
+      testID="record-status"
+      style={{
+        alignSelf: 'flex-start',
+        paddingHorizontal: space.md,
+        paddingVertical: space.xs,
+        borderRadius: radius.pill,
+        borderWidth: 1.5,
+        borderColor: tone.fg,
+        backgroundColor: tone.bg,
+      }}
+    >
+      <Text variant="label" color={tone.fg}>
+        {status.label ?? status.key}
+      </Text>
+    </View>
+  );
+}
+
+/** Says why the record cannot change; shown instead of the Edit button. */
+export function LockBanner({
+  lock,
+  language,
+}: {
+  lock: NonNullable<RecordEnvelope['lock']>;
+  language: Language;
+}) {
+  const colors = useColors();
+  return (
+    <View
+      testID="record-lock"
+      accessibilityRole="alert"
+      style={{
+        padding: space.md,
+        borderRadius: radius.input,
+        backgroundColor: colors.goodNewsTint,
+        gap: 2,
+      }}
+    >
+      <Text>{copy(language, lockText(lock))}</Text>
+      {lock.since ? (
+        <Text variant="caption" color={colors.textSecondary}>
+          {formatWhen(lock.since, language)}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** Edit and the server's actions as buttons; `onStart` opens the input or confirmation step. */
+export function ActionBar({
+  buttons,
+  canEdit,
+  language,
+  onEdit,
+  onStart,
+}: {
+  buttons: ActionButton[];
+  canEdit: boolean;
+  language: Language;
+  onEdit: () => void;
+  onStart: (button: ActionButton) => void;
+}) {
+  return (
+    <View style={{ gap: space.sm }} testID="record-actions">
+      {canEdit ? (
+        <SecondaryButton
+          testID="record-edit-button"
+          label={copy(language, 'record.edit')}
+          onPress={onEdit}
+        />
+      ) : null}
+      {buttons.map((b) => (
+        <SecondaryButton
+          key={b.key}
+          testID={`action-${b.key}`}
+          label={b.label ?? copyOrUndefined(language, b.labelKey) ?? b.key}
+          onPress={() => onStart(b)}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** Collects what an action asks for (a comment, a number) and confirms it; a delete just confirms. */
+export function ActionForm({
+  button,
+  inputs,
+  busy,
+  language,
+  onInput,
+  onRun,
+  onCancel,
+}: {
+  button: ActionButton;
+  inputs: Record<string, string>;
+  busy: boolean;
+  language: Language;
+  onInput: (name: string, text: string) => void;
+  onRun: () => void;
+  onCancel: () => void;
+}) {
+  const label = button.label ?? copyOrUndefined(language, button.labelKey) ?? button.key;
+  const missing = button.input.some((name) => !(inputs[name] ?? '').trim());
+  return (
+    <View style={{ gap: space.md }} testID="record-action-form">
+      <Text variant="label" accessibilityRole="header" aria-level={3}>
+        {label}
+      </Text>
+      {button.input.map((name) => (
+        <Field
+          key={name}
+          testID={`input-${name}`}
+          label={copyOrUndefined(language, `record.input.${name}`) ?? name}
+          value={inputs[name] ?? ''}
+          onChangeText={(text) => onInput(name, text)}
+          multiline={name === 'comment'}
+        />
+      ))}
+      <PrimaryButton
+        testID="action-confirm"
+        label={
+          button.input.length || button.kind !== 'delete'
+            ? label
+            : copy(language, 'record.input.confirm')
+        }
+        loading={busy}
+        disabled={missing}
+        onPress={onRun}
+      />
+      <LinkButton
+        testID="action-cancel"
+        label={copy(language, 'record.cancel')}
+        onPress={onCancel}
+      />
+    </View>
+  );
+}
+
+function fieldName(fields: FieldSpec[], key: string, language: Language): string {
+  return fields.find((f) => f.key === key)?.label[language] ?? key;
+}
+
+function historyHeadline(line: HistoryLine, language: Language): string {
+  const who = line.actorId === 'system' ? copy(language, 'record.history.system') : line.actorId;
+  const kind = copy(language, `record.history.kind.${line.kind}`);
+  return `${kind} · ${who} · ${formatWhen(line.at, language)}`;
+}
+
+/** Newest first: what happened, who did it, when, the status move and the names of changed fields. */
+export function HistoryList({
+  history,
+  fields,
+  language,
+}: {
+  history: HistoryLine[];
+  fields: FieldSpec[];
+  language: Language;
+}) {
+  const colors = useColors();
+  const lines = [...history].sort((a, b) => b.at.localeCompare(a.at));
+  return (
+    <View style={{ gap: space.md }} testID="record-history">
+      <Text variant="label" color={colors.textSecondary} accessibilityRole="header" aria-level={3}>
+        {copy(language, 'record.history.title')}
+      </Text>
+      {lines.length === 0 ? <Text>{copy(language, 'record.history.empty')}</Text> : null}
+      {lines.map((line, i) => (
+        <View key={`${line.at}-${i}`} style={{ gap: 2 }} testID="history-line">
+          <Text variant="label">{historyHeadline(line, language)}</Text>
+          {line.from || line.to ? <Text>{`${line.from ?? ''} → ${line.to ?? ''}`}</Text> : null}
+          {line.changes?.length ? (
+            <Text color={colors.textSecondary}>
+              {copy(language, 'record.history.changes', {
+                fields: line.changes.map((key) => fieldName(fields, key, language)).join(', '),
+              })}
+            </Text>
+          ) : null}
+          {line.note ? <Text color={colors.textSecondary}>{line.note}</Text> : null}
+        </View>
+      ))}
+    </View>
+  );
+}

@@ -64,11 +64,12 @@ back. The service's outbox relay publishes it; its publisher also makes sure of 
 
 ## When a record cannot be written
 
-- **Staff and delegates: fail closed.** The request is refused with **503 `audit_unavailable`** (problem+json; not a
+- **Staff, delegates and firm members: fail closed** (members since AX05: they work on other people's data). The
+  request is refused with **503 `audit_unavailable`** (problem+json; not a
   deny reason, the client asks to try again shortly). Kotlin: `AuditUnavailableException` in libs/web; Python:
   `ProblemError(503, "audit_unavailable")`.
-- **Owners and services: the request goes on** and the loss is counted.
-- A service with no `DecisionRecorder` bean loses every record, so its staff and delegate requests are refused.
+- **Owners, portal contacts on their own client's data, and services: the request goes on** and the loss is counted.
+- A service with no `DecisionRecorder` bean loses every record, so its staff, delegate and member requests are refused.
 
 ## Where it is kept (PV09)
 

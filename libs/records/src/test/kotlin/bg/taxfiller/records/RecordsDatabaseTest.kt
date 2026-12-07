@@ -1,0 +1,123 @@
+package bg.taxfiller.records
+
+import bg.taxfiller.security.authz.Resource
+import bg.taxfiller.security.authz.Subject
+import bg.taxfiller.web.authz.FirmContext
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.jdbc.datasource.DataSourceTransactionManager
+import org.springframework.jdbc.datasource.SingleConnectionDataSource
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * The JDBC parts against the PostgreSQL of `pnpm infra:up`, in a throwaway schema of the filing database (the library
+ * has no database of its own; any service role that may create a schema would do).
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class RecordsDatabaseTest {
+    private val schema = "records_test_" + System.nanoTime().toString(36)
+    private val dataSource =
+        SingleConnectionDataSource("jdbc:postgresql://localhost:5432/filing", "filing_svc", "dev-service", true)
+    private val jdbc = JdbcClient.create(dataSource)
+    private val tx = TransactionTemplate(DataSourceTransactionManager(dataSource))
+    private val firmA = UUID.randomUUID()
+    private val firmB = UUID.randomUUID()
+
+    @BeforeAll
+    fun createSchema() {
+        jdbc.sql("create schema $schema").update()
+        jdbc.sql("set search_path to $schema").update()
+        RecordsSchema.TABLES
+            .split(";")
+            .filter { it.isNotBlank() }
+            .forEach { jdbc.sql(it).update() }
+        RecordsSchema.FIRM_TABLES.forEach { table ->
+            RecordsSchema
+                .rowLevelSecurity(table)
+                .split(";")
+                .filter { it.isNotBlank() }
+                .forEach { jdbc.sql(it).update() }
+        }
+    }
+
+    @AfterAll
+    fun dropSchema() {
+        jdbc.sql("drop schema if exists $schema cascade").update()
+        dataSource.destroy()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> inFirm(
+        firm: UUID,
+        work: () -> T,
+    ): T =
+        tx.execute {
+            FirmScope(jdbc).bind(firm)
+            work()
+        } as T
+
+    @Test
+    fun `history pages newest first with a cursor, and names fields without values`() {
+        val record = RecordRef(firmA, "job", UUID.randomUUID())
+        val log = ActivityLog(jdbc)
+        val start = Instant.parse("2026-12-01T10:00:00Z")
+        inFirm(firmA) {
+            log.add(record, HistoryLine(start, "m-1", HistoryKind.CREATED))
+            log.add(record, HistoryLine(start.plusSeconds(1), "m-1", HistoryKind.EDITED, changes = listOf("dueDate", "title")))
+            log.add(record, HistoryLine(start.plusSeconds(2), "m-2", HistoryKind.TRANSITION, "draft", "review", note = "Ready"))
+        }
+        val first = inFirm(firmA) { log.page(record, null, limit = 2) }
+        first.items.map { it.kind } shouldContainExactly listOf(HistoryKind.TRANSITION, HistoryKind.EDITED)
+        first.items[1].changes shouldContainExactly listOf("dueDate", "title")
+        val second = inFirm(firmA) { log.page(record, first.nextCursor, limit = 2) }
+        second.items.map { it.kind } shouldContainExactly listOf(HistoryKind.CREATED)
+        second.nextCursor shouldBe null
+    }
+
+    @Test
+    fun `row-level security shows one firm's rows only, and none with no firm bound`() {
+        val record = RecordRef(firmA, "job", UUID.randomUUID())
+        inFirm(firmA) { ActivityLog(jdbc).add(record, HistoryLine(Instant.now(), "m-1", HistoryKind.CREATED)) }
+        inFirm(firmB) { ActivityLog(jdbc).page(record, null).items }.shouldContainExactly(emptyList())
+        tx.execute { ActivityLog(jdbc).page(record, null).items }!!.shouldContainExactly(emptyList())
+        shouldThrow<Exception> { inFirm(firmB) { ActivityLog(jdbc).add(record, HistoryLine(Instant.now(), "m-9", HistoryKind.EDITED)) } }
+        inFirm(firmA) { ActivityLog(jdbc).page(record, null).items }.size shouldBe 1
+    }
+
+    @Test
+    fun `an idempotency key returns the first answer, another body with it is refused`() {
+        val store = IdempotencyStore(jdbc)
+        val key = UUID.randomUUID()
+        inFirm(firmA) {
+            store.previous(firmA, key, "{\"a\":1}") shouldBe null
+            store.remember(firmA, key, "{\"a\":1}", StoredAnswer(201, "{\"id\":\"x\"}"))
+        }
+        inFirm(firmA) { store.previous(firmA, key, "{\"a\":1}") } shouldBe StoredAnswer(201, "{\"id\":\"x\"}")
+        shouldThrow<IdempotencyKeyReusedException> { inFirm(firmA) { store.previous(firmA, key, "{\"a\":2}") } }
+        inFirm(firmB) { store.previous(firmB, key, "{\"a\":1}") } shouldBe null
+    }
+
+    @Test
+    fun `the access projection answers who is deactivated and who may see a restricted client`() {
+        val projection = AccessProjection(jdbc)
+        val client = UUID.randomUUID()
+        val job = Resource("job", "j-1", owner = null, firm = firmA.toString(), client = client.toString())
+        inFirm(firmA) {
+            projection.memberStatusChanged(firmA, "m-gone", active = false)
+            projection.memberStatusChanged(firmA, "m-1", active = true)
+            projection.clientAccessChanged(firmA, client, restricted = true, members = setOf("m-1"))
+        }
+        inFirm(firmA) { projection.of(Subject.Person("m-gone"), job) } shouldBe
+            FirmContext(inactiveMembers = setOf("m-gone"), restrictedClients = mapOf(client.toString() to setOf("m-1")))
+        inFirm(firmA) { projection.of(Subject.Person("m-1"), job).inactiveMembers } shouldBe emptySet()
+        inFirm(firmA) { projection.of(Subject.Person("m-1"), job.copy(firm = null)) } shouldBe FirmContext()
+    }
+}

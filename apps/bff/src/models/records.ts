@@ -1,0 +1,63 @@
+/**
+ * Firm records (AX05): which service owns each record type of `/api/firm/v1/{records}` (contracts/openapi/bff-firm.yaml)
+ * and the shapes the BFF passes through. Services answer with keys; the BFF adds labels (services/records.ts).
+ */
+import type { BffFirmApi, RecordEnvelope, RecordPage, RecordType } from '@taxfiller/api-types';
+
+export type { RecordEnvelope, RecordPage, RecordType };
+
+export type FirmService =
+  'identity' | 'practice' | 'work' | 'conversation' | 'compliance' | 'billing' | 'document';
+
+/** The owner of every record type; the service answers the same path under `/v1/<type>`. */
+export const RECORD_OWNERS: Record<RecordType, FirmService> = {
+  clients: 'practice',
+  entities: 'practice',
+  contacts: 'practice',
+  engagements: 'practice',
+  services: 'practice',
+  proposals: 'practice',
+  poas: 'practice',
+  keps: 'practice',
+  jobs: 'work',
+  tasks: 'work',
+  deadlines: 'work',
+  requests: 'work',
+  meetings: 'work',
+  'nra-letters': 'work',
+  approvals: 'work',
+  'time-entries': 'work',
+  timesheets: 'work',
+  automations: 'work',
+  mailboxes: 'conversation',
+  'triage-items': 'conversation',
+  messages: 'conversation',
+  templates: 'conversation',
+  files: 'document',
+  invoices: 'billing',
+  'extra-work': 'billing',
+  'aml-files': 'compliance',
+  members: 'identity',
+  invites: 'identity',
+  absences: 'identity',
+};
+
+export function isRecordType(value: string): value is RecordType {
+  return Object.hasOwn(RECORD_OWNERS, value);
+}
+
+/** What the browser asked for, as the record helper forwards it. */
+export type RecordOperation =
+  | { kind: 'list'; query: string }
+  | { kind: 'read'; id: string }
+  | { kind: 'create'; body: unknown }
+  | { kind: 'edit'; id: string; body: unknown }
+  | { kind: 'transition'; id: string; body: unknown }
+  | { kind: 'delete'; id: string }
+  | { kind: 'history'; id: string; query: string }
+  | { kind: 'bulk'; body: unknown };
+
+export type Language = 'bg' | 'en';
+
+/** A 409 of the record pattern, passed to the browser unchanged. */
+export type ConflictProblem = BffFirmApi.components['schemas']['ConflictProblem'];

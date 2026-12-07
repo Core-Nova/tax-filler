@@ -14,6 +14,7 @@ include(
     "libs:messaging",
     "libs:flags",
     "libs:testing",
+    "libs:records",
     "tools:detekt-rules",
     "services:identity-service",
     "services:notification-service",

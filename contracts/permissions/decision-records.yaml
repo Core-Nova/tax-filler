@@ -11,13 +11,16 @@ defaults:
   time: '2026-11-29T10:15:30.123Z'
   sampling: { ownerReadRate: 0.0, ownerWriteRate: 1.0 }
 
-# Named subjects: `sub`, `actor` (optional), `roles`; or `service` (a service set key) for a service token.
+# Named subjects: `sub`, `actor` (optional), `roles`, `ws` and `wsRoles` (optional, a firm member or portal contact);
+# or `service` (a service set key) for a service token.
 subjects:
   owner: { sub: 00000000-0000-4000-8000-0000000000a1, roles: [TAX_USER] }
   stranger: { sub: 00000000-0000-4000-8000-0000000000a2, roles: [TAX_USER] }
   delegate: { sub: 00000000-0000-4000-8000-0000000000a1, actor: 00000000-0000-4000-8000-0000000000b1, roles: [TAX_USER] }
   support: { sub: 00000000-0000-4000-8000-0000000000c1, roles: [SUPPORT] }
   admin: { sub: 00000000-0000-4000-8000-0000000000c2, roles: [ADMIN] }
+  member: { sub: 00000000-0000-4000-8000-0000000000f2, roles: [ACCOUNTANT], ws: 00000000-0000-4000-8000-0000000000f1, wsRoles: [accountant] }
+  contact: { sub: 00000000-0000-4000-8000-0000000000f3, roles: [TAX_USER], ws: 00000000-0000-4000-8000-0000000000f1, wsRoles: [contact] }
   filing: { service: filing-service }
 
 # Named resources: `type`, `id`, `owner` (optional), `taxYear` (optional).
@@ -26,6 +29,7 @@ resources:
   typed-id: { type: case, id: '8001010000' }
   platform: { type: platform, id: '-' }
   rulepack: { type: rulepack, id: 00000000-0000-4000-8000-0000000000e1 }
+  firm-job: { type: job, id: 00000000-0000-4000-8000-0000000000f4 }
 
 # Each case: `subject`, `permission`, `resource` (names above), `decision` (as `expect` in vectors.yaml), `decisionId`,
 # optional `requestId`, `traceId`, `service`, `time`, `sampling`; `draw` is the random number in [0, 1) the sampling
@@ -357,6 +361,93 @@ cases:
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
+        result: allow
+        reason: null
+        needsSecondApprover: false
+        requestId: null
+        traceId: null
+
+  - name: a firm member's allow is always kept and fails closed (AX05)
+    subject: member
+    permission: job.read
+    resource: firm-job
+    decision: { decision: allow, relationship: member, bundle: accountant }
+    decisionId: 10000000-0000-4000-8000-000000000021
+    draw: 0.999
+    expect:
+      recorded: true
+      failsClosed: true
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000021
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000f2
+        actor: null
+        relationship: member
+        bundle: accountant
+        permission: job.read
+        resourceType: job
+        resourceId: 00000000-0000-4000-8000-0000000000f4
+        owner: null
+        result: allow
+        reason: null
+        needsSecondApprover: false
+        requestId: null
+        traceId: null
+
+  - name: a firm member refused is kept and fails closed (AX05)
+    subject: member
+    permission: invoice.issue
+    resource: firm-job
+    decision: { decision: deny, reason: permission_missing }
+    decisionId: 10000000-0000-4000-8000-000000000022
+    draw: 0.999
+    expect:
+      recorded: true
+      failsClosed: true
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000022
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000f2
+        actor: null
+        relationship: null
+        bundle: null
+        permission: invoice.issue
+        resourceType: job
+        resourceId: 00000000-0000-4000-8000-0000000000f4
+        owner: null
+        result: deny
+        reason: permission_missing
+        needsSecondApprover: false
+        requestId: null
+        traceId: null
+
+  - name: a portal contact's allow is kept but does not fail closed, like an owner's own data (AX05)
+    subject: contact
+    permission: portal.read
+    resource: firm-job
+    decision: { decision: allow, relationship: contact, bundle: contact }
+    decisionId: 10000000-0000-4000-8000-000000000023
+    draw: 0.999
+    expect:
+      recorded: true
+      failsClosed: false
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000023
+        time: '2026-11-29T10:15:30.123Z'
+        service: filing-service
+        subject: 00000000-0000-4000-8000-0000000000f3
+        actor: null
+        relationship: contact
+        bundle: contact
+        permission: portal.read
+        resourceType: job
+        resourceId: 00000000-0000-4000-8000-0000000000f4
+        owner: null
         result: allow
         reason: null
         needsSecondApprover: false

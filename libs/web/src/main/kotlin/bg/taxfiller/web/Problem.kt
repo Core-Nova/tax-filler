@@ -1,6 +1,7 @@
 package bg.taxfiller.web
 
 import bg.taxfiller.security.InvalidTokenException
+import com.fasterxml.jackson.annotation.JsonAnyGetter
 import com.fasterxml.jackson.annotation.JsonInclude
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
@@ -27,6 +28,8 @@ data class Problem(
     val detail: String? = null,
     val requestId: String? = null,
     val errors: List<FieldError>? = null,
+    /** Extension members of one problem type (a 409's `lockReason`, `currentVersion`, `reason`), written at the top level. */
+    @get:JsonAnyGetter val extensions: Map<String, Any> = emptyMap(),
 ) {
     data class FieldError(
         val field: String,
@@ -40,6 +43,8 @@ open class ProblemException(
     val code: String,
     val title: String,
     val detail: String? = null,
+    /** Extension members of the problem body (codes and numbers only, never personal data). */
+    val extensions: Map<String, Any> = emptyMap(),
 ) : RuntimeException("$code: $title")
 
 class NotFoundException(
@@ -73,7 +78,16 @@ class ProblemHandler {
     fun handle(
         e: ProblemException,
         request: HttpServletRequest,
-    ): ResponseEntity<Problem> = respond(e.status, e.code, e.title, e.detail, request)
+    ): ResponseEntity<Problem> = withExtensions(respond(e.status, e.code, e.title, e.detail, request), e.extensions)
+
+    private fun withExtensions(
+        response: ResponseEntity<Problem>,
+        extensions: Map<String, Any>,
+    ): ResponseEntity<Problem> {
+        val body = response.body
+        if (extensions.isEmpty() || body == null) return response
+        return ResponseEntity(body.copy(extensions = extensions), response.headers, response.statusCode)
+    }
 
     @ExceptionHandler(InvalidTokenException::class)
     fun handle(

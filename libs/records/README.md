@@ -1,0 +1,35 @@
+# libs/records
+
+The record pattern of the firm services (AX05; design: "Firm workspace architecture", section "One shape for every
+record"; contract shapes in [contracts/openapi/practice.yaml](../../contracts/openapi/practice.yaml) components).
+Every firm record travels as a `RecordEnvelope`, changes through a `StateMachine`, keeps a history and is scoped to
+one firm twice: by `firm_id` in every query and by PostgreSQL row-level security.
+
+| Piece                                                  | What it does                                                                                                                                                                                                                              |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RecordEnvelope`, `RecordPage`, `RecordStatus`, `Tone` | The wire shape: `id, type, version, firmId, data, status{key,tone}, actions, lock`. Services send status keys; the BFF adds labels.                                                                                                       |
+| `StateMachine`, `Transition`                           | Statuses with tones and the moves between them. `actions(...)` lists what this caller may do now; `move(...)` finds a move (409 `transition_not_allowed`) and runs its guard (403 with a workflow reason such as `reviewer_must_differ`). |
+| `LockReason`, `RecordLock`, `requireUnlocked`          | Issued, signed, filed or sent records never change: 409 `record_locked` with `lockReason`.                                                                                                                                                |
+| `IfMatch`                                              | Edits and moves carry the version read (`If-Match: "7"`): missing is 428 `if_match_required`, stale is 409 `record_changed` with `currentVersion`. `ETag` on reads.                                                                       |
+| `MergePatch`                                           | JSON Merge Patch (RFC 7396) of `data` and the changed field names for the history.                                                                                                                                                        |
+| `ActivityLog`, `HistoryLine`                           | The history (`record_activity`), written in the transaction of the change; field names only, never values. Pages newest first with a cursor.                                                                                              |
+| `IdempotencyStore`                                     | `Idempotency-Key` on creates: a retry returns the first answer; the same key with another body is 422 `idempotency_key_reused`. Only a hash of the body is kept.                                                                          |
+| `FirmScope`, `RecordsSchema.rowLevelSecurity`          | Binds the firm of the transaction (`app.firm_id`, transaction-local) and the forced RLS policy per table: no firm bound, no rows.                                                                                                         |
+| `AccessProjection`                                     | The service's copy of `client_access` and `member_status` from events; it is the `FirmFacts` bean, so a deactivated member or an unassigned person is refused at once (`member_inactive`, 404).                                           |
+
+Problems are `ProblemException`s from libs/web; 409s carry their extension members (`currentVersion`, `lockReason`,
+`reason`) at the top level of the body.
+
+## Using it in a firm service
+
+1. `implementation(project(":libs:records"))`.
+2. First Flyway migration: paste `RecordsSchema.TABLES`, then `RecordsSchema.rowLevelSecurity(t)` for each of
+   `RecordsSchema.FIRM_TABLES` and for each of your own firm-owned tables (they all have `firm_id`).
+3. Beans: `ActivityLog`, `IdempotencyStore`, `FirmScope` and `AccessProjection` (it replaces `FirmFacts.NONE`).
+4. Every transaction starts with `firmScope.bind(firmId)`; every query still filters by `firm_id`.
+5. Feed `AccessProjection` from `practice.client.access_changed.v1` and `identity.member.*.v1`.
+
+Not here yet: the portal contacts' access (practice-service owns it, AX06) and cursor paging of record lists.
+
+- Build and test: `.\gradlew.bat :libs:records:check` (the database test uses the PostgreSQL of `pnpm infra:up`, in a
+  throwaway schema of the filing database).

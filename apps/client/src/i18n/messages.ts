@@ -7,6 +7,7 @@ import { accountMessages } from './accountMessages';
 import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { homeMessages } from './homeMessages';
+import { recordMessages } from './recordMessages';
 import { updateMessages } from './updateMessages';
 
 export const messages = {
@@ -226,6 +227,7 @@ export const messages = {
     ...finishMessages.bg,
     ...homeMessages.bg,
     ...accountMessages.bg,
+    ...recordMessages.bg,
     ...updateMessages.bg,
     ...errorMessages.bg,
   },
@@ -444,6 +446,7 @@ export const messages = {
     ...finishMessages.en,
     ...homeMessages.en,
     ...accountMessages.en,
+    ...recordMessages.en,
     ...updateMessages.en,
     ...errorMessages.en,
   },

@@ -41,6 +41,8 @@ function toSubject(raw: Raw): Subject {
     actor: raw.actor as string | undefined,
     roles: (raw.roles as RoleName[] | undefined) ?? [],
     amr: [],
+    ws: raw.ws as string | undefined,
+    wsRoles: (raw.wsRoles as string[] | undefined) ?? [],
   };
 }
 
