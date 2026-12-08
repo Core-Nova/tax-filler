@@ -165,6 +165,12 @@ textarea.in { min-height: 70px; resize: vertical; }
 .kcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--rs); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .kcard .ttl { font-weight: 600; display: flex; gap: 6px; align-items: center; }
 .kcard .mv { display: flex; justify-content: space-between; gap: 4px; }
+/* drag and drop between pipeline columns (mouse: drag; touch: press and hold, then drag) */
+.kcard[data-drag] { cursor: grab; user-select: none; -webkit-user-select: none; }
+.kcard.lift { opacity: .35; }
+.kghost { position: fixed; z-index: 80; pointer-events: none; transform: rotate(2deg); box-shadow: 0 14px 34px rgba(0,0,0,.28); cursor: grabbing; }
+.kcol.over { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--accentbg); }
+body.dragging, body.dragging * { cursor: grabbing !important; }
 
 /* calendar */
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--line); gap: 1px; }
@@ -731,12 +737,12 @@ R.pipelines = () => {
   const svcs = [['vat', 'VAT · Nov'], ['pay', 'Payroll · Nov'], ['bk', 'Bookkeeping · Nov'], ['all', 'All work']];
   const jobs = J.filter(j => S.svc === 'all' || j.s === S.svc);
   const tabs = `<div class="tabs">${svcs.map(s => `<button data-act="svc" data-arg="${s[0]}" aria-current="${S.svc === s[0]}">${s[1]} <span class="muted small">${s[0] === 'all' ? J.length : J.filter(j => j.s === s[0]).length}</span></button>`).join('')}</div>`;
-  const card = j => { const rk = risk(j); const i = ST.findIndex(s => s[0] === j.st); return `<div class="kcard" style="--gc:${grpOf(j.e).c}"><span class="ttl">${dotG(E[j.e].g)} <button class="lnk grow" data-act="rec" data-arg="job|${j.id}">${esc(E[j.e].n)}</button>${rk[0] !== 'Low' ? chip(rk[0], rk[1]) : ''}</span><span class="small muted">${SVC_FILING[j.s]} · ${j.per}</span>${docBar(j)}<span class="row between small"><span>${j.docs[0]}/${j.docs[1]} docs · ${whoTxt(j.who)}</span></span><span class="row between small"><span class="muted">Due ${dd(j.due)}</span><span class="${j.spent > j.bud ? 'muted' : 'muted'}" style="${j.spent > j.bud ? 'color:var(--bad)' : ''}">${j.spent} / ${j.bud} h</span></span><div class="mv"><button class="btn sm" data-act="mv" data-arg="${j.id}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Move back">‹ Back</button><button class="btn sm" data-act="mv" data-arg="${j.id}:1" ${i === ST.length - 1 ? 'disabled' : ''} aria-label="Move forward">Next ›</button></div></div>`; };
+  const card = j => { const rk = risk(j); const i = ST.findIndex(s => s[0] === j.st); return `<div class="kcard" data-drag="${j.id}" style="--gc:${grpOf(j.e).c}"><span class="ttl">${dotG(E[j.e].g)} <button class="lnk grow" data-act="rec" data-arg="job|${j.id}">${esc(E[j.e].n)}</button>${rk[0] !== 'Low' ? chip(rk[0], rk[1]) : ''}</span><span class="small muted">${SVC_FILING[j.s]} · ${j.per}</span>${docBar(j)}<span class="row between small"><span>${j.docs[0]}/${j.docs[1]} docs · ${whoTxt(j.who)}</span></span><span class="row between small"><span class="muted">Due ${dd(j.due)}</span><span class="${j.spent > j.bud ? 'muted' : 'muted'}" style="${j.spent > j.bud ? 'color:var(--bad)' : ''}">${j.spent} / ${j.bud} h</span></span><div class="mv"><button class="btn sm" data-act="mv" data-arg="${j.id}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Move back">‹ Back</button><button class="btn sm" data-act="mv" data-arg="${j.id}:1" ${i === ST.length - 1 ? 'disabled' : ''} aria-label="Move forward">Next ›</button></div></div>`; };
   const board = S.dir === 'classic'
     ? `<div class="panel flush"><div class="tw"><table class="tbl"><thead><tr><th>Company</th><th>Filing</th><th>Period</th><th>Stage</th><th>Docs</th><th>Assigned</th><th class="r">Hours</th><th>Due</th><th>Risk</th></tr></thead><tbody>${jobs.map(j => { const rk = risk(j); return `<tr><td>${esc(E[j.e].n)}</td><td>${SVC_FILING[j.s]}</td><td>${j.per}</td><td><select class="in" style="padding:1px 4px" data-ch="stage" data-arg="${j.id}">${ST.map(s => `<option value="${s[0]}" ${s[0] === j.st ? 'selected' : ''}>${s[1]}</option>`).join('')}</select></td><td class="num">${j.docs[0]}/${j.docs[1]}</td><td>${whoTxt(j.who)}</td><td class="r num">${j.spent}/${j.bud}</td><td class="num">${dd(j.due)}</td><td>${chip(rk[0], rk[1])}</td></tr>`; }).join('')}</tbody></table></div></div>`
-    : `<div class="kanban">${ST.map(s => { const c = jobs.filter(j => j.st === s[0]); return `<section class="kcol" aria-label="${s[1]}"><header><span>${s[1]}</span><span class="muted">${c.length}</span></header>${c.map(card).join('')}</section>`; }).join('')}</div>`;
+    : `<div class="kanban">${ST.map(s => { const c = jobs.filter(j => j.st === s[0]); return `<section class="kcol" data-drop="${s[0]}" aria-label="${s[1]}"><header><span>${s[1]}</span><span class="muted">${c.length}</span></header>${c.map(card).join('')}</section>`; }).join('')}</div>`;
   const autos = `<div class="panel"><div class="ph"><span class="h2">Automations on this pipeline</span><button class="btn sm ghost" data-go="firm">All rules</button></div><div class="list">${AUTO.slice(0, 4).map(a => `<label class="row between check" style="flex-wrap:nowrap"><span><b>When</b> ${a.when.toLowerCase()}<br><span class="small muted">→ ${a.then}</span></span><input type="checkbox" class="toggle" data-ch="auto" data-arg="${a.id}" ${a.on ? 'checked' : ''}></label>`).join('')}</div></div>`;
-  return `<div class="head"><div><h1 class="h1">Pipelines</h1><p class="sub">Recurring jobs are created from each engagement on the 1st of the month. Moving a job runs the rules on the right.</p></div><button class="btn" data-act="flow" data-arg="job">Add a one-off job</button></div>
+  return `<div class="head"><div><h1 class="h1">Pipelines</h1><p class="sub">Recurring jobs are created from each engagement on the 1st of the month. Drag a card to another column (press and hold on a phone), or use Back / Next. Moving a job runs the rules on the right.</p></div><button class="btn" data-act="flow" data-arg="job">Add a one-off job</button></div>
     ${tabs}${board}${autos}`;
 };
 
@@ -1672,7 +1678,7 @@ const BTNMAP = [
   ['Triage', 'Reply · Make it a task · Add to NRA correspondence', 'E-mail, task and NRA letter flows, prefilled; the e-mail leaves the queue'],
   ['Triage', 'Owner · File to company · Reply with template', 'Assign, file, or open a reply from a template'],
   ['Triage', 'Save attachments · Snooze · Archive', 'Files go to Documents and are scanned; snooze until tomorrow; archive'],
-  ['Pipelines', 'Add a one-off job · Back / Next · company name', 'Job flow with an optional document request; move a stage (Filed runs the automations); job history'],
+  ['Pipelines', 'Add a one-off job · drag a card to a column · Back / Next · company name', 'Job flow with an optional document request; move a stage (Filed runs the automations); job history'],
   ['Clients', 'New client · filters · row', 'Onboarding flow; filter; open the client'],
   ['Client page', 'Message · E-mail · Meeting · Task · Request documents', 'Their flows, prefilled with this client'],
   ['Client · Overview', 'Add person · Invite to portal · Pin · Unpin · request buttons', 'Contact flow and portal access status; pinned facts; request status'],
@@ -2522,7 +2528,53 @@ R.workflows = () => `<div class="head"><div><h1 class="h1">Workflows</h1><p clas
   ${WF_ORDER.map(wfCard).join('')}
   <div class="panel flush"><div class="ph"><span class="h2">Every button</span><span class="small muted">What each button in the workspace starts</span></div><div class="tw"><table class="tbl"><thead><tr><th>Where</th><th>Buttons</th><th>What happens</th></tr></thead><tbody>${BTNMAP.map(b => `<tr><td class="nw"><b>${esc(b[0])}</b></td><td>${esc(b[1])}</td><td class="small">${esc(b[2])}</td></tr>`).join('')}</tbody></table></div></div>`;
 
+/* ---------- drag and drop on the pipeline board ---------- */
+const DRAG = { id: null, card: null, ghost: null, x0: 0, y0: 0, dx: 0, dy: 0, on: false, timer: 0, over: null, moved: false };
+function dragStart(e) {
+  if (e.button !== undefined && e.button !== 0) return;
+  const card = e.target.closest('.kcard[data-drag]'); if (!card || e.target.closest('button, a, input, select, textarea')) return;
+  const r = card.getBoundingClientRect();
+  Object.assign(DRAG, { id: card.dataset.drag, card, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, on: false, over: null, moved: false });
+  if (e.pointerType === 'touch') DRAG.timer = setTimeout(() => dragLift(DRAG.x0, DRAG.y0), 280);
+}
+function dragLift(x, y) {
+  const card = DRAG.card; if (!card || DRAG.on) return;
+  const r = card.getBoundingClientRect(); const g = card.cloneNode(true);
+  g.classList.add('kghost'); g.style.width = r.width + 'px'; g.removeAttribute('data-drag');
+  card.closest('#app').appendChild(g); card.classList.add('lift'); document.body.classList.add('dragging');
+  Object.assign(DRAG, { ghost: g, on: true }); dragMoveTo(x, y);
+  if (navigator.vibrate) try { navigator.vibrate(10); } catch (x2) { /* ignore */ }
+}
+function dragMoveTo(x, y) {
+  DRAG.ghost.style.left = (x - DRAG.dx) + 'px'; DRAG.ghost.style.top = (y - DRAG.dy) + 'px';
+  const col = document.elementFromPoint(x, y)?.closest('.kcol[data-drop]') || null;
+  if (col !== DRAG.over) { if (DRAG.over) DRAG.over.classList.remove('over'); if (col) col.classList.add('over'); DRAG.over = col; }
+  const board = DRAG.card.closest('.kanban'); if (!board) return;
+  const b = board.getBoundingClientRect(); if (x > b.right - 40) board.scrollLeft += 14; else if (x < b.left + 40) board.scrollLeft -= 14;
+}
+function dragEnd(cancel) {
+  clearTimeout(DRAG.timer);
+  const { on, over, id, card, ghost } = DRAG;
+  if (ghost) ghost.remove(); if (card) card.classList.remove('lift'); if (over) over.classList.remove('over');
+  document.body.classList.remove('dragging'); DRAG.card = null; DRAG.on = false; DRAG.ghost = null; DRAG.over = null;
+  if (!on || cancel || !over) return;
+  DRAG.moved = true; const j = J.find(x => x.id === id); const to = over.dataset.drop;
+  if (j && to !== j.st) { moveJob(id, ST.findIndex(s => s[0] === to) - ST.findIndex(s => s[0] === j.st)); render(); }
+}
+document.addEventListener('pointerdown', dragStart);
+document.addEventListener('pointermove', e => {
+  if (!DRAG.card) return;
+  const far = Math.abs(e.clientX - DRAG.x0) + Math.abs(e.clientY - DRAG.y0) > 6;
+  if (!DRAG.on) { if (e.pointerType === 'touch') { if (far) { clearTimeout(DRAG.timer); DRAG.card = null; } return; } if (far) dragLift(e.clientX, e.clientY); return; }
+  dragMoveTo(e.clientX, e.clientY);
+});
+document.addEventListener('pointerup', () => { if (DRAG.card) dragEnd(false); });
+document.addEventListener('pointercancel', () => { if (DRAG.card) dragEnd(true); });
+document.addEventListener('touchmove', e => { if (DRAG.on) e.preventDefault(); }, { passive: false });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && DRAG.on) dragEnd(true); });
+
 document.addEventListener('click', e => {
+  if (DRAG.moved) { DRAG.moved = false; e.preventDefault(); e.stopPropagation(); return; }
   const d = e.target.closest('[data-dir]'); if (d) { S.dir = d.dataset.dir; S.menu = null; try { localStorage.setItem('fw-dir-v2', S.dir); } catch (x) { /* ignore */ } render(); return; }
   const v = e.target.closest('[data-view]'); if (v) { S.view = v.dataset.view; S.pop = null; location.hash = S.view === 'firm' ? 'today' : 'portal-home'; render(); return; }
   const a = e.target.closest('[data-act]'); const go0 = e.target.closest('[data-go]');
