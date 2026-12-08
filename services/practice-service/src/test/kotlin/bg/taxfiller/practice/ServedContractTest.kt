@@ -40,7 +40,6 @@ class ServedContractTest {
     @Test
     fun `the served API matches the contract file`() {
         val served = String(openApi.openapiJson(MockHttpServletRequest(), "/v3/api-docs", Locale.ENGLISH))
-        java.io.File("build/served.json").writeText(served)
         val problems = ServedContract.problems(served, ServedContract.contractFile("practice"), NOT_BUILT_YET)
         withClue(problems.joinToString(System.lineSeparator())) { problems.shouldBeEmpty() }
     }

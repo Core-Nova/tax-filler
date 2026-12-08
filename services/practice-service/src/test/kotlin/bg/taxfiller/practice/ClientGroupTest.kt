@@ -209,7 +209,8 @@ class ClientGroupTest : PracticeTestBase() {
         listOf("Alpha Family", "Beta Family", "Gamma Family").forEach { newClient(partner, it) }
         val active = newClient(partner, "Delta Family")
         makeActiveClient(firm, active.id)
-        get("clients?status=client", partner).body!!["items"].map { it["data"]["name"].asText() } shouldContainExactly listOf("Delta Family")
+        get("clients?status=client", partner).body!!["items"].map { it["data"]["name"].asText() } shouldContainExactly
+            listOf("Delta Family")
         get("clients?q=amm", partner).body!!["items"].map { it["data"]["name"].asText() } shouldContainExactly listOf("Gamma Family")
         val first = get("clients?sort=name&limit=2", partner)
         first.body!!["items"].map { it["data"]["name"].asText() } shouldContainExactly listOf("Alpha Family", "Beta Family")

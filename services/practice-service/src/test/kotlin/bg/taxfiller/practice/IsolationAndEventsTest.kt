@@ -74,7 +74,16 @@ class IsolationAndEventsTest : PracticeTestBase() {
         }
         get("clients", accountant).code shouldBe "member_inactive"
         members.onDeactivated(Event(FirmEvents.MEMBER_DEACTIVATED, json.writeValueAsBytes(off), off.eventId.toString(), 2))
-        val on = MemberJoined(UUID.randomUUID(), Instant.now(), firmId, UUID.fromString(partner.sub), UUID.randomUUID(), user, listOf("accountant"))
+        val on =
+            MemberJoined(
+                UUID.randomUUID(),
+                Instant.now(),
+                firmId,
+                UUID.fromString(partner.sub),
+                UUID.randomUUID(),
+                user,
+                listOf("accountant"),
+            )
         members.onJoined(Event(FirmEvents.MEMBER_JOINED, json.writeValueAsBytes(on), on.eventId.toString(), 1))
         get("clients/${client.id}", accountant).status shouldBe 200
     }

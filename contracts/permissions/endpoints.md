@@ -7,7 +7,8 @@ What every operation needs, from `x-permission` in each contract ([rules](README
 "(in person)": the owner only, never a delegate or staff. "Declared in code" is what the Kotlin controller
 declares (`pnpm contracts:check` fails when it differs from the contract): `@Requires` (checked before the
 handler), `@DecidedInService` (checked in the service, which needs the record from elsewhere or filters a list),
-`@NoPermission`, "framework" (served by Spring: actuator, OIDC, form login), "not compared" (BFF, document-service).
+`@NoPermission`, "framework" (served by Spring: actuator, OIDC, form login), "pending" (a later slice builds it),
+"not compared" (BFF, document-service).
 
 ## audit-service ([audit.yaml](../openapi/audit.yaml))
 
@@ -338,94 +339,94 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
-| GET | `/v1/clients` | `client.read`; restricted clients are hidden (404) unless the caller also holds `client.restricted.read` | not compared |
-| POST | `/v1/clients` | `client.write` | not compared |
-| GET | `/v1/clients/{id}` | `client.read`; restricted clients are hidden (404) unless the caller also holds `client.restricted.read` | not compared |
-| PATCH | `/v1/clients/{id}` | `client.write` | not compared |
-| POST | `/v1/clients/{id}/transitions` | `client.offboard` | not compared |
-| GET | `/v1/clients/{id}/history` | `client.read`; restricted clients are hidden (404) unless the caller also holds `client.restricted.read` | not compared |
-| POST | `/v1/clients/bulk` | `client.assign` | not compared |
-| GET | `/v1/entities` | `client.read` | not compared |
-| POST | `/v1/entities` | `client.write` | not compared |
-| GET | `/v1/entities/{id}` | `client.read` | not compared |
-| DELETE | `/v1/entities/{id}` | `client.write` | not compared |
-| PATCH | `/v1/entities/{id}` | `client.write` | not compared |
-| POST | `/v1/entities/{id}/transitions` | `client.write` | not compared |
-| GET | `/v1/entities/{id}/history` | `client.read` | not compared |
-| GET | `/v1/contacts` | `client.read` | not compared |
-| POST | `/v1/contacts` | `client.write` | not compared |
-| GET | `/v1/contacts/{id}` | `client.read` | not compared |
-| DELETE | `/v1/contacts/{id}` | `client.write` | not compared |
-| PATCH | `/v1/contacts/{id}` | `client.write` | not compared |
-| POST | `/v1/contacts/{id}/transitions` | `client.write` | not compared |
-| GET | `/v1/contacts/{id}/history` | `client.read` | not compared |
-| GET | `/v1/facts` | `client.read` | not compared |
-| POST | `/v1/facts` | `client.write` | not compared |
-| GET | `/v1/facts/{id}` | `client.read` | not compared |
-| DELETE | `/v1/facts/{id}` | `client.write` | not compared |
-| PATCH | `/v1/facts/{id}` | `client.write` | not compared |
-| POST | `/v1/facts/{id}/transitions` | `client.write` | not compared |
-| GET | `/v1/facts/{id}/history` | `client.read` | not compared |
-| GET | `/v1/assignments` | `client.read` | not compared |
-| POST | `/v1/assignments` | `client.assign` | not compared |
-| GET | `/v1/assignments/{id}` | `client.read` | not compared |
-| DELETE | `/v1/assignments/{id}` | `client.assign` | not compared |
-| PATCH | `/v1/assignments/{id}` | `client.assign` | not compared |
-| POST | `/v1/assignments/{id}/transitions` | `client.assign` | not compared |
-| GET | `/v1/assignments/{id}/history` | `client.read` | not compared |
-| GET | `/v1/services` | `client.read` | not compared |
-| POST | `/v1/services` | `firm.manage` | not compared |
-| GET | `/v1/services/{id}` | `client.read` | not compared |
-| DELETE | `/v1/services/{id}` | `firm.manage` | not compared |
-| PATCH | `/v1/services/{id}` | `firm.manage` | not compared |
-| POST | `/v1/services/{id}/transitions` | `firm.manage` | not compared |
-| GET | `/v1/services/{id}/history` | `client.read` | not compared |
-| GET | `/v1/engagements` | `client.read` | not compared |
-| POST | `/v1/engagements` | `client.write` | not compared |
-| GET | `/v1/engagements/{id}` | `client.read` | not compared |
-| DELETE | `/v1/engagements/{id}` | `client.write` | not compared |
-| PATCH | `/v1/engagements/{id}` | `client.write` | not compared |
-| POST | `/v1/engagements/{id}/transitions` | `client.write` | not compared |
-| GET | `/v1/engagements/{id}/history` | `client.read` | not compared |
-| GET | `/v1/proposals` | `client.read` | not compared |
-| POST | `/v1/proposals` | `proposal.write` | not compared |
-| GET | `/v1/proposals/{id}` | `client.read` | not compared |
-| DELETE | `/v1/proposals/{id}` | `proposal.write` | not compared |
-| PATCH | `/v1/proposals/{id}` | `proposal.write` | not compared |
-| POST | `/v1/proposals/{id}/transitions` | `proposal.write` | not compared |
-| GET | `/v1/proposals/{id}/history` | `client.read` | not compared |
-| POST | `/v1/proposals/{id}/send` | `proposal.write` | not compared |
-| POST | `/v1/proposals/{id}/sign-callback` | none (provider callback, signature checked) | not compared |
-| GET | `/v1/poas` | `client.read` | not compared |
-| POST | `/v1/poas` | `poa.write` | not compared |
-| GET | `/v1/poas/{id}` | `client.read` | not compared |
-| DELETE | `/v1/poas/{id}` | `poa.write` | not compared |
-| PATCH | `/v1/poas/{id}` | `poa.write` | not compared |
-| POST | `/v1/poas/{id}/transitions` | `poa.write` | not compared |
-| GET | `/v1/poas/{id}/history` | `client.read` | not compared |
-| GET | `/v1/keps` | `client.read` | not compared |
-| POST | `/v1/keps` | `poa.write` | not compared |
-| GET | `/v1/keps/{id}` | `client.read` | not compared |
-| DELETE | `/v1/keps/{id}` | `poa.write` | not compared |
-| PATCH | `/v1/keps/{id}` | `poa.write` | not compared |
-| POST | `/v1/keps/{id}/transitions` | `poa.write` | not compared |
-| GET | `/v1/keps/{id}/history` | `client.read` | not compared |
-| GET | `/v1/intake-forms` | `client.read` | not compared |
-| POST | `/v1/intake-forms` | `client.write` | not compared |
-| GET | `/v1/intake-forms/{id}` | `client.read` | not compared |
-| DELETE | `/v1/intake-forms/{id}` | `client.write` | not compared |
-| PATCH | `/v1/intake-forms/{id}` | `client.write` | not compared |
-| POST | `/v1/intake-forms/{id}/transitions` | `client.write` | not compared |
-| GET | `/v1/intake-forms/{id}/history` | `client.read` | not compared |
-| GET | `/v1/portal-access` | `client.read` | not compared |
-| POST | `/v1/portal-access` | `client.write` | not compared |
-| GET | `/v1/portal-access/{id}` | `client.read` | not compared |
-| DELETE | `/v1/portal-access/{id}` | `client.write` | not compared |
-| PATCH | `/v1/portal-access/{id}` | `client.write` | not compared |
-| POST | `/v1/portal-access/{id}/transitions` | `client.write` | not compared |
-| GET | `/v1/portal-access/{id}/history` | `client.read` | not compared |
-| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
-| GET | `/version` | none (build identity only; no data) | not compared |
+| GET | `/v1/clients` | `client.read`; restricted clients are hidden (404) unless the caller also holds `client.restricted.read` | @Requires |
+| POST | `/v1/clients` | `client.write` | @Requires |
+| GET | `/v1/clients/{id}` | `client.read`; restricted clients are hidden (404) unless the caller also holds `client.restricted.read` | @Requires |
+| PATCH | `/v1/clients/{id}` | `client.write` | @Requires |
+| POST | `/v1/clients/{id}/transitions` | `client.offboard` | @Requires |
+| GET | `/v1/clients/{id}/history` | `client.read`; restricted clients are hidden (404) unless the caller also holds `client.restricted.read` | @Requires |
+| POST | `/v1/clients/bulk` | `client.assign` | @Requires |
+| GET | `/v1/entities` | `client.read` | @Requires |
+| POST | `/v1/entities` | `client.write` | @Requires |
+| GET | `/v1/entities/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/entities/{id}` | `client.write` | @Requires |
+| PATCH | `/v1/entities/{id}` | `client.write` | @Requires |
+| POST | `/v1/entities/{id}/transitions` | `client.write` | @Requires |
+| GET | `/v1/entities/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/contacts` | `client.read` | @Requires |
+| POST | `/v1/contacts` | `client.write` | @Requires |
+| GET | `/v1/contacts/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/contacts/{id}` | `client.write` | @Requires |
+| PATCH | `/v1/contacts/{id}` | `client.write` | @Requires |
+| POST | `/v1/contacts/{id}/transitions` | `client.write` | @Requires |
+| GET | `/v1/contacts/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/facts` | `client.read` | @Requires |
+| POST | `/v1/facts` | `client.write` | @Requires |
+| GET | `/v1/facts/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/facts/{id}` | `client.write` | @Requires |
+| PATCH | `/v1/facts/{id}` | `client.write` | @Requires |
+| POST | `/v1/facts/{id}/transitions` | `client.write` | @Requires |
+| GET | `/v1/facts/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/assignments` | `client.read` | @Requires |
+| POST | `/v1/assignments` | `client.assign` | @Requires |
+| GET | `/v1/assignments/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/assignments/{id}` | `client.assign` | @Requires |
+| PATCH | `/v1/assignments/{id}` | `client.assign` | @Requires |
+| POST | `/v1/assignments/{id}/transitions` | `client.assign` | @Requires |
+| GET | `/v1/assignments/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/services` | `client.read` | pending (not built yet) |
+| POST | `/v1/services` | `firm.manage` | pending (not built yet) |
+| GET | `/v1/services/{id}` | `client.read` | pending (not built yet) |
+| DELETE | `/v1/services/{id}` | `firm.manage` | pending (not built yet) |
+| PATCH | `/v1/services/{id}` | `firm.manage` | pending (not built yet) |
+| POST | `/v1/services/{id}/transitions` | `firm.manage` | pending (not built yet) |
+| GET | `/v1/services/{id}/history` | `client.read` | pending (not built yet) |
+| GET | `/v1/engagements` | `client.read` | pending (not built yet) |
+| POST | `/v1/engagements` | `client.write` | pending (not built yet) |
+| GET | `/v1/engagements/{id}` | `client.read` | pending (not built yet) |
+| DELETE | `/v1/engagements/{id}` | `client.write` | pending (not built yet) |
+| PATCH | `/v1/engagements/{id}` | `client.write` | pending (not built yet) |
+| POST | `/v1/engagements/{id}/transitions` | `client.write` | pending (not built yet) |
+| GET | `/v1/engagements/{id}/history` | `client.read` | pending (not built yet) |
+| GET | `/v1/proposals` | `client.read` | pending (not built yet) |
+| POST | `/v1/proposals` | `proposal.write` | pending (not built yet) |
+| GET | `/v1/proposals/{id}` | `client.read` | pending (not built yet) |
+| DELETE | `/v1/proposals/{id}` | `proposal.write` | pending (not built yet) |
+| PATCH | `/v1/proposals/{id}` | `proposal.write` | pending (not built yet) |
+| POST | `/v1/proposals/{id}/transitions` | `proposal.write` | pending (not built yet) |
+| GET | `/v1/proposals/{id}/history` | `client.read` | pending (not built yet) |
+| POST | `/v1/proposals/{id}/send` | `proposal.write` | pending (not built yet) |
+| POST | `/v1/proposals/{id}/sign-callback` | none (provider callback, signature checked) | pending (not built yet) |
+| GET | `/v1/poas` | `client.read` | pending (not built yet) |
+| POST | `/v1/poas` | `poa.write` | pending (not built yet) |
+| GET | `/v1/poas/{id}` | `client.read` | pending (not built yet) |
+| DELETE | `/v1/poas/{id}` | `poa.write` | pending (not built yet) |
+| PATCH | `/v1/poas/{id}` | `poa.write` | pending (not built yet) |
+| POST | `/v1/poas/{id}/transitions` | `poa.write` | pending (not built yet) |
+| GET | `/v1/poas/{id}/history` | `client.read` | pending (not built yet) |
+| GET | `/v1/keps` | `client.read` | pending (not built yet) |
+| POST | `/v1/keps` | `poa.write` | pending (not built yet) |
+| GET | `/v1/keps/{id}` | `client.read` | pending (not built yet) |
+| DELETE | `/v1/keps/{id}` | `poa.write` | pending (not built yet) |
+| PATCH | `/v1/keps/{id}` | `poa.write` | pending (not built yet) |
+| POST | `/v1/keps/{id}/transitions` | `poa.write` | pending (not built yet) |
+| GET | `/v1/keps/{id}/history` | `client.read` | pending (not built yet) |
+| GET | `/v1/intake-forms` | `client.read` | pending (not built yet) |
+| POST | `/v1/intake-forms` | `client.write` | pending (not built yet) |
+| GET | `/v1/intake-forms/{id}` | `client.read` | pending (not built yet) |
+| DELETE | `/v1/intake-forms/{id}` | `client.write` | pending (not built yet) |
+| PATCH | `/v1/intake-forms/{id}` | `client.write` | pending (not built yet) |
+| POST | `/v1/intake-forms/{id}/transitions` | `client.write` | pending (not built yet) |
+| GET | `/v1/intake-forms/{id}/history` | `client.read` | pending (not built yet) |
+| GET | `/v1/portal-access` | `client.read` | pending (not built yet) |
+| POST | `/v1/portal-access` | `client.write` | pending (not built yet) |
+| GET | `/v1/portal-access/{id}` | `client.read` | pending (not built yet) |
+| DELETE | `/v1/portal-access/{id}` | `client.write` | pending (not built yet) |
+| PATCH | `/v1/portal-access/{id}` | `client.write` | pending (not built yet) |
+| POST | `/v1/portal-access/{id}/transitions` | `client.write` | pending (not built yet) |
+| GET | `/v1/portal-access/{id}/history` | `client.read` | pending (not built yet) |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## submission-service ([submission.yaml](../openapi/submission.yaml))
 

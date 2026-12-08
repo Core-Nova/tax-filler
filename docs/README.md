@@ -53,6 +53,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [submission-service](../services/submission-service/README.md) · [SKILL](../services/submission-service/SKILL.md)
 - [billing-service](../services/billing-service/README.md) · [SKILL](../services/billing-service/SKILL.md)
 - [audit-service](../services/audit-service/README.md) · [SKILL](../services/audit-service/SKILL.md)
+- [practice-service](../services/practice-service/README.md) · [SKILL](../services/practice-service/SKILL.md)
 - [admin-service](../services/admin-service/README.md) · [SKILL](../services/admin-service/SKILL.md)
 
 ## Libraries and packages
@@ -73,7 +74,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - OpenAPI: [BFF](../contracts/openapi/bff.yaml) · [identity-service](../contracts/openapi/identity.yaml) ·
   [tax-engine](../contracts/openapi/tax-engine.yaml) · [filing-service](../contracts/openapi/filing.yaml) ·
   [document-service](../contracts/openapi/document.yaml) · [submission-service (design)](../contracts/openapi/submission.yaml) ·
-  [audit-service](../contracts/openapi/audit.yaml)
+  [audit-service](../contracts/openapi/audit.yaml) · [practice-service](../contracts/openapi/practice.yaml)
 - [Events (AsyncAPI)](../contracts/asyncapi/events.yaml)
 - [Contract lint settings](../contracts/redocly.yaml)
 - [Questions contract](../contracts/questions/README.md)

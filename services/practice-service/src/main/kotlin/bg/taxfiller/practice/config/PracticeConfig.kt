@@ -16,6 +16,7 @@ import bg.taxfiller.practice.service.FactRules
 import bg.taxfiller.practice.service.FirmTransactions
 import bg.taxfiller.practice.service.RecordAccessService
 import bg.taxfiller.practice.service.RecordCommandService
+import bg.taxfiller.practice.service.RecordCore
 import bg.taxfiller.practice.service.RecordQueryService
 import bg.taxfiller.practice.service.RecordRulesRegistry
 import bg.taxfiller.practice.service.RecordStore
@@ -67,25 +68,26 @@ class PracticeConfig {
     ): RecordViews = RecordViews(store.reader, rules)
 
     @Bean
-    fun recordCommandService(
+    fun recordCore(
         store: RecordStore,
         transactions: FirmTransactions,
         rules: RecordRulesRegistry,
         views: RecordViews,
+        clock: Clock,
+    ): RecordCore = RecordCore(store, transactions, rules, views, clock)
+
+    @Bean
+    fun recordCommandService(
+        core: RecordCore,
         json: ObjectMapper,
         validator: Validator,
-        clock: Clock,
-    ): RecordCommandService = RecordCommandService(store, transactions, rules, views, RecordDataValidator(json, validator), json, clock)
+    ): RecordCommandService = RecordCommandService(core, RecordDataValidator(json, validator), json)
 
     @Bean
     fun recordTransitionService(
-        store: RecordStore,
-        transactions: FirmTransactions,
-        rules: RecordRulesRegistry,
-        views: RecordViews,
+        core: RecordCore,
         guard: PermissionGuard,
-        clock: Clock,
-    ): RecordTransitionService = RecordTransitionService(store, transactions, rules, views, guard, clock)
+    ): RecordTransitionService = RecordTransitionService(core, guard)
 
     @Bean
     fun recordQueryService(

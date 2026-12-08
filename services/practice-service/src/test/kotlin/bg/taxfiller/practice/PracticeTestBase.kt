@@ -170,7 +170,11 @@ abstract class PracticeTestBase {
         clientId: String,
     ) {
         inFirm(firm) {
-            jdbc.sql("update client_group set status = 'client', version = version + 1 where id = ?").param(UUID.fromString(clientId)).update()
+            jdbc
+                .sql(
+                    "update client_group set status = 'client', version = version + 1 where id = ?",
+                ).param(UUID.fromString(clientId))
+                .update()
         }
     }
 
@@ -180,7 +184,13 @@ abstract class PracticeTestBase {
     ): T {
         @Suppress("UNCHECKED_CAST")
         return tx.execute {
-            if (firm != null) jdbc.sql("select set_config('app.firm_id', ?, true)").param(firm).query(String::class.java).single()
+            if (firm != null) {
+                jdbc
+                    .sql("select set_config('app.firm_id', ?, true)")
+                    .param(firm)
+                    .query(String::class.java)
+                    .single()
+            }
             work()
         } as T
     }

@@ -3,18 +3,19 @@
 One folder per service. Services depend on `libs/`, never on each other, and talk over HTTP and events
 only (enforced by `verifyModuleBoundaries`). Each builds, tests and ships alone.
 
-| Service | Stack | State | Docs |
-| --- | --- | --- | --- |
-| [api-gateway](api-gateway/README.md) | Kong, DB-less | Not built yet (Kong config lives in `deploy/k8s/base/apps/kong`) | [SKILL](api-gateway/SKILL.md) |
-| [identity-service](identity-service/README.md) | Kotlin, Spring Boot | Built, port 8081 | [SKILL](identity-service/SKILL.md) |
-| [tax-engine](tax-engine/README.md) | Kotlin, Spring Boot | Built, port 8083 | [SKILL](tax-engine/SKILL.md) |
-| [filing-service](filing-service/README.md) | Kotlin, Spring Boot | Built, port 8084 | [SKILL](filing-service/SKILL.md) |
-| [document-service](document-service/README.md) | Python, FastAPI | Built, port 8085 | [SKILL](document-service/SKILL.md) |
-| [notification-service](notification-service/README.md) | Kotlin, Spring Boot | Not built yet | [SKILL](notification-service/SKILL.md) |
-| [submission-service](submission-service/README.md) | Kotlin, Spring Boot | Not built yet | [SKILL](submission-service/SKILL.md) |
-| [billing-service](billing-service/README.md) | Kotlin, Spring Boot | Not built yet | [SKILL](billing-service/SKILL.md) |
-| [audit-service](audit-service/README.md) | Kotlin, Spring Boot | Built (PV09): decision trail, "who saw my data", chain check; port 8090 | [SKILL](audit-service/SKILL.md) |
-| [admin-service](admin-service/README.md) | Kotlin, Spring Boot | Built, port 8087 | [SKILL](admin-service/SKILL.md) |
+| Service                                                | Stack               | State                                                                                                                         | Docs                                   |
+| ------------------------------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| [api-gateway](api-gateway/README.md)                   | Kong, DB-less       | Not built yet (Kong config lives in `deploy/k8s/base/apps/kong`)                                                              | [SKILL](api-gateway/SKILL.md)          |
+| [identity-service](identity-service/README.md)         | Kotlin, Spring Boot | Built, port 8081                                                                                                              | [SKILL](identity-service/SKILL.md)     |
+| [tax-engine](tax-engine/README.md)                     | Kotlin, Spring Boot | Built, port 8083                                                                                                              | [SKILL](tax-engine/SKILL.md)           |
+| [filing-service](filing-service/README.md)             | Kotlin, Spring Boot | Built, port 8084                                                                                                              | [SKILL](filing-service/SKILL.md)       |
+| [document-service](document-service/README.md)         | Python, FastAPI     | Built, port 8085                                                                                                              | [SKILL](document-service/SKILL.md)     |
+| [notification-service](notification-service/README.md) | Kotlin, Spring Boot | Not built yet                                                                                                                 | [SKILL](notification-service/SKILL.md) |
+| [submission-service](submission-service/README.md)     | Kotlin, Spring Boot | Not built yet                                                                                                                 | [SKILL](submission-service/SKILL.md)   |
+| [billing-service](billing-service/README.md)           | Kotlin, Spring Boot | Not built yet                                                                                                                 | [SKILL](billing-service/SKILL.md)      |
+| [audit-service](audit-service/README.md)               | Kotlin, Spring Boot | Built (PV09): decision trail, "who saw my data", chain check; port 8090                                                       | [SKILL](audit-service/SKILL.md)        |
+| [practice-service](practice-service/README.md)         | Kotlin, Spring Boot | Slice A built (AX06): client groups, entities, contacts, facts, assignments, client access; behind `firm.practice`; port 8091 | [SKILL](practice-service/SKILL.md)     |
+| [admin-service](admin-service/README.md)               | Kotlin, Spring Boot | Built, port 8087                                                                                                              | [SKILL](admin-service/SKILL.md)        |
 
 Kotlin services: `.\gradlew.bat :services:<name>:build` (compile, ktlint, detekt, tests).
 Layering and function-shape rules: [code guidelines](../docs/engineering/code-guidelines.md).

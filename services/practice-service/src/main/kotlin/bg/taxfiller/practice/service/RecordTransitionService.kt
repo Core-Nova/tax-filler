@@ -13,7 +13,6 @@ import bg.taxfiller.records.requireUnlocked
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.authz.PermissionGuard
-import java.time.Clock
 import java.util.UUID
 
 /** The target status of a move and the fields its action asks for. */
@@ -29,13 +28,15 @@ data class MoveCommand(
  * permission (403), then the type's rules, a history line and the type's events in one transaction.
  */
 class RecordTransitionService(
-    private val store: RecordStore,
-    private val transactions: FirmTransactions,
-    private val rules: RecordRulesRegistry,
-    private val views: RecordViews,
+    core: RecordCore,
     private val guard: PermissionGuard,
-    private val clock: Clock,
 ) {
+    private val store = core.store
+    private val transactions = core.transactions
+    private val rules = core.rules
+    private val views = core.views
+    private val clock = core.clock
+
     fun move(
         kind: RecordKind,
         caller: Caller,

@@ -204,6 +204,15 @@ test('contract and controllers are compared both ways', () => {
   assert.match(problems[2], /DELETE \/cases\/\{caseId\}: no controller endpoint/);
 });
 
+test('an operation under a pending prefix needs no controller yet and shows as pending', () => {
+  const doc = parse(contract('      x-permission: case.read\n      responses: {}\n'));
+  assert.equal(compareWithCode(doc, [], ['/cases']).problems.length, 0);
+  assert.equal(compareWithCode(doc, [], ['/case']).problems.length, 1);
+  const pendingKeys = new Set(['GET /cases/{}']);
+  const text = renderMatrix([{ name: 'x.yaml', doc, seen: new Map(), pendingKeys }], CATALOGUE);
+  assert.match(text, /\| pending \(not built yet\) \|/);
+});
+
 test('the matrix lists every operation with its permission and declaration', () => {
   const doc = parse(contract('      x-permission: account.delete\n      responses: {}\n'));
   const text = renderMatrix([{ name: 'x.yaml', doc, seen: new Map() }], CATALOGUE);

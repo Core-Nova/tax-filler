@@ -1274,15 +1274,15 @@ export interface components {
             since?: number;
             /**
              * Format: uuid
-             * @description Lead member (from the assignment)
+             * @description Lead member's account id, from the assignment
              */
-            leadId?: string;
+            readonly leadId?: string;
             riskNote?: string | null;
             /**
              * Format: date
-             * @description Set when offboarding starts
+             * @description Set by the `offboard` transition (input `handoverDate`) and cleared on take back
              */
-            handoverDate?: string | null;
+            readonly handoverDate?: string | null;
             /** @description Mirrors the assignment flag */
             readonly restricted?: boolean;
         };
@@ -1377,8 +1377,11 @@ export interface components {
             entityId?: string | null;
             /** @example Prefers e-mail in the morning */
             text: string;
-            /** Format: uuid */
-            pinnedBy?: string;
+            /**
+             * Format: uuid
+             * @description The account id of the member who pinned it
+             */
+            readonly pinnedBy?: string;
         };
         Fact: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["FactData"];
@@ -1394,7 +1397,7 @@ export interface components {
                 [key: string]: number;
             };
         };
-        /** @description Who works on a client group */
+        /** @description Who works on a client group: one assignment per client group (a second is 409 `duplicate`). Member ids are account ids (token `sub`, identity `MemberData.userId`), the ids the access checks use. */
         AssignmentData: {
             /** Format: uuid */
             clientId: string;
@@ -1751,7 +1754,7 @@ export interface operations {
             query?: {
                 /** @description Status key */
                 status?: string;
-                /** @description Member id */
+                /** @description A member's account id (token `sub`, identity `MemberData.userId`) */
                 assignee?: string;
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
@@ -2651,7 +2654,7 @@ export interface operations {
             query?: {
                 /** @description Client group id */
                 client?: string;
-                /** @description Member id */
+                /** @description A member's account id (token `sub`, identity `MemberData.userId`) */
                 assignee?: string;
                 /** @description A field name, `-` in front for descending (`-due`) */
                 sort?: components["parameters"]["Sort"];
@@ -3326,7 +3329,7 @@ export interface operations {
                 status?: string;
                 /** @description Client group id */
                 client?: string;
-                /** @description Member id */
+                /** @description A member's account id (token `sub`, identity `MemberData.userId`) */
                 assignee?: string;
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
@@ -3845,7 +3848,7 @@ export interface operations {
             query?: {
                 /** @description Status key */
                 status?: string;
-                /** @description Member id */
+                /** @description A member's account id (token `sub`, identity `MemberData.userId`) */
                 assignee?: string;
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];

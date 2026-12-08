@@ -18,8 +18,24 @@ export const KOTLIN_SOURCES = {
   'audit.yaml': 'services/audit-service/src/main/kotlin',
   'filing.yaml': 'services/filing-service/src/main/kotlin',
   'identity.yaml': 'services/identity-service/src/main/kotlin',
+  'practice.yaml': 'services/practice-service/src/main/kotlin',
   'submission.yaml': 'services/submission-service/src/main/kotlin',
   'tax-engine.yaml': 'services/tax-engine/src/main/kotlin',
+};
+/**
+ * Paths of a Kotlin-backed contract whose service is built in slices: operations under these prefixes may have no
+ * controller yet (matrix: "pending"). Each slice removes the prefixes it builds; the list may only shrink.
+ */
+export const KOTLIN_PENDING = {
+  'practice.yaml': [
+    '/v1/services',
+    '/v1/engagements',
+    '/v1/proposals',
+    '/v1/poas',
+    '/v1/keps',
+    '/v1/intake-forms',
+    '/v1/portal-access',
+  ],
 };
 const RETIRED_ANNOTATIONS = ['x-scopes', 'x-roles', 'x-subject-rule'];
 /** Error codes replaced by the catalogue's deny reasons (PV06, PV07); a contract must not name them any more. */
@@ -157,7 +173,7 @@ function endpointProblem(endpoint, entry) {
  * Problems of one Kotlin-backed contract against its controllers, and the declaration found for each operation
  * key (for the matrix). An operation with no controller is fine only with `none` (actuator, OIDC, form login).
  */
-export function compareWithCode(doc, endpoints) {
+export function compareWithCode(doc, endpoints, pending = []) {
   const entries = new Map(operations(doc).map((e) => [e.key, e]));
   const seen = new Map();
   const problems = [];
@@ -171,18 +187,21 @@ export function compareWithCode(doc, endpoints) {
   for (const [key, entry] of entries) {
     const want = declared(entry.op);
     if (seen.has(key) || want === null || want.includes('none')) continue;
+    if (pending.some((prefix) => entry.path === prefix || entry.path.startsWith(`${prefix}/`)))
+      continue;
     problems.push(
       `${entry.method} ${entry.path}: no controller endpoint, contract says \`${want.join(', ')}\``,
     );
   }
-  return { problems, seen };
+  return { problems, seen, pendingKeys: new Set() };
 }
 
 /** One matrix row's "declared in code" cell. */
-function codeCell(entry, seen) {
+function codeCell(entry, seen, pendingKeys) {
   if (!seen) return 'not compared';
   const endpoint = seen.get(entry.key);
-  if (!endpoint) return 'framework (no controller)';
+  if (!endpoint)
+    return pendingKeys?.has(entry.key) ? 'pending (not built yet)' : 'framework (no controller)';
   return ANNOTATION[endpoint.access.kind] ?? endpoint.access.kind;
 }
 
@@ -203,10 +222,10 @@ function permissionCell(entry, catalogue) {
 }
 
 /** The markdown table of one contract. */
-function matrixSection(name, doc, catalogue, seen) {
+function matrixSection(name, doc, catalogue, seen, pendingKeys) {
   const rows = operations(doc).map(
     (e) =>
-      `| ${e.method} | \`${e.path}\` | ${permissionCell(e, catalogue)} | ${codeCell(e, seen)} |`,
+      `| ${e.method} | \`${e.path}\` | ${permissionCell(e, catalogue)} | ${codeCell(e, seen, pendingKeys)} |`,
   );
   return [
     `## ${doc.info?.title ?? name} ([${name}](../openapi/${name}))`,
@@ -230,10 +249,13 @@ export function renderMatrix(contracts, catalogue) {
     '"(in person)": the owner only, never a delegate or staff. "Declared in code" is what the Kotlin controller',
     'declares (`pnpm contracts:check` fails when it differs from the contract): `@Requires` (checked before the',
     'handler), `@DecidedInService` (checked in the service, which needs the record from elsewhere or filters a list),',
-    '`@NoPermission`, "framework" (served by Spring: actuator, OIDC, form login), "not compared" (BFF, document-service).',
+    '`@NoPermission`, "framework" (served by Spring: actuator, OIDC, form login), "pending" (a later slice builds it),',
+    '"not compared" (BFF, document-service).',
     '',
   ];
-  const body = contracts.flatMap((c) => matrixSection(c.name, c.doc, catalogue, c.seen));
+  const body = contracts.flatMap((c) =>
+    matrixSection(c.name, c.doc, catalogue, c.seen, c.pendingKeys),
+  );
   return [...head, ...body, 'Back to [permissions](README.md).', ''].join('\n');
 }
 
@@ -251,11 +273,16 @@ export function permissionMatrix(root) {
     );
     const doc = parse(text);
     if (!KOTLIN_SOURCES[name]) return { name, doc, seen: null };
-    const result = compareWithCode(doc, serviceEndpoints(root, KOTLIN_SOURCES[name]));
+    const pending = KOTLIN_PENDING[name] ?? [];
+    const result = compareWithCode(doc, serviceEndpoints(root, KOTLIN_SOURCES[name]), pending);
+    for (const e of operations(doc)) {
+      if (pending.some((p) => e.path === p || e.path.startsWith(`${p}/`)))
+        result.pendingKeys.add(e.key);
+    }
     problems.push(
       ...result.problems.map((p) => `${OPENAPI}/${name} vs ${KOTLIN_SOURCES[name]}: ${p}`),
     );
-    return { name, doc, seen: result.seen };
+    return { name, doc, seen: result.seen, pendingKeys: result.pendingKeys };
   });
   return { problems, matrix: renderMatrix(contracts, catalogue) };
 }

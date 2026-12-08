@@ -6,7 +6,8 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
   description: |
-    The firm's client side (design only, AX01; the service is not built yet). practice-service owns client groups
+    The firm's client side (AX01 design; AX06 slice A built: client groups, entities, contacts, facts, assignments;
+    the other record types are not served yet). practice-service owns client groups
     (prospect, client, leaving, former), entities, contacts and their roles, pinned facts, client assignment (team,
     lead, backup, restricted), the service catalogue, engagements (entity x service x period x fee), proposals and
     engagement letters with e-signature, powers of attorney and the KEP register (both with expiry), intake forms and
@@ -72,7 +73,7 @@ paths:
       x-permission-note: restricted clients are hidden (404) unless the caller also holds `client.restricted.read`
       parameters:
         - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
-        - { name: assignee, in: query, required: false, description: Member id, schema: { type: string, format: uuid } }
+        - { name: assignee, in: query, required: false, description: "A member's account id (token `sub`, identity `MemberData.userId`)", schema: { type: string, format: uuid } }
         - { $ref: '#/components/parameters/Query' }
         - { $ref: '#/components/parameters/Sort' }
         - { $ref: '#/components/parameters/Limit' }
@@ -720,7 +721,7 @@ paths:
       x-permission: client.read
       parameters:
         - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
-        - { name: assignee, in: query, required: false, description: Member id, schema: { type: string, format: uuid } }
+        - { name: assignee, in: query, required: false, description: "A member's account id (token `sub`, identity `MemberData.userId`)", schema: { type: string, format: uuid } }
         - { $ref: '#/components/parameters/Sort' }
         - { $ref: '#/components/parameters/Limit' }
         - { $ref: '#/components/parameters/Cursor' }
@@ -1200,7 +1201,7 @@ paths:
       parameters:
         - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
         - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
-        - { name: assignee, in: query, required: false, description: Member id, schema: { type: string, format: uuid } }
+        - { name: assignee, in: query, required: false, description: "A member's account id (token `sub`, identity `MemberData.userId`)", schema: { type: string, format: uuid } }
         - { $ref: '#/components/parameters/Query' }
         - { $ref: '#/components/parameters/Sort' }
         - { $ref: '#/components/parameters/Limit' }
@@ -1583,7 +1584,7 @@ paths:
       x-permission: client.read
       parameters:
         - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
-        - { name: assignee, in: query, required: false, description: Member id, schema: { type: string, format: uuid } }
+        - { name: assignee, in: query, required: false, description: "A member's account id (token `sub`, identity `MemberData.userId`)", schema: { type: string, format: uuid } }
         - { $ref: '#/components/parameters/Query' }
         - { $ref: '#/components/parameters/Sort' }
         - { $ref: '#/components/parameters/Limit' }
@@ -2336,9 +2337,9 @@ components:
         name: { type: string, maxLength: 120, example: Example Family }
         kind: { type: string, enum: [person, company, family], description: What the group mostly is }
         since: { type: integer, description: Year the relationship started, example: 2026 }
-        leadId: { type: string, format: uuid, description: Lead member (from the assignment) }
+        leadId: { type: string, format: uuid, description: "Lead member's account id, from the assignment", readOnly: true }
         riskNote: { type: [string, 'null'], maxLength: 300 }
-        handoverDate: { type: [string, 'null'], format: date, description: Set when offboarding starts }
+        handoverDate: { type: [string, 'null'], format: date, description: 'Set by the `offboard` transition (input `handoverDate`) and cleared on take back', readOnly: true }
         restricted: { type: boolean, description: Mirrors the assignment flag, readOnly: true }
     ClientGroup:
       allOf:
@@ -2440,7 +2441,7 @@ components:
         clientId: { type: string, format: uuid }
         entityId: { type: [string, 'null'], format: uuid }
         text: { type: string, maxLength: 300, example: Prefers e-mail in the morning }
-        pinnedBy: { type: string, format: uuid }
+        pinnedBy: { type: string, format: uuid, description: The account id of the member who pinned it, readOnly: true }
     Fact:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -2464,7 +2465,7 @@ components:
           additionalProperties: { type: integer }
     AssignmentData:
       type: object
-      description: Who works on a client group
+      description: "Who works on a client group: one assignment per client group (a second is 409 `duplicate`). Member ids are account ids (token `sub`, identity `MemberData.userId`), the ids the access checks use."
       required: [clientId, leadId]
       properties:
         clientId: { type: string, format: uuid }

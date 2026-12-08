@@ -45,7 +45,12 @@ class ChildRecordsTest : PracticeTestBase() {
         val otherClient = newClient(partner(firm))
         val company = entity(accountant, client.id)
         val foreign = entity(accountant, otherClient.id)
-        val badRole = mapOf("clientId" to client.id, "name" to "Example Person", "roles" to listOf(mapOf("entityId" to foreign.id, "role" to "director")))
+        val badRole =
+            mapOf(
+                "clientId" to client.id,
+                "name" to "Example Person",
+                "roles" to listOf(mapOf("entityId" to foreign.id, "role" to "director")),
+            )
         create("contacts", accountant, badRole).body!!["errors"][0]["field"].asText() shouldBe "roles[0].entityId"
         create("contacts", accountant, badRole + ("roles" to listOf(mapOf("role" to "mayor")))).code shouldBe "validation_failed"
         val roles = listOf(mapOf("entityId" to company.id, "role" to "director"), mapOf("role" to "billing"))
@@ -53,7 +58,13 @@ class ChildRecordsTest : PracticeTestBase() {
             create(
                 "contacts",
                 accountant,
-                mapOf("clientId" to client.id, "name" to "Example Person", "email" to "person@example.test", "language" to "en", "roles" to roles),
+                mapOf(
+                    "clientId" to client.id,
+                    "name" to "Example Person",
+                    "email" to "person@example.test",
+                    "language" to "en",
+                    "roles" to roles,
+                ),
             )
         contact.status shouldBe 201
         contact.body!!["data"]["roles"].size() shouldBe 2
@@ -82,7 +93,16 @@ class ChildRecordsTest : PracticeTestBase() {
         val client = newClient(partner(firm))
         val company = entity(accountant, client.id)
         val fact =
-            create("facts", accountant, mapOf("clientId" to client.id, "entityId" to company.id, "text" to "Prefers e-mail", "pinnedBy" to someone()))
+            create(
+                "facts",
+                accountant,
+                mapOf(
+                    "clientId" to client.id,
+                    "entityId" to company.id,
+                    "text" to "Prefers e-mail",
+                    "pinnedBy" to someone(),
+                ),
+            )
         fact.status shouldBe 201
         fact.body!!["status"]["key"].asText() shouldBe "pinned"
         fact.body!!["data"]["pinnedBy"].asText() shouldBe accountant.sub
@@ -112,7 +132,8 @@ class ChildRecordsTest : PracticeTestBase() {
         val locked = get("entities/${company.id}", partner)
         locked.body!!["lock"]["reason"].asText() shouldBe "client_former"
         locked.body!!["actions"].size() shouldBe 0
-        patch("entities/${company.id}", partner, locked.ifMatch(), mapOf("name" to "Renamed Ltd")).body!!["lockReason"].asText() shouldBe "client_former"
+        patch("entities/${company.id}", partner, locked.ifMatch(), mapOf("name" to "Renamed Ltd")).body!!["lockReason"].asText() shouldBe
+            "client_former"
         move("entities/${company.id}", partner, locked.ifMatch(), "dormant").code shouldBe "record_locked"
         delete("entities/${company.id}", partner, locked.ifMatch()).code shouldBe "record_locked"
         entity(partner, client.id).code shouldBe "record_locked"

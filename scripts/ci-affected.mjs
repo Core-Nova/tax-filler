@@ -66,6 +66,7 @@ const SERVED_CONTRACTS = [
   ['audit', 'services/audit-service', 'bg/taxfiller/audit'],
   ['filing', 'services/filing-service', 'bg/taxfiller/filing'],
   ['identity', 'services/identity-service', 'bg/taxfiller/identity'],
+  ['practice', 'services/practice-service', 'bg/taxfiller/practice'],
   ['submission', 'services/submission-service', 'bg/taxfiller/submission'],
   ['tax-engine', 'services/tax-engine', 'bg/taxfiller/engine'],
 ].map(([contract, dir, pkg]) => ({

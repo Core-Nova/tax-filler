@@ -43,20 +43,31 @@ data class RecordStore(
     val idempotency: IdempotencyStore,
 )
 
+/** What every record change needs: storage, the firm transaction, the type rules, the views and the time. */
+data class RecordCore(
+    val store: RecordStore,
+    val transactions: FirmTransactions,
+    val rules: RecordRulesRegistry,
+    val views: RecordViews,
+    val clock: Clock,
+)
+
 /**
  * Creates, edits and deletes practice records the one way libs/records describes: in a firm transaction, with
  * `Idempotency-Key` on creates, `If-Match` and the lock on edits and deletes, the type's rules, and a history line
  * (field names only) in the same transaction.
  */
 class RecordCommandService(
-    private val store: RecordStore,
-    private val transactions: FirmTransactions,
-    private val rules: RecordRulesRegistry,
-    private val views: RecordViews,
+    core: RecordCore,
     private val shape: RecordDataShape,
     private val json: ObjectMapper,
-    private val clock: Clock,
 ) {
+    private val store = core.store
+    private val transactions = core.transactions
+    private val rules = core.rules
+    private val views = core.views
+    private val clock = core.clock
+
     /** Creates the record, or answers a retry with the record the first request made. */
     fun create(
         kind: RecordKind,
