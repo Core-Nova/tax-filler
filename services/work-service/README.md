@@ -1,0 +1,50 @@
+# work-service
+
+The firm's work (AX07): jobs and their pipeline (preparer, reviewer, client approval, filing with the NRA number),
+tasks and checklists per job, with jobs made from signed proposals, on the record pattern of
+[libs/records](../../libs/records/README.md). Document requests, NRA letters, meetings, approvals, time, capacity,
+automations and deadlines follow in slices B and C.
+Contract: [openapi/work.yaml](../../contracts/openapi/work.yaml); rules and what is built: [SKILL.md](SKILL.md).
+
+## Run, build, test
+
+Port **8092**. Needs JDK 21 and, from the repository root, `pnpm infra:up` (PostgreSQL database `work`, NATS). On a
+PostgreSQL volume created before this service existed, create the database and role once with
+`pnpm vm vm-service-db.sh work`. Write `./gradlew` on macOS and Linux, `.\gradlew.bat` on Windows.
+
+| What                                   | Command                                                                                         |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Run it with everything else            | `pnpm dev:stack`, or `pnpm dev:stack -- --only work`                                            |
+| Run from Gradle                        | `./gradlew :services:work-service:bootRun` (set `WORK_FLAGS_ENABLED=firm.work` to switch it on) |
+| Build, tests, ktlint, detekt, ArchUnit | `./gradlew :services:work-service:check` (needs `pnpm infra:up`: PostgreSQL)                    |
+| Image (build context: repository root) | `docker build -f services/work-service/Dockerfile -t taxfiller/work-service:dev .`              |
+
+Tests use the local database `work` (role `work_svc`), each JVM in a throwaway schema; the NATS consumers and the
+outbox relay are switched off and driven by the tests.
+
+## Configuration
+
+| Property / variable                               | Default                                                            | Meaning                                                                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `WORK_DB_URL`, `WORK_DB_USER`, `WORK_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/work`, `work_svc`, `dev-service` | Database                                                                                                        |
+| `NATS_URL`                                        | `nats://localhost:4222`                                            | JetStream (outbox relay, consumers)                                                                             |
+| `WORK_CONSUMERS_ENABLED`                          | `true`                                                             | Consumers of the identity member events, practice's access and proposal events, and `work.create_from_template` |
+| `WORK_OUTBOX_RELAY_ENABLED`                       | `true`                                                             | Publishes `work.*` events and `audit.decision.v1` from the outbox                                               |
+| `WORK_FLAGS_ENABLED`                              | empty                                                              | Flags on for everyone here, e.g. `firm.work` (default off: 404)                                                 |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`            | `http://localhost:8081/...`                                        | Token verification                                                                                              |
+
+## Layout
+
+`controller/` (jobs, tasks, checklists, `RecordEndpoints`, `RequestProblems`), `service/` (query, command, transition,
+bulk, the record loader, job and task rules, checklists, jobs from events, the access projection), `repository/`
+(`JdbcRecordRepository` over `job` and `task`, checklists, handled events), `entity/`, `dto/` (the contract's shapes and
+list parameters), `model/` (record kinds and state machines, caller, checklist, ports), `mapper/`, `event/` (outbox
+events, consumers of identity, practice and the work command, relay timer), `config/`. Migration:
+`src/main/resources/db/migration/V1__work.sql`.
+
+## Deployment
+
+`deploy/k8s/base/apps/work-service/` holds a ConfigMap, Deployment and Service (port 8092). Not yet listed in
+`deploy/k8s/base/apps/kustomization.yaml`: list it, add its overlay patches in `scripts/k8s-gen-overlays.mjs` and a
+NetworkPolicy hop from the BFF, then `pnpm k8s:gen`, once the image is pushed. The cluster's PostgreSQL creates the
+`work` database on a new volume (`deploy/k8s/base/data/postgres.yaml`); an existing one needs it created by hand.

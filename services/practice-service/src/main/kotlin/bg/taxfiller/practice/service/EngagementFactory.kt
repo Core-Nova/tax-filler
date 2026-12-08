@@ -1,5 +1,6 @@
 package bg.taxfiller.practice.service
 
+import bg.taxfiller.practice.event.EngagementFacts
 import bg.taxfiller.practice.model.Actor
 import bg.taxfiller.practice.model.EngagementKind
 import bg.taxfiller.practice.model.RecordDataShape
@@ -16,7 +17,7 @@ import java.util.UUID
 /**
  * The engagements a signed proposal makes, in the transaction of the signature: one per line, for the line's entity
  * (or the proposal's), from the line's date (or the day it was signed), at the line's fee, with `proposalId` set.
- * Each is announced as `practice.engagement.created.v1`; nobody acted, so history and events name the system.
+ * Each is announced as `practice.engagement.created.v1` and returned as the facts it named; nobody acted, so history and events name the system.
  */
 class EngagementFactory(
     private val store: RecordStore,
@@ -28,7 +29,7 @@ class EngagementFactory(
     fun fromProposal(
         proposal: StoredRecord,
         signedOn: LocalDate,
-    ): List<StoredRecord> {
+    ): List<EngagementFacts> {
         val proposalEntity =
             proposal.data
                 .path(ProposalRules.ENTITY_ID)
@@ -45,7 +46,7 @@ class EngagementFactory(
         line: JsonNode,
         entityId: String,
         signedOn: LocalDate,
-    ): StoredRecord {
+    ): EngagementFacts {
         val serviceKey = line.path(ProposalRules.SERVICE_KEY).asText()
         val recurrence =
             catalogue
@@ -77,8 +78,7 @@ class EngagementFactory(
             )
         store.writer.insert(EngagementKind.table, store.rows.toRow(record))
         store.activity.add(RecordRef(record.firmId, EngagementKind.type, record.id), HistoryLine(now, Actor.SYSTEM_ID, HistoryKind.CREATED))
-        events.created(null, record, LocalDate.parse(from))
-        return record
+        return events.created(null, record, LocalDate.parse(from))
     }
 
     private companion object {

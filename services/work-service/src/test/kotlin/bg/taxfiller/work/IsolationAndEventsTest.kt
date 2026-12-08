@@ -1,0 +1,191 @@
+package bg.taxfiller.work
+
+import bg.taxfiller.messaging.AuditEvents
+import bg.taxfiller.messaging.CommandPublisher
+import bg.taxfiller.messaging.CreateFromTemplate
+import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.MemberDeactivated
+import bg.taxfiller.messaging.MemberJoined
+import bg.taxfiller.messaging.OutboxRelay
+import bg.taxfiller.messaging.OutboxStore
+import bg.taxfiller.messaging.PortalAccessChanged
+import bg.taxfiller.messaging.PracticeEvents
+import bg.taxfiller.messaging.ProposalSigned
+import bg.taxfiller.messaging.SignedEngagement
+import bg.taxfiller.messaging.WorkEvents
+import bg.taxfiller.work.config.TemplateTransactionRunner
+import bg.taxfiller.work.event.MemberEventsListener
+import bg.taxfiller.work.event.WorkCommandListener
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import java.time.Clock
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Row-level security, identity's and practice's events, the work command and the outbox relay. */
+class IsolationAndEventsTest : WorkTestBase() {
+    @Autowired lateinit var members: MemberEventsListener
+
+    @Autowired lateinit var commands: WorkCommandListener
+
+    @Autowired lateinit var outbox: OutboxStore
+
+    private fun count(
+        table: String,
+        firm: String?,
+    ): Int = inFirm(firm) { jdbc.sql("select count(*) from $table").query(Int::class.java).single() }
+
+    private fun event(
+        subject: String,
+        payload: Any,
+        id: UUID,
+    ) = Event(subject, json.writeValueAsBytes(payload), id.toString(), 1)
+
+    @Test
+    fun `row-level security shows a query only the rows of the firm it bound, and none without a firm`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val client = someone()
+        val job = newJob(accountant, client)
+        create("tasks", accountant, mapOf("title" to "Example", "jobId" to job.id)).status shouldBe 201
+        restrict(firm, client, accountant.sub)
+        val tables = listOf("job", "task", "job_checklist", "record_activity", "idempotency_key", "client_access")
+        tables.forEach { table ->
+            (count(table, firm) > 0) shouldBe true
+            count(table, newFirm()) shouldBe 0
+            count(table, null) shouldBe 0
+        }
+        val foreignUpdate =
+            inFirm(newFirm()) { jdbc.sql("update job set data = data where id = ?").param(UUID.fromString(job.id)).update() }
+        foreignUpdate shouldBe 0
+    }
+
+    @Test
+    fun `a member deactivated in identity is refused at once, and let in again when they rejoin`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val accountant = accountant(firm)
+        val job = newJob(partner)
+        val user = UUID.fromString(accountant.sub)
+        val firmId = UUID.fromString(firm)
+        val off = MemberDeactivated(UUID.randomUUID(), Instant.now(), firmId, UUID.fromString(partner.sub), UUID.randomUUID(), user, null)
+        members.onDeactivated(event(FirmEvents.MEMBER_DEACTIVATED, off, off.eventId))
+        get("jobs/${job.id}", accountant).code shouldBe "member_inactive"
+        get("tasks", accountant).code shouldBe "member_inactive"
+        val on =
+            MemberJoined(
+                UUID.randomUUID(),
+                Instant.now(),
+                firmId,
+                UUID.fromString(partner.sub),
+                UUID.randomUUID(),
+                user,
+                listOf("accountant"),
+            )
+        members.onJoined(event(FirmEvents.MEMBER_JOINED, on, on.eventId))
+        get("jobs/${job.id}", accountant).status shouldBe 200
+    }
+
+    @Test
+    fun `a signed proposal makes one waiting job per engagement, once, and a template command one more`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val client = UUID.randomUUID()
+        val entity = UUID.randomUUID()
+        val vat = SignedEngagement(UUID.randomUUID(), entity, "vat_monthly", "2026-12")
+        val annual = SignedEngagement(UUID.randomUUID(), entity, "annual_accounts", "2026")
+        val signed =
+            ProposalSigned(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), null, UUID.randomUUID(), client, listOf(vat, annual))
+        practice.onProposalSigned(event(PracticeEvents.PROPOSAL_SIGNED, signed, signed.eventId))
+        practice.onProposalSigned(event(PracticeEvents.PROPOSAL_SIGNED, signed, signed.eventId))
+        val again = signed.copy(eventId = UUID.randomUUID())
+        practice.onProposalSigned(event(PracticeEvents.PROPOSAL_SIGNED, again, again.eventId))
+        val jobs = get("jobs?client=$client", partner).body!!["items"]
+        jobs.size() shouldBe 2
+        jobs.map { it["data"]["engagementId"].asText() } shouldContainExactlyInAnyOrder
+            listOf(vat.engagementId.toString(), annual.engagementId.toString())
+        jobs.forEach {
+            it["status"]["key"].asText() shouldBe "waiting"
+            it["data"]["entityId"].asText() shouldBe entity.toString()
+        }
+        jobs.map { it["data"]["title"].asText() } shouldContainExactlyInAnyOrder listOf("vat_monthly 2026-12", "annual_accounts 2026")
+        get("jobs/${jobs[0]["id"].asText()}/history", partner).body!!["items"][0]["actorId"].asText() shouldBe "system"
+
+        val command =
+            CreateFromTemplate(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(firm),
+                null,
+                UUID.randomUUID(),
+                client,
+                "automation",
+                null,
+                "2027-01",
+                entity,
+                "payroll",
+            )
+        commands.onCreateFromTemplate(event(WorkEvents.CREATE_FROM_TEMPLATE, command, command.eventId))
+        val noEntity = command.copy(eventId = UUID.randomUUID(), entityId = null)
+        commands.onCreateFromTemplate(event(WorkEvents.CREATE_FROM_TEMPLATE, noEntity, noEntity.eventId))
+        get("jobs?client=$client", partner).body!!["items"].size() shouldBe 3
+    }
+
+    @Test
+    fun `practice's portal access events reach the projection`() {
+        val firm = newFirm()
+        val access =
+            PortalAccessChanged(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(firm),
+                null,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                someone(),
+                true,
+                listOf("approve"),
+                emptyList(),
+            )
+        practice.onPortalAccessChanged(event(PracticeEvents.PORTAL_ACCESS_CHANGED, access, access.eventId))
+        count("portal_access", firm) shouldBe 1
+        count("portal_access", newFirm()) shouldBe 0
+        val removed = access.copy(eventId = UUID.randomUUID(), active = false)
+        practice.onPortalAccessChanged(event(PracticeEvents.PORTAL_ACCESS_CHANGED, removed, removed.eventId))
+        count("portal_access", firm) shouldBe 0
+    }
+
+    @Test
+    fun `the relay publishes work events and decision records with their ids, never a title`() {
+        val accountant = accountant(newFirm())
+        val job = newJob(accountant, extra = mapOf("title" to "Example Secret Title"))
+        move("jobs/${job.id}", accountant, job.ifMatch(), "in_progress").status shouldBe 200
+        val sent = CopyOnWriteArrayList<Triple<String, String, String>>()
+        val publisher =
+            object : CommandPublisher {
+                override fun publish(
+                    subject: String,
+                    messageId: String,
+                    data: ByteArray,
+                ) {
+                    sent += Triple(subject, messageId, String(data))
+                }
+            }
+        val relay = OutboxRelay(outbox, publisher, TemplateTransactionRunner(tx), Clock.systemUTC())
+        while (relay.runOnce() > 0) {
+            // drain every pending row, other tests' included
+        }
+        val moved = sent.filter { it.first == WorkEvents.JOB_STATUS_CHANGED && it.third.contains(job.id) }
+        moved.size shouldBe 1
+        json.readTree(moved[0].third)["eventId"].asText() shouldBe moved[0].second
+        sent.map { it.first } shouldContain AuditEvents.DECISION
+        sent.forEach { it.third shouldNotContain "Example Secret Title" }
+    }
+}

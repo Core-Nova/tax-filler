@@ -1,0 +1,24 @@
+package bg.taxfiller.work
+
+import bg.taxfiller.testing.assertEveryEndpointDeclaresAccess
+import bg.taxfiller.testing.assertLayeredArchitecture
+import bg.taxfiller.work.model.RecordKinds
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+
+class ArchitectureTest {
+    @Test
+    fun `layers follow the code guidelines`() {
+        assertLayeredArchitecture("bg.taxfiller.work")
+    }
+
+    @Test
+    fun `every endpoint declares what it needs`() {
+        assertEveryEndpointDeclaresAccess("bg.taxfiller.work")
+    }
+
+    @Test
+    fun `every record type is known by the type its routes check`() {
+        listOf("job", "task").forEach { RecordKinds.ALL.of(it)?.type shouldBe it }
+    }
+}

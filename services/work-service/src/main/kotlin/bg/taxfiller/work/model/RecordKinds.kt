@@ -1,0 +1,184 @@
+package bg.taxfiller.work.model
+
+import bg.taxfiller.records.LockReason
+import bg.taxfiller.records.RecordLock
+import bg.taxfiller.records.StateMachine
+import bg.taxfiller.records.Tone
+import bg.taxfiller.records.Transition
+import java.util.UUID
+
+/**
+ * One work record type: where it is stored, its state machine, who may change it. A new type (slices B and C) is a new
+ * implementation registered in [RecordKinds], never a new branch in the services.
+ */
+interface RecordKind {
+    /** The record `type` on the wire, in history lines and in `@Requires` (`job`, `task`). */
+    val type: String
+
+    /** Its table (one of [RecordTables.ALL]). */
+    val table: String
+
+    val machine: StateMachine<TransitionContext>
+    val initialStatus: String
+
+    /** Catalogue key needed to create, edit and delete it. */
+    val writePermission: String
+
+    /** Fields the server fills; ignored when a client sends them. */
+    val readOnlyFields: Set<String> get() = emptySet()
+
+    /** The client group [record] belongs to, as the decision function sees it, or null for firm-wide work. */
+    fun clientOf(record: StoredRecord): UUID? = record.clientId
+
+    /** Why the record itself no longer changes (its own status), or null. */
+    fun ownLock(record: StoredRecord): RecordLock? = null
+}
+
+/** The tables of the record types; repositories accept no other names. */
+object RecordTables {
+    const val JOB = "job"
+    const val TASK = "task"
+    val ALL = setOf(JOB, TASK)
+}
+
+/** Catalogue keys used here (contracts/permissions/catalogue.yaml). */
+object WorkPermissions {
+    const val JOB_READ = "job.read"
+    const val JOB_WRITE = "job.write"
+    const val JOB_REVIEW = "job.review"
+    const val JOB_FILE = "job.file"
+    const val CLIENT_RESTRICTED_READ = "client.restricted.read"
+}
+
+/** The workflow deny reasons of this service's guards (catalogue `denyReasons`). */
+object WorkDenyReasons {
+    /** The reviewer of a job is never its preparer: not as the named reviewer, not as the one who approves. */
+    const val REVIEWER_MUST_DIFFER = "reviewer_must_differ"
+}
+
+/**
+ * Job (demo `LIFE.job`): waiting → in_progress → review → (client_approval) → ready_to_file → filed → invoiced. The
+ * reviewer is never the preparer (`reviewer_must_differ`): `toreview` refuses a named reviewer who prepared it,
+ * `approve` and `sendback` refuse the preparer. `file` asks for the NRA entry number and time and locks the job
+ * (`job_filed`): a filed or invoiced job never changes or moves again here (billing moves it to `invoiced` through an
+ * event, a later item). `reopen` takes a job ready to file back to review.
+ */
+object JobKind : RecordKind {
+    const val WAITING = "waiting"
+    const val IN_PROGRESS = "in_progress"
+    const val REVIEW = "review"
+    const val CLIENT_APPROVAL = "client_approval"
+    const val READY = "ready_to_file"
+    const val FILED = "filed"
+    const val INVOICED = "invoiced"
+
+    const val PREPARER_ID = "preparerId"
+    const val REVIEWER_ID = "reviewerId"
+    const val COMMENT = "comment"
+    const val NRA_NUMBER = "nraNumber"
+    const val FILED_AT = "filedAt"
+
+    override val type = "job"
+    override val table = RecordTables.JOB
+    override val initialStatus = WAITING
+    override val writePermission = WorkPermissions.JOB_WRITE
+    override val readOnlyFields = setOf("spentHours", "documents", NRA_NUMBER, FILED_AT)
+
+    private val tones =
+        mapOf(
+            WAITING to Tone.WARNING,
+            IN_PROGRESS to Tone.INFO,
+            REVIEW to Tone.INFO,
+            CLIENT_APPROVAL to Tone.WARNING,
+            READY to Tone.INFO,
+            FILED to Tone.SUCCESS,
+            INVOICED to Tone.SUCCESS,
+        )
+
+    override val machine =
+        StateMachine<TransitionContext>(
+            type,
+            tones,
+            listOf(
+                Transition("start", setOf(WAITING), IN_PROGRESS, WorkPermissions.JOB_WRITE),
+                Transition("wait", setOf(IN_PROGRESS), WAITING, WorkPermissions.JOB_WRITE),
+                Transition("toreview", setOf(IN_PROGRESS), REVIEW, WorkPermissions.JOB_WRITE, listOf(REVIEWER_ID), ::namedReviewerDiffers),
+                Transition("approve", setOf(REVIEW, CLIENT_APPROVAL), READY, WorkPermissions.JOB_REVIEW, guard = ::callerIsNotPreparer),
+                Transition(
+                    "sendback",
+                    setOf(REVIEW, CLIENT_APPROVAL),
+                    IN_PROGRESS,
+                    WorkPermissions.JOB_REVIEW,
+                    listOf(COMMENT),
+                    ::callerIsNotPreparer,
+                ),
+                Transition("request-approval", setOf(REVIEW), CLIENT_APPROVAL, WorkPermissions.JOB_WRITE),
+                Transition("file", setOf(READY), FILED, WorkPermissions.JOB_FILE, listOf(NRA_NUMBER, FILED_AT)),
+                Transition("reopen", setOf(READY), REVIEW, WorkPermissions.JOB_FILE),
+            ),
+        )
+
+    override fun ownLock(record: StoredRecord): RecordLock? =
+        if (record.status == FILED || record.status == INVOICED) RecordLock(LockReason.JOB_FILED, record.updatedAt) else null
+
+    /** The reviewer the move names (input, else the job's) is not the job's preparer. */
+    private fun namedReviewerDiffers(context: TransitionContext): String? {
+        val preparer =
+            context.record.data
+                .path(PREPARER_ID)
+                .asText("")
+        val reviewer =
+            (context.input[REVIEWER_ID] as? String) ?: context.record.data
+                .path(REVIEWER_ID)
+                .asText("")
+        return if (preparer.isNotEmpty() && reviewer == preparer) WorkDenyReasons.REVIEWER_MUST_DIFFER else null
+    }
+
+    /** Whoever approves or sends back is not the job's preparer. */
+    private fun callerIsNotPreparer(context: TransitionContext): String? {
+        val preparer =
+            context.record.data
+                .path(PREPARER_ID)
+                .asText("")
+        return if (preparer.isNotEmpty() && preparer == context.caller.sub) WorkDenyReasons.REVIEWER_MUST_DIFFER else null
+    }
+}
+
+/** Task (demo `LIFE.task`): open → in_progress → done, cancelled on the side; done and cancelled reopen. */
+object TaskKind : RecordKind {
+    const val OPEN = "open"
+    const val IN_PROGRESS = "in_progress"
+    const val DONE = "done"
+    const val CANCELLED = "cancelled"
+
+    override val type = "task"
+    override val table = RecordTables.TASK
+    override val initialStatus = OPEN
+    override val writePermission = WorkPermissions.JOB_WRITE
+
+    override val machine =
+        StateMachine<TransitionContext>(
+            type,
+            mapOf(OPEN to Tone.NEUTRAL, IN_PROGRESS to Tone.INFO, DONE to Tone.SUCCESS, CANCELLED to Tone.NEUTRAL),
+            listOf(
+                Transition("start", setOf(OPEN), IN_PROGRESS, WorkPermissions.JOB_WRITE),
+                Transition("done", setOf(OPEN, IN_PROGRESS), DONE, WorkPermissions.JOB_WRITE),
+                Transition("back", setOf(IN_PROGRESS), OPEN, WorkPermissions.JOB_WRITE),
+                Transition("cancel", setOf(OPEN, IN_PROGRESS), CANCELLED, WorkPermissions.JOB_WRITE),
+                Transition("reopen", setOf(DONE, CANCELLED), OPEN, WorkPermissions.JOB_WRITE),
+            ),
+        )
+}
+
+/** Every record type of the service, by type key (the `resource` of `@Requires`). */
+class RecordKinds(
+    kinds: List<RecordKind>,
+) {
+    private val byType = kinds.associateBy { it.type }
+
+    fun of(type: String): RecordKind? = byType[type]
+
+    companion object {
+        val ALL = RecordKinds(listOf(JobKind, TaskKind))
+    }
+}

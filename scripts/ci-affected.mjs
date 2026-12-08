@@ -69,6 +69,7 @@ const SERVED_CONTRACTS = [
   ['practice', 'services/practice-service', 'bg/taxfiller/practice'],
   ['submission', 'services/submission-service', 'bg/taxfiller/submission'],
   ['tax-engine', 'services/tax-engine', 'bg/taxfiller/engine'],
+  ['work', 'services/work-service', 'bg/taxfiller/work'],
 ].map(([contract, dir, pkg]) => ({
   re: new RegExp(`^contracts/openapi/${contract}\\.yaml$`),
   kotlin: [dir],

@@ -18,9 +18,11 @@ and the NATS JetStream implementation (`Bus`, `DurableConsumer`). Commands are p
 `PracticeEvents` (AX06): stream `PRACTICE` (`practice.>`, 30 days), `practice.client.status_changed.v1`
 (`ClientStatusChanged`), `practice.client.access_changed.v1` (`ClientAccessChanged`: `restricted` and the account ids
 assigned), `practice.engagement.created.v1` and `.ended.v1` (`EngagementChanged`: entity, service key, period code),
-`practice.proposal.sent.v1` and `.signed.v1` (`ProposalChanged`), `practice.poa.signed.v1` (`PoaSigned`),
+`practice.proposal.sent.v1` (`ProposalChanged`) and `.signed.v1` (`ProposalSigned`, with the `engagements` the signature made, AX07), `practice.poa.signed.v1` (`PoaSigned`),
 `practice.portal.access_changed.v1` (`PortalAccessChanged`: the access's state after the change, account id, rights
 and entity ids; feeds `AccessProjection.portalAccessChanged`); ids and status codes only, never an amount.
+`WorkEvents` (AX07): stream `WORK` (`work.>`, 30 days), `work.job.status_changed.v1` (`JobStatusChanged`),
+`work.job.assigned.v1` (`JobAssigned`) and the command `work.create_from_template` (`CreateFromTemplate`); ids and codes only.
 Revoked-grant cache (PV11): `RevokedGrantCache` is libs/security's `RevokedGrants` (libs/web's `PermissionGuard` reads it);
 it keeps a revoked grant id until the grant's planned end, at most 24 hours after the revocation, and reads the event
 payload (ISO or numeric times). `RevokedGrantFeed` fills it: one ordered, ephemeral consumer per instance (every

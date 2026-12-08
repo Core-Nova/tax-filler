@@ -81,7 +81,7 @@ export interface paths {
         put?: never;
         /**
          * Act on several jobs
-         * @description Partial success is reported per id.
+         * @description Partial success is reported per id. `action` is `assign` (`input.preparerId` and/or `input.reviewerId`, null unassigns) or a move's action key (`start`, `approve`, ...), each id decided and moved on its own.
          */
         post: operations["bulkJob"];
         delete?: never;
@@ -187,7 +187,7 @@ export interface paths {
         put?: never;
         /**
          * Act on several tasks
-         * @description Partial success is reported per id.
+         * @description Partial success is reported per id. `action` is `assign` (`input.assigneeId`) or a move's action key (`start`, `done`, `back`, `cancel`, `reopen`).
          */
         post: operations["bulkTask"];
         delete?: never;
@@ -1091,7 +1091,7 @@ export interface paths {
         put?: never;
         /**
          * Move a job to another status
-         * @description The target `to` must be one of the job's `actions`, otherwise 409 `transition_not_allowed`. Target status keys: `in_progress` (start, or send back with `input.comment`, or reopen), `review` (send for review, or reopen a ready_to_file job), `client_approval` (ask the client to approve; creates a client approval record), `ready_to_file` (approve), `filed` (file; `input` is {nraNumber, filedAt}; locks the job, `job_filed`), `invoiced` (set by billing after filing). Reopening a filed job is 409 `record_locked`.
+         * @description The target `to` must be one of the job's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `in_progress` (`start` from waiting, or `sendback` from review or client_approval with an optional `input.comment`, kept as the history note), `waiting` (`wait`, back from in_progress), `review` (`toreview` with an optional `input.reviewerId`, or `reopen` a ready_to_file job), `client_approval` (`request-approval`; the client approval record comes with slice B), `ready_to_file` (`approve` from review or client_approval), `filed` (`file`; `input` is {nraNumber, filedAt}, filedAt an ISO date-time with offset; locks the job, `job_filed`), `invoiced` (set by billing after filing, a later item). A filed or invoiced job is 409 `record_locked`. Each move publishes `work.job.status_changed.v1`.
          */
         post: operations["transitionJob"];
         delete?: never;
@@ -1349,14 +1349,14 @@ export interface components {
                 key?: "on" | "off";
             };
         };
-        /** @description A piece of recurring or one-off work for a company or person */
+        /** @description A piece of recurring or one-off work for a company or person. `clientId` is required: work-service keeps no list of practice-service's entities, so the job's client group decides who may see it. The reviewer is never the preparer (403 `reviewer_must_differ`); a fee is in the currency of the period's year; one job per `engagementId` and `period` (409 `duplicate`). */
         JobData: {
             /** @example VAT return, November */
             title: string;
             /** Format: uuid */
             entityId: string;
             /** Format: uuid */
-            clientId?: string;
+            clientId: string;
             /**
              * @description Service from the catalogue (`vat`, `payroll`, `bookkeeping`, `annual-return`)
              * @example vat
@@ -4316,7 +4316,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Task"];
+                    "application/json": components["schemas"]["Job"];
                 };
             };
             400: components["responses"]["Problem"];

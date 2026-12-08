@@ -52,6 +52,13 @@ class RecordPatternTest {
     }
 
     @Test
+    fun `an action key names the move from the current status, guards aside`() {
+        jobs.targetOf("review", "approve") shouldBe "approved"
+        jobs.targetOf("draft", "approve") shouldBe null
+        jobs.targetOf("review", "nothing") shouldBe null
+    }
+
+    @Test
     fun `a move that does not exist is 409, a guard refusal is 403 with its code`() {
         val notAllowed = shouldThrow<TransitionNotAllowedException> { jobs.move("draft", "approved", Review("m-1", "m-2")) }
         notAllowed.code shouldBe "transition_not_allowed"

@@ -1,0 +1,106 @@
+package bg.taxfiller.work.service
+
+import bg.taxfiller.messaging.CreateFromTemplate
+import bg.taxfiller.messaging.PracticeEvents
+import bg.taxfiller.messaging.ProposalSigned
+import bg.taxfiller.messaging.WorkEvents
+import bg.taxfiller.work.model.Caller
+import bg.taxfiller.work.model.FeatureFlags
+import bg.taxfiller.work.model.JobKind
+import bg.taxfiller.work.model.RecordTables
+import bg.taxfiller.work.repository.ConsumedEvents
+import com.fasterxml.jackson.databind.ObjectMapper
+import java.util.UUID
+
+/** What a job made by the system is for: client group, entity, service, period and the engagement it comes from. */
+data class JobSeed(
+    val clientId: UUID,
+    val entityId: UUID,
+    val serviceKey: String,
+    val period: String?,
+    val engagementId: UUID?,
+)
+
+/** The ports the factory uses besides the record commands: handled events, flags, JSON. */
+data class JobFactoryPorts(
+    val consumed: ConsumedEvents,
+    val flags: FeatureFlags,
+    val json: ObjectMapper,
+)
+
+/**
+ * Jobs the system makes: one per engagement of a signed proposal (`practice.proposal.signed.v1`) and one per
+ * `work.create_from_template` command that names an entity and a service (templates come with automations, slice C;
+ * a command without them is ignored). Each event is handled once per firm (`consumed_event`), and an engagement and
+ * period that already has a job gets no second one. Nothing is made for a firm with `firm.work` off. The job is
+ * `waiting`, titled with the service key and period (never a name), and its history names `system`.
+ */
+class JobFactory(
+    core: RecordCore,
+    private val commands: RecordCommandService,
+    private val ports: JobFactoryPorts,
+) {
+    private val store = core.store
+    private val transactions = core.transactions
+    private val clock = core.clock
+
+    fun fromProposal(event: ProposalSigned) {
+        val seeds = event.engagements.map { JobSeed(event.clientId, it.entityId, it.serviceKey, it.period, it.engagementId) }
+        make(event.firmId, event.eventId, PracticeEvents.PROPOSAL_SIGNED, seeds)
+    }
+
+    fun fromTemplate(command: CreateFromTemplate) {
+        val entityId = command.entityId ?: return
+        val serviceKey = command.serviceKey ?: return
+        val seed = JobSeed(command.clientId, entityId, serviceKey, command.period, command.engagementId)
+        make(command.firmId, command.eventId, WorkEvents.CREATE_FROM_TEMPLATE, listOf(seed))
+    }
+
+    private fun make(
+        firmId: UUID,
+        eventId: UUID,
+        subject: String,
+        seeds: List<JobSeed>,
+    ) {
+        if (!ports.flags.enabled(FeatureFlags.WORK, firmId.toString(), emptySet())) return
+        transactions.inFirm(firmId) {
+            if (ports.consumed.firstTime(firmId, eventId, subject, clock.instant())) {
+                seeds.filterNot { exists(firmId, it) }.forEach { commands.createIn(JobKind, Caller.system(firmId), dataOf(it)) }
+            }
+        }
+    }
+
+    private fun exists(
+        firmId: UUID,
+        seed: JobSeed,
+    ): Boolean {
+        val engagement = seed.engagementId ?: return false
+        return store.reader
+            .withField(RecordTables.JOB, firmId, ENGAGEMENT_ID, engagement.toString())
+            .any {
+                store.rows
+                    .toModel(it)
+                    .data
+                    .path(PERIOD)
+                    .asText("") == seed.period.orEmpty()
+            }
+    }
+
+    private fun dataOf(seed: JobSeed) =
+        ports.json.createObjectNode().apply {
+            put(TITLE, listOfNotNull(seed.serviceKey, seed.period).joinToString(" "))
+            put(RecordRules.CLIENT_ID, seed.clientId.toString())
+            put(ENTITY_ID, seed.entityId.toString())
+            put(SERVICE_KEY, seed.serviceKey)
+            seed.period?.let { put(PERIOD, it) }
+            seed.engagementId?.let { put(ENGAGEMENT_ID, it.toString()) }
+        }
+
+    private companion object {
+        const val TITLE = "title"
+        const val ENTITY_ID = "entityId"
+        const val SERVICE_KEY = "serviceKey"
+        const val PERIOD = "period"
+        const val ENGAGEMENT_ID = "engagementId"
+    }
+}

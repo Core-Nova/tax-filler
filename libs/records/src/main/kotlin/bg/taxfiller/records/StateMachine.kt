@@ -35,6 +35,12 @@ class StateMachine<C>(
 
     val statuses: Set<String> get() = tones.keys
 
+    /** The target of action [key] from [current], or null when there is no such move (bulk actions name moves by key). */
+    fun targetOf(
+        current: String,
+        key: String,
+    ): String? = transitions.firstOrNull { it.key == key && current in it.from }?.to
+
     fun status(key: String): RecordStatus = RecordStatus(key, tones[key] ?: error("$type: unknown status '$key'"))
 
     /** The moves from [current] this caller may make now: [may] says whether they hold a permission. */

@@ -25,6 +25,7 @@ const KOTLIN = {
   submission: ['submission-service', 8089],
   audit: ['audit-service', 8090],
   practice: ['practice-service', 8091],
+  work: ['work-service', 8092],
 };
 const docs = path.join(root, 'services/document-service');
 const OTHER = {

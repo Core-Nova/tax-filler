@@ -8,6 +8,8 @@ import bg.taxfiller.messaging.PoaSigned
 import bg.taxfiller.messaging.PortalAccessChanged
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.ProposalChanged
+import bg.taxfiller.messaging.ProposalSigned
+import bg.taxfiller.messaging.SignedEngagement
 import bg.taxfiller.records.PortalGrant
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Clock
@@ -62,11 +64,13 @@ interface PracticeEventRecorder {
         clientId: UUID,
     )
 
+    /** A signed proposal and the engagements the signature made (work-service makes their jobs). */
     fun proposalSigned(
         firmId: UUID,
         actorId: String?,
         proposalId: UUID,
         clientId: UUID,
+        engagements: List<EngagementFacts>,
     )
 
     fun poaSigned(
@@ -137,7 +141,12 @@ class OutboxPracticeEventRecorder(
         actorId: String?,
         proposalId: UUID,
         clientId: UUID,
-    ) = proposal(PracticeEvents.PROPOSAL_SIGNED, firmId, actorId, proposalId, clientId)
+        engagements: List<EngagementFacts>,
+    ) {
+        val id = UUID.randomUUID()
+        val lines = engagements.map { SignedEngagement(it.engagementId, it.entityId, it.serviceKey, it.period) }
+        add(id, PracticeEvents.PROPOSAL_SIGNED, ProposalSigned(id, clock.instant(), firmId, actorId, proposalId, clientId, lines))
+    }
 
     override fun poaSigned(
         firmId: UUID,

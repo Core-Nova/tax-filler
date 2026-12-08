@@ -62,11 +62,16 @@ class EngagementEvents(
     private val periods: EngagementPeriods,
     private val events: PracticeEventRecorder,
 ) {
+    /** Announces [engagement] and returns what the event named (a signed proposal passes it on to work-service). */
     fun created(
         actorId: String?,
         engagement: StoredRecord,
         date: LocalDate,
-    ) = events.engagementCreated(engagement.firmId, actorId, periods.facts(engagement, date))
+    ): EngagementFacts {
+        val facts = periods.facts(engagement, date)
+        events.engagementCreated(engagement.firmId, actorId, facts)
+        return facts
+    }
 
     fun ended(
         actorId: String?,

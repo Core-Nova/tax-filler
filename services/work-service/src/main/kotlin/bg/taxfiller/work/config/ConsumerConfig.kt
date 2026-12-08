@@ -1,0 +1,100 @@
+package bg.taxfiller.work.config
+
+import bg.taxfiller.messaging.ConsumerRunner
+import bg.taxfiller.messaging.ConsumerSettings
+import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.PracticeEvents
+import bg.taxfiller.messaging.StreamSpec
+import bg.taxfiller.messaging.WorkEvents
+import bg.taxfiller.records.AccessProjection
+import bg.taxfiller.work.event.MemberEventsListener
+import bg.taxfiller.work.event.PracticeEventsListener
+import bg.taxfiller.work.event.WorkCommandListener
+import bg.taxfiller.work.event.WorkEventConsumers
+import bg.taxfiller.work.service.AccessEventsService
+import bg.taxfiller.work.service.FirmTransactions
+import bg.taxfiller.work.service.JobFactory
+import bg.taxfiller.work.service.MemberStatusService
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+/** The listeners of identity's and practice's events and of the work commands (they always exist; tests call them). */
+@Configuration
+class EventListenersConfig {
+    @Bean
+    fun memberEventsListener(
+        projection: AccessProjection,
+        transactions: FirmTransactions,
+        json: ObjectMapper,
+    ): MemberEventsListener = MemberEventsListener(MemberStatusService(projection, transactions), json)
+
+    @Bean
+    fun practiceEventsListener(
+        projection: AccessProjection,
+        transactions: FirmTransactions,
+        jobs: JobFactory,
+        json: ObjectMapper,
+    ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions), jobs, json)
+
+    @Bean
+    fun workCommandListener(
+        jobs: JobFactory,
+        json: ObjectMapper,
+    ): WorkCommandListener = WorkCommandListener(jobs, json)
+}
+
+/** The durable consumers (asyncapi: `work-identity-member-joined`, `work-practice-client-access-changed`, ...). */
+@Configuration
+@ConditionalOnProperty(prefix = "taxfiller.work", name = ["consumers-enabled"], havingValue = "true", matchIfMissing = true)
+class EventConsumerConfig {
+    @Bean
+    fun workEventConsumers(
+        props: WorkProperties,
+        members: MemberEventsListener,
+        practice: PracticeEventsListener,
+        commands: WorkCommandListener,
+    ): WorkEventConsumers {
+        val identity = FirmEvents.streamSpec
+        val practiceStream = PracticeEvents.streamSpec
+        return WorkEventConsumers(
+            listOf(
+                runner(props, identity, "work-identity-member-joined", FirmEvents.MEMBER_JOINED, members::onJoined),
+                runner(props, identity, "work-identity-member-deactivated", FirmEvents.MEMBER_DEACTIVATED, members::onDeactivated),
+                runner(
+                    props,
+                    practiceStream,
+                    "work-practice-client-access-changed",
+                    PracticeEvents.CLIENT_ACCESS_CHANGED,
+                    practice::onClientAccessChanged,
+                ),
+                runner(
+                    props,
+                    practiceStream,
+                    "work-practice-portal-access-changed",
+                    PracticeEvents.PORTAL_ACCESS_CHANGED,
+                    practice::onPortalAccessChanged,
+                ),
+                runner(props, practiceStream, "work-practice-proposal-signed", PracticeEvents.PROPOSAL_SIGNED, practice::onProposalSigned),
+                runner(
+                    props,
+                    WorkEvents.streamSpec,
+                    "work-work-create-from-template",
+                    WorkEvents.CREATE_FROM_TEMPLATE,
+                    commands::onCreateFromTemplate,
+                ),
+            ),
+        )
+    }
+
+    private fun runner(
+        props: WorkProperties,
+        stream: StreamSpec,
+        durable: String,
+        subject: String,
+        handler: (Event) -> Unit,
+    ): ConsumerRunner =
+        ConsumerRunner(props.natsUrl, "work-service-$durable", stream, ConsumerSettings(stream.name, durable, subject), handler)
+}

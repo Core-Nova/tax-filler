@@ -27,6 +27,7 @@ info:
     | `GRANTS` | `identity.grant.>` | 30 days | identity-service (delegation grants, PV10) |
     | `MEMBERS` | `identity.firm.>`, `identity.member.>` | 30 days | identity-service (firm tenancy, AX04) |
     | `PRACTICE` | `practice.>` | 30 days | practice-service (AX06; the firm services keep their `client_access` from it) |
+    | `WORK` | `work.>` | 30 days | work-service (AX07; job events and the command `work.create_from_template`) |
 
     **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
     stream de-duplicates within its window (120 s). Consumers are durable pull consumers with explicit
@@ -278,7 +279,7 @@ channels:
   practiceProposalSigned:
     address: practice.proposal.signed.v1
     description: |
-      A client signed a proposal; work-service creates jobs through `work.create_from_template`. Published by practice-service through its outbox (AX06). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A client signed a proposal; work-service makes one job per engagement listed in `engagements` (AX07). Published by practice-service through its outbox (AX06). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/PracticeProposalSigned' }
   practicePoaSigned:
@@ -308,13 +309,13 @@ channels:
   workJobStatusChanged:
     address: work.job.status_changed.v1
     description: |
-      A job moved to another status (`filed` triggers the invoice in billing). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A job moved to another status (`filed` triggers the invoice in billing). Published by work-service through its outbox (AX07). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkJobStatusChanged' }
   workJobAssigned:
     address: work.job.assigned.v1
     description: |
-      A job was assigned to members. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A job was assigned to members. Published by work-service through its outbox (AX07). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkJobAssigned' }
   workRequestSent:
@@ -440,7 +441,7 @@ channels:
   workCreateFromTemplate:
     address: work.create_from_template
     description: |
-      Command: create jobs from a template, issued by automations and by signed proposals. Handled by work-service. Design (AX01, not built). Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey` (templates come with automations, slice C). Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkCreateFromTemplate' }
 operations:
@@ -707,7 +708,7 @@ operations:
   work-service_receiveIdentityMemberJoined:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
-    title: work-service consumes identity.member.joined.v1 (design, AX01, not built; durable `work-identity-member-joined`)
+    title: work-service consumes identity.member.joined.v1 (AX07; durable `work-identity-member-joined`)
   conversation-service_receiveIdentityMemberJoined:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
@@ -731,7 +732,7 @@ operations:
   work-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
-    title: work-service consumes identity.member.deactivated.v1 (design, AX01, not built; durable `work-identity-member-deactivated`)
+    title: work-service consumes identity.member.deactivated.v1 (AX07; durable `work-identity-member-deactivated`)
   conversation-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
@@ -799,7 +800,7 @@ operations:
   work-service_receivePracticeClientAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientAccessChanged' }
-    title: work-service consumes practice.client.access_changed.v1 (design, AX01, not built; durable `work-practice-client-access-changed`)
+    title: work-service consumes practice.client.access_changed.v1 (AX07; durable `work-practice-client-access-changed`)
   conversation-service_receivePracticeClientAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientAccessChanged' }
@@ -863,7 +864,7 @@ operations:
   work-service_receivePracticeProposalSigned:
     action: receive
     channel: { $ref: '#/channels/practiceProposalSigned' }
-    title: work-service consumes practice.proposal.signed.v1 (design, AX01, not built; durable `work-practice-proposal-signed`)
+    title: work-service consumes practice.proposal.signed.v1 (AX07; durable `work-practice-proposal-signed`)
   notification-service_receivePracticeProposalSigned:
     action: receive
     channel: { $ref: '#/channels/practiceProposalSigned' }
@@ -895,7 +896,7 @@ operations:
   work-service_receivePracticePortalAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
-    title: work-service consumes practice.portal.access_changed.v1 (design, AX06, not built; durable `work-practice-portal-access-changed`)
+    title: work-service consumes practice.portal.access_changed.v1 (AX07; durable `work-practice-portal-access-changed`)
   conversation-service_receivePracticePortalAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
@@ -939,7 +940,7 @@ operations:
   work-service_publishWorkJobStatusChanged:
     action: send
     channel: { $ref: '#/channels/workJobStatusChanged' }
-    title: work-service publishes work.job.status_changed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: work-service publishes work.job.status_changed.v1 (AX07, outbox; Nats-Msg-Id = eventId)
   billing-service_receiveWorkJobStatusChanged:
     action: receive
     channel: { $ref: '#/channels/workJobStatusChanged' }
@@ -959,7 +960,7 @@ operations:
   work-service_publishWorkJobAssigned:
     action: send
     channel: { $ref: '#/channels/workJobAssigned' }
-    title: work-service publishes work.job.assigned.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: work-service publishes work.job.assigned.v1 (AX07, outbox; Nats-Msg-Id = eventId)
   billing-service_receiveWorkJobAssigned:
     action: receive
     channel: { $ref: '#/channels/workJobAssigned' }
@@ -1279,11 +1280,11 @@ operations:
   automations_sendWorkCreateFromTemplate:
     action: send
     channel: { $ref: '#/channels/workCreateFromTemplate' }
-    title: work-service automations and practice-service on a signed proposal ask for jobs (design, AX01, not built)
+    title: work-service automations and other services ask for jobs (design, AX01; the automations come with AX07 slice C)
   work-service_receiveWorkCreateFromTemplate:
     action: receive
     channel: { $ref: '#/channels/workCreateFromTemplate' }
-    title: work-service consumes work.create_from_template (design, AX01, not built; durable `work-work-create-from-template`)
+    title: work-service consumes work.create_from_template (AX07; durable `work-work-create-from-template`)
 components:
   messages:
     DocumentScanJob:
@@ -1417,7 +1418,7 @@ components:
     PracticeProposalSigned:
       x-schema-version: 1
       name: practice.proposal.signed.v1
-      summary: "A client signed a proposal; work-service creates jobs through `work.create_from_template`. Published by practice-service through its outbox (AX06)."
+      summary: "A client signed a proposal; work-service makes one job per engagement listed in `engagements` (AX07). Published by practice-service through its outbox (AX06)."
       payload: { $ref: '#/components/schemas/PracticeProposalSigned' }
     PracticePoaSigned:
       x-schema-version: 1
@@ -1442,12 +1443,12 @@ components:
     WorkJobStatusChanged:
       x-schema-version: 1
       name: work.job.status_changed.v1
-      summary: "A job moved to another status (`filed` triggers the invoice in billing). Design (AX01, not built)."
+      summary: "A job moved to another status (`filed` triggers the invoice in billing). Published by work-service through its outbox (AX07)."
       payload: { $ref: '#/components/schemas/WorkJobStatusChanged' }
     WorkJobAssigned:
       x-schema-version: 1
       name: work.job.assigned.v1
-      summary: "A job was assigned to members. Design (AX01, not built)."
+      summary: "A job was assigned to members. Published by work-service through its outbox (AX07)."
       payload: { $ref: '#/components/schemas/WorkJobAssigned' }
     WorkRequestSent:
       x-schema-version: 1
@@ -1552,7 +1553,7 @@ components:
     WorkCreateFromTemplate:
       x-schema-version: 1
       name: work.create_from_template
-      summary: "Command: create jobs from a template, issued by automations and by signed proposals. Handled by work-service. Design (AX01, not built)."
+      summary: "Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey` (templates come with automations, slice C)."
       payload: { $ref: '#/components/schemas/WorkCreateFromTemplate' }
   schemas:
     DocumentScanJob:
@@ -1973,7 +1974,7 @@ components:
         clientId: { type: string, format: uuid }
     PracticeProposalSigned:
       type: object
-      description: "A client signed a proposal; work-service creates jobs through `work.create_from_template`. Published by practice-service through its outbox (AX06)."
+      description: "A client signed a proposal; work-service makes one job per engagement listed in `engagements` (AX07). Published by practice-service through its outbox (AX06)."
       required: [eventId, occurredAt, firmId, proposalId, clientId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -1983,6 +1984,17 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         proposalId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
+        engagements:
+          type: array
+          description: The engagements the signature made (additive in AX07; a payload without it reads as empty)
+          items:
+            type: object
+            required: [engagementId, entityId, serviceKey, period]
+            properties:
+              engagementId: { type: string, format: uuid }
+              entityId: { type: string, format: uuid }
+              serviceKey: { type: string, description: Service code }
+              period: { type: string, description: "The period the engagement starts in: 2026-03, 2026-Q1 or 2026" }
     PracticePoaSigned:
       type: object
       description: "A power of attorney was signed. Published by practice-service through its outbox (AX06)."
@@ -2040,7 +2052,7 @@ components:
         expiresOn: { type: string, format: date }
     WorkJobStatusChanged:
       type: object
-      description: "A job moved to another status (`filed` triggers the invoice in billing). Design (AX01, not built)."
+      description: "A job moved to another status (`filed` triggers the invoice in billing). Published by work-service through its outbox (AX07)."
       required: [eventId, occurredAt, firmId, jobId, from, to]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2055,7 +2067,7 @@ components:
         memberIds: { type: array, items: { type: string, format: uuid } }
     WorkJobAssigned:
       type: object
-      description: "A job was assigned to members. Design (AX01, not built)."
+      description: "A job was assigned to members. Published by work-service through its outbox (AX07)."
       required: [eventId, occurredAt, firmId, jobId, memberIds]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2322,7 +2334,7 @@ components:
         refs: { type: object, additionalProperties: { type: string }, description: Ids only, never names or amounts }
     WorkCreateFromTemplate:
       type: object
-      description: "Command: create jobs from a template, issued by automations and by signed proposals. Handled by work-service. Design (AX01, not built)."
+      description: "Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey` (templates come with automations, slice C)."
       required: [eventId, occurredAt, firmId, templateId, clientId, source]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2335,3 +2347,5 @@ components:
         engagementId: { type: string, format: uuid }
         source: { type: string, enum: [automation, proposal], description: What asked }
         period: { type: string }
+        entityId: { type: string, format: uuid, description: The company or person the job is for (additive in AX07; needed until templates exist) }
+        serviceKey: { type: string, description: Service code (additive in AX07; needed until templates exist) }

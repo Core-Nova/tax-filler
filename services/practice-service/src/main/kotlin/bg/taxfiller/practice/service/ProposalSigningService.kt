@@ -98,9 +98,9 @@ class ProposalSigningService(
         proposal: StoredRecord,
         signedOn: LocalDate,
     ) {
-        effects.engagements.fromProposal(proposal, signedOn)
+        val engagements = effects.engagements.fromProposal(proposal, signedOn)
         effects.activation.activate(proposal.firmId, proposal.clientId, Actor.SYSTEM)
-        effects.events.proposalSigned(proposal.firmId, null, proposal.id, proposal.clientId)
+        effects.events.proposalSigned(proposal.firmId, null, proposal.id, proposal.clientId, engagements)
     }
 
     private fun targetOf(outcome: String): String =

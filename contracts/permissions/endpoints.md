@@ -460,86 +460,86 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
-| GET | `/v1/jobs` | `job.read` | not compared |
-| POST | `/v1/jobs` | `job.write` | not compared |
-| GET | `/v1/jobs/{id}` | `job.read` | not compared |
-| DELETE | `/v1/jobs/{id}` | `job.write` | not compared |
-| PATCH | `/v1/jobs/{id}` | `job.write` | not compared |
-| GET | `/v1/jobs/{id}/history` | `job.read` | not compared |
-| POST | `/v1/jobs/bulk` | `job.write` | not compared |
-| GET | `/v1/tasks` | `job.read` | not compared |
-| POST | `/v1/tasks` | `job.write` | not compared |
-| GET | `/v1/tasks/{id}` | `job.read` | not compared |
-| DELETE | `/v1/tasks/{id}` | `job.write` | not compared |
-| PATCH | `/v1/tasks/{id}` | `job.write` | not compared |
-| POST | `/v1/tasks/{id}/transitions` | `job.write` | not compared |
-| GET | `/v1/tasks/{id}/history` | `job.read` | not compared |
-| POST | `/v1/tasks/bulk` | `job.write` | not compared |
-| GET | `/v1/deadlines` | `job.read` | not compared |
-| POST | `/v1/deadlines` | `job.write` | not compared |
-| GET | `/v1/deadlines/{id}` | `job.read` | not compared |
-| DELETE | `/v1/deadlines/{id}` | `job.write` | not compared |
-| PATCH | `/v1/deadlines/{id}` | `job.write` | not compared |
-| POST | `/v1/deadlines/{id}/transitions` | `job.write` | not compared |
-| GET | `/v1/deadlines/{id}/history` | `job.read` | not compared |
-| POST | `/v1/deadlines/generate` | `firm.manage` | not compared |
-| GET | `/v1/requests` | `job.read` | not compared |
-| POST | `/v1/requests` | `job.write` | not compared |
-| GET | `/v1/requests/{id}` | `job.read` | not compared |
-| DELETE | `/v1/requests/{id}` | `job.write` | not compared |
-| PATCH | `/v1/requests/{id}` | `job.write` | not compared |
-| POST | `/v1/requests/{id}/transitions` | `job.write` | not compared |
-| GET | `/v1/requests/{id}/history` | `job.read` | not compared |
-| POST | `/v1/requests/{id}/items/{itemId}/received` | `job.write` | not compared |
-| POST | `/v1/requests/{id}/remind` | `job.write` | not compared |
-| GET | `/v1/meetings` | `job.read` | not compared |
-| POST | `/v1/meetings` | `meeting.write` | not compared |
-| GET | `/v1/meetings/{id}` | `job.read` | not compared |
-| DELETE | `/v1/meetings/{id}` | `meeting.write` | not compared |
-| PATCH | `/v1/meetings/{id}` | `meeting.write` | not compared |
-| POST | `/v1/meetings/{id}/transitions` | `meeting.write` | not compared |
-| GET | `/v1/meetings/{id}/history` | `job.read` | not compared |
-| GET | `/v1/slots` | `job.read` | not compared |
-| POST | `/v1/slots` | `meeting.write` | not compared |
-| GET | `/v1/slots/{id}` | `job.read` | not compared |
-| DELETE | `/v1/slots/{id}` | `meeting.write` | not compared |
-| GET | `/v1/nra-letters` | `job.read` | not compared |
-| POST | `/v1/nra-letters` | `job.write` | not compared |
-| GET | `/v1/nra-letters/{id}` | `job.read` | not compared |
-| PATCH | `/v1/nra-letters/{id}` | `job.write` | not compared |
-| POST | `/v1/nra-letters/{id}/transitions` | `job.write` | not compared |
-| GET | `/v1/nra-letters/{id}/history` | `job.read` | not compared |
-| GET | `/v1/approvals` | `job.read` | not compared |
-| POST | `/v1/approvals` | `job.write` | not compared |
-| GET | `/v1/approvals/{id}` | `job.read` | not compared |
-| DELETE | `/v1/approvals/{id}` | `job.write` | not compared |
-| PATCH | `/v1/approvals/{id}` | `job.write` | not compared |
-| POST | `/v1/approvals/{id}/transitions` | `job.write` | not compared |
-| GET | `/v1/approvals/{id}/history` | `job.read` | not compared |
-| POST | `/v1/approvals/{id}/answer` | `portal.approve` | not compared |
-| GET | `/v1/time-entries` | `job.read` | not compared |
-| POST | `/v1/time-entries` | `time.submit` | not compared |
-| GET | `/v1/time-entries/{id}` | `job.read` | not compared |
-| DELETE | `/v1/time-entries/{id}` | `time.submit` | not compared |
-| PATCH | `/v1/time-entries/{id}` | `time.submit` | not compared |
-| GET | `/v1/timesheets` | `time.approve` | not compared |
-| GET | `/v1/timesheets/{memberId}/{week}` | `time.submit`; another member's week also needs time.approve | not compared |
-| POST | `/v1/timesheets/{memberId}/{week}/submit` | `time.submit` | not compared |
-| POST | `/v1/timesheets/{memberId}/{week}/approve` | `time.approve` | not compared |
-| POST | `/v1/timesheets/{memberId}/{week}/sendback` | `time.approve` | not compared |
-| GET | `/v1/timesheets/{memberId}/{week}/history` | `time.submit` | not compared |
-| GET | `/v1/checklists/{jobId}` | `job.read` | not compared |
-| PUT | `/v1/checklists/{jobId}` | `job.write` | not compared |
-| GET | `/v1/capacity` | `report.read` | not compared |
-| GET | `/v1/automations` | `automation.manage` | not compared |
-| POST | `/v1/automations` | `automation.manage` | not compared |
-| GET | `/v1/automations/{id}` | `automation.manage` | not compared |
-| DELETE | `/v1/automations/{id}` | `automation.manage` | not compared |
-| PATCH | `/v1/automations/{id}` | `automation.manage` | not compared |
-| POST | `/v1/automations/{id}/transitions` | `automation.manage` | not compared |
-| GET | `/v1/automations/{id}/history` | `automation.manage` | not compared |
-| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
-| GET | `/version` | none (build identity only; no data) | not compared |
-| POST | `/v1/jobs/{id}/transitions` | `job.write`; the service also checks per transition: approve and sendback need job.review (guard: a reviewer who is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt}; reopen needs job.file | not compared |
+| GET | `/v1/jobs` | `job.read` | @Requires |
+| POST | `/v1/jobs` | `job.write` | @Requires |
+| GET | `/v1/jobs/{id}` | `job.read` | @Requires |
+| DELETE | `/v1/jobs/{id}` | `job.write` | @Requires |
+| PATCH | `/v1/jobs/{id}` | `job.write` | @Requires |
+| GET | `/v1/jobs/{id}/history` | `job.read` | @Requires |
+| POST | `/v1/jobs/bulk` | `job.write` | @Requires |
+| GET | `/v1/tasks` | `job.read` | @Requires |
+| POST | `/v1/tasks` | `job.write` | @Requires |
+| GET | `/v1/tasks/{id}` | `job.read` | @Requires |
+| DELETE | `/v1/tasks/{id}` | `job.write` | @Requires |
+| PATCH | `/v1/tasks/{id}` | `job.write` | @Requires |
+| POST | `/v1/tasks/{id}/transitions` | `job.write` | @Requires |
+| GET | `/v1/tasks/{id}/history` | `job.read` | @Requires |
+| POST | `/v1/tasks/bulk` | `job.write` | @Requires |
+| GET | `/v1/deadlines` | `job.read` | pending (not built yet) |
+| POST | `/v1/deadlines` | `job.write` | pending (not built yet) |
+| GET | `/v1/deadlines/{id}` | `job.read` | pending (not built yet) |
+| DELETE | `/v1/deadlines/{id}` | `job.write` | pending (not built yet) |
+| PATCH | `/v1/deadlines/{id}` | `job.write` | pending (not built yet) |
+| POST | `/v1/deadlines/{id}/transitions` | `job.write` | pending (not built yet) |
+| GET | `/v1/deadlines/{id}/history` | `job.read` | pending (not built yet) |
+| POST | `/v1/deadlines/generate` | `firm.manage` | pending (not built yet) |
+| GET | `/v1/requests` | `job.read` | pending (not built yet) |
+| POST | `/v1/requests` | `job.write` | pending (not built yet) |
+| GET | `/v1/requests/{id}` | `job.read` | pending (not built yet) |
+| DELETE | `/v1/requests/{id}` | `job.write` | pending (not built yet) |
+| PATCH | `/v1/requests/{id}` | `job.write` | pending (not built yet) |
+| POST | `/v1/requests/{id}/transitions` | `job.write` | pending (not built yet) |
+| GET | `/v1/requests/{id}/history` | `job.read` | pending (not built yet) |
+| POST | `/v1/requests/{id}/items/{itemId}/received` | `job.write` | pending (not built yet) |
+| POST | `/v1/requests/{id}/remind` | `job.write` | pending (not built yet) |
+| GET | `/v1/meetings` | `job.read` | pending (not built yet) |
+| POST | `/v1/meetings` | `meeting.write` | pending (not built yet) |
+| GET | `/v1/meetings/{id}` | `job.read` | pending (not built yet) |
+| DELETE | `/v1/meetings/{id}` | `meeting.write` | pending (not built yet) |
+| PATCH | `/v1/meetings/{id}` | `meeting.write` | pending (not built yet) |
+| POST | `/v1/meetings/{id}/transitions` | `meeting.write` | pending (not built yet) |
+| GET | `/v1/meetings/{id}/history` | `job.read` | pending (not built yet) |
+| GET | `/v1/slots` | `job.read` | pending (not built yet) |
+| POST | `/v1/slots` | `meeting.write` | pending (not built yet) |
+| GET | `/v1/slots/{id}` | `job.read` | pending (not built yet) |
+| DELETE | `/v1/slots/{id}` | `meeting.write` | pending (not built yet) |
+| GET | `/v1/nra-letters` | `job.read` | pending (not built yet) |
+| POST | `/v1/nra-letters` | `job.write` | pending (not built yet) |
+| GET | `/v1/nra-letters/{id}` | `job.read` | pending (not built yet) |
+| PATCH | `/v1/nra-letters/{id}` | `job.write` | pending (not built yet) |
+| POST | `/v1/nra-letters/{id}/transitions` | `job.write` | pending (not built yet) |
+| GET | `/v1/nra-letters/{id}/history` | `job.read` | pending (not built yet) |
+| GET | `/v1/approvals` | `job.read` | pending (not built yet) |
+| POST | `/v1/approvals` | `job.write` | pending (not built yet) |
+| GET | `/v1/approvals/{id}` | `job.read` | pending (not built yet) |
+| DELETE | `/v1/approvals/{id}` | `job.write` | pending (not built yet) |
+| PATCH | `/v1/approvals/{id}` | `job.write` | pending (not built yet) |
+| POST | `/v1/approvals/{id}/transitions` | `job.write` | pending (not built yet) |
+| GET | `/v1/approvals/{id}/history` | `job.read` | pending (not built yet) |
+| POST | `/v1/approvals/{id}/answer` | `portal.approve` | pending (not built yet) |
+| GET | `/v1/time-entries` | `job.read` | pending (not built yet) |
+| POST | `/v1/time-entries` | `time.submit` | pending (not built yet) |
+| GET | `/v1/time-entries/{id}` | `job.read` | pending (not built yet) |
+| DELETE | `/v1/time-entries/{id}` | `time.submit` | pending (not built yet) |
+| PATCH | `/v1/time-entries/{id}` | `time.submit` | pending (not built yet) |
+| GET | `/v1/timesheets` | `time.approve` | pending (not built yet) |
+| GET | `/v1/timesheets/{memberId}/{week}` | `time.submit`; another member's week also needs time.approve | pending (not built yet) |
+| POST | `/v1/timesheets/{memberId}/{week}/submit` | `time.submit` | pending (not built yet) |
+| POST | `/v1/timesheets/{memberId}/{week}/approve` | `time.approve` | pending (not built yet) |
+| POST | `/v1/timesheets/{memberId}/{week}/sendback` | `time.approve` | pending (not built yet) |
+| GET | `/v1/timesheets/{memberId}/{week}/history` | `time.submit` | pending (not built yet) |
+| GET | `/v1/checklists/{jobId}` | `job.read` | @Requires |
+| PUT | `/v1/checklists/{jobId}` | `job.write` | @Requires |
+| GET | `/v1/capacity` | `report.read` | pending (not built yet) |
+| GET | `/v1/automations` | `automation.manage` | pending (not built yet) |
+| POST | `/v1/automations` | `automation.manage` | pending (not built yet) |
+| GET | `/v1/automations/{id}` | `automation.manage` | pending (not built yet) |
+| DELETE | `/v1/automations/{id}` | `automation.manage` | pending (not built yet) |
+| PATCH | `/v1/automations/{id}` | `automation.manage` | pending (not built yet) |
+| POST | `/v1/automations/{id}/transitions` | `automation.manage` | pending (not built yet) |
+| GET | `/v1/automations/{id}/history` | `automation.manage` | pending (not built yet) |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
+| POST | `/v1/jobs/{id}/transitions` | `job.write`; the service also checks per transition: approve and sendback need job.review (guard: a reviewer who is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt}; reopen needs job.file | @Requires |
 
 Back to [permissions](README.md).

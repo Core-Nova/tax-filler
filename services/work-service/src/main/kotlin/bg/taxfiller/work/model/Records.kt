@@ -1,0 +1,125 @@
+package bg.taxfiller.work.model
+
+import bg.taxfiller.records.RecordAction
+import bg.taxfiller.records.RecordLock
+import bg.taxfiller.records.RecordStatus
+import bg.taxfiller.security.Principal
+import bg.taxfiller.security.authz.FirmRole
+import bg.taxfiller.security.authz.FirmRoleBundles
+import bg.taxfiller.security.authz.Permission
+import com.fasterxml.jackson.databind.node.ObjectNode
+import java.time.Instant
+import java.util.UUID
+
+/** Who acts: the verified token in its active firm (`ws`), or the system (events and commands). Never the request. */
+data class Caller(
+    val principal: Principal?,
+    val firmId: UUID,
+) {
+    /** The account id (token `sub`), or `system`. */
+    val sub: String get() = principal?.subject ?: Actor.SYSTEM_ID
+
+    /** The person to name in history lines (token `act.sub`, else `sub`), or `system`. */
+    val actorId: String get() = principal?.auditActor ?: Actor.SYSTEM_ID
+
+    /** The person to name in events (null when the system acted). */
+    val eventActorId: String? get() = principal?.auditActor
+
+    /**
+     * Whether a firm role of the caller holds [permission]: only for the buttons a record offers (`actions`). Every
+     * request is still decided by the permission guard. The system holds none (it never sees buttons).
+     */
+    fun may(permission: String): Boolean {
+        val wanted = Permission.fromKey(permission) ?: return false
+        return principal
+            ?.wsRoles
+            .orEmpty()
+            .mapNotNull { FirmRole.fromKey(it) }
+            .mapNotNull { FirmRoleBundles.BY_ROLE[it] }
+            .any { wanted in it.permissions }
+    }
+
+    companion object {
+        /** The system acting in [firmId] (a signed proposal, a command): history lines name `system`. */
+        fun system(firmId: UUID) = Caller(null, firmId)
+    }
+}
+
+object Actor {
+    const val SYSTEM_ID = "system"
+}
+
+/** One stored record of any work type: [data] holds the contract's `*Data` fields; [clientId] null for firm-wide work. */
+data class StoredRecord(
+    val id: UUID,
+    val firmId: UUID,
+    val clientId: UUID?,
+    val version: Int,
+    val status: String,
+    val data: ObjectNode,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
+/** A record as a caller sees it: its state, what they may do now and why it no longer changes. */
+data class RecordView(
+    val type: String,
+    val record: StoredRecord,
+    val status: RecordStatus,
+    val actions: List<RecordAction>,
+    val lock: RecordLock?,
+)
+
+data class RecordPageView(
+    val items: List<RecordView>,
+    val nextCursor: String?,
+    val counts: Map<String, Int>?,
+)
+
+/** What a list filters on besides status and text: the contract's `client`, `entity`, `assignee`, `job`, `period`, `due`. */
+data class RecordFilters(
+    val client: UUID? = null,
+    val entity: UUID? = null,
+    val assignee: String? = null,
+    val job: UUID? = null,
+    val period: String? = null,
+    val due: String? = null,
+)
+
+/** The list query of the contract: status, the filters, `q`, `sort` and the page. */
+data class RecordQuery(
+    val status: String? = null,
+    val filters: RecordFilters = RecordFilters(),
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int = DEFAULT_LIMIT,
+    val cursor: String? = null,
+) {
+    companion object {
+        const val DEFAULT_LIMIT = 50
+        const val MAX_LIMIT = 100
+
+        /** `sort` field names every list accepts. */
+        val SORT_KEYS = setOf("name", "createdAt", "updatedAt", "status", "due")
+    }
+}
+
+/** What a transition's guard sees: who asks, the record and the transition's input. */
+data class TransitionContext(
+    val caller: Caller,
+    val record: StoredRecord,
+    val input: Map<String, Any?>,
+)
+
+/** One change of a record, before and after, for the type's rules (references, events). */
+data class RecordChange(
+    val caller: Caller,
+    val before: StoredRecord?,
+    val after: StoredRecord?,
+)
+
+/** The outcome for one id of a bulk action: [code] is the problem code when it failed. */
+data class BulkOutcome(
+    val id: UUID,
+    val code: String?,
+)

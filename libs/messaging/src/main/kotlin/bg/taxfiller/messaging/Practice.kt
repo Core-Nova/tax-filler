@@ -67,7 +67,7 @@ data class EngagementChanged(
     val period: String,
 )
 
-/** Payload of `practice.proposal.sent.v1` and `practice.proposal.signed.v1` (ids only). */
+/** Payload of `practice.proposal.sent.v1` (ids only). */
 data class ProposalChanged(
     val eventId: UUID,
     val occurredAt: Instant,
@@ -75,6 +75,29 @@ data class ProposalChanged(
     val actorId: String?,
     val proposalId: UUID,
     val clientId: UUID,
+)
+
+/** One engagement a signed proposal made: what work-service needs to make its job (ids and codes only). */
+data class SignedEngagement(
+    val engagementId: UUID,
+    val entityId: UUID,
+    val serviceKey: String,
+    val period: String,
+)
+
+/**
+ * Payload of `practice.proposal.signed.v1`: the proposal, its client group and [engagements], the engagements the
+ * signature made (work-service makes one job per engagement from them, AX07). A payload without the list (published
+ * before AX07) reads as empty.
+ */
+data class ProposalSigned(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val proposalId: UUID,
+    val clientId: UUID,
+    val engagements: List<SignedEngagement> = emptyList(),
 )
 
 /** Payload of `practice.poa.signed.v1`: the client signed the power of attorney (ids only). */

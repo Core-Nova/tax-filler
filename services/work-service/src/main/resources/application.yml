@@ -1,0 +1,43 @@
+server:
+  port: 8092
+
+spring:
+  application:
+    name: work-service
+  datasource:
+    url: ${WORK_DB_URL:jdbc:postgresql://localhost:5432/work}
+    username: ${WORK_DB_USER:work_svc}
+    password: ${WORK_DB_PASSWORD:dev-service}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+taxfiller:
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+    public-paths: /actuator/health/**,/actuator/info
+  work:
+    nats-url: ${NATS_URL:nats://localhost:4222}
+    # the durable consumers: identity member events, practice access and proposal events, work.create_from_template
+    consumers-enabled: ${WORK_CONSUMERS_ENABLED:true}
+    outbox:
+      # publishes work.* events and audit.decision.v1 records written in the change's transaction
+      relay-enabled: ${WORK_OUTBOX_RELAY_ENABLED:true}
+      interval-ms: 2000
+    flags:
+      # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml). Until the
+      # service reads admin-service's snapshot (it needs a service token), this is how an environment turns on
+      # `firm.work`; everything else keeps its registry default.
+      enabled: ${WORK_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}

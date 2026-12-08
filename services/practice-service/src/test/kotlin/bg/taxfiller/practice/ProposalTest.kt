@@ -174,6 +174,11 @@ class ProposalTest : PracticeTestBase() {
         val signedEvent = outboxWhere(PracticeEvents.PROPOSAL_SIGNED, "proposalId", sent.id).single()
         signedEvent["clientId"].asText() shouldBe s.client.id
         signedEvent["actorId"].isNull shouldBe true
+        signedEvent["engagements"].map { it["engagementId"].asText() } shouldContainExactlyInAnyOrder engagements.map { it["id"].asText() }
+        signedEvent["engagements"].forEach {
+            it["entityId"].asText() shouldBe s.entity.id
+            it["period"].isTextual shouldBe true
+        }
         outboxWhere(PracticeEvents.ENGAGEMENT_CREATED, "proposalId", sent.id).size shouldBe 0
         engagements.forEach { outboxWhere(PracticeEvents.ENGAGEMENT_CREATED, "engagementId", it["id"].asText()).size shouldBe 1 }
 
