@@ -54,8 +54,42 @@ class IsolationAndEventsTest : WorkTestBase() {
         val client = someone()
         val job = newJob(accountant, client)
         create("tasks", accountant, mapOf("title" to "Example", "jobId" to job.id)).status shouldBe 201
+        val request = mapOf("clientId" to client, "items" to listOf(mapOf("title" to "Example")))
+        create("requests", accountant, request).status shouldBe 201
+        val slot =
+            create(
+                "slots",
+                accountant,
+                mapOf(
+                    "memberId" to accountant.sub,
+                    "start" to "2026-12-15T10:00:00Z",
+                    "end" to "2026-12-15T11:00:00Z",
+                ),
+            )
+        val meeting = mapOf("title" to "Example", "clientId" to client, "start" to "2026-12-15T10:00:00Z", "slotId" to slot.id)
+        create("meetings", accountant, meeting).status shouldBe 201
+        val letter = mapOf("title" to "Example", "clientId" to client, "entityId" to someone(), "due" to "2026-12-20")
+        create("nra-letters", accountant, letter).status shouldBe 201
+        var inReview = move("jobs/${job.id}", accountant, job.ifMatch(), "in_progress")
+        inReview = move("jobs/${job.id}", accountant, inReview.ifMatch(), "review")
+        move("jobs/${job.id}", accountant, inReview.ifMatch(), "client_approval").status shouldBe 200
+        contact(firm, client, listOf("approve"))
         restrict(firm, client, accountant.sub)
-        val tables = listOf("job", "task", "job_checklist", "record_activity", "idempotency_key", "client_access")
+        val tables =
+            listOf(
+                "job",
+                "task",
+                "job_checklist",
+                "record_activity",
+                "idempotency_key",
+                "client_access",
+                "doc_request",
+                "meeting",
+                "slot",
+                "nra_letter",
+                "approval",
+                "portal_access",
+            )
         tables.forEach { table ->
             (count(table, firm) > 0) shouldBe true
             count(table, newFirm()) shouldBe 0

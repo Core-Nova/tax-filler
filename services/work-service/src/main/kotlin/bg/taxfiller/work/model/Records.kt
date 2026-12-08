@@ -11,19 +11,24 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import java.time.Instant
 import java.util.UUID
 
-/** Who acts: the verified token in its active firm (`ws`), or the system (events and commands). Never the request. */
+/**
+ * Who acts: the verified token in its active firm (`ws`), or the system (events, commands, and a client's answer
+ * moving the job). Never the request. [onBehalfOf] names the person the system acts for (a portal contact whose
+ * answer moved a job) in history lines and events; the system still holds no permission and is not decided.
+ */
 data class Caller(
     val principal: Principal?,
     val firmId: UUID,
+    val onBehalfOf: String? = null,
 ) {
     /** The account id (token `sub`), or `system`. */
     val sub: String get() = principal?.subject ?: Actor.SYSTEM_ID
 
-    /** The person to name in history lines (token `act.sub`, else `sub`), or `system`. */
-    val actorId: String get() = principal?.auditActor ?: Actor.SYSTEM_ID
+    /** The person to name in history lines (token `act.sub`, else `sub`), or whom the system acts for, or `system`. */
+    val actorId: String get() = principal?.auditActor ?: onBehalfOf ?: Actor.SYSTEM_ID
 
-    /** The person to name in events (null when the system acted). */
-    val eventActorId: String? get() = principal?.auditActor
+    /** The person to name in events (null when the system acted on its own). */
+    val eventActorId: String? get() = principal?.auditActor ?: onBehalfOf
 
     /**
      * Whether a firm role of the caller holds [permission]: only for the buttons a record offers (`actions`). Every
@@ -42,6 +47,12 @@ data class Caller(
     companion object {
         /** The system acting in [firmId] (a signed proposal, a command): history lines name `system`. */
         fun system(firmId: UUID) = Caller(null, firmId)
+
+        /** The system acting in [firmId] for [personId] (a portal contact's answer moving the job). */
+        fun systemFor(
+            firmId: UUID,
+            personId: String,
+        ) = Caller(null, firmId, personId)
     }
 }
 
@@ -76,7 +87,10 @@ data class RecordPageView(
     val counts: Map<String, Int>?,
 )
 
-/** What a list filters on besides status and text: the contract's `client`, `entity`, `assignee`, `job`, `period`, `due`. */
+/**
+ * What a list filters on besides status and text: the contract's `client`, `entity`, `assignee`, `job`, `period`,
+ * `due`, and `from` / `to` (ISO dates, inclusive) on the start of meetings and slots.
+ */
 data class RecordFilters(
     val client: UUID? = null,
     val entity: UUID? = null,
@@ -84,6 +98,8 @@ data class RecordFilters(
     val job: UUID? = null,
     val period: String? = null,
     val due: String? = null,
+    val from: String? = null,
+    val to: String? = null,
 )
 
 /** The list query of the contract: status, the filters, `q`, `sort` and the page. */
@@ -100,7 +116,7 @@ data class RecordQuery(
         const val MAX_LIMIT = 100
 
         /** `sort` field names every list accepts. */
-        val SORT_KEYS = setOf("name", "createdAt", "updatedAt", "status", "due")
+        val SORT_KEYS = setOf("name", "createdAt", "updatedAt", "status", "due", "start")
     }
 }
 

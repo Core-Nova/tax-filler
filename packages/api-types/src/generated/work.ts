@@ -362,7 +362,7 @@ export interface paths {
         put?: never;
         /**
          * Move document request to another status
-         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         * @description The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `viewed` (`view`, the client opened it), `cancelled` (`cancel` from sent, viewed or partial), `sent` (`reopen` from cancelled; publishes `work.request.sent.v1`). `partial` and `complete` are set by items received, never moved to.
          */
         post: operations["transitionRequest"];
         delete?: never;
@@ -399,7 +399,7 @@ export interface paths {
         put?: never;
         /**
          * Mark one requested item as received
-         * @description Also done by the `document.received` event when a portal upload matches the item. When the last item arrives the request is `complete` and the linked job may start.
+         * @description With `If-Match`. Only while the request is open (sent, viewed, partial; otherwise 409 `transition_not_allowed`): the first item makes it `partial`, the last `complete` (publishes `work.request.completed.v1`) and the linked job may start; the job's `documents` are recounted. An unknown `itemId` is 404; an item already received with the same document changes nothing. The `document.received` event will do the same when a portal upload matches the item (not consumed yet).
          */
         post: operations["markRequestItemReceived"];
         delete?: never;
@@ -419,7 +419,7 @@ export interface paths {
         put?: never;
         /**
          * Send the client a reminder
-         * @description Issues the command `notify.requested` for the open items; counted in `data.reminders`.
+         * @description Issues the command `notify.requested` (event key `work.request.reminder`, recipients the client group's portal contacts with the `upload` right, refs `requestId` and `clientId`); counted in `data.reminders` (a new version and a history line). Only while the request is open, otherwise 409 `transition_not_allowed`.
          */
         post: operations["remindRequest"];
         delete?: never;
@@ -443,7 +443,7 @@ export interface paths {
         put?: never;
         /**
          * Create meeting
-         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         * @description A retry with the same `Idempotency-Key` returns the first answer. `end` after `start` (400 `before_start`). A `slotId` books that free slot (400 `not_free` or `not_found` on `slotId`); without `hostId` the slot's member hosts. The firm comes from the token `ws`; a restricted client the caller may not see is 400 `not_found` on `clientId`.
          */
         post: operations["createMeeting"];
         delete?: never;
@@ -488,7 +488,7 @@ export interface paths {
         put?: never;
         /**
          * Move meeting to another status
-         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         * @description The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `accepted` (`accept`), `done` (`done`, optional `input.notes`, saved as `data.notes`), `cancelled` (`cancel` from scheduled or accepted; frees its slot), `scheduled` (`reschedule` from cancelled).
          */
         post: operations["transitionMeeting"];
         delete?: never;
@@ -529,7 +529,7 @@ export interface paths {
         put?: never;
         /**
          * Create booking slot
-         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         * @description A retry with the same `Idempotency-Key` returns the first answer. One slot per member and start (409 `duplicate`); `end` after `start` (400 `before_start`). Firm-wide (no client); a meeting books it (`booked`, `meetingId`) and frees it when cancelled or deleted. A booked slot is not deleted (409 `delete_not_allowed`, `booked`).
          */
         post: operations["createSlot"];
         delete?: never;
@@ -615,7 +615,7 @@ export interface paths {
         put?: never;
         /**
          * Move NRA letter to another status
-         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         * @description The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `drafting` (`start` from received, or `sendback` from approval with an optional `input.comment`, `job.review`), `received` (`back`), `approval` (`toapproval`), `filed` (`approve`, `job.review`; the approver is not the letter's `ownerId`, 403 `reviewer_must_differ`, and is stored as `partnerApprovedBy`), `closed` (`close`, the NRA confirmed).
          */
         post: operations["transitionNraLetter"];
         delete?: never;
@@ -656,7 +656,7 @@ export interface paths {
         put?: never;
         /**
          * Create client approval
-         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         * @description A retry with the same `Idempotency-Key` returns the first answer. The job must be in review or client_approval (else 400 `not_in_review` on `jobId`) with no other approval waiting (409 `duplicate`); `clientId` is the job's (`not_job_client`), `entityId` defaults to the job's. A job in review moves to client_approval (as the job's `request-approval` does, which also opens an approval). Publishes `work.approval.requested.v1`. The firm comes from the token `ws`; a restricted client the caller may not see is 400 `not_found` on `clientId`.
          */
         post: operations["createApproval"];
         delete?: never;
@@ -701,7 +701,7 @@ export interface paths {
         put?: never;
         /**
          * Move client approval to another status
-         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         * @description The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. `sent` (`resend`, from query: the question was answered, ask again; publishes `work.approval.requested.v1`). `approved` and `query` are the client's answers (`/answer`).
          */
         post: operations["transitionApproval"];
         delete?: never;
@@ -1091,7 +1091,7 @@ export interface paths {
         put?: never;
         /**
          * Move a job to another status
-         * @description The target `to` must be one of the job's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `in_progress` (`start` from waiting, or `sendback` from review or client_approval with an optional `input.comment`, kept as the history note), `waiting` (`wait`, back from in_progress), `review` (`toreview` with an optional `input.reviewerId`, or `reopen` a ready_to_file job), `client_approval` (`request-approval`; the client approval record comes with slice B), `ready_to_file` (`approve` from review or client_approval), `filed` (`file`; `input` is {nraNumber, filedAt}, filedAt an ISO date-time with offset; locks the job, `job_filed`), `invoiced` (set by billing after filing, a later item). A filed or invoiced job is 409 `record_locked`. Each move publishes `work.job.status_changed.v1`.
+         * @description The target `to` must be one of the job's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `in_progress` (`start` from waiting, or `sendback` from review or client_approval with an optional `input.comment`, kept as the history note), `waiting` (`wait`, back from in_progress), `review` (`toreview` with an optional `input.reviewerId`, or `reopen` a ready_to_file job), `client_approval` (`request-approval`; opens a client approval, `/v1/approvals`, unless one is waiting), `ready_to_file` (`approve` from review or client_approval), `filed` (`file`; `input` is {nraNumber, filedAt}, filedAt an ISO date-time with offset; locks the job, `job_filed`), `invoiced` (set by billing after filing, a later item). A filed or invoiced job is 409 `record_locked`. Each move publishes `work.job.status_changed.v1`.
          */
         post: operations["transitionJob"];
         delete?: never;
@@ -1433,6 +1433,7 @@ export interface components {
             created: number;
             existing: number;
         };
+        /** @description Client and job: a `jobId` must be a job of the same client group (400 `not_job_client`). An edit keeps an item by sending its `id`; an item without a known `id` is new. The items of a complete or cancelled request no longer change (400 `closed` on `items`). */
         RequestData: {
             title?: string;
             /** Format: uuid */
@@ -1494,12 +1495,13 @@ export interface components {
              */
             readonly meetingId?: string;
         };
+        /** @description `clientId` is required: work-service keeps no list of practice-service's entities, so the letter's client group decides who may see it. Client and entity never change. */
         NraLetterData: {
             title: string;
             /** Format: uuid */
             entityId: string;
             /** Format: uuid */
-            clientId?: string;
+            clientId: string;
             /** Format: date */
             due: string;
             /** Format: uuid */

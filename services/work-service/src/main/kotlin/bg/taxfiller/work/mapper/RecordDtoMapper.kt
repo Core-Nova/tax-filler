@@ -92,6 +92,15 @@ class RecordDtoMapper(
 
     companion object {
         /** The path segment of each record type. */
-        val PATHS = mapOf("job" to "jobs", "task" to "tasks")
+        val PATHS =
+            mapOf(
+                "job" to "jobs",
+                "task" to "tasks",
+                "request" to "requests",
+                "meeting" to "meetings",
+                "slot" to "slots",
+                "nra_letter" to "nra-letters",
+                "approval" to "approvals",
+            )
     }
 }

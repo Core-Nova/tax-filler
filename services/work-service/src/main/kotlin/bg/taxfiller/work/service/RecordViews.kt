@@ -11,7 +11,8 @@ import bg.taxfiller.work.model.TransitionContext
 
 /**
  * Turns stored records into what a caller sees: status with tone, the lock and the actions this caller may take now
- * (moves their firm roles hold and whose guards pass, plus `edit` and `delete` with the write permission). A locked
+ * (moves their firm roles hold and whose guards pass, plus `edit` and `delete` with the write permission where the
+ * type has them). A locked
  * record (a filed job) offers nothing.
  */
 class RecordViews {
@@ -47,7 +48,9 @@ class RecordViews {
     ): List<RecordAction> {
         val moves = kind.machine.actions(record.status, TransitionContext(caller, record, emptyMap()), caller::may)
         if (!caller.may(kind.writePermission)) return moves
-        return moves + RecordAction(EDIT, ActionKind.EDIT) + RecordAction(DELETE, ActionKind.DELETE)
+        val edit = if (kind.editable) listOf(RecordAction(EDIT, ActionKind.EDIT)) else emptyList()
+        val delete = if (kind.deletable) listOf(RecordAction(DELETE, ActionKind.DELETE)) else emptyList()
+        return moves + edit + delete
     }
 
     private companion object {

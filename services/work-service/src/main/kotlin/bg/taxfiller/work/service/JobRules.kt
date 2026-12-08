@@ -22,10 +22,11 @@ import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
 import java.util.UUID
 
-/** Where a job's dependants live: its tasks (records) and its checklist. */
+/** Where a job's dependants live: its tasks, requests and approvals (records), its checklist and the approval link. */
 data class JobDependants(
     val store: RecordStore,
     val checklists: ChecklistStore,
+    val approvals: ApprovalLinks,
 )
 
 /**
@@ -33,8 +34,10 @@ data class JobDependants(
  * `clientId`); client and entity never change; the reviewer is never the preparer (403 `reviewer_must_differ`); a fee
  * is in the currency of the period's year (`wrong_currency`); one job per engagement and period (409 `duplicate`).
  * `toreview` may name the reviewer, `sendback` keeps its comment as the history line's note, `file` stores the NRA
- * entry number and time. A new job gets an empty checklist. Every move announces `work.job.status_changed.v1`, every
- * change of preparer or reviewer `work.job.assigned.v1`. A job with tasks is not deleted (`has_tasks`).
+ * entry number and time. A new job gets an empty checklist. A move to client_approval opens a client approval unless
+ * one is already waiting. Every move announces `work.job.status_changed.v1`, every change of preparer or reviewer
+ * `work.job.assigned.v1`. A job with tasks, requests or approvals is not deleted (`has_tasks`, `has_requests`,
+ * `has_approvals`).
  */
 class JobRules(
     private val clients: ClientReferences,
@@ -88,6 +91,9 @@ class JobRules(
         }
         if (before != null && before.status != after.status) {
             events.jobStatusChanged(change.caller.eventActorId, facts(after), before.status, after.status)
+            if (after.status == JobKind.CLIENT_APPROVAL && !dependants.approvals.waiting(after.firmId, after.id)) {
+                dependants.approvals.openFor(change.caller, after)
+            }
         }
         val members = membersOf(after)
         if (members.isNotEmpty() && (before == null || membersOf(before) != members)) {
@@ -96,7 +102,10 @@ class JobRules(
     }
 
     override fun deleteBlocker(record: StoredRecord): String? =
-        if (store.reader.withField(RecordTables.TASK, record.firmId, JOB_ID, record.id.toString()).isNotEmpty()) "has_tasks" else null
+        DEPENDANTS.entries
+            .firstOrNull { (table, _) ->
+                store.reader.withField(table, record.firmId, JOB_ID, record.id.toString()).isNotEmpty()
+            }?.value
 
     private fun requireFeeCurrency(data: ObjectNode) {
         val fee = data.path(FEE)
@@ -186,5 +195,9 @@ class JobRules(
         const val YEAR_DIGITS = 4
         const val MAX_NRA_NUMBER = 60
         const val MAX_COMMENT = 500
+
+        /** The tables of records that name a job, and the reason a job they name is not deleted. */
+        val DEPENDANTS =
+            linkedMapOf(RecordTables.TASK to "has_tasks", RecordTables.REQUEST to "has_requests", RecordTables.APPROVAL to "has_approvals")
     }
 }

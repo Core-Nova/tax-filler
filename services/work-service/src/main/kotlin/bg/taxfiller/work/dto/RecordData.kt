@@ -94,3 +94,89 @@ data class ChecklistDto(
     val items: List<ChecklistItem>,
     val lock: RecordLock?,
 )
+
+/** `RequestItem`: one thing asked for; [id], [received] and [documentId] are set by the server. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class RequestItem(
+    val id: UUID? = null,
+    @field:NotBlank @field:Size(max = 200) val title: String? = null,
+    val received: Boolean? = null,
+    val documentId: UUID? = null,
+)
+
+/**
+ * `RequestData`: documents or answers asked of a client group, optionally for some of its companies and a job.
+ * [channels] are `portal`, `email`, `viber`, `sms`; [reminders] counts `/remind` (server).
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class RequestData(
+    @field:Size(max = 200) val title: String? = null,
+    @field:NotNull val clientId: UUID? = null,
+    @field:Size(max = 50) val entityIds: List<UUID>? = null,
+    val jobId: UUID? = null,
+    val due: LocalDate? = null,
+    @field:Size(max = 4) val channels: List<String>? = null,
+    @field:Min(0) val reminders: Int? = null,
+    @field:NotNull @field:Size(min = 1, max = 100) @field:Valid val items: List<RequestItem>? = null,
+)
+
+/** `ItemReceivedInput`: the stored document that satisfies the item, when there is one. */
+data class ItemReceivedInput(
+    val documentId: UUID? = null,
+)
+
+/** `MeetingData`: a meeting with a client group, optionally in a member's booking slot. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class MeetingData(
+    @field:NotBlank @field:Size(max = 200) val title: String? = null,
+    @field:NotNull val clientId: UUID? = null,
+    val hostId: UUID? = null,
+    @field:NotNull val start: Instant? = null,
+    val end: Instant? = null,
+    @field:Pattern(regexp = "office|video|phone|client_site") val place: String? = null,
+    val slotId: UUID? = null,
+    @field:Size(max = 4000) val notes: String? = null,
+)
+
+/** `SlotData`: a member's bookable time; [meetingId] is set by the server when a meeting books it. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class SlotData(
+    @field:NotNull val memberId: UUID? = null,
+    @field:NotNull val start: Instant? = null,
+    @field:NotNull val end: Instant? = null,
+    @field:Pattern(regexp = "office|video|phone") val place: String? = null,
+    val meetingId: UUID? = null,
+)
+
+/** `NraLetterData`: a letter from the NRA about a company, its reply owner and due date; [partnerApprovedBy] by the server. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class NraLetterData(
+    @field:NotBlank @field:Size(max = 200) val title: String? = null,
+    @field:NotNull val entityId: UUID? = null,
+    @field:NotNull val clientId: UUID? = null,
+    @field:NotNull val due: LocalDate? = null,
+    val ownerId: UUID? = null,
+    @field:Pattern(regexp = "email|post|portal") val receivedVia: String? = null,
+    val documentId: UUID? = null,
+    @field:Size(max = 60) val nraReference: String? = null,
+    val partnerApprovedBy: UUID? = null,
+)
+
+/** `ApprovalData`: the client is asked to approve a job's work; [question], [answeredAt] and [reminders] by the server. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ApprovalData(
+    @field:NotNull val jobId: UUID? = null,
+    @field:NotNull val clientId: UUID? = null,
+    val entityId: UUID? = null,
+    @field:Size(max = 200) val title: String? = null,
+    @field:Size(max = 50) val documentIds: List<UUID>? = null,
+    @field:Size(max = 1000) val question: String? = null,
+    val answeredAt: Instant? = null,
+    @field:Min(0) val reminders: Int? = null,
+)
+
+/** `ApprovalAnswer`: the client approves, or asks [question] (required then). */
+data class ApprovalAnswer(
+    @field:NotBlank @field:Pattern(regexp = "approve|question") val answer: String? = null,
+    @field:Size(max = 1000) val question: String? = null,
+)

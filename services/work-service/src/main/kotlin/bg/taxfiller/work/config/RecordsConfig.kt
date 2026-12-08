@@ -16,7 +16,9 @@ import bg.taxfiller.work.repository.ChecklistStore
 import bg.taxfiller.work.repository.ConsumedEvents
 import bg.taxfiller.work.repository.JdbcChecklistRepository
 import bg.taxfiller.work.repository.JdbcConsumedEvents
+import bg.taxfiller.work.repository.JdbcPortalDirectory
 import bg.taxfiller.work.repository.JdbcRecordRepository
+import bg.taxfiller.work.repository.PortalDirectory
 import bg.taxfiller.work.service.FirmTransactions
 import bg.taxfiller.work.service.RecordStore
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -96,6 +98,10 @@ class RecordsConfig {
 
     @Bean
     fun consumedEvents(jdbc: JdbcClient): ConsumedEvents = JdbcConsumedEvents(jdbc)
+
+    /** The portal contacts of `portal_access`, with their entities (an answer's company, a reminder's recipients). */
+    @Bean
+    fun portalDirectory(jdbc: JdbcClient): PortalDirectory = JdbcPortalDirectory(jdbc)
 
     @Bean
     fun activeFirmSource(): ActiveFirmSource = RequestActiveFirm()

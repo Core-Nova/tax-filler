@@ -26,17 +26,12 @@ class ServedContractTest {
         fun database(registry: DynamicPropertyRegistry) = databaseProperties(registry)
 
         /**
-         * Records of the later slices of AX07 (B: document requests, NRA letters, meetings, slots, approvals; C: deadlines,
-         * time entries, timesheets, capacity, automations): in the contract, not built yet. Each slice removes its prefixes.
+         * Records of the last slice of AX07 (C: deadlines, time entries, timesheets, capacity, automations): in the
+         * contract, not built yet. Each slice removes its prefixes.
          */
         private val NOT_BUILT_YET =
             listOf(
                 "deadlines",
-                "requests",
-                "meetings",
-                "slots",
-                "nra-letters",
-                "approvals",
                 "time-entries",
                 "timesheets",
                 "capacity",

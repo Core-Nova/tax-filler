@@ -62,3 +62,63 @@ data class BulkItemResult(
 data class BulkResult(
     val results: List<BulkItemResult>,
 )
+
+/** `GET /v1/requests`. */
+data class RequestListParams(
+    val status: String? = null,
+    val assignee: UUID? = null,
+    val client: UUID? = null,
+    val entity: UUID? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/meetings`: [from] and [to] bound the start date (inclusive). */
+data class MeetingListParams(
+    val status: String? = null,
+    val assignee: UUID? = null,
+    val client: UUID? = null,
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/slots`: [assignee] is the slot's member. */
+data class SlotListParams(
+    val assignee: UUID? = null,
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/nra-letters`: [assignee] is the letter's owner. */
+data class NraLetterListParams(
+    val status: String? = null,
+    val assignee: UUID? = null,
+    val client: UUID? = null,
+    val entity: UUID? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/approvals`. */
+data class ApprovalListParams(
+    val status: String? = null,
+    val client: UUID? = null,
+    val entity: UUID? = null,
+    val job: UUID? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)

@@ -27,7 +27,7 @@ info:
     | `GRANTS` | `identity.grant.>` | 30 days | identity-service (delegation grants, PV10) |
     | `MEMBERS` | `identity.firm.>`, `identity.member.>` | 30 days | identity-service (firm tenancy, AX04) |
     | `PRACTICE` | `practice.>` | 30 days | practice-service (AX06; the firm services keep their `client_access` from it) |
-    | `WORK` | `work.>` | 30 days | work-service (AX07; job events and the command `work.create_from_template`) |
+    | `WORK` | `work.>` | 30 days | work-service (AX07; job, request and approval events and the command `work.create_from_template`) |
 
     **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
     stream de-duplicates within its window (120 s). Consumers are durable pull consumers with explicit
@@ -321,25 +321,25 @@ channels:
   workRequestSent:
     address: work.request.sent.v1
     description: |
-      A document or information request was sent to a client. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A document or information request was sent to a client. Published by work-service through its outbox (AX07). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkRequestSent' }
   workRequestCompleted:
     address: work.request.completed.v1
     description: |
-      Every item of a request is in. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      Every item of a request is in. Published by work-service through its outbox (AX07). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkRequestCompleted' }
   workApprovalRequested:
     address: work.approval.requested.v1
     description: |
-      A client approval was requested. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A client approval was requested. Published by work-service through its outbox (AX07). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkApprovalRequested' }
   workApprovalAnswered:
     address: work.approval.answered.v1
     description: |
-      A client answered an approval request (code only, never the note). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A client answered an approval request (code only, never the note). Published by work-service through its outbox (AX07). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkApprovalAnswered' }
   workDeadlineDueSoon:
@@ -980,7 +980,7 @@ operations:
   work-service_publishWorkRequestSent:
     action: send
     channel: { $ref: '#/channels/workRequestSent' }
-    title: work-service publishes work.request.sent.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: work-service publishes work.request.sent.v1 (AX07, outbox; Nats-Msg-Id = eventId)
   notification-service_receiveWorkRequestSent:
     action: receive
     channel: { $ref: '#/channels/workRequestSent' }
@@ -996,7 +996,7 @@ operations:
   work-service_publishWorkRequestCompleted:
     action: send
     channel: { $ref: '#/channels/workRequestCompleted' }
-    title: work-service publishes work.request.completed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: work-service publishes work.request.completed.v1 (AX07, outbox; Nats-Msg-Id = eventId)
   notification-service_receiveWorkRequestCompleted:
     action: receive
     channel: { $ref: '#/channels/workRequestCompleted' }
@@ -1012,7 +1012,7 @@ operations:
   work-service_publishWorkApprovalRequested:
     action: send
     channel: { $ref: '#/channels/workApprovalRequested' }
-    title: work-service publishes work.approval.requested.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: work-service publishes work.approval.requested.v1 (AX07, outbox; Nats-Msg-Id = eventId)
   notification-service_receiveWorkApprovalRequested:
     action: receive
     channel: { $ref: '#/channels/workApprovalRequested' }
@@ -1028,7 +1028,7 @@ operations:
   work-service_publishWorkApprovalAnswered:
     action: send
     channel: { $ref: '#/channels/workApprovalAnswered' }
-    title: work-service publishes work.approval.answered.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: work-service publishes work.approval.answered.v1 (AX07, outbox; Nats-Msg-Id = eventId)
   notification-service_receiveWorkApprovalAnswered:
     action: receive
     channel: { $ref: '#/channels/workApprovalAnswered' }
@@ -1272,7 +1272,7 @@ operations:
   firmServices_sendNotifyRequested:
     action: send
     channel: { $ref: '#/channels/notifyRequested' }
-    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (design, AX01, not built)
+    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders, AX07, outbox; the others are design, AX01)
   notification-service_receiveNotifyRequested:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
@@ -1453,22 +1453,22 @@ components:
     WorkRequestSent:
       x-schema-version: 1
       name: work.request.sent.v1
-      summary: "A document or information request was sent to a client. Design (AX01, not built)."
+      summary: "A document or information request was sent to a client. Published by work-service through its outbox (AX07)."
       payload: { $ref: '#/components/schemas/WorkRequestSent' }
     WorkRequestCompleted:
       x-schema-version: 1
       name: work.request.completed.v1
-      summary: "Every item of a request is in. Design (AX01, not built)."
+      summary: "Every item of a request is in. Published by work-service through its outbox (AX07)."
       payload: { $ref: '#/components/schemas/WorkRequestCompleted' }
     WorkApprovalRequested:
       x-schema-version: 1
       name: work.approval.requested.v1
-      summary: "A client approval was requested. Design (AX01, not built)."
+      summary: "A client approval was requested. Published by work-service through its outbox (AX07)."
       payload: { $ref: '#/components/schemas/WorkApprovalRequested' }
     WorkApprovalAnswered:
       x-schema-version: 1
       name: work.approval.answered.v1
-      summary: "A client answered an approval request (code only, never the note). Design (AX01, not built)."
+      summary: "A client answered an approval request (code only, never the note). Published by work-service through its outbox (AX07)."
       payload: { $ref: '#/components/schemas/WorkApprovalAnswered' }
     WorkDeadlineDueSoon:
       x-schema-version: 1
@@ -2079,7 +2079,7 @@ components:
         memberIds: { type: array, items: { type: string, format: uuid } }
     WorkRequestSent:
       type: object
-      description: "A document or information request was sent to a client. Design (AX01, not built)."
+      description: "A document or information request was sent to a client. Published by work-service through its outbox (AX07)."
       required: [eventId, occurredAt, firmId, requestId, clientId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2091,7 +2091,7 @@ components:
         clientId: { type: string, format: uuid }
     WorkRequestCompleted:
       type: object
-      description: "Every item of a request is in. Design (AX01, not built)."
+      description: "Every item of a request is in. Published by work-service through its outbox (AX07)."
       required: [eventId, occurredAt, firmId, requestId, clientId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2103,7 +2103,7 @@ components:
         clientId: { type: string, format: uuid }
     WorkApprovalRequested:
       type: object
-      description: "A client approval was requested. Design (AX01, not built)."
+      description: "A client approval was requested. Published by work-service through its outbox (AX07)."
       required: [eventId, occurredAt, firmId, approvalId, clientId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2116,7 +2116,7 @@ components:
         jobId: { type: string, format: uuid }
     WorkApprovalAnswered:
       type: object
-      description: "A client answered an approval request (code only, never the note). Design (AX01, not built)."
+      description: "A client answered an approval request (code only, never the note). Published by work-service through its outbox (AX07)."
       required: [eventId, occurredAt, firmId, approvalId, answer]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2126,7 +2126,7 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         approvalId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
-        answer: { type: string, enum: [approved, changes_requested, declined], description: Answer code }
+        answer: { type: string, enum: [approved, query], description: 'Answer code: the approval''s new status (AX07: the portal answers approve or ask a question, never decline)' }
     WorkDeadlineDueSoon:
       type: object
       description: "A deadline is due soon (scheduler). Design (AX01, not built)."

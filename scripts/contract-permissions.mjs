@@ -30,11 +30,6 @@ export const KOTLIN_SOURCES = {
 export const KOTLIN_PENDING = {
   'work.yaml': [
     '/v1/deadlines',
-    '/v1/requests',
-    '/v1/meetings',
-    '/v1/slots',
-    '/v1/nra-letters',
-    '/v1/approvals',
     '/v1/time-entries',
     '/v1/timesheets',
     '/v1/capacity',

@@ -483,40 +483,40 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/deadlines/{id}/transitions` | `job.write` | pending (not built yet) |
 | GET | `/v1/deadlines/{id}/history` | `job.read` | pending (not built yet) |
 | POST | `/v1/deadlines/generate` | `firm.manage` | pending (not built yet) |
-| GET | `/v1/requests` | `job.read` | pending (not built yet) |
-| POST | `/v1/requests` | `job.write` | pending (not built yet) |
-| GET | `/v1/requests/{id}` | `job.read` | pending (not built yet) |
-| DELETE | `/v1/requests/{id}` | `job.write` | pending (not built yet) |
-| PATCH | `/v1/requests/{id}` | `job.write` | pending (not built yet) |
-| POST | `/v1/requests/{id}/transitions` | `job.write` | pending (not built yet) |
-| GET | `/v1/requests/{id}/history` | `job.read` | pending (not built yet) |
-| POST | `/v1/requests/{id}/items/{itemId}/received` | `job.write` | pending (not built yet) |
-| POST | `/v1/requests/{id}/remind` | `job.write` | pending (not built yet) |
-| GET | `/v1/meetings` | `job.read` | pending (not built yet) |
-| POST | `/v1/meetings` | `meeting.write` | pending (not built yet) |
-| GET | `/v1/meetings/{id}` | `job.read` | pending (not built yet) |
-| DELETE | `/v1/meetings/{id}` | `meeting.write` | pending (not built yet) |
-| PATCH | `/v1/meetings/{id}` | `meeting.write` | pending (not built yet) |
-| POST | `/v1/meetings/{id}/transitions` | `meeting.write` | pending (not built yet) |
-| GET | `/v1/meetings/{id}/history` | `job.read` | pending (not built yet) |
-| GET | `/v1/slots` | `job.read` | pending (not built yet) |
-| POST | `/v1/slots` | `meeting.write` | pending (not built yet) |
-| GET | `/v1/slots/{id}` | `job.read` | pending (not built yet) |
-| DELETE | `/v1/slots/{id}` | `meeting.write` | pending (not built yet) |
-| GET | `/v1/nra-letters` | `job.read` | pending (not built yet) |
-| POST | `/v1/nra-letters` | `job.write` | pending (not built yet) |
-| GET | `/v1/nra-letters/{id}` | `job.read` | pending (not built yet) |
-| PATCH | `/v1/nra-letters/{id}` | `job.write` | pending (not built yet) |
-| POST | `/v1/nra-letters/{id}/transitions` | `job.write` | pending (not built yet) |
-| GET | `/v1/nra-letters/{id}/history` | `job.read` | pending (not built yet) |
-| GET | `/v1/approvals` | `job.read` | pending (not built yet) |
-| POST | `/v1/approvals` | `job.write` | pending (not built yet) |
-| GET | `/v1/approvals/{id}` | `job.read` | pending (not built yet) |
-| DELETE | `/v1/approvals/{id}` | `job.write` | pending (not built yet) |
-| PATCH | `/v1/approvals/{id}` | `job.write` | pending (not built yet) |
-| POST | `/v1/approvals/{id}/transitions` | `job.write` | pending (not built yet) |
-| GET | `/v1/approvals/{id}/history` | `job.read` | pending (not built yet) |
-| POST | `/v1/approvals/{id}/answer` | `portal.approve` | pending (not built yet) |
+| GET | `/v1/requests` | `job.read` | @Requires |
+| POST | `/v1/requests` | `job.write` | @Requires |
+| GET | `/v1/requests/{id}` | `job.read` | @Requires |
+| DELETE | `/v1/requests/{id}` | `job.write` | @Requires |
+| PATCH | `/v1/requests/{id}` | `job.write` | @Requires |
+| POST | `/v1/requests/{id}/transitions` | `job.write` | @Requires |
+| GET | `/v1/requests/{id}/history` | `job.read` | @Requires |
+| POST | `/v1/requests/{id}/items/{itemId}/received` | `job.write` | @Requires |
+| POST | `/v1/requests/{id}/remind` | `job.write` | @Requires |
+| GET | `/v1/meetings` | `job.read` | @Requires |
+| POST | `/v1/meetings` | `meeting.write` | @Requires |
+| GET | `/v1/meetings/{id}` | `job.read` | @Requires |
+| DELETE | `/v1/meetings/{id}` | `meeting.write` | @Requires |
+| PATCH | `/v1/meetings/{id}` | `meeting.write` | @Requires |
+| POST | `/v1/meetings/{id}/transitions` | `meeting.write` | @Requires |
+| GET | `/v1/meetings/{id}/history` | `job.read` | @Requires |
+| GET | `/v1/slots` | `job.read` | @Requires |
+| POST | `/v1/slots` | `meeting.write` | @Requires |
+| GET | `/v1/slots/{id}` | `job.read` | @Requires |
+| DELETE | `/v1/slots/{id}` | `meeting.write` | @Requires |
+| GET | `/v1/nra-letters` | `job.read` | @Requires |
+| POST | `/v1/nra-letters` | `job.write` | @Requires |
+| GET | `/v1/nra-letters/{id}` | `job.read` | @Requires |
+| PATCH | `/v1/nra-letters/{id}` | `job.write` | @Requires |
+| POST | `/v1/nra-letters/{id}/transitions` | `job.write` | @Requires |
+| GET | `/v1/nra-letters/{id}/history` | `job.read` | @Requires |
+| GET | `/v1/approvals` | `job.read` | @Requires |
+| POST | `/v1/approvals` | `job.write` | @Requires |
+| GET | `/v1/approvals/{id}` | `job.read` | @Requires |
+| DELETE | `/v1/approvals/{id}` | `job.write` | @Requires |
+| PATCH | `/v1/approvals/{id}` | `job.write` | @Requires |
+| POST | `/v1/approvals/{id}/transitions` | `job.write` | @Requires |
+| GET | `/v1/approvals/{id}/history` | `job.read` | @Requires |
+| POST | `/v1/approvals/{id}/answer` | `portal.approve` | @Requires |
 | GET | `/v1/time-entries` | `job.read` | pending (not built yet) |
 | POST | `/v1/time-entries` | `time.submit` | pending (not built yet) |
 | GET | `/v1/time-entries/{id}` | `job.read` | pending (not built yet) |

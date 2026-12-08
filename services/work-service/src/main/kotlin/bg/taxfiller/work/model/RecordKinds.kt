@@ -27,6 +27,12 @@ interface RecordKind {
     /** Fields the server fills; ignored when a client sends them. */
     val readOnlyFields: Set<String> get() = emptySet()
 
+    /** Whether the contract lets a member edit it (`PATCH`); a booking slot is only made and deleted. */
+    val editable: Boolean get() = true
+
+    /** Whether the contract lets a member delete it; NRA letters stay in the register. */
+    val deletable: Boolean get() = true
+
     /** The client group [record] belongs to, as the decision function sees it, or null for firm-wide work. */
     fun clientOf(record: StoredRecord): UUID? = record.clientId
 
@@ -38,7 +44,12 @@ interface RecordKind {
 object RecordTables {
     const val JOB = "job"
     const val TASK = "task"
-    val ALL = setOf(JOB, TASK)
+    const val REQUEST = "doc_request"
+    const val MEETING = "meeting"
+    const val SLOT = "slot"
+    const val NRA_LETTER = "nra_letter"
+    const val APPROVAL = "approval"
+    val ALL = setOf(JOB, TASK, REQUEST, MEETING, SLOT, NRA_LETTER, APPROVAL)
 }
 
 /** Catalogue keys used here (contracts/permissions/catalogue.yaml). */
@@ -47,6 +58,8 @@ object WorkPermissions {
     const val JOB_WRITE = "job.write"
     const val JOB_REVIEW = "job.review"
     const val JOB_FILE = "job.file"
+    const val MEETING_WRITE = "meeting.write"
+    const val PORTAL_APPROVE = "portal.approve"
     const val CLIENT_RESTRICTED_READ = "client.restricted.read"
 }
 
@@ -59,7 +72,8 @@ object WorkDenyReasons {
 /**
  * Job (demo `LIFE.job`): waiting → in_progress → review → (client_approval) → ready_to_file → filed → invoiced. The
  * reviewer is never the preparer (`reviewer_must_differ`): `toreview` refuses a named reviewer who prepared it,
- * `approve` and `sendback` refuse the preparer. `file` asks for the NRA entry number and time and locks the job
+ * `approve` and `sendback` refuse the preparer. `request-approval` opens a client approval record (slice B), and the
+ * client's approval moves the job on to ready_to_file. `file` asks for the NRA entry number and time and locks the job
  * (`job_filed`): a filed or invoiced job never changes or moves again here (billing moves it to `invoiced` through an
  * event, a later item). `reopen` takes a job ready to file back to review.
  */
@@ -179,6 +193,6 @@ class RecordKinds(
     fun of(type: String): RecordKind? = byType[type]
 
     companion object {
-        val ALL = RecordKinds(listOf(JobKind, TaskKind))
+        val ALL = RecordKinds(listOf(JobKind, TaskKind, RequestKind, MeetingKind, SlotKind, NraLetterKind, ApprovalKind))
     }
 }

@@ -1,12 +1,16 @@
 package bg.taxfiller.messaging
 
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 /** The `notify.email.requested` command: the only way a service asks for an email to be sent. */
 object NotifyContract {
     const val STREAM = "NOTIFY"
     const val EMAIL_REQUESTED = "notify.email.requested"
+
+    /** The firm services' command: notify members or portal contacts by event key (AX01; the handler is a later item). */
+    const val REQUESTED = "notify.requested"
     val RETENTION: Duration = Duration.ofHours(24)
 
     val streamSpec = StreamSpec(STREAM, listOf("notify.>"), RETENTION)
@@ -29,4 +33,18 @@ data class EmailRequested(
     val recipient: EmailRecipient,
     val params: Map<String, String>,
     val reason: String,
+)
+
+/**
+ * Payload of the command `notify.requested`: notify [recipientIds] (account ids) by [eventKey] (a template or rule
+ * code). [refs] holds ids only, never a name, a title or an amount.
+ */
+data class NotifyRequested(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val eventKey: String,
+    val recipientIds: List<String>,
+    val refs: Map<String, String>,
 )

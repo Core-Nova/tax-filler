@@ -133,6 +133,8 @@ class JdbcRecordRepository(
             "job" to f.job?.toString(),
             "period" to f.period,
             "due" to f.due,
+            "from" to f.from,
+            "to" to f.to,
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
             "viewer" to filter.viewerSub,
             "seeRestricted" to filter.seeRestricted,
@@ -143,10 +145,12 @@ class JdbcRecordRepository(
         val status = if (withStatus) "and (cast(:status as text) is null or t.status = cast(:status as text)) " else ""
         return "t.firm_id = :firm $status" +
             "and (cast(:client as uuid) is null or t.client_id = cast(:client as uuid)) " +
-            "and (cast(:entity as text) is null or t.data ->> 'entityId' = cast(:entity as text)) " +
+            "and (cast(:entity as text) is null or $ENTITY_MATCH) " +
             "and (cast(:job as text) is null or t.data ->> 'jobId' = cast(:job as text)) " +
             "and (cast(:period as text) is null or t.data ->> 'period' = cast(:period as text)) " +
             "and (cast(:due as text) is null or t.data ->> 'due' = cast(:due as text)) " +
+            "and (cast(:from as text) is null or substr(t.data ->> 'start', 1, 10) >= cast(:from as text)) " +
+            "and (cast(:to as text) is null or substr(t.data ->> 'start', 1, 10) <= cast(:to as text)) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
             "and (cast(:seeRestricted as boolean) or not $HIDDEN_CLIENT)"
@@ -180,8 +184,8 @@ class JdbcRecordRepository(
         )
 
     companion object {
-        /** `data` fields [withField] may match: a task's job, a job's engagement. */
-        val FIELDS = setOf("jobId", "engagementId")
+        /** `data` fields [withField] may match: the job of a task, request or approval, a job's engagement, a slot's member. */
+        val FIELDS = setOf("jobId", "engagementId", "memberId")
 
         /** `sort` keys the lists accept and their columns (`due`: ISO dates sort as text). */
         val SORTS =
@@ -191,14 +195,21 @@ class JdbcRecordRepository(
                 "updatedAt" to "t.updated_at",
                 "status" to "t.status",
                 "due" to "(t.data ->> 'due')",
+                "start" to "(t.data ->> 'start')",
             )
 
         private const val COLUMNS = "t.id, t.firm_id, t.client_id, t.version, t.status, t.data::text as data, t.created_at, t.updated_at"
 
-        /** A job's preparer or reviewer, a task's assignee. */
+        /** A job's preparer or reviewer, a task's assignee, a meeting's host, a slot's member, a letter's owner. */
         private const val ASSIGNEE_MATCH =
             "(t.data ->> 'preparerId' = cast(:assignee as text) or t.data ->> 'reviewerId' = cast(:assignee as text) " +
-                "or t.data ->> 'assigneeId' = cast(:assignee as text))"
+                "or t.data ->> 'assigneeId' = cast(:assignee as text) or t.data ->> 'hostId' = cast(:assignee as text) " +
+                "or t.data ->> 'memberId' = cast(:assignee as text) or t.data ->> 'ownerId' = cast(:assignee as text))"
+
+        /** The record's entity, or one of a request's entities. */
+        private const val ENTITY_MATCH =
+            "(t.data ->> 'entityId' = cast(:entity as text) " +
+                "or jsonb_exists(coalesce(t.data -> 'entityIds', '[]'::jsonb), cast(:entity as text)))"
 
         private const val HIDDEN_CLIENT =
             "exists (select 1 from client_access ca where ca.firm_id = t.firm_id and ca.client_id = t.client_id " +

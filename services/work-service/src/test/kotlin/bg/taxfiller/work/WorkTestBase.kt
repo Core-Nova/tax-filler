@@ -2,6 +2,7 @@ package bg.taxfiller.work
 
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.PortalAccessChanged
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.work.event.PracticeEventsListener
@@ -125,6 +126,57 @@ abstract class WorkTestBase {
                 }.andReturn()
                 .response,
         )
+
+    /** A POST with `If-Match` (an item received, a client's answer); [body] null sends none. */
+    protected fun postAt(
+        path: String,
+        who: Member,
+        ifMatch: String?,
+        body: Any?,
+    ): Answer =
+        read(
+            mvc
+                .post("/v1/$path") {
+                    header("Authorization", "Bearer ${who.token}")
+                    if (ifMatch != null) header("If-Match", ifMatch)
+                    if (body != null) {
+                        contentType = MediaType.APPLICATION_JSON
+                        content = json.writeValueAsString(body)
+                    }
+                }.andReturn()
+                .response,
+        )
+
+    /**
+     * A portal contact of [clientId] in [firm] (`ws_roles: [contact]`), announced by practice-service with [rights] on
+     * [entityIds] (empty: every entity of the client).
+     */
+    protected fun contact(
+        firm: String,
+        clientId: String,
+        rights: List<String>,
+        entityIds: List<String> = emptyList(),
+    ): Member {
+        val who = member(firm, "contact")
+        val access =
+            PortalAccessChanged(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(firm),
+                null,
+                UUID.randomUUID(),
+                UUID.fromString(clientId),
+                UUID.randomUUID(),
+                who.sub,
+                true,
+                rights,
+                entityIds.map(UUID::fromString),
+            )
+        practice.onPortalAccessChanged(
+            Event(PracticeEvents.PORTAL_ACCESS_CHANGED, json.writeValueAsBytes(access), access.eventId.toString(), 1),
+        )
+        return who
+    }
 
     protected fun get(
         path: String,

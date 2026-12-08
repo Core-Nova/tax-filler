@@ -4,6 +4,7 @@ import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
+import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.OutboxDecisionRecorder
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxSettings
@@ -37,7 +38,8 @@ class TemplateTransactionRunner(
 
 /**
  * The transactional outbox (`outbox_event`): work events and the access decision records (`audit.decision.v1`) are
- * written in the transaction of the change and published by the relay to the WORK and AUDIT streams.
+ * written in the transaction of the change and published by the relay to the WORK and AUDIT streams, and the command
+ * `notify.requested` (request reminders) to NOTIFY.
  */
 @Configuration
 class OutboxConfig {
@@ -66,7 +68,12 @@ class OutboxConfig {
 
     @Bean
     fun outboxPublisher(props: WorkProperties): CommandPublisher =
-        JetStreamCommandPublisher(props.natsUrl, "work-service-outbox", WorkEvents.streamSpec, listOf(AuditEvents.streamSpec))
+        JetStreamCommandPublisher(
+            props.natsUrl,
+            "work-service-outbox",
+            WorkEvents.streamSpec,
+            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec),
+        )
 
     @Bean
     fun outboxRelay(

@@ -1,10 +1,20 @@
 package bg.taxfiller.work.mapper
 
+import bg.taxfiller.work.dto.ApprovalData
 import bg.taxfiller.work.dto.JobData
+import bg.taxfiller.work.dto.MeetingData
+import bg.taxfiller.work.dto.NraLetterData
+import bg.taxfiller.work.dto.RequestData
+import bg.taxfiller.work.dto.SlotData
 import bg.taxfiller.work.dto.TaskData
+import bg.taxfiller.work.model.ApprovalKind
 import bg.taxfiller.work.model.FieldProblem
 import bg.taxfiller.work.model.JobKind
+import bg.taxfiller.work.model.MeetingKind
+import bg.taxfiller.work.model.NraLetterKind
 import bg.taxfiller.work.model.RecordDataShape
+import bg.taxfiller.work.model.RequestKind
+import bg.taxfiller.work.model.SlotKind
 import bg.taxfiller.work.model.TaskKind
 import bg.taxfiller.work.model.ValidationFailedException
 import com.fasterxml.jackson.core.JsonProcessingException
@@ -53,6 +63,11 @@ class RecordDataValidator(
             mapOf(
                 JobKind.type to JobData::class.java,
                 TaskKind.type to TaskData::class.java,
+                RequestKind.type to RequestData::class.java,
+                MeetingKind.type to MeetingData::class.java,
+                SlotKind.type to SlotData::class.java,
+                NraLetterKind.type to NraLetterData::class.java,
+                ApprovalKind.type to ApprovalData::class.java,
             )
     }
 }

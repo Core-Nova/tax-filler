@@ -1,9 +1,9 @@
 # work-service
 
 The firm's work (AX07): jobs and their pipeline (preparer, reviewer, client approval, filing with the NRA number),
-tasks and checklists per job, with jobs made from signed proposals, on the record pattern of
-[libs/records](../../libs/records/README.md). Document requests, NRA letters, meetings, approvals, time, capacity,
-automations and deadlines follow in slices B and C.
+tasks and checklists per job, with jobs made from signed proposals, document requests with items and reminders,
+meetings and booking slots, the NRA letters register and client approvals answered through the portal, on the record
+pattern of [libs/records](../../libs/records/README.md). Time, capacity, automations and deadlines follow in slice C.
 Contract: [openapi/work.yaml](../../contracts/openapi/work.yaml); rules and what is built: [SKILL.md](SKILL.md).
 
 ## Run, build, test
@@ -35,12 +35,14 @@ outbox relay are switched off and driven by the tests.
 
 ## Layout
 
-`controller/` (jobs, tasks, checklists, `RecordEndpoints`, `RequestProblems`), `service/` (query, command, transition,
-bulk, the record loader, job and task rules, checklists, jobs from events, the access projection), `repository/`
-(`JdbcRecordRepository` over `job` and `task`, checklists, handled events), `entity/`, `dto/` (the contract's shapes and
-list parameters), `model/` (record kinds and state machines, caller, checklist, ports), `mapper/`, `event/` (outbox
-events, consumers of identity, practice and the work command, relay timer), `config/`. Migration:
-`src/main/resources/db/migration/V1__work.sql`.
+`controller/` (jobs, tasks, checklists, requests, meetings, slots, NRA letters, approvals, `RecordEndpoints`,
+`RequestProblems`), `service/` (query, command, transition, bulk, the record loader, the rules of each type,
+checklists, request items and reminders, the client's answer, the job–approval link, jobs from events, the access
+projection), `repository/` (`JdbcRecordRepository` over the record tables, checklists, handled events, the portal
+contacts), `entity/`, `dto/` (the contract's shapes and list parameters), `model/` (record kinds and state machines,
+caller, checklist, ports), `mapper/`, `event/` (outbox events and the `notify.requested` command, consumers of
+identity, practice and the work command, relay timer), `config/`. Migrations: `src/main/resources/db/migration/`
+(`V1__work.sql`: jobs, tasks, checklists; `V2__requests_meetings_letters_approvals.sql`).
 
 ## Deployment
 

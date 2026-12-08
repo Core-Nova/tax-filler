@@ -6,8 +6,8 @@ import java.util.UUID
 
 /**
  * Events and commands of work-service (AX07, contracts/asyncapi/events.yaml): a job moved to another status, a job's
- * preparer or reviewer changed, and the command `work.create_from_template` (automations and other services ask for a
- * job). Stream `WORK`, subjects `work.>`, kept 30 days like the other firm events. Ids and status codes only, never a
+ * preparer or reviewer changed, a document request was sent or completed, a client approval was requested or
+ * answered, and the command `work.create_from_template` (automations and other services ask for a job). Stream `WORK`, subjects `work.>`, kept 30 days like the other firm events. Ids and status codes only, never a
  * name, a title or an amount.
  */
 object WorkEvents {
@@ -15,6 +15,10 @@ object WorkEvents {
     const val JOB_STATUS_CHANGED = "work.job.status_changed.v1"
     const val JOB_ASSIGNED = "work.job.assigned.v1"
     const val CREATE_FROM_TEMPLATE = "work.create_from_template"
+    const val REQUEST_SENT = "work.request.sent.v1"
+    const val REQUEST_COMPLETED = "work.request.completed.v1"
+    const val APPROVAL_REQUESTED = "work.approval.requested.v1"
+    const val APPROVAL_ANSWERED = "work.approval.answered.v1"
     val RETENTION: Duration = Duration.ofDays(30)
 
     val streamSpec = StreamSpec(STREAM, listOf("work.>"), RETENTION)
@@ -63,4 +67,46 @@ data class CreateFromTemplate(
     val period: String? = null,
     val entityId: UUID? = null,
     val serviceKey: String? = null,
+)
+
+/** Payload of `work.request.sent.v1`: a document request went to the client (made, or reopened). */
+data class RequestSent(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val requestId: UUID,
+    val clientId: UUID,
+)
+
+/** Payload of `work.request.completed.v1`: every item of the request is in. */
+data class RequestCompleted(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val requestId: UUID,
+    val clientId: UUID,
+)
+
+/** Payload of `work.approval.requested.v1`: the client is asked to approve the work of [jobId]. */
+data class ApprovalRequested(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val approvalId: UUID,
+    val clientId: UUID,
+    val jobId: UUID,
+)
+
+/** Payload of `work.approval.answered.v1`: [answer] is `approved` or `query`, never the client's question. */
+data class ApprovalAnswered(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val approvalId: UUID,
+    val clientId: UUID,
+    val answer: String,
 )

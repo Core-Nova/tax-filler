@@ -12,14 +12,23 @@ import bg.taxfiller.work.model.RecordDataShape
 import bg.taxfiller.work.model.RecordKinds
 import bg.taxfiller.work.repository.ChecklistStore
 import bg.taxfiller.work.repository.ConsumedEvents
+import bg.taxfiller.work.repository.PortalDirectory
+import bg.taxfiller.work.service.AnswerPorts
+import bg.taxfiller.work.service.ApprovalAnswerService
+import bg.taxfiller.work.service.ApprovalLinkService
+import bg.taxfiller.work.service.ApprovalLinks
+import bg.taxfiller.work.service.ApprovalRules
 import bg.taxfiller.work.service.BulkService
 import bg.taxfiller.work.service.ChecklistService
 import bg.taxfiller.work.service.ClientReferences
 import bg.taxfiller.work.service.FirmTransactions
 import bg.taxfiller.work.service.JobDependants
+import bg.taxfiller.work.service.JobDocuments
 import bg.taxfiller.work.service.JobFactory
 import bg.taxfiller.work.service.JobFactoryPorts
 import bg.taxfiller.work.service.JobRules
+import bg.taxfiller.work.service.MeetingRules
+import bg.taxfiller.work.service.NraLetterRules
 import bg.taxfiller.work.service.RecordAccessService
 import bg.taxfiller.work.service.RecordCommandService
 import bg.taxfiller.work.service.RecordCore
@@ -29,14 +38,22 @@ import bg.taxfiller.work.service.RecordRulesRegistry
 import bg.taxfiller.work.service.RecordStore
 import bg.taxfiller.work.service.RecordTransitionService
 import bg.taxfiller.work.service.RecordViews
+import bg.taxfiller.work.service.RequestItemService
+import bg.taxfiller.work.service.RequestRules
+import bg.taxfiller.work.service.SlotBookings
+import bg.taxfiller.work.service.SlotRules
 import bg.taxfiller.work.service.TaskRules
 import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.validation.Validator
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Lazy
 import java.time.Clock
 
-/** Wiring of the record types (jobs, tasks), checklists, bulk actions and the jobs the system makes. */
+/**
+ * Wiring of the record types (jobs, tasks, document requests, meetings, slots, NRA letters, client approvals),
+ * checklists, bulk actions, the jobs the system makes and the client's answers.
+ */
 @Configuration
 class WorkConfig {
     @Bean
@@ -45,13 +62,82 @@ class WorkConfig {
     @Bean
     fun clientReferences(guard: PermissionGuard): ClientReferences = ClientReferences(guard)
 
+    /** [approvals] is resolved on first use: the approval link is built on the record services, which hold these rules. */
     @Bean
     fun jobRules(
         store: RecordStore,
         clients: ClientReferences,
         checklists: ChecklistStore,
         events: WorkEventRecorder,
-    ): RecordRules = JobRules(clients, JobDependants(store, checklists), events)
+        @Lazy approvals: ApprovalLinks,
+    ): RecordRules = JobRules(clients, JobDependants(store, checklists, approvals), events)
+
+    @Bean
+    fun jobDocuments(
+        store: RecordStore,
+        json: ObjectMapper,
+        clock: Clock,
+    ): JobDocuments = JobDocuments(store, json, clock)
+
+    @Bean
+    fun requestRules(
+        store: RecordStore,
+        clients: ClientReferences,
+        events: WorkEventRecorder,
+        documents: JobDocuments,
+        json: ObjectMapper,
+    ): RecordRules = RequestRules(clients, store, events, documents, json)
+
+    @Bean
+    fun slotBookings(
+        store: RecordStore,
+        clock: Clock,
+    ): SlotBookings = SlotBookings(store, clock)
+
+    @Bean
+    fun meetingRules(
+        store: RecordStore,
+        clients: ClientReferences,
+        slots: SlotBookings,
+    ): RecordRules = MeetingRules(clients, store, slots)
+
+    @Bean
+    fun slotRules(store: RecordStore): RecordRules = SlotRules(store)
+
+    @Bean
+    fun nraLetterRules(clients: ClientReferences): RecordRules = NraLetterRules(clients)
+
+    @Bean
+    fun approvalRules(
+        store: RecordStore,
+        clients: ClientReferences,
+        events: WorkEventRecorder,
+        @Lazy links: ApprovalLinks,
+    ): RecordRules = ApprovalRules(clients, store, events, links)
+
+    @Bean
+    fun approvalLinks(
+        commands: RecordCommandService,
+        transitions: RecordTransitionService,
+        store: RecordStore,
+        json: ObjectMapper,
+    ): ApprovalLinks = ApprovalLinkService(commands, transitions, store, json)
+
+    @Bean
+    fun requestItemService(
+        core: RecordCore,
+        portal: PortalDirectory,
+        events: WorkEventRecorder,
+    ): RequestItemService = RequestItemService(core, portal, events)
+
+    @Bean
+    fun approvalAnswerService(
+        core: RecordCore,
+        guard: PermissionGuard,
+        portal: PortalDirectory,
+        events: WorkEventRecorder,
+        transitions: RecordTransitionService,
+    ): ApprovalAnswerService = ApprovalAnswerService(core, AnswerPorts(guard, portal, events, transitions))
 
     @Bean
     fun taskRules(

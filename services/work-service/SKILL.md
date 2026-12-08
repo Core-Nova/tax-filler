@@ -1,6 +1,6 @@
 ---
 name: svc-work-service
-description: Contract and rules for work-service, the firm's work (AX07) — jobs and their pipeline (preparer, reviewer, client approval, filing with the NRA number), tasks and checklists per job, jobs made from signed proposals and from work.create_from_template, on the record pattern of libs/records. Later slices add document requests, NRA letters, meetings, approvals, time, capacity, automations and deadlines. Use when changing a work record type, its state machine, job access, the work events or the consumers of practice's events.
+description: Contract and rules for work-service, the firm's work (AX07) — jobs and their pipeline (preparer, reviewer, client approval, filing with the NRA number), tasks and checklists per job, jobs made from signed proposals and from work.create_from_template, document requests with items and reminders, meetings and booking slots, the NRA letters register and client approvals answered through the portal, on the record pattern of libs/records. Slice C adds time, capacity, automations and deadlines. Use when changing a work record type, its state machine, job access, the portal answer, the work events or the consumers of practice's events.
 ---
 
 # work-service
@@ -10,7 +10,7 @@ description: Contract and rules for work-service, the firm's work (AX07) — job
 **Builds alone:** `.\gradlew.bat :services:work-service:check`; `libs/*` only, never another service.
 
 Contract: [openapi/work.yaml](../../contracts/openapi/work.yaml) (the spec; `ServedContractTest` compares what springdoc
-sees with it, the later slices' paths listed as not built yet). Events: `work.*`, the practice and identity events it
+sees with it, slice C's paths listed as not built yet). Events: `work.*`, the practice and identity events it
 consumes in [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml). Design: "Firm workspace architecture" tab;
 statuses from `LIFE` in [docs/demo/firm-workspace.html](../../docs/demo/firm-workspace.html).
 
@@ -24,6 +24,44 @@ statuses from `LIFE` in [docs/demo/firm-workspace.html](../../docs/demo/firm-wor
 
 Plus `POST /v1/jobs/bulk` and `/v1/tasks/bulk`: `assign` (jobs `preparerId`/`reviewerId`, tasks `assigneeId`; null
 unassigns) or a move's action key, each id in its own transaction with its own result code. Reads need `job.read`.
+
+## Built (slice B)
+
+| Record (`type`, table)                 | Statuses and moves (action key)                                                                                                                                                                                                                                                                                                         | Write permission |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| request (`doc_request`)                | sent → viewed `view`; sent/viewed/partial → cancelled `cancel`; cancelled → sent `reopen`. `partial` and `complete` only from `POST /items/{itemId}/received` (`If-Match`; first item partial, last complete). `POST /remind` (202) counts `reminders` and sends `notify.requested`                                                        | `job.write`      |
+| meeting (`meeting`)                    | scheduled → accepted `accept` → done `done` (input `notes`, stored in `data.notes`); scheduled/accepted → cancelled `cancel`; cancelled → scheduled `reschedule`                                                                                                                                                                       | `meeting.write`  |
+| slot (`slot`)                          | free, booked (no moves, no edit): a meeting's `slotId` books it (`meetingId`), cancelling or deleting the meeting frees it; a booked slot is not deleted (`booked`)                                                                                                                                                                     | `meeting.write`  |
+| nra_letter (`nra_letter`)              | received → drafting `start`, back `back`; drafting → approval `toapproval`; approval → drafting `sendback` (input `comment`, history note) and → filed `approve`, both `job.review` (the approver is not the `ownerId`, `reviewer_must_differ`; stored as `partnerApprovedBy`); filed → closed `close`. Not deleted                       | `job.write`      |
+| approval (`approval`)                  | sent → approved / query only by the client's `POST /answer` (`portal.approve`); query → sent `resend`. An approved one is not deleted (`approved`) and keeps its `documentIds`                                                                                                                                                         | `job.write`      |
+
+- **Requests.** Items live in `data.items`; the server keeps each item's `id`, `received` and `documentId` (an edit
+  keeps an item by its `id`, anything else is new); a complete or cancelled request's items do not change (`closed`).
+  A `jobId` is a job of the same client (`not_job_client`), and every request change recounts the job's
+  `documents` {received, expected} (non-cancelled requests; a filed job keeps its count). The reminder goes to the
+  client group's portal contacts with the `upload` right (account ids from `portal_access`), event key
+  `work.request.reminder`, refs `requestId` and `clientId`.
+- **Client approvals and the job.** The job's `request-approval` opens an approval (job's client, entity and title)
+  unless one is `sent` already; an approval made by hand needs its job in review or client_approval
+  (`not_in_review`), none waiting (409 `duplicate`), and moves a job in review to client_approval. `ApprovalLinks`
+  joins the two rules (wired `@Lazy` in config: both rules sit in the registry the record services are built on).
+- **The portal answer.** `POST /v1/approvals/{id}/answer` (`If-Match`) is decided with `portal.approve` on the
+  approval's client (`ws_roles: [contact]` and a `portal_access` row with the `approve` right; another client's
+  contact gets 404, one without the right 403); the contact must also hold the approval's entity (the access's
+  `entity_ids`, empty = all; else 404). `approve` stores `answeredAt` and moves a job still in client_approval to
+  ready_to_file as the system on the contact's behalf (`Caller.systemFor`: history and the job event name the
+  contact). `question` needs `question` (400 `input.question`), stores it in `data.question` (never in history or
+  events) and leaves the job waiting.
+- **Meetings and slots.** `end` after `start` (`before_start`); one slot per member and start (409 `duplicate`, a
+  unique index too); a meeting without `hostId` takes the slot's member. Lists filter `from`/`to` on the start date
+  and sort by `start`; `assignee` matches the host, the slot's member and a letter's owner too.
+- **Letters.** `clientId` is required (no entity list here; the contract says so); client and entity never change.
+- **Events** (outbox, ids and codes only): `work.request.sent.v1` (made or reopened), `work.request.completed.v1`,
+  `work.approval.requested.v1` (opened or sent again), `work.approval.answered.v1` (`approved` or `query`; the
+  contract's enum was `approved, changes_requested, declined`, changed: the portal answers approve or ask), and the
+  command `notify.requested` (stream NOTIFY, added to the relay's streams).
+- Not yet: the `document.received` consumer (document-service does not publish it yet), reminders for approvals
+  (no endpoint in the contract), clients accepting meetings through the portal.
 
 ## Rules
 
@@ -65,13 +103,14 @@ unassigns) or a move's action key, each id in its own transaction with its own r
 
 ## Next slices
 
-B: document requests and items, NRA letters, meetings and slots, client approvals (`request-approval` then creates the
-approval record). C: time entries and timesheets, capacity, automations, deadlines from tax-engine rule packs. Paths
+C: time entries and timesheets, capacity, automations, deadlines from tax-engine rule packs. Paths
 still pending are in `KOTLIN_PENDING` (scripts/contract-permissions.mjs) and in `ServedContractTest`.
 
 ## Tests
 
 `JobTest` (record pattern, access, the pipeline with guards and lock, events, bulk), `TaskTest`, `ChecklistTest`,
+`RequestTest` (items, reminders, job document count), `MeetingTest` (slots booked and freed), `NraLetterTest`,
+`ApprovalTest` (request-approval, the portal answer moving the job, approvals by hand),
 `IsolationAndEventsTest` (RLS, member events, jobs from a signed proposal and from the command, portal projection,
 relay), `FlagOffTest`, `ServedContractTest`, `ArchitectureTest`. Against the local PostgreSQL `work` database, each JVM
 in a throwaway schema; made-up titles and random UUIDs only.
