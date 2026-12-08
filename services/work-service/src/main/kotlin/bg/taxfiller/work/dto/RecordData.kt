@@ -2,9 +2,11 @@ package bg.taxfiller.work.dto
 
 import bg.taxfiller.records.RecordLock
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.databind.JsonNode
 import jakarta.validation.Valid
 import jakarta.validation.constraints.DecimalMin
 import jakarta.validation.constraints.Digits
+import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
@@ -179,4 +181,102 @@ data class ApprovalData(
 data class ApprovalAnswer(
     @field:NotBlank @field:Pattern(regexp = "approve|question") val answer: String? = null,
     @field:Size(max = 1000) val question: String? = null,
+)
+
+/** `DeadlineData`: an obligation of a company or person due on [due]; [generated] is set by `/deadlines/generate`. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class DeadlineData(
+    @field:NotNull val entityId: UUID? = null,
+    val clientId: UUID? = null,
+    @field:NotBlank @field:Pattern(regexp = "^[a-z][a-z0-9_-]{0,59}$") val ruleKey: String? = null,
+    @field:Min(2000) @field:Max(2100) val year: Int? = null,
+    @field:Size(max = 20) val period: String? = null,
+    @field:Size(max = 200) val title: String? = null,
+    @field:NotNull val due: LocalDate? = null,
+    val jobId: UUID? = null,
+    val generated: Boolean? = null,
+)
+
+/** `TimeEntryData`: [minutes] a member spent on [date]; [week] (ISO week of the date) is set by the server. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class TimeEntryData(
+    @field:NotNull val memberId: UUID? = null,
+    val jobId: UUID? = null,
+    val taskId: UUID? = null,
+    val clientId: UUID? = null,
+    @field:NotNull val date: LocalDate? = null,
+    @field:NotNull @field:Min(1) @field:Max(1440) val minutes: Int? = null,
+    val billable: Boolean? = null,
+    @field:Size(max = 200) val note: String? = null,
+    val week: String? = null,
+)
+
+/** `TimesheetData`: one member's ISO week; totals and entry ids are counted from the entries when it is read. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class TimesheetData(
+    val memberId: UUID? = null,
+    val week: String? = null,
+    val totalMinutes: Int? = null,
+    val billableMinutes: Int? = null,
+    val entryIds: List<UUID>? = null,
+    val submittedAt: Instant? = null,
+    val approvedBy: UUID? = null,
+)
+
+/** The event an automation waits for, and how many days after it the conditions are checked. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class AutomationTrigger(
+    @field:NotBlank @field:Size(max = 60) val event: String? = null,
+    @field:Min(0) @field:Max(365) val afterDays: Int? = null,
+)
+
+/** One condition on a field of the event: [op] `eq`, `ne`, `in` (a list), `gte`, `lte`. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class AutomationCondition(
+    @field:NotBlank @field:Pattern(regexp = "^[a-zA-Z][a-zA-Z0-9]{0,39}$") val field: String? = null,
+    @field:NotBlank @field:Pattern(regexp = "eq|ne|in|gte|lte") val op: String? = null,
+    @field:NotNull val value: JsonNode? = null,
+)
+
+/** The command an automation issues and its parameters (checked per command by the service). */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class AutomationAction(
+    @field:NotBlank @field:Size(max = 60) val command: String? = null,
+    val params: Map<String, Any?>? = null,
+)
+
+/** `AutomationData`: when [trigger] happens and every condition holds, issue [action]; again every [repeatEveryDays]. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class AutomationData(
+    @field:NotBlank @field:Size(max = 120) val name: String? = null,
+    @field:NotNull @field:Valid val trigger: AutomationTrigger? = null,
+    @field:Size(max = 10) @field:Valid val conditions: List<AutomationCondition>? = null,
+    @field:NotNull @field:Valid val action: AutomationAction? = null,
+    @field:Min(1) @field:Max(365) val repeatEveryDays: Int? = null,
+)
+
+/** `GenerateResult`: deadlines made for [year] and those that already existed. */
+data class GenerateResult(
+    val year: Int,
+    val created: Int,
+    val existing: Int,
+)
+
+/** One row of `CapacityReport`: a member's ISO week, hours available (after absences) and hours planned. */
+data class CapacityRow(
+    val memberId: UUID,
+    val week: String,
+    val capacityHours: BigDecimal,
+    val plannedHours: BigDecimal,
+    val absenceHours: BigDecimal,
+)
+
+/** `CapacityReport`. */
+data class CapacityReport(
+    val rows: List<CapacityRow>,
+)
+
+/** `CommentInput`: the note of a send-back, kept in the history. */
+data class CommentInput(
+    @field:Size(max = 500) val comment: String? = null,
 )

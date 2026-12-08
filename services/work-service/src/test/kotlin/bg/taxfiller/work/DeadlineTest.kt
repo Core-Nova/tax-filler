@@ -1,0 +1,102 @@
+package bg.taxfiller.work
+
+import bg.taxfiller.work.model.RuleDeadline
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import java.time.LocalDate
+
+/** Deadlines: the record pattern, moves, access, and generation from the (fake) rule pack's deadlines section. */
+class DeadlineTest : WorkTestBase() {
+    @Autowired lateinit var rulePacks: FakeDeadlineSource
+
+    private fun deadlineBody(
+        entityId: String = someone(),
+        extra: Map<String, Any?> = emptyMap(),
+    ): Map<String, Any?> =
+        mapOf("entityId" to entityId, "ruleKey" to "example-return", "year" to 2026, "period" to "2026-11", "due" to "2026-12-14") + extra
+
+    @Test
+    fun `a deadline is made once per entity, rule and period, met, reopened and missed`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val job = newJob(accountant)
+        val entity = someone()
+        val key = someone()
+        val body = deadlineBody(entity, mapOf("jobId" to job.id, "generated" to true))
+        var deadline = create("deadlines", accountant, body, key)
+        deadline.status shouldBe 201
+        deadline.body!!["data"].has("generated") shouldBe false
+        deadline.body!!["data"]["clientId"].asText() shouldBe job.body!!["data"]["clientId"].asText()
+        deadline.body!!["actions"].map { it["key"].asText() } shouldContainExactly listOf("met", "miss", "edit", "delete")
+        create("deadlines", accountant, body, key).id shouldBe deadline.id
+        create("deadlines", accountant, deadlineBody(entity)).code shouldBe "duplicate"
+        create("deadlines", accountant, deadlineBody(entity, mapOf("period" to "2026-12"))).status shouldBe 201
+        create("deadlines", accountant, deadlineBody(entity) - "due").body!!["errors"][0]["field"].asText() shouldBe "due"
+
+        deadline =
+            patch("deadlines/${deadline.id}", accountant, deadline.ifMatch(), mapOf("due" to "2026-12-15")).also { it.status shouldBe 200 }
+        patch("deadlines/${deadline.id}", accountant, "\"1\"", mapOf("due" to "2026-12-16")).code shouldBe "record_changed"
+        patch("deadlines/${deadline.id}", accountant, deadline.ifMatch(), mapOf("entityId" to someone()))
+            .body!!["errors"][0]["code"]
+            .asText() shouldBe "immutable"
+        deadline = move("deadlines/${deadline.id}", accountant, deadline.ifMatch(), "met").also { it.status shouldBe 200 }
+        move("deadlines/${deadline.id}", accountant, deadline.ifMatch(), "missed").code shouldBe "transition_not_allowed"
+        deadline = move("deadlines/${deadline.id}", accountant, deadline.ifMatch(), "upcoming")
+        deadline = move("deadlines/${deadline.id}", accountant, deadline.ifMatch(), "missed").also { it.status shouldBe 200 }
+        historyMoves("deadlines/${deadline.id}", accountant) shouldContainExactly listOf("missed", "upcoming", "met", "-", "-")
+        get("deadlines?from=2026-12-15&to=2026-12-15&status=missed", accountant).body!!["items"].size() shouldBe 1
+        get("deadlines?entity=$entity&sort=due", accountant).body!!["items"].size() shouldBe 2
+        delete("deadlines/${deadline.id}", accountant, deadline.ifMatch()).status shouldBe 204
+    }
+
+    @Test
+    fun `another firm's and a restricted client's deadlines are 404, and reception may not write`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val client = someone()
+        val deadline = create("deadlines", partner, deadlineBody(extra = mapOf("clientId" to client)))
+        get("deadlines/${deadline.id}", partner(newFirm())).status shouldBe 404
+        move("deadlines/${deadline.id}", partner(newFirm()), deadline.ifMatch(), "met").status shouldBe 404
+        val reception = member(firm, "reception")
+        get("deadlines/${deadline.id}", reception).status shouldBe 200
+        create("deadlines", reception, deadlineBody()).status shouldBe 403
+        move("deadlines/${deadline.id}", reception, deadline.ifMatch(), "met").status shouldBe 403
+        val assigned = accountant(firm)
+        restrict(firm, client, assigned.sub)
+        get("deadlines/${deadline.id}", accountant(firm)).status shouldBe 404
+        get("deadlines/${deadline.id}", assigned).status shouldBe 200
+    }
+
+    @Test
+    fun `generation makes the rule pack's deadlines for the firm's jobs once, with firm manage`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val entity = someone()
+        newJob(partner, extra = mapOf("entityId" to entity, "serviceKey" to "vat_monthly"))
+        newJob(partner, extra = mapOf("serviceKey" to "payroll"))
+        rulePacks.byYear[2031] =
+            listOf(
+                RuleDeadline("example-vat", setOf("vat_monthly"), "2031-01", LocalDate.parse("2031-02-14")),
+                RuleDeadline("example-annual", setOf("annual_accounts"), null, LocalDate.parse("2031-06-30")),
+            )
+        post("deadlines/generate?year=2031", accountant(firm), emptyMap<String, Any>()).status shouldBe 403
+        val first = post("deadlines/generate?year=2031", partner, emptyMap<String, Any>())
+        first.status shouldBe 200
+        first.body!!["created"].asInt() shouldBe 1
+        first.body!!["existing"].asInt() shouldBe 0
+        rulePacks.tokens.last() shouldBe partner.token
+        val again = post("deadlines/generate?year=2031", partner, emptyMap<String, Any>())
+        again.body!!["created"].asInt() shouldBe 0
+        again.body!!["existing"].asInt() shouldBe 1
+        val made = get("deadlines?entity=$entity", partner).body!!["items"]
+        made.size() shouldBe 1
+        made[0]["data"]["generated"].asBoolean() shouldBe true
+        made[0]["data"]["due"].asText() shouldBe "2031-02-14"
+        made[0]["data"]["title"].asText() shouldBe "example-vat 2031-01"
+        get("deadlines/${made[0]["id"].asText()}/history", partner).body!!["items"][0]["actorId"].asText() shouldBe partner.sub
+        post("deadlines/generate?year=2032", partner, emptyMap<String, Any>()).body!!["created"].asInt() shouldBe 0
+        post("deadlines/generate?year=1999", partner, emptyMap<String, Any>()).status shouldBe 400
+    }
+}

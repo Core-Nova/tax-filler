@@ -12,13 +12,21 @@ import bg.taxfiller.web.BearerAuthFilter
 import bg.taxfiller.web.authz.FirmFacts
 import bg.taxfiller.work.mapper.RecordRowMapper
 import bg.taxfiller.work.model.ActiveFirmSource
+import bg.taxfiller.work.repository.AutomationStore
 import bg.taxfiller.work.repository.ChecklistStore
 import bg.taxfiller.work.repository.ConsumedEvents
+import bg.taxfiller.work.repository.JdbcAutomationStore
 import bg.taxfiller.work.repository.JdbcChecklistRepository
 import bg.taxfiller.work.repository.JdbcConsumedEvents
+import bg.taxfiller.work.repository.JdbcMemberCalendar
+import bg.taxfiller.work.repository.JdbcPlanningReader
 import bg.taxfiller.work.repository.JdbcPortalDirectory
 import bg.taxfiller.work.repository.JdbcRecordRepository
+import bg.taxfiller.work.repository.JdbcTimesheetStore
+import bg.taxfiller.work.repository.MemberCalendar
+import bg.taxfiller.work.repository.PlanningReader
 import bg.taxfiller.work.repository.PortalDirectory
+import bg.taxfiller.work.repository.TimesheetStore
 import bg.taxfiller.work.service.FirmTransactions
 import bg.taxfiller.work.service.RecordStore
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -105,4 +113,18 @@ class RecordsConfig {
 
     @Bean
     fun activeFirmSource(): ActiveFirmSource = RequestActiveFirm()
+
+    @Bean
+    fun timesheetStore(jdbc: JdbcClient): TimesheetStore = JdbcTimesheetStore(jdbc)
+
+    /** Time totals, open jobs by due date and the firm's job subjects, across record tables. */
+    @Bean
+    fun planningReader(jdbc: JdbcClient): PlanningReader = JdbcPlanningReader(jdbc)
+
+    /** Memberships, active members and absences from identity's member events. */
+    @Bean
+    fun memberCalendar(jdbc: JdbcClient): MemberCalendar = JdbcMemberCalendar(jdbc)
+
+    @Bean
+    fun automationStore(jdbc: JdbcClient): AutomationStore = JdbcAutomationStore(jdbc)
 }

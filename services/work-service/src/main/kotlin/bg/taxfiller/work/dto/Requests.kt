@@ -122,3 +122,53 @@ data class ApprovalListParams(
     val limit: Int? = null,
     val cursor: String? = null,
 )
+
+/** `GET /v1/deadlines`: [from] and [to] bound the due date (inclusive). */
+data class DeadlineListParams(
+    val status: String? = null,
+    val client: UUID? = null,
+    val entity: UUID? = null,
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/time-entries`: [week] is an ISO week such as `2026-W49`. */
+data class TimeEntryListParams(
+    val status: String? = null,
+    val member: UUID? = null,
+    val job: UUID? = null,
+    val week: String? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/timesheets` (approvers). */
+data class TimesheetListParams(
+    val status: String? = null,
+    val member: UUID? = null,
+    val week: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/automations`. */
+data class AutomationListParams(
+    val status: String? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/capacity`: the weeks touching [from]..[to], for one [member] or everyone. */
+data class CapacityParams(
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val member: UUID? = null,
+)

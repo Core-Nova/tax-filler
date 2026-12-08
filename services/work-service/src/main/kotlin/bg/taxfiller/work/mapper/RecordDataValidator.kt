@@ -1,13 +1,19 @@
 package bg.taxfiller.work.mapper
 
 import bg.taxfiller.work.dto.ApprovalData
+import bg.taxfiller.work.dto.AutomationData
+import bg.taxfiller.work.dto.DeadlineData
 import bg.taxfiller.work.dto.JobData
 import bg.taxfiller.work.dto.MeetingData
 import bg.taxfiller.work.dto.NraLetterData
 import bg.taxfiller.work.dto.RequestData
 import bg.taxfiller.work.dto.SlotData
 import bg.taxfiller.work.dto.TaskData
+import bg.taxfiller.work.dto.TimeEntryData
+import bg.taxfiller.work.dto.TimesheetData
 import bg.taxfiller.work.model.ApprovalKind
+import bg.taxfiller.work.model.AutomationKind
+import bg.taxfiller.work.model.DeadlineKind
 import bg.taxfiller.work.model.FieldProblem
 import bg.taxfiller.work.model.JobKind
 import bg.taxfiller.work.model.MeetingKind
@@ -16,6 +22,8 @@ import bg.taxfiller.work.model.RecordDataShape
 import bg.taxfiller.work.model.RequestKind
 import bg.taxfiller.work.model.SlotKind
 import bg.taxfiller.work.model.TaskKind
+import bg.taxfiller.work.model.TimeEntryKind
+import bg.taxfiller.work.model.TimesheetKind
 import bg.taxfiller.work.model.ValidationFailedException
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.JsonNode
@@ -68,6 +76,10 @@ class RecordDataValidator(
                 SlotKind.type to SlotData::class.java,
                 NraLetterKind.type to NraLetterData::class.java,
                 ApprovalKind.type to ApprovalData::class.java,
+                DeadlineKind.type to DeadlineData::class.java,
+                TimeEntryKind.type to TimeEntryData::class.java,
+                TimesheetKind.type to TimesheetData::class.java,
+                AutomationKind.type to AutomationData::class.java,
             )
     }
 }

@@ -2,8 +2,9 @@
 
 The firm's work (AX07): jobs and their pipeline (preparer, reviewer, client approval, filing with the NRA number),
 tasks and checklists per job, with jobs made from signed proposals, document requests with items and reminders,
-meetings and booking slots, the NRA letters register and client approvals answered through the portal, on the record
-pattern of [libs/records](../../libs/records/README.md). Time, capacity, automations and deadlines follow in slice C.
+meetings and booking slots, the NRA letters register and client approvals answered through the portal, time entries
+and weekly timesheets, capacity, automation rules and deadlines made from tax-engine rule packs, on the record pattern
+of [libs/records](../../libs/records/README.md).
 Contract: [openapi/work.yaml](../../contracts/openapi/work.yaml); rules and what is built: [SKILL.md](SKILL.md).
 
 ## Run, build, test
@@ -24,25 +25,29 @@ outbox relay are switched off and driven by the tests.
 
 ## Configuration
 
-| Property / variable                               | Default                                                            | Meaning                                                                                                         |
-| ------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `WORK_DB_URL`, `WORK_DB_USER`, `WORK_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/work`, `work_svc`, `dev-service` | Database                                                                                                        |
-| `NATS_URL`                                        | `nats://localhost:4222`                                            | JetStream (outbox relay, consumers)                                                                             |
-| `WORK_CONSUMERS_ENABLED`                          | `true`                                                             | Consumers of the identity member events, practice's access and proposal events, and `work.create_from_template` |
-| `WORK_OUTBOX_RELAY_ENABLED`                       | `true`                                                             | Publishes `work.*` events and `audit.decision.v1` from the outbox                                               |
-| `WORK_FLAGS_ENABLED`                              | empty                                                              | Flags on for everyone here, e.g. `firm.work` (default off: 404)                                                 |
-| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`            | `http://localhost:8081/...`                                        | Token verification                                                                                              |
+| Property / variable                               | Default                                                            | Meaning                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `WORK_DB_URL`, `WORK_DB_USER`, `WORK_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/work`, `work_svc`, `dev-service` | Database                                                                                                   |
+| `NATS_URL`                                        | `nats://localhost:4222`                                            | JetStream (outbox relay, consumers)                                                                        |
+| `WORK_CONSUMERS_ENABLED`                          | `true`                                                             | Consumers of identity's member and absence events, practice's access and proposal events, the work command |
+| `WORK_OUTBOX_RELAY_ENABLED`                       | `true`                                                             | Publishes `work.*` events and `audit.decision.v1` from the outbox                                          |
+| `WORK_FLAGS_ENABLED`                              | empty                                                              | Flags on for everyone here, e.g. `firm.work` (default off: 404), `firm.deadline_generation`                |
+| `TAX_ENGINE_URL`                                  | `http://localhost:8083`                                            | tax-engine, for the rule packs' `deadlines` section (`/v1/deadlines/generate`)                             |
+| `WORK_CAPACITY_HOURS_PER_DAY`                     | `8`                                                                | Working hours per weekday in `/v1/capacity`                                                                |
+| `WORK_AUTOMATIONS_SWEEP_ENABLED`                  | `true`                                                             | Fires automation runs that wait for their day (`afterDays`, `repeatEveryDays`), every minute               |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`            | `http://localhost:8081/...`                                        | Token verification                                                                                         |
 
 ## Layout
 
-`controller/` (jobs, tasks, checklists, requests, meetings, slots, NRA letters, approvals, `RecordEndpoints`,
-`RequestProblems`), `service/` (query, command, transition, bulk, the record loader, the rules of each type,
+`controller/` (jobs, tasks, checklists, requests, meetings, slots, NRA letters, approvals, deadlines, time entries,
+timesheets and capacity, automations, `RecordEndpoints`, `RequestProblems`), `client/` (tax-engine's deadlines), `service/` (query, command, transition, bulk, the record loader, the rules of each type,
 checklists, request items and reminders, the client's answer, the job–approval link, jobs from events, the access
 projection), `repository/` (`JdbcRecordRepository` over the record tables, checklists, handled events, the portal
 contacts), `entity/`, `dto/` (the contract's shapes and list parameters), `model/` (record kinds and state machines,
 caller, checklist, ports), `mapper/`, `event/` (outbox events and the `notify.requested` command, consumers of
 identity, practice and the work command, relay timer), `config/`. Migrations: `src/main/resources/db/migration/`
-(`V1__work.sql`: jobs, tasks, checklists; `V2__requests_meetings_letters_approvals.sql`).
+(`V1__work.sql`: jobs, tasks, checklists; `V2__requests_meetings_letters_approvals.sql`;
+`V3__time_capacity_automations_deadlines.sql`).
 
 ## Deployment
 

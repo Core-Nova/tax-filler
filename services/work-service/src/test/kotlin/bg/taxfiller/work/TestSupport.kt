@@ -2,11 +2,16 @@ package bg.taxfiller.work
 
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
+import bg.taxfiller.work.model.DeadlineSource
+import bg.taxfiller.work.model.RuleDeadline
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
 import org.springframework.test.context.DynamicPropertyRegistry
 import java.sql.DriverManager
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Tests run against the PostgreSQL started by `pnpm infra:up` (database `work`, created on an older volume by
@@ -47,6 +52,24 @@ const val CONSUMERS_OFF = "taxfiller.work.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.work.outbox.relay-enabled=false"
 const val WORK_ON = "taxfiller.work.flags.enabled=firm.work"
 
+/** `firm.work` and deadline generation from rule packs on (the generation reads [FakeDeadlineSource]). */
+const val WORK_AND_DEADLINES_ON = "taxfiller.work.flags.enabled=firm.work,firm.deadline_generation"
+const val SWEEP_OFF = "taxfiller.work.automations.sweep-enabled=false"
+
+/** Stands in for tax-engine's rule packs: the deadlines a test sets for a year (none by default). */
+class FakeDeadlineSource : DeadlineSource {
+    val byYear = ConcurrentHashMap<Int, List<RuleDeadline>>()
+    val tokens = CopyOnWriteArrayList<String?>()
+
+    override fun deadlines(
+        year: Int,
+        bearerToken: String?,
+    ): List<RuleDeadline> {
+        tokens += bearerToken
+        return byYear[year].orEmpty()
+    }
+}
+
 @TestConfiguration
 class TestBeans {
     @Bean
@@ -54,6 +77,10 @@ class TestBeans {
 
     @Bean
     fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
+
+    @Bean
+    @Primary
+    fun fakeDeadlineSource(): FakeDeadlineSource = FakeDeadlineSource()
 }
 
 /** Synthetic ids only: a random UUID, never a real identifier. */

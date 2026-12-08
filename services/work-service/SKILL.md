@@ -1,6 +1,6 @@
 ---
 name: svc-work-service
-description: Contract and rules for work-service, the firm's work (AX07) — jobs and their pipeline (preparer, reviewer, client approval, filing with the NRA number), tasks and checklists per job, jobs made from signed proposals and from work.create_from_template, document requests with items and reminders, meetings and booking slots, the NRA letters register and client approvals answered through the portal, on the record pattern of libs/records. Slice C adds time, capacity, automations and deadlines. Use when changing a work record type, its state machine, job access, the portal answer, the work events or the consumers of practice's events.
+description: Contract and rules for work-service, the firm's work (AX07) — jobs and their pipeline (preparer, reviewer, client approval, filing with the NRA number), tasks and checklists per job, jobs made from signed proposals and from work.create_from_template, document requests with items and reminders, meetings and booking slots, the NRA letters register and client approvals answered through the portal, time entries and weekly timesheets, capacity per member, automation rules and deadlines (generated from tax-engine rule packs), on the record pattern of libs/records. Use when changing a work record type, its state machine, job access, the portal answer, timesheets, capacity, the automation rule language, deadline generation, the work events or the consumers of practice's and identity's events.
 ---
 
 # work-service
@@ -10,7 +10,7 @@ description: Contract and rules for work-service, the firm's work (AX07) — job
 **Builds alone:** `.\gradlew.bat :services:work-service:check`; `libs/*` only, never another service.
 
 Contract: [openapi/work.yaml](../../contracts/openapi/work.yaml) (the spec; `ServedContractTest` compares what springdoc
-sees with it, slice C's paths listed as not built yet). Events: `work.*`, the practice and identity events it
+sees with it; every path is served). Events: `work.*`, the practice and identity events it
 consumes in [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml). Design: "Firm workspace architecture" tab;
 statuses from `LIFE` in [docs/demo/firm-workspace.html](../../docs/demo/firm-workspace.html).
 
@@ -101,16 +101,72 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   descending); `q` matches the title; filters `status`, `client`, `entity`, `assignee` (preparer, reviewer or
   assignee), `period` (jobs), `job` (tasks), `due`.
 
-## Next slices
+## Built (slice C)
 
-C: time entries and timesheets, capacity, automations, deadlines from tax-engine rule packs. Paths
-still pending are in `KOTLIN_PENDING` (scripts/contract-permissions.mjs) and in `ServedContractTest`.
+| Record (`type`, table)    | Statuses and moves (action key)                                                                                                                                                                                                                                   | Write permission    |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| deadline (`deadline`)     | upcoming → met `met`, upcoming → missed `miss`, met/missed → upcoming `reopen`                                                                                                                                                                                   | `job.write`         |
+| time_entry (`time_entry`) | open, submitted, approved: no moves; it follows its week's timesheet and is locked (`timesheet_submitted`) once the week is submitted                                                                                                                          | `time.submit`       |
+| timesheet (`timesheet`)   | open → submitted `submit` (the member's own week; anyone else's: 403 `permission_missing`), submitted → approved `approve` (`time.approve`, never the member: `reviewer_must_differ`), submitted → open `sendback` (`time.approve`, `input.comment` as the note) | (no edit or delete) |
+| automation (`automation`) | on → off `pause`, off → on `resume`                                                                                                                                                                                                                               | `automation.manage` |
+
+- **Time entries.** A member logs their own time; another member's needs `time.approve` too (the guard's 403). The
+  client group is the job's, else the task's, else `clientId` (another one is `not_job_client`), or none (firm time).
+  `week` is the ISO week of `date` (server). A submitted or approved week takes no new or moved entries (409
+  `record_locked`). Every change recounts the job's `spentHours` (minutes / 60, two decimals; a filed job keeps its
+  value) and makes the week's timesheet when missing. A job with time entries is not deleted (`has_time_entries`).
+- **Timesheets** (`/v1/timesheets/{memberId}/{week}`, no `/{id}` route: `@Requires(..., ACTIVE_FIRM)` and the service
+  decides the member): one per member and ISO week (unique index; made on first read or with the first entry,
+  `insert ... on conflict do nothing`). Another member's week needs `time.approve`, else 404. `totalMinutes`,
+  `billableMinutes` and `entryIds` are counted on every read, never stored. The kind moves while locked
+  (`RecordKind.movesWhenLocked`): the envelope shows `lock: timesheet_submitted` and still offers `approve` /
+  `sendback`. A move takes every entry of the week to the same status (a version and history line each) and
+  `submit` / `approve` publish `work.timesheet.submitted.v1` / `.approved.v1` (member, week).
+- **Capacity** (`GET /v1/capacity`, `report.read`, nothing stored): per member and ISO week touching `from`..`to` (at
+  most 26): `taxfiller.work.capacity.hours-per-day` (8) on Monday to Friday less the days of identity's absences
+  (`identity.member.absence_set.v1` → `member_absence`, membership ids mapped to account ids through
+  `member_directory`, filled from `identity.member.joined.v1`), against the unspent budget (`budgetHours` −
+  `spentHours`) of the member's open jobs (as preparer) due that week. Members: active members plus preparers. Not
+  known here: public holidays, part-time hours, recurring admin, removed absences (identity announces none yet).
+- **Deadlines.** One per entity, `ruleKey`, `year` and `period` (code check and unique index; 409 `duplicate`); a
+  `jobId` gives the client group. `POST /v1/deadlines/generate?year=` (`firm.manage`) reads the year's rule pack
+  `deadlines` section through `DeadlineSource` (`TaxEngineDeadlineSource`: tax-engine `GET /v1/{year}/deadlines`,
+  shape `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, the caller's token forwarded; 404 = no section, other
+  failures 503 `engine_unavailable`). That section is AX11 and does not exist yet, so the route sits behind the flag
+  `firm.deadline_generation` (off: 404) and tests use `FakeDeadlineSource`. For each entity the firm has jobs for, the
+  deadlines whose `serviceKeys` name one of its jobs' services are made (`generated: true`, as the system for the
+  caller); dates, periods and fines are the rule pack's (`[verify]` there) and never computed or invented here. The
+  scheduler events `work.deadline.due_soon.v1` / `.missed.v1` are not built.
+- **Automations.** The rule language (`AutomationRules`, kept small): `trigger.event` is one of `job.status_changed`,
+  `job.assigned`, `request.sent`, `request.completed`, `approval.requested`, `approval.answered`,
+  `timesheet.submitted`, `timesheet.approved`, `proposal.signed`; `trigger.afterDays` waits that many days;
+  `conditions` (all must hold) compare a fact of the event (`eq`, `ne`, `in` a list, `gte`/`lte` numbers else text);
+  facts are the event payload's ids and codes, plus for an event naming a job the job's current `jobStatus`,
+  `entityId` and `clientId`; a missing fact fails. `action.command` is `notify.requested` (`eventKey`, `recipients`
+  `job_members` or `client_contacts` with a portal `right`) or `work.create_from_template` (`serviceKey`, optional
+  `templateId`, default the rule id, and `period`). `repeatEveryDays` checks again after an issued run. The
+  `OutboxWorkEventRecorder` hands every `work.*.v1` event to `AutomationEngine` in the transaction of the change (a
+  signed proposal through `JobFactory`, once); every run is a row of `automation_run` (`issued`, `skipped`,
+  `cancelled`); waiting runs are fired by `AutomationScheduler` (`taxfiller.work.automations.sweep-enabled`, every
+  minute) through the RLS policy `automation_run_sweep` (reads due runs' firm and id only), each in its own firm
+  transaction. Commands go through the outbox, never a direct call, with ids and codes only (`automationId` in
+  `refs`).
+
+## Not yet
+
+The `document.received` consumer, reminders for approvals, clients accepting meetings through the portal, the
+deadline scheduler events, a template store for `work.create_from_template`, and the rule pack `deadlines` section
+(AX11) that generation reads.
 
 ## Tests
 
 `JobTest` (record pattern, access, the pipeline with guards and lock, events, bulk), `TaskTest`, `ChecklistTest`,
 `RequestTest` (items, reminders, job document count), `MeetingTest` (slots booked and freed), `NraLetterTest`,
-`ApprovalTest` (request-approval, the portal answer moving the job, approvals by hand),
+`ApprovalTest` (request-approval, the portal answer moving the job, approvals by hand), `TimeTest` (entries,
+job hours, the week's totals, submit / approve / send back, locks, access), `DeadlineTest` (record pattern and
+generation from `FakeDeadlineSource`), `CapacityTest` (absences and joined events, planned hours), `AutomationTest`
+(rule checks, runs at once, later, repeated and cancelled, `proposal.signed`), `PlanningIsolationTest` (RLS on
+slice C's tables, generation 404 with its flag off),
 `IsolationAndEventsTest` (RLS, member events, jobs from a signed proposal and from the command, portal projection,
 relay), `FlagOffTest`, `ServedContractTest`, `ArchitectureTest`. Against the local PostgreSQL `work` database, each JVM
 in a throwaway schema; made-up titles and random UUIDs only.

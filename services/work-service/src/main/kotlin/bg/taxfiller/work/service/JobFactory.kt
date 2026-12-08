@@ -8,6 +8,7 @@ import bg.taxfiller.work.model.Caller
 import bg.taxfiller.work.model.FeatureFlags
 import bg.taxfiller.work.model.JobKind
 import bg.taxfiller.work.model.RecordTables
+import bg.taxfiller.work.model.WorkEventObserver
 import bg.taxfiller.work.repository.ConsumedEvents
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.util.UUID
@@ -21,19 +22,21 @@ data class JobSeed(
     val engagementId: UUID?,
 )
 
-/** The ports the factory uses besides the record commands: handled events, flags, JSON. */
+/** The ports the factory uses besides the record commands: handled events, flags, JSON, and automations. */
 data class JobFactoryPorts(
     val consumed: ConsumedEvents,
     val flags: FeatureFlags,
     val json: ObjectMapper,
+    val observer: WorkEventObserver,
 )
 
 /**
  * Jobs the system makes: one per engagement of a signed proposal (`practice.proposal.signed.v1`) and one per
- * `work.create_from_template` command that names an entity and a service (templates come with automations, slice C;
- * a command without them is ignored). Each event is handled once per firm (`consumed_event`), and an engagement and
+ * `work.create_from_template` command that names an entity and a service (automations issue it too; a template store is
+ * a later item, so a command without them is ignored). Each event is handled once per firm (`consumed_event`), and an engagement and
  * period that already has a job gets no second one. Nothing is made for a firm with `firm.work` off. The job is
- * `waiting`, titled with the service key and period (never a name), and its history names `system`.
+ * `waiting`, titled with the service key and period (never a name), and its history names `system`. A signed proposal
+ * is also offered to the automations (`proposal.signed`, facts `clientId` and `proposalId`).
  */
 class JobFactory(
     core: RecordCore,
@@ -44,9 +47,13 @@ class JobFactory(
     private val transactions = core.transactions
     private val clock = core.clock
 
+    /** One job per engagement, and the signature offered to automations (`proposal.signed`) the first time. */
     fun fromProposal(event: ProposalSigned) {
         val seeds = event.engagements.map { JobSeed(event.clientId, it.entityId, it.serviceKey, it.period, it.engagementId) }
-        make(event.firmId, event.eventId, PracticeEvents.PROPOSAL_SIGNED, seeds)
+        val facts = mapOf(RecordRules.CLIENT_ID to event.clientId.toString(), PROPOSAL_ID to event.proposalId.toString())
+        make(event.firmId, event.eventId, PracticeEvents.PROPOSAL_SIGNED, seeds) {
+            ports.observer.observed(event.firmId, PROPOSAL_SIGNED_KEY, facts)
+        }
     }
 
     fun fromTemplate(command: CreateFromTemplate) {
@@ -61,11 +68,13 @@ class JobFactory(
         eventId: UUID,
         subject: String,
         seeds: List<JobSeed>,
+        then: () -> Unit = {},
     ) {
         if (!ports.flags.enabled(FeatureFlags.WORK, firmId.toString(), emptySet())) return
         transactions.inFirm(firmId) {
             if (ports.consumed.firstTime(firmId, eventId, subject, clock.instant())) {
                 seeds.filterNot { exists(firmId, it) }.forEach { commands.createIn(JobKind, Caller.system(firmId), dataOf(it)) }
+                then()
             }
         }
     }
@@ -102,5 +111,7 @@ class JobFactory(
         const val SERVICE_KEY = "serviceKey"
         const val PERIOD = "period"
         const val ENGAGEMENT_ID = "engagementId"
+        const val PROPOSAL_ID = "proposalId"
+        const val PROPOSAL_SIGNED_KEY = "proposal.signed"
     }
 }

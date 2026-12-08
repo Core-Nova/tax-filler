@@ -1,8 +1,14 @@
 package bg.taxfiller.work.config
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import java.math.BigDecimal
 
-/** `taxfiller.work`: NATS, the consumers, the outbox relay and the flags this environment turns on. */
+private const val DEFAULT_HOURS_PER_DAY = 8L
+
+/**
+ * `taxfiller.work`: NATS, the consumers, the outbox relay, the flags this environment turns on, tax-engine, capacity
+ * hours and the automation sweep.
+ */
 @ConfigurationProperties("taxfiller.work")
 data class WorkProperties(
     val natsUrl: String = "nats://localhost:4222",
@@ -10,7 +16,23 @@ data class WorkProperties(
     val consumersEnabled: Boolean = true,
     val outbox: Outbox = Outbox(),
     val flags: Flags = Flags(),
+    /** tax-engine, for the rule packs' `deadlines` section (`/deadlines/generate`). */
+    val engineUrl: String = "http://localhost:8083",
+    val capacity: Capacity = Capacity(),
+    val automations: Automations = Automations(),
 ) {
+    data class Capacity(
+        /** Working hours a member has on each working day (Monday to Friday), before absences. */
+        val hoursPerDay: BigDecimal = BigDecimal.valueOf(DEFAULT_HOURS_PER_DAY),
+    )
+
+    data class Automations(
+        /** The sweep that fires automation runs waiting for their day; tests switch it off and call it. */
+        val sweepEnabled: Boolean = true,
+        val intervalMs: Long = 60000,
+        val batchSize: Int = 100,
+    )
+
     data class Outbox(
         /** On by default; tests switch it off and run the relay themselves. */
         val relayEnabled: Boolean = true,

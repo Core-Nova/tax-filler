@@ -135,6 +135,9 @@ class JdbcRecordRepository(
             "due" to f.due,
             "from" to f.from,
             "to" to f.to,
+            "week" to f.week,
+            "dueFrom" to f.dueFrom,
+            "dueTo" to f.dueTo,
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
             "viewer" to filter.viewerSub,
             "seeRestricted" to filter.seeRestricted,
@@ -151,6 +154,9 @@ class JdbcRecordRepository(
             "and (cast(:due as text) is null or t.data ->> 'due' = cast(:due as text)) " +
             "and (cast(:from as text) is null or substr(t.data ->> 'start', 1, 10) >= cast(:from as text)) " +
             "and (cast(:to as text) is null or substr(t.data ->> 'start', 1, 10) <= cast(:to as text)) " +
+            "and (cast(:week as text) is null or t.data ->> 'week' = cast(:week as text)) " +
+            "and (cast(:dueFrom as text) is null or t.data ->> 'due' >= cast(:dueFrom as text)) " +
+            "and (cast(:dueTo as text) is null or t.data ->> 'due' <= cast(:dueTo as text)) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
             "and (cast(:seeRestricted as boolean) or not $HIDDEN_CLIENT)"
@@ -171,21 +177,30 @@ class JdbcRecordRepository(
     private fun row(
         rs: ResultSet,
         @Suppress("UNUSED_PARAMETER") n: Int,
-    ): RecordRow =
-        RecordRow(
-            id = rs.getObject("id", UUID::class.java),
-            firmId = rs.getObject("firm_id", UUID::class.java),
-            clientId = rs.getObject("client_id", UUID::class.java),
-            version = rs.getInt("version"),
-            status = rs.getString("status"),
-            data = rs.getString("data"),
-            createdAt = rs.getTimestamp("created_at").toInstant(),
-            updatedAt = rs.getTimestamp("updated_at").toInstant(),
-        )
+    ): RecordRow = readRow(rs)
 
     companion object {
-        /** `data` fields [withField] may match: the job of a task, request or approval, a job's engagement, a slot's member. */
-        val FIELDS = setOf("jobId", "engagementId", "memberId")
+        /** The columns [readRow] reads, from a record table aliased `t`. */
+        const val COLUMNS = "t.id, t.firm_id, t.client_id, t.version, t.status, t.data::text as data, t.created_at, t.updated_at"
+
+        /** One record row of [COLUMNS]. */
+        fun readRow(rs: ResultSet): RecordRow =
+            RecordRow(
+                id = rs.getObject("id", UUID::class.java),
+                firmId = rs.getObject("firm_id", UUID::class.java),
+                clientId = rs.getObject("client_id", UUID::class.java),
+                version = rs.getInt("version"),
+                status = rs.getString("status"),
+                data = rs.getString("data"),
+                createdAt = rs.getTimestamp("created_at").toInstant(),
+                updatedAt = rs.getTimestamp("updated_at").toInstant(),
+            )
+
+        /**
+         * `data` fields [withField] may match: the job of a task, request, approval or time entry, a job's engagement, the
+         * member of a slot, time entry or timesheet, the entity of a deadline.
+         */
+        val FIELDS = setOf("jobId", "engagementId", "memberId", "entityId")
 
         /** `sort` keys the lists accept and their columns (`due`: ISO dates sort as text). */
         val SORTS =
@@ -196,9 +211,8 @@ class JdbcRecordRepository(
                 "status" to "t.status",
                 "due" to "(t.data ->> 'due')",
                 "start" to "(t.data ->> 'start')",
+                "date" to "(t.data ->> 'date')",
             )
-
-        private const val COLUMNS = "t.id, t.firm_id, t.client_id, t.version, t.status, t.data::text as data, t.created_at, t.updated_at"
 
         /** A job's preparer or reviewer, a task's assignee, a meeting's host, a slot's member, a letter's owner. */
         private const val ASSIGNEE_MATCH =

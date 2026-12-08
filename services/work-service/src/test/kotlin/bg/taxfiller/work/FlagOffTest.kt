@@ -25,7 +25,7 @@ import java.time.Instant
 import java.util.UUID
 
 /** `firm.work` at its registry default (off): every `/v1` route answers 404, health and `/version` still answer. */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 class FlagOffTest {

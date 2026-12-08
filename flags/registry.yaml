@@ -108,7 +108,17 @@ flags:
   # Firm workspace (AX07): work-service as a whole; off, every /v1 route of the service answers 404 and no job is made
   # from events. Targeting key is the firm (token `ws`).
   firm.work:
-    description: work-service (jobs, tasks, checklists; requests, meetings, time and automations in later slices) for firm members
+    description: work-service (jobs, tasks, checklists, requests, meetings, letters, approvals, time, capacity, automations, deadlines) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AX07 slice C): POST /v1/deadlines/generate reads the deadlines section of tax-engine's rule packs,
+  # which comes with AX11; off, the route answers 404. Targeting key is the firm (token `ws`).
+  firm.deadline_generation:
+    description: Deadlines made from the tax-engine rule packs' deadlines section (needs AX11)
     owner: firm
     type: boolean
     default: false

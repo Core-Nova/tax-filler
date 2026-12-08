@@ -49,12 +49,13 @@ data class Answer(
 }
 
 /**
- * Shared set-up of the work-service tests: one application (consumers and relay off, `firm.work` on), firm members
+ * Shared set-up of the work-service tests: one application (consumers, relay and automation sweep off, `firm.work`
+ * and deadline generation on), firm members
  * with tokens from [TestTokens], and short helpers for the record calls. Client groups live in practice-service, so a
  * client here is a random id; a restricted one is announced through the practice event listener. Synthetic data
  * only: made-up titles, random UUIDs.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, WORK_ON])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, WORK_AND_DEADLINES_ON, SWEEP_OFF])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 abstract class WorkTestBase {

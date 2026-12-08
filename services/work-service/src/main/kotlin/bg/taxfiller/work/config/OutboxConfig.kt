@@ -12,9 +12,11 @@ import bg.taxfiller.messaging.OutboxStore
 import bg.taxfiller.messaging.TransactionRunner
 import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.security.authz.DecisionRecorder
+import bg.taxfiller.work.event.AutomationScheduler
 import bg.taxfiller.work.event.OutboxScheduler
 import bg.taxfiller.work.event.OutboxWorkEventRecorder
 import bg.taxfiller.work.event.WorkEventRecorder
+import bg.taxfiller.work.service.AutomationEngine
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
@@ -39,19 +41,21 @@ class TemplateTransactionRunner(
 /**
  * The transactional outbox (`outbox_event`): work events and the access decision records (`audit.decision.v1`) are
  * written in the transaction of the change and published by the relay to the WORK and AUDIT streams, and the command
- * `notify.requested` (request reminders) to NOTIFY.
+ * `notify.requested` (request reminders, automations) to NOTIFY.
  */
 @Configuration
 class OutboxConfig {
     @Bean
     fun outboxStore(dataSource: DataSource): OutboxStore = JdbcOutboxStore(TransactionAwareDataSourceProxy(dataSource))
 
+    /** Every work event is also offered to the automations, in the transaction of the change. */
     @Bean
     fun workEventRecorder(
         outbox: OutboxStore,
         json: ObjectMapper,
         clock: Clock,
-    ): WorkEventRecorder = OutboxWorkEventRecorder(outbox, json, clock)
+        automations: AutomationEngine,
+    ): WorkEventRecorder = OutboxWorkEventRecorder(outbox, json, clock, automations)
 
     /** Every access decision through the same outbox; a refusal in a transaction of its own (no business change to join). */
     @Bean
@@ -103,4 +107,15 @@ class OutboxConfig {
 class OutboxSchedulingConfig {
     @Bean
     fun outboxScheduler(relay: OutboxRelay): OutboxScheduler = OutboxScheduler(relay)
+}
+
+@Configuration
+@EnableScheduling
+@ConditionalOnProperty(prefix = "taxfiller.work.automations", name = ["sweep-enabled"], havingValue = "true", matchIfMissing = true)
+class AutomationSchedulingConfig {
+    @Bean
+    fun automationScheduler(
+        engine: AutomationEngine,
+        props: WorkProperties,
+    ): AutomationScheduler = AutomationScheduler(engine, props.automations.batchSize)
 }

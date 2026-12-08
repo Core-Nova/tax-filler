@@ -41,7 +41,7 @@ export interface paths {
         post?: never;
         /**
          * Delete job
-         * @description A record that may not go is 409 `delete_not_allowed` with `reason`.
+         * @description A record that may not go is 409 `delete_not_allowed` with `reason` (`has_tasks`, `has_requests`, `has_approvals`, `has_time_entries`).
          */
         delete: operations["deleteJob"];
         options?: never;
@@ -211,7 +211,7 @@ export interface paths {
         put?: never;
         /**
          * Create deadline
-         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         * @description A retry with the same `Idempotency-Key` returns the first answer. One deadline per entity, `ruleKey`, `year` and `period` (409 `duplicate`). A `jobId` gives the job's client group (another `clientId` is 400 `not_job_client`); without client the deadline is firm-wide. `generated` is the server's. The firm comes from the token `ws`; a restricted client the caller may not see is 400 `not_found` on `clientId`.
          */
         post: operations["createDeadline"];
         delete?: never;
@@ -256,7 +256,7 @@ export interface paths {
         put?: never;
         /**
          * Move deadline to another status
-         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         * @description The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `met` (`met`, from upcoming), `missed` (`miss`, from upcoming), `upcoming` (`reopen`, from met or missed).
          */
         post: operations["transitionDeadline"];
         delete?: never;
@@ -293,7 +293,7 @@ export interface paths {
         put?: never;
         /**
          * Make the deadline instances of a year from the rule packs
-         * @description Reads the obligations of each entity from tax-engine (`GET /v1/{year}/deadlines`) and creates the missing deadline records; dates and rules are never computed here. Running it twice creates nothing twice. Returns how many were created.
+         * @description Reads the `deadlines` section of the year's tax-engine rule pack (`GET /v1/{year}/deadlines`, expected as `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, AX11; the caller's token is forwarded) and creates, for each company or person the firm has jobs for, the deadlines whose `serviceKeys` name one of those jobs' services, with the rule pack's `due` and `period` (`generated: true`, history actor the caller). Dates, periods and fines are never computed here. Running it twice creates nothing twice. Behind the flag `firm.deadline_generation` (off: 404) until the rule pack section exists; a rule pack without the section makes nothing; tax-engine not answering is 503 `engine_unavailable`. `year` outside 2020-2100 is 400.
          */
         post: operations["generateDeadlines"];
         delete?: never;
@@ -762,7 +762,7 @@ export interface paths {
         put?: never;
         /**
          * Create time entry
-         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         * @description A retry with the same `Idempotency-Key` returns the first answer. A member logs their own time; another member's (`memberId`) needs `time.approve` too (403 with the deny reason). The client group is the job's, else the task's, else `clientId` (another one is 400 `not_job_client`), or none (firm time). `week` is set from `date`; a week that is submitted or approved takes no entries (409 `record_locked`, `timesheet_submitted`). The week's timesheet is made with its first entry and the job's `spentHours` follow every change. `billable` defaults to true. The firm comes from the token `ws`; a restricted client the caller may not see is 400 `not_found` on `clientId`.
          */
         post: operations["createTimeEntry"];
         delete?: never;
@@ -791,7 +791,7 @@ export interface paths {
         head?: never;
         /**
          * Edit time entry
-         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         * @description Merge patch of `data`; a history line is written. `memberId` never changes (400 `immutable`). An entry of a submitted or approved week, or moved into one, is 409 `record_locked` with `lockReason` `timesheet_submitted`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
          */
         patch: operations["editTimeEntry"];
         trace?: never;
@@ -825,7 +825,7 @@ export interface paths {
         };
         /**
          * Read one member's week
-         * @description Created empty on first read. Members read their own week; another member's week also needs `time.approve` (otherwise 404).
+         * @description Created empty on first read. Members read their own week; another member's week also needs `time.approve` (otherwise 404). `totalMinutes`, `billableMinutes` and `entryIds` are counted from the week's entries on every read. `lock` is `timesheet_submitted` while the week is submitted or approved; `actions` are `submit` (the member, open), `approve` and `sendback` (approvers, submitted). A week that is not an ISO week of its year is 400.
          */
         get: operations["getTimesheet"];
         put?: never;
@@ -847,7 +847,7 @@ export interface paths {
         put?: never;
         /**
          * Submit the week
-         * @description Locks the entries of the week (`timesheet_submitted`) and raises `timesheet.submitted`. Only the member's own week.
+         * @description With `If-Match`. Locks the entries of the week (`timesheet_submitted`), stores `submittedAt` and publishes `work.timesheet.submitted.v1`. Only the member's own week: an approver submitting another member's week is 403 `permission_missing`, anyone else 404. Not open: 409 `transition_not_allowed`.
          */
         post: operations["submitTimesheet"];
         delete?: never;
@@ -867,7 +867,7 @@ export interface paths {
         put?: never;
         /**
          * Approve the week
-         * @description Raises `timesheet.approved` (billing reads time-based fees from it). An approver may not approve their own week: 403 `reviewer_must_differ`.
+         * @description With `If-Match`, a submitted week only. Stores `approvedBy`, moves the entries to approved and publishes `work.timesheet.approved.v1` (billing reads time-based fees from it). An approver may not approve their own week: 403 `reviewer_must_differ`.
          */
         post: operations["approveTimesheet"];
         delete?: never;
@@ -887,7 +887,7 @@ export interface paths {
         put?: never;
         /**
          * Send the week back
-         * @description Unlocks the entries; the comment is written to the history.
+         * @description With `If-Match`, a submitted week only. Back to open, unlocks the entries; the comment is written to the history (never to an event).
          */
         post: operations["sendTimesheetBack"];
         delete?: never;
@@ -946,7 +946,7 @@ export interface paths {
         };
         /**
          * Planned hours against capacity
-         * @description Per member and week: hours planned from job budgets, due dates and recurring admin, against working hours less absences. Read only. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         * @description Per member and ISO week touching `from`..`to` (at most 26 weeks, else 400 `too_long`; `to` before `from` is 400 `before_start`): `capacityHours` are the working hours of Monday to Friday (8 a day by default, `taxfiller.work.capacity.hours-per-day`; public holidays are not known here) less `absenceHours`, the days of identity's absences (`identity.member.absence_set.v1`); `plannedHours` is the budget not yet spent (`budgetHours` - `spentHours`) of the member's open jobs as preparer due that week. Recurring admin is not counted yet. Members are the firm's active members and the preparers of jobs due in the range, or `member`. Read only, computed on each call. The firm comes from the token `ws`.
          */
         get: operations["getCapacity"];
         put?: never;
@@ -972,7 +972,7 @@ export interface paths {
         put?: never;
         /**
          * Create automation rule
-         * @description A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         * @description A retry with the same `Idempotency-Key` returns the first answer. The rule is checked (see `AutomationData`): an unknown `trigger.event` or `action.command` is 400 `unknown` on that field, missing or wrong command parameters 400 on `action.params.<name>`, an `in` condition without a list 400 `invalid`. A new rule is `on`. The firm comes from the token `ws`.
          */
         post: operations["createAutomation"];
         delete?: never;
@@ -1017,7 +1017,7 @@ export interface paths {
         put?: never;
         /**
          * Move automation rule to another status
-         * @description The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+         * @description The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets): `off` (`pause`; waiting runs are cancelled when they come due), `on` (`resume`).
          */
         post: operations["transitionAutomation"];
         delete?: never;
@@ -1374,6 +1374,7 @@ export interface components {
             due?: string;
             /** @example 2 */
             budgetHours?: number;
+            /** @description The time entries logged on the job, in hours (two decimals); a filed job keeps its value */
             readonly spentHours?: number;
             readonly documents?: {
                 received?: number;
@@ -1597,7 +1598,7 @@ export interface components {
                 absenceHours?: number;
             }[];
         };
-        /** @description A rule: when the trigger event happens and the conditions hold, issue the action command (never a direct call) */
+        /** @description A rule: when the trigger event happens and the conditions hold, issue the action command through the outbox (never a direct call). The language is kept small (work-service SKILL.md, "Automations"): `trigger.event` is one of `job.status_changed`, `job.assigned`, `request.sent`, `request.completed`, `approval.requested`, `approval.answered`, `timesheet.submitted`, `timesheet.approved`, `proposal.signed`; a condition's `field` is a fact of the event (its ids and codes such as `to`, `answer`, `clientId`; for an event naming a job also the job's current `jobStatus`, `entityId` and `clientId`), and a fact the event lacks fails it; `gte`/`lte` compare numbers, else text (ISO dates). Commands: `notify.requested` with params `eventKey` (`^[a-z][a-z0-9_.]{0,79}$`), `recipients` (`job_members`: the job's preparer and reviewer, or `client_contacts` with a portal `right` of sign, pay, upload, approve; none found: the run is skipped); `work.create_from_template` with params `serviceKey`, optional `templateId` (default the rule's id) and `period`, for the event's client group (and entity). Every run is kept (`issued`, `skipped`, `cancelled`); commands carry ids and codes, and the rule id as `automationId` in `refs`. */
         AutomationData: {
             name: string;
             trigger: {
@@ -1614,7 +1615,10 @@ export interface components {
                 field: string;
                 /** @enum {string} */
                 op: "eq" | "ne" | "in" | "gte" | "lte";
-                /** @example filed */
+                /**
+                 * @description A number, text or boolean; a list for `in`
+                 * @example filed
+                 */
                 value: unknown;
             }[];
             action: {
@@ -1627,6 +1631,7 @@ export interface components {
                     [key: string]: unknown;
                 };
             };
+            /** @description After the command was issued, check again (and issue again) every this many days until a condition fails */
             repeatEveryDays?: number;
         };
     };

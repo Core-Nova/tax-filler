@@ -475,14 +475,14 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/tasks/{id}/transitions` | `job.write` | @Requires |
 | GET | `/v1/tasks/{id}/history` | `job.read` | @Requires |
 | POST | `/v1/tasks/bulk` | `job.write` | @Requires |
-| GET | `/v1/deadlines` | `job.read` | pending (not built yet) |
-| POST | `/v1/deadlines` | `job.write` | pending (not built yet) |
-| GET | `/v1/deadlines/{id}` | `job.read` | pending (not built yet) |
-| DELETE | `/v1/deadlines/{id}` | `job.write` | pending (not built yet) |
-| PATCH | `/v1/deadlines/{id}` | `job.write` | pending (not built yet) |
-| POST | `/v1/deadlines/{id}/transitions` | `job.write` | pending (not built yet) |
-| GET | `/v1/deadlines/{id}/history` | `job.read` | pending (not built yet) |
-| POST | `/v1/deadlines/generate` | `firm.manage` | pending (not built yet) |
+| GET | `/v1/deadlines` | `job.read` | @Requires |
+| POST | `/v1/deadlines` | `job.write` | @Requires |
+| GET | `/v1/deadlines/{id}` | `job.read` | @Requires |
+| DELETE | `/v1/deadlines/{id}` | `job.write` | @Requires |
+| PATCH | `/v1/deadlines/{id}` | `job.write` | @Requires |
+| POST | `/v1/deadlines/{id}/transitions` | `job.write` | @Requires |
+| GET | `/v1/deadlines/{id}/history` | `job.read` | @Requires |
+| POST | `/v1/deadlines/generate` | `firm.manage` | @Requires |
 | GET | `/v1/requests` | `job.read` | @Requires |
 | POST | `/v1/requests` | `job.write` | @Requires |
 | GET | `/v1/requests/{id}` | `job.read` | @Requires |
@@ -517,27 +517,27 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/approvals/{id}/transitions` | `job.write` | @Requires |
 | GET | `/v1/approvals/{id}/history` | `job.read` | @Requires |
 | POST | `/v1/approvals/{id}/answer` | `portal.approve` | @Requires |
-| GET | `/v1/time-entries` | `job.read` | pending (not built yet) |
-| POST | `/v1/time-entries` | `time.submit` | pending (not built yet) |
-| GET | `/v1/time-entries/{id}` | `job.read` | pending (not built yet) |
-| DELETE | `/v1/time-entries/{id}` | `time.submit` | pending (not built yet) |
-| PATCH | `/v1/time-entries/{id}` | `time.submit` | pending (not built yet) |
-| GET | `/v1/timesheets` | `time.approve` | pending (not built yet) |
-| GET | `/v1/timesheets/{memberId}/{week}` | `time.submit`; another member's week also needs time.approve | pending (not built yet) |
-| POST | `/v1/timesheets/{memberId}/{week}/submit` | `time.submit` | pending (not built yet) |
-| POST | `/v1/timesheets/{memberId}/{week}/approve` | `time.approve` | pending (not built yet) |
-| POST | `/v1/timesheets/{memberId}/{week}/sendback` | `time.approve` | pending (not built yet) |
-| GET | `/v1/timesheets/{memberId}/{week}/history` | `time.submit` | pending (not built yet) |
+| GET | `/v1/time-entries` | `job.read` | @Requires |
+| POST | `/v1/time-entries` | `time.submit` | @Requires |
+| GET | `/v1/time-entries/{id}` | `job.read` | @Requires |
+| DELETE | `/v1/time-entries/{id}` | `time.submit` | @Requires |
+| PATCH | `/v1/time-entries/{id}` | `time.submit` | @Requires |
+| GET | `/v1/timesheets` | `time.approve` | @Requires |
+| GET | `/v1/timesheets/{memberId}/{week}` | `time.submit`; another member's week also needs time.approve | @Requires |
+| POST | `/v1/timesheets/{memberId}/{week}/submit` | `time.submit` | @Requires |
+| POST | `/v1/timesheets/{memberId}/{week}/approve` | `time.approve` | @Requires |
+| POST | `/v1/timesheets/{memberId}/{week}/sendback` | `time.approve` | @Requires |
+| GET | `/v1/timesheets/{memberId}/{week}/history` | `time.submit` | @Requires |
 | GET | `/v1/checklists/{jobId}` | `job.read` | @Requires |
 | PUT | `/v1/checklists/{jobId}` | `job.write` | @Requires |
-| GET | `/v1/capacity` | `report.read` | pending (not built yet) |
-| GET | `/v1/automations` | `automation.manage` | pending (not built yet) |
-| POST | `/v1/automations` | `automation.manage` | pending (not built yet) |
-| GET | `/v1/automations/{id}` | `automation.manage` | pending (not built yet) |
-| DELETE | `/v1/automations/{id}` | `automation.manage` | pending (not built yet) |
-| PATCH | `/v1/automations/{id}` | `automation.manage` | pending (not built yet) |
-| POST | `/v1/automations/{id}/transitions` | `automation.manage` | pending (not built yet) |
-| GET | `/v1/automations/{id}/history` | `automation.manage` | pending (not built yet) |
+| GET | `/v1/capacity` | `report.read` | @Requires |
+| GET | `/v1/automations` | `automation.manage` | @Requires |
+| POST | `/v1/automations` | `automation.manage` | @Requires |
+| GET | `/v1/automations/{id}` | `automation.manage` | @Requires |
+| DELETE | `/v1/automations/{id}` | `automation.manage` | @Requires |
+| PATCH | `/v1/automations/{id}` | `automation.manage` | @Requires |
+| POST | `/v1/automations/{id}/transitions` | `automation.manage` | @Requires |
+| GET | `/v1/automations/{id}/history` | `automation.manage` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 | POST | `/v1/jobs/{id}/transitions` | `job.write`; the service also checks per transition: approve and sendback need job.review (guard: a reviewer who is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt}; reopen needs job.file | @Requires |

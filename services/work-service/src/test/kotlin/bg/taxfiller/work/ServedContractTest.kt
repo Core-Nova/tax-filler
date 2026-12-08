@@ -17,27 +17,13 @@ import java.util.Locale
  * AX03: the API work-service serves (springdoc, on the test classpath only) matches contracts/openapi/work.yaml.
  * List parameters are bound into one object per list, so springdoc is told to list its fields as query parameters.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, WORK_ON, "springdoc.default-flat-param-object=true"])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, WORK_ON, SWEEP_OFF, "springdoc.default-flat-param-object=true"])
 @Import(TestBeans::class)
 class ServedContractTest {
     companion object {
         @JvmStatic
         @DynamicPropertySource
         fun database(registry: DynamicPropertyRegistry) = databaseProperties(registry)
-
-        /**
-         * Records of the last slice of AX07 (C: deadlines, time entries, timesheets, capacity, automations): in the
-         * contract, not built yet. Each slice removes its prefixes.
-         */
-        private val NOT_BUILT_YET =
-            listOf(
-                "deadlines",
-                "time-entries",
-                "timesheets",
-                "capacity",
-                "automations",
-            ).flatMap { path -> listOf("GET", "POST", "PUT", "PATCH", "DELETE").map { "$it /v1/$path" } }
-                .toSet()
     }
 
     @Autowired lateinit var openApi: OpenApiWebMvcResource
@@ -45,7 +31,7 @@ class ServedContractTest {
     @Test
     fun `the served API matches the contract file`() {
         val served = String(openApi.openapiJson(MockHttpServletRequest(), "/v3/api-docs", Locale.ENGLISH))
-        val problems = ServedContract.problems(served, ServedContract.contractFile("work"), NOT_BUILT_YET)
+        val problems = ServedContract.problems(served, ServedContract.contractFile("work"))
         withClue(problems.joinToString(System.lineSeparator())) { problems.shouldBeEmpty() }
     }
 }

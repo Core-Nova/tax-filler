@@ -6,9 +6,10 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
   description: >-
-    Built in slices (AX07): jobs, tasks and checklists (slice A) and document requests, NRA letters, meetings, slots
-    and client approvals (slice B) are served; deadlines, time, capacity and automations (C) follow. This file is the
-    contract.
+    Built in slices (AX07), all served: jobs, tasks and checklists (slice A); document requests, NRA letters,
+    meetings, slots and client approvals (slice B); deadlines, time entries and timesheets, capacity and automations
+    (slice C). Deadline generation waits for the rule packs' `deadlines` section (AX11) behind
+    `firm.deadline_generation`. This file is the contract.
 
 
     work-service owns the firm's work: jobs and their pipeline (waiting, in_progress, review, client_approval,
@@ -271,7 +272,8 @@ paths:
         - jobs
       operationId: deleteJob
       summary: Delete job
-      description: A record that may not go is 409 `delete_not_allowed` with `reason`.
+      description: A record that may not go is 409 `delete_not_allowed` with `reason` (`has_tasks`, `has_requests`,
+        `has_approvals`, `has_time_entries`).
       x-permission: job.write
       parameters:
         - $ref: "#/components/parameters/RecordId"
@@ -705,9 +707,10 @@ paths:
         - deadlines
       operationId: createDeadline
       summary: Create deadline
-      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
-        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
-        answers 404.
+      description: "A retry with the same `Idempotency-Key` returns the first answer. One deadline per entity, `ruleKey`,
+        `year` and `period` (409 `duplicate`). A `jobId` gives the job's client group (another `clientId` is 400
+        `not_job_client`); without client the deadline is firm-wide. `generated` is the server's. The firm comes from
+        the token `ws`; a restricted client the caller may not see is 400 `not_found` on `clientId`."
       x-permission: job.write
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -832,7 +835,9 @@ paths:
         - deadlines
       operationId: transitionDeadline
       summary: Move deadline to another status
-      description: The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+      description: "The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target
+        status keys (action key in brackets): `met` (`met`, from upcoming), `missed` (`miss`, from upcoming),
+        `upcoming` (`reopen`, from met or missed)."
       x-permission: job.write
       parameters:
         - $ref: "#/components/parameters/RecordId"
@@ -899,9 +904,13 @@ paths:
         - deadlines
       operationId: generateDeadlines
       summary: Make the deadline instances of a year from the rule packs
-      description: Reads the obligations of each entity from tax-engine (`GET /v1/{year}/deadlines`) and creates the missing
-        deadline records; dates and rules are never computed here. Running it twice creates nothing twice. Returns how
-        many were created.
+      description: "Reads the `deadlines` section of the year's tax-engine rule pack (`GET /v1/{year}/deadlines`,
+        expected as `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, AX11; the caller's token is forwarded) and
+        creates, for each company or person the firm has jobs for, the deadlines whose `serviceKeys` name one of those
+        jobs' services, with the rule pack's `due` and `period` (`generated: true`, history actor the caller). Dates,
+        periods and fines are never computed here. Running it twice creates nothing twice. Behind the flag
+        `firm.deadline_generation` (off: 404) until the rule pack section exists; a rule pack without the section
+        makes nothing; tax-engine not answering is 503 `engine_unavailable`. `year` outside 2020-2100 is 400."
       x-permission: firm.manage
       parameters:
         - name: year
@@ -2209,9 +2218,13 @@ paths:
         - time-entries
       operationId: createTimeEntry
       summary: Create time entry
-      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
-        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
-        answers 404.
+      description: "A retry with the same `Idempotency-Key` returns the first answer. A member logs their own time;
+        another member's (`memberId`) needs `time.approve` too (403 with the deny reason). The client group is the
+        job's, else the task's, else `clientId` (another one is 400 `not_job_client`), or none (firm time). `week` is
+        set from `date`; a week that is submitted or approved takes no entries (409 `record_locked`,
+        `timesheet_submitted`). The week's timesheet is made with its first entry and the job's `spentHours` follow
+        every change. `billable` defaults to true. The firm comes from the token `ws`; a restricted client the caller
+        may not see is 400 `not_found` on `clientId`."
       x-permission: time.submit
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2273,7 +2286,9 @@ paths:
         - time-entries
       operationId: editTimeEntry
       summary: Edit time entry
-      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+      description: Merge patch of `data`; a history line is written. `memberId` never changes (400 `immutable`). An entry
+        of a submitted or approved week, or moved into one, is 409 `record_locked` with `lockReason`
+        `timesheet_submitted`.
         The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
       x-permission: time.submit
       parameters:
@@ -2382,8 +2397,11 @@ paths:
         - timesheets
       operationId: getTimesheet
       summary: Read one member's week
-      description: Created empty on first read. Members read their own week; another member's week also needs `time.approve`
-        (otherwise 404).
+      description: "Created empty on first read. Members read their own week; another member's week also needs
+        `time.approve` (otherwise 404). `totalMinutes`, `billableMinutes` and `entryIds` are counted from the week's
+        entries on every read. `lock` is `timesheet_submitted` while the week is submitted or approved; `actions` are
+        `submit` (the member, open), `approve` and `sendback` (approvers, submitted). A week that is not an ISO week of
+        its year is 400."
       x-permission: time.submit
       x-permission-note: another member's week also needs time.approve
       parameters:
@@ -2425,8 +2443,9 @@ paths:
         - timesheets
       operationId: submitTimesheet
       summary: Submit the week
-      description: Locks the entries of the week (`timesheet_submitted`) and raises `timesheet.submitted`. Only the member's
-        own week.
+      description: "With `If-Match`. Locks the entries of the week (`timesheet_submitted`), stores `submittedAt` and
+        publishes `work.timesheet.submitted.v1`. Only the member's own week: an approver submitting another member's
+        week is 403 `permission_missing`, anyone else 404. Not open: 409 `transition_not_allowed`."
       x-permission: time.submit
       parameters:
         - name: memberId
@@ -2472,8 +2491,9 @@ paths:
         - timesheets
       operationId: approveTimesheet
       summary: Approve the week
-      description: "Raises `timesheet.approved` (billing reads time-based fees from it). An approver may not approve their own
-        week: 403 `reviewer_must_differ`."
+      description: "With `If-Match`, a submitted week only. Stores `approvedBy`, moves the entries to approved and
+        publishes `work.timesheet.approved.v1` (billing reads time-based fees from it). An approver may not approve
+        their own week: 403 `reviewer_must_differ`."
       x-permission: time.approve
       parameters:
         - name: memberId
@@ -2519,7 +2539,8 @@ paths:
         - timesheets
       operationId: sendTimesheetBack
       summary: Send the week back
-      description: Unlocks the entries; the comment is written to the history.
+      description: With `If-Match`, a submitted week only. Back to open, unlocks the entries; the comment is written to the
+        history (never to an event).
       x-permission: time.approve
       parameters:
         - name: memberId
@@ -2688,9 +2709,13 @@ paths:
         - capacity
       operationId: getCapacity
       summary: Planned hours against capacity
-      description: "Per member and week: hours planned from job budgets, due dates and recurring admin, against working hours
-        less absences. Read only. The firm comes from the token `ws`; a record of another firm or of a restricted client
-        answers 404."
+      description: "Per member and ISO week touching `from`..`to` (at most 26 weeks, else 400 `too_long`; `to` before
+        `from` is 400 `before_start`): `capacityHours` are the working hours of Monday to Friday (8 a day by default,
+        `taxfiller.work.capacity.hours-per-day`; public holidays are not known here) less `absenceHours`, the days of
+        identity's absences (`identity.member.absence_set.v1`); `plannedHours` is the budget not yet spent
+        (`budgetHours` - `spentHours`) of the member's open jobs as preparer due that week. Recurring admin is not
+        counted yet. Members are the firm's active members and the preparers of jobs due in the range, or `member`.
+        Read only, computed on each call. The firm comes from the token `ws`."
       x-permission: report.read
       parameters:
         - name: from
@@ -2767,9 +2792,10 @@ paths:
         - automations
       operationId: createAutomation
       summary: Create automation rule
-      description: A retry with the same `Idempotency-Key` returns the first answer. Another record with the same natural key
-        is 409 `duplicate`. The firm comes from the token `ws`; a record of another firm or of a restricted client
-        answers 404.
+      description: "A retry with the same `Idempotency-Key` returns the first answer. The rule is checked (see
+        `AutomationData`): an unknown `trigger.event` or `action.command` is 400 `unknown` on that field, missing or
+        wrong command parameters 400 on `action.params.<name>`, an `in` condition without a list 400 `invalid`. A new
+        rule is `on`. The firm comes from the token `ws`."
       x-permission: automation.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2894,7 +2920,9 @@ paths:
         - automations
       operationId: transitionAutomation
       summary: Move automation rule to another status
-      description: The target must be one of the record's `actions`; otherwise 409 `transition_not_allowed`.
+      description: "The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target
+        status keys (action key in brackets): `off` (`pause`; waiting runs are cancelled when they come due), `on`
+        (`resume`)."
       x-permission: automation.manage
       parameters:
         - $ref: "#/components/parameters/RecordId"
@@ -3746,6 +3774,7 @@ components:
           type: number
           minimum: 0
           readOnly: true
+          description: The time entries logged on the job, in hours (two decimals); a filed job keeps its value
         documents:
           type: object
           readOnly: true
@@ -3826,12 +3855,16 @@ components:
           format: uuid
         ruleKey:
           type: string
+          pattern: ^[a-z][a-z0-9_-]{0,59}$
           description: Obligation key from the tax-engine rule pack
           example: vat-return
         year:
           type: integer
+          minimum: 2000
+          maximum: 2100
         period:
           type: string
+          maxLength: 20
         title:
           type: string
           maxLength: 200
@@ -4230,7 +4263,18 @@ components:
         - name
         - trigger
         - action
-      description: "A rule: when the trigger event happens and the conditions hold, issue the action command (never a direct call)"
+      description: "A rule: when the trigger event happens and the conditions hold, issue the action command through the
+        outbox (never a direct call). The language is kept small (work-service SKILL.md, \"Automations\"): `trigger.event`
+        is one of `job.status_changed`, `job.assigned`, `request.sent`, `request.completed`, `approval.requested`,
+        `approval.answered`, `timesheet.submitted`, `timesheet.approved`, `proposal.signed`; a condition's `field` is a
+        fact of the event (its ids and codes such as `to`, `answer`, `clientId`; for an event naming a job also the
+        job's current `jobStatus`, `entityId` and `clientId`), and a fact the event lacks fails it; `gte`/`lte` compare
+        numbers, else text (ISO dates). Commands: `notify.requested` with params `eventKey` (`^[a-z][a-z0-9_.]{0,79}$`),
+        `recipients` (`job_members`: the job's preparer and reviewer, or `client_contacts` with a portal `right` of
+        sign, pay, upload, approve; none found: the run is skipped); `work.create_from_template` with params
+        `serviceKey`, optional `templateId` (default the rule's id) and `period`, for the event's client group (and
+        entity). Every run is kept (`issued`, `skipped`, `cancelled`); commands carry ids and codes, and the rule id as
+        `automationId` in `refs`."
       properties:
         name:
           type: string
@@ -4247,9 +4291,11 @@ components:
             afterDays:
               type: integer
               minimum: 0
+              maximum: 365
               description: Wait this long, then check the conditions (for example a job waiting 3 days)
         conditions:
           type: array
+          maxItems: 10
           items:
             type: object
             required:
@@ -4259,6 +4305,7 @@ components:
             properties:
               field:
                 type: string
+                pattern: ^[a-zA-Z][a-zA-Z0-9]{0,39}$
                 example: to
               op:
                 type: string
@@ -4269,6 +4316,7 @@ components:
                   - gte
                   - lte
               value:
+                description: A number, text or boolean; a list for `in`
                 example: filed
         action:
           type: object
@@ -4285,3 +4333,5 @@ components:
         repeatEveryDays:
           type: integer
           minimum: 1
+          maximum: 365
+          description: After the command was issued, check again (and issue again) every this many days until a condition fails

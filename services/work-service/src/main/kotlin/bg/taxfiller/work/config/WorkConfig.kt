@@ -18,6 +18,7 @@ import bg.taxfiller.work.service.ApprovalAnswerService
 import bg.taxfiller.work.service.ApprovalLinkService
 import bg.taxfiller.work.service.ApprovalLinks
 import bg.taxfiller.work.service.ApprovalRules
+import bg.taxfiller.work.service.AutomationEngine
 import bg.taxfiller.work.service.BulkService
 import bg.taxfiller.work.service.ChecklistService
 import bg.taxfiller.work.service.ClientReferences
@@ -203,14 +204,21 @@ class WorkConfig {
         checklists: ChecklistStore,
     ): ChecklistService = ChecklistService(core, checklists)
 
+    /** Handled events, flags and the automations a signed proposal is offered to. */
+    @Bean
+    fun jobFactoryPorts(
+        consumed: ConsumedEvents,
+        flags: FeatureFlags,
+        json: ObjectMapper,
+        automations: AutomationEngine,
+    ): JobFactoryPorts = JobFactoryPorts(consumed, flags, json, automations)
+
     @Bean
     fun jobFactory(
         core: RecordCore,
         commands: RecordCommandService,
-        consumed: ConsumedEvents,
-        flags: FeatureFlags,
-        json: ObjectMapper,
-    ): JobFactory = JobFactory(core, commands, JobFactoryPorts(consumed, flags, json))
+        ports: JobFactoryPorts,
+    ): JobFactory = JobFactory(core, commands, ports)
 
     /** The one `ResourceOwnerLoader`: the `/{id}` record of every type, in the caller's active firm. */
     @Bean

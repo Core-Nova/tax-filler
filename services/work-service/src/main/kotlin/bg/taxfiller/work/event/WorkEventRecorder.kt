@@ -9,7 +9,11 @@ import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
 import bg.taxfiller.messaging.RequestCompleted
 import bg.taxfiller.messaging.RequestSent
+import bg.taxfiller.messaging.TimesheetApproved
+import bg.taxfiller.messaging.TimesheetSubmitted
 import bg.taxfiller.messaging.WorkEvents
+import bg.taxfiller.work.model.WorkEventObserver
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Clock
 import java.util.UUID
@@ -86,12 +90,36 @@ interface WorkEventRecorder {
         actorId: String?,
         command: NotifyCommand,
     )
+
+    /** `work.timesheet.submitted.v1`. */
+    fun timesheetSubmitted(
+        actorId: String?,
+        week: MemberWeek,
+    )
+
+    /** `work.timesheet.approved.v1`. */
+    fun timesheetApproved(
+        actorId: String?,
+        week: MemberWeek,
+    )
 }
 
+/** A member's ISO week of time, in a firm. */
+data class MemberWeek(
+    val firmId: UUID,
+    val memberId: UUID,
+    val week: String,
+)
+
+/**
+ * [WorkEventRecorder] through the outbox. Each `work.*` event is also handed to [observer] (automations) with its ids
+ * and codes, in the same transaction; commands are not.
+ */
 class OutboxWorkEventRecorder(
     private val outbox: OutboxWriter,
     private val json: ObjectMapper,
     private val clock: Clock,
+    private val observer: WorkEventObserver,
 ) : WorkEventRecorder {
     override fun jobStatusChanged(
         actorId: String?,
@@ -158,9 +186,45 @@ class OutboxWorkEventRecorder(
         add(id, NotifyContract.REQUESTED, payload)
     }
 
+    override fun timesheetSubmitted(
+        actorId: String?,
+        week: MemberWeek,
+    ) {
+        val id = UUID.randomUUID()
+        add(id, WorkEvents.TIMESHEET_SUBMITTED, TimesheetSubmitted(id, clock.instant(), week.firmId, actorId, week.memberId, week.week))
+    }
+
+    override fun timesheetApproved(
+        actorId: String?,
+        week: MemberWeek,
+    ) {
+        val id = UUID.randomUUID()
+        add(id, WorkEvents.TIMESHEET_APPROVED, TimesheetApproved(id, clock.instant(), week.firmId, actorId, week.memberId, week.week))
+    }
+
     private fun add(
         id: UUID,
         subject: String,
         payload: Any,
-    ) = outbox.add(id, subject, json.writeValueAsString(payload), clock.instant())
+    ) {
+        val tree = json.valueToTree<JsonNode>(payload)
+        outbox.add(id, subject, json.writeValueAsString(tree), clock.instant())
+        if (!subject.startsWith(EVENT_PREFIX) || !subject.endsWith(VERSION_SUFFIX)) return
+        val facts =
+            tree
+                .properties()
+                .filter { (name, value) -> value.isValueNode && !value.isNull && name !in ENVELOPE }
+                .associate { (name, value) -> name to value.asText() }
+        observer.observed(UUID.fromString(tree.path(FIRM_ID).asText()), keyOf(subject), facts)
+    }
+
+    private companion object {
+        const val EVENT_PREFIX = "work."
+        const val VERSION_SUFFIX = ".v1"
+        const val FIRM_ID = "firmId"
+        val ENVELOPE = setOf("eventId", "occurredAt", FIRM_ID, "schemaVersion")
+
+        /** `work.job.status_changed.v1` → `job.status_changed`. */
+        fun keyOf(subject: String): String = subject.removePrefix(EVENT_PREFIX).removeSuffix(VERSION_SUFFIX)
+    }
 }

@@ -7,7 +7,8 @@ import java.util.UUID
 /**
  * Events and commands of work-service (AX07, contracts/asyncapi/events.yaml): a job moved to another status, a job's
  * preparer or reviewer changed, a document request was sent or completed, a client approval was requested or
- * answered, and the command `work.create_from_template` (automations and other services ask for a job). Stream `WORK`, subjects `work.>`, kept 30 days like the other firm events. Ids and status codes only, never a
+ * answered, a member's week of time was submitted or approved, and the command `work.create_from_template`
+ * (automations and other services ask for a job). Stream `WORK`, subjects `work.>`, kept 30 days like the other firm events. Ids and status codes only, never a
  * name, a title or an amount.
  */
 object WorkEvents {
@@ -19,6 +20,8 @@ object WorkEvents {
     const val REQUEST_COMPLETED = "work.request.completed.v1"
     const val APPROVAL_REQUESTED = "work.approval.requested.v1"
     const val APPROVAL_ANSWERED = "work.approval.answered.v1"
+    const val TIMESHEET_SUBMITTED = "work.timesheet.submitted.v1"
+    const val TIMESHEET_APPROVED = "work.timesheet.approved.v1"
     val RETENTION: Duration = Duration.ofDays(30)
 
     val streamSpec = StreamSpec(STREAM, listOf("work.>"), RETENTION)
@@ -51,7 +54,7 @@ data class JobAssigned(
 )
 
 /**
- * Payload of the command `work.create_from_template`: make a job for [clientId]. Until templates exist (AX07 slice C)
+ * Payload of the command `work.create_from_template`: make a job for [clientId]. Until a template store exists
  * work-service needs [entityId] and [serviceKey] to make one; a command without them is acknowledged and ignored.
  * [source] is `automation` or `proposal`.
  */
@@ -109,4 +112,24 @@ data class ApprovalAnswered(
     val approvalId: UUID,
     val clientId: UUID,
     val answer: String,
+)
+
+/** Payload of `work.timesheet.submitted.v1`: [memberId] (account id) submitted ISO [week] (`2026-W49`). */
+data class TimesheetSubmitted(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val memberId: UUID,
+    val week: String,
+)
+
+/** Payload of `work.timesheet.approved.v1`: the week of [memberId] was approved (billing reads time-based fees from it). */
+data class TimesheetApproved(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val memberId: UUID,
+    val week: String,
 )

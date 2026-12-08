@@ -33,6 +33,12 @@ interface RecordKind {
     /** Whether the contract lets a member delete it; NRA letters stay in the register. */
     val deletable: Boolean get() = true
 
+    /**
+     * Whether its moves go on while [ownLock] holds: a submitted timesheet is locked (its entries no longer change) but
+     * is still approved or sent back.
+     */
+    val movesWhenLocked: Boolean get() = false
+
     /** The client group [record] belongs to, as the decision function sees it, or null for firm-wide work. */
     fun clientOf(record: StoredRecord): UUID? = record.clientId
 
@@ -49,7 +55,11 @@ object RecordTables {
     const val SLOT = "slot"
     const val NRA_LETTER = "nra_letter"
     const val APPROVAL = "approval"
-    val ALL = setOf(JOB, TASK, REQUEST, MEETING, SLOT, NRA_LETTER, APPROVAL)
+    const val DEADLINE = "deadline"
+    const val TIME_ENTRY = "time_entry"
+    const val TIMESHEET = "timesheet"
+    const val AUTOMATION = "automation"
+    val ALL = setOf(JOB, TASK, REQUEST, MEETING, SLOT, NRA_LETTER, APPROVAL, DEADLINE, TIME_ENTRY, TIMESHEET, AUTOMATION)
 }
 
 /** Catalogue keys used here (contracts/permissions/catalogue.yaml). */
@@ -61,12 +71,20 @@ object WorkPermissions {
     const val MEETING_WRITE = "meeting.write"
     const val PORTAL_APPROVE = "portal.approve"
     const val CLIENT_RESTRICTED_READ = "client.restricted.read"
+    const val TIME_SUBMIT = "time.submit"
+    const val TIME_APPROVE = "time.approve"
+    const val AUTOMATION_MANAGE = "automation.manage"
+    const val REPORT_READ = "report.read"
+    const val FIRM_MANAGE = "firm.manage"
 }
 
 /** The workflow deny reasons of this service's guards (catalogue `denyReasons`). */
 object WorkDenyReasons {
     /** The reviewer of a job is never its preparer: not as the named reviewer, not as the one who approves. */
     const val REVIEWER_MUST_DIFFER = "reviewer_must_differ"
+
+    /** The caller's role holds the permission, but not for this record (submitting another member's week). */
+    const val PERMISSION_MISSING = "permission_missing"
 }
 
 /**
@@ -193,6 +211,21 @@ class RecordKinds(
     fun of(type: String): RecordKind? = byType[type]
 
     companion object {
-        val ALL = RecordKinds(listOf(JobKind, TaskKind, RequestKind, MeetingKind, SlotKind, NraLetterKind, ApprovalKind))
+        val ALL =
+            RecordKinds(
+                listOf(
+                    JobKind,
+                    TaskKind,
+                    RequestKind,
+                    MeetingKind,
+                    SlotKind,
+                    NraLetterKind,
+                    ApprovalKind,
+                    DeadlineKind,
+                    TimeEntryKind,
+                    TimesheetKind,
+                    AutomationKind,
+                ),
+            )
     }
 }

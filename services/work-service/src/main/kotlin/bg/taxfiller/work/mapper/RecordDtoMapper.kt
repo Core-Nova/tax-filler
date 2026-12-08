@@ -6,17 +6,21 @@ import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.work.dto.BulkItemResult
 import bg.taxfiller.work.dto.BulkResult
+import bg.taxfiller.work.dto.CapacityReport
+import bg.taxfiller.work.dto.CapacityRow
 import bg.taxfiller.work.dto.ChecklistDto
 import bg.taxfiller.work.dto.ChecklistInput
 import bg.taxfiller.work.dto.ChecklistItem
 import bg.taxfiller.work.model.BulkOutcome
 import bg.taxfiller.work.model.Caller
+import bg.taxfiller.work.model.CapacityLine
 import bg.taxfiller.work.model.ChecklistStep
 import bg.taxfiller.work.model.ChecklistView
 import bg.taxfiller.work.model.RecordFilters
 import bg.taxfiller.work.model.RecordPageView
 import bg.taxfiller.work.model.RecordQuery
 import bg.taxfiller.work.model.RecordView
+import bg.taxfiller.work.model.TimesheetKind
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.util.UUID
@@ -44,7 +48,7 @@ class RecordDtoMapper(
         dataClass: Class<D>,
     ): RecordEnvelope<D> {
         val record = view.record
-        val path = "/v1/${PATHS.getValue(view.type)}/${record.id}"
+        val path = selfPath(view)
         return RecordEnvelope(
             id = record.id,
             type = view.type,
@@ -59,6 +63,25 @@ class RecordDtoMapper(
             updatedAt = record.updatedAt,
         )
     }
+
+    /** `/v1/<records>/{id}`, and a timesheet by its member and week (it has no `/{id}` route). */
+    private fun selfPath(view: RecordView): String {
+        val record = view.record
+        if (view.type == TimesheetKind.type) {
+            val member = record.data.path(TimesheetKind.MEMBER_ID).asText()
+            return "/v1/${PATHS.getValue(view.type)}/$member/${record.data.path(TimesheetKind.WEEK).asText()}"
+        }
+        return "/v1/${PATHS.getValue(view.type)}/${record.id}"
+    }
+
+    fun capacity(lines: List<CapacityLine>): CapacityReport =
+        CapacityReport(
+            lines.mapNotNull { line ->
+                runCatching { UUID.fromString(line.memberId) }.getOrNull()?.let {
+                    CapacityRow(it, line.week, line.capacityHours, line.plannedHours, line.absenceHours)
+                }
+            },
+        )
 
     fun <D> page(
         page: RecordPageView,
@@ -101,6 +124,10 @@ class RecordDtoMapper(
                 "slot" to "slots",
                 "nra_letter" to "nra-letters",
                 "approval" to "approvals",
+                "deadline" to "deadlines",
+                "time_entry" to "time-entries",
+                "timesheet" to "timesheets",
+                "automation" to "automations",
             )
     }
 }

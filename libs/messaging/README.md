@@ -24,7 +24,9 @@ assigned), `practice.engagement.created.v1` and `.ended.v1` (`EngagementChanged`
 and entity ids; feeds `AccessProjection.portalAccessChanged`); ids and status codes only, never an amount.
 `WorkEvents` (AX07): stream `WORK` (`work.>`, 30 days), `work.job.status_changed.v1` (`JobStatusChanged`),
 `work.job.assigned.v1` (`JobAssigned`), `work.request.sent.v1` / `.completed.v1` (`RequestSent`, `RequestCompleted`),
-`work.approval.requested.v1` / `.answered.v1` (`ApprovalRequested`, `ApprovalAnswered`: `approved` or `query`) and the command `work.create_from_template` (`CreateFromTemplate`); ids and codes only.
+`work.approval.requested.v1` / `.answered.v1` (`ApprovalRequested`, `ApprovalAnswered`: `approved` or `query`),
+`work.timesheet.submitted.v1` / `.approved.v1` (`TimesheetSubmitted`, `TimesheetApproved`: member and ISO week) and the
+command `work.create_from_template` (`CreateFromTemplate`); ids and codes only.
 Revoked-grant cache (PV11): `RevokedGrantCache` is libs/security's `RevokedGrants` (libs/web's `PermissionGuard` reads it);
 it keeps a revoked grant id until the grant's planned end, at most 24 hours after the revocation, and reads the event
 payload (ISO or numeric times). `RevokedGrantFeed` fills it: one ordered, ephemeral consumer per instance (every

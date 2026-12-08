@@ -27,7 +27,7 @@ info:
     | `GRANTS` | `identity.grant.>` | 30 days | identity-service (delegation grants, PV10) |
     | `MEMBERS` | `identity.firm.>`, `identity.member.>` | 30 days | identity-service (firm tenancy, AX04) |
     | `PRACTICE` | `practice.>` | 30 days | practice-service (AX06; the firm services keep their `client_access` from it) |
-    | `WORK` | `work.>` | 30 days | work-service (AX07; job, request and approval events and the command `work.create_from_template`) |
+    | `WORK` | `work.>` | 30 days | work-service (AX07; job, request, approval and timesheet events and the command `work.create_from_template`) |
 
     **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
     stream de-duplicates within its window (120 s). Consumers are durable pull consumers with explicit
@@ -357,13 +357,13 @@ channels:
   workTimesheetSubmitted:
     address: work.timesheet.submitted.v1
     description: |
-      A member submitted a week of time. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A member submitted a week of time. Published by work-service through its outbox (AX07). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkTimesheetSubmitted' }
   workTimesheetApproved:
     address: work.timesheet.approved.v1
     description: |
-      A timesheet week was approved (time-based fees follow). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A timesheet week was approved (time-based fees follow). Published by work-service through its outbox (AX07). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkTimesheetApproved' }
   conversationTriageItemCreated:
@@ -441,7 +441,7 @@ channels:
   workCreateFromTemplate:
     address: work.create_from_template
     description: |
-      Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey` (templates come with automations, slice C). Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey`; work-service automations (slice C) issue it with `source` automation, and a template store is a later item. Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkCreateFromTemplate' }
 operations:
@@ -756,7 +756,7 @@ operations:
   work-service_receiveIdentityMemberAbsenceSet:
     action: receive
     channel: { $ref: '#/channels/identityMemberAbsenceSet' }
-    title: work-service consumes identity.member.absence_set.v1 (design, AX01, not built; durable `work-identity-member-absence-set`)
+    title: work-service consumes identity.member.absence_set.v1 (AX07, capacity; durable `work-identity-member-absence-set`)
   conversation-service_receiveIdentityMemberAbsenceSet:
     action: receive
     channel: { $ref: '#/channels/identityMemberAbsenceSet' }
@@ -1068,7 +1068,7 @@ operations:
   work-service_publishWorkTimesheetSubmitted:
     action: send
     channel: { $ref: '#/channels/workTimesheetSubmitted' }
-    title: work-service publishes work.timesheet.submitted.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: work-service publishes work.timesheet.submitted.v1 (AX07, outbox; Nats-Msg-Id = eventId)
   notification-service_receiveWorkTimesheetSubmitted:
     action: receive
     channel: { $ref: '#/channels/workTimesheetSubmitted' }
@@ -1084,7 +1084,7 @@ operations:
   work-service_publishWorkTimesheetApproved:
     action: send
     channel: { $ref: '#/channels/workTimesheetApproved' }
-    title: work-service publishes work.timesheet.approved.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: work-service publishes work.timesheet.approved.v1 (AX07, outbox; Nats-Msg-Id = eventId)
   notification-service_receiveWorkTimesheetApproved:
     action: receive
     channel: { $ref: '#/channels/workTimesheetApproved' }
@@ -1272,7 +1272,7 @@ operations:
   firmServices_sendNotifyRequested:
     action: send
     channel: { $ref: '#/channels/notifyRequested' }
-    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders, AX07, outbox; the others are design, AX01)
+    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; the others are design, AX01)
   notification-service_receiveNotifyRequested:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
@@ -1280,7 +1280,7 @@ operations:
   automations_sendWorkCreateFromTemplate:
     action: send
     channel: { $ref: '#/channels/workCreateFromTemplate' }
-    title: work-service automations and other services ask for jobs (design, AX01; the automations come with AX07 slice C)
+    title: work-service automations (AX07, outbox; `source` automation, `templateId` the rule's unless it names one) and other services ask for jobs
   work-service_receiveWorkCreateFromTemplate:
     action: receive
     channel: { $ref: '#/channels/workCreateFromTemplate' }
@@ -1483,12 +1483,12 @@ components:
     WorkTimesheetSubmitted:
       x-schema-version: 1
       name: work.timesheet.submitted.v1
-      summary: "A member submitted a week of time. Design (AX01, not built)."
+      summary: "A member submitted a week of time. Published by work-service through its outbox (AX07)."
       payload: { $ref: '#/components/schemas/WorkTimesheetSubmitted' }
     WorkTimesheetApproved:
       x-schema-version: 1
       name: work.timesheet.approved.v1
-      summary: "A timesheet week was approved (time-based fees follow). Design (AX01, not built)."
+      summary: "A timesheet week was approved (time-based fees follow). Published by work-service through its outbox (AX07)."
       payload: { $ref: '#/components/schemas/WorkTimesheetApproved' }
     ConversationTriageItemCreated:
       x-schema-version: 1
@@ -1553,7 +1553,7 @@ components:
     WorkCreateFromTemplate:
       x-schema-version: 1
       name: work.create_from_template
-      summary: "Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey` (templates come with automations, slice C)."
+      summary: "Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey`; work-service automations (slice C) issue it with `source` automation, and a template store is a later item."
       payload: { $ref: '#/components/schemas/WorkCreateFromTemplate' }
   schemas:
     DocumentScanJob:
@@ -2155,7 +2155,7 @@ components:
         days: { type: integer, description: Days late }
     WorkTimesheetSubmitted:
       type: object
-      description: "A member submitted a week of time. Design (AX01, not built)."
+      description: "A member submitted a week of time. Published by work-service through its outbox (AX07)."
       required: [eventId, occurredAt, firmId, memberId, week]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2167,7 +2167,7 @@ components:
         week: { type: string, description: ISO week, e.g. 2026-W49 }
     WorkTimesheetApproved:
       type: object
-      description: "A timesheet week was approved (time-based fees follow). Design (AX01, not built)."
+      description: "A timesheet week was approved (time-based fees follow). Published by work-service through its outbox (AX07)."
       required: [eventId, occurredAt, firmId, memberId, week]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2334,7 +2334,7 @@ components:
         refs: { type: object, additionalProperties: { type: string }, description: Ids only, never names or amounts }
     WorkCreateFromTemplate:
       type: object
-      description: "Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey` (templates come with automations, slice C)."
+      description: "Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey`; work-service automations (slice C) issue it with `source` automation, and a template store is a later item."
       required: [eventId, occurredAt, firmId, templateId, clientId, source]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }

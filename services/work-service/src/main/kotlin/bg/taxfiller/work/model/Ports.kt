@@ -1,7 +1,10 @@
 package bg.taxfiller.work.model
 
+import bg.taxfiller.web.ProblemException
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.ObjectNode
+import org.springframework.http.HttpStatus
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -31,5 +34,49 @@ fun interface FeatureFlags {
     companion object {
         /** The flag the whole service sits behind; off, every `/v1` route answers 404. */
         const val WORK = "firm.work"
+
+        /** Deadlines made from tax-engine rule packs (`/deadlines/generate`); off until the `deadlines` section exists (AX11). */
+        const val DEADLINE_GENERATION = "firm.deadline_generation"
     }
 }
+
+/**
+ * Reacts to the work events this service records (automations), in the transaction of the change and with its firm
+ * bound. [eventKey] is the subject without `work.` and the version (`job.status_changed`); [facts] are the event's
+ * ids and codes as text.
+ */
+fun interface WorkEventObserver {
+    fun observed(
+        firmId: UUID,
+        eventKey: String,
+        facts: Map<String, String>,
+    )
+}
+
+/**
+ * One deadline of a tax-engine rule pack's `deadlines` section: [ruleKey] (`vat-return`), the services it applies to
+ * ([serviceKeys], matched against the firm's jobs), its [period] and the [due] date the rule pack states. Dates and
+ * fines are the rule pack's (`[verify]` there); this service never computes one.
+ */
+data class RuleDeadline(
+    val ruleKey: String,
+    val serviceKeys: Set<String>,
+    val period: String?,
+    val due: LocalDate,
+)
+
+/**
+ * The deadlines of a tax year's rule pack (tax-engine `GET /v1/{year}/deadlines`, the rule pack section of AX11).
+ * Empty when the rule pack has no `deadlines` section; throws [DeadlinesUnavailableException] when tax-engine cannot
+ * answer. [bearerToken] is the caller's token, forwarded.
+ */
+fun interface DeadlineSource {
+    fun deadlines(
+        year: Int,
+        bearerToken: String?,
+    ): List<RuleDeadline>
+}
+
+/** tax-engine could not answer: 503 `engine_unavailable`, nothing is made and the call can be repeated. */
+class DeadlinesUnavailableException :
+    ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "engine_unavailable", "The rule packs cannot be read now")

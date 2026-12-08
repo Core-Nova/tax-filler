@@ -4,6 +4,7 @@ import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.CreateFromTemplate
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.messaging.PortalAccessChanged
@@ -15,7 +16,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.SmartLifecycle
 
 /**
- * identity's `identity.member.joined.v1` and `identity.member.deactivated.v1` into the member projection. A payload
+ * identity's `identity.member.joined.v1`, `identity.member.deactivated.v1` and `identity.member.absence_set.v1` into
+ * the member projections. A payload
  * that cannot be read throws, so the consumer retries and finally gives up with a log line naming the subject only.
  */
 class MemberEventsListener(
@@ -24,7 +26,11 @@ class MemberEventsListener(
 ) {
     fun onJoined(event: Event) {
         val joined = json.readValue(event.data, MemberJoined::class.java)
-        members.joined(joined.firmId, joined.userId)
+        members.joined(joined.firmId, joined.memberId, joined.userId)
+    }
+
+    fun onAbsenceSet(event: Event) {
+        members.absenceSet(json.readValue(event.data, MemberAbsenceSet::class.java))
     }
 
     fun onDeactivated(event: Event) {

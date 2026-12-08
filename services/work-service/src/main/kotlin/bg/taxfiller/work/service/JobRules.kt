@@ -36,8 +36,8 @@ data class JobDependants(
  * `toreview` may name the reviewer, `sendback` keeps its comment as the history line's note, `file` stores the NRA
  * entry number and time. A new job gets an empty checklist. A move to client_approval opens a client approval unless
  * one is already waiting. Every move announces `work.job.status_changed.v1`, every change of preparer or reviewer
- * `work.job.assigned.v1`. A job with tasks, requests or approvals is not deleted (`has_tasks`, `has_requests`,
- * `has_approvals`).
+ * `work.job.assigned.v1`. A job with tasks, requests, approvals or time entries is not deleted (`has_tasks`,
+ * `has_requests`, `has_approvals`, `has_time_entries`).
  */
 class JobRules(
     private val clients: ClientReferences,
@@ -198,6 +198,11 @@ class JobRules(
 
         /** The tables of records that name a job, and the reason a job they name is not deleted. */
         val DEPENDANTS =
-            linkedMapOf(RecordTables.TASK to "has_tasks", RecordTables.REQUEST to "has_requests", RecordTables.APPROVAL to "has_approvals")
+            linkedMapOf(
+                RecordTables.TASK to "has_tasks",
+                RecordTables.REQUEST to "has_requests",
+                RecordTables.APPROVAL to "has_approvals",
+                RecordTables.TIME_ENTRY to "has_time_entries",
+            )
     }
 }
