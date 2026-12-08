@@ -6,8 +6,9 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
   description: |
-    The firm's client side (AX01 design; AX06 slice A built: client groups, entities, contacts, facts, assignments;
-    the other record types are not served yet). practice-service owns client groups
+    The firm's client side (AX01 design; AX06 slices A and B built: client groups, entities, contacts, facts,
+    assignments, the service catalogue, engagements and proposals; powers of attorney, the KEP register, intake forms
+    and portal access are not served yet). practice-service owns client groups
     (prospect, client, leaving, former), entities, contacts and their roles, pinned facts, client assignment (team,
     lead, backup, restricted), the service catalogue, engagements (entity x service x period x fee), proposals and
     engagement letters with e-signature, powers of attorney and the KEP register (both with expiry), intake forms and
@@ -969,7 +970,7 @@ paths:
       tags: [services]
       operationId: deleteService
       summary: Delete a catalogue service
-      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      description: 409 `delete_not_allowed` with `reason` `has_engagements` when engagements use it (retire it instead).
       x-permission: firm.manage
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1130,7 +1131,7 @@ paths:
       tags: [engagements]
       operationId: deleteEngagement
       summary: Delete a engagement
-      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      description: 409 `delete_not_allowed` with `reason` `from_proposal` when a signed proposal made it (end it instead). Deleting an active engagement emits `engagement.ended`.
       x-permission: client.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1147,7 +1148,7 @@ paths:
       tags: [engagements]
       operationId: transitionEngagement
       summary: Move a engagement to another status
-      description: "Moves the engagement to another status; `actions` on the record lists what is allowed now."
+      description: "Moves the engagement to another status (`end`, input `endDate`, default its `to` or today); `actions` on the record lists what is allowed now. Ending emits `engagement.ended`."
       x-permission: client.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1263,7 +1264,7 @@ paths:
       tags: [proposals]
       operationId: updateProposal
       summary: Edit a proposal or engagement letter
-      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+      description: JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`; a proposal out for signature is locked (`proposal_sent`) until it is withdrawn, a signed one for good (`proposal_signed`).
       x-permission: proposal.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1359,7 +1360,9 @@ paths:
       summary: Send a proposal for e-signature
       description: |
         Moves a draft to `sent`, asks the e-signature provider for a signing request and emits `proposal.sent`.
-        The proposal must have at least one line and a recipient contact, else 400 `validation_failed`.
+        The proposal must have at least one line, an entity on every line (or on the proposal) and a recipient who is
+        an active contact of the client, else 400 `validation_failed` naming each field. Not a draft: 409
+        `transition_not_allowed`. While sent it is locked (`proposal_sent`). `message` goes to the provider only.
       x-permission: proposal.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1387,12 +1390,15 @@ paths:
     post:
       tags: [proposals]
       operationId: proposalSignCallback
-      summary: E-signature provider webhook (signed or declined)
+      summary: E-signature provider webhook (viewed, signed or declined)
       description: |
-        Called by the provider through the gateway route `/webhooks/esign/*`. The signature header is verified
-        against the provider key before anything is read; a bad signature is 401 `invalid_signature`. Repeated
-        `eventId`s change nothing. A `signed` event locks the proposal (`proposal_signed`), creates its engagements in
-        the same transaction and emits `proposal.signed`. No firm token is present: the firm is read from the proposal.
+        Called by the provider through the gateway route `/webhooks/esign/*`. The signature header (hex HMAC-SHA256
+        of the raw body) is verified against the provider key before anything is read; a bad signature is 401
+        `invalid_signature`. Repeated `eventId`s change nothing. `viewed` moves sent to viewed; `declined` and
+        `signed` take sent or viewed (else 409 `transition_not_allowed`). A `signed` event locks the proposal
+        (`proposal_signed`), creates its engagements in the same transaction, makes a prospect a client and emits
+        `proposal.signed`. No firm token is present: the firm is read from the proposal's signing request, and the
+        firm's `firm.practice` flag applies (404 when off).
       security: []
       x-permission: none
       x-permission-reason: provider callback, signature checked
@@ -2188,7 +2194,7 @@ components:
     LockReason:
       type: string
       description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
-      enum: [invoice_issued, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
+      enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
     ConflictProblem:
       description: A 409
       allOf:
@@ -2538,7 +2544,7 @@ components:
         to: { type: [string, 'null'], format: date }
         fee: { $ref: '#/components/schemas/Money' }
         feeUnit: { type: string, enum: [per_period, one_off, per_hour] }
-        proposalId: { type: [string, 'null'], format: uuid, description: The signed proposal that created it }
+        proposalId: { type: [string, 'null'], format: uuid, description: The signed proposal that created it, readOnly: true }
     Engagement:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -2581,9 +2587,9 @@ components:
               from: { type: string, format: date }
               fee: { $ref: '#/components/schemas/Money' }
         total: { anyOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ], readOnly: true }
-        sentAt: { type: [string, 'null'], format: date-time }
-        signedAt: { type: [string, 'null'], format: date-time }
-        documentId: { type: [string, 'null'], format: uuid, description: The signed letter in document-service }
+        sentAt: { type: [string, 'null'], format: date-time, readOnly: true }
+        signedAt: { type: [string, 'null'], format: date-time, readOnly: true }
+        documentId: { type: [string, 'null'], format: uuid, description: 'The signed letter in document-service (set when document-service stores it; not yet)', readOnly: true }
     Proposal:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -2753,6 +2759,6 @@ components:
       required: [eventId, outcome]
       properties:
         eventId: { type: string, maxLength: 80, description: Provider event id; repeats are ignored }
-        outcome: { type: string, enum: [signed, declined] }
+        outcome: { type: string, enum: [viewed, signed, declined], description: '`viewed`: the signer opened it (the demo''s "Opened by the client")' }
         occurredAt: { type: string, format: date-time }
         signedDocumentRef: { type: string, maxLength: 200, description: Provider reference of the signed file }

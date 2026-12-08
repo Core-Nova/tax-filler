@@ -1,7 +1,8 @@
 # practice-service
 
 The firm's client side (AX06): client groups and their lifecycle, entities, contacts with roles, pinned facts,
-assignments and restricted-client access, on the record pattern of [libs/records](../../libs/records/README.md).
+assignments and restricted-client access, the service catalogue, engagements and proposals with e-signature, on the
+record pattern of [libs/records](../../libs/records/README.md).
 Contract: [openapi/practice.yaml](../../contracts/openapi/practice.yaml); rules and what is built:
 [SKILL.md](SKILL.md).
 
@@ -23,22 +24,25 @@ the outbox relay are switched off and driven by the tests.
 
 ## Configuration
 
-| Property / variable                                           | Default                                                                    | Meaning                                                               |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `PRACTICE_DB_URL`, `PRACTICE_DB_USER`, `PRACTICE_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/practice`, `practice_svc`, `dev-service` | Database                                                              |
-| `NATS_URL`                                                    | `nats://localhost:4222`                                                    | JetStream (outbox relay, member consumers)                            |
-| `PRACTICE_CONSUMERS_ENABLED`                                  | `true`                                                                     | Consumers of `identity.member.joined.v1` and `.deactivated.v1`        |
-| `PRACTICE_OUTBOX_RELAY_ENABLED`                               | `true`                                                                     | Publishes `practice.*` events and `audit.decision.v1` from the outbox |
-| `PRACTICE_FLAGS_ENABLED`                                      | empty                                                                      | Flags on for everyone here, e.g. `firm.practice` (default off: 404)   |
-| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                        | `http://localhost:8081/...`                                                | Token verification                                                    |
+| Property / variable                                           | Default                                                                    | Meaning                                                                                                             |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `PRACTICE_DB_URL`, `PRACTICE_DB_USER`, `PRACTICE_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/practice`, `practice_svc`, `dev-service` | Database                                                                                                            |
+| `NATS_URL`                                                    | `nats://localhost:4222`                                                    | JetStream (outbox relay, member consumers)                                                                          |
+| `PRACTICE_CONSUMERS_ENABLED`                                  | `true`                                                                     | Consumers of `identity.member.joined.v1` and `.deactivated.v1`                                                      |
+| `PRACTICE_OUTBOX_RELAY_ENABLED`                               | `true`                                                                     | Publishes `practice.*` events and `audit.decision.v1` from the outbox                                               |
+| `PRACTICE_FLAGS_ENABLED`                                      | empty                                                                      | Flags on for everyone here, e.g. `firm.practice` (default off: 404)                                                 |
+| `PRACTICE_ESIGN_CALLBACK_SECRET`                              | empty (every callback refused)                                             | HMAC key of the e-signature callback (`X-Signature`); k8s secret `practice-esign`, key `CALLBACK_SECRET` (optional) |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                        | `http://localhost:8081/...`                                                | Token verification                                                                                                  |
 
 ## Layout
 
 `controller/` (one controller per record type, `RecordEndpoints`, `RequestProblems`), `service/` (query, command,
-transition, bulk, the record loader, per-type rules), `repository/` (`JdbcRecordRepository` over the five record
-tables), `entity/`, `dto/` (the contract's `*Data` shapes and list parameters), `model/` (record kinds and state
-machines, caller, ports), `mapper/`, `event/` (outbox events, member consumers, relay timer), `config/`. Migration:
-`src/main/resources/db/migration/V1__practice.sql`.
+transition, bulk, the record loader, per-type rules, proposal send and signing, engagements from a signed proposal,
+prospect activation), `repository/` (`JdbcRecordRepository` over the eight record tables, `JdbcSignatureRepository`),
+`entity/`, `dto/` (the contract's `*Data` shapes and list parameters), `model/` (record kinds and state machines,
+caller, ports), `mapper/`, `client/` (`SignatureProvider`, `SimpleSignatureProvider`), `event/` (outbox events, member
+consumers, relay timer), `config/`. Migrations: `src/main/resources/db/migration/V1__practice.sql`,
+`V2__services_engagements_proposals.sql`.
 
 ## Deployment
 

@@ -374,29 +374,29 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/assignments/{id}` | `client.assign` | @Requires |
 | POST | `/v1/assignments/{id}/transitions` | `client.assign` | @Requires |
 | GET | `/v1/assignments/{id}/history` | `client.read` | @Requires |
-| GET | `/v1/services` | `client.read` | pending (not built yet) |
-| POST | `/v1/services` | `firm.manage` | pending (not built yet) |
-| GET | `/v1/services/{id}` | `client.read` | pending (not built yet) |
-| DELETE | `/v1/services/{id}` | `firm.manage` | pending (not built yet) |
-| PATCH | `/v1/services/{id}` | `firm.manage` | pending (not built yet) |
-| POST | `/v1/services/{id}/transitions` | `firm.manage` | pending (not built yet) |
-| GET | `/v1/services/{id}/history` | `client.read` | pending (not built yet) |
-| GET | `/v1/engagements` | `client.read` | pending (not built yet) |
-| POST | `/v1/engagements` | `client.write` | pending (not built yet) |
-| GET | `/v1/engagements/{id}` | `client.read` | pending (not built yet) |
-| DELETE | `/v1/engagements/{id}` | `client.write` | pending (not built yet) |
-| PATCH | `/v1/engagements/{id}` | `client.write` | pending (not built yet) |
-| POST | `/v1/engagements/{id}/transitions` | `client.write` | pending (not built yet) |
-| GET | `/v1/engagements/{id}/history` | `client.read` | pending (not built yet) |
-| GET | `/v1/proposals` | `client.read` | pending (not built yet) |
-| POST | `/v1/proposals` | `proposal.write` | pending (not built yet) |
-| GET | `/v1/proposals/{id}` | `client.read` | pending (not built yet) |
-| DELETE | `/v1/proposals/{id}` | `proposal.write` | pending (not built yet) |
-| PATCH | `/v1/proposals/{id}` | `proposal.write` | pending (not built yet) |
-| POST | `/v1/proposals/{id}/transitions` | `proposal.write` | pending (not built yet) |
-| GET | `/v1/proposals/{id}/history` | `client.read` | pending (not built yet) |
-| POST | `/v1/proposals/{id}/send` | `proposal.write` | pending (not built yet) |
-| POST | `/v1/proposals/{id}/sign-callback` | none (provider callback, signature checked) | pending (not built yet) |
+| GET | `/v1/services` | `client.read` | @Requires |
+| POST | `/v1/services` | `firm.manage` | @Requires |
+| GET | `/v1/services/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/services/{id}` | `firm.manage` | @Requires |
+| PATCH | `/v1/services/{id}` | `firm.manage` | @Requires |
+| POST | `/v1/services/{id}/transitions` | `firm.manage` | @Requires |
+| GET | `/v1/services/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/engagements` | `client.read` | @Requires |
+| POST | `/v1/engagements` | `client.write` | @Requires |
+| GET | `/v1/engagements/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/engagements/{id}` | `client.write` | @Requires |
+| PATCH | `/v1/engagements/{id}` | `client.write` | @Requires |
+| POST | `/v1/engagements/{id}/transitions` | `client.write` | @Requires |
+| GET | `/v1/engagements/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/proposals` | `client.read` | @Requires |
+| POST | `/v1/proposals` | `proposal.write` | @Requires |
+| GET | `/v1/proposals/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/proposals/{id}` | `proposal.write` | @Requires |
+| PATCH | `/v1/proposals/{id}` | `proposal.write` | @Requires |
+| POST | `/v1/proposals/{id}/transitions` | `proposal.write` | @Requires |
+| GET | `/v1/proposals/{id}/history` | `client.read` | @Requires |
+| POST | `/v1/proposals/{id}/send` | `proposal.write` | @Requires |
+| POST | `/v1/proposals/{id}/sign-callback` | none (provider callback, signature checked) | @NoPermission |
 | GET | `/v1/poas` | `client.read` | pending (not built yet) |
 | POST | `/v1/poas` | `poa.write` | pending (not built yet) |
 | GET | `/v1/poas/{id}` | `client.read` | pending (not built yet) |

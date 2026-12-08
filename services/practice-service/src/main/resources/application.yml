@@ -26,6 +26,8 @@ taxfiller:
     jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
+    # the e-signature provider's callback carries no token; its X-Signature is verified instead
+    public-paths: /actuator/health/**,/actuator/info,/v1/proposals/*/sign-callback
   practice:
     nats-url: ${NATS_URL:nats://localhost:4222}
     # the durable consumers of identity.member.joined.v1 and identity.member.deactivated.v1 (stream MEMBERS)
@@ -40,3 +42,7 @@ taxfiller:
       # `firm.practice`; everything else keeps its registry default.
       enabled: ${PRACTICE_FLAGS_ENABLED:}
       environment: ${TAXFILLER_ENVIRONMENT:local}
+    esign:
+      # HMAC-SHA256 key shared with the e-signature provider for /v1/proposals/{id}/sign-callback (X-Signature).
+      # Empty refuses every callback; set it from a secret.
+      callback-secret: ${PRACTICE_ESIGN_CALLBACK_SECRET:}

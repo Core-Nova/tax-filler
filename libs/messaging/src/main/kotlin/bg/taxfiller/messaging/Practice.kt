@@ -6,13 +6,17 @@ import java.util.UUID
 
 /**
  * Events of practice-service (AX06, contracts/asyncapi/events.yaml): a client moved to another status, the members
- * who may see a client changed. Stream `PRACTICE`, subjects `practice.>`; the firm services keep their `client_access`
+ * who may see a client changed, an engagement started or ended, a proposal was sent or signed. Stream `PRACTICE`, subjects `practice.>`; the firm services keep their `client_access`
  * projection from them, so they are kept 30 days like the member events. Ids and status codes only, never a name.
  */
 object PracticeEvents {
     const val STREAM = "PRACTICE"
     const val CLIENT_STATUS_CHANGED = "practice.client.status_changed.v1"
     const val CLIENT_ACCESS_CHANGED = "practice.client.access_changed.v1"
+    const val ENGAGEMENT_CREATED = "practice.engagement.created.v1"
+    const val ENGAGEMENT_ENDED = "practice.engagement.ended.v1"
+    const val PROPOSAL_SENT = "practice.proposal.sent.v1"
+    const val PROPOSAL_SIGNED = "practice.proposal.signed.v1"
     val RETENTION: Duration = Duration.ofDays(30)
 
     val streamSpec = StreamSpec(STREAM, listOf("practice.>"), RETENTION)
@@ -41,4 +45,30 @@ data class ClientAccessChanged(
     val clientId: UUID,
     val restricted: Boolean,
     val memberIds: List<String>,
+)
+
+/**
+ * Payload of `practice.engagement.created.v1` and `practice.engagement.ended.v1`: [period] is the period code the
+ * engagement starts (created) or ends (ended) in, after the service's recurrence: `2026`, `2026-Q1` or `2026-03`.
+ * [actorId] is null when the provider's callback or the system acted.
+ */
+data class EngagementChanged(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val engagementId: UUID,
+    val entityId: UUID,
+    val serviceKey: String,
+    val period: String,
+)
+
+/** Payload of `practice.proposal.sent.v1` and `practice.proposal.signed.v1` (ids only). */
+data class ProposalChanged(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val proposalId: UUID,
+    val clientId: UUID,
 )

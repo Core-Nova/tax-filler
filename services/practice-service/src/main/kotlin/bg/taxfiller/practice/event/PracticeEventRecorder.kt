@@ -2,20 +2,31 @@ package bg.taxfiller.practice.event
 
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ClientStatusChanged
+import bg.taxfiller.messaging.EngagementChanged
 import bg.taxfiller.messaging.OutboxWriter
 import bg.taxfiller.messaging.PracticeEvents
+import bg.taxfiller.messaging.ProposalChanged
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Clock
 import java.util.UUID
 
+/** What an engagement event names: the engagement, its entity and service, and the period code it starts or ends in. */
+data class EngagementFacts(
+    val engagementId: UUID,
+    val entityId: UUID,
+    val serviceKey: String,
+    val period: String,
+)
+
 /**
  * Records practice-service's events in the caller's transaction through its outbox; the relay publishes them with the
- * event id as the message id. Ids and status codes only: never a name, an e-mail or a note.
+ * event id as the message id. Ids and status codes only: never a name, an e-mail, an amount or a note. [actorId] is
+ * the member who acted (token `act.sub`, else `sub`), or null when the provider's callback or the system did.
  */
 interface PracticeEventRecorder {
     fun clientStatusChanged(
         firmId: UUID,
-        actorId: String,
+        actorId: String?,
         clientId: UUID,
         from: String,
         to: String,
@@ -28,6 +39,32 @@ interface PracticeEventRecorder {
         restricted: Boolean,
         memberIds: List<String>,
     )
+
+    fun engagementCreated(
+        firmId: UUID,
+        actorId: String?,
+        facts: EngagementFacts,
+    )
+
+    fun engagementEnded(
+        firmId: UUID,
+        actorId: String?,
+        facts: EngagementFacts,
+    )
+
+    fun proposalSent(
+        firmId: UUID,
+        actorId: String?,
+        proposalId: UUID,
+        clientId: UUID,
+    )
+
+    fun proposalSigned(
+        firmId: UUID,
+        actorId: String?,
+        proposalId: UUID,
+        clientId: UUID,
+    )
 }
 
 class OutboxPracticeEventRecorder(
@@ -37,7 +74,7 @@ class OutboxPracticeEventRecorder(
 ) : PracticeEventRecorder {
     override fun clientStatusChanged(
         firmId: UUID,
-        actorId: String,
+        actorId: String?,
         clientId: UUID,
         from: String,
         to: String,
@@ -56,6 +93,55 @@ class OutboxPracticeEventRecorder(
         val id = UUID.randomUUID()
         val payload = ClientAccessChanged(id, clock.instant(), firmId, actorId, clientId, restricted, memberIds)
         add(id, PracticeEvents.CLIENT_ACCESS_CHANGED, payload)
+    }
+
+    override fun engagementCreated(
+        firmId: UUID,
+        actorId: String?,
+        facts: EngagementFacts,
+    ) = engagement(PracticeEvents.ENGAGEMENT_CREATED, firmId, actorId, facts)
+
+    override fun engagementEnded(
+        firmId: UUID,
+        actorId: String?,
+        facts: EngagementFacts,
+    ) = engagement(PracticeEvents.ENGAGEMENT_ENDED, firmId, actorId, facts)
+
+    override fun proposalSent(
+        firmId: UUID,
+        actorId: String?,
+        proposalId: UUID,
+        clientId: UUID,
+    ) = proposal(PracticeEvents.PROPOSAL_SENT, firmId, actorId, proposalId, clientId)
+
+    override fun proposalSigned(
+        firmId: UUID,
+        actorId: String?,
+        proposalId: UUID,
+        clientId: UUID,
+    ) = proposal(PracticeEvents.PROPOSAL_SIGNED, firmId, actorId, proposalId, clientId)
+
+    private fun engagement(
+        subject: String,
+        firmId: UUID,
+        actorId: String?,
+        facts: EngagementFacts,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            EngagementChanged(id, clock.instant(), firmId, actorId, facts.engagementId, facts.entityId, facts.serviceKey, facts.period)
+        add(id, subject, payload)
+    }
+
+    private fun proposal(
+        subject: String,
+        firmId: UUID,
+        actorId: String?,
+        proposalId: UUID,
+        clientId: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        add(id, subject, ProposalChanged(id, clock.instant(), firmId, actorId, proposalId, clientId))
     }
 
     private fun add(

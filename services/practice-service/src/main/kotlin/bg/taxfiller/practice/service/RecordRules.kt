@@ -4,6 +4,7 @@ import bg.taxfiller.practice.model.Caller
 import bg.taxfiller.practice.model.RecordChange
 import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.model.TransitionContext
+import bg.taxfiller.records.RecordAction
 import bg.taxfiller.records.Transition
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.util.UUID
@@ -40,6 +41,12 @@ interface RecordRules {
 
     /** Why [record] may not be deleted (`has_contacts`), or null. */
     fun deleteBlocker(record: StoredRecord): String? = null
+
+    /** The commands (not transitions) [caller] may give [record] now, such as a proposal's `send`; asked when it is not locked. */
+    fun commands(
+        caller: Caller,
+        record: StoredRecord,
+    ): List<RecordAction> = emptyList()
 
     /** The fields the server derives, added to records about to be shown. */
     fun decorate(

@@ -50,6 +50,14 @@ interface RecordReader {
         clientIds: Collection<UUID>,
     ): List<RecordRow>
 
+    /** Records of [table] whose `data` field [field] (one of [JdbcRecordRepository.FIELDS]) is [value]. */
+    fun withField(
+        table: String,
+        firmId: UUID,
+        field: String,
+        value: String,
+    ): List<RecordRow>
+
     /** How many records of [table] point at entity [entityId] (a contact role or a fact). */
     fun referencing(
         table: String,

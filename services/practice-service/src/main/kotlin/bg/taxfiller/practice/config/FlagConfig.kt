@@ -73,6 +73,10 @@ class PracticeFlagGate(
     }
 }
 
+/**
+ * The provider callback has no token, so the gate cannot know the firm: `ProposalSigningService` asks the flag itself
+ * once it has found the proposal's firm.
+ */
 @Configuration
 class FlagConfig {
     @Bean
@@ -95,7 +99,15 @@ class FlagConfig {
     fun practiceFlagGate(flags: FeatureFlags): WebMvcConfigurer =
         object : WebMvcConfigurer {
             override fun addInterceptors(registry: InterceptorRegistry) {
-                registry.addInterceptor(PracticeFlagGate(flags)).addPathPatterns("/v1/**").order(Ordered.HIGHEST_PRECEDENCE)
+                registry
+                    .addInterceptor(PracticeFlagGate(flags))
+                    .addPathPatterns("/v1/**")
+                    .excludePathPatterns(SIGN_CALLBACK)
+                    .order(Ordered.HIGHEST_PRECEDENCE)
             }
         }
+
+    private companion object {
+        const val SIGN_CALLBACK = "/v1/proposals/*/sign-callback"
+    }
 }

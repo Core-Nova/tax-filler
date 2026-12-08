@@ -19,6 +19,9 @@ class ArchitectureTest {
 
     @Test
     fun `every record type is known by the type its routes check`() {
-        listOf("client", "entity", "contact", "fact", "assignment").forEach { RecordKinds.ALL.of(it)?.type shouldBe it }
+        listOf("client", "entity", "contact", "fact", "assignment", "service", "engagement", "proposal").forEach {
+            RecordKinds.ALL.of(it)?.type shouldBe
+                it
+        }
     }
 }

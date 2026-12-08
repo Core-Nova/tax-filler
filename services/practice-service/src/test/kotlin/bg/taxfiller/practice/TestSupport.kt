@@ -47,6 +47,10 @@ const val CONSUMERS_OFF = "taxfiller.practice.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.practice.outbox.relay-enabled=false"
 const val PRACTICE_ON = "taxfiller.practice.flags.enabled=firm.practice"
 
+/** The e-signature callback key of the tests (made up; production reads it from a secret). */
+const val ESIGN_KEY = "test-only-callback-key"
+const val ESIGN_ON = "taxfiller.practice.esign.callback-secret=$ESIGN_KEY"
+
 @TestConfiguration
 class TestBeans {
     @Bean

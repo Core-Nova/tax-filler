@@ -77,6 +77,9 @@ class RecordDtoMapper(
                 "contact" to "contacts",
                 "fact" to "facts",
                 "assignment" to "assignments",
+                "service" to "services",
+                "engagement" to "engagements",
+                "proposal" to "proposals",
             )
     }
 }

@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -74,4 +75,59 @@ data class AssignmentData(
     val backupId: UUID? = null,
     @field:Size(max = 50) val teamIds: List<UUID>? = null,
     val restricted: Boolean? = null,
+)
+
+/** `Money`: a decimal amount as a string and its currency (BGN for periods up to 2025, EUR from 2026). */
+data class MoneyData(
+    @field:NotNull @field:Pattern(regexp = "^-?[0-9]+(\\.[0-9]{1,2})?$") val amount: String? = null,
+    @field:NotNull @field:Pattern(regexp = "BGN|EUR") val currency: String? = null,
+)
+
+/** `ServiceData`: a service of the firm's catalogue; [key] names it in engagements and proposal lines. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ServiceData(
+    @field:NotNull @field:Pattern(regexp = "^[a-z][a-z0-9_]{1,39}$") val key: String? = null,
+    @field:NotBlank @field:Size(max = 120) val name: String? = null,
+    @field:Pattern(regexp = "none|monthly|quarterly|yearly") val recurrence: String? = null,
+    @field:Valid val defaultFee: MoneyData? = null,
+    @field:Size(max = 500) val description: String? = null,
+)
+
+/** `EngagementData`: entity x service x period x fee. `proposalId` is the signed proposal that made it, set by the server. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class EngagementData(
+    @field:NotNull val entityId: UUID? = null,
+    @field:NotNull @field:Pattern(regexp = "^[a-z][a-z0-9_]{1,39}$") val serviceKey: String? = null,
+    @field:NotNull val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    @field:NotNull @field:Valid val fee: MoneyData? = null,
+    @field:Pattern(regexp = "per_period|one_off|per_hour") val feeUnit: String? = null,
+    val proposalId: UUID? = null,
+)
+
+/** One line of a proposal: a service for an entity (or the proposal's entity) from a date, at a fee. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ProposalLineData(
+    @field:NotNull @field:Pattern(regexp = "^[a-z][a-z0-9_]{1,39}$") val serviceKey: String? = null,
+    val entityId: UUID? = null,
+    val from: LocalDate? = null,
+    @field:NotNull @field:Valid val fee: MoneyData? = null,
+)
+
+/**
+ * `ProposalData`: a proposal and engagement letter. `total` (the lines' sum when they share a currency), `sentAt`,
+ * `signedAt` and `documentId` are set by the server.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ProposalData(
+    @field:NotNull val clientId: UUID? = null,
+    val entityId: UUID? = null,
+    @field:NotBlank @field:Size(max = 160) val title: String? = null,
+    val recipientId: UUID? = null,
+    val validUntil: LocalDate? = null,
+    @field:NotNull @field:Size(max = 50) @field:Valid val lines: List<ProposalLineData>? = null,
+    val total: MoneyData? = null,
+    val sentAt: Instant? = null,
+    val signedAt: Instant? = null,
+    val documentId: UUID? = null,
 )

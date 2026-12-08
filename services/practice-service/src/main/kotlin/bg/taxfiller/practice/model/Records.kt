@@ -21,6 +21,8 @@ data class Caller(
     /** The person to name in history lines and events (token `act.sub`, else `sub`). */
     val actorId: String get() = principal.auditActor
 
+    val actor: Actor get() = Actor(actorId, actorId)
+
     /**
      * Whether a firm role of the caller holds [permission]: only for the buttons a record offers (`actions`). Every
      * request is still decided by the permission guard.
@@ -31,6 +33,20 @@ data class Caller(
             .mapNotNull { FirmRole.fromKey(it) }
             .mapNotNull { FirmRoleBundles.BY_ROLE[it] }
             .any { wanted in it.permissions }
+    }
+}
+
+/**
+ * Who a change is written down for: [historyId] in history lines (a member, a contact or `system`), [eventId] in events
+ * (a member's account id, or null when the provider's callback or the system acted).
+ */
+data class Actor(
+    val historyId: String,
+    val eventId: String?,
+) {
+    companion object {
+        const val SYSTEM_ID = "system"
+        val SYSTEM = Actor(SYSTEM_ID, null)
     }
 }
 

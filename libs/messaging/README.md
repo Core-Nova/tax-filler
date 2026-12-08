@@ -16,8 +16,9 @@ and the NATS JetStream implementation (`Bus`, `DurableConsumer`). Commands are p
 (`FirmCreated`), `identity.member.joined.v1` (`MemberJoined`), `identity.member.deactivated.v1` (`MemberDeactivated`) and
 `identity.member.absence_set.v1` (`MemberAbsenceSet`); ids, firm role keys and dates only.
 `PracticeEvents` (AX06): stream `PRACTICE` (`practice.>`, 30 days), `practice.client.status_changed.v1`
-(`ClientStatusChanged`) and `practice.client.access_changed.v1` (`ClientAccessChanged`: `restricted` and the account ids
-assigned); ids and status codes only.
+(`ClientStatusChanged`), `practice.client.access_changed.v1` (`ClientAccessChanged`: `restricted` and the account ids
+assigned), `practice.engagement.created.v1` and `.ended.v1` (`EngagementChanged`: entity, service key, period code),
+`practice.proposal.sent.v1` and `.signed.v1` (`ProposalChanged`); ids and status codes only, never an amount.
 Revoked-grant cache (PV11): `RevokedGrantCache` is libs/security's `RevokedGrants` (libs/web's `PermissionGuard` reads it);
 it keeps a revoked grant id until the grant's planned end, at most 24 hours after the revocation, and reads the event
 payload (ISO or numeric times). `RevokedGrantFeed` fills it: one ordered, ephemeral consumer per instance (every

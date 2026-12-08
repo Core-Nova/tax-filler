@@ -21,4 +21,11 @@ class FirmTransactions(
             scope.bind(firmId)
             work()
         } as T
+
+    /**
+     * A transaction with no firm bound: row-level security shows it nothing, except what a policy opens on purpose
+     * (the provider callback finding its proposal's firm). Bind the firm with [inFirm] before touching records.
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun <T> withoutFirm(work: () -> T): T = tx.execute { work() } as T
 }

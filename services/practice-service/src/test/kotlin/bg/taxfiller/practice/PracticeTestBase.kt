@@ -1,5 +1,6 @@
 package bg.taxfiller.practice
 
+import bg.taxfiller.practice.client.SimpleSignatureProvider
 import bg.taxfiller.security.TestTokens
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -19,6 +20,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.HexFormat
 import java.util.UUID
 
 /** A firm member as the tests use them: their account id and a token for [roles] in [firm]. */
@@ -46,7 +48,7 @@ data class Answer(
  * members with tokens from [TestTokens], and short helpers for the record calls. Synthetic data only: made-up names,
  * random UUIDs.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, PRACTICE_ON])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, PRACTICE_ON, ESIGN_ON])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 abstract class PracticeTestBase {
@@ -206,4 +208,86 @@ abstract class PracticeTestBase {
             .query(String::class.java)
             .list()
             .map { json.readTree(it) }
+
+    /** Outbox payloads of [subject] whose [field] is [value], oldest first. */
+    protected fun outboxWhere(
+        subject: String,
+        field: String,
+        value: String,
+    ): List<JsonNode> =
+        jdbc
+            .sql("select payload::text from outbox_event where subject = ? and payload ->> ? = ? order by created_at, id")
+            .params(subject, field, value)
+            .query(String::class.java)
+            .list()
+            .map { json.readTree(it) }
+
+    /** A live catalogue service of [who]'s firm (a partner: `firm.manage`). */
+    protected fun service(
+        who: Member,
+        key: String,
+        recurrence: String = "monthly",
+    ): Answer =
+        create("services", who, mapOf("key" to key, "name" to "Example service $key", "recurrence" to recurrence)).also {
+            it.status shouldBe 201
+        }
+
+    protected fun entityOf(
+        who: Member,
+        clientId: String,
+    ): Answer =
+        create("entities", who, mapOf("clientId" to clientId, "name" to "Example Ltd", "entityKind" to "company")).also {
+            it.status shouldBe 201
+        }
+
+    protected fun contactOf(
+        who: Member,
+        clientId: String,
+    ): Answer =
+        create("contacts", who, mapOf("clientId" to clientId, "name" to "Example Signer", "roles" to listOf(mapOf("role" to "approver"))))
+            .also { it.status shouldBe 201 }
+
+    protected fun fee(
+        amount: String,
+        currency: String = "EUR",
+    ) = mapOf("amount" to amount, "currency" to currency)
+
+    /** `POST /v1/proposals/{id}/send`. */
+    protected fun send(
+        proposalId: String,
+        who: Member,
+        ifMatch: String?,
+        body: Map<String, Any?>? = mapOf("message" to "Please sign", "channel" to "portal"),
+    ): Answer =
+        read(
+            mvc
+                .post("/v1/proposals/$proposalId/send") {
+                    header("Authorization", "Bearer ${who.token}")
+                    if (ifMatch != null) header("If-Match", ifMatch)
+                    if (body != null) {
+                        contentType = MediaType.APPLICATION_JSON
+                        content = json.writeValueAsString(body)
+                    }
+                }.andReturn()
+                .response,
+        )
+
+    /** The provider's callback for [proposalId], signed with [key] (no token). */
+    protected fun signCallback(
+        proposalId: String,
+        body: Map<String, Any?>,
+        key: String = ESIGN_KEY,
+    ): Answer {
+        val bytes = json.writeValueAsBytes(body)
+        val signature = HexFormat.of().formatHex(SimpleSignatureProvider.sign(key, bytes))
+        return read(
+            mvc
+                .post("/v1/proposals/$proposalId/sign-callback") {
+                    header("X-Signature", signature)
+                    contentType = MediaType.APPLICATION_JSON
+                    content = bytes
+                }.andReturn()
+                .response,
+        )
+    }
 }

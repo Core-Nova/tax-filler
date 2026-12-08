@@ -5,23 +5,33 @@ import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.mapper.RecordDataValidator
 import bg.taxfiller.practice.mapper.RecordDtoMapper
 import bg.taxfiller.practice.model.ActiveFirmSource
+import bg.taxfiller.practice.model.RecordDataShape
 import bg.taxfiller.practice.model.RecordKinds
 import bg.taxfiller.practice.service.AssignmentRules
+import bg.taxfiller.practice.service.ClientActivation
 import bg.taxfiller.practice.service.ClientBulkService
 import bg.taxfiller.practice.service.ClientGroupRules
 import bg.taxfiller.practice.service.ClientReferences
 import bg.taxfiller.practice.service.ContactRules
+import bg.taxfiller.practice.service.EngagementEffects
+import bg.taxfiller.practice.service.EngagementEvents
+import bg.taxfiller.practice.service.EngagementPeriods
+import bg.taxfiller.practice.service.EngagementRules
 import bg.taxfiller.practice.service.EntityRules
 import bg.taxfiller.practice.service.FactRules
 import bg.taxfiller.practice.service.FirmTransactions
+import bg.taxfiller.practice.service.ProposalRules
 import bg.taxfiller.practice.service.RecordAccessService
 import bg.taxfiller.practice.service.RecordCommandService
 import bg.taxfiller.practice.service.RecordCore
 import bg.taxfiller.practice.service.RecordQueryService
+import bg.taxfiller.practice.service.RecordRules
 import bg.taxfiller.practice.service.RecordRulesRegistry
 import bg.taxfiller.practice.service.RecordStore
 import bg.taxfiller.practice.service.RecordTransitionService
 import bg.taxfiller.practice.service.RecordViews
+import bg.taxfiller.practice.service.ServiceCatalogue
+import bg.taxfiller.practice.service.ServiceRules
 import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.web.authz.PermissionGuard
@@ -31,11 +41,36 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import java.time.Clock
 
-/** Wiring of the record types (slice A: client groups, entities, contacts, facts, assignments) and their services. */
+/**
+ * Wiring of the record types (client groups, entities, contacts, facts, assignments, catalogue services, engagements,
+ * proposals) and their services.
+ */
 @Configuration
 class PracticeConfig {
     @Bean
     fun recordKinds(): RecordKinds = RecordKinds.ALL
+
+    @Bean
+    fun serviceCatalogue(store: RecordStore): ServiceCatalogue = ServiceCatalogue(store.reader, store.rows)
+
+    @Bean
+    fun engagementEvents(
+        catalogue: ServiceCatalogue,
+        events: PracticeEventRecorder,
+    ): EngagementEvents = EngagementEvents(EngagementPeriods(catalogue), events)
+
+    @Bean
+    fun engagementEffects(
+        events: EngagementEvents,
+        activation: ClientActivation,
+    ): EngagementEffects = EngagementEffects(events, activation)
+
+    @Bean
+    fun clientActivation(
+        store: RecordStore,
+        events: PracticeEventRecorder,
+        clock: Clock,
+    ): ClientActivation = ClientActivation(store, events, clock)
 
     @Bean
     fun clientReferences(
@@ -43,23 +78,64 @@ class PracticeConfig {
         guard: PermissionGuard,
     ): ClientReferences = ClientReferences(store.reader, store.rows, guard)
 
-    /** One rules object per record type; a new type registers its own here. */
     @Bean
-    fun recordRules(
+    fun clientGroupRules(
+        store: RecordStore,
+        events: PracticeEventRecorder,
+    ): RecordRules = ClientGroupRules(store.reader, store.rows, events)
+
+    @Bean
+    fun entityRules(
+        store: RecordStore,
+        clients: ClientReferences,
+    ): RecordRules = EntityRules(clients, store.reader)
+
+    @Bean
+    fun contactRules(clients: ClientReferences): RecordRules = ContactRules(clients)
+
+    @Bean
+    fun factRules(clients: ClientReferences): RecordRules = FactRules(clients)
+
+    @Bean
+    fun assignmentRules(
         store: RecordStore,
         clients: ClientReferences,
         projection: AccessProjection,
         events: PracticeEventRecorder,
-    ): RecordRulesRegistry =
-        RecordRulesRegistry(
-            listOf(
-                ClientGroupRules(store.reader, store.rows, events),
-                EntityRules(clients, store.reader),
-                ContactRules(clients),
-                FactRules(clients),
-                AssignmentRules(clients, store.reader, projection, events),
-            ),
-        )
+    ): RecordRules = AssignmentRules(clients, store.reader, projection, events)
+
+    @Bean
+    fun serviceRules(
+        store: RecordStore,
+        catalogue: ServiceCatalogue,
+    ): RecordRules = ServiceRules(catalogue, store.reader)
+
+    @Bean
+    fun engagementRules(
+        store: RecordStore,
+        clients: ClientReferences,
+        catalogue: ServiceCatalogue,
+        effects: EngagementEffects,
+        clock: Clock,
+    ): RecordRules = EngagementRules(clients, store.reader, catalogue, effects, clock)
+
+    @Bean
+    fun proposalRules(
+        store: RecordStore,
+        clients: ClientReferences,
+        catalogue: ServiceCatalogue,
+    ): RecordRules = ProposalRules(clients, store.reader, catalogue)
+
+    /** One rules object per record type (the beans above); a new type registers its own as a bean. */
+    @Bean
+    fun recordRules(rules: List<RecordRules>): RecordRulesRegistry = RecordRulesRegistry(rules)
+
+    /** Checks `data` against the type's `*Data` DTO. */
+    @Bean
+    fun recordDataShape(
+        json: ObjectMapper,
+        validator: Validator,
+    ): RecordDataShape = RecordDataValidator(json, validator)
 
     @Bean
     fun recordViews(
@@ -79,9 +155,9 @@ class PracticeConfig {
     @Bean
     fun recordCommandService(
         core: RecordCore,
+        shape: RecordDataShape,
         json: ObjectMapper,
-        validator: Validator,
-    ): RecordCommandService = RecordCommandService(core, RecordDataValidator(json, validator), json)
+    ): RecordCommandService = RecordCommandService(core, shape, json)
 
     @Bean
     fun recordTransitionService(

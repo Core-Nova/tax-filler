@@ -3,15 +3,21 @@ package bg.taxfiller.practice.mapper
 import bg.taxfiller.practice.dto.AssignmentData
 import bg.taxfiller.practice.dto.ClientGroupData
 import bg.taxfiller.practice.dto.ContactData
+import bg.taxfiller.practice.dto.EngagementData
 import bg.taxfiller.practice.dto.EntityData
 import bg.taxfiller.practice.dto.FactData
+import bg.taxfiller.practice.dto.ProposalData
+import bg.taxfiller.practice.dto.ServiceData
 import bg.taxfiller.practice.model.AssignmentKind
 import bg.taxfiller.practice.model.ClientGroupKind
 import bg.taxfiller.practice.model.ContactKind
+import bg.taxfiller.practice.model.EngagementKind
 import bg.taxfiller.practice.model.EntityKind
 import bg.taxfiller.practice.model.FactKind
 import bg.taxfiller.practice.model.FieldProblem
+import bg.taxfiller.practice.model.ProposalKind
 import bg.taxfiller.practice.model.RecordDataShape
+import bg.taxfiller.practice.model.ServiceKind
 import bg.taxfiller.practice.model.ValidationFailedException
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.JsonNode
@@ -61,6 +67,9 @@ class RecordDataValidator(
                 ContactKind.type to ContactData::class.java,
                 FactKind.type to FactData::class.java,
                 AssignmentKind.type to AssignmentData::class.java,
+                ServiceKind.type to ServiceData::class.java,
+                EngagementKind.type to EngagementData::class.java,
+                ProposalKind.type to ProposalData::class.java,
             )
     }
 }

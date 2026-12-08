@@ -26,11 +26,11 @@ class ServedContractTest {
         fun database(registry: DynamicPropertyRegistry) = databaseProperties(registry)
 
         /**
-         * Records of the later slices of AX06 (B: services, engagements, proposals; C: powers of attorney, KEP register,
-         * intake forms, portal access): in the contract, not built yet. Each slice removes its prefixes.
+         * Records of the last slice of AX06 (C: powers of attorney, KEP register, intake forms, portal access): in the
+         * contract, not built yet. The slice removes its prefixes.
          */
         private val NOT_BUILT_YET =
-            listOf("services", "engagements", "proposals", "poas", "keps", "intake-forms", "portal-access")
+            listOf("poas", "keps", "intake-forms", "portal-access")
                 .flatMap { path -> listOf("GET", "POST", "PATCH", "DELETE").map { "$it /v1/$path" } }
                 .toSet()
     }

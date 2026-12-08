@@ -993,7 +993,7 @@ components:
     LockReason:
       type: string
       description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
-      enum: [invoice_issued, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
+      enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
     ConflictProblem:
       description: A 409
       allOf:

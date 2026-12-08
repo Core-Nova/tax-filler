@@ -77,6 +77,20 @@ class JdbcRecordRepository(
             .list()
     }
 
+    override fun withField(
+        table: String,
+        firmId: UUID,
+        field: String,
+        value: String,
+    ): List<RecordRow> {
+        require(field in FIELDS) { "not a searchable field: $field" }
+        return jdbc
+            .sql("select $COLUMNS from ${checked(table)} t where t.firm_id = ? and t.data ->> '$field' = ? order by t.created_at, t.id")
+            .params(firmId, value)
+            .query(::row)
+            .list()
+    }
+
     override fun referencing(
         table: String,
         firmId: UUID,
@@ -184,6 +198,9 @@ class JdbcRecordRepository(
         )
 
     companion object {
+        /** `data` fields [withField] may match: a service's key, an engagement's service and proposal. */
+        val FIELDS = setOf("key", "serviceKey", "proposalId")
+
         /** `sort` keys the lists accept and their columns. */
         val SORTS = mapOf("name" to "t.label", "createdAt" to "t.created_at", "updatedAt" to "t.updated_at", "status" to "t.status")
 

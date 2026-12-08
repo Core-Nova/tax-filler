@@ -29,8 +29,17 @@ interface RecordKind {
     /** Fields the server fills; ignored when a client sends them. */
     val readOnlyFields: Set<String> get() = emptySet()
 
+    /**
+     * False for a record that belongs to no client group (the service catalogue): it is stored with `client_id = id`,
+     * and the decision function sees it as a firm record without a client.
+     */
+    val clientScoped: Boolean get() = true
+
     /** Why the record itself no longer changes (its own status), or null. */
     fun ownLock(record: StoredRecord): RecordLock? = null
+
+    /** Whether its moves still work under its own [lock] (a former client's take back, withdrawing a sent proposal). */
+    fun movableWhileLocked(lock: RecordLock): Boolean = false
 }
 
 /** The tables of the record types; repositories accept no other names. */
@@ -40,7 +49,10 @@ object RecordTables {
     const val CONTACT = "contact"
     const val FACT = "fact"
     const val ASSIGNMENT = "assignment"
-    val ALL = setOf(CLIENT_GROUP, ENTITY, CONTACT, FACT, ASSIGNMENT)
+    const val SERVICE = "service"
+    const val ENGAGEMENT = "engagement"
+    const val PROPOSAL = "proposal"
+    val ALL = setOf(CLIENT_GROUP, ENTITY, CONTACT, FACT, ASSIGNMENT, SERVICE, ENGAGEMENT, PROPOSAL)
 }
 
 /** Catalogue keys used here (contracts/permissions/catalogue.yaml). */
@@ -50,11 +62,14 @@ object PracticePermissions {
     const val CLIENT_ASSIGN = "client.assign"
     const val CLIENT_OFFBOARD = "client.offboard"
     const val CLIENT_RESTRICTED_READ = "client.restricted.read"
+    const val FIRM_MANAGE = "firm.manage"
+    const val PROPOSAL_WRITE = "proposal.write"
+    const val PORTAL_SIGN = "portal.sign"
 }
 
 /**
- * Client group (demo `LIFE.grp`): prospect, client, leaving (handover), former. `prospect` becomes `client` when the
- * proposal is signed and the AML file approved (events, later slices), not by hand. Offboarding asks for the
+ * Client group (demo `LIFE.grp`): prospect, client, leaving (handover), former. `prospect` becomes `client` when one
+ * of its proposals is signed or an engagement of it starts (`ClientActivation`), never by hand. Offboarding asks for the
  * handover date; a former client is locked (`client_former`) until it is taken back.
  */
 object ClientGroupKind : RecordKind {
@@ -84,6 +99,8 @@ object ClientGroupKind : RecordKind {
 
     override fun ownLock(record: StoredRecord): RecordLock? =
         if (record.status == FORMER) RecordLock(LockReason.CLIENT_FORMER, record.updatedAt) else null
+
+    override fun movableWhileLocked(lock: RecordLock): Boolean = lock.reason == LockReason.CLIENT_FORMER
 }
 
 /** Company or person in a client group (demo `LIFE.ent`): active, dormant (no activity), closed. */
@@ -145,6 +162,116 @@ object AssignmentKind : RecordKind {
     override val machine = StateMachine<TransitionContext>(type, mapOf("active" to Tone.SUCCESS), emptyList())
 }
 
+/** A service the firm offers (demo `LIFE.svc`): offered (`live`) or retired. Firm-wide, of no client group. */
+object ServiceKind : RecordKind {
+    const val LIVE = "live"
+    const val RETIRED = "retired"
+
+    override val type = "service"
+    override val table = RecordTables.SERVICE
+    override val initialStatus = LIVE
+    override val writePermission = PracticePermissions.FIRM_MANAGE
+    override val clientScoped = false
+
+    override val machine =
+        StateMachine<TransitionContext>(
+            type,
+            mapOf(LIVE to Tone.SUCCESS, RETIRED to Tone.NEUTRAL),
+            listOf(
+                Transition("retire", setOf(LIVE), RETIRED, PracticePermissions.FIRM_MANAGE),
+                Transition("offer", setOf(RETIRED), LIVE, PracticePermissions.FIRM_MANAGE),
+            ),
+        )
+}
+
+/** Entity x service x period x fee: active from its creation, ended with an end date. */
+object EngagementKind : RecordKind {
+    const val ACTIVE = "active"
+    const val ENDED = "ended"
+    const val END_DATE = "endDate"
+
+    override val type = "engagement"
+    override val table = RecordTables.ENGAGEMENT
+    override val initialStatus = ACTIVE
+    override val writePermission = PracticePermissions.CLIENT_WRITE
+    override val readOnlyFields = setOf("proposalId")
+
+    override val machine =
+        StateMachine<TransitionContext>(
+            type,
+            mapOf(ACTIVE to Tone.SUCCESS, ENDED to Tone.NEUTRAL),
+            listOf(Transition("end", setOf(ACTIVE), ENDED, PracticePermissions.CLIENT_WRITE, listOf(END_DATE))),
+        )
+}
+
+/**
+ * Proposal and engagement letter (demo `LIFE.prop`): draft, sent, viewed, signed, declined, withdrawn. The firm's own
+ * moves ([machine]) are withdraw, decline (the client said no) and reopen as a draft. Sending (`/send`) and what the
+ * e-signature provider reports (viewed, signed, declined) are [commands], not transitions. Out for signature it is
+ * locked (`proposal_sent`, it can still be withdrawn); signed, it never changes again (`proposal_signed`).
+ */
+object ProposalKind : RecordKind {
+    const val DRAFT = "draft"
+    const val SENT = "sent"
+    const val VIEWED = "viewed"
+    const val SIGNED = "signed"
+    const val DECLINED = "declined"
+    const val WITHDRAWN = "withdrawn"
+    const val SEND = "send"
+
+    override val type = "proposal"
+    override val table = RecordTables.PROPOSAL
+    override val initialStatus = DRAFT
+    override val writePermission = PracticePermissions.PROPOSAL_WRITE
+    override val readOnlyFields = setOf("total", "sentAt", "signedAt", "documentId")
+
+    private val tones =
+        mapOf(
+            DRAFT to Tone.NEUTRAL,
+            SENT to Tone.INFO,
+            VIEWED to Tone.WARNING,
+            SIGNED to Tone.SUCCESS,
+            DECLINED to Tone.DANGER,
+            WITHDRAWN to Tone.NEUTRAL,
+        )
+
+    override val machine =
+        StateMachine<TransitionContext>(
+            type,
+            tones,
+            listOf(
+                Transition("withdraw", setOf(SENT, VIEWED), WITHDRAWN, PracticePermissions.PROPOSAL_WRITE),
+                Transition("decline", setOf(SENT, VIEWED), DECLINED, PracticePermissions.PROPOSAL_WRITE),
+                Transition("reopen", setOf(DECLINED, WITHDRAWN), DRAFT, PracticePermissions.PROPOSAL_WRITE),
+            ),
+        )
+
+    /**
+     * `/send` (a member with `proposal.write`, checked before the handler) and the provider's outcomes (the signer's
+     * right, `portal.sign`; the callback's signature stands for it). No guards: the context is empty.
+     */
+    val commands =
+        StateMachine<Unit>(
+            type,
+            tones,
+            listOf(
+                Transition(SEND, setOf(DRAFT), SENT, PracticePermissions.PROPOSAL_WRITE),
+                Transition("view", setOf(SENT), VIEWED, PracticePermissions.PORTAL_SIGN),
+                Transition("sign", setOf(SENT, VIEWED), SIGNED, PracticePermissions.PORTAL_SIGN),
+                Transition("decline", setOf(SENT, VIEWED), DECLINED, PracticePermissions.PORTAL_SIGN),
+            ),
+        )
+
+    override fun ownLock(record: StoredRecord): RecordLock? =
+        when (record.status) {
+            SENT, VIEWED -> RecordLock(LockReason.PROPOSAL_SENT, record.updatedAt)
+            SIGNED -> RecordLock(LockReason.PROPOSAL_SIGNED, record.updatedAt)
+            else -> null
+        }
+
+    override fun movableWhileLocked(lock: RecordLock): Boolean = lock.reason == LockReason.PROPOSAL_SENT
+}
+
 /** Every record type of the service, by type key (the `resource` of `@Requires`). */
 class RecordKinds(
     kinds: List<RecordKind>,
@@ -154,6 +281,9 @@ class RecordKinds(
     fun of(type: String): RecordKind? = byType[type]
 
     companion object {
-        val ALL = RecordKinds(listOf(ClientGroupKind, EntityKind, ContactKind, FactKind, AssignmentKind))
+        val ALL =
+            RecordKinds(
+                listOf(ClientGroupKind, EntityKind, ContactKind, FactKind, AssignmentKind, ServiceKind, EngagementKind, ProposalKind),
+            )
     }
 }

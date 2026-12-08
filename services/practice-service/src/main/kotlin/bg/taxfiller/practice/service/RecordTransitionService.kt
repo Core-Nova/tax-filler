@@ -9,7 +9,6 @@ import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.IfMatch
 import bg.taxfiller.records.RecordRef
-import bg.taxfiller.records.requireUnlocked
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.authz.PermissionGuard
@@ -23,8 +22,8 @@ data class MoveCommand(
 )
 
 /**
- * Moves a record along its state machine: the version read (`If-Match`), the lock (a record locked by its own status,
- * a former client, may still make the move out of it), the move itself (409 `transition_not_allowed`), its guard and
+ * Moves a record along its state machine: the version read (`If-Match`), the lock (a record whose own lock allows it,
+ * a former client or a sent proposal, may still move), the move itself (409 `transition_not_allowed`), its guard and
  * permission (403), then the type's rules, a history line and the type's events in one transaction.
  */
 class RecordTransitionService(
@@ -46,11 +45,10 @@ class RecordTransitionService(
         transactions.inFirm(caller.firmId) {
             val current = store.reader.findForUpdate(kind.table, caller.firmId, id)?.let(store.rows::toModel) ?: throw NotFoundException()
             IfMatch.require(command.ifMatch, current.version)
-            if (kind.ownLock(current) == null) requireUnlocked(views.lockOf(kind, current))
+            views.requireMovable(kind, current)
             val context = TransitionContext(caller, current, command.input)
             val move = kind.machine.move(current.status, command.to, context)
-            val resource = ClientReferences.resourceOf(current.firmId, current.clientId, kind.type, current.id)
-            guard.require(caller.principal, Permission.fromKey(move.permission)!!, resource)
+            guard.require(caller.principal, Permission.fromKey(move.permission)!!, ClientReferences.resourceOf(kind, current))
             val typeRules = rules.of(kind.type)
             val now = clock.instant()
             val updated =

@@ -3,7 +3,9 @@ package bg.taxfiller.practice.dto
 import com.fasterxml.jackson.annotation.JsonInclude
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
+import java.time.Instant
 import java.util.UUID
 
 // The query parameters of each list (contract `parameters`), bound from the query string. `limit` and `cursor` are
@@ -46,6 +48,51 @@ data class AssignmentListParams(
     val sort: String? = null,
     val limit: Int? = null,
     val cursor: String? = null,
+)
+
+/** `GET /v1/services`. */
+data class ServiceListParams(
+    val status: String? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/engagements`. */
+data class EngagementListParams(
+    val status: String? = null,
+    val client: UUID? = null,
+    val entity: UUID? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/proposals`. */
+data class ProposalListParams(
+    val status: String? = null,
+    val client: UUID? = null,
+    val assignee: UUID? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `SendProposalRequest`: the cover text (to the provider only) and how the signer is reached. */
+data class SendProposalRequest(
+    @field:Size(max = 1000) val message: String? = null,
+    @field:Pattern(regexp = "portal|email") val channel: String? = null,
+)
+
+/** `SignCallback`: what the e-signature provider reports; read only after its signature is verified. */
+data class SignCallback(
+    @field:NotBlank @field:Size(max = 80) val eventId: String? = null,
+    @field:NotBlank @field:Pattern(regexp = "viewed|signed|declined") val outcome: String? = null,
+    val occurredAt: Instant? = null,
+    @field:Size(max = 200) val signedDocumentRef: String? = null,
 )
 
 /** `TransitionRequest`: the target status (one of the record's `actions`) and the fields the move asks for. */

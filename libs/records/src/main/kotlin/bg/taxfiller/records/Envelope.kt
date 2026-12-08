@@ -45,6 +45,7 @@ enum class LockReason(
     @get:JsonValue val key: String,
 ) {
     INVOICE_ISSUED("invoice_issued"),
+    PROPOSAL_SENT("proposal_sent"),
     PROPOSAL_SIGNED("proposal_signed"),
     JOB_FILED("job_filed"),
     MAIL_SENT("mail_sent"),

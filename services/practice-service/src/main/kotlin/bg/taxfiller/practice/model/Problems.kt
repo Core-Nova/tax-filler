@@ -23,3 +23,6 @@ class ValidationFailedException(
     ) {
     constructor(field: String, code: String) : this(listOf(FieldProblem(field, code)))
 }
+
+/** 401 `invalid_signature`: an e-signature callback that is not signed with the provider's key. */
+class InvalidSignatureException : ProblemException(HttpStatus.UNAUTHORIZED, "invalid_signature", "The callback signature is not valid")

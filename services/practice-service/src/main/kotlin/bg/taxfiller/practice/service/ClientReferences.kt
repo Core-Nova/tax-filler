@@ -3,6 +3,7 @@ package bg.taxfiller.practice.service
 import bg.taxfiller.practice.mapper.RecordRowMapper
 import bg.taxfiller.practice.model.Caller
 import bg.taxfiller.practice.model.ClientGroupKind
+import bg.taxfiller.practice.model.RecordKind
 import bg.taxfiller.practice.model.RecordTables
 import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.model.ValidationFailedException
@@ -28,17 +29,21 @@ class ClientReferences(
     private val rows: RecordRowMapper,
     private val guard: PermissionGuard,
 ) {
-    /** The client group [clientId] when [caller] holds [permission] on it and it is not former (locked). */
+    /**
+     * The client group [clientId] when [caller] holds [permission] on it and it is not former (locked). [field] names
+     * the request field that led to it in the error (`clientId`, or `entityId` for an engagement).
+     */
     fun requireClient(
         caller: Caller,
         clientId: UUID?,
         permission: String,
+        field: String = CLIENT_ID,
     ): StoredRecord {
-        val client = clientId?.let { reader.find(RecordTables.CLIENT_GROUP, caller.firmId, it) } ?: throw unknown(CLIENT_ID)
+        val client = clientId?.let { reader.find(RecordTables.CLIENT_GROUP, caller.firmId, it) } ?: throw unknown(field)
         val decision =
             guard.decide(Subjects.of(caller.principal), listOf(Permission.fromKey(permission)!!), resourceOf(client.firmId, client.id))
         if (decision is Decision.Deny) {
-            throw if (decision.reason == DenyReason.NOT_FOUND) unknown(CLIENT_ID) else ForbiddenException(decision.reason.code)
+            throw if (decision.reason == DenyReason.NOT_FOUND) unknown(field) else ForbiddenException(decision.reason.code)
         }
         if (client.status == ClientGroupKind.FORMER) throw RecordLockedException(LockReason.CLIENT_FORMER)
         return rows.toModel(client)
@@ -76,5 +81,16 @@ class ClientReferences(
             type: String = ClientGroupKind.type,
             id: UUID = clientId,
         ): Resource = Resource(type, id.toString(), owner = null, firm = firmId.toString(), client = clientId.toString())
+
+        /** [record] of [kind] as the decision function sees it; a record of no client group (a service) has no `client`. */
+        fun resourceOf(
+            kind: RecordKind,
+            record: StoredRecord,
+        ): Resource =
+            if (kind.clientScoped) {
+                resourceOf(record.firmId, record.clientId, kind.type, record.id)
+            } else {
+                Resource(kind.type, record.id.toString(), owner = null, firm = record.firmId.toString())
+            }
     }
 }

@@ -2,7 +2,10 @@ package bg.taxfiller.practice.config
 
 import org.springframework.boot.context.properties.ConfigurationProperties
 
-/** `taxfiller.practice`: NATS, the member consumers, the outbox relay and the flags this environment turns on. */
+/**
+ * `taxfiller.practice`: NATS, the member consumers, the outbox relay, the flags this environment turns on and the
+ * e-signature callback key.
+ */
 @ConfigurationProperties("taxfiller.practice")
 data class PracticeProperties(
     val natsUrl: String = "nats://localhost:4222",
@@ -10,6 +13,7 @@ data class PracticeProperties(
     val consumersEnabled: Boolean = true,
     val outbox: Outbox = Outbox(),
     val flags: Flags = Flags(),
+    val esign: Esign = Esign(),
 ) {
     data class Outbox(
         /** On by default; tests switch it off and run the relay themselves. */
@@ -19,6 +23,11 @@ data class PracticeProperties(
         val baseBackoffSeconds: Long = 5,
         val maxBackoffSeconds: Long = 900,
         val retentionDays: Long = 7,
+    )
+
+    data class Esign(
+        /** The shared HMAC key of the e-signature callbacks (`X-Signature`); empty refuses every callback. */
+        val callbackSecret: String = "",
     )
 
     data class Flags(

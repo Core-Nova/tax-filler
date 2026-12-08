@@ -323,7 +323,7 @@ export interface components {
          * @description Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
          * @enum {string}
          */
-        LockReason: "invoice_issued" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked";
+        LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked";
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */

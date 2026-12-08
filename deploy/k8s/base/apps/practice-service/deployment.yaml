@@ -47,6 +47,10 @@ spec:
           env:
             - name: PRACTICE_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            # the e-signature callback key; while the secret is absent every provider callback is refused (401)
+            - name: PRACTICE_ESIGN_CALLBACK_SECRET
+              valueFrom:
+                { secretKeyRef: { name: practice-esign, key: CALLBACK_SECRET, optional: true } }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 768Mi }

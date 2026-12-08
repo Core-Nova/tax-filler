@@ -469,7 +469,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a catalogue service
-         * @description 409 `delete_not_allowed` with a `reason` when other records depend on it.
+         * @description 409 `delete_not_allowed` with `reason` `has_engagements` when engagements use it (retire it instead).
          */
         delete: operations["deleteService"];
         options?: never;
@@ -552,7 +552,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a engagement
-         * @description 409 `delete_not_allowed` with a `reason` when other records depend on it.
+         * @description 409 `delete_not_allowed` with `reason` `from_proposal` when a signed proposal made it (end it instead). Deleting an active engagement emits `engagement.ended`.
          */
         delete: operations["deleteEngagement"];
         options?: never;
@@ -575,7 +575,7 @@ export interface paths {
         put?: never;
         /**
          * Move a engagement to another status
-         * @description Moves the engagement to another status; `actions` on the record lists what is allowed now.
+         * @description Moves the engagement to another status (`end`, input `endDate`, default its `to` or today); `actions` on the record lists what is allowed now. Ending emits `engagement.ended`.
          */
         post: operations["transitionEngagement"];
         delete?: never;
@@ -642,7 +642,7 @@ export interface paths {
         head?: never;
         /**
          * Edit a proposal or engagement letter
-         * @description JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`.
+         * @description JSON Merge Patch of `data`. A locked record answers 409 `record_locked` with `lockReason`; a proposal out for signature is locked (`proposal_sent`) until it is withdrawn, a signed one for good (`proposal_signed`).
          */
         patch: operations["updateProposal"];
         trace?: never;
@@ -696,7 +696,9 @@ export interface paths {
         /**
          * Send a proposal for e-signature
          * @description Moves a draft to `sent`, asks the e-signature provider for a signing request and emits `proposal.sent`.
-         *     The proposal must have at least one line and a recipient contact, else 400 `validation_failed`.
+         *     The proposal must have at least one line, an entity on every line (or on the proposal) and a recipient who is
+         *     an active contact of the client, else 400 `validation_failed` naming each field. Not a draft: 409
+         *     `transition_not_allowed`. While sent it is locked (`proposal_sent`). `message` goes to the provider only.
          */
         post: operations["sendProposal"];
         delete?: never;
@@ -715,11 +717,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * E-signature provider webhook (signed or declined)
-         * @description Called by the provider through the gateway route `/webhooks/esign/*`. The signature header is verified
-         *     against the provider key before anything is read; a bad signature is 401 `invalid_signature`. Repeated
-         *     `eventId`s change nothing. A `signed` event locks the proposal (`proposal_signed`), creates its engagements in
-         *     the same transaction and emits `proposal.signed`. No firm token is present: the firm is read from the proposal.
+         * E-signature provider webhook (viewed, signed or declined)
+         * @description Called by the provider through the gateway route `/webhooks/esign/*`. The signature header (hex HMAC-SHA256
+         *     of the raw body) is verified against the provider key before anything is read; a bad signature is 401
+         *     `invalid_signature`. Repeated `eventId`s change nothing. `viewed` moves sent to viewed; `declined` and
+         *     `signed` take sent or viewed (else 409 `transition_not_allowed`). A `signed` event locks the proposal
+         *     (`proposal_signed`), creates its engagements in the same transaction, makes a prospect a client and emits
+         *     `proposal.signed`. No firm token is present: the firm is read from the proposal's signing request, and the
+         *     firm's `firm.practice` flag applies (404 when off).
          */
         post: operations["proposalSignCallback"];
         delete?: never;
@@ -1132,7 +1137,7 @@ export interface components {
          * @description Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
          * @enum {string}
          */
-        LockReason: "invoice_issued" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked";
+        LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked";
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
@@ -1465,7 +1470,7 @@ export interface components {
              * Format: uuid
              * @description The signed proposal that created it
              */
-            proposalId?: string | null;
+            readonly proposalId?: string | null;
         };
         Engagement: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["EngagementData"];
@@ -1506,14 +1511,14 @@ export interface components {
             }[];
             readonly total?: components["schemas"]["Money"] | null;
             /** Format: date-time */
-            sentAt?: string | null;
+            readonly sentAt?: string | null;
             /** Format: date-time */
-            signedAt?: string | null;
+            readonly signedAt?: string | null;
             /**
              * Format: uuid
-             * @description The signed letter in document-service
+             * @description The signed letter in document-service (set when document-service stores it; not yet)
              */
-            documentId?: string | null;
+            readonly documentId?: string | null;
         };
         Proposal: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["ProposalData"];
@@ -1668,8 +1673,11 @@ export interface components {
         SignCallback: {
             /** @description Provider event id; repeats are ignored */
             eventId: string;
-            /** @enum {string} */
-            outcome: "signed" | "declined";
+            /**
+             * @description `viewed`: the signer opened it (the demo's "Opened by the client")
+             * @enum {string}
+             */
+            outcome: "viewed" | "signed" | "declined";
             /** Format: date-time */
             occurredAt?: string;
             /** @description Provider reference of the signed file */

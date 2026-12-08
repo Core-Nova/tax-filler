@@ -27,15 +27,7 @@ export const KOTLIN_SOURCES = {
  * controller yet (matrix: "pending"). Each slice removes the prefixes it builds; the list may only shrink.
  */
 export const KOTLIN_PENDING = {
-  'practice.yaml': [
-    '/v1/services',
-    '/v1/engagements',
-    '/v1/proposals',
-    '/v1/poas',
-    '/v1/keps',
-    '/v1/intake-forms',
-    '/v1/portal-access',
-  ],
+  'practice.yaml': ['/v1/poas', '/v1/keps', '/v1/intake-forms', '/v1/portal-access'],
 };
 const RETIRED_ANNOTATIONS = ['x-scopes', 'x-roles', 'x-subject-rule'];
 /** Error codes replaced by the catalogue's deny reasons (PV06, PV07); a contract must not name them any more. */

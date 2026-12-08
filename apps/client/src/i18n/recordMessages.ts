@@ -36,6 +36,7 @@ export const recordMessages = {
     'record.history.kind.system': 'Системна промяна',
     'record.history.changes': 'Променени: {fields}',
     'record.lock.invoice_issued': 'Към записа има издадена фактура, затова не може да се променя.',
+    'record.lock.proposal_sent': 'Офертата е изпратена за подпис. Оттегли я, за да я промениш.',
     'record.lock.proposal_signed': 'Офертата е подписана и не може да се променя.',
     'record.lock.job_filed': 'Декларацията е подадена. Отвори работата отново или добави поправка.',
     'record.lock.mail_sent': 'Писмото е изпратено и не може да се променя.',
@@ -98,6 +99,7 @@ export const recordMessages = {
     'record.history.changes': 'Changed: {fields}',
     'record.lock.invoice_issued':
       'An invoice has been issued for this record, so it cannot change.',
+    'record.lock.proposal_sent': 'The proposal is out for signature. Withdraw it to change it.',
     'record.lock.proposal_signed': 'The proposal is signed and cannot change.',
     'record.lock.job_filed': 'This return is filed. Reopen the job or add a correction.',
     'record.lock.mail_sent': 'The message is sent and cannot change.',

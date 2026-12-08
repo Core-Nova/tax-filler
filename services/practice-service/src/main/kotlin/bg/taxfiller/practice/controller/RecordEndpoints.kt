@@ -102,7 +102,8 @@ class RecordEndpoints(
         return queries.history(target.kind, mapper.caller(target.principal), target.id, page)
     }
 
-    private fun <D> ok(
+    /** 200 with the record and its `ETag`, for a command that returns the record (a proposal's `send`). */
+    fun <D> ok(
         view: RecordView,
         dataClass: Class<D>,
     ): ResponseEntity<RecordEnvelope<D>> =

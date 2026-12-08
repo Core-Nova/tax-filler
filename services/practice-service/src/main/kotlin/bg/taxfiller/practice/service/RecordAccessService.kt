@@ -12,6 +12,7 @@ import java.util.UUID
  * Finds the record of a `/{id}` route for the check before the handler: looked up in the caller's active firm only
  * (bound for row-level security), so another firm's record does not exist (404). The resource carries the record's
  * firm and client group, so the decision function hides a restricted client from people not assigned to it (404 too).
+ * A catalogue service belongs to no client group and is a plain firm record.
  */
 class RecordAccessService(
     private val kinds: RecordKinds,
@@ -28,7 +29,7 @@ class RecordAccessService(
         val recordId = runCatching { UUID.fromString(id) }.getOrNull() ?: return null
         val firm = activeFirm.current() ?: return null
         val row = transactions.inFirm(firm) { reader.find(kind.table, firm, recordId) } ?: return null
-        val resource = ClientReferences.resourceOf(row.firmId, row.clientId, type, row.id)
-        return OwnedResource(resource, rows.toModel(row))
+        val record = rows.toModel(row)
+        return OwnedResource(ClientReferences.resourceOf(kind, record), record)
     }
 }

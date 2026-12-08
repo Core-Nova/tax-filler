@@ -2,6 +2,7 @@ import type { LockReason, RecordLock } from '@taxfiller/api-types';
 
 const REASONS: LockReason[] = [
   'invoice_issued',
+  'proposal_sent',
   'proposal_signed',
   'job_filed',
   'mail_sent',
