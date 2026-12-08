@@ -58,6 +58,34 @@ class IsolationAndEventsTest : PracticeTestBase() {
     }
 
     @Test
+    fun `row-level security covers the registers, intake forms and portal access`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val client = newClient(partner)
+        val entity = create("entities", partner, mapOf("clientId" to client.id, "name" to "Example Ltd", "entityKind" to "company"))
+        val contact =
+            create(
+                "contacts",
+                partner,
+                mapOf(
+                    "clientId" to client.id,
+                    "name" to "Example Person",
+                    "roles" to listOf(mapOf("role" to "owner")),
+                ),
+            )
+        create("poas", partner, mapOf("clientId" to client.id, "entityId" to entity.id, "scope" to "vat")).status shouldBe 201
+        create("keps", partner, mapOf("holderId" to partner.sub, "expiresOn" to "2027-01-31")).status shouldBe 201
+        create("intake-forms", partner, mapOf("clientId" to client.id)).status shouldBe 201
+        val access = create("portal-access", partner, mapOf("clientId" to client.id, "contactId" to contact.id, "rights" to listOf("sign")))
+        move("portal-access/${access.id}", partner, access.ifMatch(), "active", mapOf("accountId" to someone())).status shouldBe 200
+        listOf("poa", "kep", "intake_form", "client_portal_access", "portal_access").forEach { table ->
+            (count(table, firm) > 0) shouldBe true
+            count(table, newFirm()) shouldBe 0
+            count(table, null) shouldBe 0
+        }
+    }
+
+    @Test
     fun `a member deactivated in identity is refused at once, and let in again when they rejoin`() {
         val firm = newFirm()
         val partner = partner(firm)

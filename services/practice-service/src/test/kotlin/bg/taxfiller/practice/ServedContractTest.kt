@@ -24,15 +24,6 @@ class ServedContractTest {
         @JvmStatic
         @DynamicPropertySource
         fun database(registry: DynamicPropertyRegistry) = databaseProperties(registry)
-
-        /**
-         * Records of the last slice of AX06 (C: powers of attorney, KEP register, intake forms, portal access): in the
-         * contract, not built yet. The slice removes its prefixes.
-         */
-        private val NOT_BUILT_YET =
-            listOf("poas", "keps", "intake-forms", "portal-access")
-                .flatMap { path -> listOf("GET", "POST", "PATCH", "DELETE").map { "$it /v1/$path" } }
-                .toSet()
     }
 
     @Autowired lateinit var openApi: OpenApiWebMvcResource
@@ -40,7 +31,7 @@ class ServedContractTest {
     @Test
     fun `the served API matches the contract file`() {
         val served = String(openApi.openapiJson(MockHttpServletRequest(), "/v3/api-docs", Locale.ENGLISH))
-        val problems = ServedContract.problems(served, ServedContract.contractFile("practice"), NOT_BUILT_YET)
+        val problems = ServedContract.problems(served, ServedContract.contractFile("practice"))
         withClue(problems.joinToString(System.lineSeparator())) { problems.shouldBeEmpty() }
     }
 }

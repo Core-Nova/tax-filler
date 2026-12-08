@@ -4,8 +4,11 @@ import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ClientStatusChanged
 import bg.taxfiller.messaging.EngagementChanged
 import bg.taxfiller.messaging.OutboxWriter
+import bg.taxfiller.messaging.PoaSigned
+import bg.taxfiller.messaging.PortalAccessChanged
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.ProposalChanged
+import bg.taxfiller.records.PortalGrant
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Clock
 import java.util.UUID
@@ -65,6 +68,21 @@ interface PracticeEventRecorder {
         proposalId: UUID,
         clientId: UUID,
     )
+
+    fun poaSigned(
+        firmId: UUID,
+        actorId: String?,
+        poaId: UUID,
+        clientId: UUID,
+    )
+
+    /** A portal access after a change ([grant]: its state now; not active when invited, removed or deleted). */
+    fun portalAccessChanged(
+        firmId: UUID,
+        actorId: String?,
+        contactId: UUID,
+        grant: PortalGrant,
+    )
 }
 
 class OutboxPracticeEventRecorder(
@@ -120,6 +138,40 @@ class OutboxPracticeEventRecorder(
         proposalId: UUID,
         clientId: UUID,
     ) = proposal(PracticeEvents.PROPOSAL_SIGNED, firmId, actorId, proposalId, clientId)
+
+    override fun poaSigned(
+        firmId: UUID,
+        actorId: String?,
+        poaId: UUID,
+        clientId: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        add(id, PracticeEvents.POA_SIGNED, PoaSigned(id, clock.instant(), firmId, actorId, poaId, clientId))
+    }
+
+    override fun portalAccessChanged(
+        firmId: UUID,
+        actorId: String?,
+        contactId: UUID,
+        grant: PortalGrant,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            PortalAccessChanged(
+                id,
+                clock.instant(),
+                firmId,
+                actorId,
+                grant.accessId,
+                grant.clientId,
+                contactId,
+                grant.accountSub,
+                grant.active,
+                grant.rights.sorted(),
+                grant.entityIds.sorted(),
+            )
+        add(id, PracticeEvents.PORTAL_ACCESS_CHANGED, payload)
+    }
 
     private fun engagement(
         subject: String,

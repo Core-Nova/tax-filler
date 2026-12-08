@@ -49,6 +49,7 @@ events:
   practice.proposal.sent.v1: 1
   practice.proposal.signed.v1: 1
   practice.poa.signed.v1: 1
+  practice.portal.access_changed.v1: 1
   practice.poa.expiring.v1: 1
   practice.kep.expiring.v1: 1
   work.job.status_changed.v1: 1

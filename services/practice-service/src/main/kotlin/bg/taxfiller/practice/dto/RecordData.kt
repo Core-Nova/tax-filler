@@ -131,3 +131,55 @@ data class ProposalData(
     val signedAt: Instant? = null,
     val documentId: UUID? = null,
 )
+
+/** `PoaData`: a power of attorney of an entity, with its dates and the scanned original in document-service. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class PoaData(
+    @field:NotNull val clientId: UUID? = null,
+    @field:NotNull val entityId: UUID? = null,
+    @field:NotNull @field:Pattern(regexp = "general|tax_authority|social_security|vat") val scope: String? = null,
+    val signedOn: LocalDate? = null,
+    val expiresOn: LocalDate? = null,
+    val registeredOn: LocalDate? = null,
+    val documentId: UUID? = null,
+)
+
+/** `KepData`: a KEP certificate of a member (account id) or a contact, with its expiry. `holderKind` defaults to member. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class KepData(
+    @field:NotNull val holderId: UUID? = null,
+    @field:Pattern(regexp = "member|contact") val holderKind: String? = null,
+    @field:Size(max = 80) val provider: String? = null,
+    @field:NotNull val expiresOn: LocalDate? = null,
+)
+
+/** One answer of an intake form: the question's key and a text, number, yes/no or empty answer (personal data). */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class IntakeAnswerData(
+    @field:NotBlank @field:Size(max = 80) val question: String? = null,
+    val answer: Any? = null,
+)
+
+/** `IntakeFormData`: the form sent to a client and its answers. `sentAt` and `submittedAt` are set by its moves. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class IntakeFormData(
+    @field:NotNull val clientId: UUID? = null,
+    @field:Pattern(regexp = "^[a-z][a-z0-9_]{1,39}$") val templateKey: String? = null,
+    val sentAt: Instant? = null,
+    val submittedAt: Instant? = null,
+    @field:Size(max = 200) @field:Valid val answers: List<IntakeAnswerData>? = null,
+)
+
+/**
+ * `PortalAccessData`: a contact of a client group with access to the portal, the entities they may use (empty: all)
+ * and their rights. `accountId` (set when they join) and `invitedAt` are set by the server.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class PortalAccessData(
+    @field:NotNull val clientId: UUID? = null,
+    @field:NotNull val contactId: UUID? = null,
+    val accountId: UUID? = null,
+    @field:Size(max = 50) val entityIds: List<UUID>? = null,
+    @field:NotNull @field:Size(max = 4) val rights: List<String>? = null,
+    val invitedAt: Instant? = null,
+)

@@ -397,34 +397,34 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/proposals/{id}/history` | `client.read` | @Requires |
 | POST | `/v1/proposals/{id}/send` | `proposal.write` | @Requires |
 | POST | `/v1/proposals/{id}/sign-callback` | none (provider callback, signature checked) | @NoPermission |
-| GET | `/v1/poas` | `client.read` | pending (not built yet) |
-| POST | `/v1/poas` | `poa.write` | pending (not built yet) |
-| GET | `/v1/poas/{id}` | `client.read` | pending (not built yet) |
-| DELETE | `/v1/poas/{id}` | `poa.write` | pending (not built yet) |
-| PATCH | `/v1/poas/{id}` | `poa.write` | pending (not built yet) |
-| POST | `/v1/poas/{id}/transitions` | `poa.write` | pending (not built yet) |
-| GET | `/v1/poas/{id}/history` | `client.read` | pending (not built yet) |
-| GET | `/v1/keps` | `client.read` | pending (not built yet) |
-| POST | `/v1/keps` | `poa.write` | pending (not built yet) |
-| GET | `/v1/keps/{id}` | `client.read` | pending (not built yet) |
-| DELETE | `/v1/keps/{id}` | `poa.write` | pending (not built yet) |
-| PATCH | `/v1/keps/{id}` | `poa.write` | pending (not built yet) |
-| POST | `/v1/keps/{id}/transitions` | `poa.write` | pending (not built yet) |
-| GET | `/v1/keps/{id}/history` | `client.read` | pending (not built yet) |
-| GET | `/v1/intake-forms` | `client.read` | pending (not built yet) |
-| POST | `/v1/intake-forms` | `client.write` | pending (not built yet) |
-| GET | `/v1/intake-forms/{id}` | `client.read` | pending (not built yet) |
-| DELETE | `/v1/intake-forms/{id}` | `client.write` | pending (not built yet) |
-| PATCH | `/v1/intake-forms/{id}` | `client.write` | pending (not built yet) |
-| POST | `/v1/intake-forms/{id}/transitions` | `client.write` | pending (not built yet) |
-| GET | `/v1/intake-forms/{id}/history` | `client.read` | pending (not built yet) |
-| GET | `/v1/portal-access` | `client.read` | pending (not built yet) |
-| POST | `/v1/portal-access` | `client.write` | pending (not built yet) |
-| GET | `/v1/portal-access/{id}` | `client.read` | pending (not built yet) |
-| DELETE | `/v1/portal-access/{id}` | `client.write` | pending (not built yet) |
-| PATCH | `/v1/portal-access/{id}` | `client.write` | pending (not built yet) |
-| POST | `/v1/portal-access/{id}/transitions` | `client.write` | pending (not built yet) |
-| GET | `/v1/portal-access/{id}/history` | `client.read` | pending (not built yet) |
+| GET | `/v1/poas` | `client.read` | @Requires |
+| POST | `/v1/poas` | `poa.write` | @Requires |
+| GET | `/v1/poas/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/poas/{id}` | `poa.write` | @Requires |
+| PATCH | `/v1/poas/{id}` | `poa.write` | @Requires |
+| POST | `/v1/poas/{id}/transitions` | `poa.write` | @Requires |
+| GET | `/v1/poas/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/keps` | `client.read` | @Requires |
+| POST | `/v1/keps` | `poa.write` | @Requires |
+| GET | `/v1/keps/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/keps/{id}` | `poa.write` | @Requires |
+| PATCH | `/v1/keps/{id}` | `poa.write` | @Requires |
+| POST | `/v1/keps/{id}/transitions` | `poa.write` | @Requires |
+| GET | `/v1/keps/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/intake-forms` | `client.read` | @Requires |
+| POST | `/v1/intake-forms` | `client.write` | @Requires |
+| GET | `/v1/intake-forms/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/intake-forms/{id}` | `client.write` | @Requires |
+| PATCH | `/v1/intake-forms/{id}` | `client.write` | @Requires |
+| POST | `/v1/intake-forms/{id}/transitions` | `client.write` | @Requires |
+| GET | `/v1/intake-forms/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/portal-access` | `client.read` | @Requires |
+| POST | `/v1/portal-access` | `client.write` | @Requires |
+| GET | `/v1/portal-access/{id}` | `client.read` | @Requires |
+| DELETE | `/v1/portal-access/{id}` | `client.write` | @Requires |
+| PATCH | `/v1/portal-access/{id}` | `client.write` | @Requires |
+| POST | `/v1/portal-access/{id}/transitions` | `client.write` | @Requires |
+| GET | `/v1/portal-access/{id}/history` | `client.read` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 

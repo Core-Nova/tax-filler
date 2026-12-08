@@ -30,7 +30,7 @@ class RecordQueryService(
         caller: Caller,
         query: RecordQuery,
     ): RecordPageView {
-        val checked = checked(query)
+        val checked = checked(kind, query)
         val offset = offsetOf(checked.cursor)
         val filter = ListFilter(checked, offset, caller.sub, caller.may(PracticePermissions.CLIENT_RESTRICTED_READ))
         return transactions.inFirm(caller.firmId) {
@@ -62,10 +62,19 @@ class RecordQueryService(
         return transactions.inFirm(caller.firmId) { store.activity.page(RecordRef(caller.firmId, kind.type, id), page.cursor, limit) }
     }
 
-    private fun checked(query: RecordQuery): RecordQuery {
+    private fun checked(
+        kind: RecordKind,
+        query: RecordQuery,
+    ): RecordQuery {
         checkedLimit(query.limit)
         val sortKey = query.sort?.removePrefix("-")
-        if (sortKey != null && sortKey !in RecordQuery.SORT_KEYS) throw ValidationFailedException(SORT, "unknown")
+        if (sortKey != null && sortKey !in RecordQuery.SORT_KEYS + kind.extraSortKeys) throw ValidationFailedException(SORT, "unknown")
+        val within = query.expiringWithin
+        if (within != null &&
+            within !in 0..RecordQuery.MAX_EXPIRING_WITHIN
+        ) {
+            throw ValidationFailedException(EXPIRING_WITHIN, "out_of_range")
+        }
         val text = query.q?.trim()?.takeIf { it.isNotEmpty() }
         if (text != null && text.length > MAX_TEXT) throw ValidationFailedException(Q, "too_long")
         return query.copy(q = text)
@@ -96,5 +105,6 @@ class RecordQueryService(
         const val Q = "q"
         const val LIMIT = "limit"
         const val CURSOR = "cursor"
+        const val EXPIRING_WITHIN = "expiringWithin"
     }
 }

@@ -66,6 +66,13 @@ class RecordDtoMapper(
     ): RecordQuery =
         RecordQuery(status, client, entity, assignee?.toString(), page.q, page.sort, page.limit ?: RecordQuery.DEFAULT_LIMIT, page.cursor)
 
+    /** A register's list: [holder] (a KEP's holder) and [expiringWithin] days, besides the usual filters. */
+    fun registerQuery(
+        base: RecordQuery,
+        holder: UUID? = null,
+        expiringWithin: Int? = null,
+    ): RecordQuery = base.copy(holder = holder?.toString(), expiringWithin = expiringWithin)
+
     fun bulk(outcomes: List<BulkOutcome>): BulkResult = BulkResult(outcomes.map { BulkItemResult(it.id, it.code == null, it.code) })
 
     companion object {
@@ -80,6 +87,10 @@ class RecordDtoMapper(
                 "service" to "services",
                 "engagement" to "engagements",
                 "proposal" to "proposals",
+                "poa" to "poas",
+                "kep" to "keps",
+                "intake_form" to "intake-forms",
+                "portal_access" to "portal-access",
             )
     }
 }

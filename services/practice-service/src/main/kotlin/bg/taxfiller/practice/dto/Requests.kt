@@ -119,3 +119,36 @@ data class BulkItemResult(
 data class BulkResult(
     val results: List<BulkItemResult>,
 )
+
+/** `GET /v1/poas`. */
+data class PoaListParams(
+    val status: String? = null,
+    val client: UUID? = null,
+    val entity: UUID? = null,
+    val expiringWithin: Int? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/keps`. */
+data class KepListParams(
+    val status: String? = null,
+    val holder: UUID? = null,
+    val expiringWithin: Int? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/intake-forms` and `GET /v1/portal-access`. */
+data class StatusClientListParams(
+    val status: String? = null,
+    val client: UUID? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)

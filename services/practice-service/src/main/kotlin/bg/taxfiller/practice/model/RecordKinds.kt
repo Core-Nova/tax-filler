@@ -5,6 +5,7 @@ import bg.taxfiller.records.RecordLock
 import bg.taxfiller.records.StateMachine
 import bg.taxfiller.records.Tone
 import bg.taxfiller.records.Transition
+import java.util.UUID
 
 /**
  * One practice record type: where it is stored, its state machine, who may change it. A new type is a new
@@ -35,6 +36,12 @@ interface RecordKind {
      */
     val clientScoped: Boolean get() = true
 
+    /** `sort` keys this type's list accepts besides [RecordQuery.SORT_KEYS] (`expiresOn` for the registers). */
+    val extraSortKeys: Set<String> get() = emptySet()
+
+    /** The client group [record] belongs to, as the decision function sees it, or null for a firm-wide record. */
+    fun clientOf(record: StoredRecord): UUID? = if (clientScoped) record.clientId else null
+
     /** Why the record itself no longer changes (its own status), or null. */
     fun ownLock(record: StoredRecord): RecordLock? = null
 
@@ -52,7 +59,11 @@ object RecordTables {
     const val SERVICE = "service"
     const val ENGAGEMENT = "engagement"
     const val PROPOSAL = "proposal"
-    val ALL = setOf(CLIENT_GROUP, ENTITY, CONTACT, FACT, ASSIGNMENT, SERVICE, ENGAGEMENT, PROPOSAL)
+    const val POA = "poa"
+    const val KEP = "kep"
+    const val INTAKE_FORM = "intake_form"
+    const val PORTAL_ACCESS = "client_portal_access"
+    val ALL = setOf(CLIENT_GROUP, ENTITY, CONTACT, FACT, ASSIGNMENT, SERVICE, ENGAGEMENT, PROPOSAL, POA, KEP, INTAKE_FORM, PORTAL_ACCESS)
 }
 
 /** Catalogue keys used here (contracts/permissions/catalogue.yaml). */
@@ -64,6 +75,7 @@ object PracticePermissions {
     const val CLIENT_RESTRICTED_READ = "client.restricted.read"
     const val FIRM_MANAGE = "firm.manage"
     const val PROPOSAL_WRITE = "proposal.write"
+    const val POA_WRITE = "poa.write"
     const val PORTAL_SIGN = "portal.sign"
 }
 
@@ -283,7 +295,20 @@ class RecordKinds(
     companion object {
         val ALL =
             RecordKinds(
-                listOf(ClientGroupKind, EntityKind, ContactKind, FactKind, AssignmentKind, ServiceKind, EngagementKind, ProposalKind),
+                listOf(
+                    ClientGroupKind,
+                    EntityKind,
+                    ContactKind,
+                    FactKind,
+                    AssignmentKind,
+                    ServiceKind,
+                    EngagementKind,
+                    ProposalKind,
+                    PoaKind,
+                    KepKind,
+                    IntakeFormKind,
+                    PortalAccessKind,
+                ),
             )
     }
 }

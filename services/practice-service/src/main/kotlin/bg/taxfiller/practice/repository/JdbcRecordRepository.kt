@@ -154,6 +154,8 @@ class JdbcRecordRepository(
             "client" to q.client,
             "entity" to q.entity?.toString(),
             "assignee" to q.assignee,
+            "holder" to q.holder,
+            "within" to q.expiringWithin,
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
             "viewer" to filter.viewerSub,
             "seeRestricted" to filter.seeRestricted,
@@ -167,6 +169,8 @@ class JdbcRecordRepository(
             "and (cast(:entity as text) is null or $ENTITY_MATCH) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
+            "and (cast(:holder as text) is null or t.data ->> 'holderId' = cast(:holder as text)) " +
+            "and (cast(:within as integer) is null or $EXPIRING) " +
             "and (cast(:seeRestricted as boolean) or not $HIDDEN_CLIENT)"
     }
 
@@ -198,11 +202,25 @@ class JdbcRecordRepository(
         )
 
     companion object {
-        /** `data` fields [withField] may match: a service's key, an engagement's service and proposal. */
-        val FIELDS = setOf("key", "serviceKey", "proposalId")
+        /**
+         * `data` fields [withField] may match: a service's key, an engagement's service and proposal, a KEP's holder, a
+         * portal access's contact.
+         */
+        val FIELDS = setOf("key", "serviceKey", "proposalId", "holderId", "contactId")
 
-        /** `sort` keys the lists accept and their columns. */
-        val SORTS = mapOf("name" to "t.label", "createdAt" to "t.created_at", "updatedAt" to "t.updated_at", "status" to "t.status")
+        /** `sort` keys the lists accept and their columns (`expiresOn`: ISO dates sort as text). */
+        val SORTS =
+            mapOf(
+                "name" to "t.label",
+                "createdAt" to "t.created_at",
+                "updatedAt" to "t.updated_at",
+                "status" to "t.status",
+                "expiresOn" to "(t.data ->> 'expiresOn')",
+            )
+
+        /** An expiry (`data.expiresOn`, ISO date) today plus `:within` days or earlier; ISO dates compare as text. */
+        private const val EXPIRING =
+            "(t.data ->> 'expiresOn') <= to_char(current_date + cast(:within as integer), 'YYYY-MM-DD')"
 
         private const val COLUMNS = "t.id, t.firm_id, t.client_id, t.version, t.status, t.data::text as data, t.created_at, t.updated_at"
 

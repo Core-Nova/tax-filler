@@ -1,5 +1,6 @@
 package bg.taxfiller.records
 
+import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.security.authz.Resource
 import bg.taxfiller.security.authz.Subject
 import bg.taxfiller.web.authz.FirmContext
@@ -39,7 +40,11 @@ class RecordsDatabaseTest {
             .split(";")
             .filter { it.isNotBlank() }
             .forEach { jdbc.sql(it).update() }
-        RecordsSchema.FIRM_TABLES.forEach { table ->
+        RecordsSchema.PORTAL_TABLES
+            .split(";")
+            .filter { it.isNotBlank() }
+            .forEach { jdbc.sql(it).update() }
+        (RecordsSchema.FIRM_TABLES + RecordsSchema.PORTAL_FIRM_TABLES).forEach { table ->
             RecordsSchema
                 .rowLevelSecurity(table)
                 .split(";")
@@ -132,5 +137,31 @@ class RecordsDatabaseTest {
         scoped.of(Subject.Person("m-8"), job).restrictedClients shouldBe mapOf(client.toString() to setOf("m-7"))
         scoped.of(Subject.Person("m-8"), job.copy(firm = firmB.toString())) shouldBe FirmContext()
         scoped.of(Subject.Person("m-8"), job.copy(firm = null)) shouldBe FirmContext()
+    }
+
+    @Test
+    fun `the portal part answers a contact's rights on the record's client while the access is active`() {
+        val projection = AccessProjection(jdbc, portal = true)
+        val client = UUID.randomUUID()
+        val access = UUID.randomUUID()
+        val contact = Subject.Person("c-1", ws = firmA.toString(), wsRoles = setOf(PortalRights.CONTACT_ROLE))
+        val job = Resource("job", "j-3", owner = null, firm = firmA.toString(), client = client.toString())
+        val grant = PortalGrant(access, client, "c-1", setOf("sign", "upload"), emptySet(), active = true)
+        inFirm(firmA) { projection.portalAccessChanged(firmA, grant) }
+        inFirm(firmA) { projection.of(contact, job).portalAccess } shouldBe
+            mapOf(
+                "c-1" to
+                    mapOf(
+                        client.toString() to
+                            setOf(Permission.PORTAL_READ, Permission.PORTAL_MESSAGE, Permission.PORTAL_SIGN, Permission.PORTAL_UPLOAD),
+                    ),
+            )
+        inFirm(firmA) { projection.of(contact.copy(wsRoles = setOf("accountant")), job).portalAccess } shouldBe emptyMap()
+        inFirm(firmA) { projection.of(contact, job.copy(client = UUID.randomUUID().toString())).portalAccess } shouldBe emptyMap()
+        inFirm(firmB) { projection.of(contact, job.copy(firm = firmB.toString())).portalAccess } shouldBe emptyMap()
+        inFirm(firmA) { AccessProjection(jdbc).of(contact, job).portalAccess } shouldBe emptyMap()
+        inFirm(firmA) { projection.portalAccessChanged(firmA, grant.copy(active = false)) }
+        inFirm(firmA) { projection.of(contact, job).portalAccess } shouldBe emptyMap()
+        shouldThrow<IllegalStateException> { inFirm(firmA) { AccessProjection(jdbc).portalAccessChanged(firmA, grant) } }
     }
 }

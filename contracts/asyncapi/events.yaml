@@ -284,9 +284,15 @@ channels:
   practicePoaSigned:
     address: practice.poa.signed.v1
     description: |
-      A power of attorney was signed. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A power of attorney was signed. Published by practice-service through its outbox (AX06). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/PracticePoaSigned' }
+  practicePortalAccessChanged:
+    address: practice.portal.access_changed.v1
+    description: |
+      A portal contact's access to a client group changed (invited, joined, rights or entities edited, removed, deleted); the payload is the access's state after the change, and the firm services keep their portal access projection from it. Published by practice-service through its outbox (AX06). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticePortalAccessChanged' }
   practicePoaExpiring:
     address: practice.poa.expiring.v1
     description: |
@@ -869,7 +875,7 @@ operations:
   practice-service_publishPracticePoaSigned:
     action: send
     channel: { $ref: '#/channels/practicePoaSigned' }
-    title: practice-service publishes practice.poa.signed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: practice-service publishes practice.poa.signed.v1 (AX06, outbox; Nats-Msg-Id = eventId)
   work-service_receivePracticePoaSigned:
     action: receive
     channel: { $ref: '#/channels/practicePoaSigned' }
@@ -882,6 +888,22 @@ operations:
     action: receive
     channel: { $ref: '#/channels/practicePoaSigned' }
     title: insights-service consumes practice.poa.signed.v1 (design, AX01, not built; durable `insights-practice-poa-signed`)
+  practice-service_publishPracticePortalAccessChanged:
+    action: send
+    channel: { $ref: '#/channels/practicePortalAccessChanged' }
+    title: practice-service publishes practice.portal.access_changed.v1 (AX06, outbox; Nats-Msg-Id = eventId)
+  work-service_receivePracticePortalAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practicePortalAccessChanged' }
+    title: work-service consumes practice.portal.access_changed.v1 (design, AX06, not built; durable `work-practice-portal-access-changed`)
+  conversation-service_receivePracticePortalAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practicePortalAccessChanged' }
+    title: conversation-service consumes practice.portal.access_changed.v1 (design, AX06, not built; durable `conversation-practice-portal-access-changed`)
+  billing-service_receivePracticePortalAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practicePortalAccessChanged' }
+    title: billing-service consumes practice.portal.access_changed.v1 (design, AX06, not built; durable `billing-practice-portal-access-changed`)
   practice-service_publishPracticePoaExpiring:
     action: send
     channel: { $ref: '#/channels/practicePoaExpiring' }
@@ -1400,8 +1422,13 @@ components:
     PracticePoaSigned:
       x-schema-version: 1
       name: practice.poa.signed.v1
-      summary: "A power of attorney was signed. Design (AX01, not built)."
+      summary: "A power of attorney was signed. Published by practice-service through its outbox (AX06)."
       payload: { $ref: '#/components/schemas/PracticePoaSigned' }
+    PracticePortalAccessChanged:
+      x-schema-version: 1
+      name: practice.portal.access_changed.v1
+      summary: "A portal contact's access to a client group changed. Published by practice-service through its outbox (AX06)."
+      payload: { $ref: '#/components/schemas/PracticePortalAccessChanged' }
     PracticePoaExpiring:
       x-schema-version: 1
       name: practice.poa.expiring.v1
@@ -1958,7 +1985,7 @@ components:
         clientId: { type: string, format: uuid }
     PracticePoaSigned:
       type: object
-      description: "A power of attorney was signed. Design (AX01, not built)."
+      description: "A power of attorney was signed. Published by practice-service through its outbox (AX06)."
       required: [eventId, occurredAt, firmId, poaId, clientId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -1968,6 +1995,23 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         poaId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
+    PracticePortalAccessChanged:
+      type: object
+      description: "A portal contact's access to a client group changed. Published by practice-service through its outbox (AX06)."
+      required: [eventId, occurredAt, firmId, portalAccessId, clientId, contactId, accountId, active, rights, entityIds]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        portalAccessId: { type: string, format: uuid, description: Consumers replace what they kept for this id }
+        clientId: { type: string, format: uuid }
+        contactId: { type: string, format: uuid }
+        accountId: { type: [string, 'null'], format: uuid, description: 'The contact''s identity account (token `sub`) once they joined' }
+        active: { type: boolean, description: 'True when `accountId` may use the client group now; false for invited, removed and deleted' }
+        rights: { type: array, items: { type: string, enum: [sign, pay, upload, approve] }, description: 'Each adds `portal.<right>`; every active access has `portal.read` and `portal.message`' }
+        entityIds: { type: array, items: { type: string, format: uuid }, description: Entities the contact may use; empty means all of the group }
     PracticePoaExpiring:
       type: object
       description: "A power of attorney is about to expire. Design (AX01, not built)."

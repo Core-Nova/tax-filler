@@ -6,9 +6,7 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
   description: |
-    The firm's client side (AX01 design; AX06 slices A and B built: client groups, entities, contacts, facts,
-    assignments, the service catalogue, engagements and proposals; powers of attorney, the KEP register, intake forms
-    and portal access are not served yet). practice-service owns client groups
+    The firm's client side (AX01 design; built in AX06). practice-service owns client groups
     (prospect, client, leaving, former), entities, contacts and their roles, pinned facts, client assignment (team,
     lead, backup, restricted), the service catalogue, engagements (entity x service x period x fee), proposals and
     engagement letters with e-signature, powers of attorney and the KEP register (both with expiry), intake forms and
@@ -1424,13 +1422,14 @@ paths:
     get:
       tags: [poas]
       operationId: listPoas
-      summary: List power of attorneys
-      description: Firm-scoped page of power of attorney records with per-status counts on the first page.
+      summary: List powers of attorney
+      description: Firm-scoped page of power of attorney records with per-status counts on the first page. `sort` also takes `expiresOn`.
       x-permission: client.read
       parameters:
         - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
         - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
         - { name: entity, in: query, required: false, description: Entity id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/ExpiringWithin' }
         - { $ref: '#/components/parameters/Query' }
         - { $ref: '#/components/parameters/Sort' }
         - { $ref: '#/components/parameters/Limit' }
@@ -1449,6 +1448,7 @@ paths:
       tags: [poas]
       operationId: createPoa
       summary: Create a power of attorney
+      description: A draft for an entity of the client group; `expiresOn` must be after `signedOn` (400 `before_signed`).
       x-permission: poa.write
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -1520,7 +1520,7 @@ paths:
       tags: [poas]
       operationId: deletePoa
       summary: Delete a power of attorney
-      description: 409 `delete_not_allowed` with a `reason` when other records depend on it.
+      description: Only a draft; a power of attorney sent for signing or later stays on record (409 `delete_not_allowed`, reason `not_draft`; revoke it instead).
       x-permission: poa.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1537,7 +1537,13 @@ paths:
       tags: [poas]
       operationId: transitionPoa
       summary: Move a power of attorney to another status
-      description: "Moves the power of attorney to another status; `actions` on the record lists what is allowed now."
+      description: |
+        Moves the power of attorney (`actions` on the record lists what is allowed now): draft → signing (`send`),
+        signing → signed (`sign`, input `signedOn`, default today; emits `poa.signed`), signed → active (`register`,
+        input `registeredOn`, default today), active → renewing (`renew`), renewing → active (`renewed`, input
+        `signedOn` and the new `expiresOn`), active → revoked (`revoke`), revoked → draft (`prepare`). The firm records
+        what happened; whether a power of attorney needs a qualified electronic signature or a notary for the authority
+        it is given to is `[verify]` and is not checked here.
       x-permission: poa.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1586,11 +1592,14 @@ paths:
       tags: [keps]
       operationId: listKeps
       summary: List KEP certificates
-      description: Firm-scoped page of KEP certificate records with per-status counts on the first page.
+      description: |
+        Firm-scoped page of KEP certificate records with per-status counts on the first page. `sort` also takes
+        `expiresOn`. A contact's certificate of a restricted client is left out for people not assigned to it.
       x-permission: client.read
       parameters:
         - { name: status, in: query, required: false, description: Status key, schema: { type: string, maxLength: 40 } }
-        - { name: assignee, in: query, required: false, description: "A member's account id (token `sub`, identity `MemberData.userId`)", schema: { type: string, format: uuid } }
+        - { name: holder, in: query, required: false, description: "The holder: a member's account id (token `sub`) or a contact id", schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/ExpiringWithin' }
         - { $ref: '#/components/parameters/Query' }
         - { $ref: '#/components/parameters/Sort' }
         - { $ref: '#/components/parameters/Limit' }
@@ -1609,6 +1618,7 @@ paths:
       tags: [keps]
       operationId: createKep
       summary: Create a KEP certificate
+      description: One per holder (409 `duplicate`). A contact holder must be a contact of a client group the caller may write for (else 400 on `holderId`).
       x-permission: poa.write
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -1697,7 +1707,7 @@ paths:
       tags: [keps]
       operationId: transitionKep
       summary: Move a KEP certificate to another status
-      description: "Moves the KEP certificate to another status; `actions` on the record lists what is allowed now."
+      description: "Moves the KEP certificate: valid → ordered (`order`, renewal ordered), ordered → valid (`install`, input `expiresOn` of the new certificate, required and later than the old one)."
       x-permission: poa.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1857,7 +1867,7 @@ paths:
       tags: [intake-forms]
       operationId: transitionIntakeForm
       summary: Move a intake form to another status
-      description: "Moves the intake form to another status; `actions` on the record lists what is allowed now."
+      description: "Moves the intake form: draft → sent (`send`, sets `sentAt`), sent → draft (`recall`), sent → submitted (`submit`, sets `submittedAt`), submitted → sent (`reopen`)."
       x-permission: client.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1905,7 +1915,7 @@ paths:
     get:
       tags: [portal-access]
       operationId: listPortalAccesss
-      summary: List portal accesss
+      summary: List portal access
       description: Firm-scoped page of portal access records with per-status counts on the first page.
       x-permission: client.read
       parameters:
@@ -1928,7 +1938,8 @@ paths:
     post:
       tags: [portal-access]
       operationId: createPortalAccess
-      summary: Create a portal access
+      summary: Invite a contact to the portal
+      description: One per contact (409 `duplicate`); the contact must be an active contact of the client group, the entities of the same group. Emits `portal.access_changed`.
       x-permission: client.write
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -2017,7 +2028,10 @@ paths:
       tags: [portal-access]
       operationId: transitionPortalAccess
       summary: Move a portal access to another status
-      description: "Moves the portal access to another status; `actions` on the record lists what is allowed now."
+      description: |
+        Moves the portal access: invited → active (`join`, input `accountId`, the contact's identity account), invited
+        or active → removed (`remove`), removed → invited (`reinvite`). Only an active access gives the account its
+        portal rights on the client group; every change emits `portal.access_changed`.
       x-permission: client.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -2130,6 +2144,12 @@ components:
       required: false
       description: Free text, matched against names and numbers (PostgreSQL full text with trigram)
       schema: { type: string, maxLength: 200 }
+    ExpiringWithin:
+      name: expiringWithin
+      in: query
+      required: false
+      description: Only records whose `expiresOn` is at most this many days from today (already expired included)
+      schema: { type: integer, minimum: 0, maximum: 3650 }
     Sort:
       name: sort
       in: query
@@ -2649,8 +2669,8 @@ components:
       description: A KEP certificate
       required: [holderId, expiresOn]
       properties:
-        holderId: { type: string, format: uuid, description: Member id or contact id }
-        holderKind: { type: string, enum: [member, contact] }
+        holderId: { type: string, format: uuid, description: "A member's account id (token `sub`) or a contact id; never changes" }
+        holderKind: { type: string, enum: [member, contact], default: member }
         provider: { type: string, maxLength: 80, example: Example Trust Services }
         expiresOn: { type: string, format: date }
     Kep:
@@ -2680,17 +2700,18 @@ components:
       required: [clientId]
       properties:
         clientId: { type: string, format: uuid }
-        templateKey: { type: string, example: new_company }
-        sentAt: { type: [string, 'null'], format: date-time }
-        submittedAt: { type: [string, 'null'], format: date-time }
+        templateKey: { type: string, pattern: '^[a-z][a-z0-9_]{1,39}$', example: new_company }
+        sentAt: { type: [string, 'null'], format: date-time, readOnly: true }
+        submittedAt: { type: [string, 'null'], format: date-time, readOnly: true }
         answers:
           type: array
+          maxItems: 200
           items:
             type: object
             required: [question]
             properties:
-              question: { type: string, example: registered_address }
-              answer: { type: [string, number, boolean, 'null'], description: Personal data; never logged }
+              question: { type: string, maxLength: 80, example: registered_address }
+              answer: { type: [string, number, boolean, 'null'], maxLength: 2000, description: Personal data; never logged }
     IntakeForm:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -2719,15 +2740,18 @@ components:
       properties:
         clientId: { type: string, format: uuid }
         contactId: { type: string, format: uuid }
-        accountId: { type: [string, 'null'], format: uuid, description: The identity-service account once the invite is accepted }
+        accountId: { type: [string, 'null'], format: uuid, description: 'The identity-service account (token `sub`), set by the `join` move', readOnly: true }
         entityIds:
           type: array
+          maxItems: 50
           description: Entities the person may use; empty means all of the group
           items: { type: string, format: uuid }
         rights:
           type: array
+          maxItems: 4
+          description: 'Each adds `portal.<right>`; every active access may also read and write to the firm (`portal.read`, `portal.message`)'
           items: { type: string, enum: [sign, pay, upload, approve] }
-        invitedAt: { type: [string, 'null'], format: date-time }
+        invitedAt: { type: [string, 'null'], format: date-time, readOnly: true }
     PortalAccess:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'

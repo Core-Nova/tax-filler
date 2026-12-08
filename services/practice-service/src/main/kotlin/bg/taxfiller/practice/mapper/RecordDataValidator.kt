@@ -6,6 +6,10 @@ import bg.taxfiller.practice.dto.ContactData
 import bg.taxfiller.practice.dto.EngagementData
 import bg.taxfiller.practice.dto.EntityData
 import bg.taxfiller.practice.dto.FactData
+import bg.taxfiller.practice.dto.IntakeFormData
+import bg.taxfiller.practice.dto.KepData
+import bg.taxfiller.practice.dto.PoaData
+import bg.taxfiller.practice.dto.PortalAccessData
 import bg.taxfiller.practice.dto.ProposalData
 import bg.taxfiller.practice.dto.ServiceData
 import bg.taxfiller.practice.model.AssignmentKind
@@ -15,6 +19,10 @@ import bg.taxfiller.practice.model.EngagementKind
 import bg.taxfiller.practice.model.EntityKind
 import bg.taxfiller.practice.model.FactKind
 import bg.taxfiller.practice.model.FieldProblem
+import bg.taxfiller.practice.model.IntakeFormKind
+import bg.taxfiller.practice.model.KepKind
+import bg.taxfiller.practice.model.PoaKind
+import bg.taxfiller.practice.model.PortalAccessKind
 import bg.taxfiller.practice.model.ProposalKind
 import bg.taxfiller.practice.model.RecordDataShape
 import bg.taxfiller.practice.model.ServiceKind
@@ -70,6 +78,10 @@ class RecordDataValidator(
                 ServiceKind.type to ServiceData::class.java,
                 EngagementKind.type to EngagementData::class.java,
                 ProposalKind.type to ProposalData::class.java,
+                PoaKind.type to PoaData::class.java,
+                KepKind.type to KepData::class.java,
+                IntakeFormKind.type to IntakeFormData::class.java,
+                PortalAccessKind.type to PortalAccessData::class.java,
             )
     }
 }

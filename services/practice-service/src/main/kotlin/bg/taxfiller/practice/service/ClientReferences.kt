@@ -82,15 +82,17 @@ class ClientReferences(
             id: UUID = clientId,
         ): Resource = Resource(type, id.toString(), owner = null, firm = firmId.toString(), client = clientId.toString())
 
-        /** [record] of [kind] as the decision function sees it; a record of no client group (a service) has no `client`. */
+        /**
+         * [record] of [kind] as the decision function sees it; a record of no client group (a service, a member's KEP)
+         * has no `client`.
+         */
         fun resourceOf(
             kind: RecordKind,
             record: StoredRecord,
-        ): Resource =
-            if (kind.clientScoped) {
-                resourceOf(record.firmId, record.clientId, kind.type, record.id)
-            } else {
-                Resource(kind.type, record.id.toString(), owner = null, firm = record.firmId.toString())
-            }
+        ): Resource {
+            val clientId =
+                kind.clientOf(record) ?: return Resource(kind.type, record.id.toString(), owner = null, firm = record.firmId.toString())
+            return resourceOf(record.firmId, clientId, kind.type, record.id)
+        }
     }
 }

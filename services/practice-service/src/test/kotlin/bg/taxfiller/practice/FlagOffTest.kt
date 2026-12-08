@@ -47,6 +47,9 @@ class FlagOffTest {
         }
         mvc.post("/v1/clients") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
         mvc.get("/v1/entities/${someone()}") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
+        listOf("poas", "keps", "intake-forms", "portal-access").forEach { path ->
+            mvc.get("/v1/$path") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
+        }
         mvc.get("/version").andExpect { status { isOk() } }
         mvc.get("/actuator/health/liveness").andExpect { status { isOk() } }
     }

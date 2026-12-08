@@ -60,8 +60,9 @@ class RecordsConfig {
         scope: FirmScope,
     ): FirmTransactions = FirmTransactions(tx, scope)
 
+    /** Client access, member status and (this service owns it) the portal contacts' access. */
     @Bean
-    fun accessProjection(jdbc: JdbcClient): AccessProjection = AccessProjection(jdbc)
+    fun accessProjection(jdbc: JdbcClient): AccessProjection = AccessProjection(jdbc, portal = true)
 
     /** The guard's firm facts: the projection, read with the decision's firm bound (row-level security). */
     @Bean

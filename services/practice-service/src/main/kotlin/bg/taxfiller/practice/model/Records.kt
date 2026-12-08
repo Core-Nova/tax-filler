@@ -77,7 +77,10 @@ data class RecordPageView(
     val counts: Map<String, Int>?,
 )
 
-/** The list filters of the contract (`status`, `client`, `entity`, `assignee`, `q`, `sort`) and the page. */
+/**
+ * The list filters of the contract (`status`, `client`, `entity`, `assignee`, `q`, `sort`) and the page; the
+ * registers add [holder] (a KEP's holder) and [expiringWithin] (expiry today plus that many days or earlier).
+ */
 data class RecordQuery(
     val status: String? = null,
     val client: UUID? = null,
@@ -87,10 +90,15 @@ data class RecordQuery(
     val sort: String? = null,
     val limit: Int = DEFAULT_LIMIT,
     val cursor: String? = null,
+    val holder: String? = null,
+    val expiringWithin: Int? = null,
 ) {
     companion object {
         const val DEFAULT_LIMIT = 50
         const val MAX_LIMIT = 100
+
+        /** The longest `expiringWithin` a list accepts, in days. */
+        const val MAX_EXPIRING_WITHIN = 3650
 
         /** `sort` field names every list accepts. */
         val SORT_KEYS = setOf("name", "createdAt", "updatedAt", "status")

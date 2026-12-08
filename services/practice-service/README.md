@@ -1,8 +1,9 @@
 # practice-service
 
 The firm's client side (AX06): client groups and their lifecycle, entities, contacts with roles, pinned facts,
-assignments and restricted-client access, the service catalogue, engagements and proposals with e-signature, on the
-record pattern of [libs/records](../../libs/records/README.md).
+assignments and restricted-client access, the service catalogue, engagements and proposals with e-signature, powers of
+attorney, the KEP register with expiry dates, intake forms and portal access, on the record pattern of
+[libs/records](../../libs/records/README.md).
 Contract: [openapi/practice.yaml](../../contracts/openapi/practice.yaml); rules and what is built:
 [SKILL.md](SKILL.md).
 
@@ -38,11 +39,12 @@ the outbox relay are switched off and driven by the tests.
 
 `controller/` (one controller per record type, `RecordEndpoints`, `RequestProblems`), `service/` (query, command,
 transition, bulk, the record loader, per-type rules, proposal send and signing, engagements from a signed proposal,
-prospect activation), `repository/` (`JdbcRecordRepository` over the eight record tables, `JdbcSignatureRepository`),
+prospect activation, the registers and portal access), `repository/` (`JdbcRecordRepository` over the twelve record
+tables, `JdbcSignatureRepository`),
 `entity/`, `dto/` (the contract's `*Data` shapes and list parameters), `model/` (record kinds and state machines,
 caller, ports), `mapper/`, `client/` (`SignatureProvider`, `SimpleSignatureProvider`), `event/` (outbox events, member
 consumers, relay timer), `config/`. Migrations: `src/main/resources/db/migration/V1__practice.sql`,
-`V2__services_engagements_proposals.sql`.
+`V2__services_engagements_proposals.sql`, `V3__poa_kep_intake_portal.sql`.
 
 ## Deployment
 

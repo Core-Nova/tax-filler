@@ -1,6 +1,6 @@
 ---
 name: svc-practice-service
-description: Contract and rules for practice-service, the firm's client side (AX06) — client groups and their lifecycle, entities, contacts with roles, pinned facts, assignments and restricted-client access, the service catalogue, engagements, proposals with e-signature, on the record pattern of libs/records. Use when changing a practice record type, its state machine, client access, signing or the practice events.
+description: Contract and rules for practice-service, the firm's client side (AX06) — client groups and their lifecycle, entities, contacts with roles, pinned facts, assignments and restricted-client access, the service catalogue, engagements, proposals with e-signature, powers of attorney, the KEP register, intake forms and portal access, on the record pattern of libs/records. Use when changing a practice record type, its state machine, client or portal access, signing or the practice events.
 ---
 
 # practice-service
@@ -14,7 +14,7 @@ springdoc sees with it). Events: `practice.*` and the identity member events in
 [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml). Design: "Firm workspace architecture" tab; statuses from
 `LIFE` in [docs/demo/firm-workspace.html](../../docs/demo/firm-workspace.html).
 
-## Built (slices A and B)
+## Built (slices A, B and C)
 
 | Record (`type`, table)                  | Statuses and moves (action key)                                                                                                                                                                                                                                   | Write permission |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
@@ -28,11 +28,14 @@ springdoc sees with it). Events: `practice.*` and the identity member events in
 | engagement (`engagement`) | active → ended `end` (input `endDate`, default `to` or today). Entity and service immutable; service must be `live`; fee in the currency of `from`'s year (`wrong_currency`); `proposalId` set by the server; from a proposal not deleted (`from_proposal`) | `client.write` |
 | proposal (`proposal`) | draft → sent (`/send`, a command), sent → viewed / signed / declined (provider callback); `withdraw`, `decline` (sent, viewed), `reopen` (declined, withdrawn → draft). Sent and viewed lock with `proposal_sent` (moves still work), signed with `proposal_signed` for good | `proposal.write` |
 
-Plus `POST /v1/clients/bulk` (action `assign`, per-id results, restriction kept). Reads need `client.read`.
+| power of attorney (`poa`) | draft → signing `send`, signing → signed `sign` (input `signedOn`, default today; `practice.poa.signed.v1`), signed → active `register` (input `registeredOn`), active → renewing `renew`, renewing → active `renewed` (inputs `signedOn`, `expiresOn`), active → revoked `revoke`, revoked → draft `prepare`. Of an entity of the client; `expiresOn` after `signedOn` (`before_signed`); only a draft is deleted (`not_draft`) | `poa.write` |
+| KEP certificate (`kep`) | valid → ordered `order`, ordered → valid `install` (input `expiresOn`, required and later than the old one: `not_later`). One per holder (409 `duplicate`); holder and `holderKind` (default `member`) immutable. A member's certificate is firm-wide (`client_id = id`, no `client` in the resource; the member id is not checked here, the service keeps no member list); a contact's belongs to the contact's client group (restricted clients hide it) | `poa.write` |
+| intake form (`intake_form`, table `intake_form`) | draft → sent `send` (`sentAt`), sent → draft `recall`, sent → submitted `submit` (`submittedAt`), submitted → sent `reopen`. Answers in `data.answers`: text (≤ 2 000), number, yes/no or empty, else 400 on `answers[i].answer`; never logged | `client.write` |
+| portal access (`portal_access`, table `client_portal_access`) | invited → active `join` (input `accountId`, or the one already known), invited/active → removed `remove`, removed → invited `reinvite` (`invitedAt` again). One per contact (409 `duplicate`); the contact is of the same group, active when invited, immutable; `entityIds` of the group (empty: all); `rights` from sign, pay, upload, approve (sorted, no repeats); `accountId` and `invitedAt` set by the server | `client.write` |
 
-Not built yet: slice C (powers of attorney, KEP register, intake forms, portal access). Its paths are listed as
-pending in `scripts/contract-permissions.mjs` (`KOTLIN_PENDING`) and ignored in `ServedContractTest`; the slice
-removes its prefixes.
+Plus `POST /v1/clients/bulk` (action `assign`, per-id results, restriction kept). Reads need `client.read`. The lists of
+powers of attorney and KEP certificates take `expiringWithin` (days: expiry at most today plus that many, already
+expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `holder`.
 
 ## Rules
 
@@ -74,6 +77,16 @@ removes its prefixes.
   `eventId`s (`signature_event`) change nothing. `signed` locks the proposal, creates one engagement per line
   (`EngagementFactory`, actor `system`), activates a prospect and emits `practice.proposal.signed.v1` (work-service
   makes the jobs from it). History lines of provider moves name the signer contact.
+- **Portal access.** Every change of a portal access writes this service's `portal_access` projection (libs/records
+  `RecordsSchema.PORTAL_TABLES`, `AccessProjection(jdbc, portal = true)`) in the same transaction and publishes
+  `practice.portal.access_changed.v1` with the access's state after the change (`active` only for status `active`
+  with an account). For a token with `contact` in `ws_roles`, `FirmScopedFacts` then answers the decision function's
+  `portalAccess` for the record's client: `portal.read` and `portal.message` plus `portal.<right>` per right, so a
+  contact who joined may sign or pay for that client group at once and loses it when removed. Entity narrowing
+  (`entityIds`) is carried for the portal routes; the decision function decides per client group only.
+- **Powers of attorney and KEP.** The service records what the firm did and when; it decides no legal question.
+  Whether a power of attorney needs a qualified electronic signature or a notary's certification for the authority
+  it is given to is `[verify]` (check against primary sources before any rule depends on it).
 - **Events** go through the outbox (`outbox_event`, relay every 2 s, stream `PRACTICE`); access decision records
   (`audit.decision.v1`) use the same outbox. Ids and status codes only. Engagement events carry a period code after
   the service's recurrence (`2026-03`, `2026-Q1`, `2026`): of `from` when created, of `to` (or today) when ended or
@@ -89,6 +102,7 @@ removes its prefixes.
 
 `ClientGroupTest`, `ChildRecordsTest`, `AssignmentTest`, `IsolationAndEventsTest` (RLS, member events, relay),
 `ServiceCatalogueTest`, `EngagementTest`, `ProposalTest` (send, callback, signed lock, engagements, RLS of the new
-tables and the callback policy), `FlagOffTest` (also a signed callback with the flag off), `ServedContractTest`,
+tables and the callback policy), `PoaTest`, `KepTest`, `IntakeFormTest`, `PortalAccessTest` (the decision function's
+`portalAccess` through the projection), `FlagOffTest` (also a signed callback with the flag off), `ServedContractTest`,
 `ArchitectureTest`. Against the local PostgreSQL `practice` database, each JVM in
 a throwaway schema; made-up names and random UUIDs only.

@@ -741,12 +741,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List power of attorneys
-         * @description Firm-scoped page of power of attorney records with per-status counts on the first page.
+         * List powers of attorney
+         * @description Firm-scoped page of power of attorney records with per-status counts on the first page. `sort` also takes `expiresOn`.
          */
         get: operations["listPoas"];
         put?: never;
-        /** Create a power of attorney */
+        /**
+         * Create a power of attorney
+         * @description A draft for an entity of the client group; `expiresOn` must be after `signedOn` (400 `before_signed`).
+         */
         post: operations["createPoa"];
         delete?: never;
         options?: never;
@@ -767,7 +770,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a power of attorney
-         * @description 409 `delete_not_allowed` with a `reason` when other records depend on it.
+         * @description Only a draft; a power of attorney sent for signing or later stays on record (409 `delete_not_allowed`, reason `not_draft`; revoke it instead).
          */
         delete: operations["deletePoa"];
         options?: never;
@@ -790,7 +793,12 @@ export interface paths {
         put?: never;
         /**
          * Move a power of attorney to another status
-         * @description Moves the power of attorney to another status; `actions` on the record lists what is allowed now.
+         * @description Moves the power of attorney (`actions` on the record lists what is allowed now): draft → signing (`send`),
+         *     signing → signed (`sign`, input `signedOn`, default today; emits `poa.signed`), signed → active (`register`,
+         *     input `registeredOn`, default today), active → renewing (`renew`), renewing → active (`renewed`, input
+         *     `signedOn` and the new `expiresOn`), active → revoked (`revoke`), revoked → draft (`prepare`). The firm records
+         *     what happened; whether a power of attorney needs a qualified electronic signature or a notary for the authority
+         *     it is given to is `[verify]` and is not checked here.
          */
         post: operations["transitionPoa"];
         delete?: never;
@@ -825,11 +833,15 @@ export interface paths {
         };
         /**
          * List KEP certificates
-         * @description Firm-scoped page of KEP certificate records with per-status counts on the first page.
+         * @description Firm-scoped page of KEP certificate records with per-status counts on the first page. `sort` also takes
+         *     `expiresOn`. A contact's certificate of a restricted client is left out for people not assigned to it.
          */
         get: operations["listKeps"];
         put?: never;
-        /** Create a KEP certificate */
+        /**
+         * Create a KEP certificate
+         * @description One per holder (409 `duplicate`). A contact holder must be a contact of a client group the caller may write for (else 400 on `holderId`).
+         */
         post: operations["createKep"];
         delete?: never;
         options?: never;
@@ -873,7 +885,7 @@ export interface paths {
         put?: never;
         /**
          * Move a KEP certificate to another status
-         * @description Moves the KEP certificate to another status; `actions` on the record lists what is allowed now.
+         * @description Moves the KEP certificate: valid → ordered (`order`, renewal ordered), ordered → valid (`install`, input `expiresOn` of the new certificate, required and later than the old one).
          */
         post: operations["transitionKep"];
         delete?: never;
@@ -956,7 +968,7 @@ export interface paths {
         put?: never;
         /**
          * Move a intake form to another status
-         * @description Moves the intake form to another status; `actions` on the record lists what is allowed now.
+         * @description Moves the intake form: draft → sent (`send`, sets `sentAt`), sent → draft (`recall`), sent → submitted (`submit`, sets `submittedAt`), submitted → sent (`reopen`).
          */
         post: operations["transitionIntakeForm"];
         delete?: never;
@@ -990,12 +1002,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List portal accesss
+         * List portal access
          * @description Firm-scoped page of portal access records with per-status counts on the first page.
          */
         get: operations["listPortalAccesss"];
         put?: never;
-        /** Create a portal access */
+        /**
+         * Invite a contact to the portal
+         * @description One per contact (409 `duplicate`); the contact must be an active contact of the client group, the entities of the same group. Emits `portal.access_changed`.
+         */
         post: operations["createPortalAccess"];
         delete?: never;
         options?: never;
@@ -1039,7 +1054,9 @@ export interface paths {
         put?: never;
         /**
          * Move a portal access to another status
-         * @description Moves the portal access to another status; `actions` on the record lists what is allowed now.
+         * @description Moves the portal access: invited → active (`join`, input `accountId`, the contact's identity account), invited
+         *     or active → removed (`remove`), removed → invited (`reinvite`). Only an active access gives the account its
+         *     portal rights on the client group; every change emits `portal.access_changed`.
          */
         post: operations["transitionPortalAccess"];
         delete?: never;
@@ -1575,11 +1592,14 @@ export interface components {
         KepData: {
             /**
              * Format: uuid
-             * @description Member id or contact id
+             * @description A member's account id (token `sub`) or a contact id; never changes
              */
             holderId: string;
-            /** @enum {string} */
-            holderKind?: "member" | "contact";
+            /**
+             * @default member
+             * @enum {string}
+             */
+            holderKind: "member" | "contact";
             /** @example Example Trust Services */
             provider?: string;
             /** Format: date */
@@ -1606,9 +1626,9 @@ export interface components {
             /** @example new_company */
             templateKey?: string;
             /** Format: date-time */
-            sentAt?: string | null;
+            readonly sentAt?: string | null;
             /** Format: date-time */
-            submittedAt?: string | null;
+            readonly submittedAt?: string | null;
             answers?: {
                 /** @example registered_address */
                 question: string;
@@ -1638,14 +1658,15 @@ export interface components {
             contactId: string;
             /**
              * Format: uuid
-             * @description The identity-service account once the invite is accepted
+             * @description The identity-service account (token `sub`), set by the `join` move
              */
-            accountId?: string | null;
+            readonly accountId?: string | null;
             /** @description Entities the person may use; empty means all of the group */
             entityIds?: string[];
+            /** @description Each adds `portal.<right>`; every active access may also read and write to the firm (`portal.read`, `portal.message`) */
             rights: ("sign" | "pay" | "upload" | "approve")[];
             /** Format: date-time */
-            invitedAt?: string | null;
+            readonly invitedAt?: string | null;
         };
         PortalAccess: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["PortalAccessData"];
@@ -1745,6 +1766,8 @@ export interface components {
         Limit: number;
         /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
         Query: string;
+        /** @description Only records whose `expiresOn` is at most this many days from today (already expired included) */
+        ExpiringWithin: number;
         /** @description A field name, `-` in front for descending (`-due`) */
         Sort: string;
     };
@@ -3633,6 +3656,8 @@ export interface operations {
                 client?: string;
                 /** @description Entity id */
                 entity?: string;
+                /** @description Only records whose `expiresOn` is at most this many days from today (already expired included) */
+                expiringWithin?: components["parameters"]["ExpiringWithin"];
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
                 /** @description A field name, `-` in front for descending (`-due`) */
@@ -3856,8 +3881,10 @@ export interface operations {
             query?: {
                 /** @description Status key */
                 status?: string;
-                /** @description A member's account id (token `sub`, identity `MemberData.userId`) */
-                assignee?: string;
+                /** @description The holder: a member's account id (token `sub`) or a contact id */
+                holder?: string;
+                /** @description Only records whose `expiresOn` is at most this many days from today (already expired included) */
+                expiringWithin?: components["parameters"]["ExpiringWithin"];
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
                 /** @description A field name, `-` in front for descending (`-due`) */

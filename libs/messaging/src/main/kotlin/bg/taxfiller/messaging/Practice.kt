@@ -6,8 +6,10 @@ import java.util.UUID
 
 /**
  * Events of practice-service (AX06, contracts/asyncapi/events.yaml): a client moved to another status, the members
- * who may see a client changed, an engagement started or ended, a proposal was sent or signed. Stream `PRACTICE`, subjects `practice.>`; the firm services keep their `client_access`
- * projection from them, so they are kept 30 days like the member events. Ids and status codes only, never a name.
+ * who may see a client changed, an engagement started or ended, a proposal was sent or signed, a power of attorney was
+ * signed, a portal contact's access changed. Stream `PRACTICE`, subjects `practice.>`; the firm services keep their
+ * `client_access` (and portal access) projection from them, so they are kept 30 days like the member events. Ids and
+ * status codes only, never a name.
  */
 object PracticeEvents {
     const val STREAM = "PRACTICE"
@@ -17,6 +19,8 @@ object PracticeEvents {
     const val ENGAGEMENT_ENDED = "practice.engagement.ended.v1"
     const val PROPOSAL_SENT = "practice.proposal.sent.v1"
     const val PROPOSAL_SIGNED = "practice.proposal.signed.v1"
+    const val POA_SIGNED = "practice.poa.signed.v1"
+    const val PORTAL_ACCESS_CHANGED = "practice.portal.access_changed.v1"
     val RETENTION: Duration = Duration.ofDays(30)
 
     val streamSpec = StreamSpec(STREAM, listOf("practice.>"), RETENTION)
@@ -71,4 +75,34 @@ data class ProposalChanged(
     val actorId: String?,
     val proposalId: UUID,
     val clientId: UUID,
+)
+
+/** Payload of `practice.poa.signed.v1`: the client signed the power of attorney (ids only). */
+data class PoaSigned(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val poaId: UUID,
+    val clientId: UUID,
+)
+
+/**
+ * Payload of `practice.portal.access_changed.v1`: the state of one portal access after the change. When [active], the
+ * identity account [accountId] (token `sub` of the contact) may use client group [clientId] with [rights] (`sign`,
+ * `pay`, `upload`, `approve`) on [entityIds] (empty: all of the group); otherwise (invited, removed, deleted) it gives
+ * no access. Consumers replace what they kept for [portalAccessId].
+ */
+data class PortalAccessChanged(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val portalAccessId: UUID,
+    val clientId: UUID,
+    val contactId: UUID,
+    val accountId: String?,
+    val active: Boolean,
+    val rights: List<String>,
+    val entityIds: List<UUID>,
 )
