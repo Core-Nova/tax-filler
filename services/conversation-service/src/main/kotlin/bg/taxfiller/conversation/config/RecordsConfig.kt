@@ -6,13 +6,17 @@ import bg.taxfiller.conversation.repository.CommentStore
 import bg.taxfiller.conversation.repository.InboundMessages
 import bg.taxfiller.conversation.repository.JdbcCommentStore
 import bg.taxfiller.conversation.repository.JdbcInboundMessages
+import bg.taxfiller.conversation.repository.JdbcMailScheduleReader
 import bg.taxfiller.conversation.repository.JdbcMailboxTokens
 import bg.taxfiller.conversation.repository.JdbcMemberDirectory
+import bg.taxfiller.conversation.repository.JdbcPortalContacts
 import bg.taxfiller.conversation.repository.JdbcRecordRepository
 import bg.taxfiller.conversation.repository.JdbcSealedStore
 import bg.taxfiller.conversation.repository.JdbcSnoozeSweepReader
+import bg.taxfiller.conversation.repository.MailScheduleReader
 import bg.taxfiller.conversation.repository.MailboxTokens
 import bg.taxfiller.conversation.repository.MemberDirectory
+import bg.taxfiller.conversation.repository.PortalContacts
 import bg.taxfiller.conversation.repository.SealedStore
 import bg.taxfiller.conversation.repository.SnoozeSweepReader
 import bg.taxfiller.conversation.service.FirmTransactions
@@ -114,6 +118,13 @@ class RecordsConfig {
 
     @Bean
     fun commentStore(jdbc: JdbcClient): CommentStore = JdbcCommentStore(jdbc)
+
+    @Bean
+    fun mailScheduleReader(jdbc: JdbcClient): MailScheduleReader = JdbcMailScheduleReader(jdbc)
+
+    /** A client group's portal contacts (told when a member writes in its chat). */
+    @Bean
+    fun portalContacts(jdbc: JdbcClient): PortalContacts = JdbcPortalContacts(jdbc)
 
     /** Who may be mentioned, from the access projection's member status and client access. */
     @Bean

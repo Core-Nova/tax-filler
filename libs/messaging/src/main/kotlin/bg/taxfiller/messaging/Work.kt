@@ -1,14 +1,16 @@
 package bg.taxfiller.messaging
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /**
  * Events and commands of work-service (AX07, contracts/asyncapi/events.yaml): a job moved to another status, a job's
  * preparer or reviewer changed, a document request was sent or completed, a client approval was requested or
- * answered, a member's week of time was submitted or approved, and the command `work.create_from_template`
- * (automations and other services ask for a job). Stream `WORK`, subjects `work.>`, kept 30 days like the other firm events. Ids and status codes only, never a
+ * answered, a member's week of time was submitted or approved, the command `work.create_from_template`
+ * (automations and other services ask for a job) and the command `work.create_task` (conversation-service's triage). Stream `WORK`, subjects `work.>`, kept 30 days like the other firm events. Ids and status codes only, never a
  * name, a title or an amount.
  */
 object WorkEvents {
@@ -16,6 +18,7 @@ object WorkEvents {
     const val JOB_STATUS_CHANGED = "work.job.status_changed.v1"
     const val JOB_ASSIGNED = "work.job.assigned.v1"
     const val CREATE_FROM_TEMPLATE = "work.create_from_template"
+    const val CREATE_TASK = "work.create_task"
     const val REQUEST_SENT = "work.request.sent.v1"
     const val REQUEST_COMPLETED = "work.request.completed.v1"
     const val APPROVAL_REQUESTED = "work.approval.requested.v1"
@@ -70,6 +73,26 @@ data class CreateFromTemplate(
     val period: String? = null,
     val entityId: UUID? = null,
     val serviceKey: String? = null,
+)
+
+/**
+ * Payload of the command `work.create_task`: make task [taskId] (the asker chose the id, so it can keep it at once).
+ * [sourceRef] is the record the task comes from (`conversation:triage-item:{id}`): the task's title and any text stay
+ * with that record's owner, the task holds the reference only. [source] is `triage`. Ids, codes and a date only.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CreateTask(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val taskId: UUID,
+    val source: String,
+    val sourceRef: String,
+    val clientId: UUID? = null,
+    val entityId: UUID? = null,
+    val assigneeId: UUID? = null,
+    val due: LocalDate? = null,
 )
 
 /** Payload of `work.request.sent.v1`: a document request went to the client (made, or reopened). */

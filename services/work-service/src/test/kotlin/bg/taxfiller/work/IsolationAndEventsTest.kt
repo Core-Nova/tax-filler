@@ -3,6 +3,7 @@ package bg.taxfiller.work
 import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.CreateFromTemplate
+import bg.taxfiller.messaging.CreateTask
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.MemberDeactivated
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -169,6 +171,54 @@ class IsolationAndEventsTest : WorkTestBase() {
         val noEntity = command.copy(eventId = UUID.randomUUID(), entityId = null)
         commands.onCreateFromTemplate(event(WorkEvents.CREATE_FROM_TEMPLATE, noEntity, noEntity.eventId))
         get("jobs?client=$client", partner).body!!["items"].size() shouldBe 3
+    }
+
+    @Test
+    fun `a create_task command makes one task with the id and source it names, as the system, and no text`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val client = UUID.randomUUID()
+        val entity = UUID.randomUUID()
+        val taskId = UUID.randomUUID()
+        val source = "conversation:triage-item:${UUID.randomUUID()}"
+        val command =
+            CreateTask(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(firm),
+                accountant.sub,
+                taskId,
+                "triage",
+                source,
+                client,
+                entity,
+                UUID.fromString(accountant.sub),
+                LocalDate.of(2026, 12, 31),
+            )
+        commands.onCreateTask(event(WorkEvents.CREATE_TASK, command, command.eventId))
+        commands.onCreateTask(event(WorkEvents.CREATE_TASK, command, command.eventId))
+        val again = command.copy(eventId = UUID.randomUUID())
+        commands.onCreateTask(event(WorkEvents.CREATE_TASK, again, again.eventId))
+        val task = get("tasks/$taskId", accountant)
+        task.status shouldBe 200
+        val data = task.body!!["data"]
+        data["title"].asText() shouldBe "Task from a record"
+        data["source"].asText() shouldBe "triage"
+        data["sourceRef"].asText() shouldBe source
+        data["clientId"].asText() shouldBe client.toString()
+        data["entityId"].asText() shouldBe entity.toString()
+        data["assigneeId"].asText() shouldBe accountant.sub
+        data["due"].asText() shouldBe "2026-12-31"
+        get("tasks?client=$client", accountant).body!!["items"].size() shouldBe 1
+        get("tasks/$taskId/history", accountant).body!!["items"][0]["actorId"].asText() shouldBe "system"
+        val edited = patch("tasks/$taskId", accountant, task.ifMatch(), mapOf("sourceRef" to "work:job:${UUID.randomUUID()}"))
+        edited.body!!["data"]["sourceRef"].asText() shouldBe source
+
+        val firmWide = command.copy(eventId = UUID.randomUUID(), taskId = UUID.randomUUID(), clientId = null, due = null)
+        commands.onCreateTask(event(WorkEvents.CREATE_TASK, firmWide, firmWide.eventId))
+        val plain = get("tasks/${firmWide.taskId}", accountant).body!!["data"]
+        plain.has("clientId") shouldBe false
+        plain.has("entityId") shouldBe false
     }
 
     @Test

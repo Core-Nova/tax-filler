@@ -75,3 +75,4 @@ events:
   document.received: 1
   notify.requested: 1
   work.create_from_template: 1
+  work.create_task: 1

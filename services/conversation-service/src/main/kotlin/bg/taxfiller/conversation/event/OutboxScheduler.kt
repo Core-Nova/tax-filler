@@ -1,5 +1,6 @@
 package bg.taxfiller.conversation.event
 
+import bg.taxfiller.conversation.service.MailSendService
 import bg.taxfiller.conversation.service.SnoozeSweepService
 import bg.taxfiller.messaging.OutboxRelay
 import org.springframework.scheduling.annotation.Scheduled
@@ -22,5 +23,16 @@ class SnoozeScheduler(
     @Scheduled(fixedDelayString = "\${taxfiller.conversation.snooze.interval-ms:60000}")
     fun tick() {
         sweep.runOnce(batchSize)
+    }
+}
+
+/** Sends scheduled mail whose time has come. Only exists when `taxfiller.conversation.mail.schedule-enabled` is true (the default). */
+class MailScheduleScheduler(
+    private val sending: MailSendService,
+    private val batchSize: Int,
+) {
+    @Scheduled(fixedDelayString = "\${taxfiller.conversation.mail.interval-ms:60000}")
+    fun tick() {
+        sending.runSchedule(batchSize)
     }
 }

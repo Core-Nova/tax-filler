@@ -87,15 +87,16 @@ class RecordCommandService(
 
     /**
      * Creates a record inside the caller's firm transaction (no idempotency key): jobs made from events use it too.
-     * [serverData] are read-only fields the service itself sets (a generated deadline's `generated`).
+     * [serverData] are read-only fields the service itself sets (a generated deadline's `generated`); [id] is chosen by
+     * the asker when a command names it (`work.create_task`).
      */
     fun createIn(
         kind: RecordKind,
         caller: Caller,
         data: ObjectNode,
         serverData: ObjectNode? = null,
+        id: UUID = UUID.randomUUID(),
     ): StoredRecord {
-        val id = UUID.randomUUID()
         val typeRules = rules.of(kind.type)
         val sent = withoutReadOnly(kind, data).apply { serverData?.let { setAll<ObjectNode>(it) } }
         val draft = Draft(caller, id, null, shape.normalise(kind.type, sent))

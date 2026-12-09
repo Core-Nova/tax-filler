@@ -2,6 +2,7 @@ package bg.taxfiller.conversation.service
 
 import bg.taxfiller.conversation.event.ConversationEventRecorder
 import bg.taxfiller.conversation.event.MessageFacts
+import bg.taxfiller.conversation.event.NotifyCommand
 import bg.taxfiller.conversation.model.Caller
 import bg.taxfiller.conversation.model.MessageKind
 import bg.taxfiller.conversation.model.RecordDataShape
@@ -13,6 +14,7 @@ import bg.taxfiller.conversation.model.RecordView
 import bg.taxfiller.conversation.model.StoredRecord
 import bg.taxfiller.conversation.model.ThreadKind
 import bg.taxfiller.conversation.model.ValidationFailedException
+import bg.taxfiller.conversation.repository.PortalContacts
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.RecordRef
@@ -29,21 +31,31 @@ data class MessageSelection(
     val cursor: String?,
 )
 
-/** What the message routes work with besides the record core: shapes, access, the thread counters and the events. */
+/**
+ * What the message routes work with besides the record core: shapes, access, the thread counters, the events and the
+ * client groups' portal contacts (told when a member writes in their chat).
+ */
 data class MessageParts(
     val shape: RecordDataShape,
     val access: ThreadAccess,
     val counters: ThreadCounters,
-    val events: ConversationEventRecorder,
+    val chat: ChatEvents,
     val json: ObjectMapper,
+)
+
+/** Where a chat message is announced: the events and commands, and the portal contacts a member's message tells. */
+data class ChatEvents(
+    val events: ConversationEventRecorder,
+    val contacts: PortalContacts,
 )
 
 /**
  * Messages and client chat. A list is one thread's messages, oldest first, or the chat of a client group (its open
  * chat thread). A firm member writes to the client in a thread's chat (`mail.send`); a portal contact writes to the
  * firm in their client's chat (`portal.message`), and the client's chat thread is made on first use. A member's
- * message is `sent`; a contact's is `received` (unread for the firm) and raises `conversation.message.received.v1`.
- * Bodies are sealed; events and history carry ids and field names only.
+ * message is `sent` and asks for a notification of the client's portal contacts (`notify.requested`, event key
+ * `conversation.chat_message`); a contact's is `received` (unread for the firm) and raises
+ * `conversation.message.received.v1`. Bodies are sealed; events and history carry ids and field names only.
  */
 class MessageService(
     core: RecordCore,
@@ -117,12 +129,27 @@ class MessageService(
         store.activity.add(RecordRef(caller.firmId, MessageKind.type, message.id), HistoryLine(now, caller.actorId, HistoryKind.CREATED))
         parts.counters.messageAdded(caller, thread, now, unread = contact)
         if (contact) {
-            parts.events.messageReceived(
+            parts.chat.events.messageReceived(
                 caller.eventActorId,
                 MessageFacts(caller.firmId, message.id, thread.id, thread.clientId, ThreadKind.CHAT),
             )
+        } else {
+            notifyContacts(caller, message, thread)
         }
         return message
+    }
+
+    /** A member wrote in a client's chat: its portal contacts are told (ids only), when it has any. */
+    private fun notifyContacts(
+        caller: Caller,
+        message: StoredRecord,
+        thread: StoredRecord,
+    ) {
+        val clientId = thread.clientId ?: return
+        val recipients = parts.chat.contacts.of(caller.firmId, clientId)
+        if (recipients.isEmpty()) return
+        val refs = mapOf("messageId" to message.id.toString(), "threadId" to thread.id.toString(), "clientId" to clientId.toString())
+        parts.chat.events.notifyRequested(caller.eventActorId, NotifyCommand(caller.firmId, CHAT_MESSAGE, recipients, refs))
     }
 
     /** The thread the message goes to: the one it names, or the client's chat thread (made now when it has none). */
@@ -149,5 +176,6 @@ class MessageService(
         const val CREATED = 201
         const val ID = "id"
         const val THREAD = "threadId"
+        const val CHAT_MESSAGE = "conversation.chat_message"
     }
 }

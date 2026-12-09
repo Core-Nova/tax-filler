@@ -1,6 +1,10 @@
 package bg.taxfiller.conversation
 
 import bg.taxfiller.conversation.model.Caller
+import bg.taxfiller.conversation.model.ClientNames
+import bg.taxfiller.conversation.model.MailSender
+import bg.taxfiller.conversation.model.MailUnavailableException
+import bg.taxfiller.conversation.model.OutgoingMail
 import bg.taxfiller.conversation.model.ReadableRecord
 import bg.taxfiller.conversation.model.RecordReads
 import bg.taxfiller.conversation.model.RecordReference
@@ -15,6 +19,7 @@ import java.sql.DriverManager
 import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * Tests run against the PostgreSQL started by `pnpm infra:up` (database `conversation`, created on an older volume by
@@ -55,6 +60,7 @@ const val CONSUMERS_OFF = "taxfiller.conversation.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.conversation.outbox.relay-enabled=false"
 const val CONVERSATION_ON = "taxfiller.conversation.flags.enabled=firm.conversation"
 const val SWEEP_OFF = "taxfiller.conversation.snooze.sweep-enabled=false"
+const val SCHEDULE_OFF = "taxfiller.conversation.mail.schedule-enabled=false"
 
 /** The provider secret the tests sign inbound mail with (made up). */
 const val INBOUND_SECRET = "test-inbound-secret-not-real"
@@ -74,6 +80,53 @@ class TestBeans {
     fun fakeRecordOwners(
         @Qualifier("recordReads") real: RecordReads,
     ): FakeRecordOwners = FakeRecordOwners(real)
+
+    /** The firm's e-mail goes nowhere in the tests: it is kept for the test to read. */
+    @Bean
+    @Primary
+    fun fakeMailSender(): FakeMailSender = FakeMailSender()
+
+    /** practice-service's names of client groups and entities in the tests (made up). */
+    @Bean
+    @Primary
+    fun fakeClientNames(): FakeClientNames = FakeClientNames()
+}
+
+/** The mail the service handed to the mail server; [failing] makes the server refuse (503 `mail_unavailable`). */
+class FakeMailSender : MailSender {
+    val sent = ConcurrentLinkedQueue<OutgoingMail>()
+
+    @Volatile var failing = false
+
+    override fun send(mail: OutgoingMail) {
+        if (failing) throw MailUnavailableException()
+        sent += mail
+    }
+
+    /** What went out with [messageId] (`<mail id@domain>`). */
+    fun withId(mailId: String): List<OutgoingMail> = sent.filter { it.messageId.startsWith("<$mailId@") }
+}
+
+/** Names practice would give: [name] registers one for an id (a client group or an entity); others are not found. */
+class FakeClientNames : ClientNames {
+    private val names = ConcurrentHashMap<UUID, String>()
+
+    fun name(
+        id: String,
+        value: String,
+    ) {
+        names[UUID.fromString(id)] = value
+    }
+
+    override fun names(
+        clientId: UUID,
+        entityId: UUID?,
+        bearerToken: String?,
+    ): Map<String, String> =
+        listOfNotNull(
+            names[clientId]?.let { "client" to it },
+            entityId?.let { names[it] }?.let { "entity" to it },
+        ).toMap()
 }
 
 /**

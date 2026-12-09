@@ -3,6 +3,7 @@ package bg.taxfiller.work.event
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.CreateFromTemplate
+import bg.taxfiller.messaging.CreateTask
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberDeactivated
@@ -12,6 +13,7 @@ import bg.taxfiller.messaging.ProposalSigned
 import bg.taxfiller.work.service.AccessEventsService
 import bg.taxfiller.work.service.JobFactory
 import bg.taxfiller.work.service.MemberStatusService
+import bg.taxfiller.work.service.TaskFactory
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.SmartLifecycle
 
@@ -61,13 +63,21 @@ class PracticeEventsListener(
     }
 }
 
-/** The command `work.create_from_template` (automations, other services): a job when it names entity and service. */
+/**
+ * The work commands: `work.create_from_template` (automations, other services: a job when it names entity and service)
+ * and `work.create_task` (conversation-service's triage: a task with the id it names).
+ */
 class WorkCommandListener(
     private val jobs: JobFactory,
+    private val tasks: TaskFactory,
     private val json: ObjectMapper,
 ) {
     fun onCreateFromTemplate(event: Event) {
         jobs.fromTemplate(json.readValue(event.data, CreateFromTemplate::class.java))
+    }
+
+    fun onCreateTask(event: Event) {
+        tasks.fromCommand(json.readValue(event.data, CreateTask::class.java))
     }
 }
 

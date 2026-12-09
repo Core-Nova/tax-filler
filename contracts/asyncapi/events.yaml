@@ -27,7 +27,7 @@ info:
     | `GRANTS` | `identity.grant.>` | 30 days | identity-service (delegation grants, PV10) |
     | `MEMBERS` | `identity.firm.>`, `identity.member.>` | 30 days | identity-service (firm tenancy, AX04) |
     | `PRACTICE` | `practice.>` | 30 days | practice-service (AX06; the firm services keep their `client_access` from it) |
-    | `WORK` | `work.>` | 30 days | work-service (AX07; job, request, approval and timesheet events and the command `work.create_from_template`) |
+    | `WORK` | `work.>` | 30 days | work-service (AX07; job, request, approval and timesheet events and the command `work.create_from_template`); conversation-service publishes the command `work.create_task` here (AX08) |
     | `CONVERSATION` | `conversation.>` | 30 days | conversation-service (AX08; triage item and message events, ids and channel codes only) |
 
     **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
@@ -445,6 +445,12 @@ channels:
       Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey`; work-service automations (slice C) issue it with `source` automation, and a template store is a later item. Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkCreateFromTemplate' }
+  workCreateTask:
+    address: work.create_task
+    description: |
+      Command: make a task for a record of another service, with the task id the asker chose (so the asker keeps it at once). Issued by conversation-service when a triage e-mail is made a task (`to-task`). Handled by work-service. Built (AX08). The command carries ids, codes and the due date only: the task's title stays with the source record (`sourceRef`), and the task is titled `Task from a record` with `sourceRef` pointing back. Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkCreateTask' }
 operations:
   documentService_publishScan:
     action: send
@@ -1273,7 +1279,7 @@ operations:
   firmServices_sendNotifyRequested:
     action: send
     channel: { $ref: '#/channels/notifyRequested' }
-    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`; the others are design, AX01)
+    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`, and for a member's message in a client's chat to its portal contacts, event key `conversation.chat_message`, refs `messageId`, `threadId` and `clientId`; the others are design, AX01)
   notification-service_receiveNotifyRequested:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
@@ -1286,6 +1292,14 @@ operations:
     action: receive
     channel: { $ref: '#/channels/workCreateFromTemplate' }
     title: work-service consumes work.create_from_template (AX07; durable `work-work-create-from-template`)
+  conversation-service_sendWorkCreateTask:
+    action: send
+    channel: { $ref: '#/channels/workCreateTask' }
+    title: conversation-service asks for a task when a triage e-mail is made one (AX08, outbox; `source` triage, `sourceRef` `conversation:triage-item:{id}`)
+  work-service_receiveWorkCreateTask:
+    action: receive
+    channel: { $ref: '#/channels/workCreateTask' }
+    title: work-service consumes work.create_task (AX08; durable `work-work-create-task`)
 components:
   messages:
     DocumentScanJob:
@@ -1556,6 +1570,11 @@ components:
       name: work.create_from_template
       summary: "Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey`; work-service automations (slice C) issue it with `source` automation, and a template store is a later item."
       payload: { $ref: '#/components/schemas/WorkCreateFromTemplate' }
+    WorkCreateTask:
+      x-schema-version: 1
+      name: work.create_task
+      summary: "Command: make a task for a record of another service (a triage e-mail), with the task id the asker chose. Handled by work-service. Built (AX08)."
+      payload: { $ref: '#/components/schemas/WorkCreateTask' }
   schemas:
     DocumentScanJob:
       type: object
@@ -2333,6 +2352,23 @@ components:
         eventKey: { type: string, description: Notification key, a template or rule code }
         recipientIds: { type: array, items: { type: string, format: uuid } }
         refs: { type: object, additionalProperties: { type: string }, description: Ids only, never names or amounts }
+    WorkCreateTask:
+      type: object
+      description: "Command: make a task for a record of another service, with the task id the asker chose. Handled by work-service. Built (AX08). No text: the title stays with the source record."
+      required: [eventId, occurredAt, firmId, taskId, source, sourceRef]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`' }
+        taskId: { type: string, format: uuid, description: The id the task gets (chosen by the asker; a repeat makes nothing) }
+        source: { type: string, enum: [triage], description: What asked }
+        sourceRef: { type: string, pattern: '^[a-z]+:[a-z-]+:[0-9a-f-]{36}$', description: 'The record the task comes from (`conversation:triage-item:{id}`); the task keeps it as `sourceRef`' }
+        clientId: { type: string, format: uuid, description: The client group, when the source record has one }
+        entityId: { type: string, format: uuid, description: The entity, with a client group only }
+        assigneeId: { type: string, format: uuid, description: Member (account id) the task goes to }
+        due: { type: string, format: date }
     WorkCreateFromTemplate:
       type: object
       description: "Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey`; work-service automations (slice C) issue it with `source` automation, and a template store is a later item."

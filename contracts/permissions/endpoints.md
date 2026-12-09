@@ -178,7 +178,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/triage-items/{id}/snooze` | `triage.manage` | @Requires |
 | POST | `/v1/triage-items/{id}/file` | `triage.manage` | @Requires |
 | POST | `/v1/triage-items/{id}/priority` | `triage.manage` | @Requires |
-| POST | `/v1/triage-items/{id}/to-task` | `triage.manage` | pending (not built yet) |
+| POST | `/v1/triage-items/{id}/to-task` | `triage.manage` | @Requires |
 | POST | `/v1/triage-items/{id}/done` | `triage.manage` | @Requires |
 | GET | `/v1/threads` | `mail.read` | @Requires |
 | GET | `/v1/threads/{id}` | `mail.read` | @Requires |
@@ -189,21 +189,21 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/messages` | `mail.send`; decided in service on the thread or client named in the body; a portal contact writes with `portal.message` on their own client's chat | @DecidedInService |
 | GET | `/v1/messages/{id}` | `mail.read` | @Requires |
 | POST | `/v1/messages/{id}/transitions` | `mail.read` | @Requires |
-| GET | `/v1/mail` | `mail.read` | pending (not built yet) |
-| POST | `/v1/mail` | `mail.send` | pending (not built yet) |
-| GET | `/v1/mail/{id}` | `mail.read` | pending (not built yet) |
-| DELETE | `/v1/mail/{id}` | `mail.send` | pending (not built yet) |
-| PATCH | `/v1/mail/{id}` | `mail.send` | pending (not built yet) |
-| POST | `/v1/mail/{id}/transitions` | `mail.send` | pending (not built yet) |
-| GET | `/v1/mail/{id}/history` | `mail.read` | pending (not built yet) |
-| POST | `/v1/mail/{id}/send` | `mail.send` | pending (not built yet) |
-| GET | `/v1/templates` | `firm.read` | pending (not built yet) |
-| POST | `/v1/templates` | `firm.manage` | pending (not built yet) |
-| GET | `/v1/templates/{id}` | `firm.read` | pending (not built yet) |
-| DELETE | `/v1/templates/{id}` | `firm.manage` | pending (not built yet) |
-| PATCH | `/v1/templates/{id}` | `firm.manage` | pending (not built yet) |
-| POST | `/v1/templates/{id}/transitions` | `firm.manage` | pending (not built yet) |
-| GET | `/v1/templates/{id}/history` | `firm.read` | pending (not built yet) |
+| GET | `/v1/mail` | `mail.read` | @Requires |
+| POST | `/v1/mail` | `mail.send` | @Requires |
+| GET | `/v1/mail/{id}` | `mail.read` | @Requires |
+| DELETE | `/v1/mail/{id}` | `mail.send` | @Requires |
+| PATCH | `/v1/mail/{id}` | `mail.send` | @Requires |
+| POST | `/v1/mail/{id}/transitions` | `mail.send` | @Requires |
+| GET | `/v1/mail/{id}/history` | `mail.read` | @Requires |
+| POST | `/v1/mail/{id}/send` | `mail.send` | @Requires |
+| GET | `/v1/templates` | `firm.read` | @Requires |
+| POST | `/v1/templates` | `firm.manage` | @Requires |
+| GET | `/v1/templates/{id}` | `firm.read` | @Requires |
+| DELETE | `/v1/templates/{id}` | `firm.manage` | @Requires |
+| PATCH | `/v1/templates/{id}` | `firm.manage` | @Requires |
+| POST | `/v1/templates/{id}/transitions` | `firm.manage` | @Requires |
+| GET | `/v1/templates/{id}/history` | `firm.read` | @Requires |
 | GET | `/v1/comments` | `firm.read`; the record's own read permission (for example `job.read`) is decided in service by asking the owning service; the answer is 404 when it fails | @Requires |
 | POST | `/v1/comments` | `comment.write`; the record's own read permission is also decided in service; the answer is 404 when the caller cannot read the record | @Requires |
 | DELETE | `/v1/comments/{id}` | `comment.write` | @Requires |

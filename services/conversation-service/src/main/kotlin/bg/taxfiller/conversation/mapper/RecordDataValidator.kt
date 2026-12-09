@@ -1,13 +1,17 @@
 package bg.taxfiller.conversation.mapper
 
+import bg.taxfiller.conversation.dto.MailData
 import bg.taxfiller.conversation.dto.MailboxData
 import bg.taxfiller.conversation.dto.MessageData
+import bg.taxfiller.conversation.dto.TemplateData
 import bg.taxfiller.conversation.dto.ThreadData
 import bg.taxfiller.conversation.dto.TriageItemData
 import bg.taxfiller.conversation.model.FieldProblem
+import bg.taxfiller.conversation.model.MailKind
 import bg.taxfiller.conversation.model.MailboxKind
 import bg.taxfiller.conversation.model.MessageKind
 import bg.taxfiller.conversation.model.RecordDataShape
+import bg.taxfiller.conversation.model.TemplateKind
 import bg.taxfiller.conversation.model.ThreadKind
 import bg.taxfiller.conversation.model.TriageItemKind
 import bg.taxfiller.conversation.model.ValidationFailedException
@@ -59,6 +63,8 @@ class RecordDataValidator(
                 TriageItemKind.type to TriageItemData::class.java,
                 ThreadKind.type to ThreadData::class.java,
                 MessageKind.type to MessageData::class.java,
+                MailKind.type to MailData::class.java,
+                TemplateKind.type to TemplateData::class.java,
             )
     }
 }

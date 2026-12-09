@@ -55,11 +55,12 @@ data class Answer(
 /**
  * Shared set-up of the conversation-service tests: one application (consumers, relay and snooze sweep off,
  * `firm.conversation` on, a made-up provider secret), firm members with tokens from [TestTokens], short helpers for
- * the record calls, and a signed inbound webhook call. Client groups live in practice-service, so a client here is a
+ * the record calls, and a signed inbound webhook call. The firm's e-mail goes to [mailServer] and template names come
+ * from [clientNames]. Client groups live in practice-service, so a client here is a
  * random id; a restricted one is announced through the practice event listener. Synthetic data only: made-up
  * addresses on example.test, random UUIDs.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, CONVERSATION_ON, SWEEP_OFF, SECRET_ON])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, CONVERSATION_ON, SWEEP_OFF, SECRET_ON, SCHEDULE_OFF])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 abstract class ConversationTestBase {
@@ -82,6 +83,10 @@ abstract class ConversationTestBase {
     @Autowired lateinit var practice: PracticeEventsListener
 
     @Autowired lateinit var memberEvents: MemberEventsListener
+
+    @Autowired lateinit var mailServer: FakeMailSender
+
+    @Autowired lateinit var clientNames: FakeClientNames
 
     protected fun newFirm(): String = someone()
 
@@ -133,6 +138,34 @@ abstract class ConversationTestBase {
                 }.andReturn()
                 .response,
         )
+
+    /** A command route (`POST /v1/<path>`) at the version read. */
+    protected fun postAt(
+        path: String,
+        who: Member,
+        ifMatch: String?,
+        body: Any,
+    ): Answer =
+        read(
+            mvc
+                .post("/v1/$path") {
+                    header("Authorization", "Bearer ${who.token}")
+                    if (ifMatch != null) header("If-Match", ifMatch)
+                    contentType = MediaType.APPLICATION_JSON
+                    content = json.writeValueAsString(body)
+                }.andReturn()
+                .response,
+        )
+
+    /** A mailbox of [who]'s firm made live by a first inbound message (`live` sends mail). */
+    protected fun liveMailbox(
+        who: Member,
+        address: String = "office-${someone().take(8)}@example.test",
+    ): Answer {
+        val (mailbox, token) = newMailbox(who, address)
+        inbound(token, mail()).status shouldBe 202
+        return get("mailboxes/${mailbox.id}", who)
+    }
 
     protected fun get(
         path: String,

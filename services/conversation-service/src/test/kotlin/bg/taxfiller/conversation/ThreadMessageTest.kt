@@ -1,6 +1,8 @@
 package bg.taxfiller.conversation
 
 import bg.taxfiller.messaging.ConversationEvents
+import bg.taxfiller.messaging.NotifyContract
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -203,6 +205,32 @@ class ThreadMessageTest : ConversationTestBase() {
         val mail = mailThread(accountant)
         get("messages?thread=${mail.id}", contact).code shouldBe "not_found"
         create("messages", contact, mapOf("threadId" to mail.id, "body" to "x")).body!!["errors"][0]["code"].asText() shouldBe "not_found"
+    }
+
+    @Test
+    fun `a member writing in a client's chat asks for a notification of its portal contacts, ids only`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val client = someone()
+        val quiet = chat(accountant, client)
+        quiet.status shouldBe 201
+        outboxWhere(NotifyContract.REQUESTED, "eventKey", "conversation.chat_message")
+            .filter { it["refs"]["messageId"].asText() == quiet.id }
+            .shouldBeEmpty()
+        val first = contact(firm, client)
+        val second = contact(firm, client)
+        contact(firm, someone())
+        val written = chat(accountant, client, "Example answer text")
+        val asked = outboxWhere(NotifyContract.REQUESTED, "firmId", firm).filter { it["refs"]["messageId"].asText() == written.id }
+        asked.size shouldBe 1
+        asked[0]["eventKey"].asText() shouldBe "conversation.chat_message"
+        asked[0]["recipientIds"].map { it.asText() }.toSet() shouldBe setOf(first.sub, second.sub)
+        asked[0]["refs"]["clientId"].asText() shouldBe client
+        asked[0]["refs"]["threadId"].asText() shouldBe written.body!!["data"]["threadId"].asText()
+        asked[0]["actorId"].asText() shouldBe accountant.sub
+        asked[0].toString() shouldNotContain "Example answer text"
+        val back = chat(first, client)
+        outboxWhere(NotifyContract.REQUESTED, "firmId", firm).filter { it["refs"]["messageId"].asText() == back.id }.shouldBeEmpty()
     }
 
     @Test

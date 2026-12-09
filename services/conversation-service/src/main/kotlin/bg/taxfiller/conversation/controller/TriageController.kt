@@ -7,6 +7,7 @@ import bg.taxfiller.conversation.dto.DoneInput
 import bg.taxfiller.conversation.dto.FileInput
 import bg.taxfiller.conversation.dto.PriorityInput
 import bg.taxfiller.conversation.dto.SnoozeInput
+import bg.taxfiller.conversation.dto.ToTaskInput
 import bg.taxfiller.conversation.dto.TriageItemData
 import bg.taxfiller.conversation.dto.TriageListParams
 import bg.taxfiller.conversation.mapper.PageParams
@@ -33,8 +34,8 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 /**
- * Triage items (`/v1/triage-items`): list, read, history, the commands `assign`, `snooze`, `file`, `done` and
- * `priority`, and bulk. Items are made by the inbound webhook; there is no create.
+ * Triage items (`/v1/triage-items`): list, read, history, the commands `assign`, `snooze`, `file`, `done`,
+ * `priority` and `to-task`, and bulk. Items are made by the inbound webhook; there is no create.
  */
 @RestController
 @RequestMapping("/triage-items")
@@ -126,6 +127,18 @@ class TriageController(
         @Valid @RequestBody body: PriorityInput,
     ): ResponseEntity<RecordEnvelope<TriageItemData>> =
         run(principal, id, ifMatch, TriageCommand(TriageItemKind.PRIORITY, mapOf("priority" to body.priority)))
+
+    @PostMapping("/{id}/to-task")
+    @Requires("triage.manage", resource = "triage_item")
+    fun toTask(
+        principal: Principal,
+        @PathVariable id: UUID,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+        @Valid @RequestBody body: ToTaskInput,
+    ): ResponseEntity<RecordEnvelope<TriageItemData>> {
+        val input = mapOf("title" to body.title, "assigneeId" to body.assigneeId?.toString(), "due" to body.due?.toString())
+        return run(principal, id, ifMatch, TriageCommand(TriageItemKind.TO_TASK, input))
+    }
 
     @PostMapping("/bulk")
     @Requires("triage.manage", resource = ResourceTypes.ACTIVE_FIRM)

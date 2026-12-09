@@ -263,7 +263,7 @@ export interface paths {
         put?: never;
         /**
          * Make the e-mail a task
-         * @description Asks work-service (event `work.create_task`) for a task linked to the item and records its id in `data.taskId`. The e-mail body is not copied into the task, which holds a link only. The item becomes `done` with resolution `task`.
+         * @description Asks work-service (command `work.create_task`) for a task linked to the item and records its id in `data.taskId` at once (the id is chosen here). The command carries ids, codes and the due date only: the `title` stays on the item, sealed (`data.taskTitle`), and the task holds a reference back (`sourceRef` `conversation:triage-item:{id}`, title `Task from a record`); the client shows the item's `taskTitle` (or subject) for it. The e-mail is not copied into the task. The assignee is `assigneeId`, else the item's, else the caller. The item becomes `done` with resolution `task`; a done item is 409 `transition_not_allowed`.
          */
         post: operations["triageItemToTask"];
         delete?: never;
@@ -452,13 +452,13 @@ export interface paths {
         };
         /**
          * List firm e-mails to clients
-         * @description The firm's own correspondence. Reading needs `mail.read`, writing and sending need `mail.send`.
+         * @description The firm's own correspondence. Reading needs `mail.read`, writing and sending need `mail.send`. `q` is a whole subject (case ignored), matched through a keyed index: subjects are sealed, so there is no partial match. `assignee` is the author. Newest first by default.
          */
         get: operations["listMail"];
         put?: never;
         /**
          * Create an e-mail
-         * @description Creates a draft (optionally from a template with `templateId`; the service fills the placeholders). Nothing is sent until `send`.
+         * @description Creates a draft. With `templateId` (a live template, else 400 `not_found` / `not_live`) a `subject` or `body` left out comes from the template with `{{client}}` and `{{entity}}` filled from practice-service (the caller's token forwarded); every other placeholder stays for the author, and a mail with a placeholder left is not sent (`placeholder_left`). The client group is decided with `mail.send` (a hidden restricted one is 400 `not_found` on `clientId`); a reply's `threadId` is a thread of the same client group (`not_thread_client`). Nothing is sent until `send`.
          */
         post: operations["createMail"];
         delete?: never;
@@ -487,7 +487,7 @@ export interface paths {
         head?: never;
         /**
          * Edit an e-mail
-         * @description Edit a draft or scheduled e-mail. After sending the record is locked (409 `record_locked`, lock reason `mail_sent`).
+         * @description Edit a draft or scheduled e-mail; `clientId` and `templateId` never change (`immutable`). After sending the record is locked (409 `record_locked`, lock reason `mail_sent`).
          */
         patch: operations["updateMail"];
         trace?: never;
@@ -503,7 +503,7 @@ export interface paths {
         put?: never;
         /**
          * Move an e-mail to another status
-         * @description For the states the provider reports: `sent` to `opened` or `replied` (automatic from provider events), `sent` to `bounced`, and `bounced` back to `sent` to resend. Sending a draft is `send`.
+         * @description For the states the provider reports, also while locked: `sent` to `opened` (`open`), `sent` or `opened` to `replied` (`reply`) or `bounced` (`bounce`), and `bounced` back to `sent` (`resend`, which sends the mail again). Provider events do not drive them yet. Sending a draft is `send`.
          */
         post: operations["transitionMail"];
         delete?: never;
@@ -543,7 +543,7 @@ export interface paths {
         put?: never;
         /**
          * Send an e-mail now or at a time
-         * @description Moves `draft` to `sent` (or to `scheduled` when `sendAt` is set). The service sends through the firm's own mailbox of `data.mailboxId`: this is the approved exception to the rule that notification-service sends all e-mail. The record is locked with `mail_sent` once sent. A bounce comes back as a provider event.
+         * @description Moves `draft` (or `scheduled`) to `sent`, or to `scheduled` when `sendAt` is set (later than now, else 400 `not_in_future` on `sendAt`; a scheduled mail is sent by the service when its time comes, as the system, and goes back to `draft` with the reason as the history note when it can no longer go out). The service sends through the firm's own mailbox of `data.mailboxId`: this is the approved exception to the rule that notification-service sends all e-mail. A mail goes out only with a live mailbox and no placeholder left (400 naming `mailboxId` `required` / `not_found` / `not_live`, or `subject` / `body` `placeholder_left`); when the mail server refuses, nothing changes (503 `mail_unavailable`). The record is locked with `mail_sent` once sent; a reply (`threadId`) also lands in its thread as a `sent` e-mail message.
          */
         post: operations["sendMail"];
         delete?: never;
@@ -561,13 +561,13 @@ export interface paths {
         };
         /**
          * List message templates and snippets
-         * @description Every member reads templates (`firm.read`) because every member writes e-mail; only `firm.manage` changes them. A snippet is a short reusable text; a template is a whole message with a subject.
+         * @description Every member reads templates (`firm.read`) because every member writes e-mail; only `firm.manage` changes them. A snippet is a short reusable text; a template is a whole message with a subject. `q` matches part of the name; sorted by name by default.
          */
         get: operations["listTemplates"];
         put?: never;
         /**
          * Create a template or snippet
-         * @description Creates a draft template or snippet. Placeholders are `{{client}}`, `{{entity}}`, `{{deadline}}` and similar names listed in `variables`; the body holds no client data.
+         * @description Creates a draft template or snippet. Placeholders are `{{client}}`, `{{entity}}`, `{{deadline}}` and similar names; the server lists them in `variables`. A snippet has no subject (400 `not_allowed`). The body holds no client data, so templates are not sealed.
          */
         post: operations["createTemplate"];
         delete?: never;
@@ -989,6 +989,8 @@ export interface components {
              * @description The work-service task made by `to-task`
              */
             taskId?: string | null;
+            /** @description Personal data, sealed at rest: the title given to `to-task`; the task itself holds a reference back (`sourceRef`), never this text */
+            taskTitle?: string | null;
             /**
              * @description Set by `priority` (AX08); `normal` for a new item
              * @enum {string}
@@ -1076,6 +1078,7 @@ export interface components {
              */
             sentAt?: string;
         };
+        /** @description Recipients, subject and body are personal data: sealed at rest, never in events, logs or history lines. `subject` and `body` are required unless a `templateId` gives them. */
         MailData: {
             /** Format: uuid */
             clientId: string;
@@ -1095,13 +1098,22 @@ export interface components {
             templateId?: string | null;
             to: string[];
             cc?: string[];
-            subject: string;
+            subject?: string;
             /** @description Personal data; never in events or logs */
-            body: string;
+            body?: string;
+            /** @description Kept as references; not attached to the sent mail yet (fetching the bytes from document-service is a later item) */
             attachments?: components["schemas"]["AttachmentRef"][];
-            /** Format: date-time */
+            /** @description Member who wrote it (account id); read-only */
+            authorId?: string;
+            /**
+             * Format: date-time
+             * @description When a scheduled mail goes out; read-only, set by `send`
+             */
             sendAt?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Read-only
+             */
             sentAt?: string | null;
         };
         SendInput: {
@@ -1127,6 +1139,7 @@ export interface components {
             body: string;
             /** @enum {string} */
             language?: "bg" | "en";
+            /** @description The placeholders of subject and body, in order of first use; read-only */
             variables?: string[];
         };
         CommentInput: {
@@ -1232,6 +1245,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description `mail_unavailable`: the mail server did not take the e-mail, nothing changed; or `audit_unavailable` (contracts/events/audit.md). Try again shortly */
+        MailUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description `audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md) */
         AuditUnavailable: {
             headers: {
@@ -1493,7 +1515,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     getMailboxHistory: {
@@ -1523,7 +1545,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     listTriageItems: {
@@ -1565,7 +1587,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     getTriageItem: {
@@ -1592,7 +1614,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     getTriageItemHistory: {
@@ -1622,7 +1644,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     bulkTriageItems: {
@@ -1650,7 +1672,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     assignTriageItem: {
@@ -1686,7 +1708,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     snoozeTriageItem: {
@@ -1722,7 +1744,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     fileTriageItem: {
@@ -1758,7 +1780,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     prioritiseTriageItem: {
@@ -1794,7 +1816,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     triageItemToTask: {
@@ -1830,7 +1852,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     doneTriageItem: {
@@ -1866,7 +1888,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     listThreads: {
@@ -1906,7 +1928,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     getThread: {
@@ -1933,7 +1955,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     updateThread: {
@@ -1969,7 +1991,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     transitionThread: {
@@ -2005,7 +2027,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     getThreadHistory: {
@@ -2035,7 +2057,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     listMessages: {
@@ -2068,7 +2090,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     sendChatMessage: {
@@ -2101,7 +2123,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     getMessage: {
@@ -2128,7 +2150,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     transitionMessage: {
@@ -2164,7 +2186,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     listMail: {
@@ -2204,7 +2226,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     createMail: {
@@ -2237,7 +2259,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     getMail: {
@@ -2264,7 +2286,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     deleteMail: {
@@ -2292,7 +2314,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     updateMail: {
@@ -2328,7 +2350,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     transitionMail: {
@@ -2364,7 +2386,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     getMailHistory: {
@@ -2430,7 +2452,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            503: components["responses"]["AuditUnavailable"];
+            503: components["responses"]["MailUnavailable"];
         };
     };
     listTemplates: {

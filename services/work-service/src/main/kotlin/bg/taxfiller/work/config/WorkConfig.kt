@@ -43,6 +43,7 @@ import bg.taxfiller.work.service.RequestItemService
 import bg.taxfiller.work.service.RequestRules
 import bg.taxfiller.work.service.SlotBookings
 import bg.taxfiller.work.service.SlotRules
+import bg.taxfiller.work.service.TaskFactory
 import bg.taxfiller.work.service.TaskRules
 import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.validation.Validator
@@ -219,6 +220,16 @@ class WorkConfig {
         commands: RecordCommandService,
         ports: JobFactoryPorts,
     ): JobFactory = JobFactory(core, commands, ports)
+
+    /** Tasks other services ask for (`work.create_task`). */
+    @Bean
+    fun taskFactory(
+        core: RecordCore,
+        commands: RecordCommandService,
+        consumed: ConsumedEvents,
+        flags: FeatureFlags,
+        json: ObjectMapper,
+    ): TaskFactory = TaskFactory(core, commands, consumed, flags, json)
 
     /** The one `ResourceOwnerLoader`: the `/{id}` record of every type, in the caller's active firm. */
     @Bean

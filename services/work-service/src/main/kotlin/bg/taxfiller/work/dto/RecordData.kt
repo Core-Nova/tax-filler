@@ -72,6 +72,7 @@ data class TaskData(
     @field:Size(max = 80) val templateKey: String? = null,
     @field:Size(max = 2000) val note: String? = null,
     @field:Pattern(regexp = "manual|triage|template|automation") val source: String? = null,
+    @field:Pattern(regexp = "[a-z]+:[a-z-]+:[0-9a-f-]{36}") val sourceRef: String? = null,
 )
 
 /** `ChecklistItem`: one step; [doneBy] and [doneAt] are set by the server. */

@@ -56,7 +56,7 @@ class RecordTransitionService(
         current: StoredRecord,
         command: MoveCommand,
     ): StoredRecord {
-        views.requireUnlocked(kind, current)
+        if (!kind.movesWhenLocked) views.requireUnlocked(kind, current)
         val context = TransitionContext(caller, current, command.input)
         val move = kind.machine.move(current.status, command.to, context)
         caller.principal?.let { guard.require(it, Permission.fromKey(move.permission)!!, ClientReferences.resourceOf(kind, current)) }

@@ -1408,6 +1408,11 @@ export interface components {
             note?: string;
             /** @enum {string} */
             source?: "manual" | "triage" | "template" | "automation";
+            /**
+             * @description The record a task made by a command comes from (`conversation:triage-item:{id}` for a triage e-mail made a task through `work.create_task`). Set by the service; the command carries no text, so such a task's title is `Task from a record` and the client shows the source record's own title (the triage item's `taskTitle`).
+             * @example conversation:triage-item:7f0c1d2e-3a4b-4c5d-8e6f-0a1b2c3d4e5f
+             */
+            readonly sourceRef?: string;
         };
         DeadlineData: {
             /** Format: uuid */

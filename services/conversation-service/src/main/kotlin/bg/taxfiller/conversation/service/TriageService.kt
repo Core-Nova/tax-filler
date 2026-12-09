@@ -20,7 +20,7 @@ import bg.taxfiller.web.ProblemException
 import bg.taxfiller.web.authz.PermissionGuard
 import java.util.UUID
 
-/** One triage command: its key (`assign`, `snooze`, `done`, `file`, `priority`) and its checked input. */
+/** One triage command: its key (`assign`, `snooze`, `done`, `file`, `priority`, `to-task`) and its checked input. */
 data class TriageCommand(
     val key: String,
     val input: Map<String, Any?>,
@@ -28,7 +28,8 @@ data class TriageCommand(
 
 /**
  * The triage items' commands: `assign` (also reopens a done item), `snooze`, `done`, `file` (to a client group and
- * entity, which tags the thread and its messages too) and `priority`, one at a time at the version read (`If-Match`)
+ * entity, which tags the thread and its messages too), `priority` and `to-task` (done with resolution `task`, asking
+ * work-service for a task through [TriageTasks]), one at a time at the version read (`If-Match`)
  * or in bulk (each item in a transaction of its own, decided on its own). A command that changes nothing keeps the
  * version. History lines name the status move and the changed fields, never a subject or an address.
  */
@@ -39,6 +40,7 @@ class TriageService(
     private val threads: ThreadTagging,
     private val guard: PermissionGuard,
     private val sealed: SealedFields,
+    private val tasks: TriageTasks,
 ) {
     private val store = core.store
     private val transactions = core.transactions
@@ -108,14 +110,17 @@ class TriageService(
         current: StoredRecord,
         command: TriageCommand,
     ): StoredRecord {
+        if (command.key == TriageItemKind.TO_TASK) tasks.check(command.input)
         val data = inputs.dataAfter(caller, current, command)
+        val move = MOVES[command.key]
         val to =
-            if (command.key in MOVES) {
-                kind.machine.targetOf(current.status, command.key) ?: throw TransitionNotAllowedException(current.status, command.key)
+            if (move != null) {
+                kind.machine.targetOf(current.status, move) ?: throw TransitionNotAllowedException(current.status, command.key)
             } else {
                 current.status
             }
-        val changes = MergePatch.changedFields(current.data, data)
+        val titled = command.key == TriageItemKind.TO_TASK && tasks.titleOf(command.input) != null
+        val changes = (MergePatch.changedFields(current.data, data) + listOfNotNull(TriageItemKind.TASK_TITLE.takeIf { titled })).sorted()
         if (to == current.status && changes.isEmpty()) return current
         val now = clock.instant()
         val clientId = uuidIn(data, TriageItemKind.CLIENT_ID)
@@ -129,6 +134,7 @@ class TriageService(
             }
         store.activity.add(RecordRef(caller.firmId, kind.type, current.id), line)
         if (command.key == TriageItemKind.FILE) threads.tag(caller, updated)
+        if (command.key == TriageItemKind.TO_TASK) tasks.requested(caller, updated, command.input)
         return updated
     }
 
@@ -138,6 +144,13 @@ class TriageService(
     ): StoredRecord = store.reader.findForUpdate(kind.table, caller.firmId, id)?.let(store.rows::toModel) ?: throw NotFoundException()
 
     private companion object {
-        val MOVES = setOf(TriageItemKind.ASSIGN, TriageItemKind.SNOOZE, TriageItemKind.CLOSE)
+        /** The commands that move the item, and the move each makes (`to-task` closes it). */
+        val MOVES =
+            mapOf(
+                TriageItemKind.ASSIGN to TriageItemKind.ASSIGN,
+                TriageItemKind.SNOOZE to TriageItemKind.SNOOZE,
+                TriageItemKind.CLOSE to TriageItemKind.CLOSE,
+                TriageItemKind.TO_TASK to TriageItemKind.CLOSE,
+            )
     }
 }

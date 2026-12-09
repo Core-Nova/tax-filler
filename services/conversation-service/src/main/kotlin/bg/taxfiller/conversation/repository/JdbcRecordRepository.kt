@@ -9,7 +9,8 @@ import java.util.UUID
 
 /**
  * The record tables over JDBC. Table names come from [RecordTables] only; sort columns from [SORTS] only. `label` is
- * each table's search text (a mailbox's address; a triage item's sender index; a thread's subject index, never a subject).
+ * each table's search text (a mailbox's address; a triage item's sender index; a thread's or a mail's subject index, never
+ * a subject; a template's name).
  */
 class JdbcRecordRepository(
     private val jdbc: JdbcClient,
@@ -137,6 +138,7 @@ class JdbcRecordRepository(
             "kind" to f.kind,
             "channel" to f.channel,
             "thread" to f.thread?.toString(),
+            "category" to f.category,
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
             "viewer" to filter.viewerSub,
             "seeRestricted" to filter.seeRestricted,
@@ -153,6 +155,7 @@ class JdbcRecordRepository(
             "and (cast(:kind as text) is null or t.data ->> 'kind' = cast(:kind as text)) " +
             "and (cast(:channel as text) is null or t.data ->> 'channel' = cast(:channel as text)) " +
             "and (cast(:thread as text) is null or t.data ->> 'threadId' = cast(:thread as text)) " +
+            "and (cast(:category as text) is null or t.data ->> 'category' = cast(:category as text)) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
             "and (cast(:seeRestricted as boolean) or not $HIDDEN_CLIENT)"
@@ -201,6 +204,7 @@ class JdbcRecordRepository(
                 RecordTables.TRIAGE_ITEM to "(t.status = 'new') desc, t.created_at asc, t.id asc",
                 RecordTables.THREAD to "(t.data ->> 'lastMessageAt') desc nulls last, t.id desc",
                 RecordTables.MESSAGE to "t.created_at asc, t.id asc",
+                RecordTables.TEMPLATE to "t.label asc, t.id asc",
             )
 
         /** `sort` keys the lists accept and their columns (`due`: ISO dates sort as text). */
@@ -216,9 +220,10 @@ class JdbcRecordRepository(
 
         private const val COLUMNS = "t.id, t.firm_id, t.client_id, t.version, t.status, t.data::text as data, t.created_at, t.updated_at"
 
-        /** A triage item's assignee, a mailbox's owner. */
+        /** A triage item's assignee, a mailbox's owner, a mail's author. */
         private const val ASSIGNEE_MATCH =
-            "(t.data ->> 'assigneeId' = cast(:assignee as text) or t.data ->> 'ownerId' = cast(:assignee as text))"
+            "(t.data ->> 'assigneeId' = cast(:assignee as text) or t.data ->> 'ownerId' = cast(:assignee as text) " +
+                "or t.data ->> 'authorId' = cast(:assignee as text))"
 
         private const val HIDDEN_CLIENT =
             "exists (select 1 from client_access ca where ca.firm_id = t.firm_id and ca.client_id = t.client_id " +

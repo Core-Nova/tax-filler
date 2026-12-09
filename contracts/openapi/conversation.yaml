@@ -6,8 +6,8 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
   description: |
-    Slices A and B built (AX08: mailboxes, the inbound webhook and triage items; threads, messages, client chat and
-    comments; checked against the code); firm e-mail and templates (slice C) and `to-task` are design (AX01). Behind the flag
+    Built (AX08, slices A to C, checked against the code): mailboxes, the inbound webhook and triage items (with
+    `to-task`); threads, messages, client chat and comments; firm e-mail and templates. Behind the flag
     `firm.conversation`. conversation-service holds the firm workspace's conversations:
     shared and personal mailboxes, inbound e-mail and its triage items (new, assigned, snoozed, done), threads per
     client group tagged by entity, messages and client chat, the firm's outbound e-mail (draft to sent), team comments
@@ -204,7 +204,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/mailboxes/{id}/history:
     get:
       tags: [mailboxes]
@@ -226,7 +226,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/triage-items:
     get:
       tags: [triage]
@@ -255,7 +255,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/triage-items/{id}:
     get:
       tags: [triage]
@@ -275,7 +275,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/triage-items/{id}/history:
     get:
       tags: [triage]
@@ -297,7 +297,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/triage-items/bulk:
     post:
       tags: [triage]
@@ -320,7 +320,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/triage-items/{id}/assign:
     post:
       tags: [triage]
@@ -350,7 +350,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/triage-items/{id}/snooze:
     post:
       tags: [triage]
@@ -380,7 +380,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/triage-items/{id}/file:
     post:
       tags: [triage]
@@ -410,7 +410,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/triage-items/{id}/priority:
     post:
       tags: [triage]
@@ -440,14 +440,14 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/triage-items/{id}/to-task:
     post:
       tags: [triage]
       operationId: triageItemToTask
       summary: Make the e-mail a task
       description: |
-        Asks work-service (event `work.create_task`) for a task linked to the item and records its id in `data.taskId`. The e-mail body is not copied into the task, which holds a link only. The item becomes `done` with resolution `task`.
+        Asks work-service (command `work.create_task`) for a task linked to the item and records its id in `data.taskId` at once (the id is chosen here). The command carries ids, codes and the due date only: the `title` stays on the item, sealed (`data.taskTitle`), and the task holds a reference back (`sourceRef` `conversation:triage-item:{id}`, title `Task from a record`); the client shows the item's `taskTitle` (or subject) for it. The e-mail is not copied into the task. The assignee is `assigneeId`, else the item's, else the caller. The item becomes `done` with resolution `task`; a done item is 409 `transition_not_allowed`.
       x-permission: triage.manage
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -470,7 +470,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/triage-items/{id}/done:
     post:
       tags: [triage]
@@ -500,7 +500,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/threads:
     get:
       tags: [threads]
@@ -527,7 +527,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/threads/{id}:
     get:
       tags: [threads]
@@ -547,7 +547,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
     patch:
       tags: [threads]
       operationId: updateThread
@@ -576,7 +576,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/threads/{id}/transitions:
     post:
       tags: [threads]
@@ -606,7 +606,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/threads/{id}/history:
     get:
       tags: [threads]
@@ -628,7 +628,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/messages:
     get:
       tags: [messages]
@@ -656,7 +656,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
     post:
       tags: [messages]
       operationId: sendChatMessage
@@ -690,7 +690,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/messages/{id}:
     get:
       tags: [messages]
@@ -710,7 +710,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/messages/{id}/transitions:
     post:
       tags: [messages]
@@ -740,14 +740,14 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/mail:
     get:
       tags: [mail]
       operationId: listMail
       summary: List firm e-mails to clients
       description: |
-        The firm's own correspondence. Reading needs `mail.read`, writing and sending need `mail.send`.
+        The firm's own correspondence. Reading needs `mail.read`, writing and sending need `mail.send`. `q` is a whole subject (case ignored), matched through a keyed index: subjects are sealed, so there is no partial match. `assignee` is the author. Newest first by default.
       x-permission: mail.read
       parameters:
         - { name: status, in: query, required: false, description: "Status key (`draft`, `scheduled`, `sent`, `opened`, `replied`, `bounced`)", schema: { type: string } }
@@ -767,13 +767,13 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
     post:
       tags: [mail]
       operationId: createMail
       summary: Create an e-mail
       description: |
-        Creates a draft (optionally from a template with `templateId`; the service fills the placeholders). Nothing is sent until `send`.
+        Creates a draft. With `templateId` (a live template, else 400 `not_found` / `not_live`) a `subject` or `body` left out comes from the template with `{{client}}` and `{{entity}}` filled from practice-service (the caller's token forwarded); every other placeholder stays for the author, and a mail with a placeholder left is not sent (`placeholder_left`). The client group is decided with `mail.send` (a hidden restricted one is 400 `not_found` on `clientId`); a reply's `threadId` is a thread of the same client group (`not_thread_client`). Nothing is sent until `send`.
       x-permission: mail.send
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -794,7 +794,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/mail/{id}:
     get:
       tags: [mail]
@@ -814,13 +814,13 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
     patch:
       tags: [mail]
       operationId: updateMail
       summary: Edit an e-mail
       description: |
-        Edit a draft or scheduled e-mail. After sending the record is locked (409 `record_locked`, lock reason `mail_sent`).
+        Edit a draft or scheduled e-mail; `clientId` and `templateId` never change (`immutable`). After sending the record is locked (409 `record_locked`, lock reason `mail_sent`).
       x-permission: mail.send
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -843,7 +843,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
     delete:
       tags: [mail]
       operationId: deleteMail
@@ -860,14 +860,14 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/mail/{id}/transitions:
     post:
       tags: [mail]
       operationId: transitionMail
       summary: Move an e-mail to another status
       description: |
-        For the states the provider reports: `sent` to `opened` or `replied` (automatic from provider events), `sent` to `bounced`, and `bounced` back to `sent` to resend. Sending a draft is `send`.
+        For the states the provider reports, also while locked: `sent` to `opened` (`open`), `sent` or `opened` to `replied` (`reply`) or `bounced` (`bounce`), and `bounced` back to `sent` (`resend`, which sends the mail again). Provider events do not drive them yet. Sending a draft is `send`.
       x-permission: mail.send
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -890,7 +890,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/mail/{id}/history:
     get:
       tags: [mail]
@@ -919,7 +919,7 @@ paths:
       operationId: sendMail
       summary: Send an e-mail now or at a time
       description: |
-        Moves `draft` to `sent` (or to `scheduled` when `sendAt` is set). The service sends through the firm's own mailbox of `data.mailboxId`: this is the approved exception to the rule that notification-service sends all e-mail. The record is locked with `mail_sent` once sent. A bounce comes back as a provider event.
+        Moves `draft` (or `scheduled`) to `sent`, or to `scheduled` when `sendAt` is set (later than now, else 400 `not_in_future` on `sendAt`; a scheduled mail is sent by the service when its time comes, as the system, and goes back to `draft` with the reason as the history note when it can no longer go out). The service sends through the firm's own mailbox of `data.mailboxId`: this is the approved exception to the rule that notification-service sends all e-mail. A mail goes out only with a live mailbox and no placeholder left (400 naming `mailboxId` `required` / `not_found` / `not_live`, or `subject` / `body` `placeholder_left`); when the mail server refuses, nothing changes (503 `mail_unavailable`). The record is locked with `mail_sent` once sent; a reply (`threadId`) also lands in its thread as a `sent` e-mail message.
       x-permission: mail.send
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -942,14 +942,14 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '503': { $ref: '#/components/responses/MailUnavailable' }
   /v1/templates:
     get:
       tags: [templates]
       operationId: listTemplates
       summary: List message templates and snippets
       description: |
-        Every member reads templates (`firm.read`) because every member writes e-mail; only `firm.manage` changes them. A snippet is a short reusable text; a template is a whole message with a subject.
+        Every member reads templates (`firm.read`) because every member writes e-mail; only `firm.manage` changes them. A snippet is a short reusable text; a template is a whole message with a subject. `q` matches part of the name; sorted by name by default.
       x-permission: firm.read
       parameters:
         - { name: status, in: query, required: false, description: "Status key (`draft`, `live`, `archived`)", schema: { type: string } }
@@ -974,7 +974,7 @@ paths:
       operationId: createTemplate
       summary: Create a template or snippet
       description: |
-        Creates a draft template or snippet. Placeholders are `{{client}}`, `{{entity}}`, `{{deadline}}` and similar names listed in `variables`; the body holds no client data.
+        Creates a draft template or snippet. Placeholders are `{{client}}`, `{{entity}}`, `{{deadline}}` and similar names; the server lists them in `variables`. A snippet has no subject (400 `not_allowed`). The body holds no client data, so templates are not sealed.
       x-permission: firm.manage
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -1341,6 +1341,11 @@ components:
       description: The record `version`, quoted
       schema: { type: string, example: '"7"' }
   responses:
+    MailUnavailable:
+      description: "`mail_unavailable`: the mail server did not take the e-mail, nothing changed; or `audit_unavailable` (contracts/events/audit.md). Try again shortly"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     AuditUnavailable:
       description: "`audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md)"
       content:
@@ -1578,6 +1583,7 @@ components:
         snoozedUntil: { type: [string, 'null'], format: date-time }
         resolution: { type: [string, 'null'], enum: [replied, task, filed, archived, null] }
         taskId: { type: [string, 'null'], format: uuid, description: 'The work-service task made by `to-task`' }
+        taskTitle: { type: [string, 'null'], maxLength: 200, description: 'Personal data, sealed at rest: the title given to `to-task`; the task itself holds a reference back (`sourceRef`), never this text' }
         priority: { type: string, enum: [normal, urgent], description: 'Set by `priority` (AX08); `normal` for a new item' }
     AssignInput:
       type: object
@@ -1637,7 +1643,8 @@ components:
         sentAt: { type: string, format: date-time, description: Read-only }
     MailData:
       type: object
-      required: [clientId, to, subject, body]
+      description: 'Recipients, subject and body are personal data: sealed at rest, never in events, logs or history lines. `subject` and `body` are required unless a `templateId` gives them.'
+      required: [clientId, to]
       properties:
         clientId: { type: string, format: uuid }
         entityId: { type: [string, 'null'], format: uuid }
@@ -1648,9 +1655,10 @@ components:
         cc: { type: array, maxItems: 20, items: { type: string, format: email, example: boris@example.test } }
         subject: { type: string, maxLength: 300 }
         body: { type: string, maxLength: 50000, description: Personal data; never in events or logs }
-        attachments: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/AttachmentRef' } }
-        sendAt: { type: [string, 'null'], format: date-time }
-        sentAt: { type: [string, 'null'], format: date-time }
+        attachments: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/AttachmentRef' }, description: 'Kept as references; not attached to the sent mail yet (fetching the bytes from document-service is a later item)' }
+        authorId: { type: string, description: 'Member who wrote it (account id); read-only' }
+        sendAt: { type: [string, 'null'], format: date-time, description: 'When a scheduled mail goes out; read-only, set by `send`' }
+        sentAt: { type: [string, 'null'], format: date-time, description: Read-only }
     SendInput:
       type: object
       properties:
@@ -1665,7 +1673,7 @@ components:
         subject: { type: string, maxLength: 300, description: Templates only }
         body: { type: string, maxLength: 20000, example: 'Hello {{client}}, please send {{documents}} by {{deadline}}.' }
         language: { type: string, enum: [bg, en] }
-        variables: { type: array, items: { type: string, example: client } }
+        variables: { type: array, items: { type: string, example: client }, description: 'The placeholders of subject and body, in order of first use; read-only' }
     CommentInput:
       type: object
       required: [body]

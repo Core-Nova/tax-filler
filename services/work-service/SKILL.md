@@ -89,6 +89,12 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   `system`. `work.create_from_template` makes a job when it names `entityId` and `serviceKey` (additive; templates and
   automations come with slice C). Each event once per firm (`consumed_event`); one job per engagement and period
   (unique index; a manual duplicate is 409 `duplicate`). Nothing is made for a firm with `firm.work` off.
+- **Tasks from other services** (AX08). `work.create_task` (conversation-service's triage `to-task`; durable
+  `work-work-create-task`) makes one task with the `taskId` the command names (`createIn` takes the id), `source`
+  from the command, the client group (and entity) and assignee and due date it names, as the system, once per event
+  and never twice per task id; nothing for a firm with `firm.work` off. The command carries no text: the task is
+  titled `Task from a record` and keeps `sourceRef` (`conversation:triage-item:{id}`, read-only, set by the service
+  only), through which the client shows the source record's own title (the triage item's sealed `taskTitle`).
 - **Money.** A job's `fee` is in the currency of its period's year (`Currency.forTaxYear`, `wrong_currency`).
 - **Events** through the outbox (`outbox_event`, relay every 2 s, stream `WORK`, `work.>`): `work.job.status_changed.v1`
   on every move (client, from, to, preparer and reviewer), `work.job.assigned.v1` when preparer or reviewer change.

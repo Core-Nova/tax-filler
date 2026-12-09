@@ -183,10 +183,14 @@ object TaskKind : RecordKind {
     const val DONE = "done"
     const val CANCELLED = "cancelled"
 
+    /** The record a task was made from (`conversation:triage-item:{id}`); set by the service from `work.create_task`. */
+    const val SOURCE_REF = "sourceRef"
+
     override val type = "task"
     override val table = RecordTables.TASK
     override val initialStatus = OPEN
     override val writePermission = WorkPermissions.JOB_WRITE
+    override val readOnlyFields = setOf(SOURCE_REF)
 
     override val machine =
         StateMachine<TransitionContext>(

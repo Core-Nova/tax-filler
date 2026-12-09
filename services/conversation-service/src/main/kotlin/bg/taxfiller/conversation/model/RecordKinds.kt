@@ -58,6 +58,12 @@ interface RecordKind {
 
     /** Whether the moves are offered as commands (their own routes, `POST /{id}/assign`) rather than `/transitions`. */
     val movesAreCommands: Boolean get() = false
+
+    /**
+     * Whether its moves go on while [ownLock] holds: a sent e-mail no longer changes, but the provider still reports it
+     * opened, replied or bounced.
+     */
+    val movesWhenLocked: Boolean get() = false
 }
 
 /** The tables of the record types; repositories accept no other names. */
@@ -66,7 +72,9 @@ object RecordTables {
     const val TRIAGE_ITEM = "triage_item"
     const val THREAD = "thread"
     const val MESSAGE = "message"
-    val ALL = setOf(MAILBOX, TRIAGE_ITEM, THREAD, MESSAGE)
+    const val MAIL = "mail"
+    const val TEMPLATE = "template"
+    val ALL = setOf(MAILBOX, TRIAGE_ITEM, THREAD, MESSAGE, MAIL, TEMPLATE)
 }
 
 /** Catalogue keys used here (contracts/permissions/catalogue.yaml). */
@@ -125,7 +133,8 @@ object MailboxKind : RecordKind {
 /**
  * Triage item (demo `LIFE.tri`, contract statuses): new → assigned → done, snoozed on the side. Moves are commands
  * with their own routes: `assign` (also reopens a done item), `snooze` (until a time; the sweep wakes it), `done` (with
- * a resolution). `file` and `priority` change fields only. Subject and sender are personal data and stay sealed.
+ * a resolution), `to-task` (done with resolution `task`, asking work-service for a task). `file` and `priority` change
+ * fields only. Subject, sender and the title of the task it became are personal data and stay sealed.
  */
 object TriageItemKind : RecordKind {
     const val NEW = "new"
@@ -138,6 +147,7 @@ object TriageItemKind : RecordKind {
     const val CLOSE = "done"
     const val FILE = "file"
     const val PRIORITY = "priority"
+    const val TO_TASK = "to-task"
 
     const val ASSIGNEE_ID = "assigneeId"
     const val SNOOZED_UNTIL = "snoozedUntil"
@@ -147,6 +157,8 @@ object TriageItemKind : RecordKind {
     const val THREAD_ID = "threadId"
     const val SUBJECT = "subject"
     const val FROM_ADDRESS = "fromAddress"
+    const val TASK_ID = "taskId"
+    const val TASK_TITLE = "taskTitle"
 
     override val type = "triage_item"
     override val table = RecordTables.TRIAGE_ITEM
@@ -154,7 +166,7 @@ object TriageItemKind : RecordKind {
     override val writePermission = ConversationPermissions.TRIAGE_MANAGE
     override val editable = false
     override val movesAreCommands = true
-    override val sealedFields = setOf(SUBJECT, FROM_ADDRESS)
+    override val sealedFields = setOf(SUBJECT, FROM_ADDRESS, TASK_TITLE)
 
     override val machine =
         StateMachine<TransitionContext>(
@@ -174,9 +186,10 @@ object TriageItemKind : RecordKind {
         )
 
     override fun commands(record: StoredRecord): List<RecordAction> =
-        listOf(
+        listOfNotNull(
             RecordAction(FILE, ActionKind.COMMAND, input = listOf(CLIENT_ID, ENTITY_ID, "saveAttachments")),
             RecordAction(PRIORITY, ActionKind.COMMAND, input = listOf(PRIORITY)),
+            RecordAction(TO_TASK, ActionKind.COMMAND, input = listOf("title", ASSIGNEE_ID, "due")).takeIf { record.status != DONE },
         )
 }
 
@@ -271,6 +284,6 @@ class RecordKinds(
     fun of(type: String): RecordKind? = byType[type]
 
     companion object {
-        val ALL = RecordKinds(listOf(MailboxKind, TriageItemKind, ThreadKind, MessageKind))
+        val ALL = RecordKinds(listOf(MailboxKind, TriageItemKind, ThreadKind, MessageKind, MailKind, TemplateKind))
     }
 }

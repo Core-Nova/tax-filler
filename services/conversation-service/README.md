@@ -4,7 +4,8 @@ The firm's conversations (AX08): shared and personal mailboxes with per-mailbox 
 provider's signed inbound webhook, triage items (assign, snooze, file to a client, done, priority, bulk), threads,
 messages and client chat with portal contacts, and team comments with @mentions on records of any service, on the
 record pattern of [libs/records](../../libs/records/README.md). Subjects, addresses, message bodies and comment text
-are sealed at rest. Firm e-mail and templates (slice C) follow.
+are sealed at rest; the firm's own e-mail to clients (sent here over SMTP, the approved exception to notification-service)
+and message templates with placeholders filled per client; triage items made tasks in work-service (`work.create_task`).
 Contract: [openapi/conversation.yaml](../../contracts/openapi/conversation.yaml); rules and what is built:
 [SKILL.md](SKILL.md).
 
@@ -22,7 +23,8 @@ NATS). On a PostgreSQL volume created before this service existed, create the da
 | Image (build context: repository root) | `docker build -f services/conversation-service/Dockerfile -t taxfiller/conversation-service:dev .`                      |
 
 Tests use the local database `conversation` (role `conversation_svc`), each JVM in a throwaway schema; the NATS
-consumers, the outbox relay and the snooze sweep are switched off and driven by the tests.
+consumers, the outbox relay, the snooze sweep and the mail schedule sweep are switched off and driven by the tests; the
+firm's e-mail goes to a fake mail server and template names come from a fake practice.
 
 ## Configuration
 
@@ -39,6 +41,10 @@ consumers, the outbox relay and the snooze sweep are switched off and driven by 
 | `CONVERSATION_SNOOZE_SWEEP_ENABLED`                                       | `true`                                                                             | Wakes snoozed triage items every minute                                                                       |
 | `CONVERSATION_FLAGS_ENABLED`                                              | empty                                                                              | Flags on for everyone here, e.g. `firm.conversation` (default off: 404)                                       |
 | `CONVERSATION_COMMENT_RECORDS`                                            | the local work and practice record routes (`work:job=http://localhost:8092/v1/jobs,...`) | Who is asked whether a caller may read a commented record (`service:type=<URL>`, the caller's token forwarded) |
+| `CONVERSATION_SMTP_HOST`, `CONVERSATION_SMTP_PORT`, `CONVERSATION_SMTP_USER`, `CONVERSATION_SMTP_PASSWORD` | `localhost`, `1025` (Mailpit), empty | SMTP server the firm's e-mail goes out through (`spring.mail.*`) |
+| `CONVERSATION_MAIL_SCHEDULE_ENABLED` | `true` | Sends scheduled firm e-mail whose time has come, every minute |
+| `CONVERSATION_MESSAGE_ID_DOMAIN` | `mail.taxfiller.localhost` | Domain of the sent mail's `Message-ID` |
+| `CONVERSATION_PRACTICE_URL` | `http://localhost:8091` | practice-service, asked for the names a template's `{{client}}` and `{{entity}}` take (the caller's token forwarded) |
 | `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                                    | `http://localhost:8081/...`                                                        | Token verification                                                                                            |
 
 ## Layout
@@ -51,8 +57,10 @@ record-owner check, the inbound webhook, the snooze sweep, sealed fields, the ac
 content, mailbox tokens, inbound messages, the sweep's read), `client/` (`HttpRecordReads`: asks a record's owner),
 `crypto/` (AES-GCM body cipher and keys, the webhook HMAC), `entity/`, `dto/`, `model/` (record kinds and state
 machines, caller, ports, inbound mail, comments), `mapper/`, `event/` (outbox events, consumers, relay and sweep
-timers), `config/`. Migrations: `src/main/resources/db/migration/` (`V1` slice A, `V2` threads' subject index and
-comments).
+timers), `config/`. Slice C adds `MailController`, `TemplateController`, `MailService` (create, template fill),
+`MailSendService` (send, schedule sweep), `MailDelivery`, `OutboundRules` (mail and template rules, placeholders),
+`TriageTasks` (`to-task`), `client/SmtpMailSender` and `client/HttpClientNames`. Migrations:
+`src/main/resources/db/migration/` (`V1` slice A, `V2` threads' subject index and comments, `V3` mail and templates).
 
 ## Deployment
 
@@ -60,7 +68,8 @@ comments).
 from `app-credentials` (`CONVERSATION_BODY_KEYS`, `CONVERSATION_BODY_KEY_ACTIVE`, generated from the overlays'
 `app-secrets.env.example`) and the provider secret from the optional Secret `conversation-inbound`. Not yet listed in
 `deploy/k8s/base/apps/kustomization.yaml`: list it, add its overlay patches in `scripts/k8s-gen-overlays.mjs`, a
-NetworkPolicy hop from the BFF, hops to work-service and practice-service (the comment owner check), the gateway
+NetworkPolicy hop from the BFF, hops to work-service and practice-service (the comment owner check and template names) and to the SMTP server
+(Mailpit in `taxfiller-data` locally), the gateway
 route `/webhooks/mail/*`, then `pnpm k8s:gen`, once the image is
 pushed. The cluster's PostgreSQL creates the `conversation` database on a new volume
 (`deploy/k8s/base/data/postgres.yaml`); an existing one needs it created by hand.

@@ -1,9 +1,11 @@
 package bg.taxfiller.conversation
 
 import bg.taxfiller.conversation.service.SnoozeSweepService
+import bg.taxfiller.messaging.WorkEvents
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
@@ -44,7 +46,8 @@ class TriageTest : ConversationTestBase() {
         data["fromAddress"].asText() shouldBe "anna@example.test"
         data["priority"].asText() shouldBe "normal"
         data.has("senderIndex") shouldBe false
-        item.body!!["actions"].map { it["key"].asText() } shouldContainExactly listOf("assign", "snooze", "done", "file", "priority")
+        item.body!!["actions"].map { it["key"].asText() } shouldContainExactly
+            listOf("assign", "snooze", "done", "file", "priority", "to-task")
         item.body!!["actions"].map { it["kind"].asText() }.toSet() shouldBe setOf("command")
         val stored =
             inFirm(accountant.firm) {
@@ -229,5 +232,70 @@ class TriageTest : ConversationTestBase() {
         get("triage-items?q=boris@example.test", accountant).body!!["items"].size() shouldBe 0
         get("triage-items?sort=bogus", accountant).status shouldBe 400
         get("triage-items?limit=0", accountant).status shouldBe 400
+    }
+
+    @Test
+    fun `to-task closes the item, keeps the task's id and title, and asks work-service with ids only`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val item = newItem(accountant)
+        val client = someone()
+        val entity = someone()
+        val filed = command(item, accountant, "file", mapOf("clientId" to client, "entityId" to entity))
+        command(filed, member(firm, "read-only"), "to-task", mapOf("title" to "x")).code shouldBe "permission_missing"
+        command(filed, accountant(newFirm()), "to-task", emptyMap()).status shouldBe 404
+        command(filed, accountant, "to-task", mapOf("due" to "tomorrow")).status shouldBe 400
+        command(filed, accountant, "to-task", emptyMap(), ifMatch = null).status shouldBe 428
+        val assignee = someone()
+        val body = mapOf("title" to "Example follow-up title", "assigneeId" to assignee, "due" to "2026-12-31")
+        val done = command(filed, accountant, "to-task", body)
+        done.status shouldBe 200
+        done.body!!["status"]["key"].asText() shouldBe "done"
+        val data = done.body!!["data"]
+        data["resolution"].asText() shouldBe "task"
+        data["taskTitle"].asText() shouldBe "Example follow-up title"
+        data["subject"].asText() shouldBe "Example subject"
+        val taskId = data["taskId"].asText()
+        done.body!!["actions"].map { it["key"].asText() } shouldContainExactly listOf("assign", "file", "priority")
+        command(done, accountant, "to-task", emptyMap()).code shouldBe "transition_not_allowed"
+
+        val commands = outboxWhere(WorkEvents.CREATE_TASK, "taskId", taskId)
+        commands.size shouldBe 1
+        val sent = commands[0]
+        sent["firmId"].asText() shouldBe firm
+        sent["source"].asText() shouldBe "triage"
+        sent["sourceRef"].asText() shouldBe "conversation:triage-item:${item.id}"
+        sent["clientId"].asText() shouldBe client
+        sent["entityId"].asText() shouldBe entity
+        sent["assigneeId"].asText() shouldBe assignee
+        sent["due"].asText() shouldBe "2026-12-31"
+        sent["actorId"].asText() shouldBe accountant.sub
+        sent.toString() shouldNotContain "Example"
+        val line = get("triage-items/${item.id}/history", accountant).body!!["items"][0]
+        line["to"].asText() shouldBe "done"
+        line["changes"].map { it.asText() } shouldContainExactly listOf("resolution", "taskId", "taskTitle")
+        line.toString() shouldNotContain "Example follow-up title"
+        val stored =
+            inFirm(firm) {
+                jdbc
+                    .sql("select data::text from triage_item where id = ?")
+                    .param(UUID.fromString(item.id))
+                    .query(String::class.java)
+                    .single()
+            }
+        stored shouldNotContain "Example follow-up title"
+    }
+
+    @Test
+    fun `to-task without a title or assignee gives the task to the caller, for an item filed to no client`() {
+        val accountant = accountant(newFirm())
+        val item = newItem(accountant)
+        val done = command(item, accountant, "to-task", emptyMap())
+        done.status shouldBe 200
+        done.body!!["data"].has("taskTitle") shouldBe false
+        val sent = outboxWhere(WorkEvents.CREATE_TASK, "taskId", done.body!!["data"]["taskId"].asText()).single()
+        sent["assigneeId"].asText() shouldBe accountant.sub
+        sent.has("clientId") shouldBe false
+        sent.has("due") shouldBe false
     }
 }

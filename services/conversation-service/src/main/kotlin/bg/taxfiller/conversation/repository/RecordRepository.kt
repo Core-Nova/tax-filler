@@ -172,3 +172,21 @@ interface CommentStore {
 
     fun update(row: CommentRow)
 }
+
+/** Scheduled mail whose time has come, across firms (the schedule sweep), then sent one by one in their firm. */
+interface MailScheduleReader {
+    /** Up to [limit] (firm, mail) pairs of scheduled mail due at [now]; opened for reading on purpose (`app.sweep`). */
+    fun due(
+        now: Instant,
+        limit: Int,
+    ): List<Pair<UUID, UUID>>
+}
+
+/** A client group's portal contacts (practice's `practice.portal.access_changed.v1`, read in the caller's firm). */
+interface PortalContacts {
+    /** The account ids of [clientId]'s portal contacts, sorted (every contact may write in the client's chat). */
+    fun of(
+        firmId: UUID,
+        clientId: UUID,
+    ): List<String>
+}

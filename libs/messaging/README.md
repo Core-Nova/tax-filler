@@ -26,7 +26,8 @@ and entity ids; feeds `AccessProjection.portalAccessChanged`); ids and status co
 `work.job.assigned.v1` (`JobAssigned`), `work.request.sent.v1` / `.completed.v1` (`RequestSent`, `RequestCompleted`),
 `work.approval.requested.v1` / `.answered.v1` (`ApprovalRequested`, `ApprovalAnswered`: `approved` or `query`),
 `work.timesheet.submitted.v1` / `.approved.v1` (`TimesheetSubmitted`, `TimesheetApproved`: member and ISO week) and the
-command `work.create_from_template` (`CreateFromTemplate`); ids and codes only.
+command `work.create_from_template` (`CreateFromTemplate`), and the command `work.create_task` (`CreateTask`, AX08:
+conversation-service asks for a task with the id it chose and a `sourceRef`, never a title); ids and codes only.
 `ConversationEvents` (AX08): stream `CONVERSATION` (`conversation.>`, 30 days), `conversation.triage.item_created.v1`
 (`TriageItemCreated`: item and channel) and `conversation.message.received.v1` (`MessageReceived`: message, thread,
 client once filed, channel); ids and channel codes only, never an address, a subject or text.

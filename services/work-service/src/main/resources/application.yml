@@ -29,7 +29,7 @@ taxfiller:
     public-paths: /actuator/health/**,/actuator/info
   work:
     nats-url: ${NATS_URL:nats://localhost:4222}
-    # the durable consumers: identity member events, practice access and proposal events, work.create_from_template
+    # the durable consumers: identity member events, practice access and proposal events, work.create_from_template, work.create_task
     consumers-enabled: ${WORK_CONSUMERS_ENABLED:true}
     outbox:
       # publishes work.* events and audit.decision.v1 records written in the change's transaction

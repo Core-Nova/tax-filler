@@ -73,3 +73,40 @@ fun interface InboundSignature {
         signature: String?,
     ): Boolean
 }
+
+/**
+ * One e-mail the firm sends from its own mailbox ([from]): recipients, subject and text are personal data, handed to
+ * the sender and never logged. [messageId] is the mail record's own `Message-ID`, so a provider can drop a repeat.
+ * A mail's attachments (document-service ids) are not attached yet: fetching their bytes is a later item.
+ */
+data class OutgoingMail(
+    val messageId: String,
+    val from: String,
+    val to: List<String>,
+    val cc: List<String>,
+    val subject: String,
+    val body: String,
+    val inReplyTo: String? = null,
+)
+
+/**
+ * Sends the firm's own e-mail to its clients (the approved exception: notification-service sends every system notice,
+ * this service the firm's correspondence). SMTP to Mailpit locally; a fake in tests. Throws [MailUnavailableException]
+ * when the mail server cannot take it (nothing was sent).
+ */
+fun interface MailSender {
+    fun send(mail: OutgoingMail)
+}
+
+/**
+ * The names a template's placeholders take for one client group: `client` (the group's name) and `entity` (the
+ * entity's), read from practice-service with the caller's token, so practice decides who may read them. A name it does
+ * not give (refused, not found, unavailable) is left out and its placeholder stays in the text for the author.
+ */
+fun interface ClientNames {
+    fun names(
+        clientId: UUID,
+        entityId: UUID?,
+        bearerToken: String?,
+    ): Map<String, String>
+}

@@ -1,6 +1,8 @@
 package bg.taxfiller.conversation.config
 
+import bg.taxfiller.conversation.client.HttpClientNames
 import bg.taxfiller.conversation.client.HttpRecordReads
+import bg.taxfiller.conversation.client.SmtpMailSender
 import bg.taxfiller.conversation.controller.RecordEndpoints
 import bg.taxfiller.conversation.crypto.AesGcmBodyCipher
 import bg.taxfiller.conversation.crypto.HmacInboundSignature
@@ -12,17 +14,22 @@ import bg.taxfiller.conversation.mapper.RecordDataValidator
 import bg.taxfiller.conversation.mapper.RecordDtoMapper
 import bg.taxfiller.conversation.model.ActiveFirmSource
 import bg.taxfiller.conversation.model.BodyCipher
+import bg.taxfiller.conversation.model.ClientNames
 import bg.taxfiller.conversation.model.FeatureFlags
+import bg.taxfiller.conversation.model.MailSender
 import bg.taxfiller.conversation.model.RecordDataShape
 import bg.taxfiller.conversation.model.RecordKinds
 import bg.taxfiller.conversation.model.RecordReads
 import bg.taxfiller.conversation.model.TriageItemKind
 import bg.taxfiller.conversation.repository.CommentStore
 import bg.taxfiller.conversation.repository.InboundMessages
+import bg.taxfiller.conversation.repository.MailScheduleReader
 import bg.taxfiller.conversation.repository.MailboxTokens
 import bg.taxfiller.conversation.repository.MemberDirectory
+import bg.taxfiller.conversation.repository.PortalContacts
 import bg.taxfiller.conversation.repository.SealedStore
 import bg.taxfiller.conversation.repository.SnoozeSweepReader
+import bg.taxfiller.conversation.service.ChatEvents
 import bg.taxfiller.conversation.service.ClientReferences
 import bg.taxfiller.conversation.service.CommentEffects
 import bg.taxfiller.conversation.service.CommentPorts
@@ -32,6 +39,11 @@ import bg.taxfiller.conversation.service.InboundEffects
 import bg.taxfiller.conversation.service.InboundMailService
 import bg.taxfiller.conversation.service.InboundPorts
 import bg.taxfiller.conversation.service.InboundSettings
+import bg.taxfiller.conversation.service.MailDelivery
+import bg.taxfiller.conversation.service.MailRules
+import bg.taxfiller.conversation.service.MailSendParts
+import bg.taxfiller.conversation.service.MailSendService
+import bg.taxfiller.conversation.service.MailService
 import bg.taxfiller.conversation.service.MailboxRules
 import bg.taxfiller.conversation.service.MailboxService
 import bg.taxfiller.conversation.service.MessageParts
@@ -51,6 +63,7 @@ import bg.taxfiller.conversation.service.RecordViews
 import bg.taxfiller.conversation.service.RoutedRecordReads
 import bg.taxfiller.conversation.service.SealedFields
 import bg.taxfiller.conversation.service.SnoozeSweepService
+import bg.taxfiller.conversation.service.TemplateRules
 import bg.taxfiller.conversation.service.ThreadAccess
 import bg.taxfiller.conversation.service.ThreadCounters
 import bg.taxfiller.conversation.service.ThreadRules
@@ -58,6 +71,7 @@ import bg.taxfiller.conversation.service.ThreadService
 import bg.taxfiller.conversation.service.ThreadTagging
 import bg.taxfiller.conversation.service.TriageInputs
 import bg.taxfiller.conversation.service.TriageService
+import bg.taxfiller.conversation.service.TriageTasks
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.web.authz.PermissionGuard
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -65,10 +79,14 @@ import jakarta.validation.Validator
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.mail.javamail.JavaMailSender
 import java.time.Clock
 import java.time.Duration
 
-/** Wiring of the record types (mailboxes, triage items, threads, messages), comments, the body seal and the webhook. */
+/**
+ * Wiring of the record types (mailboxes, triage items, threads, messages, mail, templates), comments, the body seal, the
+ * webhook and the firm's outbound e-mail.
+ */
 @Configuration
 class ConversationConfig {
     @Bean
@@ -108,6 +126,51 @@ class ConversationConfig {
 
     @Bean
     fun messageRules(counters: ThreadCounters): RecordRules = MessageRules(counters)
+
+    @Bean
+    fun templateRules(): RecordRules = TemplateRules()
+
+    @Bean
+    fun mailRules(
+        store: RecordStore,
+        clients: ClientReferences,
+        sealed: SealedFields,
+        delivery: MailDelivery,
+        clock: Clock,
+    ): RecordRules = MailRules(store.reader, clients, sealed, delivery, clock)
+
+    /** The firm's own e-mail goes out over SMTP (`spring.mail.*`; Mailpit locally). */
+    @Bean
+    fun firmMailSender(smtp: JavaMailSender): MailSender = SmtpMailSender(smtp)
+
+    @Bean
+    fun mailDelivery(
+        store: RecordStore,
+        sealed: SealedFields,
+        sender: MailSender,
+        props: ConversationProperties,
+    ): MailDelivery = MailDelivery(store, sealed, sender, props.mail.messageIdDomain)
+
+    /** The names a template's `{{client}}` and `{{entity}}` take, from practice-service with the caller's token. */
+    @Bean
+    fun clientNames(props: ConversationProperties): ClientNames = HttpClientNames(props.mail.practiceUrl)
+
+    @Bean
+    fun mailService(
+        core: RecordCore,
+        queries: RecordQueryService,
+        commands: RecordCommandService,
+        names: ClientNames,
+    ): MailService = MailService(core, queries, commands, names)
+
+    @Bean
+    fun mailSendService(
+        core: RecordCore,
+        delivery: MailDelivery,
+        counters: ThreadCounters,
+        schedule: MailScheduleReader,
+        json: ObjectMapper,
+    ): MailSendService = MailSendService(core, MailSendParts(delivery, counters, schedule, json))
 
     /** One rules object per record type (the beans above); a new type registers its own as a bean. */
     @Bean
@@ -167,8 +230,17 @@ class ConversationConfig {
         queries: RecordQueryService,
         clients: ClientReferences,
         guard: PermissionGuard,
-        sealed: SealedFields,
-    ): TriageService = TriageService(core, queries, TriageInputs(clients, core.clock), ThreadTagging(core.store, core.clock), guard, sealed)
+        tasks: TriageTasks,
+    ): TriageService =
+        TriageService(
+            core,
+            queries,
+            TriageInputs(clients, core.clock),
+            ThreadTagging(core.store, core.clock),
+            guard,
+            core.sealed,
+            tasks,
+        )
 
     @Bean
     fun snoozeSweepService(
@@ -239,9 +311,22 @@ class ConversationConfig {
         shape: RecordDataShape,
         access: ThreadAccess,
         counters: ThreadCounters,
-        events: ConversationEventRecorder,
+        chat: ChatEvents,
         json: ObjectMapper,
-    ): MessageParts = MessageParts(shape, access, counters, events, json)
+    ): MessageParts = MessageParts(shape, access, counters, chat, json)
+
+    @Bean
+    fun chatEvents(
+        events: ConversationEventRecorder,
+        contacts: PortalContacts,
+    ): ChatEvents = ChatEvents(events, contacts)
+
+    /** `to-task`: the task's title sealed on the item and the command `work.create_task`. */
+    @Bean
+    fun triageTasks(
+        sealed: SealedFields,
+        events: ConversationEventRecorder,
+    ): TriageTasks = TriageTasks(sealed, events)
 
     @Bean
     fun messageService(

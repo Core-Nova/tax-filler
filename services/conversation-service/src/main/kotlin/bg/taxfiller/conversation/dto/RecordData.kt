@@ -5,6 +5,7 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
@@ -30,8 +31,9 @@ data class MailboxData(
 )
 
 /**
- * `TriageItemData`: inbound e-mail waiting for the firm. [subject] and [fromAddress] are personal data: sealed at
- * rest and filled in for the response only. The rest are ids, codes and times.
+ * `TriageItemData`: inbound e-mail waiting for the firm. [subject], [fromAddress] and [taskTitle] (the title of the
+ * task `to-task` asked work-service for, which holds a reference back only) are personal data: sealed at rest and
+ * filled in for the response only. The rest are ids, codes and times.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class TriageItemData(
@@ -48,6 +50,7 @@ data class TriageItemData(
     val snoozedUntil: Instant? = null,
     @field:Pattern(regexp = "replied|task|filed|archived") val resolution: String? = null,
     val taskId: UUID? = null,
+    @field:Size(max = 200) val taskTitle: String? = null,
     @field:Pattern(regexp = "normal|urgent") val priority: String? = null,
 )
 
@@ -90,4 +93,49 @@ data class MessageData(
     @field:NotBlank @field:Size(max = 20000) val body: String? = null,
     @field:Size(max = 20) @field:Valid val attachments: List<AttachmentRef>? = null,
     val sentAt: Instant? = null,
+)
+
+/**
+ * `MailData`: an e-mail the firm writes to a client group. [to], [cc], [subject] and [body] are personal data: sealed at
+ * rest, returned only by the mail routes. With [templateId] on create, a missing [subject] or [body] comes from the live
+ * template with its placeholders filled for the client. [authorId], [sendAt] and [sentAt] are the server's.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class MailData(
+    @field:NotNull val clientId: UUID? = null,
+    val entityId: UUID? = null,
+    val threadId: UUID? = null,
+    val mailboxId: UUID? = null,
+    val templateId: UUID? = null,
+    @field:NotEmpty @field:Size(max = 20) val to: List<
+        @Email
+        @Size(max = 320)
+        String,
+    >? = null,
+    @field:Size(max = 20) val cc: List<
+        @Email
+        @Size(max = 320)
+        String,
+    >? = null,
+    @field:Size(max = 300) val subject: String? = null,
+    @field:Size(max = 50000) val body: String? = null,
+    @field:Size(max = 20) @field:Valid val attachments: List<AttachmentRef>? = null,
+    @field:Size(max = 100) val authorId: String? = null,
+    val sendAt: Instant? = null,
+    val sentAt: Instant? = null,
+)
+
+/**
+ * `TemplateData`: a whole message with a subject (`template`) or a short reusable text (`snippet`). Placeholders are
+ * `{{name}}`; [variables] lists them and is the server's (read from [subject] and [body]). Holds no client data.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class TemplateData(
+    @field:NotNull @field:Pattern(regexp = "template|snippet") val kind: String? = null,
+    @field:Size(max = 40) @field:Pattern(regexp = "[a-z][a-z0-9-]*") val category: String? = null,
+    @field:NotBlank @field:Size(max = 120) val name: String? = null,
+    @field:Size(max = 300) val subject: String? = null,
+    @field:NotBlank @field:Size(max = 20000) val body: String? = null,
+    @field:Pattern(regexp = "bg|en") val language: String? = null,
+    @field:Size(max = 50) val variables: List<String>? = null,
 )

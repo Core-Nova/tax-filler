@@ -1,13 +1,16 @@
 package bg.taxfiller.conversation.event
 
 import bg.taxfiller.messaging.ConversationEvents
+import bg.taxfiller.messaging.CreateTask
 import bg.taxfiller.messaging.MessageReceived
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
 import bg.taxfiller.messaging.TriageItemCreated
+import bg.taxfiller.messaging.WorkEvents
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Clock
+import java.time.LocalDate
 import java.util.UUID
 
 /** What a received message names: its firm, thread, client group (null while not filed) and channel code. */
@@ -28,6 +31,20 @@ data class NotifyCommand(
 )
 
 /**
+ * A `work.create_task` command: task [taskId] (chosen here, kept on the triage item) for the record [sourceRef]
+ * (`conversation:triage-item:{id}`). The title stays sealed here; ids, codes and a date only.
+ */
+data class TaskCommand(
+    val firmId: UUID,
+    val taskId: UUID,
+    val sourceRef: String,
+    val clientId: UUID?,
+    val entityId: UUID?,
+    val assigneeId: UUID?,
+    val due: LocalDate?,
+)
+
+/**
  * Records conversation-service's events in the caller's transaction through its outbox; the relay publishes them with
  * the event id as the message id. Ids and channel codes only: never an address, a subject or message text. [actorId]
  * is the member who acted (token `act.sub`, else `sub`), or null when the system did (inbound mail).
@@ -45,10 +62,16 @@ interface ConversationEventRecorder {
         message: MessageFacts,
     )
 
-    /** The command `notify.requested` (a member was mentioned in a comment). */
+    /** The command `notify.requested` (a member was mentioned in a comment, a member wrote in a client's chat). */
     fun notifyRequested(
         actorId: String?,
         command: NotifyCommand,
+    )
+
+    /** The command `work.create_task` (a triage item became a task). */
+    fun taskRequested(
+        actorId: String?,
+        command: TaskCommand,
     )
 }
 
@@ -96,9 +119,35 @@ class OutboxConversationEventRecorder(
         add(id, NotifyContract.REQUESTED, payload)
     }
 
+    override fun taskRequested(
+        actorId: String?,
+        command: TaskCommand,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            CreateTask(
+                id,
+                clock.instant(),
+                command.firmId,
+                actorId,
+                command.taskId,
+                TRIAGE,
+                command.sourceRef,
+                command.clientId,
+                command.entityId,
+                command.assigneeId,
+                command.due,
+            )
+        add(id, WorkEvents.CREATE_TASK, payload)
+    }
+
     private fun add(
         id: UUID,
         subject: String,
         payload: Any,
     ) = outbox.add(id, subject, json.writeValueAsString(payload), clock.instant())
+
+    private companion object {
+        const val TRIAGE = "triage"
+    }
 }

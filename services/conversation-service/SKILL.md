@@ -1,6 +1,6 @@
 ---
 name: svc-conversation-service
-description: Contract and rules for conversation-service, the firm's conversations (AX08) — mailboxes with per-mailbox inbound addresses, the mail provider's signed inbound webhook, triage items and their commands (assign, snooze, file, done, priority, bulk), threads, messages and client chat with portal contacts, the read state, and team comments with @mentions on any record, with subjects, addresses, bodies and comment text sealed at rest, on the record pattern of libs/records. Slice C adds firm e-mail and templates. Use when changing a conversation record type, the webhook, the body seal, chat or comment access, mentions or the conversation events.
+description: Contract and rules for conversation-service, the firm's conversations (AX08) — mailboxes with per-mailbox inbound addresses, the mail provider's signed inbound webhook, triage items and their commands (assign, snooze, file, done, priority, bulk), threads, messages and client chat with portal contacts, the read state, team comments with @mentions on any record, the firm's own e-mail to clients (draft, send now or later, the `mail_sent` lock, provider moves) and message templates with placeholders filled per client, with subjects, addresses, bodies and comment text sealed at rest, on the record pattern of libs/records. Use when changing a conversation record type, the webhook, the body seal, chat or comment access, mentions, sending mail, templates, `to-task` or the conversation events and commands.
 ---
 
 # conversation-service
@@ -10,7 +10,7 @@ description: Contract and rules for conversation-service, the firm's conversatio
 **Builds alone:** `.\gradlew.bat :services:conversation-service:check`; `libs/*` only, never another service.
 
 Contract: [openapi/conversation.yaml](../../contracts/openapi/conversation.yaml) (the spec; `ServedContractTest`
-compares what springdoc sees with it, slice C's paths listed as not built yet). Events: `conversation.*` and
+compares what springdoc sees with it; every path is built). Events: `conversation.*` and
 the practice and identity events it consumes in [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml). Design:
 "Firm workspace architecture" tab (inbound choice (a): forwarding to a per-mailbox address, no stored mailbox
 passwords); statuses from `LIFE` in [docs/demo/firm-workspace.html](../../docs/demo/firm-workspace.html).
@@ -27,7 +27,7 @@ passwords); statuses from `LIFE` in [docs/demo/firm-workspace.html](../../docs/d
 Plus messages and chat (`GET`/`POST /v1/messages`), comments (`/v1/comments`, below), `POST /v1/triage-items/bulk` (`assign`, `snooze`, `done`, `priority`; each id in its own transaction, decided on
 its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxToken}` (`@NoPermission`). Reads need
 `mail.read`. `firm.manage` is partner-only in the catalogue (`partner_only`). `to-task` is not built: it needs a
-`work.create_task` command that work-service handles, and a task title cannot ride in an event (ids and codes only).
+`work.create_task` command (built in slice C, below).
 
 ## Rules
 
@@ -103,13 +103,48 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   member with `firm.manage` deletes: the sealed text is erased, the row stays with `deletedAt` and an empty `body`
   (a deleted comment is 404 for edit and delete). History lines on type `comment` name `body` and `mentions` only.
 
-## Next slice
+## Built (slice C)
 
-C: firm outbound e-mail (`mail.send`, a `MailSender` with an SMTP implementation for Mailpit; `mail_sent` lock; the
-notification-service SKILL exception) and templates. Paths still pending are in `KOTLIN_PENDING`
-(scripts/contract-permissions.mjs) and in `ServedContractTest`. Not built in B: a notification to a client's portal
-contacts when a member writes in their chat (it would be `notify.requested` to the contacts of `portal_access`), and
-`conversation.mention.created.v1` (design; mentions go through `notify.requested`).
+| Record (`type`, table)      | Statuses and moves (action key)                                                                                                                                                                                                                  | Write permission |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| mail (`mail`)               | draft → sent / scheduled by the command `send` (`POST /{id}/send`, optional `sendAt`; also from scheduled); `/transitions` while locked: sent → opened `open`, sent/opened → replied `reply` and → bounced `bounce`, bounced → sent `resend` (sends again). sent/opened/replied/bounced lock with `mail_sent` | `mail.send`      |
+| template (`template`)       | draft → live `publish`, live → archived `archive`, archived → live `restore`; only a draft is deleted (409 `delete_not_allowed`, `published`)                                                                                                    | `firm.manage`    |
+
+- **The firm's own correspondence** is sent here, not by notification-service (the approved exception, written in
+  notification-service's SKILL too): `MailSender` (`SmtpMailSender` over `spring.mail.*`, Mailpit locally; a fake in
+  tests), from the address of the mail's `mailboxId`, with `Message-ID` `<mail id@CONVERSATION_MESSAGE_ID_DOMAIN>`.
+  The mail is handed over last in the transaction: a refusal is 503 `mail_unavailable` and nothing changed (a commit
+  failing after a successful hand-over could send twice on retry; the provider can drop the repeat by `Message-ID`).
+  A mail goes out only with a live mailbox and no `{{placeholder}}` left (400 `mailboxId` `required`/`not_found`/
+  `not_live`, `subject`/`body` `placeholder_left`). Attachments are kept as references, not attached yet.
+- **Mail fields.** `to`, `cc`, `subject`, `body` sealed (like bodies); `q` is a whole subject through `subjectIndex`;
+  `assignee` is `authorId` (the creator, server-kept). `clientId` decided with `mail.send` on create, never changes;
+  `templateId` never changes; a reply's `threadId` is a thread of the same client (`not_thread_client`). Sending a
+  reply adds a `sent` e-mail message to its thread (body sealed, counters moved). `authorId`, `sendAt`, `sentAt` are
+  read-only (`sendAt` set by `send`).
+- **Schedule sweep** (`taxfiller.conversation.mail.schedule-enabled`, every minute): due scheduled mail is read across
+  firms through the select-only policy `app.sweep = 'mail'`, then sent in its firm as the system; one that can no
+  longer go out goes back to `draft` with the note `not_sent: <field> <code>`; one the server refuses stays scheduled.
+- **Templates** hold placeholders, never client data, so they are not sealed; `variables` is server-kept (the
+  placeholders of subject and body); a snippet has no subject (`not_allowed`). Read with `firm.read` (every member),
+  changed with `firm.manage`. A mail created with a live `templateId` takes the subject and body it leaves out from the
+  template, `{{client}}` and `{{entity}}` filled by `ClientNames` (`HttpClientNames`: practice-service's
+  `GET /v1/clients/{id}` and `/v1/entities/{id}` `data.name`, the caller's token forwarded, outside the database
+  transaction); a name practice does not give leaves its placeholder for the author.
+- **`to-task`** (triage): done with resolution `task` (only from new/assigned/snoozed), `taskId` chosen here, an
+  optional `title` sealed on the item as `taskTitle`, and the command `work.create_task` (stream WORK) with ids, codes
+  and the due date only: `taskId`, `source` `triage`, `sourceRef` `conversation:triage-item:{id}`, client, entity,
+  assignee (input, else the item's, else the caller), `due`. work-service makes the task titled `Task from a record`
+  with `sourceRef` pointing back; the client shows the item's `taskTitle` (or subject).
+- **Chat notifications.** A member's message in a client's chat asks for `notify.requested` (event key
+  `conversation.chat_message`, refs `messageId`, `threadId`, `clientId`) to the client group's portal contacts
+  (`portal_access`); none when it has none. A contact's message does not notify contacts.
+
+## Not built
+
+`conversation.mention.created.v1` (design; mentions go through `notify.requested`), provider events driving
+opened/replied/bounced (members move them through `/transitions`), sending attachments, the mail provider's
+bounce webhook.
 
 ## Tests
 
@@ -120,5 +155,9 @@ contacts when a member writes in their chat (it would be `notify.requested` to t
 moves, chat for members and portal contacts, read state, restricted clients, events, RLS), `CommentTest` (mentions and
 their notifications, owners' refusals, edit, delete and erasure, restricted clients, RLS; other services' records
 through `FakeRecordOwners`), `HttpRecordReadsTest` (the owner check over HTTP against a local stub), `FlagOffTest`,
-`ServedContractTest`, `ArchitectureTest`. Against the local PostgreSQL `conversation` database, each JVM in a throwaway schema; made-up
+`MailTest` (drafts, seal, permissions, restricted clients, send now and later, the sweep, `mail_sent` lock, provider
+moves and resend, refusals and outage, templates filled, replies in threads, RLS), `TemplateTest` (who reads and
+changes, placeholders, moves, delete rule, lists, RLS), `ServedContractTest`, `ArchitectureTest`. `to-task` is in
+`TriageTest`, chat notifications in `ThreadMessageTest`; the fake `FakeMailSender` and `FakeClientNames` stand in for
+SMTP and practice-service. Against the local PostgreSQL `conversation` database, each JVM in a throwaway schema; made-up
 addresses on `example.test`, random UUIDs and a made-up provider secret only.

@@ -17,6 +17,7 @@ import bg.taxfiller.work.service.AccessEventsService
 import bg.taxfiller.work.service.FirmTransactions
 import bg.taxfiller.work.service.JobFactory
 import bg.taxfiller.work.service.MemberStatusService
+import bg.taxfiller.work.service.TaskFactory
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
@@ -44,8 +45,9 @@ class EventListenersConfig {
     @Bean
     fun workCommandListener(
         jobs: JobFactory,
+        tasks: TaskFactory,
         json: ObjectMapper,
-    ): WorkCommandListener = WorkCommandListener(jobs, json)
+    ): WorkCommandListener = WorkCommandListener(jobs, tasks, json)
 }
 
 /** The durable consumers (asyncapi: `work-identity-member-joined`, `work-practice-client-access-changed`, ...). */
@@ -88,6 +90,7 @@ class EventConsumerConfig {
                     WorkEvents.CREATE_FROM_TEMPLATE,
                     commands::onCreateFromTemplate,
                 ),
+                runner(props, WorkEvents.streamSpec, "work-work-create-task", WorkEvents.CREATE_TASK, commands::onCreateTask),
             ),
         )
     }

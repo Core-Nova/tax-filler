@@ -1,9 +1,11 @@
 package bg.taxfiller.conversation.config
 
 import bg.taxfiller.conversation.event.ConversationEventRecorder
+import bg.taxfiller.conversation.event.MailScheduleScheduler
 import bg.taxfiller.conversation.event.OutboxConversationEventRecorder
 import bg.taxfiller.conversation.event.OutboxScheduler
 import bg.taxfiller.conversation.event.SnoozeScheduler
+import bg.taxfiller.conversation.service.MailSendService
 import bg.taxfiller.conversation.service.SnoozeSweepService
 import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CommandPublisher
@@ -16,6 +18,7 @@ import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxSettings
 import bg.taxfiller.messaging.OutboxStore
 import bg.taxfiller.messaging.TransactionRunner
+import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.security.authz.DecisionRecorder
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -39,9 +42,9 @@ class TemplateTransactionRunner(
 }
 
 /**
- * The transactional outbox (`outbox_event`): conversation events, the `notify.requested` command (mentions) and the
- * access decision records (`audit.decision.v1`) are written in the transaction of the change and published by the relay
- * to the CONVERSATION, NOTIFY and AUDIT streams.
+ * The transactional outbox (`outbox_event`): conversation events, the commands `notify.requested` (mentions, chat) and
+ * `work.create_task` (triage `to-task`) and the access decision records (`audit.decision.v1`) are written in the
+ * transaction of the change and published by the relay to the CONVERSATION, NOTIFY, WORK and AUDIT streams.
  */
 @Configuration
 class OutboxConfig {
@@ -74,7 +77,7 @@ class OutboxConfig {
             props.natsUrl,
             "conversation-service-outbox",
             ConversationEvents.streamSpec,
-            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec),
+            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec, WorkEvents.streamSpec),
         )
 
     @Bean
@@ -116,4 +119,15 @@ class SnoozeSchedulingConfig {
         sweep: SnoozeSweepService,
         props: ConversationProperties,
     ): SnoozeScheduler = SnoozeScheduler(sweep, props.snooze.batchSize)
+}
+
+@Configuration
+@EnableScheduling
+@ConditionalOnProperty(prefix = "taxfiller.conversation.mail", name = ["schedule-enabled"], havingValue = "true", matchIfMissing = true)
+class MailScheduleConfig {
+    @Bean
+    fun mailScheduleScheduler(
+        sending: MailSendService,
+        props: ConversationProperties,
+    ): MailScheduleScheduler = MailScheduleScheduler(sending, props.mail.batchSize)
 }

@@ -14,6 +14,11 @@ data:
   # who is asked whether a caller may read a commented record (the caller's token forwarded)
   CONVERSATION_COMMENT_RECORDS: >-
     work:job=http://work-service.taxfiller.svc:8092/v1/jobs,work:task=http://work-service.taxfiller.svc:8092/v1/tasks,practice:client=http://practice-service.taxfiller.svc:8091/v1/clients,practice:entity=http://practice-service.taxfiller.svc:8091/v1/entities
+  # the firm's own e-mail to its clients goes out here (the approved exception to notification-service)
+  CONVERSATION_SMTP_HOST: mailpit.taxfiller-data.svc
+  CONVERSATION_SMTP_PORT: '1025'
+  # asked for the client and entity names a template's placeholders take (the caller's token forwarded)
+  CONVERSATION_PRACTICE_URL: http://practice-service.taxfiller.svc:8091
 ---
 apiVersion: apps/v1
 kind: Deployment

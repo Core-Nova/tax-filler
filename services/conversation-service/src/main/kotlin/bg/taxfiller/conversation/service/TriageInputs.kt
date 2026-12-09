@@ -44,6 +44,11 @@ class TriageInputs(
             }
             TriageItemKind.FILE -> file(caller, data, input)
             TriageItemKind.PRIORITY -> data.put(TriageItemKind.PRIORITY, oneOf(input, TriageItemKind.PRIORITY, PRIORITIES))
+            TriageItemKind.TO_TASK -> {
+                data.put(TriageItemKind.RESOLUTION, TASK)
+                data.put(TriageItemKind.TASK_ID, UUID.randomUUID().toString())
+                data.remove(TriageItemKind.SNOOZED_UNTIL)
+            }
             else -> throw ValidationFailedException(ACTION, "unknown")
         }
         return data
@@ -95,6 +100,7 @@ class TriageInputs(
         const val INPUT = "input"
         const val ACTION = "action"
         const val UNTIL = "until"
+        const val TASK = "task"
         val BULK = setOf(TriageItemKind.ASSIGN, TriageItemKind.SNOOZE, TriageItemKind.CLOSE, TriageItemKind.PRIORITY)
         val RESOLUTIONS = setOf("replied", "task", "filed", "archived")
         val PRIORITIES = setOf("normal", "urgent")

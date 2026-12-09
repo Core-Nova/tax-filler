@@ -76,6 +76,14 @@ class RecordDtoMapper(
 
     companion object {
         /** The path segment of each record type. */
-        val PATHS = mapOf("mailbox" to "mailboxes", "triage_item" to "triage-items", "thread" to "threads", "message" to "messages")
+        val PATHS =
+            mapOf(
+                "mailbox" to "mailboxes",
+                "triage_item" to "triage-items",
+                "thread" to "threads",
+                "message" to "messages",
+                "mail" to "mail",
+                "template" to "templates",
+            )
     }
 }

@@ -28,9 +28,7 @@ export const KOTLIN_SOURCES = {
  * Paths of a Kotlin-backed contract whose service is built in slices: operations under these prefixes may have no
  * controller yet (matrix: "pending"). Each slice removes the prefixes it builds; the list may only shrink.
  */
-export const KOTLIN_PENDING = {
-  'conversation.yaml': ['/v1/triage-items/{id}/to-task', '/v1/mail', '/v1/templates'],
-};
+export const KOTLIN_PENDING = {};
 const RETIRED_ANNOTATIONS = ['x-scopes', 'x-roles', 'x-subject-rule'];
 /** Error codes replaced by the catalogue's deny reasons (PV06, PV07); a contract must not name them any more. */
 export const RETIRED_CODES = [

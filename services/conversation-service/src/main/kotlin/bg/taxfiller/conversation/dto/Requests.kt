@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 // The query parameters of each list (contract `parameters`), bound from the query string. `limit` and `cursor` are
@@ -86,6 +87,41 @@ data class DoneInput(
 /** `PriorityInput`: how urgent the item is. */
 data class PriorityInput(
     @field:NotNull @field:Pattern(regexp = "normal|urgent") val priority: String? = null,
+)
+
+/** `ToTaskInput`: the task's title (kept here, sealed; the task holds a reference back), its assignee and due date. */
+data class ToTaskInput(
+    @field:Size(max = 200) val title: String? = null,
+    val assigneeId: UUID? = null,
+    val due: LocalDate? = null,
+)
+
+/** `SendInput`: send at [sendAt] (later than now), or now when it is left out. */
+data class SendInput(
+    val sendAt: Instant? = null,
+)
+
+/** `GET /v1/mail`: `q` matches the whole subject (case ignored) through its keyed index; `assignee` is the author. */
+data class MailListParams(
+    val status: String? = null,
+    val client: UUID? = null,
+    val entity: UUID? = null,
+    val assignee: UUID? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/templates`: `q` matches part of the name. */
+data class TemplateListParams(
+    val status: String? = null,
+    val kind: String? = null,
+    val category: String? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
 )
 
 /** One attachment of an inbound message: where the provider holds the bytes for a short time. */

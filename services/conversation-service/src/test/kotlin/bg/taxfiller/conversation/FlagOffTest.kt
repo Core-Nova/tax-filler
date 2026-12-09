@@ -21,7 +21,7 @@ import java.util.HexFormat
 import java.util.UUID
 
 /** `firm.conversation` at its registry default (off): every `/v1` route answers 404, health and `/version` still answer. */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, SECRET_ON])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, SECRET_ON, SCHEDULE_OFF])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 class FlagOffTest {
@@ -49,6 +49,9 @@ class FlagOffTest {
         mvc.post("/v1/mailboxes") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
         mvc.get("/v1/triage-items/${someone()}") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
         mvc.post("/v1/triage-items/bulk") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/mail") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
+        mvc.post("/v1/mail/${someone()}/send") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/templates") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
         mvc.get("/version").andExpect { status { isOk() } }
         mvc.get("/actuator/health/liveness").andExpect { status { isOk() } }
     }

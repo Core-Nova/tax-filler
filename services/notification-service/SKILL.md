@@ -32,6 +32,13 @@ Services never send email themselves and never hold SMTP settings. They publish
 `libs/messaging` (`JetStreamCommandPublisher`, `EmailRequested`), with the `messageId` as the
 `Nats-Msg-Id` header. Schema: `contracts/events/notify.md`.
 
+**The one approved exception: the firm's own correspondence.** E-mail a firm member writes to a client (draft, send,
+schedule, reply from Triage) is sent by conversation-service from the firm's own mailbox, over its own SMTP settings
+(`CONVERSATION_SMTP_*`; Mailpit locally), behind its `MailSender` interface (AX08 slice C,
+[conversation-service SKILL](../conversation-service/SKILL.md)). That mail is conversation, kept as a `mail` record
+with its sealed text; it is not a notice. Every system notice (sign-in, reminders, receipts, mentions, chat alerts via
+`notify.requested`) stays here.
+
 ```
 { messageId, template, locale: "bg"|"en", recipient: { userId, email }, params: {...}, reason }
 ```

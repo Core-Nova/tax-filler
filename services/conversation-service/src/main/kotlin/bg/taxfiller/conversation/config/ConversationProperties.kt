@@ -7,7 +7,8 @@ private const val DEFAULT_SKEW_SECONDS = 300L
 
 /**
  * `taxfiller.conversation`: NATS, the consumers, the outbox relay, the flags this environment turns on, the inbound
- * webhook (signing secret, size limit, inbound domain), the body keys, the snooze sweep and the owners of commented records.
+ * webhook (signing secret, size limit, inbound domain), the body keys, the snooze sweep, the owners of commented records
+ * and the firm's e-mail (schedule sweep, `Message-ID` domain, where template names come from).
  */
 @ConfigurationProperties("taxfiller.conversation")
 data class ConversationProperties(
@@ -20,7 +21,19 @@ data class ConversationProperties(
     val crypto: Crypto = Crypto(),
     val snooze: Snooze = Snooze(),
     val comments: Comments = Comments(),
+    val mail: Mail = Mail(),
 ) {
+    data class Mail(
+        /** The schedule sweep that sends due scheduled mail; tests switch it off and call it. */
+        val scheduleEnabled: Boolean = true,
+        val intervalMs: Long = 60000,
+        val batchSize: Int = 50,
+        /** The domain of the `Message-ID` of the firm's e-mail (`<mail id@domain>`). */
+        val messageIdDomain: String = "mail.taxfiller.localhost",
+        /** practice-service, asked for the client and entity names a template's placeholders take (the caller's token forwarded). */
+        val practiceUrl: String = "http://localhost:8091",
+    )
+
     data class Comments(
         /**
          * The services asked whether a caller may read a commented record: `service:type=<URL of its records>` (for

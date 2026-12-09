@@ -30,3 +30,6 @@ class InvalidSignatureException :
 
 /** 413 `payload_too_large`: the inbound message is larger than the service takes. */
 class PayloadTooLargeException : ProblemException(HttpStatus.PAYLOAD_TOO_LARGE, "payload_too_large", "The message is too large")
+
+/** 503 `mail_unavailable`: the mail server did not take the e-mail; nothing was sent and the record did not change. */
+class MailUnavailableException : ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "mail_unavailable", "The e-mail could not be sent now")
