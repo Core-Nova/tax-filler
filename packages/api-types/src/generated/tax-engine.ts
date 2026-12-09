@@ -100,6 +100,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/{year}/deadlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The filing deadlines, obligations and fines of the year's rule pack (AX11)
+         * @description The `deadlines.yaml` of the year's rule pack, its rules expanded into one deadline per period of the tax year
+         *     (`2026-03`, `2026-Q1`, `2026`). work-service reads `{deadlines: [{ruleKey, serviceKeys, period, due}]}` and makes
+         *     a deadline record per company or person with a job of one of the `serviceKeys` (`/deadlines/generate`).
+         *     `due` is the statutory date: it is **not** moved off weekends or public holidays (`nonWorkingDaysApplied`
+         *     false; the pack holds no holiday calendar), so the real deadline is never earlier but may be later.
+         *     `verify: true` marks a date rule or fine that was not checked against the primary source; in the 2026 pack
+         *     every one is. A fine amount that is not known is null, never invented. 404 `tax_year_not_supported` for a
+         *     year without a pack, `deadlines_not_defined` for a pack without the section (work-service: no deadlines).
+         */
+        get: operations["getDeadlines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/{year}/compute": {
         parameters: {
             query?: never;
@@ -732,6 +759,66 @@ export interface components {
             scanned: boolean;
             fields: components["schemas"]["DocumentField"][];
         };
+        Deadline: {
+            /** @description Stable key of the rule (snake_case); the deadline record's `ruleKey` */
+            ruleKey: string;
+            title: components["schemas"]["Text"];
+            /** @description Catalogue service keys whose obligations bring this deadline (work-service matches its jobs on them) */
+            serviceKeys: string[];
+            entityKinds: ("company" | "sole_trader" | "person" | "association")[];
+            /**
+             * @description `2026-03` (month), `2026-Q1` (quarter) or `2026` (year)
+             * @example 2026-03
+             */
+            period: string;
+            /**
+             * Format: date
+             * @description Statutory date, not moved off weekends or holidays
+             */
+            due: string;
+            /** @description The article that sets the date */
+            legalRef: string;
+            /** @description Key of the fine in `penalties` */
+            penalty: string | null;
+            /** @description true: not checked against the primary source */
+            verify: boolean;
+        };
+        Obligation: {
+            serviceKey: string;
+            entityKinds: ("company" | "sole_trader" | "person" | "association")[];
+            /** @description Rule keys */
+            deadlines: string[];
+        };
+        /** @description A decimal amount with 2 places as a string, or null when it is not known */
+        OptionalMoney: string | null;
+        Penalty: {
+            key: string;
+            legalRef: string;
+            min: components["schemas"]["OptionalMoney"];
+            max: components["schemas"]["OptionalMoney"];
+            repeatMax: components["schemas"]["OptionalMoney"];
+            /** @description The amounts as given in another currency (BGN), before conversion at 1 EUR = 1.95583 BGN */
+            convertedFrom: null | {
+                currency: string;
+                min: components["schemas"]["OptionalMoney"];
+                max: components["schemas"]["OptionalMoney"];
+                repeatMax: components["schemas"]["OptionalMoney"];
+            };
+            verify: boolean;
+        };
+        Deadlines: {
+            taxYear: number;
+            /** @enum {string} */
+            currency: "BGN" | "EUR";
+            packVersion: string;
+            /** @description SHA-256 of the pack files (H02) */
+            packChecksum: string;
+            /** @description Always false today; dates are not moved off weekends or public holidays */
+            nonWorkingDaysApplied: boolean;
+            deadlines: components["schemas"]["Deadline"][];
+            obligations: components["schemas"]["Obligation"][];
+            penalties: components["schemas"]["Penalty"][];
+        };
     };
     responses: {
         /** @description Error (problem details with a stable `code`) */
@@ -895,6 +982,39 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             /** @description `tax_year_not_supported` or `document_type_unknown` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getDeadlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deadlines of the year */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deadlines"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `tax_year_not_supported` or `deadlines_not_defined` */
             404: {
                 headers: {
                     [name: string]: unknown;

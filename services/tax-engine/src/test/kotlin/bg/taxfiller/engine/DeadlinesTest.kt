@@ -1,0 +1,172 @@
+package bg.taxfiller.engine
+
+import bg.taxfiller.engine.rules.DeadlineCalendar
+import bg.taxfiller.engine.rules.DeadlinePack
+import bg.taxfiller.security.TestTokens
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** AX11: `deadlines.yaml`, its checks at load, the due dates it makes and `GET /v1/{year}/deadlines`. */
+class DeadlinePackTest {
+    private val pack = DeadlinePack.load(2026)
+
+    private fun due(
+        key: String,
+        period: String,
+    ): LocalDate =
+        DeadlineCalendar
+            .occurrences(pack)
+            .single { it.rule.key == key && it.period == period }
+            .due
+
+    @Test
+    fun `monthly deadlines fall in the following month, December in the next year`() {
+        due("vat_return_monthly", "2026-03") shouldBe LocalDate.parse("2026-04-14")
+        due("vat_return_monthly", "2026-12") shouldBe LocalDate.parse("2027-01-14")
+        due("declaration_1_monthly", "2026-01") shouldBe LocalDate.parse("2026-02-25")
+        DeadlineCalendar.occurrences(pack).filter { it.rule.key == "declaration_6_monthly" } shouldHaveSize 12
+    }
+
+    @Test
+    fun `quarterly advance tax has no fourth quarter and falls on the last day of the next month`() {
+        DeadlineCalendar
+            .occurrences(pack)
+            .filter { it.rule.key == "advance_tax_quarterly" }
+            .map { it.period to it.due.toString() } shouldContainExactly
+            listOf("2026-Q1" to "2026-04-30", "2026-Q2" to "2026-07-31", "2026-Q3" to "2026-10-31")
+    }
+
+    @Test
+    fun `annual deadlines fall in the next year and are not moved off a weekend`() {
+        due("annual_personal_return", "2026") shouldBe LocalDate.parse("2027-04-30")
+        due("annual_corporate_return", "2026") shouldBe LocalDate.parse("2027-06-30")
+        // 14 March 2026 is a Saturday: the statutory date is kept, no holiday calendar is applied
+        due("vat_return_monthly", "2026-02") shouldBe LocalDate.parse("2026-03-14")
+    }
+
+    @Test
+    fun `last day of the month follows the month length`() {
+        val rule = pack.deadlines.first { it.key == "advance_tax_quarterly" }
+        DeadlineCalendar.dueFor(rule.copy(due = rule.due.copy(monthsAfterPeriod = 2)), YearMonth.of(2027, 12)) shouldBe
+            LocalDate.parse("2028-02-29")
+    }
+
+    @Test
+    fun `every date rule and fine of 2026 is marked verify and no fine amount is made up`() {
+        pack.deadlines.all { it.verify } shouldBe true
+        pack.penalties.all { it.verify } shouldBe true
+        pack.penalties.filter { it.max != null }.map { it.key } shouldContainExactly listOf("annual_return_late")
+        pack.serviceKeysOf("declaration_1_monthly") shouldContainExactly listOf("payroll", "self_insured")
+        pack.entityKindsOf("declaration_1_monthly") shouldContainExactly listOf("company", "sole_trader", "person", "association")
+    }
+
+    @Test
+    fun `a bad section is refused with the reason`() {
+        reason(GOOD.replace("period: month", "period: week")) shouldContain "unknown period 'week'"
+        reason(GOOD.replace("day: 14", "day: 0")) shouldContain "day must be 1 to 31"
+        reason(GOOD.replace("day: 14", "day: 31").replace("monthsAfterPeriod: 1", "monthsAfterPeriod: 2")) shouldContain
+            "no such date"
+        reason(GOOD.replace("deadlines: [vat]", "deadlines: [vat, unknown]")) shouldContain "unknown deadline 'unknown'"
+        reason(GOOD.replace("penalty: late", "penalty: nothing")) shouldContain "unknown penalty 'nothing'"
+        reason(GOOD.replace("entityKinds: [company]", "entityKinds: [trust]")) shouldContain "entity kinds"
+        reason(GOOD.replace("max: '255.65'", "max: '255.655'")) shouldContain "at most 2 decimals"
+        reason(GOOD.replace("min: '10.00'", "min: '300.00'")) shouldContain "min above max"
+        reason(GOOD.replace("{ key: other, legalRef: 'Art. 2', verify: true }", "{ key: other, legalRef: 'Art. 2', verify: false }"))
+            .shouldContain("no amount and is not marked verify")
+        reason(GOOD.replace("serviceKey: vat_monthly", "serviceKey: Vat")) shouldContain "not a catalogue key"
+        reason(GOOD.replace("penalty: late", "penalty: late\n    colour: red")) shouldContain "colour"
+        reason(
+            GOOD.replace(
+                "deadlines: [vat] }",
+                "deadlines: [vat] }\n  - { serviceKey: vat_monthly, entityKinds: [person], deadlines: [vat] }",
+            ),
+        ).shouldContain("two obligation services with one key")
+        DeadlinePack.parse(GOOD).deadlines shouldHaveSize 1
+    }
+
+    @Test
+    fun `a deadline no obligation names is refused`() {
+        val orphan =
+            GOOD.replace(
+                "obligations:",
+                "  - { key: orphan, title: { bg: 'б', en: 'e' }, period: year, due: { monthsAfterPeriod: 6, day: 30 }, " +
+                    "legalRef: 'Art. 3' }\nobligations:",
+            )
+        reason(orphan) shouldContain "orphan is in no obligation"
+    }
+
+    private fun reason(yaml: String): String = shouldThrow<IllegalArgumentException> { DeadlinePack.parse(yaml) }.message!!
+
+    private companion object {
+        val GOOD =
+            """
+            taxYear: 2026
+            currency: EUR
+            deadlines:
+              - key: vat
+                title: { bg: 'ДДС', en: 'VAT' }
+                period: month
+                due: { monthsAfterPeriod: 1, day: 14 }
+                legalRef: 'Art. 1'
+                penalty: late
+            obligations:
+              - { serviceKey: vat_monthly, entityKinds: [company], deadlines: [vat] }
+            penalties:
+              - { key: late, legalRef: 'Art. 2', min: '10.00', max: '255.65', verify: true }
+              - { key: other, legalRef: 'Art. 2', verify: true }
+            """.trimIndent()
+    }
+}
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(EngineTokenConfig::class)
+class DeadlinesApiTest {
+    @Autowired lateinit var mvc: MockMvc
+
+    @Autowired lateinit var tokens: TestTokens
+
+    private fun get(path: String) = mvc.get(path) { header("Authorization", "Bearer ${tokens.user("user-1")}") }
+
+    @Test
+    fun `the deadlines of 2026 in the shape work-service reads`() {
+        get("/v1/2026/deadlines").andExpect {
+            status { isOk() }
+            jsonPath("$.taxYear") { value(2026) }
+            jsonPath("$.currency") { value("EUR") }
+            jsonPath("$.packChecksum") { value(PackChecksum.ofYear(2026)) }
+            jsonPath("$.nonWorkingDaysApplied") { value(false) }
+            jsonPath("$.deadlines[0].ruleKey") { value("vat_return_monthly") }
+            jsonPath("$.deadlines[0].serviceKeys[0]") { value("vat_monthly") }
+            jsonPath("$.deadlines[0].period") { value("2026-01") }
+            jsonPath("$.deadlines[0].due") { value("2026-02-14") }
+            jsonPath("$.deadlines[0].verify") { value(true) }
+            jsonPath("$.deadlines[?(@.ruleKey == 'annual_personal_return')].due") { value("2027-04-30") }
+            jsonPath("$.obligations[0].serviceKey") { value("vat_monthly") }
+            jsonPath("$.penalties[?(@.key == 'annual_return_late')].max") { value("255.65") }
+            jsonPath("$.penalties[1].key") { value("vat_return_late") }
+            jsonPath("$.penalties[1].max") { isEmpty() }
+        }
+    }
+
+    @Test
+    fun `a year without a pack is 404 and a token is required`() {
+        get("/v1/2019/deadlines").andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("tax_year_not_supported") }
+        }
+        mvc.get("/v1/2026/deadlines").andExpect { status { isUnauthorized() } }
+    }
+}

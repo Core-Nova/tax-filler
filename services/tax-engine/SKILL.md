@@ -35,6 +35,8 @@ rulepacks/2026/
                        # five files, and manifest.json with one checksum per version)
   CHANGELOG.md         # one entry per released version and per change of a golden result (PV17)
   form.yaml            # form 2001 (parts I-V as on the official form) and appendices as rows: code, label, `from` path into the computation, `formRow`, `round` (H21)
+  deadlines.yaml       # optional (AX11): filing deadlines of a firm's clients (`deadlines`), which catalogue services of which
+                       # entity kinds bring them (`obligations`), fine ranges (`penalties`); every rule `verify` in 2026
 src/test/resources/golden/2026/*.yaml   # worked cases, status: engineering until an accountant signs
 ```
 
@@ -106,6 +108,19 @@ neither. The decider bean is wired (`config/AuthzConfig`) for a future `admin.ru
 - `GET /v1/{taxYear}/questions` (the whole pack, with `packChecksum`), `POST /v1/{taxYear}/documents/required`,
   `GET /v1/{taxYear}/documents/fields/{docType}`. There is no form-model endpoint: the form is served as `formRows` of
   `compute`; `form.yaml` is read and checked at start (`FormModel`).
+- `GET /v1/{taxYear}/deadlines` (AX11, `@NoPermission` rule pack data; read by work-service's deadline generation with
+  the caller's token) -> `{ taxYear, currency, packVersion, packChecksum, nonWorkingDaysApplied, deadlines, obligations,
+  penalties }`. `deadlines` are the rules of `deadlines.yaml` expanded by `rules/DeadlineCalendar` into one per period
+  of the tax year (`2026-03`, `2026-Q1`, `2026`), each `{ ruleKey, title, serviceKeys, entityKinds, period, due,
+  legalRef, penalty, verify }`; `serviceKeys` and `entityKinds` come from the `obligations` that name the rule. A rule's
+  `due` is `{ monthsAfterPeriod, day }` (a day or `last` of the month that many months after the period's last month):
+  the statutory date, **not** moved off weekends or public holidays (the skill wants the official holiday calendar,
+  which the pack does not hold), so the real deadline is never earlier but may be later; `nonWorkingDaysApplied` is
+  false. `rules/DeadlinePack` checks the file at start: known period, quarters only for quarterly rules, day 1 to 31 or
+  `last`, every date of the year exists, known penalty and deadline keys, catalogue-shaped service keys (each once),
+  entity kinds of practice-service, every rule in an obligation, fines non-negative with 2 places, min <= max <=
+  repeatMax, a fine without an amount or a converted one stays `verify`. Fine amounts that the skills do not give are
+  null, never invented. A pack without the file answers 404 `deadlines_not_defined` (work-service: no deadlines).
 - `POST /v1/estimate` - anonymous quick estimate (H23): **the only call without a token** (listed in
   `taxfiller.security.public-paths` in `application.yml`; the BFF rate-limits it). Body `{ taxYear, employmentTaxable?,
 employmentTaxWithheld?, freelanceGross?, rentGross?, rentTaxPaid?, children?, otherReliefs? }`, answer

@@ -2,6 +2,7 @@ package bg.taxfiller.engine
 
 import bg.taxfiller.engine.form.FormModel
 import bg.taxfiller.engine.model.EngineAccess
+import bg.taxfiller.engine.rules.DeadlinePack
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.web.NotFoundException
@@ -36,6 +37,7 @@ class RulePacks {
     private val documentRules = ConcurrentHashMap<Int, DocumentRules>()
     private val forms = ConcurrentHashMap<Int, FormModel>()
     private val checksums = ConcurrentHashMap<Int, String>()
+    private val deadlinePacks = ConcurrentHashMap<Int, DeadlinePack>()
 
     fun pack(year: Int): RulePack =
         packs.computeIfAbsent(year) {
@@ -53,6 +55,20 @@ class RulePacks {
     fun checksum(year: Int): String {
         pack(year)
         return checksums.computeIfAbsent(year) { PackChecksum.ofYear(it) }
+    }
+
+    /**
+     * The deadlines, obligations and penalties of a year (`deadlines.yaml`, AX11). A year without a pack is 404
+     * `tax_year_not_supported`; a pack without the file is 404 `deadlines_not_defined` (work-service: no deadlines).
+     */
+    fun deadlines(year: Int): DeadlinePack {
+        pack(year)
+        if (!DeadlinePack.exists(year)) throw NotFoundException("deadlines_not_defined")
+        return deadlinePacks.computeIfAbsent(year) {
+            DeadlinePack.load(it).also { d ->
+                require(d.currency == pack(it).currency) { "deadlines.yaml of $it says currency ${d.currency}" }
+            }
+        }
     }
 
     fun interview(year: Int): Interview = cache.computeIfAbsent(year) { Interview(pack(year), checksum(year)) }
@@ -83,6 +99,7 @@ class RulePacks {
                 interview(it)
                 documents(it)
                 form(it)
+                if (DeadlinePack.exists(it)) deadlines(it)
                 PackVersions.validate(PackVersions.loadHistory(it) + pack(it))
                 log.info("rule pack {} version {} checksum {}", it, pack(it).version, checksum(it))
             }

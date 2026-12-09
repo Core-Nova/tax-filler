@@ -1,0 +1,123 @@
+# Filing obligations of tax year 2026 that an accounting firm's clients have (AX11). work-service turns them into
+# deadline records (`GET /v1/2026/deadlines`, `/deadlines/generate?year=2026`); nothing here is about one person.
+#
+# NOTHING IN THIS FILE IS CHECKED. Every date rule and every fine is `verify: true`: the tax-law skills
+# (skills/tax-law/bg-deadlines-and-penalties, bg-social-security-self-insured) state only a few of them, and the
+# rest are the articles we believe apply. Check each against the act in force (and the State Budget Act, the euro
+# changeover rules for fines) before the firm product relies on it. A rule may lose `verify` only after that check.
+#
+# deadlines     one rule per obligation
+#   key         stable name (snake_case); the deadline record's `ruleKey`
+#   title       bilingual name
+#   period      month, quarter or year: one deadline per period of the tax year (months 01-12, quarters Q1-Q4, the year)
+#   quarters    only with period quarter: which quarters have the obligation (default all four)
+#   due         monthsAfterPeriod: whole months after the month the period ends in; day: day of that month or `last`.
+#               The date is the statutory one. A date on a weekend or public holiday is NOT moved to the next working
+#               day here: the skill says to use the official holiday calendar, which the pack does not hold. The real
+#               deadline is therefore never earlier than the one given, but may be later.
+#   legalRef    the article that sets the date
+#   penalty     key of the fine for missing it (optional)
+#   verify      true = not checked against the primary source
+# obligations   which services (the firm's catalogue `serviceKey`) of which entity kinds (company, sole_trader,
+#               person, association) bring which deadlines. A service key appears once: work-service matches on it.
+# penalties     fine ranges in the pack currency. min/max/repeatMax are decimal text or empty (not known: never
+#               invented); an amount the skills give in BGN is converted at 1 EUR = 1.95583 BGN, rounded to cents,
+#               and the original is kept in `convertedFrom`.
+taxYear: 2026
+currency: EUR
+
+deadlines:
+  - key: vat_return_monthly
+    title: { bg: 'Справка-декларация по ЗДДС', en: 'VAT return' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 14 }
+    legalRef: 'ЗДДС чл. 125, ал. 5'
+    penalty: vat_return_late
+    verify: true
+  - key: declaration_1_monthly
+    title: { bg: 'Декларация образец 1', en: 'Declaration 1 (insurance data)' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 25 }
+    legalRef: 'КСО чл. 5, ал. 4; Наредба № Н-13 от 17.12.2019 г.'
+    penalty: insurance_declaration_late
+    verify: true
+  - key: declaration_6_monthly
+    title: { bg: 'Декларация образец 6', en: 'Declaration 6 (contributions and tax due)' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 25 }
+    legalRef: 'КСО чл. 7; Наредба № Н-8 от 29.12.2005 г.'
+    penalty: insurance_declaration_late
+    verify: true
+  - key: advance_tax_quarterly
+    title: { bg: 'Авансов данък за тримесечие', en: 'Quarterly advance tax' }
+    period: quarter
+    quarters: [1, 2, 3]
+    due: { monthsAfterPeriod: 1, day: last }
+    legalRef: 'ЗДДФЛ чл. 55, чл. 67'
+    verify: true
+  - key: annual_personal_return
+    title: { bg: 'Годишна данъчна декларация по чл. 50 ЗДДФЛ', en: 'Annual personal tax return (Art. 50)' }
+    period: year
+    due: { monthsAfterPeriod: 4, day: 30 }
+    legalRef: 'ЗДДФЛ чл. 50, чл. 53, ал. 1'
+    penalty: annual_return_late
+    verify: true
+  - key: declaration_6_self_insured_annual
+    title: { bg: 'Декларация образец 6 на самоосигуряващ се за годината', en: 'Declaration 6 of the self-insured for the year' }
+    period: year
+    due: { monthsAfterPeriod: 4, day: 30 }
+    legalRef: 'КСО чл. 6, ал. 8; Наредба № Н-8 от 29.12.2005 г.'
+    penalty: insurance_declaration_late
+    verify: true
+  - key: annual_return_sole_trader
+    title: { bg: 'Годишна данъчна декларация на едноличен търговец', en: 'Annual tax return of a sole trader' }
+    period: year
+    due: { monthsAfterPeriod: 6, day: 30 }
+    legalRef: 'ЗДДФЛ чл. 53, ал. 2'
+    penalty: annual_return_late
+    verify: true
+  - key: annual_corporate_return
+    title: { bg: 'Годишна данъчна декларация по чл. 92 ЗКПО', en: 'Annual corporate tax return (Art. 92)' }
+    period: year
+    due: { monthsAfterPeriod: 6, day: 30 }
+    legalRef: 'ЗКПО чл. 92, ал. 1'
+    penalty: corporate_return_late
+    verify: true
+  - key: financial_statements_publication
+    title: { bg: 'Публикуване на годишния финансов отчет', en: 'Publication of the annual financial statements' }
+    period: year
+    due: { monthsAfterPeriod: 6, day: 30 }
+    legalRef: 'Закон за счетоводството чл. 38, ал. 1'
+    penalty: accounts_publication_late
+    verify: true
+  - key: no_activity_declaration
+    title: { bg: 'Декларация за липса на дейност', en: 'Declaration of no activity' }
+    period: year
+    due: { monthsAfterPeriod: 6, day: 30 }
+    legalRef: 'Закон за счетоводството чл. 38, ал. 9, т. 2'
+    penalty: accounts_publication_late
+    verify: true
+
+obligations:
+  - { serviceKey: vat_monthly, entityKinds: [company, sole_trader], deadlines: [vat_return_monthly] }
+  - { serviceKey: payroll, entityKinds: [company, sole_trader, association], deadlines: [declaration_1_monthly, declaration_6_monthly] }
+  - { serviceKey: self_insured, entityKinds: [person, sole_trader], deadlines: [declaration_1_monthly, declaration_6_self_insured_annual] }
+  - { serviceKey: advance_tax, entityKinds: [person, sole_trader], deadlines: [advance_tax_quarterly] }
+  - { serviceKey: personal_return, entityKinds: [person], deadlines: [annual_personal_return] }
+  - { serviceKey: sole_trader_return, entityKinds: [sole_trader], deadlines: [annual_return_sole_trader] }
+  - { serviceKey: annual_accounts, entityKinds: [company], deadlines: [annual_corporate_return, financial_statements_publication] }
+  - { serviceKey: no_activity, entityKinds: [company, sole_trader], deadlines: [no_activity_declaration] }
+
+penalties:
+  # skills/tax-law/bg-deadlines-and-penalties: "Fine up to 500 лв; up to 1 000 лв on repeat [verify EUR]", ЗДДФЛ чл. 80.
+  - key: annual_return_late
+    legalRef: 'ЗДДФЛ чл. 80'
+    max: '255.65'
+    repeatMax: '511.29'
+    convertedFrom: { currency: BGN, max: '500', repeatMax: '1000' }
+    verify: true
+  # The skills give no amount for the fines below: left empty.
+  - { key: vat_return_late, legalRef: 'ЗДДС чл. 179', verify: true }
+  - { key: insurance_declaration_late, legalRef: 'КСО чл. 355', verify: true }
+  - { key: corporate_return_late, legalRef: 'ЗКПО чл. 261', verify: true }
+  - { key: accounts_publication_late, legalRef: 'Закон за счетоводството чл. 74', verify: true }

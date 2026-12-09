@@ -12,8 +12,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 /**
- * [DeadlineSource] over tax-engine's `GET /v1/{year}/deadlines`: the `deadlines` section of the year's rule pack
- * (AX11, not built yet), read as `{deadlines: [{ruleKey, serviceKeys, period, due}]}`. A 404 (no such section) is no
+ * [DeadlineSource] over tax-engine's `GET /v1/{year}/deadlines`: the `deadlines.yaml` of the year's rule pack (AX11),
+ * read as `{deadlines: [{ruleKey, serviceKeys, period, due}]}` (its other fields are not used here). A 404 (no year, no section) is no
  * deadlines; any other failure is 503 `engine_unavailable`. A row it cannot read is left out. The caller's token is
  * forwarded.
  */

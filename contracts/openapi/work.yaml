@@ -8,7 +8,7 @@ info:
   description: >-
     Built in slices (AX07), all served: jobs, tasks and checklists (slice A); document requests, NRA letters,
     meetings, slots and client approvals (slice B); deadlines, time entries and timesheets, capacity and automations
-    (slice C). Deadline generation waits for the rule packs' `deadlines` section (AX11) behind
+    (slice C). Deadline generation reads the rule packs' `deadlines` section (tax-engine, AX11) and stays behind
     `firm.deadline_generation`. This file is the contract.
 
 

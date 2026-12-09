@@ -450,6 +450,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/{year}/questions` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
 | POST | `/v1/{year}/documents/required` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | GET | `/v1/{year}/documents/fields/{docType}` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| GET | `/v1/{year}/deadlines` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
 | POST | `/v1/{year}/compute` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{year}/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{year}/missing` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |

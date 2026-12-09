@@ -1,0 +1,82 @@
+package bg.taxfiller.work
+
+import bg.taxfiller.work.client.TaxEngineDeadlineSource
+import bg.taxfiller.work.model.DeadlinesUnavailableException
+import bg.taxfiller.work.model.RuleDeadline
+import com.sun.net.httpserver.HttpServer
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.net.InetSocketAddress
+import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** The real client against a local stand-in for tax-engine answering in the shape of `GET /v1/{year}/deadlines` (AX11). */
+class TaxEngineDeadlineSourceTest {
+    private lateinit var server: HttpServer
+    private val seen = CopyOnWriteArrayList<String>()
+
+    @Volatile private var status = 200
+
+    @Volatile private var body = "{}"
+
+    private fun source() = TaxEngineDeadlineSource("http://localhost:${server.address.port}")
+
+    @BeforeEach
+    fun start() {
+        server = HttpServer.create(InetSocketAddress("localhost", 0), 0)
+        server.createContext("/") { exchange ->
+            seen += "${exchange.requestURI} ${exchange.requestHeaders.getFirst("Authorization")}"
+            val bytes = body.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    @AfterEach
+    fun stop() = server.stop(0)
+
+    @Test
+    fun `reads tax-engine's deadlines with their extra fields and forwards the token`() {
+        body = ENGINE_ANSWER
+        source().deadlines(2026, "tok") shouldContainExactly
+            listOf(
+                RuleDeadline("vat_return_monthly", setOf("vat_monthly"), "2026-01", LocalDate.parse("2026-02-14")),
+                RuleDeadline("annual_personal_return", setOf("personal_return"), "2026", LocalDate.parse("2027-04-30")),
+            )
+        seen.single() shouldBe "/v1/2026/deadlines Bearer tok"
+    }
+
+    @Test
+    fun `no section is no deadlines and a failing engine is unavailable`() {
+        status = 404
+        body = """{"code":"deadlines_not_defined"}"""
+        source().deadlines(2026, null).shouldBeEmpty()
+        status = 500
+        shouldThrow<DeadlinesUnavailableException> { source().deadlines(2026, null) }
+    }
+
+    private companion object {
+        /** An excerpt of tax-engine's answer for 2026, shape as in contracts/openapi/tax-engine.yaml `Deadlines`. */
+        const val ENGINE_ANSWER = """
+            {"taxYear":2026,"currency":"EUR","packVersion":"2026.0.13","packChecksum":"abc","nonWorkingDaysApplied":false,
+             "deadlines":[
+               {"ruleKey":"vat_return_monthly","title":{"bg":"ДДС","en":"VAT return"},"serviceKeys":["vat_monthly"],
+                "entityKinds":["company","sole_trader"],"period":"2026-01","due":"2026-02-14",
+                "legalRef":"ЗДДС чл. 125, ал. 5","penalty":"vat_return_late","verify":true},
+               {"ruleKey":"annual_personal_return","title":{"bg":"ГДД","en":"Annual return"},"serviceKeys":["personal_return"],
+                "entityKinds":["person"],"period":"2026","due":"2027-04-30","legalRef":"ЗДДФЛ чл. 50, чл. 53, ал. 1",
+                "penalty":null,"verify":true},
+               {"ruleKey":"","serviceKeys":[],"period":"2026","due":"2027-04-30"}],
+             "obligations":[{"serviceKey":"vat_monthly","entityKinds":["company"],"deadlines":["vat_return_monthly"]}],
+             "penalties":[{"key":"vat_return_late","legalRef":"ЗДДС чл. 179","min":null,"max":null,"repeatMax":null,
+                           "convertedFrom":null,"verify":true}]}
+        """
+    }
+}

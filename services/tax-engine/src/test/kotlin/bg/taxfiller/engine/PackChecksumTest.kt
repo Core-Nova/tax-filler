@@ -43,7 +43,7 @@ class PackChecksumTest {
     @Test
     fun `the checksum of the shipped 2026 pack is stable and covers every pack file`() {
         val expected =
-            listOf("documents.yaml", "form.yaml", "messages.yaml", "parameters.yaml", "questions.yaml")
+            listOf("deadlines.yaml", "documents.yaml", "form.yaml", "messages.yaml", "parameters.yaml", "questions.yaml")
                 .map { name ->
                     name to
                         checkNotNull(javaClass.getResourceAsStream("/rulepacks/2026/$name")) { "missing $name" }

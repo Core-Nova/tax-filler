@@ -138,8 +138,11 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   `jobId` gives the client group. `POST /v1/deadlines/generate?year=` (`firm.manage`) reads the year's rule pack
   `deadlines` section through `DeadlineSource` (`TaxEngineDeadlineSource`: tax-engine `GET /v1/{year}/deadlines`,
   shape `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, the caller's token forwarded; 404 = no section, other
-  failures 503 `engine_unavailable`). That section is AX11 and does not exist yet, so the route sits behind the flag
-  `firm.deadline_generation` (off: 404) and tests use `FakeDeadlineSource`. For each entity the firm has jobs for, the
+  failures 503 `engine_unavailable`). tax-engine serves the section since AX11 (2026 pack, every rule `[verify]`; its
+  service keys are `vat_monthly`, `payroll`, `self_insured`, `advance_tax`, `personal_return`, `sole_trader_return`,
+  `annual_accounts`, `no_activity`, so a firm's catalogue needs those keys for generation to match); the route still
+  sits behind the flag `firm.deadline_generation` (off: 404) until the owner turns it on, and tests use
+  `FakeDeadlineSource` (`TaxEngineDeadlineSourceTest` reads the real response shape). For each entity the firm has jobs for, the
   deadlines whose `serviceKeys` name one of its jobs' services are made (`generated: true`, as the system for the
   caller); dates, periods and fines are the rule pack's (`[verify]` there) and never computed or invented here. The
   scheduler events `work.deadline.due_soon.v1` / `.missed.v1` are not built.
@@ -161,8 +164,7 @@ unassigns) or a move's action key, each id in its own transaction with its own r
 ## Not yet
 
 The `document.received` consumer, reminders for approvals, clients accepting meetings through the portal, the
-deadline scheduler events, a template store for `work.create_from_template`, and the rule pack `deadlines` section
-(AX11) that generation reads.
+deadline scheduler events, and a template store for `work.create_from_template`.
 
 ## Tests
 

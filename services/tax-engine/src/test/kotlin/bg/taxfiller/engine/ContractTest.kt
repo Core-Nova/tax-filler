@@ -55,6 +55,7 @@ class ContractTest {
             postJson("/v1/2026/interview/next", """{"answers":{}}"""),
         ).shouldBeEmpty()
         missingFields("/v1/{year}/questions", "get", getWithToken("/v1/2026/questions")).shouldBeEmpty()
+        missingFields("/v1/{year}/deadlines", "get", getWithToken("/v1/2026/deadlines")).shouldBeEmpty()
         missingFields(
             "/v1/{year}/compute",
             "post",

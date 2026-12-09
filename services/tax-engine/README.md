@@ -2,7 +2,9 @@
 
 Stateless engine: per-year rule packs, interview questions, the documents a taxpayer needs, and
 computation (Kotlin, Spring Boot, no database). Port 8083. Contract and rules: [SKILL.md](SKILL.md).
-Rule packs live in `src/main/resources/rulepacks/<year>/` (`questions.yaml`, `documents.yaml`, `parameters.yaml`, `messages.yaml`); formats are
+Rule packs live in `src/main/resources/rulepacks/<year>/` (`questions.yaml`, `documents.yaml`, `parameters.yaml`, `messages.yaml`,
+`form.yaml`, and `deadlines.yaml` with the filing deadlines, obligations and fines of the firm product, AX11, served by
+`GET /v1/{year}/deadlines`; see [SKILL.md](SKILL.md#api)); formats are
 in the [questions contract](../../contracts/questions/README.md) and the
 [documents contract](../../contracts/documents/README.md); the computation (`/compute`, `/validate`, `/missing`) is in the
 [computation contract](../../contracts/computation/README.md). Golden cases: `src/test/resources/golden/<year>/`.
@@ -11,7 +13,7 @@ in the [questions contract](../../contracts/questions/README.md) and the
 
 A pack version is reproducible: once released it is frozen and can be opened again.
 
-- `pnpm rulepacks:release` copies the current pack of each year (the five yaml files) to
+- `pnpm rulepacks:release` copies the current pack of each year (its yaml files) to
   `rulepacks/<year>/history/<version>/` and writes the SHA-256 of those files to `rulepacks/<year>/history/manifest.json`.
   That is the same checksum the engine reports as `packChecksum` (history and `CHANGELOG.md` are not part of it), so the
   checksum stored with a computation or preparation finds its snapshot. Run it when a version is final, before the

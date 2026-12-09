@@ -1,0 +1,55 @@
+package bg.taxfiller.engine.rules
+
+import java.time.LocalDate
+import java.time.YearMonth
+
+/**
+ * One deadline of a tax year: [rule] for [period] (`2026-03`, `2026-Q1` or `2026`), falling due on [due]. [due] is the
+ * statutory date; it is not moved off a weekend or public holiday (the pack holds no holiday calendar), so the real
+ * deadline is never earlier, but may be later.
+ */
+data class DeadlineOccurrence(
+    val rule: DeadlineRule,
+    val period: String,
+    val due: LocalDate,
+)
+
+/** Expands the rules of a [DeadlinePack] into the deadlines of its tax year. No clock: the year is the pack's. */
+object DeadlineCalendar {
+    private const val MONTHS = 12
+    private const val MONTHS_PER_QUARTER = 3
+
+    /** Every deadline of the pack's year, in rule order and then period order. */
+    fun occurrences(pack: DeadlinePack): List<DeadlineOccurrence> = pack.deadlines.flatMap { occurrencesOf(it, pack.taxYear) }
+
+    /** The deadlines one rule makes in [taxYear]. */
+    fun occurrencesOf(
+        rule: DeadlineRule,
+        taxYear: Int,
+    ): List<DeadlineOccurrence> =
+        when (rule.period) {
+            DeadlinePack.MONTH ->
+                (1..MONTHS).map { m -> occurrence(rule, "%d-%02d".format(taxYear, m), YearMonth.of(taxYear, m)) }
+            DeadlinePack.QUARTER ->
+                (rule.quarters ?: (1..DeadlinePack.QUARTERS).toList()).sorted().map { q ->
+                    occurrence(rule, "$taxYear-Q$q", YearMonth.of(taxYear, q * MONTHS_PER_QUARTER))
+                }
+            else -> listOf(occurrence(rule, taxYear.toString(), YearMonth.of(taxYear, MONTHS)))
+        }
+
+    /** The due date of [rule] for a period whose last month is [lastMonth]. */
+    fun dueFor(
+        rule: DeadlineRule,
+        lastMonth: YearMonth,
+    ): LocalDate {
+        val month = lastMonth.plusMonths(rule.due.monthsAfterPeriod.toLong())
+        if (rule.due.day == DeadlinePack.LAST) return month.atEndOfMonth()
+        return DeadlinePack.dateOf(rule) { month.atDay(rule.due.day.toInt()) }
+    }
+
+    private fun occurrence(
+        rule: DeadlineRule,
+        period: String,
+        lastMonth: YearMonth,
+    ) = DeadlineOccurrence(rule, period, dueFor(rule, lastMonth))
+}

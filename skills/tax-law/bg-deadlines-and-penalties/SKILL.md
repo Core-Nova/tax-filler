@@ -44,6 +44,31 @@ with the official Bulgarian holiday calendar, not a fixed table.
   practice the NRA reported paying over 90% within a week in the 2026 campaign.
 - Refunds are first offset against any other public debts.
 
+## What the engine knows (firm product, AX11)
+
+tax-engine's `rulepacks/2026/deadlines.yaml` (served as `GET /v1/2026/deadlines`, read by work-service to make deadline
+records for a firm's clients) holds the obligations below. **Every row is `[verify]`** in the pack (`verify: true`): the
+first group is stated in these skills, the second is only the article we believe applies and was not checked at all.
+
+| Rule key | Period, statutory date | Article | Source |
+| --- | --- | --- | --- |
+| `annual_personal_return` | year, 30 April of Y+1 | ЗДДФЛ чл. 50, чл. 53, ал. 1 | this skill |
+| `declaration_6_self_insured_annual` | year, 30 April of Y+1 | КСО чл. 6, ал. 8 `[verify]` | this skill, bg-social-security-self-insured |
+| `advance_tax_quarterly` | Q1 to Q3, last day of the month after the quarter (no Q4) | ЗДДФЛ чл. 55, чл. 67 `[verify]` | this skill |
+| `declaration_1_monthly` | month, 25th of the next month | КСО чл. 5, ал. 4; Наредба Н-13 `[verify]` | bg-social-security-self-insured |
+| `annual_return_sole_trader` | year, 30 June of Y+1 | ЗДДФЛ чл. 53, ал. 2 `[verify]` | this skill (window ending 30 June) |
+| `vat_return_monthly` | month, 14th of the next month | ЗДДС чл. 125, ал. 5 | not in the skills |
+| `declaration_6_monthly` | month, 25th of the next month | КСО чл. 7; Наредба Н-8 | not in the skills |
+| `annual_corporate_return` | year, 30 June of Y+1 | ЗКПО чл. 92, ал. 1 | not in the skills |
+| `financial_statements_publication` | year, 30 June of Y+1 | Закон за счетоводството чл. 38, ал. 1 | not in the skills |
+| `no_activity_declaration` | year, 30 June of Y+1 | Закон за счетоводството чл. 38, ал. 9, т. 2 | not in the skills |
+
+Fines: only the late annual return (ЗДДФЛ чл. 80, the BGN amounts above converted at 1.95583 to €255.65 and €511.29
+on repeat `[verify EUR]`) has amounts. The VAT (ЗДДС чл. 179), insurance declarations (КСО чл. 355), corporate return
+(ЗКПО чл. 261) and publication (Закон за счетоводството чл. 74) fines are listed with their article and no amount.
+The engine gives the statutory date and does **not** move it off a weekend or holiday (no official holiday calendar
+in the pack yet): a reminder built on it is early, never late.
+
 ## Rules for product and notifications
 
 - Reminders are computed per user from their filing status and the calendar; never
