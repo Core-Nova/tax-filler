@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: compliance-service-config
+  namespace: taxfiller
+  labels: { app: compliance-service }
+data:
+  SERVER_PORT: '8094'
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
+  COMPLIANCE_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/compliance
+  NATS_URL: nats://nats.taxfiller-data.svc:4222
+  IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
+  IDENTITY_ISSUER: https://taxfiller.localhost
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: compliance-service
+  namespace: taxfiller
+  labels: { app: compliance-service }
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: compliance-service }
+  template:
+    metadata:
+      labels: { app: compliance-service }
+    spec:
+      enableServiceLinks: false # a Service named kong would inject KONG_PORT, which Kong reads as config
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: compliance-service
+          image: localhost:5000/taxfiller/compliance-service:dev
+          imagePullPolicy: Always
+          ports:
+            - { name: http, containerPort: 8094 }
+          envFrom:
+            - configMapRef: { name: compliance-service-config }
+          env:
+            - name: COMPLIANCE_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            # AML answers and beneficial owners are sealed with these keys; the service refuses to start with the development key behind https
+            - name: COMPLIANCE_FIELD_KEYS
+              valueFrom: { secretKeyRef: { name: app-credentials, key: COMPLIANCE_FIELD_KEYS } }
+            - name: COMPLIANCE_FIELD_KEY_ACTIVE
+              valueFrom:
+                { secretKeyRef: { name: app-credentials, key: COMPLIANCE_FIELD_KEY_ACTIVE } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 128Mi }

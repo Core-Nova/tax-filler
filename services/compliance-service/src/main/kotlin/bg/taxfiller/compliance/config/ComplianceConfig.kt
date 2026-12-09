@@ -1,0 +1,179 @@
+package bg.taxfiller.compliance.config
+
+import bg.taxfiller.compliance.controller.RecordEndpoints
+import bg.taxfiller.compliance.crypto.AesGcmFieldCipher
+import bg.taxfiller.compliance.crypto.KeyProviders
+import bg.taxfiller.compliance.event.ComplianceEventRecorder
+import bg.taxfiller.compliance.mapper.RecordDataValidator
+import bg.taxfiller.compliance.mapper.RecordDtoMapper
+import bg.taxfiller.compliance.mapper.RecordRowMapper
+import bg.taxfiller.compliance.model.ActiveFirmSource
+import bg.taxfiller.compliance.model.FieldCipher
+import bg.taxfiller.compliance.model.RecordDataShape
+import bg.taxfiller.compliance.model.RecordKinds
+import bg.taxfiller.compliance.model.ReviewPolicy
+import bg.taxfiller.compliance.model.RiskRatings
+import bg.taxfiller.compliance.model.RiskScoring
+import bg.taxfiller.compliance.repository.JdbcRecordRepository
+import bg.taxfiller.compliance.repository.SealedStore
+import bg.taxfiller.compliance.service.AmlFileParts
+import bg.taxfiller.compliance.service.AmlFileRules
+import bg.taxfiller.compliance.service.AmlPartsService
+import bg.taxfiller.compliance.service.ClientReferences
+import bg.taxfiller.compliance.service.FirmTransactions
+import bg.taxfiller.compliance.service.PlaceholderRiskScoring
+import bg.taxfiller.compliance.service.RecordAccessService
+import bg.taxfiller.compliance.service.RecordCommandService
+import bg.taxfiller.compliance.service.RecordCore
+import bg.taxfiller.compliance.service.RecordQueryService
+import bg.taxfiller.compliance.service.RecordRules
+import bg.taxfiller.compliance.service.RecordRulesRegistry
+import bg.taxfiller.compliance.service.RecordStore
+import bg.taxfiller.compliance.service.RecordTransitionService
+import bg.taxfiller.compliance.service.RecordViews
+import bg.taxfiller.compliance.service.SealedFields
+import bg.taxfiller.records.ActivityLog
+import bg.taxfiller.records.IdempotencyStore
+import bg.taxfiller.security.authz.ResourceOwnerLoader
+import bg.taxfiller.web.authz.PermissionGuard
+import com.fasterxml.jackson.databind.ObjectMapper
+import jakarta.validation.Validator
+import org.springframework.beans.factory.annotation.Value
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.jdbc.core.simple.JdbcClient
+import java.time.Clock
+
+/** Wiring of the AML files: the field seal, the risk scoring, the review rules, the record services and the loader. */
+@Configuration
+class ComplianceConfig {
+    @Bean
+    fun recordKinds(): RecordKinds = RecordKinds.ALL
+
+    @Bean
+    fun recordStore(
+        repository: JdbcRecordRepository,
+        rows: RecordRowMapper,
+        jdbc: JdbcClient,
+        clock: Clock,
+    ): RecordStore = RecordStore(repository, repository, rows, ActivityLog(jdbc), IdempotencyStore(jdbc, clock))
+
+    @Bean
+    fun clientReferences(guard: PermissionGuard): ClientReferences = ClientReferences(guard)
+
+    /** AES-256-GCM under the field keys; the development key only behind a plain-http issuer (local runs and tests). */
+    @Bean
+    fun fieldCipher(
+        props: ComplianceProperties,
+        @Value("\${taxfiller.security.issuer}") issuer: String,
+    ): FieldCipher = AesGcmFieldCipher(KeyProviders.create(props.crypto.fieldKeys, props.crypto.activeKey, issuer))
+
+    @Bean
+    fun sealedFields(
+        store: SealedStore,
+        cipher: FieldCipher,
+        json: ObjectMapper,
+    ): SealedFields = SealedFields(store, cipher, json)
+
+    /** The demo's placeholder scoring `[verify]`; a checked rule set replaces this bean. */
+    @Bean
+    fun riskScoring(): RiskScoring = PlaceholderRiskScoring()
+
+    @Bean
+    fun reviewPolicy(props: ComplianceProperties): ReviewPolicy =
+        ReviewPolicy(
+            mapOf(RiskRatings.LOW to props.review.low, RiskRatings.MEDIUM to props.review.medium, RiskRatings.HIGH to props.review.high),
+            props.review.extractMaxAge,
+        )
+
+    @Bean
+    fun amlFileParts(
+        store: RecordStore,
+        clients: ClientReferences,
+        scoring: RiskScoring,
+        sealed: SealedFields,
+        events: ComplianceEventRecorder,
+    ): AmlFileParts = AmlFileParts(store.reader, clients, scoring, sealed, events)
+
+    @Bean
+    fun amlFileRules(
+        parts: AmlFileParts,
+        policy: ReviewPolicy,
+        clock: Clock,
+        json: ObjectMapper,
+    ): RecordRules = AmlFileRules(parts, policy, clock, json)
+
+    /** One rules object per record type (the beans above); a new type registers its own as a bean. */
+    @Bean
+    fun recordRules(rules: List<RecordRules>): RecordRulesRegistry = RecordRulesRegistry(rules)
+
+    /** Checks `data` against the type's `*Data` DTO. */
+    @Bean
+    fun recordDataShape(
+        json: ObjectMapper,
+        validator: Validator,
+    ): RecordDataShape = RecordDataValidator(json, validator)
+
+    @Bean
+    fun recordViews(
+        sealed: SealedFields,
+        rules: RecordRulesRegistry,
+    ): RecordViews = RecordViews(sealed, rules)
+
+    @Bean
+    fun recordCore(
+        store: RecordStore,
+        transactions: FirmTransactions,
+        rules: RecordRulesRegistry,
+        views: RecordViews,
+        clock: Clock,
+    ): RecordCore = RecordCore(store, transactions, rules, views, clock)
+
+    @Bean
+    fun recordCommandService(
+        core: RecordCore,
+        shape: RecordDataShape,
+        json: ObjectMapper,
+    ): RecordCommandService = RecordCommandService(core, shape, json)
+
+    @Bean
+    fun recordTransitionService(
+        core: RecordCore,
+        guard: PermissionGuard,
+    ): RecordTransitionService = RecordTransitionService(core, guard)
+
+    @Bean
+    fun recordQueryService(
+        store: RecordStore,
+        transactions: FirmTransactions,
+        views: RecordViews,
+    ): RecordQueryService = RecordQueryService(store, transactions, views)
+
+    @Bean
+    fun amlPartsService(
+        core: RecordCore,
+        commands: RecordCommandService,
+        policy: ReviewPolicy,
+        json: ObjectMapper,
+    ): AmlPartsService = AmlPartsService(core, commands, policy, json)
+
+    /** The one `ResourceOwnerLoader`: the `/{id}` record in the caller's active firm. */
+    @Bean
+    fun recordAccess(
+        kinds: RecordKinds,
+        store: RecordStore,
+        transactions: FirmTransactions,
+        activeFirm: ActiveFirmSource,
+    ): ResourceOwnerLoader = RecordAccessService(kinds, store.reader, store.rows, transactions, activeFirm)
+
+    @Bean
+    fun recordDtoMapper(json: ObjectMapper): RecordDtoMapper = RecordDtoMapper(json)
+
+    @Bean
+    fun recordEndpoints(
+        queries: RecordQueryService,
+        commands: RecordCommandService,
+        transitions: RecordTransitionService,
+        mapper: RecordDtoMapper,
+    ): RecordEndpoints = RecordEndpoints(queries, commands, transitions, mapper)
+}

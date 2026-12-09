@@ -5,8 +5,12 @@ import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.mapper.RecordDataValidator
 import bg.taxfiller.practice.mapper.RecordDtoMapper
 import bg.taxfiller.practice.model.ActiveFirmSource
+import bg.taxfiller.practice.model.FeatureFlags
 import bg.taxfiller.practice.model.RecordDataShape
 import bg.taxfiller.practice.model.RecordKinds
+import bg.taxfiller.practice.repository.AmlClearances
+import bg.taxfiller.practice.repository.JdbcAmlClearances
+import bg.taxfiller.practice.service.AmlGate
 import bg.taxfiller.practice.service.AssignmentRules
 import bg.taxfiller.practice.service.ClientActivation
 import bg.taxfiller.practice.service.ClientBulkService
@@ -20,6 +24,7 @@ import bg.taxfiller.practice.service.EngagementRules
 import bg.taxfiller.practice.service.EntityRules
 import bg.taxfiller.practice.service.FactRules
 import bg.taxfiller.practice.service.FirmTransactions
+import bg.taxfiller.practice.service.FlaggedAmlGate
 import bg.taxfiller.practice.service.ProposalRules
 import bg.taxfiller.practice.service.RecordAccessService
 import bg.taxfiller.practice.service.RecordCommandService
@@ -39,6 +44,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.validation.Validator
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.jdbc.core.simple.JdbcClient
 import java.time.Clock
 
 /**
@@ -70,7 +76,20 @@ class PracticeConfig {
         store: RecordStore,
         events: PracticeEventRecorder,
         clock: Clock,
-    ): ClientActivation = ClientActivation(store, events, clock)
+        gate: AmlGate,
+    ): ClientActivation = ClientActivation(store, events, clock, gate)
+
+    /** `client_aml_gate`: approved AML files and the prospects waiting for one. */
+    @Bean
+    fun amlClearances(jdbc: JdbcClient): AmlClearances = JdbcAmlClearances(jdbc)
+
+    /** The AML gate behind `firm.aml_required`. */
+    @Bean
+    fun amlGate(
+        flags: FeatureFlags,
+        clearances: AmlClearances,
+        clock: Clock,
+    ): AmlGate = FlaggedAmlGate(flags, clearances, clock)
 
     @Bean
     fun clientReferences(

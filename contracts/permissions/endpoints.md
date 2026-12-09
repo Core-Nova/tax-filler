@@ -139,25 +139,25 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
-| GET | `/v1/aml-files` | `aml.read` | not compared |
-| POST | `/v1/aml-files` | `aml.write` | not compared |
-| GET | `/v1/aml-files/{id}` | `aml.read` | not compared |
-| DELETE | `/v1/aml-files/{id}` | `aml.write` | not compared |
-| PATCH | `/v1/aml-files/{id}` | `aml.write` | not compared |
-| POST | `/v1/aml-files/{id}/transitions` | `aml.write` | not compared |
-| GET | `/v1/aml-files/{id}/history` | `aml.read` | not compared |
-| PUT | `/v1/aml-files/{id}/answers` | `aml.write` | not compared |
-| PUT | `/v1/aml-files/{id}/checks/{key}` | `aml.write` | not compared |
-| POST | `/v1/aml-files/{id}/owners` | `aml.write` | not compared |
-| DELETE | `/v1/aml-files/{id}/owners/{ownerId}` | `aml.write` | not compared |
-| PATCH | `/v1/aml-files/{id}/owners/{ownerId}` | `aml.write` | not compared |
-| POST | `/v1/aml-files/{id}/documents` | `aml.write` | not compared |
-| DELETE | `/v1/aml-files/{id}/documents/{documentId}` | `aml.write` | not compared |
-| GET | `/v1/training-log` | `aml.read` | not compared |
-| POST | `/v1/training-log` | `aml.write` | not compared |
-| DELETE | `/v1/training-log/{id}` | `aml.approve` | not compared |
-| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
-| GET | `/version` | none (build identity only; no data) | not compared |
+| GET | `/v1/aml-files` | `aml.read` | @Requires |
+| POST | `/v1/aml-files` | `aml.write` | @Requires |
+| GET | `/v1/aml-files/{id}` | `aml.read` | @Requires |
+| DELETE | `/v1/aml-files/{id}` | `aml.write` | @Requires |
+| PATCH | `/v1/aml-files/{id}` | `aml.write` | @Requires |
+| POST | `/v1/aml-files/{id}/transitions` | `aml.write` | @Requires |
+| GET | `/v1/aml-files/{id}/history` | `aml.read` | @Requires |
+| PUT | `/v1/aml-files/{id}/answers` | `aml.write` | @Requires |
+| PUT | `/v1/aml-files/{id}/checks/{key}` | `aml.write` | @Requires |
+| POST | `/v1/aml-files/{id}/owners` | `aml.write` | @Requires |
+| DELETE | `/v1/aml-files/{id}/owners/{ownerId}` | `aml.write` | @Requires |
+| PATCH | `/v1/aml-files/{id}/owners/{ownerId}` | `aml.write` | @Requires |
+| POST | `/v1/aml-files/{id}/documents` | `aml.write` | @Requires |
+| DELETE | `/v1/aml-files/{id}/documents/{documentId}` | `aml.write` | @Requires |
+| GET | `/v1/training-log` | `aml.read` | pending (not built yet) |
+| POST | `/v1/training-log` | `aml.write` | pending (not built yet) |
+| DELETE | `/v1/training-log/{id}` | `aml.approve` | pending (not built yet) |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## conversation-service ([conversation.yaml](../openapi/conversation.yaml))
 

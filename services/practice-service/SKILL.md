@@ -61,8 +61,12 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
   reads the projection through `FirmScopedFacts` (binds the decision's firm).
 - **Prospect → client.** `ClientActivation` moves a prospect to `client` in the transaction of a manual engagement
   create (actor: the member) or of a signature (actor `system`, event `actorId` null): version, history line,
-  `practice.client.status_changed.v1`. Any other status is left alone. The AML approval the design also asks for
-  comes with compliance-service.
+  `practice.client.status_changed.v1`. Any other status is left alone.
+- **AML gate** (AX09, flag `firm.aml_required`, default off, targeting key the firm). On, `ClientActivation` asks
+  `AmlGate` first: a group without an approved AML file stays a prospect and is marked waiting (`client_aml_gate`,
+  ids and times only). `compliance.aml.approved.v1` (durable `practice-compliance-aml-approved`) records the approval
+  and, when the group was waiting, moves it to `client` as `system`; an approval alone makes no client, and a
+  redelivery changes nothing more. Off, nothing waits (the slice A behaviour).
 - **Proposals and signing.** Lines live in `data.lines` (service key, entity, from, fee); `total` is their sum when
   they share a currency. `POST /send` (If-Match, draft only, at least one line, an entity per line or on the proposal,
   an active signer contact of the client, else 400 naming each field) asks the `SignatureProvider` (`client/`; now
@@ -103,6 +107,7 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
 `ClientGroupTest`, `ChildRecordsTest`, `AssignmentTest`, `IsolationAndEventsTest` (RLS, member events, relay),
 `ServiceCatalogueTest`, `EngagementTest`, `ProposalTest` (send, callback, signed lock, engagements, RLS of the new
 tables and the callback policy), `PoaTest`, `KepTest`, `IntakeFormTest`, `PortalAccessTest` (the decision function's
-`portalAccess` through the projection), `FlagOffTest` (also a signed callback with the flag off), `ServedContractTest`,
+`portalAccess` through the projection), `AmlGateTest` (the wait for an approved AML file with `firm.aml_required` on),
+`FlagOffTest` (also a signed callback with the flag off), `ServedContractTest`,
 `ArchitectureTest`. Against the local PostgreSQL `practice` database, each JVM in
 a throwaway schema; made-up names and random UUIDs only.

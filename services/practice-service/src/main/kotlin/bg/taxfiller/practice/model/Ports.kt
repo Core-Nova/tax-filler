@@ -31,5 +31,8 @@ fun interface FeatureFlags {
     companion object {
         /** The flag the whole service sits behind; off, every `/v1` route answers 404. */
         const val PRACTICE = "firm.practice"
+
+        /** On for a firm, a prospect becomes a client only once compliance-service approved an AML file of it. */
+        const val AML_REQUIRED = "firm.aml_required"
     }
 }

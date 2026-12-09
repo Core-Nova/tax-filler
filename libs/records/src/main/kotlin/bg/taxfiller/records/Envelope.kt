@@ -52,6 +52,15 @@ enum class LockReason(
     TIMESHEET_SUBMITTED("timesheet_submitted"),
     CLIENT_FORMER("client_former"),
     FILE_BOOKED("file_booked"),
+
+    /** An AML file sent for approval (compliance-service). */
+    AML_SUBMITTED("aml_submitted"),
+
+    /** An approved AML file; a new review round reopens it (`rereview`). */
+    AML_APPROVED("aml_approved"),
+
+    /** A rejected AML file; the client group needs a new file. */
+    AML_REJECTED("aml_rejected"),
 }
 
 data class RecordLock(

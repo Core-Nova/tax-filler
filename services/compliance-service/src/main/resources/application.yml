@@ -1,0 +1,53 @@
+server:
+  port: 8094
+
+spring:
+  application:
+    name: compliance-service
+  datasource:
+    url: ${COMPLIANCE_DB_URL:jdbc:postgresql://localhost:5432/compliance}
+    username: ${COMPLIANCE_DB_USER:compliance_svc}
+    password: ${COMPLIANCE_DB_PASSWORD:dev-service}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+taxfiller:
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+  compliance:
+    nats-url: ${NATS_URL:nats://localhost:4222}
+    # the durable consumers: identity member events, practice client and portal access events
+    consumers-enabled: ${COMPLIANCE_CONSUMERS_ENABLED:true}
+    outbox:
+      # publishes compliance.* events and audit.decision.v1 records written in the change's transaction
+      relay-enabled: ${COMPLIANCE_OUTBOX_RELAY_ENABLED:true}
+      interval-ms: 2000
+    crypto:
+      # COMPLIANCE_FIELD_KEYS = kid1:base64key,kid2:base64key (32 bytes each); empty = development key, refused behind https
+      field-keys: ${COMPLIANCE_FIELD_KEYS:}
+      active-key: ${COMPLIANCE_FIELD_KEY_ACTIVE:}
+    review:
+      # [verify] Placeholders until checked against ЗМИП and its rules: the next review after an approval, by rating
+      # (ISO-8601 periods), and the oldest register extract the `reg` check takes.
+      low: ${COMPLIANCE_REVIEW_LOW:P2Y}
+      medium: ${COMPLIANCE_REVIEW_MEDIUM:P1Y}
+      high: ${COMPLIANCE_REVIEW_HIGH:P6M}
+      extract-max-age: ${COMPLIANCE_EXTRACT_MAX_AGE:P6M}
+    flags:
+      # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml). Until the
+      # service reads admin-service's snapshot (it needs a service token), this is how an environment turns on
+      # `firm.compliance`; everything else keeps its registry default.
+      enabled: ${COMPLIANCE_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}

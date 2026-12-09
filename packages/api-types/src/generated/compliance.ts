@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * List AML files
-         * @description Files of the firm that the caller may see, newest first by default. `counts` holds files per status for the filter chips.
+         * @description Files of the firm that the caller may see, newest first by default. `counts` holds files per status for the filter chips. `q` is a beneficial owner's whole name or identifier (case ignored), matched through a keyed index since owners are sealed; no partial match. `sort`: `createdAt`, `updatedAt`, `status`, `nextReview`, `rating`.
          */
         get: operations["listAmlFiles"];
         put?: never;
@@ -41,14 +41,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a draft file
-         * @description Only a `draft` that was never submitted; anything else is 409 `delete_not_allowed`. Files are otherwise kept for the retention period.
+         * @description Only a `draft` (a draft was never submitted); anything else is 409 `delete_not_allowed` with `reason` `not_draft`. The sealed answers and owners are erased with it. Files are otherwise kept for the retention period.
          */
         delete: operations["deleteAmlFile"];
         options?: never;
         head?: never;
         /**
          * Edit the file header (review dates, note)
-         * @description Merge patch of the file data. Answers, checks, owners and documents have their own operations. 409 `record_locked` when the file is `submitted` or `approved`.
+         * @description Merge patch of the file data: `lastReview`, `nextReview` and `note` change here; every other field is kept by the service (sent ones are ignored), and answers, checks, owners and documents have their own operations. 409 `record_locked` when the file is `submitted`, `approved` or `rejected`.
          */
         patch: operations["updateAmlFile"];
         trace?: never;
@@ -65,7 +65,7 @@ export interface paths {
         /**
          * Submit, approve, reject or reopen a file for review
          * @description `to` is one of the file's `actions`: `submitted` (all checks done, rating set), `approved` or `rejected` (needs `input.comment`), `rereview` (reopen an approved file).
-         *     A file rated `high` is approved only with `aml.approve`: a member without it gets 403 `partner_only`; the preparer approving their own file gets 403 `reviewer_must_differ`. Approving sets `lastReview` and `nextReview` (low: 2 years, medium: 1 year, high: 6 months `[verify]`). Submitting emits `aml.submitted` (and `aml.high_risk` for a high rating); approving emits `aml.approved`. A move the state machine does not allow is 409 `transition_not_allowed`; open checks are 422 `checks_incomplete`.
+         *     A file rated `high` is approved only with `aml.approve`: a member without it gets 403 `partner_only`; the preparer approving their own file gets 403 `reviewer_must_differ`. Approving sets `lastReview` and `nextReview` (low: 2 years, medium: 1 year, high: 6 months `[verify]`). Submitting emits `aml.submitted` (and `aml.high_risk` for a high rating); approving emits `aml.approved`. A move the state machine does not allow is 409 `transition_not_allowed`; open checks are 422 `checks_incomplete` (member `missing`: the check keys not done, and `rating` while the file has none); `submitted` is offered in `actions` only once nothing is missing. Rejecting needs `input.comment` (the history line's note). `rereview` starts every check again.
          */
         post: operations["transitionAmlFile"];
         delete?: never;
@@ -121,7 +121,7 @@ export interface paths {
         get?: never;
         /**
          * Record the result of one check (identity, register, source of funds, sanctions)
-         * @description Check keys: `id`, `reg`, `ubo`, `funds`, `pep`, `rating`, and `partner` (high risk only, set by approval, not by this operation). A register extract older than 6 months is 422 `extract_too_old` `[verify]`.
+         * @description Check keys: `id`, `reg`, `ubo`, `funds`, `pep`, `rating`, and `partner` (high risk only, set by approval; here 400 `not_allowed` on `key`). A done check records `doneAt` and `doneBy`; marking it not done clears them. A done `reg` needs `evidenceDate` (the extract's date); one older than 6 months is 422 `extract_too_old` `[verify]`. An `evidenceDate` in the future is 400 `in_future`.
          */
         put: operations["setAmlCheck"];
         post?: never;
@@ -142,7 +142,7 @@ export interface paths {
         put?: never;
         /**
          * Add a beneficial owner
-         * @description Owner details (name, identifier, date of birth, share) are encrypted at rest and never leave the service in events or logs.
+         * @description Owner details (name, identifier, date of birth, share) are encrypted at rest and never leave the service in events or logs. The service gives the owner its `id`. A retry with the same `Idempotency-Key` answers the file as it is now and adds nothing.
          */
         post: operations["addBeneficialOwner"];
         delete?: never;
@@ -180,7 +180,7 @@ export interface paths {
         put?: never;
         /**
          * Attach a document reference (the file itself stays in document-service)
-         * @description Holds the document id and its kind only. The caller must be allowed to read the document (checked by document-service when it is opened).
+         * @description Holds the document id and its kind only (`addedAt` is set by the service). The same document twice is 409 `duplicate`. The caller must be allowed to read the document (checked by document-service when it is opened).
          */
         post: operations["addAmlDocument"];
         delete?: never;
@@ -215,13 +215,13 @@ export interface paths {
         };
         /**
          * List AML training entries
-         * @description Entries of the firm, newest first; filter by member or year.
+         * @description Design (AX09 slice B, not built yet). Entries of the firm, newest first; filter by member or year.
          */
         get: operations["listTrainingLog"];
         put?: never;
         /**
          * Log a training
-         * @description Records that a member took an AML training on a date. Entries are not edited; a wrong one is corrected with a new entry and the old one is deleted by a partner (`DELETE`).
+         * @description Design (AX09 slice B, not built yet). Records that a member took an AML training on a date. Entries are not edited; a wrong one is corrected with a new entry and the old one is deleted by a partner (`DELETE`).
          */
         post: operations["addTrainingEntry"];
         delete?: never;
@@ -323,13 +323,13 @@ export interface components {
          * @description Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
          * @enum {string}
          */
-        LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked";
+        LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked" | "aml_submitted" | "aml_approved" | "aml_rejected";
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
             code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate";
             lockReason?: components["schemas"]["LockReason"];
-            /** @description Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...) */
+            /** @description Why a delete is not allowed (`not_draft`) */
             reason?: string;
             /** @description With `record_changed` */
             currentVersion?: number;

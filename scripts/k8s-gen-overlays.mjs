@@ -36,6 +36,7 @@ const IMAGE_SERVICES = [
   'practice-service',
   'work-service',
   'conversation-service',
+  'compliance-service',
 ];
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 
@@ -447,6 +448,9 @@ FILING_FIELD_KEY_ACTIVE=k1
 # conversation-service message body encryption: <key id>:<base64 of 32 bytes>; keep old ids listed until rows are re-saved
 CONVERSATION_BODY_KEYS=k1:CHANGE_ME_B64_32
 CONVERSATION_BODY_KEY_ACTIVE=k1
+# compliance-service field encryption (AML answers and owners): <key id>:<base64 of 32 bytes>; keep old ids listed until rows are re-saved
+COMPLIANCE_FIELD_KEYS=k1:CHANGE_ME_B64_32
+COMPLIANCE_FIELD_KEY_ACTIVE=k1
 `,
     'apps/kustomization.yaml': appsKustomization(e, app, data),
     'apps/kong.yml': `# Generated from base/apps/kong/kong.yml for ${name}. Do not edit.\n${kong}`,

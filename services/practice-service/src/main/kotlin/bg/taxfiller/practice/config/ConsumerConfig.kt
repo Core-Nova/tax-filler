@@ -1,11 +1,17 @@
 package bg.taxfiller.practice.config
 
+import bg.taxfiller.messaging.ComplianceEvents
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.StreamSpec
+import bg.taxfiller.practice.event.ComplianceEventsListener
 import bg.taxfiller.practice.event.MemberEventConsumers
 import bg.taxfiller.practice.event.MemberEventsListener
+import bg.taxfiller.practice.repository.AmlClearances
+import bg.taxfiller.practice.service.AmlApprovalService
+import bg.taxfiller.practice.service.ClientActivation
 import bg.taxfiller.practice.service.FirmTransactions
 import bg.taxfiller.practice.service.MemberStatusService
 import bg.taxfiller.records.AccessProjection
@@ -13,8 +19,12 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import java.time.Clock
 
-/** identity's member events into the member projection (the listener always exists; tests call it directly). */
+/**
+ * identity's member events into the member projection, and compliance-service's AML approvals into the AML gate (the
+ * listeners always exist; tests call them directly).
+ */
 @Configuration
 class MemberEventsConfig {
     @Bean
@@ -23,9 +33,21 @@ class MemberEventsConfig {
         transactions: FirmTransactions,
         json: ObjectMapper,
     ): MemberEventsListener = MemberEventsListener(MemberStatusService(projection, transactions), json)
+
+    @Bean
+    fun complianceEventsListener(
+        clearances: AmlClearances,
+        activation: ClientActivation,
+        transactions: FirmTransactions,
+        clock: Clock,
+        json: ObjectMapper,
+    ): ComplianceEventsListener = ComplianceEventsListener(AmlApprovalService(clearances, activation, transactions, clock), json)
 }
 
-/** The durable consumers (asyncapi: `practice-identity-member-joined`, `practice-identity-member-deactivated`). */
+/**
+ * The durable consumers (asyncapi: `practice-identity-member-joined`, `practice-identity-member-deactivated`,
+ * `practice-compliance-aml-approved`).
+ */
 @Configuration
 @ConditionalOnProperty(prefix = "taxfiller.practice", name = ["consumers-enabled"], havingValue = "true", matchIfMissing = true)
 class MemberConsumerConfig {
@@ -33,16 +55,27 @@ class MemberConsumerConfig {
     fun memberEventConsumers(
         props: PracticeProperties,
         listener: MemberEventsListener,
-    ): MemberEventConsumers =
-        MemberEventConsumers(
+        compliance: ComplianceEventsListener,
+    ): MemberEventConsumers {
+        val members = FirmEvents.streamSpec
+        return MemberEventConsumers(
             listOf(
-                runner(props, "practice-identity-member-joined", FirmEvents.MEMBER_JOINED, listener::onJoined),
-                runner(props, "practice-identity-member-deactivated", FirmEvents.MEMBER_DEACTIVATED, listener::onDeactivated),
+                runner(props, members, "practice-identity-member-joined", FirmEvents.MEMBER_JOINED, listener::onJoined),
+                runner(props, members, "practice-identity-member-deactivated", FirmEvents.MEMBER_DEACTIVATED, listener::onDeactivated),
+                runner(
+                    props,
+                    ComplianceEvents.streamSpec,
+                    "practice-compliance-aml-approved",
+                    ComplianceEvents.AML_APPROVED,
+                    compliance::onAmlApproved,
+                ),
             ),
         )
+    }
 
     private fun runner(
         props: PracticeProperties,
+        stream: StreamSpec,
         durable: String,
         subject: String,
         handler: (Event) -> Unit,
@@ -50,8 +83,8 @@ class MemberConsumerConfig {
         ConsumerRunner(
             props.natsUrl,
             "practice-service-$durable",
-            FirmEvents.streamSpec,
-            ConsumerSettings(FirmEvents.STREAM, durable, subject),
+            stream,
+            ConsumerSettings(stream.name, durable, subject),
             handler,
         )
 }

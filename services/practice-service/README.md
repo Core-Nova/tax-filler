@@ -25,15 +25,15 @@ the outbox relay are switched off and driven by the tests.
 
 ## Configuration
 
-| Property / variable                                           | Default                                                                    | Meaning                                                                                                             |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `PRACTICE_DB_URL`, `PRACTICE_DB_USER`, `PRACTICE_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/practice`, `practice_svc`, `dev-service` | Database                                                                                                            |
-| `NATS_URL`                                                    | `nats://localhost:4222`                                                    | JetStream (outbox relay, member consumers)                                                                          |
-| `PRACTICE_CONSUMERS_ENABLED`                                  | `true`                                                                     | Consumers of `identity.member.joined.v1` and `.deactivated.v1`                                                      |
-| `PRACTICE_OUTBOX_RELAY_ENABLED`                               | `true`                                                                     | Publishes `practice.*` events and `audit.decision.v1` from the outbox                                               |
-| `PRACTICE_FLAGS_ENABLED`                                      | empty                                                                      | Flags on for everyone here, e.g. `firm.practice` (default off: 404)                                                 |
-| `PRACTICE_ESIGN_CALLBACK_SECRET`                              | empty (every callback refused)                                             | HMAC key of the e-signature callback (`X-Signature`); k8s secret `practice-esign`, key `CALLBACK_SECRET` (optional) |
-| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                        | `http://localhost:8081/...`                                                | Token verification                                                                                                  |
+| Property / variable                                           | Default                                                                    | Meaning                                                                                                                  |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `PRACTICE_DB_URL`, `PRACTICE_DB_USER`, `PRACTICE_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/practice`, `practice_svc`, `dev-service` | Database                                                                                                                 |
+| `NATS_URL`                                                    | `nats://localhost:4222`                                                    | JetStream (outbox relay, member consumers)                                                                               |
+| `PRACTICE_CONSUMERS_ENABLED`                                  | `true`                                                                     | Consumers of `identity.member.joined.v1`, `.deactivated.v1` and `compliance.aml.approved.v1` (the AML gate)              |
+| `PRACTICE_OUTBOX_RELAY_ENABLED`                               | `true`                                                                     | Publishes `practice.*` events and `audit.decision.v1` from the outbox                                                    |
+| `PRACTICE_FLAGS_ENABLED`                                      | empty                                                                      | Flags on for everyone here, e.g. `firm.practice` (default off: 404), `firm.aml_required` (wait for an approved AML file) |
+| `PRACTICE_ESIGN_CALLBACK_SECRET`                              | empty (every callback refused)                                             | HMAC key of the e-signature callback (`X-Signature`); k8s secret `practice-esign`, key `CALLBACK_SECRET` (optional)      |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                        | `http://localhost:8081/...`                                                | Token verification                                                                                                       |
 
 ## Layout
 

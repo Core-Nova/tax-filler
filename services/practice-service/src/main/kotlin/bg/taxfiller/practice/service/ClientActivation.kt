@@ -14,11 +14,14 @@ import java.util.UUID
  * A prospect becomes a client when one of its proposals is signed or an engagement of it starts: never by hand. The
  * move is written like any other (version, history line, `practice.client.status_changed.v1`) in the transaction of
  * the change that caused it. Any other status is left alone, so it may run more than once. Call inside a firm transaction.
+ * When the firm requires an approved AML file first ([AmlGate], flag `firm.aml_required`), the prospect waits and the
+ * approval (`compliance.aml.approved.v1`) finishes the move.
  */
 class ClientActivation(
     private val store: RecordStore,
     private val events: PracticeEventRecorder,
     private val clock: Clock,
+    private val gate: AmlGate = AmlGate.NONE,
 ) {
     fun activate(
         firmId: UUID,
@@ -27,6 +30,7 @@ class ClientActivation(
     ) {
         val row = store.reader.findForUpdate(RecordTables.CLIENT_GROUP, firmId, clientId) ?: return
         if (row.status != ClientGroupKind.PROSPECT) return
+        if (gate.holds(firmId, clientId)) return
         val now = clock.instant()
         val client = store.rows.toModel(row)
         val updated = client.copy(version = client.version + 1, status = ClientGroupKind.CLIENT, updatedAt = now)

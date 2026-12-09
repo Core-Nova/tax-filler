@@ -31,6 +31,9 @@ conversation-service asks for a task with the id it chose and a `sourceRef`, nev
 `ConversationEvents` (AX08): stream `CONVERSATION` (`conversation.>`, 30 days), `conversation.triage.item_created.v1`
 (`TriageItemCreated`: item and channel) and `conversation.message.received.v1` (`MessageReceived`: message, thread,
 client once filed, channel); ids and channel codes only, never an address, a subject or text.
+`ComplianceEvents` (AX09): stream `COMPLIANCE` (`compliance.>`, 30 days), `compliance.aml.submitted.v1`,
+`.high_risk.v1`, `.approved.v1` and `.rereview_due.v1` (`AmlFileEvent`: file, client group, rating); ids and the
+rating code only, never an answer or an owner.
 Revoked-grant cache (PV11): `RevokedGrantCache` is libs/security's `RevokedGrants` (libs/web's `PermissionGuard` reads it);
 it keeps a revoked grant id until the grant's planned end, at most 24 hours after the revocation, and reads the event
 payload (ISO or numeric times). `RevokedGrantFeed` fills it: one ordered, ephemeral consumer per instance (every

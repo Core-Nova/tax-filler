@@ -134,3 +134,24 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # Firm workspace (AX09): compliance-service as a whole; off, every /v1 route of the service answers 404. Targeting
+  # key is the firm (token `ws`).
+  firm.compliance:
+    description: compliance-service (AML files with answers, rating, checks, beneficial owners and partner approval; the training log in a later slice) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AX09): read by practice-service. On for a firm, a prospect becomes a client (proposal signed or
+  # engagement started) only once compliance-service has approved an AML file of the group
+  # (compliance.aml.approved.v1). Targeting key is the firm.
+  firm.aml_required:
+    description: practice-service waits for an approved AML file before a prospect becomes a client
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

@@ -17,6 +17,7 @@ only (enforced by `verifyModuleBoundaries`). Each builds, tests and ships alone.
 | [practice-service](practice-service/README.md)         | Kotlin, Spring Boot | Slice A built (AX06): client groups, entities, contacts, facts, assignments, client access; behind `firm.practice`; port 8091                            | [SKILL](practice-service/SKILL.md)     |
 | [work-service](work-service/README.md)                 | Kotlin, Spring Boot | Built (AX07): jobs, tasks, checklists, requests, meetings, slots, NRA letters, approvals, time, capacity, automations, deadlines; `firm.work`; port 8092 | [SKILL](work-service/SKILL.md)         |
 | [conversation-service](conversation-service/README.md) | Kotlin, Spring Boot | Slice A built (AX08): mailboxes, signed inbound webhook, triage items; bodies sealed; `firm.conversation`; port 8093 | [SKILL](conversation-service/SKILL.md) |
+| [compliance-service](compliance-service/README.md) | Kotlin, Spring Boot | Slice A built (AX09): AML files (answers and rating, checks, beneficial owners, documents, partner approval, review dates); answers and owners sealed; `firm.compliance`; port 8094 | [SKILL](compliance-service/SKILL.md) |
 | [admin-service](admin-service/README.md)               | Kotlin, Spring Boot | Built, port 8087                                                                                                                                         | [SKILL](admin-service/SKILL.md)        |
 
 Kotlin services: `.\gradlew.bat :services:<name>:build` (compile, ktlint, detekt, tests).
