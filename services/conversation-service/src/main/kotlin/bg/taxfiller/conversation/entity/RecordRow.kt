@@ -45,3 +45,20 @@ data class InboundMessageRow(
     val attachments: String,
     val receivedAt: Instant,
 )
+
+/**
+ * A row of `comment`: who wrote it on which record ([record], `service:type:id`), the record's client group when it
+ * was written, the mentioned account ids, and its times. The text is sealed in `sealed_content`, never here.
+ */
+data class CommentRow(
+    val id: UUID,
+    val firmId: UUID,
+    val record: String,
+    val clientId: UUID?,
+    val authorId: String,
+    val mentions: List<String>,
+    val version: Int,
+    val createdAt: Instant,
+    val editedAt: Instant?,
+    val deletedAt: Instant?,
+)

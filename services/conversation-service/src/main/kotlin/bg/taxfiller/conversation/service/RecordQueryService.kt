@@ -25,14 +25,19 @@ class RecordQueryService(
     private val transactions: FirmTransactions,
     private val views: RecordViews,
 ) {
+    /**
+     * One page of [kind]. [decided] says the caller's access to everything the query names was already decided (the
+     * messages of one thread): restricted clients are then not left out again.
+     */
     fun list(
         kind: RecordKind,
         caller: Caller,
         query: RecordQuery,
+        decided: Boolean = false,
     ): RecordPageView {
         val checked = checked(query)
         val offset = offsetOf(checked.cursor)
-        val filter = ListFilter(checked, offset, caller.sub, caller.may(ConversationPermissions.CLIENT_RESTRICTED_READ))
+        val filter = ListFilter(checked, offset, caller.sub, decided || caller.may(ConversationPermissions.CLIENT_RESTRICTED_READ))
         return transactions.inFirm(caller.firmId) {
             val rows = store.reader.page(kind.table, caller.firmId, filter)
             val items = rows.take(checked.limit).map(store.rows::toModel)

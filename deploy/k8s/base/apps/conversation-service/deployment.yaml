@@ -11,6 +11,9 @@ data:
   NATS_URL: nats://nats.taxfiller-data.svc:4222
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
   IDENTITY_ISSUER: https://taxfiller.localhost
+  # who is asked whether a caller may read a commented record (the caller's token forwarded)
+  CONVERSATION_COMMENT_RECORDS: >-
+    work:job=http://work-service.taxfiller.svc:8092/v1/jobs,work:task=http://work-service.taxfiller.svc:8092/v1/tasks,practice:client=http://practice-service.taxfiller.svc:8091/v1/clients,practice:entity=http://practice-service.taxfiller.svc:8091/v1/entities
 ---
 apiVersion: apps/v1
 kind: Deployment

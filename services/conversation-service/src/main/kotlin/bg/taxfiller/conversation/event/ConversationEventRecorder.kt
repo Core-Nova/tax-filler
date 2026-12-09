@@ -2,6 +2,8 @@ package bg.taxfiller.conversation.event
 
 import bg.taxfiller.messaging.ConversationEvents
 import bg.taxfiller.messaging.MessageReceived
+import bg.taxfiller.messaging.NotifyContract
+import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
 import bg.taxfiller.messaging.TriageItemCreated
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -15,6 +17,14 @@ data class MessageFacts(
     val threadId: UUID,
     val clientId: UUID?,
     val channel: String,
+)
+
+/** A `notify.requested` command: whom to notify ([recipientIds], account ids) by [eventKey], with id [refs] only. */
+data class NotifyCommand(
+    val firmId: UUID,
+    val eventKey: String,
+    val recipientIds: List<String>,
+    val refs: Map<String, String>,
 )
 
 /**
@@ -33,6 +43,12 @@ interface ConversationEventRecorder {
     fun messageReceived(
         actorId: String?,
         message: MessageFacts,
+    )
+
+    /** The command `notify.requested` (a member was mentioned in a comment). */
+    fun notifyRequested(
+        actorId: String?,
+        command: NotifyCommand,
     )
 }
 
@@ -68,6 +84,16 @@ class OutboxConversationEventRecorder(
                 message.channel,
             )
         add(id, ConversationEvents.MESSAGE_RECEIVED, payload)
+    }
+
+    override fun notifyRequested(
+        actorId: String?,
+        command: NotifyCommand,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            NotifyRequested(id, clock.instant(), command.firmId, actorId, command.eventKey, command.recipientIds, command.refs)
+        add(id, NotifyContract.REQUESTED, payload)
     }
 
     private fun add(

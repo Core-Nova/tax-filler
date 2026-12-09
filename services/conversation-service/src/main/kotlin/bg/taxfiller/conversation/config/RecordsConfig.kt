@@ -2,13 +2,17 @@ package bg.taxfiller.conversation.config
 
 import bg.taxfiller.conversation.mapper.RecordRowMapper
 import bg.taxfiller.conversation.model.ActiveFirmSource
+import bg.taxfiller.conversation.repository.CommentStore
 import bg.taxfiller.conversation.repository.InboundMessages
+import bg.taxfiller.conversation.repository.JdbcCommentStore
 import bg.taxfiller.conversation.repository.JdbcInboundMessages
 import bg.taxfiller.conversation.repository.JdbcMailboxTokens
+import bg.taxfiller.conversation.repository.JdbcMemberDirectory
 import bg.taxfiller.conversation.repository.JdbcRecordRepository
 import bg.taxfiller.conversation.repository.JdbcSealedStore
 import bg.taxfiller.conversation.repository.JdbcSnoozeSweepReader
 import bg.taxfiller.conversation.repository.MailboxTokens
+import bg.taxfiller.conversation.repository.MemberDirectory
 import bg.taxfiller.conversation.repository.SealedStore
 import bg.taxfiller.conversation.repository.SnoozeSweepReader
 import bg.taxfiller.conversation.service.FirmTransactions
@@ -107,6 +111,13 @@ class RecordsConfig {
 
     @Bean
     fun snoozeSweepReader(jdbc: JdbcClient): SnoozeSweepReader = JdbcSnoozeSweepReader(jdbc)
+
+    @Bean
+    fun commentStore(jdbc: JdbcClient): CommentStore = JdbcCommentStore(jdbc)
+
+    /** Who may be mentioned, from the access projection's member status and client access. */
+    @Bean
+    fun memberDirectory(jdbc: JdbcClient): MemberDirectory = JdbcMemberDirectory(jdbc)
 
     @Bean
     fun activeFirmSource(): ActiveFirmSource = RequestActiveFirm()

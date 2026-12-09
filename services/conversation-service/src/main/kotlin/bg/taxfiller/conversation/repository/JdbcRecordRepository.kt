@@ -9,7 +9,7 @@ import java.util.UUID
 
 /**
  * The record tables over JDBC. Table names come from [RecordTables] only; sort columns from [SORTS] only. `label` is
- * each table's search text (a mailbox's address; a triage item's sender index, never a subject).
+ * each table's search text (a mailbox's address; a triage item's sender index; a thread's subject index, never a subject).
  */
 class JdbcRecordRepository(
     private val jdbc: JdbcClient,
@@ -135,6 +135,8 @@ class JdbcRecordRepository(
             "assignee" to f.assignee,
             "mailbox" to f.mailbox?.toString(),
             "kind" to f.kind,
+            "channel" to f.channel,
+            "thread" to f.thread?.toString(),
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
             "viewer" to filter.viewerSub,
             "seeRestricted" to filter.seeRestricted,
@@ -145,9 +147,12 @@ class JdbcRecordRepository(
         val status = if (withStatus) "and (cast(:status as text) is null or t.status = cast(:status as text)) " else ""
         return "t.firm_id = :firm $status" +
             "and (cast(:client as uuid) is null or t.client_id = cast(:client as uuid)) " +
-            "and (cast(:entity as text) is null or t.data ->> 'entityId' = cast(:entity as text)) " +
+            "and (cast(:entity as text) is null or t.data ->> 'entityId' = cast(:entity as text) " +
+            "or t.data -> 'entityIds' @> jsonb_build_array(cast(:entity as text))) " +
             "and (cast(:mailbox as text) is null or t.data ->> 'mailboxId' = cast(:mailbox as text)) " +
             "and (cast(:kind as text) is null or t.data ->> 'kind' = cast(:kind as text)) " +
+            "and (cast(:channel as text) is null or t.data ->> 'channel' = cast(:channel as text)) " +
+            "and (cast(:thread as text) is null or t.data ->> 'threadId' = cast(:thread as text)) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
             "and (cast(:seeRestricted as boolean) or not $HIDDEN_CLIENT)"
@@ -184,12 +189,19 @@ class JdbcRecordRepository(
         )
 
     companion object {
-        /** `data` fields [withField] may match: a mailbox's address, a message's thread. */
-        val FIELDS = setOf("address", "threadId")
+        /** `data` fields [withField] may match: a mailbox's address, a message's thread, a thread's channel. */
+        val FIELDS = setOf("address", "threadId", "channel")
 
-        /** Triage: oldest unassigned first (contract `listTriageItems`); the other lists newest first. */
+        /**
+         * Triage: oldest unassigned first (contract `listTriageItems`); threads: latest message first; messages: oldest
+         * first (`listMessages`); the other lists newest first.
+         */
         private val DEFAULT_ORDER =
-            mapOf(RecordTables.TRIAGE_ITEM to "(t.status = 'new') desc, t.created_at asc, t.id asc")
+            mapOf(
+                RecordTables.TRIAGE_ITEM to "(t.status = 'new') desc, t.created_at asc, t.id asc",
+                RecordTables.THREAD to "(t.data ->> 'lastMessageAt') desc nulls last, t.id desc",
+                RecordTables.MESSAGE to "t.created_at asc, t.id asc",
+            )
 
         /** `sort` keys the lists accept and their columns (`due`: ISO dates sort as text). */
         val SORTS =
@@ -199,6 +211,7 @@ class JdbcRecordRepository(
                 "updatedAt" to "t.updated_at",
                 "status" to "t.status",
                 "receivedAt" to "(t.data ->> 'receivedAt')",
+                "lastMessageAt" to "(t.data ->> 'lastMessageAt')",
             )
 
         private const val COLUMNS = "t.id, t.firm_id, t.client_id, t.version, t.status, t.data::text as data, t.created_at, t.updated_at"

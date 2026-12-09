@@ -1,9 +1,13 @@
 package bg.taxfiller.conversation
 
 import bg.taxfiller.conversation.crypto.HmacInboundSignature
+import bg.taxfiller.conversation.event.MemberEventsListener
 import bg.taxfiller.conversation.event.PracticeEventsListener
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.MemberJoined
+import bg.taxfiller.messaging.PortalAccessChanged
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.security.TestTokens
 import com.fasterxml.jackson.databind.JsonNode
@@ -76,6 +80,8 @@ abstract class ConversationTestBase {
     @Autowired lateinit var tx: TransactionTemplate
 
     @Autowired lateinit var practice: PracticeEventsListener
+
+    @Autowired lateinit var memberEvents: MemberEventsListener
 
     protected fun newFirm(): String = someone()
 
@@ -255,6 +261,47 @@ abstract class ConversationTestBase {
         practice.onClientAccessChanged(
             Event(PracticeEvents.CLIENT_ACCESS_CHANGED, json.writeValueAsBytes(event), event.eventId.toString(), 1),
         )
+    }
+
+    /** identity announces that [who] joined their firm (an active member, who may be mentioned). */
+    protected fun joined(who: Member) {
+        val event =
+            MemberJoined(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(who.firm),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.fromString(who.sub),
+                listOf("accountant"),
+            )
+        memberEvents.onJoined(Event(FirmEvents.MEMBER_JOINED, json.writeValueAsBytes(event), event.eventId.toString(), 1))
+    }
+
+    /** A portal contact of [clientId] in [firm]: practice-service announces their portal access; their token says `contact`. */
+    protected fun contact(
+        firm: String,
+        clientId: String,
+    ): Member {
+        val sub = someone()
+        val access =
+            PortalAccessChanged(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(firm),
+                null,
+                UUID.randomUUID(),
+                UUID.fromString(clientId),
+                UUID.randomUUID(),
+                sub,
+                true,
+                emptyList(),
+                emptyList(),
+            )
+        practice.onPortalAccessChanged(
+            Event(PracticeEvents.PORTAL_ACCESS_CHANGED, json.writeValueAsBytes(access), access.eventId.toString(), 1),
+        )
+        return Member(sub, firm, tokens.member(sub, firm, listOf("contact")))
     }
 
     protected fun <T> inFirm(

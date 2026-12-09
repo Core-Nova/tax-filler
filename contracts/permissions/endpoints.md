@@ -180,15 +180,15 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/triage-items/{id}/priority` | `triage.manage` | @Requires |
 | POST | `/v1/triage-items/{id}/to-task` | `triage.manage` | pending (not built yet) |
 | POST | `/v1/triage-items/{id}/done` | `triage.manage` | @Requires |
-| GET | `/v1/threads` | `mail.read` | pending (not built yet) |
-| GET | `/v1/threads/{id}` | `mail.read` | pending (not built yet) |
-| PATCH | `/v1/threads/{id}` | `triage.manage` | pending (not built yet) |
-| POST | `/v1/threads/{id}/transitions` | `triage.manage` | pending (not built yet) |
-| GET | `/v1/threads/{id}/history` | `mail.read` | pending (not built yet) |
-| GET | `/v1/messages` | `mail.read` | pending (not built yet) |
-| POST | `/v1/messages` | `mail.send`; a portal contact writing through the BFF needs `portal.message`, decided by the BFF and the contact grant | pending (not built yet) |
-| GET | `/v1/messages/{id}` | `mail.read` | pending (not built yet) |
-| POST | `/v1/messages/{id}/transitions` | `mail.read` | pending (not built yet) |
+| GET | `/v1/threads` | `mail.read` | @Requires |
+| GET | `/v1/threads/{id}` | `mail.read` | @Requires |
+| PATCH | `/v1/threads/{id}` | `triage.manage` | @Requires |
+| POST | `/v1/threads/{id}/transitions` | `triage.manage` | @Requires |
+| GET | `/v1/threads/{id}/history` | `mail.read` | @Requires |
+| GET | `/v1/messages` | `mail.read`; decided in service on the thread or client named in the query; a portal contact reads the chat (chat threads and messages only) of their own client with `portal.read` | @DecidedInService |
+| POST | `/v1/messages` | `mail.send`; decided in service on the thread or client named in the body; a portal contact writes with `portal.message` on their own client's chat | @DecidedInService |
+| GET | `/v1/messages/{id}` | `mail.read` | @Requires |
+| POST | `/v1/messages/{id}/transitions` | `mail.read` | @Requires |
 | GET | `/v1/mail` | `mail.read` | pending (not built yet) |
 | POST | `/v1/mail` | `mail.send` | pending (not built yet) |
 | GET | `/v1/mail/{id}` | `mail.read` | pending (not built yet) |
@@ -204,10 +204,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/templates/{id}` | `firm.manage` | pending (not built yet) |
 | POST | `/v1/templates/{id}/transitions` | `firm.manage` | pending (not built yet) |
 | GET | `/v1/templates/{id}/history` | `firm.read` | pending (not built yet) |
-| GET | `/v1/comments` | `firm.read`; the record's own read permission (for example `job.read`) is decided in service by asking the owning service; the answer is 404 when it fails | pending (not built yet) |
-| POST | `/v1/comments` | `comment.write`; the record's own read permission is also decided in service; the answer is 404 when the caller cannot read the record | pending (not built yet) |
-| DELETE | `/v1/comments/{id}` | `comment.write` | pending (not built yet) |
-| PATCH | `/v1/comments/{id}` | `comment.write` | pending (not built yet) |
+| GET | `/v1/comments` | `firm.read`; the record's own read permission (for example `job.read`) is decided in service by asking the owning service; the answer is 404 when it fails | @Requires |
+| POST | `/v1/comments` | `comment.write`; the record's own read permission is also decided in service; the answer is 404 when the caller cannot read the record | @Requires |
+| DELETE | `/v1/comments/{id}` | `comment.write` | @Requires |
+| PATCH | `/v1/comments/{id}` | `comment.write` | @Requires |
 | POST | `/v1/inbound/{mailboxToken}` | none (provider webhook, per-mailbox token and signature checked) | @NoPermission |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |

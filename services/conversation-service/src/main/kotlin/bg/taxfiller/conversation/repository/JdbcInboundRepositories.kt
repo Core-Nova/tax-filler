@@ -21,6 +21,17 @@ class JdbcSealedStore(
             .update()
     }
 
+    override fun delete(
+        firmId: UUID,
+        recordType: String,
+        recordId: UUID,
+    ) {
+        jdbc
+            .sql("delete from sealed_content where firm_id = ? and record_type = ? and record_id = ?")
+            .params(firmId, recordType, recordId)
+            .update()
+    }
+
     override fun find(
         firmId: UUID,
         recordType: String,

@@ -7,7 +7,7 @@ private const val DEFAULT_SKEW_SECONDS = 300L
 
 /**
  * `taxfiller.conversation`: NATS, the consumers, the outbox relay, the flags this environment turns on, the inbound
- * webhook (signing secret, size limit, inbound domain), the body keys and the snooze sweep.
+ * webhook (signing secret, size limit, inbound domain), the body keys, the snooze sweep and the owners of commented records.
  */
 @ConfigurationProperties("taxfiller.conversation")
 data class ConversationProperties(
@@ -19,7 +19,16 @@ data class ConversationProperties(
     val inbound: Inbound = Inbound(),
     val crypto: Crypto = Crypto(),
     val snooze: Snooze = Snooze(),
+    val comments: Comments = Comments(),
 ) {
+    data class Comments(
+        /**
+         * The services asked whether a caller may read a commented record: `service:type=<URL of its records>` (for
+         * example `work:job=http://localhost:8092/v1/jobs`). A kind not listed cannot be commented on (404).
+         */
+        val records: List<String> = emptyList(),
+    )
+
     data class Inbound(
         /** HMAC-SHA256 key shared with the mail provider (`X-Signature`). Empty refuses every inbound call. Never logged. */
         val signingSecret: String = "",

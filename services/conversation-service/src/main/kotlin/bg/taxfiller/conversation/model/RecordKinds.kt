@@ -29,8 +29,17 @@ interface RecordKind {
     /** Fields the server fills; ignored when a client sends them. */
     val readOnlyFields: Set<String> get() = emptySet()
 
-    /** Whether the record has the shared edit and delete (`PATCH`, `DELETE`); triage items change by command only. */
+    /** Whether the record has the shared edit (`PATCH`); triage items change by command only. */
     val editable: Boolean get() = true
+
+    /** Whether the record has the shared delete (`DELETE`); threads are archived, never deleted. */
+    val deletable: Boolean get() = editable
+
+    /**
+     * Fields of `data` the server keeps for itself (keyed search indexes such as a sender's or a subject's): never in a
+     * response (the `*Data` DTO has no such field) and never named in a history line.
+     */
+    val indexFields: Set<String> get() = emptySet()
 
     /**
      * Personal fields of `data` (subjects, addresses, bodies): stored sealed with the body key in `sealed_content`,
@@ -64,8 +73,13 @@ object RecordTables {
 object ConversationPermissions {
     const val FIRM_MANAGE = "firm.manage"
     const val MAIL_READ = "mail.read"
+    const val MAIL_SEND = "mail.send"
     const val TRIAGE_MANAGE = "triage.manage"
     const val CLIENT_RESTRICTED_READ = "client.restricted.read"
+    const val FIRM_READ = "firm.read"
+    const val COMMENT_WRITE = "comment.write"
+    const val PORTAL_READ = "portal.read"
+    const val PORTAL_MESSAGE = "portal.message"
 }
 
 /**
@@ -167,18 +181,33 @@ object TriageItemKind : RecordKind {
 }
 
 /**
- * Thread (contract statuses `open`, `archived`): one conversation per client group, made by inbound mail in slice A.
- * Its routes come with slice B. The subject is personal data and stays sealed.
+ * Thread (contract statuses `open`, `archived`, both ways): one conversation per client group, tagged by entity, made by
+ * inbound mail and by the first chat message of a client. `PATCH` changes the entity tags and the subject only (the
+ * client group moves by `file` on its triage item); threads are archived, never deleted. The subject is personal data
+ * and stays sealed; `subjectIndex` (a keyed index of the whole subject) is what `q` matches.
  */
 object ThreadKind : RecordKind {
     const val OPEN = "open"
     const val ARCHIVED = "archived"
 
+    const val SUBJECT = "subject"
+    const val SUBJECT_INDEX = "subjectIndex"
+    const val CHANNEL = "channel"
+    const val ENTITY_IDS = "entityIds"
+    const val MESSAGE_COUNT = "messageCount"
+    const val UNREAD_COUNT = "unreadCount"
+    const val LAST_MESSAGE_AT = "lastMessageAt"
+    const val CHAT = "chat"
+    const val EMAIL = "email"
+
     override val type = "thread"
     override val table = RecordTables.THREAD
     override val initialStatus = OPEN
     override val writePermission = ConversationPermissions.TRIAGE_MANAGE
-    override val sealedFields = setOf("subject")
+    override val deletable = false
+    override val sealedFields = setOf(SUBJECT)
+    override val indexFields = setOf(SUBJECT_INDEX)
+    override val readOnlyFields = setOf(RecordFieldNames.CLIENT_ID, CHANNEL, MESSAGE_COUNT, UNREAD_COUNT, LAST_MESSAGE_AT)
 
     override val machine =
         StateMachine<TransitionContext>(
@@ -191,21 +220,36 @@ object ThreadKind : RecordKind {
         )
 }
 
+/** Field names several record types share. */
+object RecordFieldNames {
+    const val CLIENT_ID = "clientId"
+    const val THREAD_ID = "threadId"
+}
+
 /**
- * Message (contract statuses `received`, `read`, `sent`): one e-mail or chat message of a thread. Inbound mail makes
- * `received` ones in slice A; the routes come with slice B. The body is personal data and stays sealed.
+ * Message (contract statuses `received`, `read`, `sent`): one e-mail or chat message of a thread. Inbound mail and a
+ * portal contact's chat message are `received`; a member's chat message is `sent`. Only `received` and `read` switch
+ * (the read state, shared by the firm; the thread's `unreadCount` follows); messages are never edited or deleted. The
+ * body is personal data and stays sealed.
  */
 object MessageKind : RecordKind {
     const val RECEIVED = "received"
     const val READ = "read"
     const val SENT = "sent"
 
+    const val BODY = "body"
+    const val DIRECTION = "direction"
+    const val AUTHOR_KIND = "authorKind"
+    const val AUTHOR_ID = "authorId"
+    const val SENT_AT = "sentAt"
+    const val ATTACHMENTS = "attachments"
+
     override val type = "message"
     override val table = RecordTables.MESSAGE
     override val initialStatus = RECEIVED
     override val writePermission = ConversationPermissions.MAIL_READ
     override val editable = false
-    override val sealedFields = setOf("body")
+    override val sealedFields = setOf(BODY)
 
     override val machine =
         StateMachine<TransitionContext>(

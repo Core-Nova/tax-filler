@@ -1,5 +1,6 @@
 package bg.taxfiller.conversation.model
 
+import bg.taxfiller.records.PortalRights
 import bg.taxfiller.records.RecordAction
 import bg.taxfiller.records.RecordLock
 import bg.taxfiller.records.RecordStatus
@@ -24,6 +25,9 @@ data class Caller(
 
     /** The person to name in events (null when the system acted). */
     val eventActorId: String? get() = principal?.auditActor
+
+    /** A client's portal contact (`contact` in `ws_roles`) rather than a firm member: decided on `portal.*` permissions. */
+    val isContact: Boolean get() = principal?.wsRoles.orEmpty().contains(PortalRights.CONTACT_ROLE)
 
     /**
      * Whether a firm role of the caller holds [permission]: only for the buttons a record offers (`actions`). Every
@@ -79,13 +83,18 @@ data class RecordPageView(
     val counts: Map<String, Int>?,
 )
 
-/** What a list filters on besides status and text: the contract's `client`, `entity`, `assignee`, `mailbox`, `kind`. */
+/**
+ * What a list filters on besides status and text: the contract's `client`, `entity` (a triage item's entity or one of a
+ * thread's entity tags), `assignee`, `mailbox`, `kind`, `channel` and `thread` (a message's thread).
+ */
 data class RecordFilters(
     val client: UUID? = null,
     val entity: UUID? = null,
     val assignee: String? = null,
     val mailbox: UUID? = null,
     val kind: String? = null,
+    val channel: String? = null,
+    val thread: UUID? = null,
 )
 
 /** The list query of the contract: status, the filters, `q`, `sort` and the page. */
@@ -102,7 +111,7 @@ data class RecordQuery(
         const val MAX_LIMIT = 100
 
         /** `sort` field names every list accepts. */
-        val SORT_KEYS = setOf("name", "createdAt", "updatedAt", "status", "receivedAt")
+        val SORT_KEYS = setOf("name", "createdAt", "updatedAt", "status", "receivedAt", "lastMessageAt")
     }
 }
 

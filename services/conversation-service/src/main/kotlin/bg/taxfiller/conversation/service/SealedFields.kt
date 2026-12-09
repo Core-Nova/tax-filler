@@ -27,11 +27,36 @@ class SealedFields(
         firmId: UUID,
         id: UUID,
         values: Map<String, Any?>,
+    ) = sealAs(kind.type, firmId, id, values.filterKeys { it in kind.sealedFields })
+
+    /** Seals [values] (nulls left out) as the personal fields of [type] [id] (a comment's text), replacing what was sealed. */
+    fun sealAs(
+        type: String,
+        firmId: UUID,
+        id: UUID,
+        values: Map<String, Any?>,
     ) {
-        val kept = values.filterKeys { it in kind.sealedFields }.filterValues { it != null }
-        val sealed = cipher.seal(json.writeValueAsString(kept), binding(firmId, kind.type, id))
-        store.put(SealedRow(firmId, kind.type, id, sealed.keyId, sealed.payload))
+        val kept = values.filterValues { it != null }
+        val sealed = cipher.seal(json.writeValueAsString(kept), binding(firmId, type, id))
+        store.put(SealedRow(firmId, type, id, sealed.keyId, sealed.payload))
     }
+
+    /** The opened personal fields of [ids] of [type], by id (a record with none sealed is left out). */
+    fun open(
+        type: String,
+        firmId: UUID,
+        ids: Collection<UUID>,
+    ): Map<UUID, ObjectNode> =
+        store.find(firmId, type, ids).mapValues { (_, row) ->
+            json.readTree(cipher.open(SealedValue(row.keyId, row.payload), binding(row.firmId, row.recordType, row.recordId))) as ObjectNode
+        }
+
+    /** Erases what was sealed for [type] [id] (a deleted comment's text): it cannot be opened again. */
+    fun erase(
+        type: String,
+        firmId: UUID,
+        id: UUID,
+    ) = store.delete(firmId, type, id)
 
     /** [records] with their sealed fields put back into `data` (copies; the stored records are not touched). */
     fun reveal(
@@ -39,18 +64,20 @@ class SealedFields(
         records: List<StoredRecord>,
     ): List<StoredRecord> {
         if (kind.sealedFields.isEmpty() || records.isEmpty()) return records
-        val rows = store.find(records.first().firmId, kind.type, records.map { it.id })
+        val opened = open(kind.type, records.first().firmId, records.map { it.id })
         return records.map { record ->
-            val row = rows[record.id] ?: return@map record
-            val opened = cipher.open(SealedValue(row.keyId, row.payload), binding(row.firmId, row.recordType, row.recordId))
+            val values = opened[record.id] ?: return@map record
             val data = record.data.deepCopy()
-            data.setAll<ObjectNode>(json.readTree(opened) as ObjectNode)
+            data.setAll<ObjectNode>(values)
             record.copy(data = data)
         }
     }
 
     /** The search index of an e-mail address (lower case): finds a sender without storing the address in the clear. */
-    fun addressIndex(address: String): String = cipher.index(address.trim().lowercase(Locale.ROOT))
+    fun addressIndex(address: String): String = textIndex(address)
+
+    /** The search index of a whole text (trimmed, lower case): a thread's subject is found by it, never stored in the clear. */
+    fun textIndex(text: String): String = cipher.index(text.trim().lowercase(Locale.ROOT))
 
     private fun binding(
         firmId: UUID,

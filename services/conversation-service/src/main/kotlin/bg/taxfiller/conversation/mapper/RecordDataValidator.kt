@@ -1,10 +1,14 @@
 package bg.taxfiller.conversation.mapper
 
 import bg.taxfiller.conversation.dto.MailboxData
+import bg.taxfiller.conversation.dto.MessageData
+import bg.taxfiller.conversation.dto.ThreadData
 import bg.taxfiller.conversation.dto.TriageItemData
 import bg.taxfiller.conversation.model.FieldProblem
 import bg.taxfiller.conversation.model.MailboxKind
+import bg.taxfiller.conversation.model.MessageKind
 import bg.taxfiller.conversation.model.RecordDataShape
+import bg.taxfiller.conversation.model.ThreadKind
 import bg.taxfiller.conversation.model.TriageItemKind
 import bg.taxfiller.conversation.model.ValidationFailedException
 import com.fasterxml.jackson.core.JsonProcessingException
@@ -53,6 +57,8 @@ class RecordDataValidator(
             mapOf(
                 MailboxKind.type to MailboxData::class.java,
                 TriageItemKind.type to TriageItemData::class.java,
+                ThreadKind.type to ThreadData::class.java,
+                MessageKind.type to MessageData::class.java,
             )
     }
 }

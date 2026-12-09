@@ -26,12 +26,12 @@ class ServedContractTest {
         fun database(registry: DynamicPropertyRegistry) = databaseProperties(registry)
 
         /**
-         * Records of the later slices of AX08 (B: threads, messages, comments; C: firm e-mail, templates) and the
-         * triage item's `to-task` (it needs a work-service command that is not built yet): in the contract, not built.
-         * Each slice removes its prefixes (each ends in `:` or `/`, so `mail` never hides `mailboxes`).
+         * Records of the last slice of AX08 (C: firm e-mail, templates) and the triage item's `to-task` (it needs a
+         * work-service command that is not built yet): in the contract, not built. Each slice removes its prefixes
+         * (each ends in `:` or `/`, so `mail` never hides `mailboxes`).
          */
         private val NOT_BUILT_YET =
-            listOf("threads", "messages", "mail", "templates", "comments")
+            listOf("mail", "templates")
                 .flatMap { path -> listOf("GET", "POST", "PUT", "PATCH", "DELETE").flatMap { listOf("$it /v1/$path:", "$it /v1/$path/") } }
                 .toSet() + "POST /v1/triage-items/{}/to-task"
     }

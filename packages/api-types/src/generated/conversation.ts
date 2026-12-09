@@ -301,7 +301,7 @@ export interface paths {
         };
         /**
          * List conversation threads per client group
-         * @description Threads grouped by client group, each tagged with the entities it is about. `q` matches the subject only, never message bodies. Threads are created by inbound mail, by the first outbound e-mail and by the first chat message; there is no create operation.
+         * @description Threads grouped by client group, each tagged with the entities it is about, latest message first. `q` is a whole subject, matched (case ignored) through a keyed index: subjects are sealed at rest, so there is no partial match, and message bodies are never searched. `sort` also takes `lastMessageAt`. Threads are created by inbound mail, by the first outbound e-mail and by the first chat message; there is no create operation.
          */
         get: operations["listThreads"];
         put?: never;
@@ -382,15 +382,22 @@ export interface paths {
         };
         /**
          * List the messages of a thread
-         * @description Oldest first. Bodies are personal data: they are returned here and nowhere else (not in events, logs or history).
-         *     Client chat and e-mail share the thread; `channel` tells them apart.
+         * @description Oldest first, the messages of `thread`, or the chat of client group `client` (its open chat thread; an empty page
+         *     before the first message). Name one of the two (else 400 `validation_failed` on `thread`). A thread the caller
+         *     may not see is 404. Bodies are personal data: they are returned here and nowhere else (not in events, logs or
+         *     history). Client chat and e-mail share the thread; `channel` tells them apart.
          */
         get: operations["listMessages"];
         put?: never;
         /**
          * Send a client chat message
-         * @description A firm member writes to the client in the portal chat of the thread (created on first use). The client answers through the BFF, which checks `portal.message` and writes with a service token acting for the contact.
-         *     E-mail goes through `/v1/mail`, not here.
+         * @description A chat message in a thread (`threadId`), or in the chat thread of client group `clientId` (made on first use);
+         *     one of the two. A firm member writes to the client (the message is `sent`); a client's portal contact (token
+         *     `ws_roles: [contact]`) writes to the firm in their own client's chat (the message is `received`, counts as
+         *     unread for the firm and raises `conversation.message.received.v1` with channel `chat`). A thread that is not
+         *     filed to a client group takes no chat (400 `no_client` on `threadId`); a thread or client the caller may not
+         *     see is 400 `not_found` on the field. A message to an archived thread reopens it. E-mail goes through
+         *     `/v1/mail`, not here.
          */
         post: operations["sendChatMessage"];
         delete?: never;
@@ -644,13 +651,15 @@ export interface paths {
         /**
          * The comment thread of a record
          * @description Oldest first, for the record named by `record`, a reference such as `work:job:{id}`. Mentions are returned as member ids; the BFF resolves names.
-         *     The service asks the owning service whether the caller may read that record and answers 404 when not.
+         *     The service asks the owning service whether the caller may read that record (its own read route, with the
+         *     caller's token) and answers 404 when not; 503 `record_owner_unavailable` when the owner cannot be asked.
+         *     Deleted comments stay as lines with an empty `body` and `deletedAt`.
          */
         get: operations["listComments"];
         put?: never;
         /**
          * Comment on a record, mentioning colleagues
-         * @description Every `@mention` must be an active member of the firm who may read the record (else 400 `mention_not_allowed`). Each mention raises `mention.created` (ids only) for notification-service. The comment text is personal data and stays out of events and logs.
+         * @description Every `@mention` must be an active member of the firm and, on a restricted client's record, one assigned to that client (else 400 `mention_not_allowed`, with the refused `mentions[i]` in `errors`). Each mentioned member other than the author is notified through the command `notify.requested` (event key `conversation.mention`, refs `commentId` and `record`; ids only) for notification-service. The comment text is personal data and stays out of events and logs. 404 when the caller cannot read the record.
          */
         post: operations["createComment"];
         delete?: never;
@@ -678,7 +687,7 @@ export interface paths {
         head?: never;
         /**
          * Edit own comment
-         * @description Only the author edits a comment (others get 403 `permission_missing`). `editedAt` is set.
+         * @description Only the author edits a comment (others get 403 `permission_missing`); `record` does not change. `editedAt` is set. Members newly mentioned are notified as on create. A deleted comment is 404.
          */
         patch: operations["updateComment"];
         trace?: never;
@@ -1021,6 +1030,7 @@ export interface components {
             /** Format: uuid */
             clientId?: string | null;
             entityIds?: string[];
+            /** @description Personal data, sealed at rest; an e-mail thread starts with the inbound subject as received */
             subject?: string;
             /** @enum {string} */
             channel?: "email" | "chat";
@@ -1030,8 +1040,16 @@ export interface components {
             unreadCount?: number;
         };
         MessageData: {
-            /** Format: uuid */
-            threadId: string;
+            /**
+             * Format: uuid
+             * @description The thread; on a new chat message, this or `clientId`
+             */
+            threadId?: string;
+            /**
+             * Format: uuid
+             * @description Write-only: on a new chat message instead of `threadId`, the client group whose chat thread it goes to (made on first use)
+             */
+            clientId?: string;
             /**
              * @description Read-only
              * @enum {string}
@@ -1126,11 +1144,17 @@ export interface components {
             authorId: string;
             body: string;
             mentions: string[];
+            /** @description The comment's version (`ETag` and `If-Match` of edit and delete) */
             version?: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             editedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the comment was deleted; its `body` is then empty
+             */
+            deletedAt?: string | null;
         };
         CommentPage: {
             items: components["schemas"]["Comment"][];
@@ -2016,9 +2040,11 @@ export interface operations {
     };
     listMessages: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Thread id */
-                thread: string;
+                thread?: string;
+                /** @description Client group id (its chat thread) */
+                client?: string;
                 /** @description The `nextCursor` of the previous page (opaque) */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
@@ -2041,6 +2067,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -2661,6 +2688,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -2692,6 +2720,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

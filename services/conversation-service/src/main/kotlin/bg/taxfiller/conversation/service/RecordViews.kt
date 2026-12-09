@@ -13,10 +13,10 @@ import bg.taxfiller.records.RecordLockedException
  * Turns stored records into what a caller sees: the sealed personal fields opened into `data`, status with tone, the
  * lock and the actions this caller may take now (moves their firm roles hold and whose guards pass, as commands for
  * a type whose moves have their own routes, plus the type's commands and `edit` and `delete` with the write
- * permission). A locked record offers nothing.
+ * permission, as the type has them). A locked record offers nothing.
  */
 class RecordViews(
-    private val sealed: SealedFields,
+    val sealed: SealedFields,
 ) {
     fun view(
         kind: RecordKind,
@@ -53,7 +53,11 @@ class RecordViews(
                 .actions(record.status, TransitionContext(caller, record, emptyMap()), caller::may)
                 .map { if (kind.movesAreCommands) it.copy(kind = ActionKind.COMMAND) else it }
         if (!caller.may(kind.writePermission)) return moves
-        val edits = if (kind.editable) listOf(RecordAction(EDIT, ActionKind.EDIT), RecordAction(DELETE, ActionKind.DELETE)) else emptyList()
+        val edits =
+            listOfNotNull(
+                RecordAction(EDIT, ActionKind.EDIT).takeIf { kind.editable },
+                RecordAction(DELETE, ActionKind.DELETE).takeIf { kind.deletable },
+            )
         return moves + kind.commands(record) + edits
     }
 

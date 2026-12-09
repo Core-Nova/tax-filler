@@ -1,12 +1,20 @@
 package bg.taxfiller.conversation
 
+import bg.taxfiller.conversation.model.Caller
+import bg.taxfiller.conversation.model.ReadableRecord
+import bg.taxfiller.conversation.model.RecordReads
+import bg.taxfiller.conversation.model.RecordReference
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
 import org.springframework.test.context.DynamicPropertyRegistry
 import java.sql.DriverManager
+import java.util.Optional
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Tests run against the PostgreSQL started by `pnpm infra:up` (database `conversation`, created on an older volume by
@@ -59,6 +67,39 @@ class TestBeans {
 
     @Bean
     fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
+
+    /** Other services' records the tests comment on; this service's own records are decided by the real check. */
+    @Bean
+    @Primary
+    fun fakeRecordOwners(
+        @Qualifier("recordReads") real: RecordReads,
+    ): FakeRecordOwners = FakeRecordOwners(real)
+}
+
+/**
+ * The owners of commented records in the tests: a record of another service (`work:job:{id}`) is readable when a test
+ * said so ([readable], with its client group), else it is not (404); `conversation:` records go to the real check.
+ */
+class FakeRecordOwners(
+    private val real: RecordReads,
+) : RecordReads {
+    private val records = ConcurrentHashMap<String, Optional<UUID>>()
+
+    fun readable(
+        ref: String,
+        clientId: UUID? = null,
+    ) {
+        records[ref] = Optional.ofNullable(clientId)
+    }
+
+    override fun readable(
+        caller: Caller,
+        ref: RecordReference,
+        bearerToken: String?,
+    ): ReadableRecord? {
+        if (ref.service == "conversation") return real.readable(caller, ref, bearerToken)
+        return records[ref.text]?.let { ReadableRecord(it.orElse(null)) }
+    }
 }
 
 /** Synthetic ids only: a random UUID, never a real identifier. */

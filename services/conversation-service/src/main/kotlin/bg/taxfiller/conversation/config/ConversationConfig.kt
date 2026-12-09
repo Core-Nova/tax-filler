@@ -1,26 +1,32 @@
 package bg.taxfiller.conversation.config
 
+import bg.taxfiller.conversation.client.HttpRecordReads
 import bg.taxfiller.conversation.controller.RecordEndpoints
 import bg.taxfiller.conversation.crypto.AesGcmBodyCipher
 import bg.taxfiller.conversation.crypto.HmacInboundSignature
 import bg.taxfiller.conversation.crypto.KeyProviders
 import bg.taxfiller.conversation.event.ConversationEventRecorder
+import bg.taxfiller.conversation.mapper.CommentDtoMapper
 import bg.taxfiller.conversation.mapper.InboundMailParser
 import bg.taxfiller.conversation.mapper.RecordDataValidator
 import bg.taxfiller.conversation.mapper.RecordDtoMapper
 import bg.taxfiller.conversation.model.ActiveFirmSource
 import bg.taxfiller.conversation.model.BodyCipher
 import bg.taxfiller.conversation.model.FeatureFlags
-import bg.taxfiller.conversation.model.MessageKind
 import bg.taxfiller.conversation.model.RecordDataShape
 import bg.taxfiller.conversation.model.RecordKinds
-import bg.taxfiller.conversation.model.ThreadKind
+import bg.taxfiller.conversation.model.RecordReads
 import bg.taxfiller.conversation.model.TriageItemKind
+import bg.taxfiller.conversation.repository.CommentStore
 import bg.taxfiller.conversation.repository.InboundMessages
 import bg.taxfiller.conversation.repository.MailboxTokens
+import bg.taxfiller.conversation.repository.MemberDirectory
 import bg.taxfiller.conversation.repository.SealedStore
 import bg.taxfiller.conversation.repository.SnoozeSweepReader
 import bg.taxfiller.conversation.service.ClientReferences
+import bg.taxfiller.conversation.service.CommentEffects
+import bg.taxfiller.conversation.service.CommentPorts
+import bg.taxfiller.conversation.service.CommentService
 import bg.taxfiller.conversation.service.FirmTransactions
 import bg.taxfiller.conversation.service.InboundEffects
 import bg.taxfiller.conversation.service.InboundMailService
@@ -28,6 +34,10 @@ import bg.taxfiller.conversation.service.InboundPorts
 import bg.taxfiller.conversation.service.InboundSettings
 import bg.taxfiller.conversation.service.MailboxRules
 import bg.taxfiller.conversation.service.MailboxService
+import bg.taxfiller.conversation.service.MessageParts
+import bg.taxfiller.conversation.service.MessageRules
+import bg.taxfiller.conversation.service.MessageService
+import bg.taxfiller.conversation.service.OwnRecordReads
 import bg.taxfiller.conversation.service.PlainRules
 import bg.taxfiller.conversation.service.RecordAccessService
 import bg.taxfiller.conversation.service.RecordCommandService
@@ -38,8 +48,13 @@ import bg.taxfiller.conversation.service.RecordRulesRegistry
 import bg.taxfiller.conversation.service.RecordStore
 import bg.taxfiller.conversation.service.RecordTransitionService
 import bg.taxfiller.conversation.service.RecordViews
+import bg.taxfiller.conversation.service.RoutedRecordReads
 import bg.taxfiller.conversation.service.SealedFields
 import bg.taxfiller.conversation.service.SnoozeSweepService
+import bg.taxfiller.conversation.service.ThreadAccess
+import bg.taxfiller.conversation.service.ThreadCounters
+import bg.taxfiller.conversation.service.ThreadRules
+import bg.taxfiller.conversation.service.ThreadService
 import bg.taxfiller.conversation.service.ThreadTagging
 import bg.taxfiller.conversation.service.TriageInputs
 import bg.taxfiller.conversation.service.TriageService
@@ -53,7 +68,7 @@ import org.springframework.context.annotation.Configuration
 import java.time.Clock
 import java.time.Duration
 
-/** Wiring of the record types (mailboxes, triage items; threads and messages stored for slice B), the body seal and the webhook. */
+/** Wiring of the record types (mailboxes, triage items, threads, messages), comments, the body seal and the webhook. */
 @Configuration
 class ConversationConfig {
     @Bean
@@ -83,10 +98,16 @@ class ConversationConfig {
     fun triageRules(): RecordRules = PlainRules(TriageItemKind.type)
 
     @Bean
-    fun threadRules(): RecordRules = PlainRules(ThreadKind.type)
+    fun threadRules(sealed: SealedFields): RecordRules = ThreadRules(sealed)
 
     @Bean
-    fun messageRules(): RecordRules = PlainRules(MessageKind.type)
+    fun threadCounters(
+        store: RecordStore,
+        clock: Clock,
+    ): ThreadCounters = ThreadCounters(store, clock)
+
+    @Bean
+    fun messageRules(counters: ThreadCounters): RecordRules = MessageRules(counters)
 
     /** One rules object per record type (the beans above); a new type registers its own as a bean. */
     @Bean
@@ -109,7 +130,7 @@ class ConversationConfig {
         rules: RecordRulesRegistry,
         views: RecordViews,
         clock: Clock,
-    ): RecordCore = RecordCore(store, transactions, rules, views, clock)
+    ): RecordCore = RecordCore(store, transactions, rules, views, views.sealed, clock)
 
     @Bean
     fun recordCommandService(
@@ -182,17 +203,89 @@ class ConversationConfig {
     ): InboundMailService =
         InboundMailService(core, ports, effects, InboundSettings(props.inbound.maxBytes, Duration.ofSeconds(props.inbound.maxSkewSeconds)))
 
-    /** The one `ResourceOwnerLoader`: the `/{id}` record of every type, in the caller's active firm. */
+    /** The one `ResourceOwnerLoader`: the `/{id}` record of every type and comments, in the caller's active firm. */
     @Bean
     fun recordAccess(
         kinds: RecordKinds,
         store: RecordStore,
         transactions: FirmTransactions,
         activeFirm: ActiveFirmSource,
-    ): ResourceOwnerLoader = RecordAccessService(kinds, store.reader, store.rows, transactions, activeFirm)
+        comments: CommentStore,
+    ): ResourceOwnerLoader = RecordAccessService(kinds, store.reader, store.rows, transactions, activeFirm, comments)
 
     @Bean
     fun recordDtoMapper(json: ObjectMapper): RecordDtoMapper = RecordDtoMapper(json)
+
+    @Bean
+    fun commentDtoMapper(
+        json: ObjectMapper,
+        validator: Validator,
+    ): CommentDtoMapper = CommentDtoMapper(json, validator)
+
+    @Bean
+    fun threadService(
+        queries: RecordQueryService,
+        sealed: SealedFields,
+    ): ThreadService = ThreadService(queries, sealed)
+
+    @Bean
+    fun threadAccess(
+        guard: PermissionGuard,
+        store: RecordStore,
+    ): ThreadAccess = ThreadAccess(guard, store)
+
+    @Bean
+    fun messageParts(
+        shape: RecordDataShape,
+        access: ThreadAccess,
+        counters: ThreadCounters,
+        events: ConversationEventRecorder,
+        json: ObjectMapper,
+    ): MessageParts = MessageParts(shape, access, counters, events, json)
+
+    @Bean
+    fun messageService(
+        core: RecordCore,
+        queries: RecordQueryService,
+        commands: RecordCommandService,
+        parts: MessageParts,
+    ): MessageService = MessageService(core, queries, commands, parts)
+
+    /**
+     * Whether a caller may read a commented record: this service's own records here, any other service's by asking it
+     * over HTTP with the caller's token (`taxfiller.conversation.comments.records`).
+     */
+    @Bean
+    fun recordReads(
+        kinds: RecordKinds,
+        store: RecordStore,
+        transactions: FirmTransactions,
+        guard: PermissionGuard,
+        props: ConversationProperties,
+    ): RecordReads =
+        RoutedRecordReads(
+            OwnRecordReads(kinds, store, transactions, guard),
+            HttpRecordReads(HttpRecordReads.parse(props.comments.records)),
+        )
+
+    @Bean
+    fun commentService(
+        comments: CommentStore,
+        members: MemberDirectory,
+        reads: RecordReads,
+        core: RecordCore,
+        effects: CommentEffects,
+    ): CommentService =
+        CommentService(CommentPorts(comments, members, reads, core.store.idempotency, core.store.activity), effects, core.transactions)
+
+    @Bean
+    fun commentEffects(
+        sealed: SealedFields,
+        events: ConversationEventRecorder,
+        guard: PermissionGuard,
+        json: ObjectMapper,
+        clock: Clock,
+    ): CommentEffects = CommentEffects(sealed, events, guard, json, clock)
 
     @Bean
     fun recordEndpoints(

@@ -42,19 +42,21 @@ data class RecordStore(
     val idempotency: IdempotencyStore,
 )
 
-/** What every record change needs: storage, the firm transaction, the type rules, the views and the time. */
+/** What every record change needs: storage, the firm transaction, the type rules, the views, the seal and the time. */
 data class RecordCore(
     val store: RecordStore,
     val transactions: FirmTransactions,
     val rules: RecordRulesRegistry,
     val views: RecordViews,
+    val sealed: SealedFields,
     val clock: Clock,
 )
 
 /**
  * Creates, edits and deletes conversation records the one way libs/records describes: in a firm transaction, with
  * `Idempotency-Key` on creates, `If-Match` and the lock on edits and deletes, the type's rules, and a history line
- * (field names only) in the same transaction.
+ * (field names only) in the same transaction. The type's sealed fields are checked with the rest of `data`, then
+ * sealed apart and kept out of the `data` column; an edit merges into the opened record.
  */
 class RecordCommandService(
     core: RecordCore,
@@ -65,6 +67,7 @@ class RecordCommandService(
     private val transactions = core.transactions
     private val rules = core.rules
     private val views = core.views
+    private val sealed = core.sealed
     private val clock = core.clock
 
     /** Creates the record, or answers a retry with the record the first request made. */
@@ -96,9 +99,11 @@ class RecordCommandService(
         val draft = Draft(caller, id, null, shape.normalise(kind.type, withoutReadOnly(kind, data)))
         val prepared = typeRules.prepare(draft)
         val now = clock.instant()
+        val plain = withoutSealed(kind, prepared)
         val record =
-            StoredRecord(id, caller.firmId, typeRules.clientIdOf(draft.copy(data = prepared)), 1, kind.initialStatus, prepared, now, now)
+            StoredRecord(id, caller.firmId, typeRules.clientIdOf(draft.copy(data = prepared)), 1, kind.initialStatus, plain, now, now)
         store.writer.insert(kind.table, store.rows.toRow(record))
+        if (kind.sealedFields.isNotEmpty()) sealed.seal(kind, caller.firmId, id, sealedValues(kind, prepared))
         store.activity.add(RecordRef(caller.firmId, kind.type, id), HistoryLine(now, caller.actorId, HistoryKind.CREATED))
         typeRules.saved(RecordChange(caller, null, record))
         return record
@@ -126,13 +131,23 @@ class RecordCommandService(
     ): StoredRecord {
         if (!patch.isObject) throw ValidationFailedException(DATA, "not_an_object")
         val typeRules = rules.of(kind.type)
-        val merged = MergePatch.apply(current.data, withoutReadOnly(kind, patch as ObjectNode))
-        val prepared = typeRules.prepare(Draft(caller, current.id, current, shape.normalise(kind.type, merged)))
-        val changes = MergePatch.changedFields(current.data, prepared)
+        val opened = if (kind.sealedFields.isEmpty()) current else sealed.reveal(kind, listOf(current)).first()
+        val merged = MergePatch.apply(opened.data, withoutReadOnly(kind, patch as ObjectNode))
+        val prepared = typeRules.prepare(Draft(caller, current.id, opened, shape.normalise(kind.type, merged)))
+        val plain = withoutSealed(kind, prepared)
+        val sealedChanges = kind.sealedFields.filter { opened.data.get(it) != prepared.get(it) }
+        val changes =
+            (
+                MergePatch.changedFields(
+                    current.data,
+                    plain,
+                ) + sealedChanges
+            ).filterNot { it in kind.indexFields }.distinct().sorted()
         if (changes.isEmpty()) return current
         val now = clock.instant()
-        val updated = current.copy(version = current.version + 1, data = prepared, updatedAt = now)
+        val updated = current.copy(version = current.version + 1, data = plain, updatedAt = now)
         store.writer.update(kind.table, store.rows.toRow(updated))
+        if (sealedChanges.isNotEmpty()) sealed.seal(kind, caller.firmId, current.id, sealedValues(kind, prepared))
         store.activity.add(
             RecordRef(caller.firmId, kind.type, current.id),
             HistoryLine(now, caller.actorId, HistoryKind.EDITED, changes = changes),
@@ -186,6 +201,21 @@ class RecordCommandService(
         kind: RecordKind,
         data: ObjectNode,
     ): ObjectNode = data.deepCopy().apply { remove(kind.readOnlyFields) }
+
+    /** [data] without the type's sealed fields: what the `data` column keeps. */
+    private fun withoutSealed(
+        kind: RecordKind,
+        data: ObjectNode,
+    ): ObjectNode = if (kind.sealedFields.isEmpty()) data else data.deepCopy().apply { remove(kind.sealedFields) }
+
+    /** The type's sealed fields of [data] as plain values (texts), for the seal. */
+    private fun sealedValues(
+        kind: RecordKind,
+        data: ObjectNode,
+    ): Map<String, Any?> =
+        kind.sealedFields.associateWith { field ->
+            data.get(field)?.takeUnless { it.isNull }?.let { json.treeToValue(it, Any::class.java) }
+        }
 
     private companion object {
         const val CREATED = 201

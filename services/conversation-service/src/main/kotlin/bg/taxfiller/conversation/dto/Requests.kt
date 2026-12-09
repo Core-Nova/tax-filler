@@ -110,3 +110,56 @@ data class InboundMail(
     @field:NotNull val receivedAt: Instant? = null,
     @field:Size(max = 30) @field:Valid val attachments: List<InboundAttachment>? = null,
 )
+
+/** `GET /v1/threads`: `q` matches the whole subject (case ignored) through its keyed index; subjects are sealed. */
+data class ThreadListParams(
+    val status: String? = null,
+    val client: UUID? = null,
+    val entity: UUID? = null,
+    val channel: String? = null,
+    val q: String? = null,
+    val sort: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/messages`: the messages of [thread], or of [client]'s chat thread; one of the two. */
+data class MessageListParams(
+    val thread: UUID? = null,
+    val client: UUID? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `GET /v1/comments`: the comment thread of [record] (`service:type:id`). */
+data class CommentListParams(
+    val record: String? = null,
+    val limit: Int? = null,
+    val cursor: String? = null,
+)
+
+/** `CommentInput`: a comment's text and the members (account ids) it mentions. The text is personal data. */
+data class CommentInput(
+    @field:Size(max = 200) val record: String? = null,
+    @field:NotBlank @field:Size(min = 1, max = 5000) val body: String? = null,
+    @field:Size(max = 20) val mentions: List<UUID>? = null,
+)
+
+/** `Comment`: one comment of a record's thread; [body] is empty and [deletedAt] set once it was deleted. */
+data class Comment(
+    val id: UUID,
+    val record: String,
+    val authorId: String,
+    val body: String,
+    val mentions: List<String>,
+    val version: Int,
+    val createdAt: Instant,
+    val editedAt: Instant?,
+    val deletedAt: Instant?,
+)
+
+/** `CommentPage`: oldest first. */
+data class CommentPage(
+    val items: List<Comment>,
+    val nextCursor: String?,
+)

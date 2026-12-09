@@ -1,9 +1,10 @@
 # conversation-service
 
 The firm's conversations (AX08): shared and personal mailboxes with per-mailbox inbound addresses, the mail
-provider's signed inbound webhook, and triage items (assign, snooze, file to a client, done, priority, bulk), on the
-record pattern of [libs/records](../../libs/records/README.md). Subjects, addresses and message bodies are sealed at
-rest. Threads, client chat and comments (slice B), firm e-mail and templates (slice C) follow.
+provider's signed inbound webhook, triage items (assign, snooze, file to a client, done, priority, bulk), threads,
+messages and client chat with portal contacts, and team comments with @mentions on records of any service, on the
+record pattern of [libs/records](../../libs/records/README.md). Subjects, addresses, message bodies and comment text
+are sealed at rest. Firm e-mail and templates (slice C) follow.
 Contract: [openapi/conversation.yaml](../../contracts/openapi/conversation.yaml); rules and what is built:
 [SKILL.md](SKILL.md).
 
@@ -37,17 +38,21 @@ consumers, the outbox relay and the snooze sweep are switched off and driven by 
 | `CONVERSATION_BODY_KEYS`, `CONVERSATION_BODY_KEY_ACTIVE`                  | empty (development key, refused behind https)                                      | AES-256 keys sealing subjects, addresses and bodies (`kid:base64,...`) and the one new values use             |
 | `CONVERSATION_SNOOZE_SWEEP_ENABLED`                                       | `true`                                                                             | Wakes snoozed triage items every minute                                                                       |
 | `CONVERSATION_FLAGS_ENABLED`                                              | empty                                                                              | Flags on for everyone here, e.g. `firm.conversation` (default off: 404)                                       |
+| `CONVERSATION_COMMENT_RECORDS`                                            | the local work and practice record routes (`work:job=http://localhost:8092/v1/jobs,...`) | Who is asked whether a caller may read a commented record (`service:type=<URL>`, the caller's token forwarded) |
 | `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                                    | `http://localhost:8081/...`                                                        | Token verification                                                                                            |
 
 ## Layout
 
-`controller/` (mailboxes, triage, the inbound webhook, `RecordEndpoints`, `RequestProblems`), `service/` (query,
-command, transition, the record loader, mailbox create and rules, triage commands and bulk, thread tagging, the
-inbound webhook, the snooze sweep, sealed fields, the access projection), `repository/` (`JdbcRecordRepository` over
-`mailbox`, `triage_item`, `thread`, `message`; sealed content, mailbox tokens, inbound messages, the sweep's read),
+`controller/` (mailboxes, triage, threads, messages, comments, the inbound webhook, `RecordEndpoints`,
+`RequestProblems`), `service/` (query, command, transition, the record loader, mailbox create and rules, triage
+commands and bulk, thread tagging, thread rules and counters, thread access, messages and chat, comments and the
+record-owner check, the inbound webhook, the snooze sweep, sealed fields, the access projection), `repository/`
+(`JdbcRecordRepository` over `mailbox`, `triage_item`, `thread`, `message`; comments, the member directory, sealed
+content, mailbox tokens, inbound messages, the sweep's read), `client/` (`HttpRecordReads`: asks a record's owner),
 `crypto/` (AES-GCM body cipher and keys, the webhook HMAC), `entity/`, `dto/`, `model/` (record kinds and state
-machines, caller, ports, inbound mail), `mapper/`, `event/` (outbox events, consumers, relay and sweep timers),
-`config/`. Migration: `src/main/resources/db/migration/V1__conversation.sql`.
+machines, caller, ports, inbound mail, comments), `mapper/`, `event/` (outbox events, consumers, relay and sweep
+timers), `config/`. Migrations: `src/main/resources/db/migration/` (`V1` slice A, `V2` threads' subject index and
+comments).
 
 ## Deployment
 
@@ -55,6 +60,7 @@ machines, caller, ports, inbound mail), `mapper/`, `event/` (outbox events, cons
 from `app-credentials` (`CONVERSATION_BODY_KEYS`, `CONVERSATION_BODY_KEY_ACTIVE`, generated from the overlays'
 `app-secrets.env.example`) and the provider secret from the optional Secret `conversation-inbound`. Not yet listed in
 `deploy/k8s/base/apps/kustomization.yaml`: list it, add its overlay patches in `scripts/k8s-gen-overlays.mjs`, a
-NetworkPolicy hop from the BFF and the gateway route `/webhooks/mail/*`, then `pnpm k8s:gen`, once the image is
+NetworkPolicy hop from the BFF, hops to work-service and practice-service (the comment owner check), the gateway
+route `/webhooks/mail/*`, then `pnpm k8s:gen`, once the image is
 pushed. The cluster's PostgreSQL creates the `conversation` database on a new volume
 (`deploy/k8s/base/data/postgres.yaml`); an existing one needs it created by hand.

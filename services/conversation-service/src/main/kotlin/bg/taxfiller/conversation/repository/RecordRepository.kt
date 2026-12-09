@@ -1,5 +1,6 @@
 package bg.taxfiller.conversation.repository
 
+import bg.taxfiller.conversation.entity.CommentRow
 import bg.taxfiller.conversation.entity.InboundMessageRow
 import bg.taxfiller.conversation.entity.MailboxTokenRow
 import bg.taxfiller.conversation.entity.RecordRow
@@ -80,6 +81,13 @@ interface RecordWriter {
 interface SealedStore {
     fun put(row: SealedRow)
 
+    /** Erases the sealed fields of one record (a deleted comment's text). */
+    fun delete(
+        firmId: UUID,
+        recordType: String,
+        recordId: UUID,
+    )
+
     /** The rows of [ids] of [recordType], by record id. */
     fun find(
         firmId: UUID,
@@ -122,4 +130,45 @@ interface SnoozeSweepReader {
         now: Instant,
         limit: Int,
     ): List<Pair<UUID, UUID>>
+}
+
+/** Who in a firm may be mentioned: active members (identity's member events) and who is assigned to a restricted client. */
+interface MemberDirectory {
+    /** The subs of [subs] that are active members of [firmId] (a member this service has not heard of is not). */
+    fun active(
+        firmId: UUID,
+        subs: Collection<String>,
+    ): Set<String>
+
+    /** The subs assigned to [clientId] when it is restricted, or null when it is not restricted. */
+    fun restrictedTo(
+        firmId: UUID,
+        clientId: UUID,
+    ): Set<String>?
+}
+
+/** The comments (`comment`), firm-scoped. Their text is sealed apart ([SealedStore], type `comment`). */
+interface CommentStore {
+    fun find(
+        firmId: UUID,
+        id: UUID,
+    ): CommentRow?
+
+    /** As [find], locking the row until the transaction ends (edits and deletes). */
+    fun findForUpdate(
+        firmId: UUID,
+        id: UUID,
+    ): CommentRow?
+
+    /** Up to [limit] comments of [record], oldest first, from [offset]. */
+    fun page(
+        firmId: UUID,
+        record: String,
+        offset: Int,
+        limit: Int,
+    ): List<CommentRow>
+
+    fun insert(row: CommentRow)
+
+    fun update(row: CommentRow)
 }

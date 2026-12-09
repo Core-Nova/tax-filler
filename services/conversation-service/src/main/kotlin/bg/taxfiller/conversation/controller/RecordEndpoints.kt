@@ -60,9 +60,7 @@ class RecordEndpoints(
         body: D,
         creator: (Caller, CreateCommand) -> RecordView = { caller, command -> commands.create(kind, caller, command) },
     ): ResponseEntity<RecordEnvelope<D>> {
-        val key = idempotencyKey ?: throw ValidationFailedException(IDEMPOTENCY_KEY, "required")
-        val uuid = runCatching { UUID.fromString(key) }.getOrNull() ?: throw ValidationFailedException(IDEMPOTENCY_KEY, "invalid")
-        val command = CreateCommand(uuid, mapper.requestText(body), mapper.data(body))
+        val command = CreateCommand(key(idempotencyKey), mapper.requestText(body), mapper.data(body))
         val view = creator(mapper.caller(principal), command)
         return ResponseEntity
             .status(HttpStatus.CREATED)
@@ -103,6 +101,12 @@ class RecordEndpoints(
     ): HistoryPage {
         val page = RecordQuery(limit = limit ?: RecordQuery.DEFAULT_LIMIT, cursor = cursor)
         return queries.history(target.kind, mapper.caller(target.principal), target.id, page)
+    }
+
+    /** The `Idempotency-Key` header as a UUID: 400 `validation_failed` when it is missing or not one. */
+    fun key(idempotencyKey: String?): UUID {
+        val key = idempotencyKey ?: throw ValidationFailedException(IDEMPOTENCY_KEY, "required")
+        return runCatching { UUID.fromString(key) }.getOrNull() ?: throw ValidationFailedException(IDEMPOTENCY_KEY, "invalid")
     }
 
     /** 200 with the record and its `ETag`, for a command that returns the record. */

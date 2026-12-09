@@ -1,6 +1,7 @@
 package bg.taxfiller.conversation.dto
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import jakarta.validation.Valid
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
@@ -48,4 +49,45 @@ data class TriageItemData(
     @field:Pattern(regexp = "replied|task|filed|archived") val resolution: String? = null,
     val taskId: UUID? = null,
     @field:Pattern(regexp = "normal|urgent") val priority: String? = null,
+)
+
+/**
+ * `ThreadData`: one conversation of a client group, tagged by entity. [subject] is personal data: sealed at rest and
+ * filled in for the response only. Only [entityIds] and [subject] change by `PATCH`; the rest is kept by the service.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ThreadData(
+    val clientId: UUID? = null,
+    @field:Size(max = 50) val entityIds: List<UUID>? = null,
+    @field:Size(max = 998) val subject: String? = null,
+    @field:Pattern(regexp = "email|chat") val channel: String? = null,
+    @field:Min(0) val messageCount: Int? = null,
+    val lastMessageAt: Instant? = null,
+    @field:Min(0) val unreadCount: Int? = null,
+)
+
+/** `AttachmentRef`: a file held by document-service; the bytes never pass through this service. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class AttachmentRef(
+    @field:NotNull val documentId: UUID? = null,
+    @field:Size(max = 200) val mimeType: String? = null,
+    @field:Min(0) val sizeBytes: Long? = null,
+)
+
+/**
+ * `MessageData`: one e-mail or chat message of a thread. [body] is personal data: sealed at rest, returned only by the
+ * message routes. A chat message names its thread, or [clientId] for the client's chat thread (made on first use);
+ * [clientId] is not kept on the message. [direction], [channel], [authorKind], [authorId] and [sentAt] are the server's.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class MessageData(
+    val threadId: UUID? = null,
+    val clientId: UUID? = null,
+    @field:Pattern(regexp = "in|out") val direction: String? = null,
+    @field:Pattern(regexp = "email|chat") val channel: String? = null,
+    @field:Pattern(regexp = "member|contact|external") val authorKind: String? = null,
+    @field:Size(max = 100) val authorId: String? = null,
+    @field:NotBlank @field:Size(max = 20000) val body: String? = null,
+    @field:Size(max = 20) @field:Valid val attachments: List<AttachmentRef>? = null,
+    val sentAt: Instant? = null,
 )

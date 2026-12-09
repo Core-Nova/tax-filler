@@ -376,13 +376,13 @@ channels:
   conversationMessageReceived:
     address: conversation.message.received.v1
     description: |
-      A message arrived (ids and channel only, never its text; `clientId` only once the thread is filed). Published by conversation-service through its outbox (AX08). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A message arrived: inbound e-mail (channel `email`) or a portal contact's chat message (channel `chat`); ids and channel only, never its text; `clientId` only once the thread is filed. Published by conversation-service through its outbox (AX08). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ConversationMessageReceived' }
   conversationMentionCreated:
     address: conversation.mention.created.v1
     description: |
-      A member was mentioned. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A member was mentioned. Design (AX01, not built): AX08 notifies mentions through the command `notify.requested` instead; this event is kept for insights-service. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ConversationMentionCreated' }
   complianceAmlSubmitted:
@@ -1273,7 +1273,7 @@ operations:
   firmServices_sendNotifyRequested:
     action: send
     channel: { $ref: '#/channels/notifyRequested' }
-    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; the others are design, AX01)
+    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`; the others are design, AX01)
   notification-service_receiveNotifyRequested:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
@@ -1499,12 +1499,12 @@ components:
     ConversationMessageReceived:
       x-schema-version: 1
       name: conversation.message.received.v1
-      summary: "A message arrived (ids and channel only, never its text; `clientId` only once the thread is filed). Published by conversation-service through its outbox (AX08)."
+      summary: "A message arrived: inbound e-mail (channel `email`) or a portal contact's chat message (channel `chat`); ids and channel only, never its text; `clientId` only once the thread is filed. Published by conversation-service through its outbox (AX08)."
       payload: { $ref: '#/components/schemas/ConversationMessageReceived' }
     ConversationMentionCreated:
       x-schema-version: 1
       name: conversation.mention.created.v1
-      summary: "A member was mentioned. Design (AX01, not built)."
+      summary: "A member was mentioned. Design (AX01, not built): AX08 notifies mentions through the command `notify.requested` instead; this event is kept for insights-service."
       payload: { $ref: '#/components/schemas/ConversationMentionCreated' }
     ComplianceAmlSubmitted:
       x-schema-version: 1
@@ -2192,7 +2192,7 @@ components:
         channel: { type: string, enum: [email, sms, chat, portal, phone], description: Channel code }
     ConversationMessageReceived:
       type: object
-      description: "A message arrived (ids and channel only, never its text; `clientId` only once the thread is filed). Published by conversation-service through its outbox (AX08)."
+      description: "A message arrived: inbound e-mail (channel `email`) or a portal contact's chat message (channel `chat`); ids and channel only, never its text; `clientId` only once the thread is filed. Published by conversation-service through its outbox (AX08)."
       required: [eventId, occurredAt, firmId, messageId, channel]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2206,7 +2206,7 @@ components:
         channel: { type: string, enum: [email, sms, chat, portal, phone], description: Channel code }
     ConversationMentionCreated:
       type: object
-      description: "A member was mentioned. Design (AX01, not built)."
+      description: "A member was mentioned. Design (AX01, not built): AX08 notifies mentions through the command `notify.requested` instead; this event is kept for insights-service."
       required: [eventId, occurredAt, firmId, mentionId, memberId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }

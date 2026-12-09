@@ -147,6 +147,7 @@ class InboundMailService(
                     .put(UNREAD_COUNT, 1)
             data.putArray(ENTITY_IDS)
             data.put(LAST_MESSAGE_AT, mail.receivedAt.toString())
+            mail.subject?.takeIf { it.isNotBlank() }?.let { data.put(ThreadKind.SUBJECT_INDEX, effects.sealed.textIndex(it)) }
             return insert(system, NewRecord(ThreadKind, null, data, mapOf(SUBJECT to mail.subject)), now)
         }
         val data = existing.data.deepCopy()

@@ -10,6 +10,7 @@ import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.ConversationEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
+import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.OutboxDecisionRecorder
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxSettings
@@ -38,8 +39,9 @@ class TemplateTransactionRunner(
 }
 
 /**
- * The transactional outbox (`outbox_event`): conversation events and the access decision records (`audit.decision.v1`)
- * are written in the transaction of the change and published by the relay to the CONVERSATION and AUDIT streams.
+ * The transactional outbox (`outbox_event`): conversation events, the `notify.requested` command (mentions) and the
+ * access decision records (`audit.decision.v1`) are written in the transaction of the change and published by the relay
+ * to the CONVERSATION, NOTIFY and AUDIT streams.
  */
 @Configuration
 class OutboxConfig {
@@ -72,7 +74,7 @@ class OutboxConfig {
             props.natsUrl,
             "conversation-service-outbox",
             ConversationEvents.streamSpec,
-            listOf(AuditEvents.streamSpec),
+            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec),
         )
 
     @Bean
