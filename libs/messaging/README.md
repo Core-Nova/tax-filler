@@ -27,6 +27,9 @@ and entity ids; feeds `AccessProjection.portalAccessChanged`); ids and status co
 `work.approval.requested.v1` / `.answered.v1` (`ApprovalRequested`, `ApprovalAnswered`: `approved` or `query`),
 `work.timesheet.submitted.v1` / `.approved.v1` (`TimesheetSubmitted`, `TimesheetApproved`: member and ISO week) and the
 command `work.create_from_template` (`CreateFromTemplate`); ids and codes only.
+`ConversationEvents` (AX08): stream `CONVERSATION` (`conversation.>`, 30 days), `conversation.triage.item_created.v1`
+(`TriageItemCreated`: item and channel) and `conversation.message.received.v1` (`MessageReceived`: message, thread,
+client once filed, channel); ids and channel codes only, never an address, a subject or text.
 Revoked-grant cache (PV11): `RevokedGrantCache` is libs/security's `RevokedGrants` (libs/web's `PermissionGuard` reads it);
 it keeps a revoked grant id until the grant's planned end, at most 24 hours after the revocation, and reads the event
 payload (ISO or numeric times). `RevokedGrantFeed` fills it: one ordered, ephemeral consumer per instance (every

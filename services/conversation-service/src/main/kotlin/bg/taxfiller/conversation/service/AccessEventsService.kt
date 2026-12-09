@@ -1,0 +1,35 @@
+package bg.taxfiller.conversation.service
+
+import bg.taxfiller.messaging.ClientAccessChanged
+import bg.taxfiller.messaging.PortalAccessChanged
+import bg.taxfiller.records.AccessProjection
+import bg.taxfiller.records.PortalGrant
+
+/**
+ * Keeps this service's copy of who may see what from practice-service's events: `client_access` (restricted clients
+ * and their assigned members) and `portal_access` (portal contacts' rights). Each write replaces what the projection
+ * held for the client or access, so a redelivery is harmless.
+ */
+class AccessEventsService(
+    private val projection: AccessProjection,
+    private val transactions: FirmTransactions,
+) {
+    fun clientAccessChanged(event: ClientAccessChanged) =
+        transactions.inFirm(event.firmId) {
+            projection.clientAccessChanged(event.firmId, event.clientId, event.restricted, event.memberIds.toSet())
+        }
+
+    fun portalAccessChanged(event: PortalAccessChanged) =
+        transactions.inFirm(event.firmId) {
+            val grant =
+                PortalGrant(
+                    event.portalAccessId,
+                    event.clientId,
+                    event.accountId,
+                    event.rights.toSet(),
+                    event.entityIds.toSet(),
+                    event.active,
+                )
+            projection.portalAccessChanged(event.firmId, grant)
+        }
+}

@@ -35,6 +35,7 @@ const IMAGE_SERVICES = [
   'audit-service',
   'practice-service',
   'work-service',
+  'conversation-service',
 ];
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 
@@ -443,6 +444,9 @@ IDENTITY_SIGNING_KEK=CHANGE_ME_B64_32
 # filing-service field encryption: <key id>:<base64 of 32 bytes>; keep old ids listed until rows are re-saved
 FILING_FIELD_KEYS=k1:CHANGE_ME_B64_32
 FILING_FIELD_KEY_ACTIVE=k1
+# conversation-service message body encryption: <key id>:<base64 of 32 bytes>; keep old ids listed until rows are re-saved
+CONVERSATION_BODY_KEYS=k1:CHANGE_ME_B64_32
+CONVERSATION_BODY_KEY_ACTIVE=k1
 `,
     'apps/kustomization.yaml': appsKustomization(e, app, data),
     'apps/kong.yml': `# Generated from base/apps/kong/kong.yml for ${name}. Do not edit.\n${kong}`,

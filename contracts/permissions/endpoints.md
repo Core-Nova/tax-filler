@@ -163,53 +163,54 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
-| GET | `/v1/mailboxes` | `mail.read` | not compared |
-| POST | `/v1/mailboxes` | `firm.manage` | not compared |
-| GET | `/v1/mailboxes/{id}` | `mail.read` | not compared |
-| DELETE | `/v1/mailboxes/{id}` | `firm.manage` | not compared |
-| PATCH | `/v1/mailboxes/{id}` | `firm.manage` | not compared |
-| POST | `/v1/mailboxes/{id}/transitions` | `firm.manage` | not compared |
-| GET | `/v1/mailboxes/{id}/history` | `mail.read` | not compared |
-| GET | `/v1/triage-items` | `mail.read` | not compared |
-| GET | `/v1/triage-items/{id}` | `mail.read` | not compared |
-| GET | `/v1/triage-items/{id}/history` | `mail.read` | not compared |
-| POST | `/v1/triage-items/bulk` | `triage.manage` | not compared |
-| POST | `/v1/triage-items/{id}/assign` | `triage.manage` | not compared |
-| POST | `/v1/triage-items/{id}/snooze` | `triage.manage` | not compared |
-| POST | `/v1/triage-items/{id}/file` | `triage.manage` | not compared |
-| POST | `/v1/triage-items/{id}/to-task` | `triage.manage` | not compared |
-| POST | `/v1/triage-items/{id}/done` | `triage.manage` | not compared |
-| GET | `/v1/threads` | `mail.read` | not compared |
-| GET | `/v1/threads/{id}` | `mail.read` | not compared |
-| PATCH | `/v1/threads/{id}` | `triage.manage` | not compared |
-| POST | `/v1/threads/{id}/transitions` | `triage.manage` | not compared |
-| GET | `/v1/threads/{id}/history` | `mail.read` | not compared |
-| GET | `/v1/messages` | `mail.read` | not compared |
-| POST | `/v1/messages` | `mail.send`; a portal contact writing through the BFF needs `portal.message`, decided by the BFF and the contact grant | not compared |
-| GET | `/v1/messages/{id}` | `mail.read` | not compared |
-| POST | `/v1/messages/{id}/transitions` | `mail.read` | not compared |
-| GET | `/v1/mail` | `mail.read` | not compared |
-| POST | `/v1/mail` | `mail.send` | not compared |
-| GET | `/v1/mail/{id}` | `mail.read` | not compared |
-| DELETE | `/v1/mail/{id}` | `mail.send` | not compared |
-| PATCH | `/v1/mail/{id}` | `mail.send` | not compared |
-| POST | `/v1/mail/{id}/transitions` | `mail.send` | not compared |
-| GET | `/v1/mail/{id}/history` | `mail.read` | not compared |
-| POST | `/v1/mail/{id}/send` | `mail.send` | not compared |
-| GET | `/v1/templates` | `firm.read` | not compared |
-| POST | `/v1/templates` | `firm.manage` | not compared |
-| GET | `/v1/templates/{id}` | `firm.read` | not compared |
-| DELETE | `/v1/templates/{id}` | `firm.manage` | not compared |
-| PATCH | `/v1/templates/{id}` | `firm.manage` | not compared |
-| POST | `/v1/templates/{id}/transitions` | `firm.manage` | not compared |
-| GET | `/v1/templates/{id}/history` | `firm.read` | not compared |
-| GET | `/v1/comments` | `firm.read`; the record's own read permission (for example `job.read`) is decided in service by asking the owning service; the answer is 404 when it fails | not compared |
-| POST | `/v1/comments` | `comment.write`; the record's own read permission is also decided in service; the answer is 404 when the caller cannot read the record | not compared |
-| DELETE | `/v1/comments/{id}` | `comment.write` | not compared |
-| PATCH | `/v1/comments/{id}` | `comment.write` | not compared |
-| POST | `/v1/inbound/{mailboxToken}` | none (provider webhook, per-mailbox token and signature checked) | not compared |
-| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
-| GET | `/version` | none (build identity only; no data) | not compared |
+| GET | `/v1/mailboxes` | `mail.read` | @Requires |
+| POST | `/v1/mailboxes` | `firm.manage` | @Requires |
+| GET | `/v1/mailboxes/{id}` | `mail.read` | @Requires |
+| DELETE | `/v1/mailboxes/{id}` | `firm.manage` | @Requires |
+| PATCH | `/v1/mailboxes/{id}` | `firm.manage` | @Requires |
+| POST | `/v1/mailboxes/{id}/transitions` | `firm.manage` | @Requires |
+| GET | `/v1/mailboxes/{id}/history` | `mail.read` | @Requires |
+| GET | `/v1/triage-items` | `mail.read` | @Requires |
+| GET | `/v1/triage-items/{id}` | `mail.read` | @Requires |
+| GET | `/v1/triage-items/{id}/history` | `mail.read` | @Requires |
+| POST | `/v1/triage-items/bulk` | `triage.manage` | @Requires |
+| POST | `/v1/triage-items/{id}/assign` | `triage.manage` | @Requires |
+| POST | `/v1/triage-items/{id}/snooze` | `triage.manage` | @Requires |
+| POST | `/v1/triage-items/{id}/file` | `triage.manage` | @Requires |
+| POST | `/v1/triage-items/{id}/priority` | `triage.manage` | @Requires |
+| POST | `/v1/triage-items/{id}/to-task` | `triage.manage` | pending (not built yet) |
+| POST | `/v1/triage-items/{id}/done` | `triage.manage` | @Requires |
+| GET | `/v1/threads` | `mail.read` | pending (not built yet) |
+| GET | `/v1/threads/{id}` | `mail.read` | pending (not built yet) |
+| PATCH | `/v1/threads/{id}` | `triage.manage` | pending (not built yet) |
+| POST | `/v1/threads/{id}/transitions` | `triage.manage` | pending (not built yet) |
+| GET | `/v1/threads/{id}/history` | `mail.read` | pending (not built yet) |
+| GET | `/v1/messages` | `mail.read` | pending (not built yet) |
+| POST | `/v1/messages` | `mail.send`; a portal contact writing through the BFF needs `portal.message`, decided by the BFF and the contact grant | pending (not built yet) |
+| GET | `/v1/messages/{id}` | `mail.read` | pending (not built yet) |
+| POST | `/v1/messages/{id}/transitions` | `mail.read` | pending (not built yet) |
+| GET | `/v1/mail` | `mail.read` | pending (not built yet) |
+| POST | `/v1/mail` | `mail.send` | pending (not built yet) |
+| GET | `/v1/mail/{id}` | `mail.read` | pending (not built yet) |
+| DELETE | `/v1/mail/{id}` | `mail.send` | pending (not built yet) |
+| PATCH | `/v1/mail/{id}` | `mail.send` | pending (not built yet) |
+| POST | `/v1/mail/{id}/transitions` | `mail.send` | pending (not built yet) |
+| GET | `/v1/mail/{id}/history` | `mail.read` | pending (not built yet) |
+| POST | `/v1/mail/{id}/send` | `mail.send` | pending (not built yet) |
+| GET | `/v1/templates` | `firm.read` | pending (not built yet) |
+| POST | `/v1/templates` | `firm.manage` | pending (not built yet) |
+| GET | `/v1/templates/{id}` | `firm.read` | pending (not built yet) |
+| DELETE | `/v1/templates/{id}` | `firm.manage` | pending (not built yet) |
+| PATCH | `/v1/templates/{id}` | `firm.manage` | pending (not built yet) |
+| POST | `/v1/templates/{id}/transitions` | `firm.manage` | pending (not built yet) |
+| GET | `/v1/templates/{id}/history` | `firm.read` | pending (not built yet) |
+| GET | `/v1/comments` | `firm.read`; the record's own read permission (for example `job.read`) is decided in service by asking the owning service; the answer is 404 when it fails | pending (not built yet) |
+| POST | `/v1/comments` | `comment.write`; the record's own read permission is also decided in service; the answer is 404 when the caller cannot read the record | pending (not built yet) |
+| DELETE | `/v1/comments/{id}` | `comment.write` | pending (not built yet) |
+| PATCH | `/v1/comments/{id}` | `comment.write` | pending (not built yet) |
+| POST | `/v1/inbound/{mailboxToken}` | none (provider webhook, per-mailbox token and signature checked) | @NoPermission |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## document-service ([document.yaml](../openapi/document.yaml))
 

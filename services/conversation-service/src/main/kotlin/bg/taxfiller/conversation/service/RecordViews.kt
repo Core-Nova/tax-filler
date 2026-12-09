@@ -1,0 +1,64 @@
+package bg.taxfiller.conversation.service
+
+import bg.taxfiller.conversation.model.Caller
+import bg.taxfiller.conversation.model.RecordKind
+import bg.taxfiller.conversation.model.RecordView
+import bg.taxfiller.conversation.model.StoredRecord
+import bg.taxfiller.conversation.model.TransitionContext
+import bg.taxfiller.records.ActionKind
+import bg.taxfiller.records.RecordAction
+import bg.taxfiller.records.RecordLockedException
+
+/**
+ * Turns stored records into what a caller sees: the sealed personal fields opened into `data`, status with tone, the
+ * lock and the actions this caller may take now (moves their firm roles hold and whose guards pass, as commands for
+ * a type whose moves have their own routes, plus the type's commands and `edit` and `delete` with the write
+ * permission). A locked record offers nothing.
+ */
+class RecordViews(
+    private val sealed: SealedFields,
+) {
+    fun view(
+        kind: RecordKind,
+        caller: Caller,
+        record: StoredRecord,
+    ): RecordView = views(kind, caller, listOf(record)).first()
+
+    fun views(
+        kind: RecordKind,
+        caller: Caller,
+        records: List<StoredRecord>,
+    ): List<RecordView> =
+        sealed.reveal(kind, records).map { record ->
+            val lock = kind.ownLock(record)
+            val actions = if (lock == null) actions(kind, caller, record) else emptyList()
+            RecordView(kind.type, record, kind.machine.status(record.status), actions, lock)
+        }
+
+    /** 409 `record_locked` when [record] no longer changes or moves. */
+    fun requireUnlocked(
+        kind: RecordKind,
+        record: StoredRecord,
+    ) {
+        kind.ownLock(record)?.let { throw RecordLockedException(it.reason) }
+    }
+
+    private fun actions(
+        kind: RecordKind,
+        caller: Caller,
+        record: StoredRecord,
+    ): List<RecordAction> {
+        val moves =
+            kind.machine
+                .actions(record.status, TransitionContext(caller, record, emptyMap()), caller::may)
+                .map { if (kind.movesAreCommands) it.copy(kind = ActionKind.COMMAND) else it }
+        if (!caller.may(kind.writePermission)) return moves
+        val edits = if (kind.editable) listOf(RecordAction(EDIT, ActionKind.EDIT), RecordAction(DELETE, ActionKind.DELETE)) else emptyList()
+        return moves + kind.commands(record) + edits
+    }
+
+    private companion object {
+        const val EDIT = "edit"
+        const val DELETE = "delete"
+    }
+}

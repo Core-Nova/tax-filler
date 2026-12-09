@@ -1,0 +1,85 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: conversation-service-config
+  namespace: taxfiller
+  labels: { app: conversation-service }
+data:
+  SERVER_PORT: '8093'
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
+  CONVERSATION_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/conversation
+  NATS_URL: nats://nats.taxfiller-data.svc:4222
+  IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
+  IDENTITY_ISSUER: https://taxfiller.localhost
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: conversation-service
+  namespace: taxfiller
+  labels: { app: conversation-service }
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: conversation-service }
+  template:
+    metadata:
+      labels: { app: conversation-service }
+    spec:
+      enableServiceLinks: false # a Service named kong would inject KONG_PORT, which Kong reads as config
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: conversation-service
+          image: localhost:5000/taxfiller/conversation-service:dev
+          imagePullPolicy: Always
+          ports:
+            - { name: http, containerPort: 8093 }
+          envFrom:
+            - configMapRef: { name: conversation-service-config }
+          env:
+            - name: CONVERSATION_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            # message bodies are sealed with these keys; the service refuses to start with the development key behind https
+            - name: CONVERSATION_BODY_KEYS
+              valueFrom: { secretKeyRef: { name: app-credentials, key: CONVERSATION_BODY_KEYS } }
+            - name: CONVERSATION_BODY_KEY_ACTIVE
+              valueFrom:
+                { secretKeyRef: { name: app-credentials, key: CONVERSATION_BODY_KEY_ACTIVE } }
+            # the mail provider's webhook key; while the secret is absent every inbound call is refused (401)
+            - name: CONVERSATION_INBOUND_SECRET
+              valueFrom:
+                {
+                  secretKeyRef: { name: conversation-inbound, key: SIGNING_SECRET, optional: true },
+                }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 128Mi }

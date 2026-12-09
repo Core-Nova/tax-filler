@@ -6,7 +6,9 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
   description: |
-    Design only (AX01): the service is not built yet. conversation-service holds the firm workspace's conversations:
+    Slice A built (AX08: mailboxes, the inbound webhook and triage items; checked against the code); threads, messages
+    and comments (slice B), firm e-mail and templates (slice C) and `to-task` are design (AX01). Behind the flag
+    `firm.conversation`. conversation-service holds the firm workspace's conversations:
     shared and personal mailboxes, inbound e-mail and its triage items (new, assigned, snoozed, done), threads per
     client group tagged by entity, messages and client chat, the firm's outbound e-mail (draft to sent), team comments
     with @mentions on any record, and message templates and snippets.
@@ -232,6 +234,7 @@ paths:
       summary: List triage items (inbound e-mail waiting for the firm)
       description: |
         Items from every mailbox the caller may read, oldest unassigned first unless `sort` says otherwise. Items are created by the inbound webhook and by the BFF when a portal contact tells the firm about a change; there is no create operation.
+        Subjects and senders are sealed at rest, so `q` is a sender's e-mail address, matched exactly (through a keyed index), never a subject.
       x-permission: mail.read
       parameters:
         - { name: status, in: query, required: false, description: "Status key (`new`, `assigned`, `snoozed`, `done`)", schema: { type: string } }
@@ -301,7 +304,7 @@ paths:
       operationId: bulkTriageItems
       summary: Run one action on many triage items (inbound e-mail waiting for the firm)
       description: |
-        Actions: `assign`, `snooze`, `done` (same `input` as the single commands). Partial success is reported per id.
+        Actions: `assign`, `snooze`, `done`, `priority` (same `input` as the single commands). Partial success is reported per id.
       x-permission: triage.manage
       requestBody:
         required: true
@@ -384,7 +387,7 @@ paths:
       operationId: fileTriageItem
       summary: File the e-mail to a client
       description: |
-        Tags the message thread to a client group and entity. With `saveAttachments` the attachments are sent to document-service as uploads in "To sort" (event, no body). Does not close the item; the next step is `done` or `to-task`.
+        Tags the message thread (and its messages) to a client group and entity; later mail in the thread arrives filed. A client group the caller may not see is 400 `validation_failed` on `input.clientId`. With `saveAttachments` the attachments are sent to document-service as uploads in "To sort" (event, no body; not built yet: the references are kept). Does not close the item; the next step is `done` or `to-task`.
       x-permission: triage.manage
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -394,6 +397,36 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/FileInput' }
+      responses:
+        '200':
+          description: The triage item after the command
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriageItem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/triage-items/{id}/priority:
+    post:
+      tags: [triage]
+      operationId: prioritiseTriageItem
+      summary: Mark the item urgent or normal
+      description: |
+        Sets `priority` (AX08: the triage list shows urgent items first in the client; a new item is `normal`). Any status.
+      x-permission: triage.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PriorityInput' }
       responses:
         '200':
           description: The triage item after the command
@@ -1173,12 +1206,17 @@ paths:
       operationId: receiveInboundMail
       summary: Inbound e-mail from the mail provider (webhook)
       description: |
-        The provider posts each message sent to a mailbox's inbound address. The path token identifies the mailbox
-        and must match; the provider's signature header is checked against the firm's webhook secret over the raw
-        body, and a timestamp older than five minutes is refused. A repeat of the same `messageId` answers 202 and
-        creates nothing. A good message creates or extends a thread, stores the body encrypted and creates a triage
-        item (`new`); the first message of a `setup` or `testing` mailbox makes it `live`. The event
-        `message.received` carries ids only. The body is never logged.
+        The provider posts each message sent to a mailbox's inbound address. Before anything of the body is read: its
+        size (413 above the configured limit, 1 MiB by default), the provider's signature (an HMAC-SHA256 under the
+        provider secret from the service's configuration, over `X-Timestamp`, a dot and the raw body, so the time
+        cannot be replayed with another body) and the time (more than five minutes off is refused); both are 401
+        `invalid_signature`. Then the path token identifies the mailbox (404 when unknown or revoked, or when the
+        firm's `firm.conversation` is off). A repeat of the same `messageId` answers 202 and creates nothing; so does
+        any message to a `paused` mailbox. A good message creates or extends a thread (by `inReplyTo`), stores the
+        body, subject and addresses sealed (AES-GCM) and creates a triage item (`new`); the first message of a
+        `setup` or `testing` mailbox makes it `live`. The events `message.received` and `triage.item_created` carry
+        ids only. Attachments are kept as the provider's references (document-service takes them later). The body is
+        never logged.
       security: []
       x-permission: none
       x-permission-reason: 'provider webhook, per-mailbox token and signature checked'
@@ -1191,7 +1229,7 @@ paths:
         - name: X-Signature
           in: header
           required: true
-          description: HMAC-SHA256 of the raw body with the webhook secret, hex
+          description: 'HMAC-SHA256 of `X-Timestamp`, a dot and the raw body under the provider secret, hex'
           schema: { type: string, pattern: '^[0-9a-f]{64}$' }
         - name: X-Timestamp
           in: header
@@ -1508,7 +1546,7 @@ components:
         kind: { type: string, enum: [shared, personal] }
         ownerId: { type: string, format: uuid, description: 'Member who owns a personal mailbox, or looks after a shared one' }
         method: { type: string, enum: [forwarding, microsoft365], description: How mail arrives; forwarding uses the inbound address }
-        inboundAddress: { type: string, description: 'Per-mailbox inbound address; read-only; its secret token is shown once, in the response to create' }
+        inboundAddress: { type: string, description: 'Per-mailbox inbound address (`in+<token>@<inbound domain>`); read-only; its secret token is shown once, in the response to create, and masked afterwards (a retry of the create answers the masked address)' }
         lastReceivedAt: { type: string, format: date-time }
     TriageItemData:
       type: object
@@ -1517,7 +1555,7 @@ components:
         threadId: { type: string, format: uuid }
         messageId: { type: string, format: uuid }
         fromAddress: { type: string, format: email, example: anna@example.test }
-        subject: { type: string, maxLength: 300 }
+        subject: { type: string, maxLength: 998, description: 'Personal data, sealed at rest; the inbound subject as received' }
         receivedAt: { type: string, format: date-time }
         attachmentCount: { type: integer, minimum: 0 }
         clientId: { type: [string, 'null'], format: uuid }
@@ -1526,6 +1564,7 @@ components:
         snoozedUntil: { type: [string, 'null'], format: date-time }
         resolution: { type: [string, 'null'], enum: [replied, task, filed, archived, null] }
         taskId: { type: [string, 'null'], format: uuid, description: 'The work-service task made by `to-task`' }
+        priority: { type: string, enum: [normal, urgent], description: 'Set by `priority` (AX08); `normal` for a new item' }
     AssignInput:
       type: object
       required: [assigneeId]
@@ -1543,6 +1582,11 @@ components:
         clientId: { type: string, format: uuid }
         entityId: { type: string, format: uuid }
         saveAttachments: { type: boolean, default: false }
+    PriorityInput:
+      type: object
+      required: [priority]
+      properties:
+        priority: { type: string, enum: [normal, urgent] }
     ToTaskInput:
       type: object
       properties:

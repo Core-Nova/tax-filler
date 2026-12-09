@@ -1,0 +1,143 @@
+package bg.taxfiller.conversation.service
+
+import bg.taxfiller.conversation.model.BulkOutcome
+import bg.taxfiller.conversation.model.Caller
+import bg.taxfiller.conversation.model.ConversationPermissions
+import bg.taxfiller.conversation.model.RecordPageView
+import bg.taxfiller.conversation.model.RecordQuery
+import bg.taxfiller.conversation.model.RecordView
+import bg.taxfiller.conversation.model.StoredRecord
+import bg.taxfiller.conversation.model.TriageItemKind
+import bg.taxfiller.records.HistoryKind
+import bg.taxfiller.records.HistoryLine
+import bg.taxfiller.records.IfMatch
+import bg.taxfiller.records.MergePatch
+import bg.taxfiller.records.RecordRef
+import bg.taxfiller.records.TransitionNotAllowedException
+import bg.taxfiller.security.authz.Permission
+import bg.taxfiller.web.NotFoundException
+import bg.taxfiller.web.ProblemException
+import bg.taxfiller.web.authz.PermissionGuard
+import java.util.UUID
+
+/** One triage command: its key (`assign`, `snooze`, `done`, `file`, `priority`) and its checked input. */
+data class TriageCommand(
+    val key: String,
+    val input: Map<String, Any?>,
+)
+
+/**
+ * The triage items' commands: `assign` (also reopens a done item), `snooze`, `done`, `file` (to a client group and
+ * entity, which tags the thread and its messages too) and `priority`, one at a time at the version read (`If-Match`)
+ * or in bulk (each item in a transaction of its own, decided on its own). A command that changes nothing keeps the
+ * version. History lines name the status move and the changed fields, never a subject or an address.
+ */
+class TriageService(
+    core: RecordCore,
+    private val queries: RecordQueryService,
+    private val inputs: TriageInputs,
+    private val threads: ThreadTagging,
+    private val guard: PermissionGuard,
+    private val sealed: SealedFields,
+) {
+    private val store = core.store
+    private val transactions = core.transactions
+    private val views = core.views
+    private val clock = core.clock
+    private val kind = TriageItemKind
+
+    /** The list; `q` is a sender address, matched through its index (subjects are sealed and never searched). */
+    fun list(
+        caller: Caller,
+        query: RecordQuery,
+    ): RecordPageView =
+        queries.list(
+            kind,
+            caller,
+            query.copy(
+                q =
+                    query.q
+                        ?.trim()
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let(sealed::addressIndex),
+            ),
+        )
+
+    fun run(
+        caller: Caller,
+        id: UUID,
+        ifMatch: String?,
+        command: TriageCommand,
+    ): RecordView =
+        transactions.inFirm(caller.firmId) {
+            val current = locked(caller, id)
+            IfMatch.require(ifMatch, current.version)
+            views.view(kind, caller, apply(caller, current, command))
+        }
+
+    /** `POST /v1/triage-items/bulk`: `assign`, `snooze`, `done` or `priority` on each id; the problem code when one fails. */
+    fun bulk(
+        caller: Caller,
+        ids: List<UUID>,
+        command: TriageCommand,
+    ): List<BulkOutcome> {
+        inputs.requireBulkAction(command.key)
+        return ids.map { id ->
+            try {
+                transactions.inFirm(caller.firmId) {
+                    val current = locked(caller, id)
+                    caller.principal?.let {
+                        guard.require(
+                            it,
+                            Permission.fromKey(ConversationPermissions.TRIAGE_MANAGE)!!,
+                            ClientReferences.resourceOf(kind, current),
+                        )
+                    }
+                    apply(caller, current, command)
+                }
+                BulkOutcome(id, null)
+            } catch (e: ProblemException) {
+                BulkOutcome(id, e.code)
+            }
+        }
+    }
+
+    /** Applies [command] to [current] (read for update in the caller's firm transaction). */
+    fun apply(
+        caller: Caller,
+        current: StoredRecord,
+        command: TriageCommand,
+    ): StoredRecord {
+        val data = inputs.dataAfter(caller, current, command)
+        val to =
+            if (command.key in MOVES) {
+                kind.machine.targetOf(current.status, command.key) ?: throw TransitionNotAllowedException(current.status, command.key)
+            } else {
+                current.status
+            }
+        val changes = MergePatch.changedFields(current.data, data)
+        if (to == current.status && changes.isEmpty()) return current
+        val now = clock.instant()
+        val clientId = uuidIn(data, TriageItemKind.CLIENT_ID)
+        val updated = current.copy(clientId = clientId, version = current.version + 1, status = to, data = data, updatedAt = now)
+        store.writer.update(kind.table, store.rows.toRow(updated))
+        val line =
+            if (to != current.status) {
+                HistoryLine(now, caller.actorId, HistoryKind.TRANSITION, from = current.status, to = to, changes = changes)
+            } else {
+                HistoryLine(now, caller.actorId, HistoryKind.EDITED, changes = changes)
+            }
+        store.activity.add(RecordRef(caller.firmId, kind.type, current.id), line)
+        if (command.key == TriageItemKind.FILE) threads.tag(caller, updated)
+        return updated
+    }
+
+    private fun locked(
+        caller: Caller,
+        id: UUID,
+    ): StoredRecord = store.reader.findForUpdate(kind.table, caller.firmId, id)?.let(store.rows::toModel) ?: throw NotFoundException()
+
+    private companion object {
+        val MOVES = setOf(TriageItemKind.ASSIGN, TriageItemKind.SNOOZE, TriageItemKind.CLOSE)
+    }
+}

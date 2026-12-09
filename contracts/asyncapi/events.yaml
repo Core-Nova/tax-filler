@@ -28,6 +28,7 @@ info:
     | `MEMBERS` | `identity.firm.>`, `identity.member.>` | 30 days | identity-service (firm tenancy, AX04) |
     | `PRACTICE` | `practice.>` | 30 days | practice-service (AX06; the firm services keep their `client_access` from it) |
     | `WORK` | `work.>` | 30 days | work-service (AX07; job, request, approval and timesheet events and the command `work.create_from_template`) |
+    | `CONVERSATION` | `conversation.>` | 30 days | conversation-service (AX08; triage item and message events, ids and channel codes only) |
 
     **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
     stream de-duplicates within its window (120 s). Consumers are durable pull consumers with explicit
@@ -369,13 +370,13 @@ channels:
   conversationTriageItemCreated:
     address: conversation.triage.item_created.v1
     description: |
-      A triage item was created. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A triage item was created (inbound e-mail). Published by conversation-service through its outbox (AX08). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ConversationTriageItemCreated' }
   conversationMessageReceived:
     address: conversation.message.received.v1
     description: |
-      A message arrived (ids and channel only, never its text). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A message arrived (ids and channel only, never its text; `clientId` only once the thread is filed). Published by conversation-service through its outbox (AX08). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ConversationMessageReceived' }
   conversationMentionCreated:
@@ -712,7 +713,7 @@ operations:
   conversation-service_receiveIdentityMemberJoined:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
-    title: conversation-service consumes identity.member.joined.v1 (design, AX01, not built; durable `conversation-identity-member-joined`)
+    title: conversation-service consumes identity.member.joined.v1 (AX08; durable `conversation-identity-member-joined`)
   insights-service_receiveIdentityMemberJoined:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
@@ -736,7 +737,7 @@ operations:
   conversation-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
-    title: conversation-service consumes identity.member.deactivated.v1 (design, AX01, not built; durable `conversation-identity-member-deactivated`)
+    title: conversation-service consumes identity.member.deactivated.v1 (AX08; durable `conversation-identity-member-deactivated`)
   insights-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
@@ -804,7 +805,7 @@ operations:
   conversation-service_receivePracticeClientAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientAccessChanged' }
-    title: conversation-service consumes practice.client.access_changed.v1 (design, AX01, not built; durable `conversation-practice-client-access-changed`)
+    title: conversation-service consumes practice.client.access_changed.v1 (AX08; durable `conversation-practice-client-access-changed`)
   billing-service_receivePracticeClientAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientAccessChanged' }
@@ -900,7 +901,7 @@ operations:
   conversation-service_receivePracticePortalAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
-    title: conversation-service consumes practice.portal.access_changed.v1 (design, AX06, not built; durable `conversation-practice-portal-access-changed`)
+    title: conversation-service consumes practice.portal.access_changed.v1 (AX08; durable `conversation-practice-portal-access-changed`)
   billing-service_receivePracticePortalAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
@@ -1100,7 +1101,7 @@ operations:
   conversation-service_publishConversationTriageItemCreated:
     action: send
     channel: { $ref: '#/channels/conversationTriageItemCreated' }
-    title: conversation-service publishes conversation.triage.item_created.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: conversation-service publishes conversation.triage.item_created.v1 (AX08, outbox; Nats-Msg-Id = eventId)
   notification-service_receiveConversationTriageItemCreated:
     action: receive
     channel: { $ref: '#/channels/conversationTriageItemCreated' }
@@ -1112,7 +1113,7 @@ operations:
   conversation-service_publishConversationMessageReceived:
     action: send
     channel: { $ref: '#/channels/conversationMessageReceived' }
-    title: conversation-service publishes conversation.message.received.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: conversation-service publishes conversation.message.received.v1 (AX08, outbox; Nats-Msg-Id = eventId)
   notification-service_receiveConversationMessageReceived:
     action: receive
     channel: { $ref: '#/channels/conversationMessageReceived' }
@@ -1493,12 +1494,12 @@ components:
     ConversationTriageItemCreated:
       x-schema-version: 1
       name: conversation.triage.item_created.v1
-      summary: "A triage item was created. Design (AX01, not built)."
+      summary: "A triage item was created (inbound e-mail). Published by conversation-service through its outbox (AX08)."
       payload: { $ref: '#/components/schemas/ConversationTriageItemCreated' }
     ConversationMessageReceived:
       x-schema-version: 1
       name: conversation.message.received.v1
-      summary: "A message arrived (ids and channel only, never its text). Design (AX01, not built)."
+      summary: "A message arrived (ids and channel only, never its text; `clientId` only once the thread is filed). Published by conversation-service through its outbox (AX08)."
       payload: { $ref: '#/components/schemas/ConversationMessageReceived' }
     ConversationMentionCreated:
       x-schema-version: 1
@@ -2179,7 +2180,7 @@ components:
         week: { type: string, description: ISO week }
     ConversationTriageItemCreated:
       type: object
-      description: "A triage item was created. Design (AX01, not built)."
+      description: "A triage item was created (inbound e-mail). Published by conversation-service through its outbox (AX08)."
       required: [eventId, occurredAt, firmId, itemId, channel]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2191,7 +2192,7 @@ components:
         channel: { type: string, enum: [email, sms, chat, portal, phone], description: Channel code }
     ConversationMessageReceived:
       type: object
-      description: "A message arrived (ids and channel only, never its text). Design (AX01, not built)."
+      description: "A message arrived (ids and channel only, never its text; `clientId` only once the thread is filed). Published by conversation-service through its outbox (AX08)."
       required: [eventId, occurredAt, firmId, messageId, channel]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }

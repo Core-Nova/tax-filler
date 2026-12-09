@@ -104,6 +104,7 @@ export interface paths {
         /**
          * List triage items (inbound e-mail waiting for the firm)
          * @description Items from every mailbox the caller may read, oldest unassigned first unless `sort` says otherwise. Items are created by the inbound webhook and by the BFF when a portal contact tells the firm about a change; there is no create operation.
+         *     Subjects and senders are sealed at rest, so `q` is a sender's e-mail address, matched exactly (through a keyed index), never a subject.
          */
         get: operations["listTriageItems"];
         put?: never;
@@ -162,7 +163,7 @@ export interface paths {
         put?: never;
         /**
          * Run one action on many triage items (inbound e-mail waiting for the firm)
-         * @description Actions: `assign`, `snooze`, `done` (same `input` as the single commands). Partial success is reported per id.
+         * @description Actions: `assign`, `snooze`, `done`, `priority` (same `input` as the single commands). Partial success is reported per id.
          */
         post: operations["bulkTriageItems"];
         delete?: never;
@@ -222,9 +223,29 @@ export interface paths {
         put?: never;
         /**
          * File the e-mail to a client
-         * @description Tags the message thread to a client group and entity. With `saveAttachments` the attachments are sent to document-service as uploads in "To sort" (event, no body). Does not close the item; the next step is `done` or `to-task`.
+         * @description Tags the message thread (and its messages) to a client group and entity; later mail in the thread arrives filed. A client group the caller may not see is 400 `validation_failed` on `input.clientId`. With `saveAttachments` the attachments are sent to document-service as uploads in "To sort" (event, no body; not built yet: the references are kept). Does not close the item; the next step is `done` or `to-task`.
          */
         post: operations["fileTriageItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/triage-items/{id}/priority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the item urgent or normal
+         * @description Sets `priority` (AX08: the triage list shows urgent items first in the client; a new item is `normal`). Any status.
+         */
+        post: operations["prioritiseTriageItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -673,12 +694,17 @@ export interface paths {
         put?: never;
         /**
          * Inbound e-mail from the mail provider (webhook)
-         * @description The provider posts each message sent to a mailbox's inbound address. The path token identifies the mailbox
-         *     and must match; the provider's signature header is checked against the firm's webhook secret over the raw
-         *     body, and a timestamp older than five minutes is refused. A repeat of the same `messageId` answers 202 and
-         *     creates nothing. A good message creates or extends a thread, stores the body encrypted and creates a triage
-         *     item (`new`); the first message of a `setup` or `testing` mailbox makes it `live`. The event
-         *     `message.received` carries ids only. The body is never logged.
+         * @description The provider posts each message sent to a mailbox's inbound address. Before anything of the body is read: its
+         *     size (413 above the configured limit, 1 MiB by default), the provider's signature (an HMAC-SHA256 under the
+         *     provider secret from the service's configuration, over `X-Timestamp`, a dot and the raw body, so the time
+         *     cannot be replayed with another body) and the time (more than five minutes off is refused); both are 401
+         *     `invalid_signature`. Then the path token identifies the mailbox (404 when unknown or revoked, or when the
+         *     firm's `firm.conversation` is off). A repeat of the same `messageId` answers 202 and creates nothing; so does
+         *     any message to a `paused` mailbox. A good message creates or extends a thread (by `inReplyTo`), stores the
+         *     body, subject and addresses sealed (AES-GCM) and creates a triage item (`new`); the first message of a
+         *     `setup` or `testing` mailbox makes it `live`. The events `message.received` and `triage.item_created` carry
+         *     ids only. Attachments are kept as the provider's references (document-service takes them later). The body is
+         *     never logged.
          */
         post: operations["receiveInboundMail"];
         delete?: never;
@@ -917,7 +943,7 @@ export interface components {
              * @enum {string}
              */
             method: "forwarding" | "microsoft365";
-            /** @description Per-mailbox inbound address; read-only; its secret token is shown once, in the response to create */
+            /** @description Per-mailbox inbound address (`in+<token>@<inbound domain>`); read-only; its secret token is shown once, in the response to create, and masked afterwards (a retry of the create answers the masked address) */
             inboundAddress?: string;
             /** Format: date-time */
             lastReceivedAt?: string;
@@ -934,6 +960,7 @@ export interface components {
              * @example anna@example.test
              */
             fromAddress?: string;
+            /** @description Personal data, sealed at rest; the inbound subject as received */
             subject?: string;
             /** Format: date-time */
             receivedAt?: string;
@@ -953,6 +980,11 @@ export interface components {
              * @description The work-service task made by `to-task`
              */
             taskId?: string | null;
+            /**
+             * @description Set by `priority` (AX08); `normal` for a new item
+             * @enum {string}
+             */
+            priority?: "normal" | "urgent";
         };
         AssignInput: {
             /** Format: uuid */
@@ -969,6 +1001,10 @@ export interface components {
             entityId?: string;
             /** @default false */
             saveAttachments: boolean;
+        };
+        PriorityInput: {
+            /** @enum {string} */
+            priority: "normal" | "urgent";
         };
         ToTaskInput: {
             title?: string;
@@ -1680,6 +1716,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FileInput"];
+            };
+        };
+        responses: {
+            /** @description The triage item after the command */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriageItem"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    prioritiseTriageItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriorityInput"];
             };
         };
         responses: {
@@ -2691,7 +2763,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description HMAC-SHA256 of the raw body with the webhook secret, hex */
+                /** @description HMAC-SHA256 of `X-Timestamp`, a dot and the raw body under the provider secret, hex */
                 "X-Signature": string;
                 /** @description Provider time of sending (RFC 3339) */
                 "X-Timestamp": string;

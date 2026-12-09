@@ -124,3 +124,13 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # Firm workspace (AX08): conversation-service as a whole; off, every /v1 route of the service answers 404 and the
+  # inbound webhook takes nothing for the firm. Targeting key is the firm (token `ws`).
+  firm.conversation:
+    description: conversation-service (mailboxes, inbound e-mail and triage; threads, chat, firm e-mail, comments and templates in later slices) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

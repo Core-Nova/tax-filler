@@ -1,0 +1,55 @@
+package bg.taxfiller.conversation.service
+
+import bg.taxfiller.conversation.model.Caller
+import bg.taxfiller.conversation.model.TriageItemKind
+import bg.taxfiller.conversation.repository.SnoozeSweepReader
+import bg.taxfiller.records.HistoryKind
+import bg.taxfiller.records.HistoryLine
+import bg.taxfiller.records.RecordRef
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * Wakes snoozed triage items whose time has come: back to `assigned` when the item has an assignee, else `new`, by
+ * the system. The due items are found across firms; each is then changed in a transaction bound to its own firm.
+ */
+class SnoozeSweepService(
+    core: RecordCore,
+    private val due: SnoozeSweepReader,
+) {
+    private val store = core.store
+    private val transactions = core.transactions
+    private val clock = core.clock
+
+    /** One pass over at most [batchSize] items; returns how many woke. */
+    fun runOnce(batchSize: Int): Int {
+        val now = clock.instant()
+        val items = transactions.withoutFirm { due.due(now, batchSize) }
+        return items.count { (firmId, id) -> transactions.inFirm(firmId) { wake(firmId, id, now) } }
+    }
+
+    private fun wake(
+        firmId: UUID,
+        id: UUID,
+        now: Instant,
+    ): Boolean {
+        val kind = TriageItemKind
+        val item = store.reader.findForUpdate(kind.table, firmId, id)?.let(store.rows::toModel) ?: return false
+        val until = item.data.path(kind.SNOOZED_UNTIL).asText("")
+        if (item.status != kind.SNOOZED || until.isEmpty() || Instant.parse(until).isAfter(now)) return false
+        val to = if (item.data.path(kind.ASSIGNEE_ID).isTextual) kind.ASSIGNED else kind.NEW
+        val data = item.data.deepCopy().apply { remove(kind.SNOOZED_UNTIL) }
+        store.writer.update(kind.table, store.rows.toRow(item.copy(version = item.version + 1, status = to, data = data, updatedAt = now)))
+        val line =
+            HistoryLine(
+                now,
+                Caller.system(firmId).actorId,
+                HistoryKind.TRANSITION,
+                from = item.status,
+                to = to,
+                changes = listOf(kind.SNOOZED_UNTIL),
+            )
+        store.activity.add(RecordRef(firmId, kind.type, id), line)
+        return true
+    }
+}

@@ -1,0 +1,59 @@
+server:
+  port: 8093
+
+spring:
+  application:
+    name: conversation-service
+  datasource:
+    url: ${CONVERSATION_DB_URL:jdbc:postgresql://localhost:5432/conversation}
+    username: ${CONVERSATION_DB_USER:conversation_svc}
+    password: ${CONVERSATION_DB_PASSWORD:dev-service}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+taxfiller:
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+    # the mail provider's inbound webhook carries no token; its X-Signature is verified instead
+    public-paths: /actuator/health/**,/actuator/info,/v1/inbound/*
+  conversation:
+    nats-url: ${NATS_URL:nats://localhost:4222}
+    # the durable consumers: identity member events, practice client and portal access events
+    consumers-enabled: ${CONVERSATION_CONSUMERS_ENABLED:true}
+    outbox:
+      # publishes conversation.* events and audit.decision.v1 records written in the change's transaction
+      relay-enabled: ${CONVERSATION_OUTBOX_RELAY_ENABLED:true}
+      interval-ms: 2000
+    inbound:
+      # HMAC-SHA256 key shared with the mail provider for /v1/inbound/{mailboxToken} (X-Signature over X-Timestamp,
+      # a dot and the raw body). Empty refuses every inbound call; set it from a secret.
+      signing-secret: ${CONVERSATION_INBOUND_SECRET:}
+      max-bytes: ${CONVERSATION_INBOUND_MAX_BYTES:1048576}
+      max-skew-seconds: 300
+      domain: ${CONVERSATION_INBOUND_DOMAIN:inbound.taxfiller.localhost}
+    crypto:
+      # CONVERSATION_BODY_KEYS = kid1:base64key,kid2:base64key (32 bytes each); empty = development key, refused behind https
+      body-keys: ${CONVERSATION_BODY_KEYS:}
+      active-key: ${CONVERSATION_BODY_KEY_ACTIVE:}
+    snooze:
+      # wakes snoozed triage items whose time has come
+      sweep-enabled: ${CONVERSATION_SNOOZE_SWEEP_ENABLED:true}
+      interval-ms: 60000
+    flags:
+      # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml). Until the
+      # service reads admin-service's snapshot (it needs a service token), this is how an environment turns on
+      # `firm.conversation`; everything else keeps its registry default.
+      enabled: ${CONVERSATION_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}

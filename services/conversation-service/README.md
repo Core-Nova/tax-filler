@@ -1,0 +1,60 @@
+# conversation-service
+
+The firm's conversations (AX08): shared and personal mailboxes with per-mailbox inbound addresses, the mail
+provider's signed inbound webhook, and triage items (assign, snooze, file to a client, done, priority, bulk), on the
+record pattern of [libs/records](../../libs/records/README.md). Subjects, addresses and message bodies are sealed at
+rest. Threads, client chat and comments (slice B), firm e-mail and templates (slice C) follow.
+Contract: [openapi/conversation.yaml](../../contracts/openapi/conversation.yaml); rules and what is built:
+[SKILL.md](SKILL.md).
+
+## Run, build, test
+
+Port **8093**. Needs JDK 21 and, from the repository root, `pnpm infra:up` (PostgreSQL database `conversation`,
+NATS). On a PostgreSQL volume created before this service existed, create the database and role once with
+`pnpm vm vm-service-db.sh conversation`. Write `./gradlew` on macOS and Linux, `.\gradlew.bat` on Windows.
+
+| What                                   | Command                                                                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Run it with everything else            | `pnpm dev:stack`, or `pnpm dev:stack -- --only conversation`                                                            |
+| Run from Gradle                        | `./gradlew :services:conversation-service:bootRun` (set `CONVERSATION_FLAGS_ENABLED=firm.conversation` to switch it on) |
+| Build, tests, ktlint, detekt, ArchUnit | `./gradlew :services:conversation-service:check` (needs `pnpm infra:up`: PostgreSQL)                                    |
+| Image (build context: repository root) | `docker build -f services/conversation-service/Dockerfile -t taxfiller/conversation-service:dev .`                      |
+
+Tests use the local database `conversation` (role `conversation_svc`), each JVM in a throwaway schema; the NATS
+consumers, the outbox relay and the snooze sweep are switched off and driven by the tests.
+
+## Configuration
+
+| Property / variable                                                       | Default                                                                            | Meaning                                                                                                       |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `CONVERSATION_DB_URL`, `CONVERSATION_DB_USER`, `CONVERSATION_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/conversation`, `conversation_svc`, `dev-service` | Database                                                                                                      |
+| `NATS_URL`                                                                | `nats://localhost:4222`                                                            | JetStream (outbox relay, consumers)                                                                           |
+| `CONVERSATION_CONSUMERS_ENABLED`                                          | `true`                                                                             | Consumers of the identity member events and practice's client and portal access events                       |
+| `CONVERSATION_OUTBOX_RELAY_ENABLED`                                       | `true`                                                                             | Publishes `conversation.*` events and `audit.decision.v1` from the outbox                                     |
+| `CONVERSATION_INBOUND_SECRET`                                             | empty (every inbound call refused)                                                 | HMAC key shared with the mail provider (`X-Signature` over `X-Timestamp`, `.` and the body). Never logged     |
+| `CONVERSATION_INBOUND_MAX_BYTES`                                          | `1048576`                                                                          | Largest webhook body (413 above)                                                                              |
+| `CONVERSATION_INBOUND_DOMAIN`                                             | `inbound.taxfiller.localhost`                                                      | Domain of the inbound addresses (`in+<token>@<domain>`)                                                       |
+| `CONVERSATION_BODY_KEYS`, `CONVERSATION_BODY_KEY_ACTIVE`                  | empty (development key, refused behind https)                                      | AES-256 keys sealing subjects, addresses and bodies (`kid:base64,...`) and the one new values use             |
+| `CONVERSATION_SNOOZE_SWEEP_ENABLED`                                       | `true`                                                                             | Wakes snoozed triage items every minute                                                                       |
+| `CONVERSATION_FLAGS_ENABLED`                                              | empty                                                                              | Flags on for everyone here, e.g. `firm.conversation` (default off: 404)                                       |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                                    | `http://localhost:8081/...`                                                        | Token verification                                                                                            |
+
+## Layout
+
+`controller/` (mailboxes, triage, the inbound webhook, `RecordEndpoints`, `RequestProblems`), `service/` (query,
+command, transition, the record loader, mailbox create and rules, triage commands and bulk, thread tagging, the
+inbound webhook, the snooze sweep, sealed fields, the access projection), `repository/` (`JdbcRecordRepository` over
+`mailbox`, `triage_item`, `thread`, `message`; sealed content, mailbox tokens, inbound messages, the sweep's read),
+`crypto/` (AES-GCM body cipher and keys, the webhook HMAC), `entity/`, `dto/`, `model/` (record kinds and state
+machines, caller, ports, inbound mail), `mapper/`, `event/` (outbox events, consumers, relay and sweep timers),
+`config/`. Migration: `src/main/resources/db/migration/V1__conversation.sql`.
+
+## Deployment
+
+`deploy/k8s/base/apps/conversation-service/` holds a ConfigMap, Deployment and Service (port 8093); the body keys come
+from `app-credentials` (`CONVERSATION_BODY_KEYS`, `CONVERSATION_BODY_KEY_ACTIVE`, generated from the overlays'
+`app-secrets.env.example`) and the provider secret from the optional Secret `conversation-inbound`. Not yet listed in
+`deploy/k8s/base/apps/kustomization.yaml`: list it, add its overlay patches in `scripts/k8s-gen-overlays.mjs`, a
+NetworkPolicy hop from the BFF and the gateway route `/webhooks/mail/*`, then `pnpm k8s:gen`, once the image is
+pushed. The cluster's PostgreSQL creates the `conversation` database on a new volume
+(`deploy/k8s/base/data/postgres.yaml`); an existing one needs it created by hand.
