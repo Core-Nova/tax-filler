@@ -1,0 +1,82 @@
+# Cookie registry: the single source of the cookie tables in the cookie notices
+# (docs/legal/cookie-notice.bg.md and cookie-notice.en.md).
+#
+# `node scripts/legal-cookies.mjs`          renders the tables into both notices
+# `node scripts/legal-cookies.mjs --check`  (pnpm legal:check) fails when a cookie the code sets is
+#                                           missing here, or a notice is out of date
+#
+# Add an entry here in the same change that adds a cookie in apps/bff or services/identity-service.
+# `names` lists every name the code can use (the `__Host-` form is used behind TLS, the plain form in
+# development). `category` is `essential` only when the service cannot work without the cookie.
+# Everything below was read from the code on 2026-12-10; lifetimes marked [verify] need a second look.
+cookies:
+  - id: bff-session
+    names: ['__Host-tf_session', 'tf_session']
+    setBy: apps/bff (app.ts, sessionCookieName in config.ts)
+    category: essential
+    purpose:
+      bg: Поддържа входа ви в приложението в браузъра (идентификатор на сесия; данните са на сървъра).
+      en: Keeps you signed in to the web app (a session identifier; the data stays on the server).
+    lifetime:
+      bg: до затваряне на браузъра; на сървъра изтича след 30 минути неактивност [verify]
+      en: until the browser is closed; the server ends it after 30 minutes without activity [verify]
+    path: /
+    httpOnly: true
+    secure: tls
+    sameSite: Lax
+  - id: bff-login
+    names: ['tf_login']
+    setBy: apps/bff (app.ts, LOGIN_COOKIE)
+    category: essential
+    purpose:
+      bg: Свързва започнатия вход с този браузър (защита срещу подменена връзка за вход).
+      en: Binds a sign-in attempt to this browser (protects against a sign-in link prepared elsewhere).
+    lifetime:
+      bg: 10 минути; изтрива се при завършване на входа
+      en: 10 minutes; removed when sign-in completes
+    path: /api/v1/auth
+    httpOnly: true
+    secure: tls
+    sameSite: Lax
+  - id: bff-admin-session
+    names: ['__Host-tf_admin', 'tf_admin']
+    setBy: apps/bff (routes/adminAuth.ts, adminCookieName in config.ts)
+    category: essential
+    purpose:
+      bg: Сесия на административния панел; само за служители, не се задава на гражданите, които подават декларация.
+      en: Session of the admin panel; for staff only, not set for people filing a return.
+    lifetime:
+      bg: до затваряне на браузъра; на сървъра изтича след 15 минути неактивност [verify]
+      en: until the browser is closed; the server ends it after 15 minutes without activity [verify]
+    path: /
+    httpOnly: true
+    secure: tls
+    sameSite: Lax
+  - id: bff-admin-login
+    names: ['tf_admin_login']
+    setBy: apps/bff (routes/adminAuth.ts, LOGIN_COOKIE)
+    category: essential
+    purpose:
+      bg: Свързва вход в административния панел с браузъра, който го е започнал; само за служители.
+      en: Binds an admin panel sign-in to the browser that started it; for staff only.
+    lifetime:
+      bg: 10 минути; изтрива се при завършване на входа
+      en: 10 minutes; removed when sign-in completes
+    path: /api/admin/auth
+    httpOnly: true
+    secure: tls
+    sameSite: Lax
+  - id: identity-session
+    names: ['identity_session', '__Host-identity']
+    setBy: services/identity-service (application.yml server.servlet.session.cookie, SessionCookieCustomizer)
+    category: essential
+    purpose:
+      bg: Сесия на страниците за вход, регистрация и втора стъпка (разпознава ви при пренасочването от приложението и пази защитата срещу подправени заявки).
+      en: Session of the sign-in, registration and second-step pages (recognises you on the redirect from the app and holds the protection against forged requests).
+    lifetime:
+      bg: до затваряне на браузъра; продължителността на сървъра е по подразбиране на Spring Boot, 30 минути [verify]
+      en: until the browser is closed; the server side uses the Spring Boot default of 30 minutes [verify]
+    path: / [verify]
+    httpOnly: true
+    secure: https
+    sameSite: Lax
