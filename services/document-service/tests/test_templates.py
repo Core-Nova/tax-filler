@@ -80,6 +80,9 @@ def test_shipped_templates_load_and_cover_the_supported_types():
         ("sb_45_1", "stacked_table"),
         ("sb_45_5", "standard"),
         ("smetka_izplateni_sumi", "standard"),
+        ("invoice", "standard"),
+        ("bank_statement", "standard"),
+        ("payroll", "standard"),
     }  # the *.example.yaml file is not loaded as a live template
 
 

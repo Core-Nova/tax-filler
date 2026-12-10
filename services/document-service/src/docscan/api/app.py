@@ -13,15 +13,20 @@ from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from docscan.firm.config import FileAccessDeps, build_file_service
+from docscan.firm.controller import router as files_router
+from docscan.flags import FlagStore
+
 from .audit import DecisionAuditor
-from .auth import InvalidTokenError, Principal, TokenVerifier
+from .auth import Principal, TokenVerifier
 from .bus import Bus
 from .config import Settings
 from .db import Database
 from .export import router as export_router
 from .logs import actor_var, request_id_var
 from .logs import configure as configure_logging
-from .problems import ProblemError, install_handlers, not_found, unauthenticated
+from .principal import authenticate
+from .problems import ProblemError, install_handlers, not_found
 from .revoked import RevokedGrantCache, RevokedGrantFollower
 from .service import DocumentService
 from .storage import Storage
@@ -43,6 +48,8 @@ class Components:
     service: DocumentService
     audit: DecisionAuditor | None = None
     revoked: RevokedGrantCache | None = None
+    files: Any = None  # docscan.firm.service.FileService (AX11)
+    flags: FlagStore | None = None
 
 
 def build_components(
@@ -54,7 +61,9 @@ def build_components(
     audit = DecisionAuditor(s, bus)
     revoked = RevokedGrantCache()
     service = DocumentService(s, db, storage, bus, audit, revoked)
-    return Components(s, db, storage, bus, verifier, service, audit, revoked)
+    flags = FlagStore()
+    files = build_file_service(s, db, storage, bus, FileAccessDeps(flags, audit))
+    return Components(s, db, storage, bus, verifier, service, audit, revoked, files, flags)
 
 
 class CreateDocument(BaseModel):
@@ -90,6 +99,7 @@ def create_app(components: Components | None = None) -> FastAPI:
     install_handlers(app)
     app.include_router(export_router, prefix=API_PREFIX)
     app.include_router(version_router)
+    app.include_router(files_router)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -115,20 +125,7 @@ def create_app(components: Components | None = None) -> FastAPI:
         )
         return response
 
-    async def principal(request: Request) -> Principal:
-        header = request.headers.get("authorization", "")
-        scheme, _, token = header.partition(" ")
-        if scheme.lower() != "bearer" or not token.strip():
-            raise unauthenticated()
-        try:
-            p = c.verifier.verify(token.strip())
-        except InvalidTokenError:
-            raise unauthenticated("invalid_token") from None
-        actor_var.set(p.audit_actor)
-        request.state.actor = p.audit_actor
-        return p
-
-    Auth = Annotated[Principal, Depends(principal)]
+    Auth = Annotated[Principal, Depends(authenticate)]
 
     # ------------------------------------------------------------------ health
     @app.get("/health/live")

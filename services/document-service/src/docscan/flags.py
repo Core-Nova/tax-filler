@@ -1,0 +1,122 @@
+"""Feature flags (flags/README.md): the flag client this service reads its flags through.
+
+A port of the evaluation in libs/flags (``FlagEvaluator``) and packages/flags (``evaluate``);
+flags/test-vectors.json is run against it too. ``CODE_DEFAULTS`` holds the registry default of
+every flag this service reads (a test compares it with flags/registry.yaml). A ``FlagStore``
+evaluates against the last admin-service snapshot it was given (``replace``) and the code
+defaults before the first one, so a missing admin-service never turns a flag on.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import threading
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+BUCKETS = 100
+
+# The flags document-service reads, with their registry defaults.
+FIRM_FILES = "firm.files"
+CODE_DEFAULTS: dict[str, bool] = {FIRM_FILES: False}
+
+
+@dataclass(frozen=True)
+class FlagRule:
+    """Targeting of one flag in one environment (contract of admin-service's snapshot)."""
+
+    everyone: bool = False
+    percentage: int | None = None
+    allow_list: frozenset[str] = frozenset()
+    roles: frozenset[str] = frozenset()
+
+
+def bucket(flag_key: str, subject: str) -> int:
+    """First four bytes of sha256("flagKey:subject"), unsigned big-endian, modulo 100."""
+    digest = hashlib.sha256(f"{flag_key}:{subject}".encode()).digest()
+    return int.from_bytes(digest[:4], "big") % BUCKETS
+
+
+def matches(flag_key: str, rule: FlagRule, subject: str | None, roles: Iterable[str]) -> bool:
+    """Everyone, the allow list, a role, or a bucket below the percentage."""
+    in_rollout = (
+        rule.percentage is not None
+        and subject is not None
+        and bucket(flag_key, subject) < rule.percentage
+    )
+    return (
+        rule.everyone
+        or (subject is not None and subject in rule.allow_list)
+        or any(role in rule.roles for role in roles)
+        or in_rollout
+    )
+
+
+def evaluate(
+    flag_key: str,
+    default: bool,
+    rule: FlagRule | None,
+    subject: str | None,
+    roles: Iterable[str] = (),
+) -> bool:
+    """A boolean flag: the default without a rule; with one, on exactly when the subject matches."""
+    if rule is None:
+        return default
+    return matches(flag_key, rule, subject, roles)
+
+
+def _strings(value: Any) -> frozenset[str]:
+    if not isinstance(value, list):
+        return frozenset()
+    return frozenset(v for v in value if isinstance(v, str))
+
+
+def parse_rule(raw: Any) -> FlagRule | None:
+    """A snapshot rule (``everyone``, ``percentage``, ``allowList``, ``roles``); None if absent."""
+    if not isinstance(raw, Mapping):
+        return None
+    percentage = raw.get("percentage")
+    whole = isinstance(percentage, int) and not isinstance(percentage, bool)
+    return FlagRule(
+        everyone=raw.get("everyone") is True,
+        percentage=percentage if whole else None,
+        allow_list=_strings(raw.get("allowList")),
+        roles=_strings(raw.get("roles")),
+    )
+
+
+class FlagClient(Protocol):
+    """How code asks for a flag; the targeting key is the subject (for the firm flags: the firm)."""
+
+    def enabled(self, key: str, subject: str | None, roles: Iterable[str] = ()) -> bool: ...
+
+
+class FlagStore:
+    """The snapshot being evaluated; thread-safe (requests run in worker threads)."""
+
+    def __init__(self, defaults: Mapping[str, bool] | None = None):
+        self._defaults = dict(CODE_DEFAULTS if defaults is None else defaults)
+        self._rules: dict[str, FlagRule | None] = {}
+        self._lock = threading.Lock()
+
+    def replace(self, snapshot: Mapping[str, Any]) -> None:
+        """Swaps in admin-service's snapshot (``{"flags": [{"key", "rule"}...]}``)."""
+        flags = snapshot.get("flags")
+        rules = {
+            str(f["key"]): parse_rule(f.get("rule"))
+            for f in (flags if isinstance(flags, list) else [])
+            if isinstance(f, Mapping) and "key" in f
+        }
+        with self._lock:
+            self._rules = rules
+
+    def set_rule(self, key: str, rule: FlagRule | None) -> None:
+        """One override (tests and local runs)."""
+        with self._lock:
+            self._rules = {**self._rules, key: rule}
+
+    def enabled(self, key: str, subject: str | None, roles: Iterable[str] = ()) -> bool:
+        with self._lock:
+            rule = self._rules.get(key)
+        return evaluate(key, self._defaults.get(key, False), rule, subject, roles)

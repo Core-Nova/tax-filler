@@ -47,6 +47,9 @@ LAYOUTS: tuple[tuple[str, str], ...] = (
     ("sb_45_1", "stacked_table"),
     ("sb_45_5", "standard"),
     ("smetka_izplateni_sumi", "standard"),
+    ("invoice", "standard"),
+    ("bank_statement", "standard"),
+    ("payroll", "standard"),
 )
 VARIANTS = ("clean", "rot_p5", "rot_m5_photo", "blur", "shadow", "noisy_jpeg", "perspective")
 
@@ -648,11 +651,176 @@ def _draw_smetka(v: dict[str, Any]) -> Sheet:
     return s
 
 
+# --------------------------------------------------------------------------- firm documents (AX11)
+# What firms receive most for bookkeeping: invoices (sales and purchase alike: which side is the
+# client is the firm's choice, not the scanner's), bank statements and payroll summaries. Made-up
+# companies, valid-checksum identifiers and IBANs with the reserved TEST bank code only.
+
+_BANKS = ("Тестова Банка АД", "Примерна Банка АД", "Образцова Банка АД")
+_GOODS = ("Счетоводни услуги", "Консумативи", "Наем на техника", "Абонамент", "Транспорт")
+_TRANSFERS = ("Превод от клиент", "Превод към доставчик", "Такса обслужване", "Вноска в брой")
+
+
+def _date_text(d: date) -> str:
+    return f"{d.day:02d}.{d.month:02d}.{d.year}"
+
+
+def _labelled(s: Sheet, y: float, label: str, value: str, right: bool = False) -> None:
+    """A label at the left and its value at x = 112 mm (or right-aligned at 192 mm)."""
+    s.text(24, y, label, 9)
+    if right:
+        s.text(192, y, value, 9.5, False, "r")
+    else:
+        s.text(112, y, value, 10)
+
+
+def _invoice_values(rng: random.Random) -> dict[str, Any]:
+    year = rng.randint(2024, 2026)
+    lines = [(rng.choice(_GOODS), _amount(rng, 20, 3_000)) for _ in range(rng.randint(1, 4))]
+    base = sum((a for _, a in lines), Decimal("0.00"))
+    vat = _q(base * Decimal("0.20"))
+    supplier_eik = make_eik(rng)
+    return {
+        "invoice_number": f"{rng.randint(1, 99_999):010d}",
+        "invoice_date": date(year, rng.randint(1, 12), rng.randint(1, 28)),
+        "supplier_name": make_company(rng),
+        "supplier_eik": supplier_eik,
+        "supplier_vat_number": "BG" + supplier_eik,
+        "recipient_name": make_company(rng),
+        "recipient_eik": make_eik(rng),
+        "tax_base": base,
+        "vat_amount": vat,
+        "total_amount": base + vat,
+        "_lines": lines,
+    }
+
+
+def _draw_invoice(v: dict[str, Any]) -> Sheet:
+    """A plain invoice: number and date, supplier and recipient, the lines, base, VAT and total."""
+    s = Sheet()
+    s.text(105, 22, "ФАКТУРА", 18, True, "c")
+    s.text(105, 29, "ОРИГИНАЛ", 9, False, "c")
+    _labelled(s, 40, "Номер на фактурата:", v["invoice_number"])
+    _labelled(s, 47, "Дата на издаване:", _date_text(v["invoice_date"]))
+    _labelled(s, 58, "Наименование на доставчика:", v["supplier_name"])
+    _labelled(s, 65, "ЕИК на доставчика:", v["supplier_eik"])
+    _labelled(s, 72, "ДДС номер на доставчика:", v["supplier_vat_number"])
+    _labelled(s, 83, "Наименование на получателя:", v["recipient_name"])
+    _labelled(s, 90, "ЕИК на получателя:", v["recipient_eik"])
+    s.hline(15, 195, 98)
+    s.text(24, 104, "Наименование на стоката или услугата", 8.5, True)
+    s.text(192, 104, "Стойност", 8.5, True, "r")
+    y = 112.0
+    for name, amount in v["_lines"]:
+        s.text(24, y, name, 9)
+        s.text(192, y, fmt_money(amount), 9, False, "r")
+        y += 7
+    s.hline(15, 195, y)
+    _labelled(s, y + 8, "Данъчна основа:", fmt_money(v["tax_base"]), right=True)
+    _labelled(s, y + 15, "Сума на ДДС:", fmt_money(v["vat_amount"]), right=True)
+    _labelled(s, y + 22, "Сума за плащане:", fmt_money(v["total_amount"]), right=True)
+    s.text(24, y + 36, "Основание на сделката: продажба", 8)
+    return s
+
+
+def _bank_statement_values(rng: random.Random) -> dict[str, Any]:
+    year, month = rng.randint(2024, 2026), rng.randint(1, 12)
+    opening = _amount(rng, 0, 60_000)
+    moves = [(rng.choice(_TRANSFERS), _amount(rng, 5, 8_000)) for _ in range(rng.randint(2, 6))]
+    debit = sum((a for t, a in moves if "към" in t or "Такса" in t), Decimal("0.00"))
+    credit = sum((a for t, a in moves if not ("към" in t or "Такса" in t)), Decimal("0.00"))
+    return {
+        "account_holder": make_company(rng),
+        "iban": make_iban(rng),
+        "period_from": date(year, month, 1),
+        "period_to": date(year, month, 28),
+        "opening_balance": opening,
+        "total_debit": debit,
+        "total_credit": credit,
+        "closing_balance": opening + credit - debit,
+        "_bank": rng.choice(_BANKS),
+        "_moves": moves,
+    }
+
+
+def _draw_bank_statement(v: dict[str, Any]) -> Sheet:
+    """A monthly statement: bank, holder, IBAN, period, movements, then the balances."""
+    s = Sheet()
+    s.text(20, 18, v["_bank"], 11, True)
+    s.text(105, 32, "ИЗВЛЕЧЕНИЕ ПО СМЕТКА", 15, True, "c")
+    _labelled(s, 44, "Титуляр:", v["account_holder"])
+    _labelled(s, 51, "IBAN:", v["iban"])
+    _labelled(s, 58, "Период от:", _date_text(v["period_from"]))
+    _labelled(s, 65, "Период до:", _date_text(v["period_to"]))
+    _labelled(s, 76, "Начално салдо:", fmt_money(v["opening_balance"]), right=True)
+    s.hline(15, 195, 82)
+    s.text(24, 88, "Движения по сметката", 8.5, True)
+    y = 96.0
+    for text, amount in v["_moves"]:
+        s.text(24, y, text, 9)
+        s.text(192, y, fmt_money(amount), 9, False, "r")
+        y += 7
+    s.hline(15, 195, y)
+    _labelled(s, y + 8, "Общо дебит:", fmt_money(v["total_debit"]), right=True)
+    _labelled(s, y + 15, "Общо кредит:", fmt_money(v["total_credit"]), right=True)
+    _labelled(s, y + 22, "Крайно салдо:", fmt_money(v["closing_balance"]), right=True)
+    return s
+
+
+def _payroll_values(rng: random.Random) -> dict[str, Any]:
+    year, month = rng.randint(2024, 2026), rng.randint(1, 12)
+    people = [(make_person(rng)[0], _amount(rng, 1_100, 6_000)) for _ in range(rng.randint(2, 6))]
+    gross = sum((g for _, g in people), Decimal("0.00"))
+    contributions = _q(gross * Decimal("0.1378"))
+    tax = _q((gross - contributions) * Decimal("0.10"))
+    return {
+        "employer_name": make_company(rng),
+        "employer_eik": make_eik(rng),
+        "payroll_period": f"{month:02d}.{year}",
+        "employee_count": str(len(people)),
+        "gross_total": gross,
+        "contributions_total": contributions,
+        "tax_total": tax,
+        "net_total": gross - contributions - tax,
+        "_people": people,
+    }
+
+
+def _draw_payroll(v: dict[str, Any]) -> Sheet:
+    """A payroll summary (ведомост): employer, month, one line per employee, then the totals."""
+    s = Sheet()
+    s.text(105, 22, "ВЕДОМОСТ ЗА ЗАПЛАТИ", 15, True, "c")
+    _labelled(s, 34, "Наименование на работодателя:", v["employer_name"])
+    _labelled(s, 41, "ЕИК на работодателя:", v["employer_eik"])
+    _labelled(s, 48, "За месец:", v["payroll_period"])
+    _labelled(s, 55, "Брой служители:", v["employee_count"])
+    s.hline(15, 195, 61)
+    s.text(24, 67, "Служител", 8.5, True)
+    s.text(192, 67, "Брутно", 8.5, True, "r")
+    y = 75.0
+    for name, amount in v["_people"]:
+        s.text(24, y, name, 9)
+        s.text(192, y, fmt_money(amount), 9, False, "r")
+        y += 7
+    s.hline(15, 195, y)
+    _labelled(s, y + 8, "Общо брутно възнаграждение:", fmt_money(v["gross_total"]), right=True)
+    _labelled(
+        s, y + 15, "Осигурителни вноски за сметка на служителите:",
+        fmt_money(v["contributions_total"]), right=True,
+    )  # fmt: skip
+    _labelled(s, y + 22, "Удържан данък общо:", fmt_money(v["tax_total"]), right=True)
+    _labelled(s, y + 29, "Общо за изплащане:", fmt_money(v["net_total"]), right=True)
+    return s
+
+
 _BUILDERS = {
     ("sb_45_1", "label_value"): (_sb_45_1_values, _draw_sb_45_1_label_value),
     ("sb_45_1", "stacked_table"): (_sb_45_1_values, _draw_sb_45_1_stacked_table),
     ("sb_45_5", "standard"): (_sb_45_5_values, _draw_sb_45_5),
     ("smetka_izplateni_sumi", "standard"): (_smetka_values, _draw_smetka),
+    ("invoice", "standard"): (_invoice_values, _draw_invoice),
+    ("bank_statement", "standard"): (_bank_statement_values, _draw_bank_statement),
+    ("payroll", "standard"): (_payroll_values, _draw_payroll),
 }
 
 

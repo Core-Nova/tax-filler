@@ -21,7 +21,6 @@ from anyio import from_thread
 from docscan.authz import (
     Decision,
     DecisionMeta,
-    Person,
     Resource,
     fails_closed,
     keeps_record,
@@ -58,7 +57,7 @@ class DecisionAuditor:
         self, principal: Principal, permission: str, resource: Resource, decision: Decision
     ) -> None:
         """Call from a worker thread (sync endpoints, ``to_thread``); raises 503 when it must."""
-        subject = Person(sub=principal.subject, actor=principal.actor, roles=principal.roles)
+        subject = principal.person()
         meta = DecisionMeta(
             str(uuid.uuid4()), self._now(), self.s.service_name, request_id_var.get()
         )

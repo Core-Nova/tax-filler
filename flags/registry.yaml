@@ -175,3 +175,13 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # Firm workspace (AX11): document-service's firm files (/v1/files); off, every /v1/files route answers 404. Targeting
+  # key is the firm (token `ws`).
+  firm.files:
+    description: document-service firm files (per client group, entity, year and kind; upload, sort, check, book, bin, history) for firm members and portal contacts
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

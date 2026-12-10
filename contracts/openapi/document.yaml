@@ -23,6 +23,22 @@ info:
     concurrency (`If-Match`) is not used: documents have no client-editable fields.
     Errors are problem details (`application/problem+json`, RFC 9457) with a stable `code`.
     Events are described in `contracts/asyncapi/events.yaml`.
+
+    **Firm files (AX11, `/v1/files`, flag `firm.files`).** The files a firm keeps per client group (and optionally one
+    entity of it), year and kind; the folders are year and kind (`FileData.folder`). They follow the firm record
+    pattern (libs/records): `RecordEnvelope`, list with `counts` and `folders`, read with `ETag`, create with
+    `Idempotency-Key`, edit (move, rename) with `If-Match` and merge patch, transitions, history, delete to the bin.
+    Upload works as for documents: `POST /v1/files` returns the record (`uploading`) with an `upload` ticket
+    (pre-signed PUT, 10 minutes); `complete` checks the bytes and gives `to_sort` (no kind yet) or `received`, or
+    `rejected` (422). Statuses: `to_sort` -> `received` -> `reviewed` -> `booked` (locked: `lockReason`
+    `file_booked`; `reopen` goes back to `reviewed`), side states `unreadable` and `not_needed`. The firm comes from
+    the token `ws`; every row carries `firm_id` and PostgreSQL row-level security holds it. Members: `client.read` to
+    read, `job.write` to upload and change (two-step sign-in required); a restricted client is 404 for members not
+    assigned to it. Portal contacts (`ws_roles: [contact]`): `portal.read` to read the files shared with them and
+    their own uploads, `portal.upload` to upload (source `portal`), both only through a portal access to the file's
+    client and entity; they change nothing. A file of another firm, or one the caller may not see, is 404
+    `not_found`. A file uploaded for a request item publishes `document.received` (ids only). With the flag off for
+    the firm, every `/v1/files` route answers 404.
 servers:
   - url: http://localhost:8085
 security:
@@ -163,6 +179,247 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files:
+    get:
+      operationId: listFiles
+      summary: Firm files, newest first
+      description: |
+        Files of the caller's firm that the caller may see. `counts` (files per status) and `folders` (year and kind with
+        counts, for the given client and entity) come with the first page only. A portal contact must name `client`.
+        `deleted=true` lists the bin (members only).
+      x-permission: client.read
+      x-permission-note: 'Portal contacts: portal.read on the client, files shared with them and their own uploads only.'
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: Entity id, schema: { type: string, format: uuid } }
+        - { name: year, in: query, required: false, schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/FileKind' } }
+        - { name: status, in: query, required: false, description: 'A status key, or several separated by commas', schema: { type: string, maxLength: 200 } }
+        - { name: q, in: query, required: false, description: Part of the file name (case ignored), schema: { type: string, maxLength: 200 } }
+        - { name: deleted, in: query, required: false, description: The bin instead of the folders, schema: { type: boolean, default: false } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of files
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FilePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      operationId: createFile
+      summary: Register a firm file and get a pre-signed upload URL
+      description: |
+        The record is `uploading` until `complete`. A retry with the same `Idempotency-Key` gives the same file (with a
+        fresh URL while it waits); the same key with another body is 422 `idempotency_key_reused`. A portal contact's
+        file is `source: portal` and `shared: true`. 422 `unsupported_content_type` (PDF, JPEG, PNG only) or
+        `file_too_large` (20 MB).
+      x-permission: job.write
+      x-permission-note: 'Portal contacts: portal.upload on the client (and entity).'
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileCreate' }
+      responses:
+        '201':
+          description: The file (`uploading`) and where to PUT the bytes
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}:
+    get:
+      operationId: getFile
+      summary: Read one firm file
+      x-permission: client.read
+      x-permission-note: 'Portal contacts: portal.read on the client, files shared with them and their own uploads only.'
+      parameters: [{ $ref: '#/components/parameters/FileId' }]
+      responses:
+        '200':
+          description: The file
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      operationId: editFile
+      summary: Move or rename a firm file
+      description: |
+        Merge patch: `clientId`, `entityId`, `year`, `kind`, `period` (move), `name` (rename), `note`, `shared`; other
+        properties are ignored, and `clientId`, `year` and `name` cannot be removed (422 `field_required`). Moving to
+        another client or entity is decided on the target too. Giving a `to_sort` file a kind moves it to `received`.
+        409 `record_locked` (`file_booked`) for a booked file; 409 `transition_not_allowed` for one in the bin or not
+        uploaded yet.
+      x-permission: job.write
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/FilePatch' }
+      responses:
+        '200':
+          description: The file after the change
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      operationId: deleteFile
+      summary: Move a firm file to the bin
+      description: The file leaves the folders (`deletedAt` set; `deleted=true` lists the bin). 409 `record_locked` for a booked file.
+      x-permission: job.write
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: In the bin }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}/complete:
+    post:
+      operationId: completeFile
+      summary: Check the uploaded bytes of a firm file (idempotent)
+      description: |
+        `to_sort` without a kind, else `received`; a file for a request item publishes `document.received`. Calling it
+        again returns the file as it is. 422 (the file becomes `rejected` and its object is deleted): `size_mismatch`,
+        `unsupported_file_type`, `unreadable_file`, `too_many_pages`; again on a rejected file repeats the reason.
+      x-permission: job.write
+      x-permission-note: 'Portal contacts: portal.upload on the client, their own uploads only.'
+      parameters: [{ $ref: '#/components/parameters/FileId' }]
+      responses:
+        '200':
+          description: The file
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`upload_missing`: nothing was uploaded yet"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503':
+          description: "`queue_unavailable` (document.received could not be published; call complete again) or `audit_unavailable`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/files/{fileId}/transitions:
+    post:
+      operationId: transitionFile
+      summary: Sort, check, book, reopen, or mark a firm file unreadable or not needed
+      description: |
+        `to` is one of the file's `actions`: `received` (from `to_sort`, needs a kind: 422 `kind_required`; from
+        `reviewed`, `unreadable` or `not_needed`), `reviewed`, `booked` (locks the file), `unreadable` (`input.comment`
+        becomes the history note), `not_needed`. A move the state machine does not allow is 409
+        `transition_not_allowed`.
+      x-permission: job.write
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The file in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}/history:
+    get:
+      operationId: fileHistory
+      summary: Changes of one firm file, newest first
+      x-permission: client.read
+      x-permission-note: 'Portal contacts: portal.read, as for reading the file.'
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/files/{fileId}/content:
+    get:
+      operationId: fileContent
+      summary: The stored bytes of a firm file (attachment, `Cache-Control private, no-store`)
+      x-permission: client.read
+      x-permission-note: 'Portal contacts: portal.read, as for reading the file.'
+      parameters: [{ $ref: '#/components/parameters/FileId' }]
+      responses:
+        '200':
+          description: The original as uploaded
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /health/live:
     get:
       operationId: live
@@ -244,6 +501,38 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    FileId:
+      name: fileId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`.
+      schema: { type: string, example: '"7"' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A client-made UUID; a retry with the same key returns the first answer and creates nothing new.
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page (opaque; anything else is 400 `invalid_cursor`)
+      schema: { type: string, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+  headers:
+    ETag:
+      description: The record `version`, quoted
+      schema: { type: string, example: '"7"' }
   responses:
     AuditUnavailable:
       description: "`audit_unavailable`: the record of this access decision could not be written; the request of a staff member or delegate is refused, try again shortly (contracts/events/audit.md)"
@@ -260,6 +549,16 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: "`not_found`: no such file, or the caller may not know it exists (another firm, a restricted client, not shared with a contact); also every `/v1/files` route while the flag `firm.files` is off for the firm"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: "`record_changed` (stale `If-Match`, with `currentVersion`), `record_locked` (with `lockReason`) or `transition_not_allowed`"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ConflictProblem' }
   schemas:
     VersionInfo:
       type: object
@@ -322,7 +621,9 @@ components:
             document_not_found, page_not_found, validation_failed, unsupported_content_type,
             file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file,
             too_many_pages, queue_unavailable, not_found, method_not_allowed, http_error,
-            internal_error.
+            internal_error; for firm files also if_match_required, record_changed, record_locked,
+            transition_not_allowed, kind_required, field_required, idempotency_key_reused,
+            invalid_idempotency_key, invalid_cursor.
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -399,6 +700,215 @@ components:
           items: { $ref: '#/components/schemas/Field' }
         missingRequired: { type: array, items: { type: string } }
         checks: { type: array, items: { type: object } }
+    LockReason:
+      type: string
+      description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+      enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
+    ConflictProblem:
+      description: A 409 of the record pattern
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed] }
+            lockReason: { $ref: '#/components/schemas/LockReason' }
+            currentVersion: { type: integer, description: With `record_changed` }
+    RecordStatus:
+      type: object
+      description: The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out).
+      required: [key, tone]
+      properties:
+        key: { type: string, example: received }
+        label: { type: string, example: Received }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+    Action:
+      type: object
+      description: Something this caller may do to the record now. The server decides; the client never hard-codes guards.
+      required: [key, kind]
+      properties:
+        key: { type: string, example: book }
+        label: { type: string, description: Added by the BFF }
+        kind: { type: string, enum: [transition, edit, delete, command] }
+        to: { type: string, description: Target status key of a transition }
+        input:
+          type: array
+          description: Fields the action asks for (`comment`)
+          items: { type: string }
+    Lock:
+      type: [object, 'null']
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/LockReason' }
+        since: { type: string, format: date-time }
+    RecordEnvelope:
+      type: object
+      description: |
+        Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+        of its type); `version` goes back in `If-Match`; `links` are relative paths.
+      required: [id, type, version, firmId, data, status, actions, lock]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, example: file }
+        version: { type: integer, minimum: 1 }
+        firmId: { type: string, format: uuid }
+        data: { type: object }
+        status: { $ref: '#/components/schemas/RecordStatus' }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/Action' }
+        lock: { $ref: '#/components/schemas/Lock' }
+        links:
+          type: object
+          additionalProperties: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RecordPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/RecordEnvelope' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          description: Records per status key for the filter chips (first page only)
+          additionalProperties: { type: integer }
+    TransitionRequest:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string, description: Target status key (one of the record's `actions`) }
+        input:
+          type: object
+          description: The fields the action asks for
+          additionalProperties: true
+    HistoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryLine' }
+        nextCursor: { type: [string, 'null'] }
+    HistoryLine:
+      type: object
+      description: One change. Field values are not repeated here; `changes` names the fields.
+      required: [at, actorId, kind]
+      properties:
+        at: { type: string, format: date-time }
+        actorId: { type: string, description: 'Member id, contact id or `system`' }
+        kind: { type: string, enum: [created, edited, transition, deleted, restored, comment, system] }
+        from: { type: string, description: Status key before a transition }
+        to: { type: string, description: Status key after a transition }
+        changes:
+          type: array
+          items: { type: string, description: Changed field name }
+        note: { type: string, maxLength: 500 }
+    FileKind:
+      type: string
+      description: The kind of a firm file, its folder under the year
+      enum: [sales_invoices, purchase_invoices, bank_statements, payroll, contracts, nra_letters, filings, other]
+    FileCreate:
+      type: object
+      required: [clientId, year, name, contentType, size]
+      additionalProperties: false
+      properties:
+        clientId: { type: string, format: uuid, description: The client group }
+        entityId: { type: string, format: uuid, description: The company or person of the group }
+        year: { type: integer, minimum: 2000, maximum: 2100 }
+        kind: { $ref: '#/components/schemas/FileKind' }
+        period: { type: string, maxLength: 20, example: 2026-11 }
+        name: { type: string, minLength: 1, maxLength: 200, example: statement-november.pdf }
+        contentType: { type: string, minLength: 1, maxLength: 100, description: '`application/pdf`, `image/jpeg` or `image/png`' }
+        size: { type: integer, minimum: 1, description: 'Bytes, at most 20 MB' }
+        source: { type: string, enum: [upload, portal, email, scan], description: 'Default `upload`; always `portal` for a portal contact' }
+        shared: { type: boolean, description: 'Visible to the client''s portal contacts (default false; always true for a contact''s upload)' }
+        note: { type: string, maxLength: 500 }
+        requestId: { type: string, format: uuid, description: The document request (work-service) the file answers }
+        requestItemId: { type: string, format: uuid, description: 'Its item: `complete` publishes `document.received`' }
+    FilePatch:
+      type: object
+      description: Merge patch of the fields that move or rename a file; `null` removes an optional one.
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+        year: { type: integer, minimum: 2000, maximum: 2100 }
+        kind:
+          oneOf:
+            - $ref: '#/components/schemas/FileKind'
+            - type: 'null'
+        period: { type: [string, 'null'], maxLength: 20 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        note: { type: [string, 'null'], maxLength: 500 }
+        shared: { type: boolean }
+    FileData:
+      type: object
+      required: [clientId, year, name, source, contentType, size, shared, uploadedBy, folder]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        year: { type: integer }
+        kind: { $ref: '#/components/schemas/FileKind' }
+        period: { type: string }
+        name: { type: string }
+        source: { type: string, enum: [upload, portal, email, scan] }
+        contentType: { type: string }
+        size: { type: integer }
+        pageCount: { type: integer }
+        shared: { type: boolean }
+        note: { type: string }
+        requestId: { type: string, format: uuid }
+        requestItemId: { type: string, format: uuid }
+        uploadedBy: { type: string, description: Account id (token `sub`) of who uploaded it }
+        failureReason: { type: string, description: 'Why the upload was rejected (`rejected` only)' }
+        folder: { type: string, example: 2026/bank_statements, description: '`<year>/<kind>`, or `<year>/to_sort` without a kind' }
+        deletedAt: { type: string, format: date-time, description: In the bin since }
+    File:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/FileData' }
+            status:
+              properties:
+                key: { enum: [uploading, to_sort, received, reviewed, booked, unreadable, not_needed, rejected] }
+    FileUpload:
+      type: object
+      required: [uploadUrl, method, headers, expiresAt]
+      properties:
+        uploadUrl: { type: string, format: uri, description: 'Pre-signed PUT URL (10 minutes, bound to type and size)' }
+        method: { type: string, const: PUT }
+        headers:
+          type: object
+          description: Headers the PUT must send exactly (Content-Type)
+          additionalProperties: { type: string }
+        expiresAt: { type: string, format: date-time }
+    FileCreated:
+      allOf:
+        - $ref: '#/components/schemas/File'
+        - type: object
+          properties:
+            upload: { $ref: '#/components/schemas/FileUpload' }
+    Folder:
+      type: object
+      required: [year, kind, count]
+      properties:
+        year: { type: integer }
+        kind: { type: string, description: 'A `FileKind`, or `to_sort`' }
+        count: { type: integer }
+    FilePage:
+      allOf:
+        - $ref: '#/components/schemas/RecordPage'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/File' }
+            folders:
+              type: array
+              description: Folders of the selected client and entity (first page only)
+              items: { $ref: '#/components/schemas/Folder' }
     Field:
       type: object
       required: [key, value, confidence]
@@ -445,3 +955,4 @@ x-events:
     status: failed | unknown | rejected
     reason: unknown_document | rejected_by_checks | unreadable | object_missing | processing_error
   document.deleted: { documentId: uuid, ownerId: string, caseId: string, taxYear: integer, actorId: string }
+  document.received: { eventId: uuid, occurredAt: date-time, firmId: uuid, actorId: string, documentId: 'uuid (the firm file)', requestItemId: uuid, clientId: uuid }

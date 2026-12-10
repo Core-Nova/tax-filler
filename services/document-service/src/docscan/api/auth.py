@@ -13,6 +13,7 @@ import jwt
 from jwt import PyJWKClient
 
 from docscan.authz.catalogue import ROLE_NAMES
+from docscan.authz.model import Person
 
 DOCUMENTS_READ = "documents:read"
 DOCUMENTS_WRITE = "documents:write"
@@ -31,6 +32,22 @@ class Principal:
     tax_years: frozenset[int] = frozenset()
     session_id: str | None = None
     delegation_id: str | None = None
+    ws: str | None = None  # active firm (claim ws)
+    ws_roles: frozenset[str] = frozenset()  # firm role keys or contact (claim ws_roles)
+    amr: frozenset[str] = frozenset()  # sign-in methods (RFC 8176)
+    azp: str | None = None
+
+    def person(self) -> Person:
+        """The subject of the permission decision (docscan.authz)."""
+        return Person(
+            sub=self.subject,
+            actor=self.actor,
+            roles=self.roles,
+            amr=self.amr,
+            azp=self.azp,
+            ws=self.ws,
+            ws_roles=self.ws_roles,
+        )
 
     @property
     def audit_actor(self) -> str:
@@ -94,16 +111,23 @@ def to_principal(claims: dict[str, Any]) -> Principal:
     act = claims.get("act")
     actor = act.get("sub") if isinstance(act, dict) and isinstance(act.get("sub"), str) else None
     years = claims.get("tax_years")
+    ws = claims.get("ws") if isinstance(claims.get("ws"), str) and claims["ws"].strip() else None
+    ws_roles = claims.get("ws_roles")
     return Principal(
         subject=claims["sub"],
         actor=actor,
         roles=_roles(claims.get("roles")),
         scopes=frozenset(_strings(claims.get("scope"))),
-        tax_years=frozenset(
-            y for y in years if isinstance(y, int) and not isinstance(y, bool)
-        )
+        tax_years=frozenset(y for y in years if isinstance(y, int) and not isinstance(y, bool))
         if isinstance(years, list)
         else frozenset(),
         session_id=claims.get("sid"),
         delegation_id=claims.get("delegation_id"),
+        ws=ws,
+        # firm roles count only with an active firm (as libs/security TokenClaims)
+        ws_roles=frozenset(_strings(ws_roles))
+        if ws and isinstance(ws_roles, list)
+        else frozenset(),
+        amr=frozenset(_strings(claims.get("amr"))),
+        azp=claims.get("azp") if isinstance(claims.get("azp"), str) else None,
     )

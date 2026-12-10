@@ -47,7 +47,7 @@ async def test_scan_job_of_a_newer_version_is_scanned_and_acknowledged(
     doc_id = await upload(client, tok, sample.pdf)
     comps.bus.publish = producer  # the job is published by "a producer one release ahead"
     try:
-        done = await client.post(f"/documents/{doc_id}/complete", headers=auth(tok))
+        done = await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
     finally:
         del comps.bus.publish
     assert done.status_code == 202
@@ -55,7 +55,7 @@ async def test_scan_job_of_a_newer_version_is_scanned_and_acknowledged(
 
     await run_worker(worker)
 
-    body = (await client.get(f"/documents/{doc_id}", headers=auth(tok))).json()
+    body = (await client.get(f"/v1/documents/{doc_id}", headers=auth(tok))).json()
     assert body["status"] == "done"
     assert body["docType"] == sample.doc_type
     assert len(await events(comps, "extracted")) == 1

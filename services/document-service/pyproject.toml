@@ -99,6 +99,17 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "firm files: controller > service > repository"
+type = "layers"
+layers = [
+    "docscan.firm.controller",
+    "docscan.firm.config",
+    "docscan.firm.service",
+    "docscan.firm.access",
+    "docscan.firm.repository",
+]
+
+[[tool.importlinter.contracts]]
 name = "pipeline is independent of the layers"
 type = "forbidden"
 source_modules = ["docscan.pipeline"]

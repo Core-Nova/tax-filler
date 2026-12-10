@@ -15,9 +15,20 @@ PROBLEM_JSON = "application/problem+json"
 
 
 class ProblemError(Exception):
-    def __init__(self, status: int, code: str, title: str, detail: str | None = None):
+    """``extra``: extension members at the top level of the body (``currentVersion``,
+    ``lockReason``, ``reason``; the record pattern's 409s, libs/records)."""
+
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        title: str,
+        detail: str | None = None,
+        extra: dict[str, object] | None = None,
+    ):
         super().__init__(f"{code}: {title}")
         self.status, self.code, self.title, self.detail = status, code, title, detail
+        self.extra = extra or {}
 
 
 def not_found(code: str = "document_not_found") -> ProblemError:
@@ -43,8 +54,10 @@ def problem_response(
     title: str,
     detail: str | None = None,
     errors: list[dict[str, str]] | None = None,
+    extra: dict[str, object] | None = None,
 ) -> JSONResponse:
     body: dict = {
+        **(extra or {}),
         "type": f"https://taxfiller.example/problems/{code}",
         "title": title,
         "status": status,
@@ -61,7 +74,7 @@ def problem_response(
 def install_handlers(app: FastAPI) -> None:
     @app.exception_handler(ProblemError)
     async def _problem(request: Request, e: ProblemError):
-        return problem_response(request, e.status, e.code, e.title, e.detail)
+        return problem_response(request, e.status, e.code, e.title, e.detail, extra=e.extra)
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, e: RequestValidationError):

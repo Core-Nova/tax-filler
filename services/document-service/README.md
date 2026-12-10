@@ -90,8 +90,10 @@ Environment variables read in `src/docscan/api/config.py` (defaults are for loca
 `PORT` (8085), `DOCUMENT_DB_URL`, `DOCUMENT_DB_SCHEMA`, `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
 `S3_BUCKET` (`documents`), `S3_REGION`, `S3_PREFIX`, `NATS_URL`, `DOCUMENT_STREAM`,
 `DOCUMENT_SUBJECT_PREFIX`, `IDENTITY_STREAM`, `USER_DELETED_SUBJECT`, `CONSUMER_PREFIX`,
-`IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `IDENTITY_AUDIENCE`, `LOG_LEVEL`. Limits (20 MB, 30 pages,
-retries, sweep intervals) are fields of `Settings`.
+`IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `IDENTITY_AUDIENCE`, `LOG_LEVEL`; for the firm files' access projection
+(AX11) `MEMBERS_STREAM` (`MEMBERS`), `MEMBERS_SUBJECT_PREFIX` (`identity`), `PRACTICE_STREAM` (`PRACTICE`),
+`PRACTICE_SUBJECT_PREFIX` (`practice`). Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`.
+Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files").
 
 ## Quality gates
 
@@ -107,7 +109,7 @@ retries, sweep intervals) are fields of `Settings`.
 
 ## Database migrations
 
-Alembic, in `src/docscan/migrations/` (`versions/0001_*.py`, `0002_*.py`; no `alembic.ini`). `Database.open()` runs
+Alembic, in `src/docscan/migrations/` (`versions/0001_*.py` to `0004_firm_files.py`, the last with forced row-level security on the firm tables; no `alembic.ini`). `Database.open()` runs
 `docscan.migrations.runner.upgrade` at start of the API and the worker, under a PostgreSQL advisory lock, in the
 schema named by `DOCUMENT_DB_SCHEMA`. A database made by the earlier home-grown runner (it has `schema_migrations`
 but no `alembic_version`) is stamped at the matching revision instead of being recreated; `schema_migrations` is

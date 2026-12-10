@@ -74,6 +74,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Firm files, newest first
+         * @description Files of the caller's firm that the caller may see. `counts` (files per status) and `folders` (year and kind with
+         *     counts, for the given client and entity) come with the first page only. A portal contact must name `client`.
+         *     `deleted=true` lists the bin (members only).
+         */
+        get: operations["listFiles"];
+        put?: never;
+        /**
+         * Register a firm file and get a pre-signed upload URL
+         * @description The record is `uploading` until `complete`. A retry with the same `Idempotency-Key` gives the same file (with a
+         *     fresh URL while it waits); the same key with another body is 422 `idempotency_key_reused`. A portal contact's
+         *     file is `source: portal` and `shared: true`. 422 `unsupported_content_type` (PDF, JPEG, PNG only) or
+         *     `file_too_large` (20 MB).
+         */
+        post: operations["createFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one firm file */
+        get: operations["getFile"];
+        put?: never;
+        post?: never;
+        /**
+         * Move a firm file to the bin
+         * @description The file leaves the folders (`deletedAt` set; `deleted=true` lists the bin). 409 `record_locked` for a booked file.
+         */
+        delete: operations["deleteFile"];
+        options?: never;
+        head?: never;
+        /**
+         * Move or rename a firm file
+         * @description Merge patch: `clientId`, `entityId`, `year`, `kind`, `period` (move), `name` (rename), `note`, `shared`; other
+         *     properties are ignored, and `clientId`, `year` and `name` cannot be removed (422 `field_required`). Moving to
+         *     another client or entity is decided on the target too. Giving a `to_sort` file a kind moves it to `received`.
+         *     409 `record_locked` (`file_booked`) for a booked file; 409 `transition_not_allowed` for one in the bin or not
+         *     uploaded yet.
+         */
+        patch: operations["editFile"];
+        trace?: never;
+    };
+    "/v1/files/{fileId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the uploaded bytes of a firm file (idempotent)
+         * @description `to_sort` without a kind, else `received`; a file for a request item publishes `document.received`. Calling it
+         *     again returns the file as it is. 422 (the file becomes `rejected` and its object is deleted): `size_mismatch`,
+         *     `unsupported_file_type`, `unreadable_file`, `too_many_pages`; again on a rejected file repeats the reason.
+         */
+        post: operations["completeFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{fileId}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sort, check, book, reopen, or mark a firm file unreadable or not needed
+         * @description `to` is one of the file's `actions`: `received` (from `to_sort`, needs a kind: 422 `kind_required`; from
+         *     `reviewed`, `unreadable` or `not_needed`), `reviewed`, `booked` (locks the file), `unreadable` (`input.comment`
+         *     becomes the history note), `not_needed`. A move the state machine does not allow is 409
+         *     `transition_not_allowed`.
+         */
+        post: operations["transitionFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{fileId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Changes of one firm file, newest first */
+        get: operations["fileHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{fileId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stored bytes of a firm file (attachment, `Cache-Control private, no-store`) */
+        get: operations["fileContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -211,7 +348,7 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description Stable. Includes unauthenticated, invalid_token, permission_missing and grant_year_mismatch (deny reasons: a delegate outside its grant asks to upload; see DenyReason), document_not_found, page_not_found, validation_failed, unsupported_content_type, file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file, too_many_pages, queue_unavailable, not_found, method_not_allowed, http_error, internal_error. */
+            /** @description Stable. Includes unauthenticated, invalid_token, permission_missing and grant_year_mismatch (deny reasons: a delegate outside its grant asks to upload; see DenyReason), document_not_found, page_not_found, validation_failed, unsupported_content_type, file_too_large, upload_missing, size_mismatch, unsupported_file_type, unreadable_file, too_many_pages, queue_unavailable, not_found, method_not_allowed, http_error, internal_error; for firm files also if_match_required, record_changed, record_locked, transition_not_allowed, kind_required, field_required, idempotency_key_reused, invalid_idempotency_key, invalid_cursor. */
             code: string;
             detail?: string;
             requestId?: string;
@@ -284,6 +421,234 @@ export interface components {
             missingRequired?: string[];
             checks?: Record<string, unknown>[];
         };
+        /**
+         * @description Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+         * @enum {string}
+         */
+        LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked";
+        /** @description A 409 of the record pattern */
+        ConflictProblem: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            code?: "record_changed" | "record_locked" | "transition_not_allowed";
+            lockReason?: components["schemas"]["LockReason"];
+            /** @description With `record_changed` */
+            currentVersion?: number;
+        };
+        /** @description The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out). */
+        RecordStatus: {
+            /** @example received */
+            key: string;
+            /** @example Received */
+            label?: string;
+            /** @enum {string} */
+            tone: "neutral" | "info" | "success" | "warning" | "danger";
+        };
+        /** @description Something this caller may do to the record now. The server decides; the client never hard-codes guards. */
+        Action: {
+            /** @example book */
+            key: string;
+            /** @description Added by the BFF */
+            label?: string;
+            /** @enum {string} */
+            kind: "transition" | "edit" | "delete" | "command";
+            /** @description Target status key of a transition */
+            to?: string;
+            /** @description Fields the action asks for (`comment`) */
+            input?: string[];
+        };
+        Lock: {
+            reason: components["schemas"]["LockReason"];
+            /** Format: date-time */
+            since?: string;
+        } | null;
+        /**
+         * @description Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+         *     of its type); `version` goes back in `If-Match`; `links` are relative paths.
+         */
+        RecordEnvelope: {
+            /** Format: uuid */
+            id: string;
+            /** @example file */
+            type: string;
+            version: number;
+            /** Format: uuid */
+            firmId: string;
+            data: Record<string, unknown>;
+            status: components["schemas"]["RecordStatus"];
+            actions: components["schemas"]["Action"][];
+            lock: components["schemas"]["Lock"];
+            links?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        RecordPage: {
+            items: components["schemas"]["RecordEnvelope"][];
+            nextCursor: string | null;
+            /** @description Records per status key for the filter chips (first page only) */
+            counts?: {
+                [key: string]: number;
+            };
+        };
+        TransitionRequest: {
+            /** @description Target status key (one of the record's `actions`) */
+            to: string;
+            /** @description The fields the action asks for */
+            input?: {
+                [key: string]: unknown;
+            };
+        };
+        HistoryPage: {
+            items: components["schemas"]["HistoryLine"][];
+            nextCursor: string | null;
+        };
+        /** @description One change. Field values are not repeated here; `changes` names the fields. */
+        HistoryLine: {
+            /** Format: date-time */
+            at: string;
+            /** @description Member id, contact id or `system` */
+            actorId: string;
+            /** @enum {string} */
+            kind: "created" | "edited" | "transition" | "deleted" | "restored" | "comment" | "system";
+            /** @description Status key before a transition */
+            from?: string;
+            /** @description Status key after a transition */
+            to?: string;
+            changes?: string[];
+            note?: string;
+        };
+        /**
+         * @description The kind of a firm file, its folder under the year
+         * @enum {string}
+         */
+        FileKind: "sales_invoices" | "purchase_invoices" | "bank_statements" | "payroll" | "contracts" | "nra_letters" | "filings" | "other";
+        FileCreate: {
+            /**
+             * Format: uuid
+             * @description The client group
+             */
+            clientId: string;
+            /**
+             * Format: uuid
+             * @description The company or person of the group
+             */
+            entityId?: string;
+            year: number;
+            kind?: components["schemas"]["FileKind"];
+            /** @example 2026-11 */
+            period?: string;
+            /** @example statement-november.pdf */
+            name: string;
+            /** @description `application/pdf`, `image/jpeg` or `image/png` */
+            contentType: string;
+            /** @description Bytes, at most 20 MB */
+            size: number;
+            /**
+             * @description Default `upload`; always `portal` for a portal contact
+             * @enum {string}
+             */
+            source?: "upload" | "portal" | "email" | "scan";
+            /** @description Visible to the client's portal contacts (default false; always true for a contact's upload) */
+            shared?: boolean;
+            note?: string;
+            /**
+             * Format: uuid
+             * @description The document request (work-service) the file answers
+             */
+            requestId?: string;
+            /**
+             * Format: uuid
+             * @description Its item: `complete` publishes `document.received`
+             */
+            requestItemId?: string;
+        };
+        /** @description Merge patch of the fields that move or rename a file; `null` removes an optional one. */
+        FilePatch: {
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            entityId?: string | null;
+            year?: number;
+            kind?: components["schemas"]["FileKind"] | null;
+            period?: string | null;
+            name?: string;
+            note?: string | null;
+            shared?: boolean;
+        };
+        FileData: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId?: string;
+            year: number;
+            kind?: components["schemas"]["FileKind"];
+            period?: string;
+            name: string;
+            /** @enum {string} */
+            source: "upload" | "portal" | "email" | "scan";
+            contentType: string;
+            size: number;
+            pageCount?: number;
+            shared: boolean;
+            note?: string;
+            /** Format: uuid */
+            requestId?: string;
+            /** Format: uuid */
+            requestItemId?: string;
+            /** @description Account id (token `sub`) of who uploaded it */
+            uploadedBy: string;
+            /** @description Why the upload was rejected (`rejected` only) */
+            failureReason?: string;
+            /**
+             * @description `<year>/<kind>`, or `<year>/to_sort` without a kind
+             * @example 2026/bank_statements
+             */
+            folder: string;
+            /**
+             * Format: date-time
+             * @description In the bin since
+             */
+            deletedAt?: string;
+        };
+        File: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["FileData"];
+            status?: {
+                /** @enum {unknown} */
+                key?: "uploading" | "to_sort" | "received" | "reviewed" | "booked" | "unreadable" | "not_needed" | "rejected";
+            };
+        };
+        FileUpload: {
+            /**
+             * Format: uri
+             * @description Pre-signed PUT URL (10 minutes, bound to type and size)
+             */
+            uploadUrl: string;
+            /** @constant */
+            method: "PUT";
+            /** @description Headers the PUT must send exactly (Content-Type) */
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        FileCreated: components["schemas"]["File"] & {
+            upload?: components["schemas"]["FileUpload"];
+        };
+        Folder: {
+            year: number;
+            /** @description A `FileKind`, or `to_sort` */
+            kind: string;
+            count: number;
+        };
+        FilePage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["File"][];
+            /** @description Folders of the selected client and entity (first page only) */
+            folders?: components["schemas"]["Folder"][];
+        };
         Field: {
             key: string;
             type?: string;
@@ -325,12 +690,41 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description `not_found`: no such file, or the caller may not know it exists (another firm, a restricted client, not shared with a contact); also every `/v1/files` route while the flag `firm.files` is off for the firm */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `record_changed` (stale `If-Match`, with `currentVersion`), `record_locked` (with `lockReason`) or `transition_not_allowed` */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ConflictProblem"];
+            };
+        };
     };
     parameters: {
         DocumentId: string;
+        FileId: string;
+        /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
+        IfMatch: string;
+        /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+        IdempotencyKey: string;
+        /** @description The `nextCursor` of the previous page (opaque; anything else is 400 `invalid_cursor`) */
+        Cursor: string;
+        Limit: number;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description The record `version`, quoted */
+        ETag: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -537,6 +931,318 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listFiles: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id */
+                entity?: string;
+                year?: number;
+                kind?: components["schemas"]["FileKind"];
+                /** @description A status key, or several separated by commas */
+                status?: string;
+                /** @description Part of the file name (case ignored) */
+                q?: string;
+                /** @description The bin instead of the folders */
+                deleted?: boolean;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque; anything else is 400 `invalid_cursor`) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of files */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileCreate"];
+            };
+        };
+        responses: {
+            /** @description The file (`uploading`) and where to PUT the bytes */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileCreated"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In the bin */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["FilePatch"];
+            };
+        };
+        responses: {
+            /** @description The file after the change */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    completeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `upload_missing`: nothing was uploaded yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Problem"];
+            /** @description `queue_unavailable` (document.received could not be published; call complete again) or `audit_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    transitionFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The file in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    fileHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque; anything else is 400 `invalid_cursor`) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    fileContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The original as uploaded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

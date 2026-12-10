@@ -8,7 +8,6 @@ nested-function src/docscan/api/app.py::create_app.get_page
 nested-function src/docscan/api/app.py::create_app.lifespan
 nested-function src/docscan/api/app.py::create_app.list_documents
 nested-function src/docscan/api/app.py::create_app.live
-nested-function src/docscan/api/app.py::create_app.principal
 nested-function src/docscan/api/app.py::create_app.ready
 nested-function src/docscan/api/app.py::create_app.ready.probe
 nested-function src/docscan/api/app.py::create_app.request_context

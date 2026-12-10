@@ -253,6 +253,15 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/documents/{documentId}` | `document.read` | not compared |
 | DELETE | `/v1/documents/{documentId}` | `document.upload` | not compared |
 | GET | `/v1/documents/{documentId}/pages/{page}.png` | `document.read` | not compared |
+| GET | `/v1/files` | `client.read`; Portal contacts: portal.read on the client, files shared with them and their own uploads only. | not compared |
+| POST | `/v1/files` | `job.write`; Portal contacts: portal.upload on the client (and entity). | not compared |
+| GET | `/v1/files/{fileId}` | `client.read`; Portal contacts: portal.read on the client, files shared with them and their own uploads only. | not compared |
+| DELETE | `/v1/files/{fileId}` | `job.write` | not compared |
+| PATCH | `/v1/files/{fileId}` | `job.write` | not compared |
+| POST | `/v1/files/{fileId}/complete` | `job.write`; Portal contacts: portal.upload on the client, their own uploads only. | not compared |
+| POST | `/v1/files/{fileId}/transitions` | `job.write` | not compared |
+| GET | `/v1/files/{fileId}/history` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |
+| GET | `/v1/files/{fileId}/content` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |
 | GET | `/health/live` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/health/ready` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/v1/users/me/export` | `account.export` (in person) | not compared |

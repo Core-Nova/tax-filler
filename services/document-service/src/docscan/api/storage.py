@@ -55,6 +55,10 @@ class Storage:
     def original_key(self, owner_id: str, doc_id: uuid.UUID | str) -> str:
         return self.document_prefix(owner_id, doc_id) + "original"
 
+    def firm_file_key(self, firm_id: str, file_id: uuid.UUID | str) -> str:
+        """A firm file (AX11), under the firm's own prefix."""
+        return f"{self.prefix}firm/{quote(str(firm_id), safe='')}/{file_id}/original"
+
     def page_key(self, original_key: str, n: int) -> str:
         return original_key.rsplit("/", 1)[0] + f"/pages/{n}.png"
 

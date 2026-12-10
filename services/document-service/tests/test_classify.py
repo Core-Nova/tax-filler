@@ -87,3 +87,19 @@ def test_ambiguity_between_types_is_unknown(monkeypatch):
     ]
     c = mod.classify(tpls, doc)
     assert c.doc_type == UNKNOWN and c.margin < 0.15
+
+
+FIRM_TYPES = ("invoice", "bank_statement", "payroll")
+
+
+@pytest.mark.parametrize("i", range(2))
+def test_the_firm_documents_are_told_apart(i):
+    """Invoices, bank statements and payroll summaries (AX11) share amounts and EIK lines; each
+    scores far below the threshold on the others' templates."""
+    for want in FIRM_TYPES:
+        pages = pages_of(make_document(want, "standard", 13, i))
+        c = classify(TEMPLATES, pages)
+        assert c.doc_type == want and c.margin >= 0.5, (want, c.scores[:3])
+        for other in FIRM_TYPES:
+            if other != want:
+                assert score_template(_template(other), pages).score < 0.5, (want, other)

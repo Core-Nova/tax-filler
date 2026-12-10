@@ -27,3 +27,22 @@ def test_scopes_actor_and_years():
     assert principal.actor == "a-1"
     assert principal.scopes == frozenset({"documents:read", "documents:write"})
     assert principal.tax_years == frozenset({2025})
+
+
+def test_firm_claims_and_the_decision_subject():
+    principal = to_principal(
+        {"sub": "m-1", "ws": "firm-1", "ws_roles": ["accountant", 3], "amr": ["pwd", "otp"]}
+    )
+    assert principal.ws == "firm-1"
+    assert principal.ws_roles == frozenset({"accountant"})
+    person = principal.person()
+    assert (person.ws, person.ws_roles, person.amr) == (
+        "firm-1",
+        frozenset({"accountant"}),
+        frozenset({"pwd", "otp"}),
+    )
+
+
+def test_firm_roles_count_only_with_an_active_firm():
+    principal = to_principal({"sub": "m-1", "ws": " ", "ws_roles": ["partner"]})
+    assert principal.ws is None and principal.ws_roles == frozenset()

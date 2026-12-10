@@ -79,6 +79,15 @@ class Settings:
         default_factory=lambda: _env("GRANTS_SUBJECT_PREFIX", "identity.grant")
     )
     revoked_replay_seconds: int = 600
+    # firm files (AX11): the access projection follows identity's MEMBERS and practice's PRACTICE
+    members_stream: str = field(default_factory=lambda: _env("MEMBERS_STREAM", "MEMBERS"))
+    members_subject_prefix: str = field(
+        default_factory=lambda: _env("MEMBERS_SUBJECT_PREFIX", "identity")
+    )
+    practice_stream: str = field(default_factory=lambda: _env("PRACTICE_STREAM", "PRACTICE"))
+    practice_subject_prefix: str = field(
+        default_factory=lambda: _env("PRACTICE_SUBJECT_PREFIX", "practice")
+    )
 
     @property
     def signing_endpoint(self) -> str:

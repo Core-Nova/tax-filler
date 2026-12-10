@@ -5,6 +5,8 @@ Durable JetStream consumers:
     ``document.extracted`` / ``document.failed``, ack after the commit.
   * ``user.deleted``   - delete every document of that user (originals, page images, rows), then
     publish ``user.erasure_completed`` and ack; a failure naks and the whole step repeats.
+  * firm access (AX11) - ``identity.member.*`` and ``practice.*`` events feed the access projection
+    of firm files (docscan.firm.consumer).
 plus a periodic cleanup of ``awaiting_upload`` rows older than one hour.
 
 Idempotent on (documentId, template set version): a redelivered job whose document is already
@@ -27,6 +29,8 @@ from nats.errors import TimeoutError as NatsTimeout
 
 from docscan import ocr
 from docscan.events import decode
+from docscan.firm.config import build_access_follower
+from docscan.firm.consumer import AccessConsumer
 from docscan.pipeline import ScanError, ScanResult, scan
 
 from .api.bus import Bus
@@ -110,9 +114,13 @@ class Worker:
         cleaner = asyncio.create_task(self._cleanup_loop())
         users = asyncio.create_task(self._loop(self.poll_user_deleted))
         sweeper = asyncio.create_task(self._sweep_loop())
+        access = AccessConsumer(self.s, self.bus, build_access_follower(self.s, self.db))
+        await access.setup()
+        firm_access = asyncio.create_task(self._loop(access.poll))
         try:
             await self._loop(self.poll_scan)
         finally:
+            firm_access.cancel()
             sweeper.cancel()
             cleaner.cancel()
             users.cancel()
@@ -261,9 +269,7 @@ class Worker:
                 failure_reason=reason,
             )
         )
-        await self._publish_outcome(
-            await to_thread.run_sync(self.db.get_document, doc["id"]), None
-        )
+        await self._publish_outcome(await to_thread.run_sync(self.db.get_document, doc["id"]), None)
 
     async def _give_up(self, doc_id: str | None) -> None:
         if doc_id is None:

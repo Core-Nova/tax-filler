@@ -1,0 +1,340 @@
+"""Firm files use cases (AX11): list, upload ticket and complete, read, edit (move, rename),
+transitions, delete to the bin, history. Ids, keys and counts only in logs."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from anyio import to_thread
+
+from docscan.api.auth import Principal
+from docscan.api.bus import Bus
+from docscan.api.config import Settings
+from docscan.api.logs import ctx
+from docscan.api.problems import ProblemError, not_found
+from docscan.api.service import ALLOWED_TYPES
+from docscan.api.storage import ObjectMissingError, Storage
+from docscan.records import (
+    decode_cursor,
+    encode_cursor,
+    history_line,
+    merge_patch,
+    require_unlocked,
+    require_version,
+)
+
+from .access import READ, UPLOAD, WRITE, FileAccess, is_contact, viewer_of
+from .mapper import EDITABLE, file_data, lock_of, to_envelope
+from .model import BOOKED, FILES, RECEIVED, REJECTED, TO_SORT, UPLOADING, Activity, FileQuery
+from .repository import FileRepository
+from .upload import inspect
+
+log = logging.getLogger("docscan.firm.files")
+RECEIVED_NAMESPACE = uuid.UUID("6f1c3c52-3f0e-4b8e-9a43-2f3d1c7a9e51")
+
+
+def _uuid(value: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        raise not_found("not_found") from None
+
+
+def _target(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": str(row["id"]),
+        "client": str(row["client_id"]),
+        "entity": str(row["entity_id"]) if row["entity_id"] else None,
+    }
+
+
+class FileService:
+    def __init__(
+        self,
+        settings: Settings,
+        files: FileRepository,
+        access: FileAccess,
+        storage: Storage,
+        bus: Bus | None,
+    ):
+        self.s, self.files, self.access, self.storage, self.bus = (
+            settings,
+            files,
+            access,
+            storage,
+            bus,
+        )
+
+    # ---------------------------------------------------------------- reading
+    def _visible(self, principal: Principal, file_id: str, action: str) -> dict[str, Any]:
+        """The file if the caller may know it exists (and do ``action``); else 404 or 403."""
+        firm = self.access.firm_of(principal)
+        row = self.files.get(firm, _uuid(file_id))
+        hidden = row is None or (
+            row["status"] == UPLOADING and row["uploaded_by"] != principal.subject
+        )
+        if not hidden and is_contact(principal):
+            hidden = not (row["shared"] or row["uploaded_by"] == principal.subject)
+        if hidden:
+            self.access.refuse_unseen(principal, action, file_id)
+        self.access.require(principal, action, _target(row))
+        return row
+
+    def view(self, principal: Principal, row: dict[str, Any]) -> dict[str, Any]:
+        return to_envelope(row, self.access.may(principal, WRITE, _target(row)))
+
+    def get(self, principal: Principal, file_id: str) -> dict[str, Any]:
+        return self.view(principal, self._visible(principal, file_id, READ))
+
+    def content(self, principal: Principal, file_id: str) -> tuple[bytes, dict[str, Any]]:
+        row = self._visible(principal, file_id, READ)
+        if row["status"] in (UPLOADING, REJECTED):
+            raise not_found("not_found")
+        try:
+            return self.storage.get(row["storage_key"]), row
+        except ObjectMissingError:
+            raise not_found("not_found") from None
+
+    def list(self, principal: Principal, query: FileQuery, limit: int) -> dict[str, Any]:
+        firm = self.access.firm_of(principal)
+        self.access.require(principal, READ, {"client": query.client, "entity": query.entity})
+        viewer = viewer_of(principal)
+        if query.deleted and viewer.contact:
+            raise ProblemError(403, "permission_missing", "Not allowed")
+        rows = self.files.list(firm, query, viewer, limit + 1)
+        more = len(rows) > limit
+        rows = rows[:limit]
+        page: dict[str, Any] = {
+            "items": [self.view(principal, r) for r in rows],
+            "nextCursor": encode_cursor(rows[-1]["created_at"], str(rows[-1]["id"]))
+            if more
+            else None,
+        }
+        if query.after is None:
+            page["counts"] = self.files.counts(firm, query, viewer)
+            page["folders"] = [
+                {"year": f["year"], "kind": f["kind"] or TO_SORT, "count": f["n"]}
+                for f in self.files.folders(firm, query, viewer)
+            ]
+        return page
+
+    def history(
+        self, principal: Principal, file_id: str, cursor: str | None, limit: int
+    ) -> dict[str, Any]:
+        row = self._visible(principal, file_id, READ)
+        lines = self.files.history(row["firm_id"], row["id"], decode_cursor(cursor), limit + 1)
+        more = len(lines) > limit
+        lines = lines[:limit]
+        return {
+            "items": [history_line(r) for r in lines],
+            "nextCursor": encode_cursor(lines[-1]["at"], str(lines[-1]["id"])) if more else None,
+        }
+
+    # ---------------------------------------------------------------- upload
+    def create(self, principal: Principal, body: dict[str, Any], key: uuid.UUID) -> dict[str, Any]:
+        """A file waiting for its bytes and the pre-signed PUT to send them to. A retry with the
+        same Idempotency-Key gives the same file (and a fresh URL while it waits)."""
+        firm = self.access.firm_of(principal)
+        target = {"client": body["clientId"], "entity": body.get("entityId")}
+        self.access.require(principal, UPLOAD, target)
+        if body["contentType"] not in ALLOWED_TYPES:
+            raise ProblemError(422, "unsupported_content_type", "Only PDF, JPEG and PNG")
+        if body["size"] > self.s.max_bytes:
+            raise ProblemError(422, "file_too_large", "The file is larger than 20 MB")
+        request_hash = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+        earlier = self.files.idempotent(firm, key)
+        if earlier is not None:
+            if earlier["request_hash"] != request_hash:
+                raise ProblemError(
+                    422, "idempotency_key_reused", "The key was used for another body"
+                )
+            row = self.files.get(firm, uuid.UUID(earlier["body"]))
+            if row is None:
+                raise not_found("not_found")
+        else:
+            row = self._insert(principal, firm, body)
+            self.files.remember(firm, key, request_hash, str(row["id"]))
+        return self._ticket(principal, row)
+
+    def _insert(self, principal: Principal, firm: str, body: dict[str, Any]) -> dict[str, Any]:
+        contact = is_contact(principal)
+        file_id = uuid.uuid4()
+        row = {
+            "id": file_id,
+            "client_id": body["clientId"],
+            "entity_id": body.get("entityId"),
+            "year": body["year"],
+            "kind": body.get("kind"),
+            "period": body.get("period"),
+            "name": body["name"],
+            "source": "portal" if contact else body.get("source") or "upload",
+            "status": UPLOADING,
+            "content_type": body["contentType"],
+            "size": body["size"],
+            "storage_key": self.storage.firm_file_key(firm, file_id),
+            "shared": True if contact else bool(body.get("shared", False)),
+            "note": body.get("note"),
+            "request_id": body.get("requestId"),
+            "request_item_id": body.get("requestItemId"),
+            "uploaded_by": principal.subject,
+        }
+        line = Activity(principal.audit_actor, "created", to_status=UPLOADING)
+        created = self.files.insert(firm, row, line)
+        log.info("firm file created", extra=ctx(fileId=str(file_id)))
+        return created
+
+    def _ticket(self, principal: Principal, row: dict[str, Any]) -> dict[str, Any]:
+        out = self.view(principal, row)
+        if row["status"] == UPLOADING:
+            expires = datetime.now(UTC) + timedelta(seconds=self.s.upload_url_ttl)
+            out["upload"] = {
+                "uploadUrl": self.storage.presign_put(
+                    row["storage_key"], row["content_type"], row["size"]
+                ),
+                "method": "PUT",
+                "headers": {"Content-Type": row["content_type"]},
+                "expiresAt": expires.isoformat().replace("+00:00", "Z"),
+            }
+        return out
+
+    async def complete(self, principal: Principal, file_id: str) -> dict[str, Any]:
+        """Checks the bytes: ``to_sort`` (no kind) or ``received``; ``rejected`` (422) when they are
+        not an acceptable file. A file for a request item publishes ``document.received``."""
+        row = await to_thread.run_sync(self._visible, principal, file_id, UPLOAD)
+        if row["status"] == REJECTED:
+            raise ProblemError(422, row["failure_reason"] or "rejected", "File rejected")
+        if row["status"] != UPLOADING:
+            return await to_thread.run_sync(self.view, principal, row)
+        try:
+            pages, problem = await to_thread.run_sync(
+                inspect, self.s, self.storage, row["storage_key"], row["size"], row["content_type"]
+            )
+        except ObjectMissingError:
+            raise ProblemError(409, "upload_missing", "The file has not been uploaded") from None
+        if problem is not None:
+            await to_thread.run_sync(self._reject, principal, row, problem[0])
+            raise ProblemError(422, problem[0], problem[1])
+        await self._publish_received(principal, row)
+        status = RECEIVED if row["kind"] else TO_SORT
+        changes = {"status": status, "page_count": pages}
+        line = Activity(principal.audit_actor, "transition", UPLOADING, status)
+        done = await to_thread.run_sync(self._save, row, changes, [line])
+        return await to_thread.run_sync(self.view, principal, done)
+
+    def _reject(self, principal: Principal, row: dict[str, Any], reason: str) -> None:
+        line = Activity(principal.audit_actor, "transition", UPLOADING, REJECTED)
+        self._save(row, {"status": REJECTED, "failure_reason": reason}, [line])
+        self.storage.delete_prefix(row["storage_key"].rsplit("/", 1)[0] + "/")
+        log.info("firm file rejected", extra=ctx(fileId=str(row["id"]), reason=reason))
+
+    async def _publish_received(self, principal: Principal, row: dict[str, Any]) -> None:
+        if row["request_item_id"] is None or self.bus is None:
+            return
+        event_id = str(uuid.uuid5(RECEIVED_NAMESPACE, str(row["id"])))
+        payload = {
+            "eventId": event_id,
+            "occurredAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            "firmId": str(row["firm_id"]),
+            "actorId": principal.audit_actor,
+            "documentId": str(row["id"]),
+            "requestItemId": str(row["request_item_id"]),
+            "clientId": str(row["client_id"]),
+        }
+        try:
+            await self.bus.publish(self.s.event_subject("received"), payload, msg_id=event_id)
+        except Exception as exc:
+            log.error("could not publish document.received", extra=ctx(fileId=str(row["id"])))
+            raise ProblemError(503, "queue_unavailable", "Try again shortly") from exc
+
+    def _save(
+        self, row: dict[str, Any], changes: dict[str, Any], lines: list[Activity]
+    ) -> dict[str, Any]:
+        saved = self.files.update(str(row["firm_id"]), row["id"], row["version"], changes, lines)
+        if saved is None:
+            current = self.files.get(str(row["firm_id"]), row["id"])
+            version = current["version"] if current else row["version"]
+            raise ProblemError(
+                409, "record_changed", "The record changed", extra={"currentVersion": version}
+            )
+        return saved
+
+    # ---------------------------------------------------------------- changes
+    def edit(
+        self, principal: Principal, file_id: str, if_match: str | None, patch: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Move (client, entity, year, kind, period) or rename; other properties are ignored."""
+        row = self._changeable(principal, file_id, if_match)
+        current = {name: row[column] for name, column in EDITABLE.items()}
+        current = {
+            k: str(v) if k.endswith("Id") and v is not None else v for k, v in current.items()
+        }
+        wanted, changed = merge_patch(current, {k: v for k, v in patch.items() if k in EDITABLE})
+        for required in ("clientId", "year", "name"):
+            if wanted.get(required) is None:
+                raise ProblemError(422, "field_required", f"{required} cannot be removed")
+        if not changed:
+            return self.view(principal, row)
+        if {"clientId", "entityId"} & set(changed):
+            self.access.require(
+                principal, WRITE, {"client": wanted["clientId"], "entity": wanted.get("entityId")}
+            )
+        changes = {EDITABLE[name]: wanted.get(name) for name in changed}
+        lines = [Activity(principal.audit_actor, "edited", changes=tuple(changed))]
+        if row["status"] == TO_SORT and wanted.get("kind"):
+            changes["status"] = RECEIVED
+            lines.append(Activity(principal.audit_actor, "transition", TO_SORT, RECEIVED))
+        return self.view(principal, self._save(row, changes, lines))
+
+    def _changeable(
+        self, principal: Principal, file_id: str, if_match: str | None
+    ) -> dict[str, Any]:
+        row = self._visible(principal, file_id, WRITE)
+        if row["deleted_at"] is not None or row["status"] in (UPLOADING, REJECTED):
+            raise ProblemError(409, "transition_not_allowed", "The file cannot change now")
+        require_version(if_match, row["version"])
+        require_unlocked(lock_of(row))
+        return row
+
+    def transition(
+        self,
+        principal: Principal,
+        file_id: str,
+        if_match: str | None,
+        request: dict[str, Any],
+    ) -> dict[str, Any]:
+        row = self._visible(principal, file_id, WRITE)
+        if row["deleted_at"] is not None:
+            raise ProblemError(409, "transition_not_allowed", "The file is in the bin")
+        require_version(if_match, row["version"])
+        to = request["to"]
+        FILES.move(row["status"], to)
+        if to == RECEIVED and not row["kind"]:
+            raise ProblemError(422, "kind_required", "Choose the kind of the file first")
+        changes: dict[str, Any] = {"status": to}
+        if to == BOOKED:
+            changes["locked_at"] = datetime.now(UTC)
+        elif row["status"] == BOOKED:
+            changes["locked_at"] = None
+        comment = (request.get("input") or {}).get("comment")
+        note = str(comment)[:500] if comment else None
+        line = Activity(principal.audit_actor, "transition", row["status"], to, note=note)
+        return self.view(principal, self._save(row, changes, [line]))
+
+    def delete(self, principal: Principal, file_id: str, if_match: str | None) -> None:
+        """To the bin (``deletedAt``); a booked file is locked (409 ``record_locked``)."""
+        row = self._visible(principal, file_id, WRITE)
+        if row["deleted_at"] is not None:
+            raise not_found("not_found")
+        require_version(if_match, row["version"])
+        require_unlocked(lock_of(row))
+        line = Activity(principal.audit_actor, "deleted")
+        self._save(row, {"deleted_at": datetime.now(UTC)}, [line])
+        log.info("firm file binned", extra=ctx(fileId=str(row["id"])))
+
+
+__all__ = ["FileService", "file_data"]

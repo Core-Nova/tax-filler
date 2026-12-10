@@ -104,6 +104,14 @@ expected output in `golden/<doc_type>/<layout>/`. See
   checks row 3 = 1 − 2, row 7 = 4 − 6, row 8 ≤ 10% of row 7, row 9 = 1 − 6 − 8). The three are told apart by their
   titles and negative phrases (`чл. 45, ал. 1` / `ал. 4` / `ал. 5`, "СМЕТКА ЗА ИЗПЛАТЕНИ СУМИ", "СЛУЖЕБНА БЕЛЕЖКА").
   The invented `sb_45_4` template is gone (DX06). Neither payer form prints an income code; the code fields are typed.
+- Firm documents (AX11, what firms receive most): `invoice` (number, date, supplier and recipient name and EIK, supplier
+  VAT number, base, VAT, total; checks VAT = 20% of base `[verify]` other rates, total = base + VAT; one template for sales
+  and purchase invoices: the side is chosen when the file is sorted), `bank_statement` (holder, IBAN, period, opening,
+  debit, credit, closing; check closing = opening + credit − debit; movements are not read) and `payroll` (employer,
+  EIK, month, head count, gross, contributions, tax, net; check net = gross − contributions − tax). Each is one
+  synthetic `standard` layout from `docscan.samples` (made-up companies, TEST IBANs); a real supplier's or bank's
+  layout needs its own template and samples. Name labels are "Наименование на …" so they never fuzzy-match the
+  "ЕИК на …" lines.
 
 Adding a layout:
 1. Collect ≥ 5 samples (synthetic or consented, anonymised).
@@ -119,6 +127,26 @@ Adding a layout:
 - `GET /v1/documents/{id}/pages/{n}.png` → rendered page for the confirm screen
 - `DELETE /v1/documents/{id}`
 - `POST /imports/broker-csv` → structured import, no OCR
+
+## Firm files (AX11, `/v1/files`, flag `firm.files`)
+
+The files a firm keeps per client group (and entity), year and kind (folders `<year>/<kind>`, `to_sort` without a
+kind), in the record pattern of libs/records rebuilt in Python: `docscan/records.py` (If-Match, merge patch, state
+machine, envelope, keyset cursors) and the package `docscan/firm/` (controller → service → repository, with `access`,
+`mapper`, `model`, `upload`, `config`, `consumer`; import-linter keeps the layers). Upload as for documents: create
+(`Idempotency-Key`) gives the record and a pre-signed PUT, `complete` checks the bytes (`to_sort` / `received`, or
+`rejected`). Moves: `to_sort` → `received` → `reviewed` → `booked` (lock `file_booked`, `reopen`), `unreadable`,
+`not_needed`; delete puts a file in the bin (`deletedAt`). Tenancy: `firm_id` on every row, every query filters by it
+and runs in a transaction bound with `set_config('app.firm_id', …, true)`; migration 0004 forces row-level security on
+`firm_file` and the copied RecordsSchema tables (`record_activity`, `idempotency_key`, `client_access`,
+`member_status`, `portal_access`). Decisions through `docscan.authz.decide` on resource `file` with firm and client:
+members `client.read` / `job.write`, contacts `portal.read` (shared files and own uploads) / `portal.upload`; restricted
+clients and anything unseen are 404; each decision is an `audit.decision.v1` record with `firmId`. The worker keeps
+the access projection from `identity.member.joined|deactivated.v1` (MEMBERS) and `practice.client|portal.access_changed.v1`
+(PRACTICE). A file for a request item publishes `document.received` (ids only). The flag is read through
+`docscan/flags.py` (`FlagStore`, the libs/flags evaluation, shared vectors); until an admin-service snapshot source is
+wired the registry default (off) holds. Not built yet: emptying the bin after 30 days, scanning firm files with the
+templates, inbound e-mail attachments. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
 
 ## Extraction versions (PV18)
 

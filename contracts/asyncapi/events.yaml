@@ -1310,7 +1310,7 @@ operations:
   document-service_publishDocumentReceived:
     action: send
     channel: { $ref: '#/channels/documentReceived' }
-    title: document-service publishes document.received (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: document-service publishes document.received (AX11, stream DOCUMENT, on firm file complete; Nats-Msg-Id = eventId, a UUID derived from the file id)
   work-service_receiveDocumentReceived:
     action: receive
     channel: { $ref: '#/channels/documentReceived' }
