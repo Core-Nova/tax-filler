@@ -6,16 +6,23 @@ The edge: Kong OSS 3.8 in DB-less mode. There is no code here; the configuration
 
 ## What the configuration does
 
-| Path                                                          | Upstream         | At the edge                                                                                |
-| ------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------ |
-| `/api` with `Authorization: Bearer …`                         | bff              | JWT checked (signature by `kid`, `exp`, `aud=taxfiller-api`), 300 requests a minute per IP |
-| `/api` otherwise (web, session cookie)                        | bff              | passes through, the BFF checks the session; same limit                                     |
-| `/login`                                                      | identity-service | 5 requests a minute per IP                                                                 |
-| `/oauth2`, `/logout`, `/userinfo`, `/connect`, `/.well-known` | identity-service | none (public OIDC endpoints)                                                               |
-| anything else                                                 | none             | 404 from the gateway                                                                       |
+| Path                                                          | Upstream         | At the edge                                                                                         |
+| ------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------- |
+| `/api` with `Authorization: Bearer …`                         | bff              | JWT checked (signature by `kid`, `exp`, `aud=taxfiller-api`), 300 requests a minute per token `sub` |
+| `/api` otherwise (web, session cookie)                        | bff              | passes through, the BFF checks the session; same limit                                              |
+| `/login`                                                      | identity-service | 5 requests a minute and 20 an hour per IP                                                           |
+| `/oauth2`, `/logout`, `/userinfo`, `/connect`, `/.well-known` | identity-service | none (public OIDC endpoints)                                                                        |
+| anything else (also `/auth`, `/authz/check`, `/users`)        | none             | 404 from the gateway                                                                                |
 
 Paths match on a boundary (`/api` and `/api/...`, not `/apiary`). Counters live in Redis (`ratelimit:*`), per route and
-IP. Every response carries `X-Request-Id`.
+scope: the token subject for bearer calls (a `pre-function` copies `sub` into the internal header `X-Tf-Rate-Subject`;
+the limiter keys on it and the audience `post-function` removes it before the upstream), the client IP otherwise. A 429 carries `Retry-After`.
+Redis down: `/api` stays open, `/login` is refused.
+
+Also at the edge: every response carries `X-Request-Id` (the caller's if sent) and the security headers
+(`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`; a JSON-only CSP on `/api`; HSTS is ingress-nginx's);
+`traceparent` and `tracestate` pass through; bodies are limited to 1 MB on `/api` and 64 KB on identity (413); CORS allows
+the web origin of the environment only (`origins` in `kong.yml`, rewritten per overlay by `pnpm k8s:gen` to `https://<env host>`).
 
 ## Signing keys (rotation)
 
@@ -61,9 +68,9 @@ tests limits or the edge refusals; use the Docker mode or `pnpm gateway:e2e`.
 ## Tests
 
 - `pnpm gateway:check` (part of `pnpm lint`): parses `kong.yml`, checks the upstream and path allow list, the bearer and
-  cookie routes, the limits, that no secret is in the file, the key block writer and the compose entry.
+  cookie routes, the limit scopes, security headers, size limits, CORS, that no secret is in the file, the key block writer and the compose entry.
 - `pnpm gateway:e2e` with `KONG_E2E=1` (needs the Linux host): `scripts/kong-e2e.test.mjs` starts stub upstreams and Kong
   with a freshly generated test key (`scripts/vm-kong-e2e.sh`) and checks over HTTP that only the public paths reach an
   upstream, a valid token passes with its claims untouched, expired, wrong-audience, wrong-key, unknown-`kid`,
   `alg=none`, HS256 and tampered tokens get 401, cookie requests pass through, and `/login` and `/api` limits give 429
-  (with `Retry-After` on `/login`). Run it as `set KONG_E2E=1 && pnpm gateway:e2e` (PowerShell: `$env:KONG_E2E=1`).
+  (with `Retry-After`), per-subject limits, security headers, request id and trace pass-through, 413 and CORS. Run it as `set KONG_E2E=1 && pnpm gateway:e2e` (PowerShell: `$env:KONG_E2E=1`).

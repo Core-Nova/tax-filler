@@ -18,12 +18,68 @@ services:
         strip_path: false
         preserve_host: true
         plugins:
+          - name: cors
+            config:
+              origins: ['https://taxfiller.localhost'] # the web origin of this environment (generated per overlay)
+              methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+              headers:
+                [
+                  Authorization,
+                  Content-Type,
+                  Accept,
+                  Idempotency-Key,
+                  X-CSRF-Token,
+                  X-Request-Id,
+                  traceparent,
+                  tracestate,
+                ]
+              exposed_headers: [X-Request-Id, Retry-After]
+              credentials: true
+              max_age: 3600
+              preflight_continue: false
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 1
+              size_unit: megabytes
+              require_content_length: false
+          - name: response-transformer
+            config:
+              add:
+                headers:
+                  - 'X-Content-Type-Options:nosniff'
+                  - 'X-Frame-Options:DENY'
+                  - 'Referrer-Policy:no-referrer'
+                  - "Content-Security-Policy:default-src 'none'; frame-ancestors 'none'"
+          # Rate-limit scope: the token's sub (300 a minute per user). This runs before jwt, which refuses forged
+          # tokens with 401 before the limiter counts anything, so only verified subjects ever reach a counter.
+          - name: pre-function
+            config:
+              access:
+                - |
+                  local auth = kong.request.get_header('authorization') or ''
+                  local token = auth:match('^[Bb][Ee][Aa][Rr][Ee][Rr]%s+(.+)$')
+                  local b64 = token and token:match('^[^.]+%.([^.]+)%.')
+                  local sub
+                  if b64 then
+                    b64 = b64:gsub('-', '+'):gsub('_', '/')
+                    b64 = b64 .. string.rep('=', (4 - #b64 % 4) % 4)
+                    local ok, claims = pcall(require('cjson.safe').decode, ngx.decode_base64(b64) or '')
+                    if ok and type(claims) == 'table' and type(claims.sub) == 'string' and #claims.sub <= 128 then
+                      sub = claims.sub
+                    end
+                  end
+                  if sub then
+                    kong.service.request.set_header('X-Tf-Rate-Subject', sub)
+                  else
+                    kong.service.request.clear_header('X-Tf-Rate-Subject') -- a header the caller forged
+                  end
           - name: rate-limiting
             config:
               minute: 300
-              limit_by: ip
+              limit_by: header
+              header_name: X-Tf-Rate-Subject
+              fault_tolerant: true # Redis down: authenticated traffic stays open
               policy: redis
-              fault_tolerant: true
               redis:
                 host: redis.taxfiller-data.svc
                 port: 6379
@@ -41,6 +97,7 @@ services:
             config:
               access:
                 - |
+                  kong.service.request.clear_header('X-Tf-Rate-Subject') -- internal, not for the upstream
                   -- E02: the jwt plugin proved signature (key chosen by the token's kid) and exp; this checks aud.
                   local token = kong.ctx.shared.authenticated_jwt_token
                   local function refuse(why)
@@ -62,17 +119,50 @@ services:
                   end
                   return refuse('audience')
       # Cookie routes (web): the session cookie is the BFF's to check; the gateway passes the request through.
+      # Anonymous at this point, so the scope is the client IP.
       - name: bff-api
         paths: ['~/api(/|$)']
         strip_path: false
         preserve_host: true
         plugins:
+          - name: cors
+            config:
+              origins: ['https://taxfiller.localhost'] # the web origin of this environment (generated per overlay)
+              methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+              headers:
+                [
+                  Authorization,
+                  Content-Type,
+                  Accept,
+                  Idempotency-Key,
+                  X-CSRF-Token,
+                  X-Request-Id,
+                  traceparent,
+                  tracestate,
+                ]
+              exposed_headers: [X-Request-Id, Retry-After]
+              credentials: true
+              max_age: 3600
+              preflight_continue: false
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 1
+              size_unit: megabytes
+              require_content_length: false
+          - name: response-transformer
+            config:
+              add:
+                headers:
+                  - 'X-Content-Type-Options:nosniff'
+                  - 'X-Frame-Options:DENY'
+                  - 'Referrer-Policy:no-referrer'
+                  - "Content-Security-Policy:default-src 'none'; frame-ancestors 'none'"
           - name: rate-limiting
             config:
               minute: 300
               limit_by: ip
-              policy: redis
               fault_tolerant: true
+              policy: redis
               redis:
                 host: redis.taxfiller-data.svc
                 port: 6379
@@ -87,12 +177,18 @@ services:
         strip_path: false
         preserve_host: true
         plugins:
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 64
+              size_unit: kilobytes
+              require_content_length: false
           - name: rate-limiting
             config:
               minute: 5
+              hour: 20
               limit_by: ip
+              fault_tolerant: false # Redis down: login stays closed
               policy: redis
-              fault_tolerant: true
               redis:
                 host: redis.taxfiller-data.svc
                 port: 6379
@@ -102,6 +198,12 @@ services:
         paths: ['~/(oauth2|logout|userinfo|connect)(/|$)', '~/\.well-known(/|$)']
         strip_path: false
         preserve_host: true
+        plugins:
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 64
+              size_unit: kilobytes
+              require_content_length: false
 
 # Signing keys of the identity service (E02). One entry per published key, matched by the token's kid; the
 # block between the markers is rewritten by 'pnpm gateway:keys' (scripts/kong-keys.mjs) from /oauth2/jwks.
@@ -113,6 +215,16 @@ consumers:
     # END jwt keys
 
 plugins:
+  # Security headers on every proxied response; the /api routes add a CSP of their own (JSON only). HSTS is
+  # ingress-nginx's (it terminates TLS). `add` never overwrites a header the upstream already sent.
+  - name: response-transformer
+    config:
+      add:
+        headers:
+          - 'X-Content-Type-Options:nosniff'
+          - 'X-Frame-Options:DENY'
+          - 'Referrer-Policy:no-referrer'
+  # X-Request-Id is kept when the caller sends one, else generated; traceparent/tracestate pass through untouched.
   - name: correlation-id
     config:
       header_name: X-Request-Id

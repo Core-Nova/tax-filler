@@ -419,7 +419,9 @@ function files(name, env, digests = null) {
   const kongBase = readFileSync(path.join(root, 'deploy/k8s/base/apps/kong/kong.yml'), 'utf8');
   const kong = kongBase
     .replaceAll('.taxfiller-data.svc', `.${data}.svc`)
-    .replaceAll('.taxfiller.svc', `.${app}.svc`);
+    .replaceAll('.taxfiller.svc', `.${app}.svc`)
+    // the one allowed browser origin (CORS) is the web host of the environment
+    .replaceAll("origins: ['https://taxfiller.localhost']", `origins: ['https://${env.host}']`);
   const out = {
     'kustomization.yaml': `${header(name)}apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

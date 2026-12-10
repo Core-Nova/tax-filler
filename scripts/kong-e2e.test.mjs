@@ -89,6 +89,137 @@ const HIDDEN_PATHS = [
   '/services/filing-service/v1/cases',
 ];
 
+const as = (sub) => bearer(sign(claims({ sub }), { key: good.privateKey }));
+const post = (p, headers, n) =>
+  fetch(`${base}${p}`, { method: 'POST', headers, body: 'x'.repeat(n) });
+const preflight = (origin) =>
+  get(
+    '/api/v1/cases',
+    {
+      origin,
+      'access-control-request-method': 'POST',
+      'access-control-request-headers': 'authorization,content-type,traceparent',
+    },
+    'OPTIONS',
+  );
+
+function edgeTests() {
+  test('E04: security headers on every proxied response, a JSON-only CSP on /api only', async () => {
+    const api = await get('/api/v1/me', { cookie: 'tf_session=abc' });
+    const bearerRes = await get('/api/v1/me', bearer(sign(claims(), { key: good.privateKey })));
+    const idp = await get('/oauth2/jwks');
+    for (const res of [api, bearerRes, idp]) {
+      assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(res.headers.get('x-frame-options'), 'DENY');
+      assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
+    }
+    for (const res of [api, bearerRes]) {
+      assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+    }
+    assert.equal(
+      idp.headers.get('content-security-policy'),
+      null,
+      'identity pages keep their own CSP',
+    );
+    assert.equal(
+      api.headers.get('strict-transport-security'),
+      null,
+      'HSTS is ingress-nginx, not Kong',
+    );
+  });
+
+  test('E04: X-Request-Id is kept when sent and generated when not; traceparent and tracestate pass through', async () => {
+    const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
+    const res = await get('/api/v1/me', {
+      cookie: 'tf_session=abc',
+      'x-request-id': 'req-123',
+      traceparent,
+      tracestate: 'vendor=1',
+    });
+    const seen = await res.json();
+    assert.equal(res.headers.get('x-request-id'), 'req-123');
+    assert.equal(seen.headers['x-request-id'], 'req-123');
+    assert.equal(seen.headers.traceparent, traceparent);
+    assert.equal(seen.headers.tracestate, 'vendor=1');
+    const fresh = await get('/api/v1/me', { cookie: 'tf_session=abc' });
+    assert.match(fresh.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
+  });
+
+  test('E04: body size: 1 MB on /api, 64 KB on identity routes, 413 before the upstream', async () => {
+    const token = bearer(sign(claims(), { key: good.privateKey }));
+    for (const headers of [{ cookie: 'tf_session=abc' }, token]) {
+      const over = await post('/api/v1/cases', headers, 1024 * 1024 + 10);
+      assert.equal(over.status, 413);
+      assert.equal((await over.text()).includes('"port"'), false);
+      assert.equal((await post('/api/v1/cases', headers, 200 * 1024)).status, 200);
+    }
+    assert.equal((await post('/oauth2/token', {}, 65 * 1024)).status, 413);
+    assert.equal((await post('/oauth2/token', {}, 2 * 1024)).status, 200);
+  });
+
+  test('E04: CORS allows the one web origin only; preflight is answered by the gateway', async () => {
+    const origin = 'https://taxfiller.localhost';
+    const ok = await preflight(origin);
+    assert.ok([200, 204].includes(ok.status), String(ok.status));
+    assert.equal(ok.headers.get('access-control-allow-origin'), origin);
+    assert.equal(ok.headers.get('access-control-allow-credentials'), 'true');
+    assert.match(ok.headers.get('access-control-allow-headers'), /traceparent/i);
+    assert.equal((await ok.text()).includes('"port"'), false, 'not forwarded to the BFF');
+    const evil = await preflight('https://evil.example');
+    // Kong answers a single configured origin with that origin, whoever asks; the browser then refuses the mismatch
+    assert.notEqual(evil.headers.get('access-control-allow-origin'), 'https://evil.example');
+    assert.notEqual(evil.headers.get('access-control-allow-origin'), '*');
+    const simple = await get('/api/v1/me', { cookie: 'tf_session=abc', origin });
+    assert.equal(simple.headers.get('access-control-allow-origin'), origin);
+    assert.match(simple.headers.get('access-control-expose-headers'), /X-Request-Id/i);
+    const other = await get('/api/v1/me', {
+      cookie: 'tf_session=abc',
+      origin: 'https://evil.example',
+    });
+    assert.notEqual(other.headers.get('access-control-allow-origin'), 'https://evil.example');
+    const idp = await get('/oauth2/jwks', { origin });
+    assert.equal(idp.headers.get('access-control-allow-origin'), null, 'identity has no CORS');
+  });
+
+  test('E01: /auth and internal identity endpoints are not routed', async () => {
+    for (const p of ['/auth', '/auth/login', '/authz/check', '/users/me', '/delegations']) {
+      assert.equal((await get(p)).status, 404, p);
+    }
+  });
+}
+
+function subjectLimitTest() {
+  test('E03: bearer limits are per token subject: one user at 429 does not block another, a forged header changes nothing', async () => {
+    const forged = { ...as('scope-a'), 'x-tf-rate-subject': 'scope-b' };
+    const first = await get('/api/v1/me', forged);
+    assert.equal(first.status, 200);
+    assert.equal(
+      (await first.json()).headers['x-tf-rate-subject'],
+      undefined,
+      'internal header not forwarded',
+    );
+    let first429 = -1;
+    let last;
+    for (let i = 0; i < 620 && first429 < 0; i++) {
+      last = await get('/api/v1/me', as('scope-a'));
+      await last.arrayBuffer();
+      if (last.status === 429) first429 = i;
+    }
+    assert.ok(first429 > 0 && first429 <= 600, `scope-a first 429 at request ${first429}`);
+    assert.ok(Number(last.headers.get('retry-after')) > 0, 'Retry-After');
+    assert.equal(
+      (await get('/api/v1/me', as('scope-b'))).status,
+      200,
+      'another subject is unaffected',
+    );
+    assert.equal(
+      (await get('/api/v1/me', { cookie: 'tf_session=abc' })).status,
+      429,
+      'cookie scope is the IP, already limited above',
+    );
+  });
+}
+
 describe('gateway', { skip: !enabled && 'set KONG_E2E=1 (pnpm gateway:e2e)' }, () => {
   let stopKeepAlive;
 
@@ -180,6 +311,8 @@ describe('gateway', { skip: !enabled && 'set KONG_E2E=1 (pnpm gateway:e2e)' }, (
     }
   });
 
+  edgeTests();
+
   test('the login route allows 5 requests a minute, then 429 with Retry-After', async () => {
     const codes = [];
     let last;
@@ -201,4 +334,6 @@ describe('gateway', { skip: !enabled && 'set KONG_E2E=1 (pnpm gateway:e2e)' }, (
     }
     assert.ok(first429 > 0 && first429 <= 600, `first 429 at request ${first429}`);
   });
+
+  subjectLimitTest();
 });

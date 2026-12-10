@@ -17,6 +17,11 @@ const limit = (n) =>
     routes.find((r) => r.name === n),
     'rate-limiting',
   ).config.minute;
+const cfg = (name, route) =>
+  plugin(
+    routes.find((r) => r.name === route),
+    name,
+  ).config;
 const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = (kid) => ({ ...publicKey.export({ format: 'jwk' }), kid, use: 'sig', alg: 'RS256' });
 
@@ -117,4 +122,108 @@ test('compose: kong is optional (profile), DB-less, mounts the same kong.yml and
   assert.ok(kong.volumes.some((v) => v.includes('deploy/k8s/base/apps/kong/kong.yml')));
   assert.deepEqual(kong.healthcheck.test.slice(0, 2), ['CMD', 'kong']);
   assert.equal(kong.environment.KONG_ADMIN_LISTEN, 'off');
+});
+
+const globalPlugin = (name) => config.plugins.find((p) => p.name === name);
+const headersOf = (p) => Object.fromEntries(p.config.add.headers.map((h) => h.split(/:(.*)/s)));
+
+test('E01: the identity surface is exactly the OIDC paths; no /auth route and no internal endpoint is routed', () => {
+  const identity = routes.filter((r) => r.service === 'identity');
+  assert.deepEqual(identity.map((r) => r.name).sort(), ['identity-login', 'identity-oidc']);
+  const joined = identity.flatMap((r) => r.paths).join(' ');
+  for (const internal of ['authz', 'admin', 'users', 'actuator', 'delegations']) {
+    assert.ok(!joined.includes(internal), internal);
+  }
+  assert.ok(!routes.some((r) => r.paths.some((p) => /\/auth(\b|\()/.test(p))), 'no /auth route');
+});
+
+test('E03: scopes: bearer by token subject, cookie by IP, login by IP (hour and minute) and closed when Redis is down', () => {
+  assert.equal(cfg('rate-limiting', 'bff-api-bearer').limit_by, 'header');
+  assert.equal(cfg('rate-limiting', 'bff-api-bearer').header_name, 'X-Tf-Rate-Subject');
+  assert.equal(cfg('rate-limiting', 'bff-api').limit_by, 'ip');
+  assert.equal(cfg('rate-limiting', 'identity-login').limit_by, 'ip');
+  assert.equal(cfg('rate-limiting', 'identity-login').hour, 20);
+  assert.equal(cfg('rate-limiting', 'identity-login').fault_tolerant, false, 'login fails closed');
+  assert.equal(
+    cfg('rate-limiting', 'bff-api-bearer').fault_tolerant,
+    true,
+    'authenticated traffic fails open',
+  );
+  assert.equal(cfg('rate-limiting', 'bff-api').fault_tolerant, true);
+});
+
+test('E03: the subject header is set before jwt (priority) and removed before the upstream', () => {
+  const bearer = routes.find((r) => r.name === 'bff-api-bearer');
+  const pre = plugin(bearer, 'pre-function').config.access.join('\n');
+  assert.match(pre, /set_header\('X-Tf-Rate-Subject', sub\)/);
+  assert.match(pre, /claims\.sub/);
+  assert.match(
+    plugin(bearer, 'post-function').config.access.join('\n'),
+    /clear_header\('X-Tf-Rate-Subject'\)/,
+  );
+});
+
+test('E04: security headers on everything, a JSON-only CSP on /api', () => {
+  const all = headersOf(globalPlugin('response-transformer'));
+  assert.equal(all['X-Content-Type-Options'], 'nosniff');
+  assert.equal(all['X-Frame-Options'], 'DENY');
+  assert.equal(all['Referrer-Policy'], 'no-referrer');
+  for (const n of ['bff-api', 'bff-api-bearer']) {
+    const h = headersOf(
+      plugin(
+        routes.find((r) => r.name === n),
+        'response-transformer',
+      ),
+    );
+    assert.deepEqual(
+      Object.keys(all).every((k) => h[k] === all[k]),
+      true,
+      `${n} repeats the global headers (a route plugin replaces the global one)`,
+    );
+    assert.match(h['Content-Security-Policy'], /default-src 'none'.*frame-ancestors 'none'/);
+  }
+});
+
+test('E04: request id kept or generated; trace context is not touched by any plugin', () => {
+  const cid = globalPlugin('correlation-id').config;
+  assert.equal(cid.header_name, 'X-Request-Id');
+  assert.equal(cid.echo_downstream, true);
+  const names = JSON.stringify(config.plugins) + JSON.stringify(routes);
+  assert.doesNotMatch(names, /remove[^]*traceparent/i);
+  assert.ok(!routes.some((r) => plugin(r, 'request-transformer')), 'no request rewriting');
+});
+
+test('E04: body limits on every route (1 MB for /api, 64 KB for identity) and CORS for one origin on /api only', () => {
+  for (const n of ['bff-api', 'bff-api-bearer']) {
+    assert.equal(cfg('request-size-limiting', n).allowed_payload_size, 1);
+    assert.equal(cfg('request-size-limiting', n).size_unit, 'megabytes');
+  }
+  for (const n of ['identity-login', 'identity-oidc']) {
+    assert.equal(cfg('request-size-limiting', n).allowed_payload_size, 64);
+    assert.equal(cfg('request-size-limiting', n).size_unit, 'kilobytes');
+  }
+  for (const r of routes) {
+    const cors = plugin(r, 'cors');
+    assert.equal(Boolean(cors), r.service === 'bff', r.name);
+    if (cors) {
+      assert.equal(cors.config.origins.length, 1, 'one web origin');
+      assert.ok(!cors.config.origins.some((o) => o.includes('*')));
+      assert.match(cors.config.origins[0], /^https:\/\//);
+      assert.equal(cors.config.credentials, true);
+      assert.ok(cors.config.headers.includes('traceparent'));
+    }
+  }
+});
+
+test('the generated overlays carry their own web origin', () => {
+  for (const [env, host] of [
+    ['dev', 'dev.taxfiller.localhost'],
+    ['staging', 'staging.taxfiller.localhost'],
+    ['prod', 'prod.taxfiller.localhost'],
+  ]) {
+    const file = new URL(`../deploy/k8s/overlays/${env}/apps/kong.yml`, import.meta.url);
+    const overlay = parse(readFileSync(file, 'utf8'));
+    const cors = overlay.services[0].routes.map((r) => r.plugins.find((p) => p.name === 'cors'));
+    for (const c of cors) assert.deepEqual(c.config.origins, [`https://${host}`], env);
+  }
 });
