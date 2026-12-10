@@ -154,6 +154,9 @@ switch (action) {
   case 'reset':
     process.exit(compose(['down', '-v']).status ?? 1);
     break;
+  case 'gateway-up': // Kong (profile gateway); the config names bff:8080 and identity:8081 on the host
+    process.exit(compose(['--profile', 'gateway', 'up', '-d', '--wait', 'kong']).status ?? 1);
+    break;
   case 'status':
     process.exit(compose(['ps']).status ?? 1);
     break;
@@ -161,6 +164,6 @@ switch (action) {
     test();
     break;
   default:
-    console.error('usage: node scripts/infra.mjs up|down|reset|status|test');
+    console.error('usage: node scripts/infra.mjs up|down|reset|status|test|gateway-up');
     process.exit(2);
 }

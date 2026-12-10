@@ -99,6 +99,43 @@ services:
         done; echo buckets-ready
     restart: 'no'
 
+  # The edge (E05), same declarative config as the cluster. Not part of `pnpm infra:up`; start it with
+  #   pnpm gateway:up        (docker compose --profile gateway up -d --wait kong)
+  # The config names the cluster hosts; here they point at the VM host (bff on 8080, identity on 8081: the
+  # services started by hand or by scripts/dev-stack.mjs) and at the redis service. Without Docker, run the
+  # BFF as the entry point: services/api-gateway/README.md, "Without Docker".
+  kong:
+    profiles: ['gateway']
+    image: kong:3.8.0
+    depends_on:
+      redis:
+        condition: service_healthy
+    links:
+      - 'redis:redis.taxfiller-data.svc'
+    extra_hosts:
+      - 'bff.taxfiller.svc:host-gateway'
+      - 'identity-service.taxfiller.svc:host-gateway'
+    environment:
+      KONG_DATABASE: 'off'
+      KONG_DECLARATIVE_CONFIG: /kong/declarative/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 'off'
+      KONG_STATUS_LISTEN: 0.0.0.0:8100
+      KONG_VAULTS: env
+      KONG_UNTRUSTED_LUA_SANDBOX_REQUIRES: cjson.safe # the audience check in kong.yml (post-function)
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-dev-redis}
+    ports:
+      - '${KONG_PORT:-8000}:8000'
+    volumes:
+      - ${KONG_DECLARATIVE_FILE:-./deploy/k8s/base/apps/kong/kong.yml}:/kong/declarative/kong.yml:ro
+    healthcheck:
+      test: ['CMD', 'kong', 'health']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
   mailpit:
     image: axllent/mailpit:latest
     ports:

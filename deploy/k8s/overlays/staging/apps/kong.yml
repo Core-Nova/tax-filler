@@ -10,8 +10,61 @@ services:
   - name: bff
     url: http://bff.taxfiller-staging.svc:8080
     routes:
+      # Bearer callers (native apps and API clients): signature, expiry and audience are checked here, before the BFF.
+      # The more specific route (header match) wins over bff-api below. Keys: consumer identity-tokens at the end.
+      - name: bff-api-bearer
+        paths: ['~/api(/|$)']
+        headers:
+          authorization: ['~*^Bearer\s+.+']
+        strip_path: false
+        preserve_host: true
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 300
+              limit_by: ip
+              policy: redis
+              fault_tolerant: true
+              redis:
+                host: redis.taxfiller-staging-data.svc
+                port: 6379
+                password: '{vault://env/redis-password}'
+                timeout: 2000
+          - name: jwt
+            config:
+              key_claim_name: kid
+              claims_to_verify: [exp]
+              header_names: [authorization]
+              cookie_names: []
+              uri_param_names: []
+              run_on_preflight: true
+          - name: post-function
+            config:
+              access:
+                - |
+                  -- E02: the jwt plugin proved signature (key chosen by the token's kid) and exp; this checks aud.
+                  local token = kong.ctx.shared.authenticated_jwt_token
+                  local function refuse(why)
+                    return kong.response.exit(401, { message = 'Unauthorized', reason = why })
+                  end
+                  if not token then return refuse('no_token') end
+                  local b64 = token:match('^[^.]+%.([^.]+)%.')
+                  if not b64 then return refuse('malformed') end
+                  b64 = b64:gsub('-', '+'):gsub('_', '/')
+                  b64 = b64 .. string.rep('=', (4 - #b64 % 4) % 4)
+                  local ok, claims = pcall(require('cjson.safe').decode, ngx.decode_base64(b64) or '')
+                  if not ok or type(claims) ~= 'table' then return refuse('malformed') end
+                  local aud = claims.aud
+                  if type(aud) == 'string' then aud = { aud } end
+                  if type(aud) == 'table' then
+                    for _, a in ipairs(aud) do
+                      if a == 'taxfiller-api' then return end
+                    end
+                  end
+                  return refuse('audience')
+      # Cookie routes (web): the session cookie is the BFF's to check; the gateway passes the request through.
       - name: bff-api
-        paths: ['/api']
+        paths: ['~/api(/|$)']
         strip_path: false
         preserve_host: true
         plugins:
@@ -31,7 +84,7 @@ services:
     url: http://identity-service.taxfiller-staging.svc:8081
     routes:
       - name: identity-login
-        paths: ['/login']
+        paths: ['~/login(/|$)']
         strip_path: false
         preserve_host: true
         plugins:
@@ -47,9 +100,18 @@ services:
                 password: '{vault://env/redis-password}'
                 timeout: 2000
       - name: identity-oidc
-        paths: ['/oauth2', '/logout', '/.well-known', '/userinfo', '/connect']
+        paths: ['~/(oauth2|logout|userinfo|connect)(/|$)', '~/\.well-known(/|$)']
         strip_path: false
         preserve_host: true
+
+# Signing keys of the identity service (E02). One entry per published key, matched by the token's kid; the
+# block between the markers is rewritten by 'pnpm gateway:keys' (scripts/kong-keys.mjs) from /oauth2/jwks.
+# No entries means every bearer request is refused (fail closed). Rotation: see services/api-gateway/README.md.
+consumers:
+  - username: identity-tokens
+    # BEGIN jwt keys
+    jwt_secrets: []
+    # END jwt keys
 
 plugins:
   - name: correlation-id

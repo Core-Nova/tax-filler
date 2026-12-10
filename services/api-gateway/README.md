@@ -1,14 +1,69 @@
 # api-gateway
 
-Not built yet; see [SKILL.md](SKILL.md).
+The edge: Kong OSS 3.8 in DB-less mode. There is no code here; the configuration is
+[`deploy/k8s/base/apps/kong/kong.yml`](../../deploy/k8s/base/apps/kong/kong.yml) (the per-environment copies under
+`deploy/k8s/overlays/*/apps/kong.yml` are generated from it: edit the base, then `pnpm k8s:gen`). Contract and rules: [SKILL.md](SKILL.md).
 
-Planned: the edge: Kong in DB-less mode doing routing, JWT verification and rate limiting. Until then Kong runs from the declarative config in `deploy/k8s/base/apps/kong` (see [deploy/k8s/base/apps](../../deploy/k8s/base/apps/README.md)).
+## What the configuration does
 
-When code lands, replace this page with build, run, test and configuration instructions and keep the
-[code guidelines](../../docs/engineering/code-guidelines.md) layout.
+| Path                                                          | Upstream         | At the edge                                                                                |
+| ------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------ |
+| `/api` with `Authorization: Bearer …`                         | bff              | JWT checked (signature by `kid`, `exp`, `aud=taxfiller-api`), 300 requests a minute per IP |
+| `/api` otherwise (web, session cookie)                        | bff              | passes through, the BFF checks the session; same limit                                     |
+| `/login`                                                      | identity-service | 5 requests a minute per IP                                                                 |
+| `/oauth2`, `/logout`, `/userinfo`, `/connect`, `/.well-known` | identity-service | none (public OIDC endpoints)                                                               |
+| anything else                                                 | none             | 404 from the gateway                                                                       |
 
-## Run on macOS, Linux or Windows
+Paths match on a boundary (`/api` and `/api/...`, not `/apiary`). Counters live in Redis (`ratelimit:*`), per route and
+IP. Every response carries `X-Request-Id`.
 
-There is nothing to run locally in way A: the apps call the BFF and the services directly. Kong runs only in the
-Kubernetes set-up (way C), from `deploy/k8s/base/apps/kong`; start it with `pnpm k8s:up` on any OS, see the
-[root README](../../README.md#kubernetes-way-c-k3s-on-the-linux-host).
+## Signing keys (rotation)
+
+The `jwt` plugin of Kong OSS verifies with keys held in the configuration, so the identity service's public keys are
+copied into the block between `# BEGIN jwt keys` and `# END jwt keys` in `kong.yml`: one `jwt_secret` per `kid`, RS256.
+The token's `kid` header picks the key. An empty block refuses every bearer token (fail closed).
+
+```
+pnpm gateway:keys --jwks-url http://localhost:8081/oauth2/jwks     # rewrites the block in the base kong.yml
+pnpm k8s:gen                                                       # copies it into the overlays
+```
+
+Rotate in this order, because identity publishes a new key 1 h before it signs with it and keeps the old key in the
+JWKS until its tokens have expired (identity-service SKILL.md, signing keys):
+
+1. identity publishes the new key: run `gateway:keys`, merge, roll the gateway (the Deployment rolls itself, the
+   ConfigMap name carries a hash). Both keys are now in the block.
+2. After the new key signs and the old one has left the JWKS: run `gateway:keys` again, so the old key is dropped.
+
+`pnpm gateway:keys --check` exits 1 when the block differs from the JWKS. Known gap: the overlays are generated from the
+one base file, so every environment gets the same block; production needs its own keys (the generator has to take the
+block from a per-environment file before the first production deployment).
+
+The audience check is a `post-function` (Kong OSS has no audience option on `jwt`); it needs
+`KONG_UNTRUSTED_LUA_SANDBOX_REQUIRES=cjson.safe`, set in the Deployment and in compose.
+
+## Run it locally
+
+With Docker (in the VM, see CLAUDE.md): `pnpm infra:up`, then `pnpm gateway:up`. This starts the `kong` service of
+`docker-compose.yml` (profile `gateway`, not part of `infra:up`) on `localhost:8000` with the same `kong.yml`. The names
+in it resolve to the host running Docker: `bff.taxfiller.svc` to port 8080, `identity-service.taxfiller.svc` to port
+8081, `redis.taxfiller-data.svc` to the compose Redis. Health check: `kong health`; ready state at `:8100/status/ready`
+inside the container (the status port is not published). Fill the key block first (`pnpm gateway:keys`) or bearer
+calls get 401.
+
+### Without Docker
+
+The BFF is the entry point: the apps call the BFF on `http://localhost:8080` and the services directly (way A in the
+root README). Nothing is lost for development except the edge checks, which the BFF and every service repeat for
+themselves (each service validates the token on its own, audience included). Do not rely on this mode for anything that
+tests limits or the edge refusals; use the Docker mode or `pnpm gateway:e2e`.
+
+## Tests
+
+- `pnpm gateway:check` (part of `pnpm lint`): parses `kong.yml`, checks the upstream and path allow list, the bearer and
+  cookie routes, the limits, that no secret is in the file, the key block writer and the compose entry.
+- `pnpm gateway:e2e` with `KONG_E2E=1` (needs the Linux host): `scripts/kong-e2e.test.mjs` starts stub upstreams and Kong
+  with a freshly generated test key (`scripts/vm-kong-e2e.sh`) and checks over HTTP that only the public paths reach an
+  upstream, a valid token passes with its claims untouched, expired, wrong-audience, wrong-key, unknown-`kid`,
+  `alg=none`, HS256 and tampered tokens get 401, cookie requests pass through, and `/login` and `/api` limits give 429
+  (with `Retry-After` on `/login`). Run it as `set KONG_E2E=1 && pnpm gateway:e2e` (PowerShell: `$env:KONG_E2E=1`).
