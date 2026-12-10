@@ -76,9 +76,16 @@ fun interface InvoiceLinks {
 
 /**
  * The firm's invoice number series `[verify]` against ЗДДС чл. 114: one sequence per firm for invoices and credit
- * notes, with no gaps. The next number is taken with the series row locked in the caller's transaction, so concurrent
- * issues wait for each other and a rolled-back issue gives its number back.
+ * notes, with no gaps, starting at the firm's first number (its settings, else 1). The next number is taken with the
+ * series row locked in the caller's transaction, so concurrent issues wait for each other and a rolled-back issue gives
+ * its number back.
  */
-fun interface InvoiceNumberSeries {
+interface InvoiceNumberSeries {
     fun next(firmId: UUID): Long
+
+    /** Whether the firm's series has given a number. */
+    fun started(firmId: UUID): Boolean
+
+    /** Holds the firm's series until the transaction ends, so its first number and its first issue do not cross. */
+    fun lock(firmId: UUID)
 }

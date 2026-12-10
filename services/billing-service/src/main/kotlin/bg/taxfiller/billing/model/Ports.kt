@@ -75,3 +75,8 @@ data class InvoicePolicy(
     /** The configured rate equal to [rate] (`20` and `20.00` are the same rate), or null when it is not offered. */
     fun rateOf(rate: BigDecimal): BigDecimal? = vatRates.firstOrNull { it.compareTo(rate) == 0 }
 }
+
+/** The firm's billing settings as the invoice rules need them (the stored ones, else the defaults). */
+fun interface FirmSettings {
+    fun of(firmId: UUID): BillingSettings
+}

@@ -147,15 +147,15 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/invoices/{id}` | `invoice.issue` | @Requires |
 | POST | `/v1/invoices/{id}/transitions` | `invoice.issue`; the service also checks per transition: credit needs invoice.credit | @Requires |
 | GET | `/v1/invoices/{id}/history` | `invoice.read` | @Requires |
-| POST | `/v1/invoices/{id}/payments` | `invoice.issue` | pending (not built yet) |
-| POST | `/v1/invoices/{id}/remind` | `invoice.issue` | pending (not built yet) |
-| GET | `/v1/payments` | `invoice.read` | pending (not built yet) |
-| GET | `/v1/portal/invoices` | `portal.read` | pending (not built yet) |
-| GET | `/v1/portal/invoices/{id}` | `portal.read` | pending (not built yet) |
-| POST | `/v1/portal/invoices/{id}/checkout` | `portal.pay` | pending (not built yet) |
-| POST | `/v1/webhooks/payments/{provider}` | none (signed by the payment provider (HMAC over the body), checked by the service; no user token) | pending (not built yet) |
-| GET | `/v1/settings` | `invoice.read` | pending (not built yet) |
-| PUT | `/v1/settings` | `firm.manage` | pending (not built yet) |
+| POST | `/v1/invoices/{id}/payments` | `invoice.issue` | @Requires |
+| POST | `/v1/invoices/{id}/remind` | `invoice.issue` | @Requires |
+| GET | `/v1/payments` | `invoice.read` | @Requires |
+| GET | `/v1/portal/invoices` | `portal.read` | @DecidedInService |
+| GET | `/v1/portal/invoices/{id}` | `portal.read` | @Requires |
+| POST | `/v1/portal/invoices/{id}/checkout` | `portal.pay` | @Requires |
+| POST | `/v1/webhooks/payments/{provider}` | none (signed by the payment provider (HMAC over the body), checked by the service; no user token) | @NoPermission |
+| GET | `/v1/settings` | `invoice.read` | @Requires |
+| PUT | `/v1/settings` | `firm.manage` | @Requires |
 | GET | `/v1/extra-work` | `invoice.read` | @Requires |
 | POST | `/v1/extra-work` | `invoice.issue` | @Requires |
 | GET | `/v1/extra-work/{id}` | `invoice.read` | @Requires |

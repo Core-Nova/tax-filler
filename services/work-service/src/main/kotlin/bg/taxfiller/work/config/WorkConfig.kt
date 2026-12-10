@@ -10,8 +10,10 @@ import bg.taxfiller.work.model.ActiveFirmSource
 import bg.taxfiller.work.model.FeatureFlags
 import bg.taxfiller.work.model.RecordDataShape
 import bg.taxfiller.work.model.RecordKinds
+import bg.taxfiller.work.repository.BillingHolds
 import bg.taxfiller.work.repository.ChecklistStore
 import bg.taxfiller.work.repository.ConsumedEvents
+import bg.taxfiller.work.repository.JdbcBillingHolds
 import bg.taxfiller.work.repository.PortalDirectory
 import bg.taxfiller.work.service.AnswerPorts
 import bg.taxfiller.work.service.ApprovalAnswerService
@@ -23,10 +25,12 @@ import bg.taxfiller.work.service.BulkService
 import bg.taxfiller.work.service.ChecklistService
 import bg.taxfiller.work.service.ClientReferences
 import bg.taxfiller.work.service.FirmTransactions
+import bg.taxfiller.work.service.HoldPorts
 import bg.taxfiller.work.service.JobDependants
 import bg.taxfiller.work.service.JobDocuments
 import bg.taxfiller.work.service.JobFactory
 import bg.taxfiller.work.service.JobFactoryPorts
+import bg.taxfiller.work.service.JobHolds
 import bg.taxfiller.work.service.JobInvoicing
 import bg.taxfiller.work.service.JobRules
 import bg.taxfiller.work.service.MeetingRules
@@ -51,6 +55,7 @@ import jakarta.validation.Validator
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Lazy
+import org.springframework.jdbc.core.simple.JdbcClient
 import java.time.Clock
 
 /**
@@ -67,13 +72,31 @@ class WorkConfig {
 
     /** [approvals] is resolved on first use: the approval link is built on the record services, which hold these rules. */
     @Bean
-    fun jobRules(
+    fun jobDependants(
         store: RecordStore,
-        clients: ClientReferences,
         checklists: ChecklistStore,
-        events: WorkEventRecorder,
         @Lazy approvals: ApprovalLinks,
-    ): RecordRules = JobRules(clients, JobDependants(store, checklists, approvals), events)
+        holds: BillingHolds,
+    ): JobDependants = JobDependants(store, checklists, approvals, holds)
+
+    @Bean
+    fun jobRules(
+        clients: ClientReferences,
+        dependants: JobDependants,
+        events: WorkEventRecorder,
+    ): RecordRules = JobRules(clients, dependants, events)
+
+    @Bean
+    fun billingHolds(jdbc: JdbcClient): BillingHolds = JdbcBillingHolds(jdbc)
+
+    /** "Pause on overdue": billing's overdue, paid and credited events hold and free a client group's new work. */
+    @Bean
+    fun jobHolds(
+        core: RecordCore,
+        holds: BillingHolds,
+        consumed: ConsumedEvents,
+        flags: FeatureFlags,
+    ): JobHolds = JobHolds(core, HoldPorts(holds, consumed, flags))
 
     @Bean
     fun jobDocuments(

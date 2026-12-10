@@ -24,8 +24,9 @@ object BillingEvents {
 /**
  * Payload of every `billing.firm_invoice.*.v1` event: the invoice and its client group. [jobIds] (issued) are the filed
  * jobs its lines bill, which work-service moves to `invoiced`; [creditNoteId] (credited) is the credit note made;
- * [days] (overdue) is how many days past due. Fields that do not apply are left out. [actorId] is the member who
- * acted, or null for the system.
+ * [days] (overdue) is how many days past due and [pauseWork] (overdue) whether the firm asks work-service to pause
+ * the client's new work until the invoice is paid or credited. Fields that do not apply are left out. [actorId] is the
+ * member who acted, or null for the system.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class FirmInvoiceEvent(
@@ -38,4 +39,5 @@ data class FirmInvoiceEvent(
     val jobIds: List<UUID>? = null,
     val creditNoteId: UUID? = null,
     val days: Int? = null,
+    val pauseWork: Boolean? = null,
 )

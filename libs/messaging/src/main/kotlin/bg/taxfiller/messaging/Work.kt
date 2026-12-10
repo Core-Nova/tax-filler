@@ -25,6 +25,10 @@ object WorkEvents {
     const val APPROVAL_ANSWERED = "work.approval.answered.v1"
     const val TIMESHEET_SUBMITTED = "work.timesheet.submitted.v1"
     const val TIMESHEET_APPROVED = "work.timesheet.approved.v1"
+
+    /** Design (AX01): work-service's deadline scheduler is not built yet; insights-service already consumes them. */
+    const val DEADLINE_DUE_SOON = "work.deadline.due_soon.v1"
+    const val DEADLINE_MISSED = "work.deadline.missed.v1"
     val RETENTION: Duration = Duration.ofDays(30)
 
     val streamSpec = StreamSpec(STREAM, listOf("work.>"), RETENTION)
@@ -32,7 +36,9 @@ object WorkEvents {
 
 /**
  * Payload of `work.job.status_changed.v1`: [memberIds] are the job's preparer and reviewer (account ids) after the
- * move. [actorId] is null when the system moved it.
+ * move. [actorId] is null when the system moved it. Since AX12 it also names which member is which ([preparerId],
+ * [reviewerId]) and the job's [due] date, so insights-service keeps its read model from the event alone; they are
+ * written as null when the job has none, and a payload from before AX12 has none of the three keys.
  */
 data class JobStatusChanged(
     val eventId: UUID,
@@ -44,9 +50,16 @@ data class JobStatusChanged(
     val from: String,
     val to: String,
     val memberIds: List<String>,
+    val preparerId: String? = null,
+    val reviewerId: String? = null,
+    val due: LocalDate? = null,
 )
 
-/** Payload of `work.job.assigned.v1`: the job's preparer and reviewer (account ids) after the change. */
+/**
+ * Payload of `work.job.assigned.v1`: the job's preparer and reviewer (account ids) after the change. Since AX12 also
+ * the job's client group, status, [preparerId], [reviewerId] and [due] date (null when the job has none), as in
+ * [JobStatusChanged].
+ */
 data class JobAssigned(
     val eventId: UUID,
     val occurredAt: Instant,
@@ -54,6 +67,11 @@ data class JobAssigned(
     val actorId: String?,
     val jobId: UUID,
     val memberIds: List<String>,
+    val clientId: UUID? = null,
+    val status: String? = null,
+    val preparerId: String? = null,
+    val reviewerId: String? = null,
+    val due: LocalDate? = null,
 )
 
 /**
@@ -137,7 +155,10 @@ data class ApprovalAnswered(
     val answer: String,
 )
 
-/** Payload of `work.timesheet.submitted.v1`: [memberId] (account id) submitted ISO [week] (`2026-W49`). */
+/**
+ * Payload of `work.timesheet.submitted.v1`: [memberId] (account id) submitted ISO [week] (`2026-W49`); [minutes] is
+ * the week's total time (AX12, for insights-service; absent in payloads from before).
+ */
 data class TimesheetSubmitted(
     val eventId: UUID,
     val occurredAt: Instant,
@@ -145,9 +166,13 @@ data class TimesheetSubmitted(
     val actorId: String?,
     val memberId: UUID,
     val week: String,
+    val minutes: Int? = null,
 )
 
-/** Payload of `work.timesheet.approved.v1`: the week of [memberId] was approved (billing reads time-based fees from it). */
+/**
+ * Payload of `work.timesheet.approved.v1`: the week of [memberId] was approved (billing reads time-based fees from it);
+ * [minutes] as in [TimesheetSubmitted].
+ */
 data class TimesheetApproved(
     val eventId: UUID,
     val occurredAt: Instant,
@@ -155,4 +180,22 @@ data class TimesheetApproved(
     val actorId: String?,
     val memberId: UUID,
     val week: String,
+    val minutes: Int? = null,
+)
+
+/**
+ * Payload of `work.deadline.due_soon.v1` ([days] left) and `work.deadline.missed.v1` ([days] late), from work-service's
+ * deadline scheduler (design, AX01; not published yet). [jobId] is the job the deadline belongs to, if any, and
+ * [clientId] its client group (an optional field added with AX12 so readers can filter by access without the job).
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class DeadlineAlert(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val deadlineId: UUID,
+    val days: Int,
+    val jobId: UUID? = null,
+    val clientId: UUID? = null,
 )

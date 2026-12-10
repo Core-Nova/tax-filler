@@ -25,6 +25,9 @@ data class Caller(
     /** The person to name in events (null when the system acted). */
     val eventActorId: String? get() = principal?.auditActor
 
+    /** Whether the caller is a client's portal contact (`ws_roles: [contact]`) rather than a firm member. */
+    val isContact: Boolean get() = principal?.wsRoles.orEmpty().contains(CONTACT_ROLE)
+
     /**
      * Whether a firm role of the caller holds [permission]: only for the buttons a record offers (`actions`) and the
      * guards behind them. Every request is still decided by the permission guard. The system holds none.
@@ -42,6 +45,9 @@ data class Caller(
     companion object {
         /** The system acting in [firmId]: history lines name `system`. */
         fun system(firmId: UUID) = Caller(null, firmId)
+
+        /** The `ws_roles` value of a client's portal contact. */
+        const val CONTACT_ROLE = "contact"
     }
 }
 

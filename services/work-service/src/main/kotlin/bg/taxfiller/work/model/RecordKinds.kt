@@ -112,11 +112,14 @@ object JobKind : RecordKind {
     const val FILED_AT = "filedAt"
     const val INVOICE = "invoice"
 
+    /** Set by the system on a job created while an overdue invoice holds its client group's new work (AX10). */
+    const val BILLING_HOLD = "billingHold"
+
     override val type = "job"
     override val table = RecordTables.JOB
     override val initialStatus = WAITING
     override val writePermission = WorkPermissions.JOB_WRITE
-    override val readOnlyFields = setOf("spentHours", "documents", NRA_NUMBER, FILED_AT)
+    override val readOnlyFields = setOf("spentHours", "documents", NRA_NUMBER, FILED_AT, BILLING_HOLD)
 
     private val tones =
         mapOf(

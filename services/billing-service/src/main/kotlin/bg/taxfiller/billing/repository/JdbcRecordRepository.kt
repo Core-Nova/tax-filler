@@ -211,16 +211,38 @@ class JdbcRecordRepository(
     }
 }
 
-/** [InvoiceNumberSeries] over `invoice_number_series`: an upsert that returns the number it took. */
+/**
+ * [InvoiceNumberSeries] over `invoice_number_series`: an upsert that returns the number it took, the first one from
+ * `billing_settings`. A transaction-scoped advisory lock per firm keeps a change of the first number and the first issue
+ * apart.
+ */
 class JdbcInvoiceNumberSeries(
     private val jdbc: JdbcClient,
 ) : InvoiceNumberSeries {
-    override fun next(firmId: UUID): Long =
-        jdbc
+    override fun next(firmId: UUID): Long {
+        lock(firmId)
+        return jdbc
             .sql(
-                "insert into invoice_number_series (firm_id, last_number) values (?, 1) " +
-                    "on conflict (firm_id) do update set last_number = invoice_number_series.last_number + 1 returning last_number",
-            ).param(firmId)
+                "insert into invoice_number_series (firm_id, last_number) values (:firm, coalesce((select s.first_invoice_number " +
+                    "from billing_settings s where s.firm_id = :firm), 1)) on conflict (firm_id) do update " +
+                    "set last_number = invoice_number_series.last_number + 1 returning last_number",
+            ).param("firm", firmId)
             .query(Long::class.java)
             .single()
+    }
+
+    override fun started(firmId: UUID): Boolean =
+        jdbc
+            .sql("select count(*) from invoice_number_series where firm_id = ?")
+            .param(firmId)
+            .query(Int::class.java)
+            .single() > 0
+
+    override fun lock(firmId: UUID) {
+        jdbc
+            .sql("select pg_advisory_xact_lock(hashtext(?))")
+            .param("billing.invoice-series:$firmId")
+            .query { _, _ -> 1 }
+            .list()
+    }
 }

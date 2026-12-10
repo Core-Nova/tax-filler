@@ -26,6 +26,8 @@ taxfiller:
     jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
+    # the payment provider's webhook carries no token; its X-Signature is verified instead
+    public-paths: /actuator/health/**,/actuator/info,/v1/webhooks/payments/*
   billing:
     nats-url: ${NATS_URL:nats://localhost:4222}
     # the durable consumers: identity member events, practice client access and portal access events
@@ -43,6 +45,22 @@ taxfiller:
       default-vat-rate: ${BILLING_DEFAULT_VAT_RATE:20}
       # days from the issue date to the due date when a draft names no due date (a product default, the demo's 14 days)
       payment-term-days: ${BILLING_PAYMENT_TERM_DAYS:14}
+    payments:
+      # The provider of the portal's checkouts. Only `fake` exists (no money moves, no card data anywhere) until a real
+      # payment service provider is chosen; it is another PaymentProvider behind the same webhook.
+      provider: ${BILLING_PAYMENT_PROVIDER:fake}
+      fake-checkout-url: ${BILLING_FAKE_CHECKOUT_URL:https://pay.taxfiller.localhost/checkout}
+      # HMAC-SHA256 key shared with the provider for /v1/webhooks/payments/{provider} (X-Signature over X-Timestamp, a
+      # dot and the raw body). Empty refuses every webhook call; set it from a secret.
+      webhook-secret: ${BILLING_PAYMENT_WEBHOOK_SECRET:}
+      max-bytes: 65536
+      max-skew-seconds: 300
+      checkout-reuse-minutes: 30
+    sweep:
+      # the overdue sweep (invoices unpaid the firm's overdueDays after their due date), hourly
+      enabled: ${BILLING_SWEEP_ENABLED:true}
+      interval-ms: 3600000
+      batch-size: 100
     flags:
       # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml). Until the
       # service reads admin-service's snapshot (it needs a service token), this is how an environment turns on

@@ -100,8 +100,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record a payment received outside the portal (slice B, design)
-         * @description Records a bank transfer or cash payment of an issued, part paid or overdue invoice. The invoice becomes `paid` when the payments reach its total, else `partial`; `paid` publishes `billing.firm_invoice.paid.v1`. A retry with the same `Idempotency-Key` records nothing new.
+         * Record a payment received outside the portal
+         * @description Records a bank transfer, cash or other payment of an issued, part paid or overdue invoice (anything else is 409 `transition_not_allowed`). `amount` is above zero, in the invoice's currency (400 `wrong_currency`) and at most what is still open (422 `overpayment`); `paidOn` is not in the future. `paid` grows by the amount; the invoice becomes `paid` when the payments reach its total (publishes `billing.firm_invoice.paid.v1`), else `partial` (an overdue invoice stays `overdue`). The history line names the payer's member and the field `paid`, never the amount. A retry with the same `Idempotency-Key` records nothing new and answers the invoice as it is now.
          */
         post: operations["recordInvoicePayment"];
         delete?: never;
@@ -120,8 +120,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send the client a payment reminder (slice B, design)
-         * @description Asks notification-service (`notify.requested`) to remind the client group's portal contacts of an issued, part paid or overdue invoice; ids only.
+         * Send the client a payment reminder
+         * @description Asks notification-service (`notify.requested`, event key `billing.invoice.reminder`, refs `invoiceId` and `clientId`) to remind the client group's portal contacts of an issued, part paid or overdue invoice (anything else is 409 `transition_not_allowed`); a history line `system` with the note `reminder` names who asked. A client group without portal contacts gets nothing; the answer is 202 either way.
          */
         post: operations["remindInvoice"];
         delete?: never;
@@ -138,8 +138,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List payments (slice B, design)
-         * @description Payments of the firm the caller may see, newest first: recorded by hand or reported by the payment provider.
+         * List payments
+         * @description Payments of the firm the caller may see, newest first: recorded by hand or reported by the payment provider. Payments of a restricted client the caller is not assigned to are left out.
          */
         get: operations["listPayments"];
         put?: never;
@@ -158,8 +158,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Invoices of the contact's client group (slice B, design)
-         * @description For a portal contact (`ws_roles: [contact]`): the issued, part paid, overdue, paid and credited invoices of the client groups they have portal access to; drafts never.
+         * Invoices of the contact's client group
+         * @description For a portal contact (`ws_roles: [contact]`): the issued, part paid, overdue, paid and credited invoices and the credit notes of the client groups they have portal access to (decided per client group with `portal.read`), and of those groups' entities their access names (all when it names none); drafts never. Newest first; `actions` are empty and `links` point at `/v1/portal/invoices/{id}`. A firm member is 403 `permission_missing`.
          */
         get: operations["portalListInvoices"];
         put?: never;
@@ -177,7 +177,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One invoice as the portal contact sees it (slice B, design) */
+        /**
+         * One invoice as the portal contact sees it
+         * @description As in the list; a draft, an invoice of another client group or of an entity the access does not name is 404.
+         */
         get: operations["portalGetInvoice"];
         put?: never;
         post?: never;
@@ -197,8 +200,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start paying an invoice online (slice B, design)
-         * @description Returns the payment provider's page for what is still open on the invoice; card data never reaches the service. The invoice turns paid through the provider's webhook. A paid or credited invoice is 409 `transition_not_allowed`.
+         * Start paying an invoice online
+         * @description Needs the access right `pay`. Opens a checkout with the payment provider (`PaymentProvider`; the fake provider in development) for what is still open on an issued, part paid or overdue invoice and returns its page; an open checkout of the same invoice and amount from the last 30 minutes is returned again. Card data never reaches the service. The invoice turns paid through the provider's webhook. A paid or credited invoice or a credit note is 409 `transition_not_allowed`; a draft, or an invoice the contact may not see, is 404; the provider unreachable is 503 `provider_unavailable`. A member without the contact relationship is 403.
          */
         post: operations["portalCheckoutInvoice"];
         delete?: never;
@@ -217,8 +220,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * A payment provider reports a payment (slice B, design)
-         * @description Reached through the gateway route `/webhooks/payments/*`. The body is checked against the provider's signature (HMAC over the raw body, header `X-Signature`); an unsigned or badly signed request is 401. Processed once per provider event id.
+         * A payment provider reports a payment
+         * @description Reached through the gateway route `/webhooks/payments/*`; no token. In this order, before anything of the body is read: its size (413 above 64 KiB), the provider (404 when the service has no such provider), the signature (hex HMAC-SHA256 under the provider's secret from the service's configuration over `X-Timestamp`, a dot and the raw body) and the time (more than five minutes off): both 401 `invalid_signature`; an empty secret refuses everything. Then the body is read by the provider's adapter (400 `validation_failed`; the fake provider's shape is `{eventId, type, checkoutId, amount: Money, paidAt}`), the checkout it names is found with no firm bound (404 when unknown, or when its firm's `firm.billing` is off) and, in that firm's transaction, a provider event id seen before changes nothing. `payment.succeeded` records a payment (`source` `provider`, `method` `card`) and moves the invoice as a recorded payment does; an invoice that is no longer payable keeps its status and the payment is kept for the firm to refund. Other event types are taken and ignored. 204 for a repeat too.
          */
         post: operations["paymentProviderWebhook"];
         delete?: never;
@@ -234,9 +237,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The firm's billing settings (slice B, design) */
+        /**
+         * The firm's billing settings
+         * @description The firm's settings, or the defaults while it has saved none (`paymentTermDays` from the service's configuration, 14; `pauseOnOverdue` false; `overdueDays` 0; `firstInvoiceNumber` 1). `seriesStarted` says whether a number was given already.
+         */
         get: operations["getBillingSettings"];
-        /** Change the firm's billing settings (slice B, design) */
+        /**
+         * Change the firm's billing settings
+         * @description Fields left out keep their value; `seriesStarted` is ignored. `firstInvoiceNumber` changes only until the firm's first number was given (422 `series_started`) `[verify]`. A new `paymentTermDays` applies to invoices issued afterwards; `pauseOnOverdue` to invoices that become overdue afterwards.
+         */
         put: operations["setBillingSettings"];
         post?: never;
         delete?: never;
@@ -640,6 +649,13 @@ export interface components {
              */
             creditedBy?: string;
             creditReason?: string;
+            /** @description What its payments add up to; set by the service once issued */
+            paid?: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description The date of the payment that made it `paid`; set by the service
+             */
+            paidOn?: string;
             note?: string;
         };
         Invoice: components["schemas"]["RecordEnvelope"] & {
@@ -685,8 +701,12 @@ export interface components {
             items?: components["schemas"]["ExtraWork"][];
         };
         PaymentInput: {
+            /** @description Above zero */
             amount: components["schemas"]["Money"];
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Not in the future
+             */
             paidOn: string;
             /** @enum {string} */
             method: "bank_transfer" | "cash" | "card" | "other";
@@ -707,7 +727,10 @@ export interface components {
             method: "bank_transfer" | "cash" | "card" | "other";
             /** @enum {string} */
             source: "manual" | "provider";
+            /** @description The bank reference, or the provider's payment reference */
             reference?: string;
+            /** @description Member id, or `system` for the provider */
+            recordedBy?: string;
             /** Format: date-time */
             createdAt?: string;
         };
@@ -726,10 +749,17 @@ export interface components {
         BillingSettings: {
             /** @description Default days from issue to due */
             paymentTermDays?: number;
-            /** @description New work of a client with an overdue invoice is paused in work-service until it is paid */
+            /** @description New work of a client with an overdue invoice is paused in work-service until it is paid or credited */
             pauseOnOverdue?: boolean;
-            /** @description Days past the due date before an invoice counts as overdue for the pause */
+            /** @description Days past the due date before an unpaid invoice becomes `overdue` (status, event, notices and the pause) */
             overdueDays?: number;
+            /**
+             * Format: int64
+             * @description The number the firm's first issued invoice gets (a firm moving from another system continues its series); fixed once a number was given `[verify]`
+             */
+            firstInvoiceNumber?: number;
+            /** @description Whether the firm's series has given a number (set by the service) */
+            readonly seriesStarted?: boolean;
         };
     };
     responses: {
@@ -1218,7 +1248,12 @@ export interface operations {
     paymentProviderWebhook: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description HMAC-SHA256 of `X-Timestamp`, a dot and the raw body under the provider secret, hex */
+                "X-Signature": string;
+                /** @description Provider time of sending (RFC 3339) */
+                "X-Timestamp": string;
+            };
             path: {
                 provider: string;
             };
@@ -1232,7 +1267,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Taken */
+            /** @description Taken (or seen before) */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -1242,6 +1277,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["NotFound"];
+            413: components["responses"]["Problem"];
         };
     };
     getBillingSettings: {
@@ -1292,6 +1328,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

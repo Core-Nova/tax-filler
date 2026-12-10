@@ -33,9 +33,16 @@ class IsolationAndEventsTest : BillingTestBase() {
         val firm = newFirm()
         val partner = partner(firm)
         newExtraWork(partner)
-        issue(newInvoice(partner), partner)
+        val client = someone()
+        val paid = issue(newInvoice(partner, client), partner)
+        pay(paid, partner, "10.00").status shouldBe 201
+        val payer = contact(firm, client, listOf("pay"))
+        val online = issue(newInvoice(partner, client), partner)
+        val link = post("portal/invoices/${online.id}/checkout", payer, emptyMap<String, Any>())
+        val checkoutId = link.body!!["checkoutUrl"].asText().substringAfterLast('/')
+        webhook(succeeded(checkoutId, "120.00")).status shouldBe 204
+        put("settings", partner, mapOf("pauseOnOverdue" to true)).status shouldBe 200
         restrict(firm, someone(), partner.sub)
-        contact(firm, someone())
         joined(accountant(firm))
         val tables =
             listOf(
@@ -47,6 +54,10 @@ class IsolationAndEventsTest : BillingTestBase() {
                 "client_access",
                 "member_status",
                 "portal_access",
+                "payment",
+                "checkout_session",
+                "provider_event",
+                "billing_settings",
             )
         tables.forEach { table ->
             (count(table, firm) > 0) shouldBe true
@@ -79,7 +90,7 @@ class IsolationAndEventsTest : BillingTestBase() {
     }
 
     @Test
-    fun `a portal contact has no firm invoice routes (their own come in slice B)`() {
+    fun `a portal contact has no firm invoice routes, only the portal's`() {
         val firm = newFirm()
         val client = someone()
         val invoice = newInvoice(partner(firm), client)

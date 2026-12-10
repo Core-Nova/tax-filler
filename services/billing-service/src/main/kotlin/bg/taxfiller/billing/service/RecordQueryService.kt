@@ -11,7 +11,6 @@ import bg.taxfiller.billing.repository.ListFilter
 import bg.taxfiller.records.HistoryPage
 import bg.taxfiller.records.RecordRef
 import bg.taxfiller.web.NotFoundException
-import java.util.Base64
 import java.util.UUID
 
 /**
@@ -75,31 +74,16 @@ class RecordQueryService(
         return query.copy(q = text)
     }
 
-    private fun checkedLimit(limit: Int): Int {
-        if (limit !in 1..RecordQuery.MAX_LIMIT) throw ValidationFailedException(LIMIT, "out_of_range")
-        return limit
-    }
+    private fun checkedLimit(limit: Int): Int = OffsetCursor.checkedLimit(limit)
 
-    private fun offsetOf(cursor: String?): Int {
-        if (cursor == null) return 0
-        val decoded = runCatching { String(Base64.getUrlDecoder().decode(cursor)) }.getOrNull()
-        val offset = decoded?.removePrefix(CURSOR_PREFIX)?.toIntOrNull()
-        if (decoded == null || !decoded.startsWith(CURSOR_PREFIX) || offset == null || offset < 0) {
-            throw ValidationFailedException(CURSOR, "invalid")
-        }
-        return offset
-    }
+    private fun offsetOf(cursor: String?): Int = OffsetCursor.offsetOf(cursor)
 
-    private fun cursorOf(offset: Int): String =
-        Base64.getUrlEncoder().withoutPadding().encodeToString("$CURSOR_PREFIX$offset".toByteArray())
+    private fun cursorOf(offset: Int): String = OffsetCursor.of(offset)
 
     private companion object {
-        const val CURSOR_PREFIX = "o:"
         const val MAX_TEXT = 200
         const val SORT = "sort"
         const val STATUS = "status"
         const val Q = "q"
-        const val LIMIT = "limit"
-        const val CURSOR = "cursor"
     }
 }

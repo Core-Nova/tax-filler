@@ -16,10 +16,9 @@ import java.util.Locale
 /**
  * AX03: the API billing-service serves (springdoc, on the test classpath only) matches contracts/openapi/billing.yaml.
  * List parameters are bound into one object per list, so springdoc is told to list its fields as query parameters.
- * Slice B's operations (payments, reminders, the portal, the webhook, settings) are in the contract but not built yet:
- * [pending] leaves them out, as `KOTLIN_PENDING` does in scripts/contract-permissions.mjs.
+ * Every operation of the contract is served (nothing is left pending).
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, BILLING_ON, "springdoc.default-flat-param-object=true"])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, BILLING_ON, "springdoc.default-flat-param-object=true"])
 @Import(TestBeans::class)
 class ServedContractTest {
     companion object {
@@ -30,22 +29,10 @@ class ServedContractTest {
 
     @Autowired lateinit var openApi: OpenApiWebMvcResource
 
-    private val pending =
-        setOf(
-            "POST /v1/invoices/{}/payments",
-            "POST /v1/invoices/{}/remind",
-            "GET /v1/payments",
-            "GET /v1/portal/",
-            "POST /v1/portal/",
-            "POST /v1/webhooks/",
-            "GET /v1/settings",
-            "PUT /v1/settings",
-        )
-
     @Test
     fun `the served API matches the contract file`() {
         val served = String(openApi.openapiJson(MockHttpServletRequest(), "/v3/api-docs", Locale.ENGLISH))
-        val problems = ServedContract.problems(served, ServedContract.contractFile("billing"), pending)
+        val problems = ServedContract.problems(served, ServedContract.contractFile("billing"))
         withClue(problems.joinToString(System.lineSeparator())) { problems.shouldBeEmpty() }
     }
 }

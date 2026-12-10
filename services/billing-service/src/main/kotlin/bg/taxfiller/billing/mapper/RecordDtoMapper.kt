@@ -58,6 +58,18 @@ class RecordDtoMapper(
         dataClass: Class<D>,
     ): RecordPage<D> = RecordPage(page.items.map { envelope(it, dataClass) }, page.nextCursor, page.counts)
 
+    /** The envelope of an invoice as a portal contact sees it: no actions, a link to the portal route only. */
+    fun <D> portalEnvelope(
+        view: RecordView,
+        dataClass: Class<D>,
+    ): RecordEnvelope<D> =
+        envelope(view, dataClass).copy(actions = emptyList(), links = mapOf("self" to "/v1/portal/invoices/${view.record.id}"))
+
+    fun <D> portalPage(
+        page: RecordPageView,
+        dataClass: Class<D>,
+    ): RecordPage<D> = RecordPage(page.items.map { portalEnvelope(it, dataClass) }, page.nextCursor, page.counts)
+
     /** A request body as a JSON tree (nulls left out by the DTO's `NON_NULL`). */
     fun data(body: Any): ObjectNode = json.valueToTree(body)
 

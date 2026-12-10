@@ -1,5 +1,6 @@
 package bg.taxfiller.billing
 
+import bg.taxfiller.billing.client.HmacWebhookSignature
 import bg.taxfiller.billing.event.MemberEventsListener
 import bg.taxfiller.billing.event.PracticeEventsListener
 import bg.taxfiller.messaging.ClientAccessChanged
@@ -26,8 +27,12 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.HexFormat
 import java.util.UUID
 
 /** A firm member as the tests use them: their account id and a token for their roles in [firm]. */
@@ -56,7 +61,7 @@ data class Answer(
  * practice-service, so a client here is a random id; a restricted one is announced through the practice event
  * listener; engagements are a fake of practice-service. Synthetic data only: made-up texts and random UUIDs.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, BILLING_ON])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, WEBHOOK_SECRET_ON, BILLING_ON])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 abstract class BillingTestBase {
@@ -169,6 +174,101 @@ abstract class BillingTestBase {
         who: Member,
     ): Answer = read(mvc.get("/v1/$path") { header("Authorization", "Bearer ${who.token}") }.andReturn().response)
 
+    /** A payment of [amount] EUR recorded on [invoice] by [who] (today, a bank transfer). */
+    protected fun pay(
+        invoice: Answer,
+        who: Member,
+        amount: String,
+        key: String = someone(),
+        ifMatch: String? = invoice.ifMatch(),
+    ): Answer = payment(invoice.id, who, mapOf("amount" to amount, "currency" to "EUR"), key, ifMatch)
+
+    /** A payment of [amount] in [currency] recorded on [invoice] by [who]. */
+    protected fun payIn(
+        invoice: Answer,
+        who: Member,
+        amount: String,
+        currency: String,
+    ): Answer = payment(invoice.id, who, mapOf("amount" to amount, "currency" to currency), someone(), invoice.ifMatch())
+
+    private fun payment(
+        invoiceId: String,
+        who: Member,
+        money: Map<String, String>,
+        key: String,
+        ifMatch: String?,
+    ): Answer =
+        read(
+            mvc
+                .post("/v1/invoices/$invoiceId/payments") {
+                    header("Authorization", "Bearer ${who.token}")
+                    header("Idempotency-Key", key)
+                    if (ifMatch != null) header("If-Match", ifMatch)
+                    contentType = MediaType.APPLICATION_JSON
+                    content =
+                        json.writeValueAsString(
+                            mapOf(
+                                "amount" to money,
+                                "paidOn" to LocalDate.now(ZoneId.of("Europe/Sofia")).toString(),
+                                "method" to "bank_transfer",
+                                "reference" to "TEST-REF",
+                            ),
+                        )
+                }.andReturn()
+                .response,
+        )
+
+    protected fun put(
+        path: String,
+        who: Member,
+        body: Any,
+    ): Answer =
+        read(
+            mvc
+                .put("/v1/$path") {
+                    header("Authorization", "Bearer ${who.token}")
+                    contentType = MediaType.APPLICATION_JSON
+                    content = json.writeValueAsString(body)
+                }.andReturn()
+                .response,
+        )
+
+    /** The provider posts [body] to the webhook, signed with [secret] at [at] (the test key and now by default). */
+    protected fun webhook(
+        body: Any,
+        provider: String = "fake",
+        secret: String = WEBHOOK_SECRET,
+        at: Instant = Instant.now(),
+    ): Answer {
+        val bytes = json.writeValueAsBytes(body)
+        val timestamp = at.toString()
+        val signature = HexFormat.of().formatHex(HmacWebhookSignature.sign(secret, timestamp, bytes))
+        return read(
+            mvc
+                .post("/v1/webhooks/payments/$provider") {
+                    header("X-Signature", signature)
+                    header("X-Timestamp", timestamp)
+                    contentType = MediaType.APPLICATION_JSON
+                    content = bytes
+                }.andReturn()
+                .response,
+        )
+    }
+
+    /** A `payment.succeeded` notice of the fake provider for [checkoutId]. */
+    protected fun succeeded(
+        checkoutId: String,
+        amount: String,
+        eventId: String = someone(),
+    ): Map<String, Any> =
+        mapOf(
+            "eventId" to eventId,
+            "type" to "payment.succeeded",
+            "checkoutId" to checkoutId,
+            "amount" to mapOf("amount" to amount, "currency" to "EUR"),
+            "paidAt" to Instant.now().toString(),
+        )
+
     protected fun patch(
         path: String,
         who: Member,
@@ -254,12 +354,17 @@ abstract class BillingTestBase {
         memberEvents.onJoined(Event(FirmEvents.MEMBER_JOINED, json.writeValueAsBytes(event), event.eventId.toString(), 1))
     }
 
-    /** A portal contact of [clientId] in [firm]: practice-service announces their portal access; their token says `contact`. */
+    /**
+     * A portal contact of [clientId] in [firm] with the access [rights] (`pay`, ...) for [entityIds] (all when empty):
+     * practice-service announces their portal access; their token says `contact`.
+     */
     protected fun contact(
         firm: String,
         clientId: String,
+        rights: List<String> = emptyList(),
+        entityIds: List<UUID> = emptyList(),
+        sub: String = someone(),
     ): Member {
-        val sub = someone()
         val access =
             PortalAccessChanged(
                 UUID.randomUUID(),
@@ -271,8 +376,8 @@ abstract class BillingTestBase {
                 UUID.randomUUID(),
                 sub,
                 true,
-                emptyList(),
-                emptyList(),
+                rights,
+                entityIds,
             )
         practice.onPortalAccessChanged(
             Event(PracticeEvents.PORTAL_ACCESS_CHANGED, json.writeValueAsBytes(access), access.eventId.toString(), 1),

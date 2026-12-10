@@ -1,9 +1,9 @@
 package bg.taxfiller.billing.service
 
 import bg.taxfiller.billing.model.Caller
+import bg.taxfiller.billing.model.FirmSettings
 import bg.taxfiller.billing.model.InvoiceKind
 import bg.taxfiller.billing.model.InvoiceMath
-import bg.taxfiller.billing.model.InvoicePolicy
 import bg.taxfiller.billing.model.StoredRecord
 import bg.taxfiller.billing.repository.InvoiceNumberSeries
 import bg.taxfiller.records.HistoryKind
@@ -25,10 +25,13 @@ import java.util.UUID
 class InvoiceIssuing(
     private val store: RecordStore,
     private val numbers: InvoiceNumberSeries,
-    private val policy: InvoicePolicy,
+    private val settings: FirmSettings,
     private val clock: Clock,
 ) {
-    /** [data] of a draft as issued by [caller]: its number, issue date, tax event date and due date (unless set). */
+    /**
+     * [data] of a draft as issued by [caller]: its number, issue date, tax event date and due date (unless set, the
+     * firm's payment term from today).
+     */
     fun issued(
         caller: Caller,
         data: ObjectNode,
@@ -38,7 +41,9 @@ class InvoiceIssuing(
             put(InvoiceKind.NUMBER, numberFor(caller))
             put(InvoiceKind.ISSUE_DATE, today.toString())
             if (!has(InvoiceKind.TAX_EVENT_DATE)) put(InvoiceKind.TAX_EVENT_DATE, today.toString())
-            if (!has(InvoiceKind.DUE_DATE)) put(InvoiceKind.DUE_DATE, today.plusDays(policy.paymentTermDays).toString())
+            if (!has(InvoiceKind.DUE_DATE)) {
+                put(InvoiceKind.DUE_DATE, today.plusDays(settings.of(caller.firmId).paymentTermDays.toLong()).toString())
+            }
             put(InvoiceKind.ISSUED_BY, caller.sub)
         }
     }
@@ -50,7 +55,16 @@ class InvoiceIssuing(
     ): StoredRecord {
         val id = uuidIn(invoice.data, InvoiceKind.CREDITED_BY) ?: error("a credited invoice names its credit note")
         val data = invoice.data.deepCopy()
-        data.remove(listOf(InvoiceKind.CREDITED_BY, InvoiceKind.DUE_DATE, InvoiceKind.TAX_EVENT_DATE, InvoiceKind.NOTE))
+        data.remove(
+            listOf(
+                InvoiceKind.CREDITED_BY,
+                InvoiceKind.DUE_DATE,
+                InvoiceKind.TAX_EVENT_DATE,
+                InvoiceKind.NOTE,
+                InvoiceKind.PAID_AMOUNT,
+                InvoiceKind.PAID_ON,
+            ),
+        )
         data.put(InvoiceKind.KIND, InvoiceKind.KIND_CREDIT_NOTE)
         data.put(InvoiceKind.CREDIT_OF, invoice.id.toString())
         data.path(InvoiceKind.LINES).filterIsInstance<ObjectNode>().forEach { negate(it, LINE_AMOUNTS, keepId = false) }

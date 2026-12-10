@@ -1385,6 +1385,8 @@ export interface components {
             /** Format: date-time */
             readonly filedAt?: string;
             fee?: components["schemas"]["Money"];
+            /** @description Set by the system on a job created while an overdue invoice of its client group holds new work (billing's `pauseOnOverdue`, `billing.firm_invoice.overdue.v1` with `pauseWork`); cleared when the client's last such invoice is paid or credited. Left out when not held. */
+            readonly billingHold?: boolean;
         };
         CommentInput: {
             comment?: string;

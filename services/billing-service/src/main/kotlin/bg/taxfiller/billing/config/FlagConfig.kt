@@ -60,7 +60,8 @@ class OpenFeatureFlags(
 
 /**
  * `firm.billing` off: every `/v1` route answers 404, as if the service had no such endpoint. Runs before the
- * access check.
+ * access check. The provider webhook has no token: its firm is known only from the checkout it names, so the webhook
+ * checks the flag itself.
  */
 class BillingFlagGate(
     private val flags: FeatureFlags,
@@ -102,7 +103,13 @@ class FlagConfig {
                 registry
                     .addInterceptor(BillingFlagGate(flags))
                     .addPathPatterns("/v1/**")
+                    .excludePathPatterns(WEBHOOKS)
                     .order(Ordered.HIGHEST_PRECEDENCE)
             }
         }
+
+    private companion object {
+        /** The provider webhook has no token: it checks the flag of the checkout's firm itself. */
+        const val WEBHOOKS = "/v1/webhooks/**"
+    }
 }

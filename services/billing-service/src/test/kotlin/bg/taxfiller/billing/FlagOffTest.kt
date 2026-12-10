@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 
 /** `firm.billing` at its registry default (off): every `/v1` route answers 404, health and `/version` still answer. */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, WEBHOOK_SECRET_ON])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 class FlagOffTest {

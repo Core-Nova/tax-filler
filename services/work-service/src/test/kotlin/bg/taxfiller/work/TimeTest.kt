@@ -116,6 +116,7 @@ class TimeTest : WorkTestBase() {
         val approved = outboxWhere(WorkEvents.TIMESHEET_APPROVED, "memberId", accountant.sub)
         approved.size shouldBe 1
         approved[0]["week"].asText() shouldBe "2026-W50"
+        (approved[0]["minutes"].asInt() > 0) shouldBe true
         approved[0].has("note") shouldBe false
     }
 

@@ -18,6 +18,7 @@ import bg.taxfiller.work.repository.MemberCalendar
 import bg.taxfiller.work.service.AccessEventsService
 import bg.taxfiller.work.service.FirmTransactions
 import bg.taxfiller.work.service.JobFactory
+import bg.taxfiller.work.service.JobHolds
 import bg.taxfiller.work.service.JobInvoicing
 import bg.taxfiller.work.service.MemberStatusService
 import bg.taxfiller.work.service.TaskFactory
@@ -48,8 +49,9 @@ class EventListenersConfig {
     @Bean
     fun billingEventsListener(
         jobs: JobInvoicing,
+        holds: JobHolds,
         json: ObjectMapper,
-    ): BillingEventsListener = BillingEventsListener(jobs, json)
+    ): BillingEventsListener = BillingEventsListener(jobs, holds, json)
 
     @Bean
     fun workCommandListener(
@@ -107,6 +109,27 @@ class EventConsumerConfig {
                     "work-billing-firm-invoice-issued",
                     BillingEvents.FIRM_INVOICE_ISSUED,
                     billing::onInvoiceIssued,
+                ),
+                runner(
+                    props,
+                    BillingEvents.streamSpec,
+                    "work-billing-firm-invoice-overdue",
+                    BillingEvents.FIRM_INVOICE_OVERDUE,
+                    billing::onInvoiceOverdue,
+                ),
+                runner(
+                    props,
+                    BillingEvents.streamSpec,
+                    "work-billing-firm-invoice-paid",
+                    BillingEvents.FIRM_INVOICE_PAID,
+                    billing::onInvoicePaid,
+                ),
+                runner(
+                    props,
+                    BillingEvents.streamSpec,
+                    "work-billing-firm-invoice-credited",
+                    BillingEvents.FIRM_INVOICE_CREDITED,
+                    billing::onInvoiceCredited,
                 ),
             ),
         )

@@ -30,3 +30,25 @@ class NoLinesException : ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, "no_l
 /** 503 `practice_unavailable`: the fee of an engagement could not be read because practice-service did not answer. */
 class PracticeUnavailableException :
     ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "practice_unavailable", "The engagement could not be read, try again shortly")
+
+/** 422 `overpayment`: a recorded payment is more than what is still open on the invoice. */
+class OverpaymentException : ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, "overpayment", "The payment is more than what is still open")
+
+/** 422 `series_started`: the first invoice number changes only until the firm's first number was given. */
+class SeriesStartedException :
+    ProblemException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        "series_started",
+        "The firm's invoice numbers have started; the first number is fixed",
+    )
+
+/** 401 `invalid_signature`: a webhook call is not signed by the payment provider, or its time is too far off. */
+class InvalidSignatureException :
+    ProblemException(HttpStatus.UNAUTHORIZED, "invalid_signature", "The request is not signed by the payment provider")
+
+/** 413 `payload_too_large`: a webhook body is larger than the service takes. */
+class PayloadTooLargeException : ProblemException(HttpStatus.PAYLOAD_TOO_LARGE, "payload_too_large", "The request is too large")
+
+/** 503 `provider_unavailable`: the payment provider could not open a checkout now. */
+class ProviderUnavailableException :
+    ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "provider_unavailable", "Online payment is not available now, try again shortly")

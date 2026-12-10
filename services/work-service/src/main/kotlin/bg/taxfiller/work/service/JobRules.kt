@@ -15,18 +15,24 @@ import bg.taxfiller.work.model.TransitionContext
 import bg.taxfiller.work.model.ValidationFailedException
 import bg.taxfiller.work.model.WorkDenyReasons
 import bg.taxfiller.work.model.WorkPermissions
+import bg.taxfiller.work.repository.BillingHolds
 import bg.taxfiller.work.repository.ChecklistStore
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
 import java.util.UUID
 
-/** Where a job's dependants live: its tasks, requests and approvals (records), its checklist and the approval link. */
+/**
+ * Where a job's dependants live: its tasks, requests and approvals (records), its checklist and the approval link, and
+ * the holds overdue invoices put on client groups' new work.
+ */
 data class JobDependants(
     val store: RecordStore,
     val checklists: ChecklistStore,
     val approvals: ApprovalLinks,
+    val holds: BillingHolds,
 )
 
 /**
@@ -62,6 +68,7 @@ class JobRules(
         }
         requireFeeCurrency(data)
         requireOnePerEngagement(draft)
+        if (draft.before == null && dependants.holds.held(draft.caller.firmId, clientId)) data.put(JobKind.BILLING_HOLD, true)
         return data
     }
 
@@ -144,7 +151,26 @@ class JobRules(
         if (taken) throw DuplicateRecordException()
     }
 
-    private fun facts(job: StoredRecord): JobFacts = JobFacts(job.firmId, job.id, job.clientId!!, membersOf(job))
+    private fun facts(job: StoredRecord): JobFacts =
+        JobFacts(
+            job.firmId,
+            job.id,
+            job.clientId!!,
+            membersOf(job),
+            job.status,
+            textOf(job, JobKind.PREPARER_ID),
+            textOf(job, JobKind.REVIEWER_ID),
+            textOf(job, DUE)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+        )
+
+    private fun textOf(
+        job: StoredRecord,
+        field: String,
+    ): String? =
+        job.data
+            .path(field)
+            .asText("")
+            .ifBlank { null }
 
     private fun membersOf(job: StoredRecord): List<String> =
         listOf(job.data.path(JobKind.PREPARER_ID).asText(""), job.data.path(JobKind.REVIEWER_ID).asText(""))
@@ -189,6 +215,7 @@ class JobRules(
         const val ENGAGEMENT_ID = "engagementId"
         const val JOB_ID = "jobId"
         const val PERIOD = "period"
+        const val DUE = "due"
         const val FEE = "fee"
         const val CURRENCY = "currency"
         const val INPUT = "input"

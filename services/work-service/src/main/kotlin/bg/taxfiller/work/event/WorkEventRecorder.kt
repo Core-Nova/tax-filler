@@ -16,14 +16,22 @@ import bg.taxfiller.work.model.WorkEventObserver
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Clock
+import java.time.LocalDate
 import java.util.UUID
 
-/** What a job event names: the job, its client group and its preparer and reviewer (account ids). */
+/**
+ * What a job event names: the job, its client group and its preparer and reviewer (account ids); since AX12 also which
+ * member is which, the job's status and its due date (insights-service's read model).
+ */
 data class JobFacts(
     val firmId: UUID,
     val jobId: UUID,
     val clientId: UUID,
     val memberIds: List<String>,
+    val status: String? = null,
+    val preparerId: String? = null,
+    val reviewerId: String? = null,
+    val due: LocalDate? = null,
 )
 
 /** What an event about a request or an approval names: the record and its client group. */
@@ -104,11 +112,12 @@ interface WorkEventRecorder {
     )
 }
 
-/** A member's ISO week of time, in a firm. */
+/** A member's ISO week of time, in a firm; [minutes] is the week's total time when the event names it. */
 data class MemberWeek(
     val firmId: UUID,
     val memberId: UUID,
     val week: String,
+    val minutes: Int? = null,
 )
 
 /**
@@ -128,7 +137,21 @@ class OutboxWorkEventRecorder(
         to: String,
     ) {
         val id = UUID.randomUUID()
-        val payload = JobStatusChanged(id, clock.instant(), job.firmId, actorId, job.jobId, job.clientId, from, to, job.memberIds)
+        val payload =
+            JobStatusChanged(
+                id,
+                clock.instant(),
+                job.firmId,
+                actorId,
+                job.jobId,
+                job.clientId,
+                from,
+                to,
+                job.memberIds,
+                job.preparerId,
+                job.reviewerId,
+                job.due,
+            )
         add(id, WorkEvents.JOB_STATUS_CHANGED, payload)
     }
 
@@ -137,7 +160,21 @@ class OutboxWorkEventRecorder(
         job: JobFacts,
     ) {
         val id = UUID.randomUUID()
-        add(id, WorkEvents.JOB_ASSIGNED, JobAssigned(id, clock.instant(), job.firmId, actorId, job.jobId, job.memberIds))
+        val payload =
+            JobAssigned(
+                id,
+                clock.instant(),
+                job.firmId,
+                actorId,
+                job.jobId,
+                job.memberIds,
+                job.clientId,
+                job.status,
+                job.preparerId,
+                job.reviewerId,
+                job.due,
+            )
+        add(id, WorkEvents.JOB_ASSIGNED, payload)
     }
 
     override fun requestSent(
@@ -191,7 +228,11 @@ class OutboxWorkEventRecorder(
         week: MemberWeek,
     ) {
         val id = UUID.randomUUID()
-        add(id, WorkEvents.TIMESHEET_SUBMITTED, TimesheetSubmitted(id, clock.instant(), week.firmId, actorId, week.memberId, week.week))
+        add(
+            id,
+            WorkEvents.TIMESHEET_SUBMITTED,
+            TimesheetSubmitted(id, clock.instant(), week.firmId, actorId, week.memberId, week.week, week.minutes),
+        )
     }
 
     override fun timesheetApproved(
@@ -199,7 +240,11 @@ class OutboxWorkEventRecorder(
         week: MemberWeek,
     ) {
         val id = UUID.randomUUID()
-        add(id, WorkEvents.TIMESHEET_APPROVED, TimesheetApproved(id, clock.instant(), week.firmId, actorId, week.memberId, week.week))
+        add(
+            id,
+            WorkEvents.TIMESHEET_APPROVED,
+            TimesheetApproved(id, clock.instant(), week.firmId, actorId, week.memberId, week.week, week.minutes),
+        )
     }
 
     private fun add(

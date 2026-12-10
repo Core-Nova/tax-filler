@@ -237,8 +237,10 @@ class TimesheetRules(
         if (before.status == after.status) return
         val member = after.data.path(TimesheetKind.MEMBER_ID).asText()
         val week = after.data.path(TimesheetKind.WEEK).asText()
-        planning.entriesOfWeek(after.firmId, member, week).map(store.rows::toModel).forEach { follow(change.caller, it, after.status) }
-        val facts = MemberWeek(after.firmId, UUID.fromString(member), week)
+        val entries = planning.entriesOfWeek(after.firmId, member, week).map(store.rows::toModel)
+        entries.forEach { follow(change.caller, it, after.status) }
+        val minutes = entries.sumOf { it.data.path(TimeEntryKind.MINUTES).asInt(0) }
+        val facts = MemberWeek(after.firmId, UUID.fromString(member), week, minutes)
         when (after.status) {
             TimesheetKind.SUBMITTED -> events.timesheetSubmitted(change.caller.eventActorId, facts)
             TimesheetKind.APPROVED -> events.timesheetApproved(change.caller.eventActorId, facts)

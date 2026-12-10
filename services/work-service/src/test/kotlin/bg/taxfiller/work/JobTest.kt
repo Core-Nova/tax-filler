@@ -135,6 +135,9 @@ class JobTest : WorkTestBase() {
         moves.map { it["to"].asText() } shouldContainExactly
             listOf("in_progress", "review", "in_progress", "review", "client_approval", "ready_to_file", "filed")
         moves.last()["memberIds"].map { it.asText() } shouldContainExactlyInAnyOrder listOf(preparer.sub, reviewer.sub)
+        moves.last()["preparerId"].asText() shouldBe preparer.sub
+        moves.last()["reviewerId"].asText() shouldBe reviewer.sub
+        moves.last().has("due") shouldBe true
         moves.forEach { it.toString().contains("N-0001") shouldBe false }
         outboxWhere(WorkEvents.JOB_ASSIGNED, "jobId", job.id).size shouldBe 2
     }

@@ -75,6 +75,8 @@ data class InvoiceData(
     val creditOf: UUID? = null,
     val creditedBy: UUID? = null,
     @field:Size(max = 500) val creditReason: String? = null,
+    @field:Valid val paid: MoneyData? = null,
+    val paidOn: LocalDate? = null,
     @field:Size(max = 500) val note: String? = null,
 )
 

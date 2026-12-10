@@ -1,5 +1,6 @@
 package bg.taxfiller.work.event
 
+import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.CreateFromTemplate
@@ -13,6 +14,7 @@ import bg.taxfiller.messaging.PortalAccessChanged
 import bg.taxfiller.messaging.ProposalSigned
 import bg.taxfiller.work.service.AccessEventsService
 import bg.taxfiller.work.service.JobFactory
+import bg.taxfiller.work.service.JobHolds
 import bg.taxfiller.work.service.JobInvoicing
 import bg.taxfiller.work.service.MemberStatusService
 import bg.taxfiller.work.service.TaskFactory
@@ -86,10 +88,23 @@ class WorkCommandListener(
 /** billing-service's `billing.firm_invoice.issued.v1`: the filed jobs the invoice bills become invoiced. */
 class BillingEventsListener(
     private val jobs: JobInvoicing,
+    private val holds: JobHolds,
     private val json: ObjectMapper,
 ) {
     fun onInvoiceIssued(event: Event) {
         jobs.invoiceIssued(json.readValue(event.data, FirmInvoiceEvent::class.java))
+    }
+
+    fun onInvoiceOverdue(event: Event) {
+        holds.overdue(json.readValue(event.data, FirmInvoiceEvent::class.java), BillingEvents.FIRM_INVOICE_OVERDUE)
+    }
+
+    fun onInvoicePaid(event: Event) {
+        holds.settled(json.readValue(event.data, FirmInvoiceEvent::class.java), BillingEvents.FIRM_INVOICE_PAID)
+    }
+
+    fun onInvoiceCredited(event: Event) {
+        holds.settled(json.readValue(event.data, FirmInvoiceEvent::class.java), BillingEvents.FIRM_INVOICE_CREDITED)
     }
 }
 

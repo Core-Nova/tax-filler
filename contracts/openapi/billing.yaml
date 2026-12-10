@@ -7,25 +7,35 @@ info:
     identifier: LicenseRef-Proprietary
   description: |
     The firm invoicing module of billing-service (AX10): the firm's invoices to its client groups, numbered per firm,
-    credit notes, extra work and write-offs (slice A, built); payments recorded by hand or reported by the payment
-    provider's webhook, reminders, overdue detection, the portal's view and online payment of invoices, and the firm's
-    billing settings (slice B, design: the operations tagged `payments`, `portal`, `webhooks` and `settings`). The
-    platform's own checkout for taxpayers (services/billing-service/SKILL.md, "Platform billing") is a separate later
+    credit notes, extra work and write-offs (slice A); payments recorded by hand or reported by the payment provider's
+    webhook, reminders, overdue detection, the portal's view and online payment of invoices, and the firm's billing
+    settings (slice B, the operations tagged `payments`, `portal`, `webhooks` and `settings`). The platform's own checkout for taxpayers (services/billing-service/SKILL.md, "Platform billing") is a separate later
     module and is not described here; both share the Bulgarian invoice rules.
 
     **Invoices.** One invoice per client group and period (`YYYY-MM`), with lines from engagements' fees in
     practice-service (`engagementId`: the service reads the fee with the caller's token), from extra work
-    (`extraWorkId`) or written by hand. Statuses: `draft` -> `issued` (`issue`) -> `paid` (slice B); `issued` ->
-    `partial` and `overdue` (slice B); `issued`, `partial` or `overdue` -> `credited` (`credit`). Status keys are open
-    enums: a client shows an unknown key with a generic text. Only a draft is edited or deleted. Issuing gives the
+    (`extraWorkId`) or written by hand. Statuses: `draft` -> `issued` (`issue`); `issued` -> `partial` (a payment
+    below the total), `issued`, `partial` or `overdue` -> `paid` (payments reach the total), `issued` or `partial` ->
+    `overdue` (the daily sweep, the firm's `overdueDays` after the due date); these three moves are the system's only.
+    `issued`, `partial` or `overdue` -> `credited` (`credit`). Status keys are open enums: a client shows an unknown key
+    with a generic text. Only a draft is edited or deleted. Issuing gives the
     invoice the firm's next number (10 digits, sequential, no gaps, allocated in the transaction of the issue so a
-    failed issue leaves no hole `[verify]` against ЗДДС чл. 114), sets `issueDate` (today, Europe/Sofia), `taxEventDate`
-    (the issue date unless set) and `dueDate` (the issue date plus the payment terms, 14 days by default, unless set),
+    failed issue leaves no hole `[verify]` against ЗДДС чл. 114; the series starts at the firm's `firstInvoiceNumber`),
+    sets `issueDate` (today, Europe/Sofia), `taxEventDate` (the issue date unless set) and `dueDate` (the issue date
+    plus the firm's `paymentTermDays`, 14 by default, unless set),
     and locks it (409 `record_locked`, `lockReason` `invoice_issued`). An issued invoice is never edited: it is credited
     with a credit note (`kind` `credit_note`, numbered in the same series `[verify]`, the same lines with negative
     amounts `[verify]`, `creditOf` the invoice) and a new invoice is made. Issuing publishes
     `billing.firm_invoice.issued.v1` (with the filed jobs its lines name, which work-service then moves to `invoiced`);
     crediting publishes `billing.firm_invoice.credited.v1`.
+
+    **Payments.** Recorded by hand (`POST /v1/invoices/{id}/payments`) or reported by the payment provider's signed
+    webhook after a portal contact paid online (`checkout`); card data never reaches the service (the provider's
+    hosted page). `paid` on the invoice is the sum of its payments; reaching `total` makes it `paid` and publishes
+    `billing.firm_invoice.paid.v1`. The overdue sweep makes an unpaid invoice `overdue` once, publishes
+    `billing.firm_invoice.overdue.v1` (with `pauseWork` when the firm's `pauseOnOverdue` is on, so work-service marks the
+    client's new jobs paused until the invoice is paid or credited) and asks notification-service to tell the client's
+    portal contacts and the member who issued it (`notify.requested`, ids only).
 
     **Money.** Amounts are decimal strings. The currency follows the year of the invoice's period: BGN up to 2025, EUR
     from 2026 (`currency`, set by the service). Each line has a VAT rate from the service's configured rates (20 by
@@ -43,7 +53,7 @@ info:
     row is scoped to it, and a record of another firm or of a client the caller may not see answers 404 (not 403).
     Every operation is checked with the shared decision function (`x-permission`); a request whose decision record
     cannot be written is refused with 503 `audit_unavailable`. The whole module sits behind the flag `firm.billing`:
-    off, every `/v1` route answers 404.
+    off, every `/v1` route answers 404 (the webhook, which has no token, checks the flag of the checkout's firm).
 
     **No personal data in logs, events or examples.** Events carry ids and codes only. Errors are problem details
     (`application/problem+json`, RFC 9457) with a stable `code`.
@@ -56,13 +66,13 @@ tags:
   - name: extra-work
     description: Billable extra work, its billing and write-off
   - name: payments
-    description: Payments and reminders (slice B, design)
+    description: Payments and reminders
   - name: portal
-    description: Invoices as a portal contact sees and pays them (slice B, design)
+    description: Invoices as a portal contact sees and pays them
   - name: webhooks
-    description: The payment provider's notices (slice B, design)
+    description: The payment provider's notices
   - name: settings
-    description: The firm's billing settings (slice B, design)
+    description: The firm's billing settings
   - name: ops
     description: Health and build
 security:
@@ -248,9 +258,9 @@ paths:
     post:
       tags: [payments]
       operationId: recordInvoicePayment
-      summary: Record a payment received outside the portal (slice B, design)
+      summary: Record a payment received outside the portal
       description: |
-        Records a bank transfer or cash payment of an issued, part paid or overdue invoice. The invoice becomes `paid` when the payments reach its total, else `partial`; `paid` publishes `billing.firm_invoice.paid.v1`. A retry with the same `Idempotency-Key` records nothing new.
+        Records a bank transfer, cash or other payment of an issued, part paid or overdue invoice (anything else is 409 `transition_not_allowed`). `amount` is above zero, in the invoice's currency (400 `wrong_currency`) and at most what is still open (422 `overpayment`); `paidOn` is not in the future. `paid` grows by the amount; the invoice becomes `paid` when the payments reach its total (publishes `billing.firm_invoice.paid.v1`), else `partial` (an overdue invoice stays `overdue`). The history line names the payer's member and the field `paid`, never the amount. A retry with the same `Idempotency-Key` records nothing new and answers the invoice as it is now.
       x-permission: invoice.issue
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -281,9 +291,9 @@ paths:
     post:
       tags: [payments]
       operationId: remindInvoice
-      summary: Send the client a payment reminder (slice B, design)
+      summary: Send the client a payment reminder
       description: |
-        Asks notification-service (`notify.requested`) to remind the client group's portal contacts of an issued, part paid or overdue invoice; ids only.
+        Asks notification-service (`notify.requested`, event key `billing.invoice.reminder`, refs `invoiceId` and `clientId`) to remind the client group's portal contacts of an issued, part paid or overdue invoice (anything else is 409 `transition_not_allowed`); a history line `system` with the note `reminder` names who asked. A client group without portal contacts gets nothing; the answer is 202 either way.
       x-permission: invoice.issue
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -298,9 +308,9 @@ paths:
     get:
       tags: [payments]
       operationId: listPayments
-      summary: List payments (slice B, design)
+      summary: List payments
       description: |
-        Payments of the firm the caller may see, newest first: recorded by hand or reported by the payment provider.
+        Payments of the firm the caller may see, newest first: recorded by hand or reported by the payment provider. Payments of a restricted client the caller is not assigned to are left out.
       x-permission: invoice.read
       parameters:
         - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
@@ -321,9 +331,9 @@ paths:
     get:
       tags: [portal]
       operationId: portalListInvoices
-      summary: Invoices of the contact's client group (slice B, design)
+      summary: Invoices of the contact's client group
       description: |
-        For a portal contact (`ws_roles: [contact]`): the issued, part paid, overdue, paid and credited invoices of the client groups they have portal access to; drafts never.
+        For a portal contact (`ws_roles: [contact]`): the issued, part paid, overdue, paid and credited invoices and the credit notes of the client groups they have portal access to (decided per client group with `portal.read`), and of those groups' entities their access names (all when it names none); drafts never. Newest first; `actions` are empty and `links` point at `/v1/portal/invoices/{id}`. A firm member is 403 `permission_missing`.
       x-permission: portal.read
       parameters:
         - { $ref: '#/components/parameters/Limit' }
@@ -342,7 +352,9 @@ paths:
     get:
       tags: [portal]
       operationId: portalGetInvoice
-      summary: One invoice as the portal contact sees it (slice B, design)
+      summary: One invoice as the portal contact sees it
+      description: |
+        As in the list; a draft, an invoice of another client group or of an entity the access does not name is 404.
       x-permission: portal.read
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -362,9 +374,9 @@ paths:
     post:
       tags: [portal]
       operationId: portalCheckoutInvoice
-      summary: Start paying an invoice online (slice B, design)
+      summary: Start paying an invoice online
       description: |
-        Returns the payment provider's page for what is still open on the invoice; card data never reaches the service. The invoice turns paid through the provider's webhook. A paid or credited invoice is 409 `transition_not_allowed`.
+        Needs the access right `pay`. Opens a checkout with the payment provider (`PaymentProvider`; the fake provider in development) for what is still open on an issued, part paid or overdue invoice and returns its page; an open checkout of the same invoice and amount from the last 30 minutes is returned again. Card data never reaches the service. The invoice turns paid through the provider's webhook. A paid or credited invoice or a credit note is 409 `transition_not_allowed`; a draft, or an invoice the contact may not see, is 404; the provider unreachable is 503 `provider_unavailable`. A member without the contact relationship is 403.
       x-permission: portal.pay
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -383,29 +395,42 @@ paths:
     post:
       tags: [webhooks]
       operationId: paymentProviderWebhook
-      summary: A payment provider reports a payment (slice B, design)
+      summary: A payment provider reports a payment
       description: |
-        Reached through the gateway route `/webhooks/payments/*`. The body is checked against the provider's signature (HMAC over the raw body, header `X-Signature`); an unsigned or badly signed request is 401. Processed once per provider event id.
+        Reached through the gateway route `/webhooks/payments/*`; no token. In this order, before anything of the body is read: its size (413 above 64 KiB), the provider (404 when the service has no such provider), the signature (hex HMAC-SHA256 under the provider's secret from the service's configuration over `X-Timestamp`, a dot and the raw body) and the time (more than five minutes off): both 401 `invalid_signature`; an empty secret refuses everything. Then the body is read by the provider's adapter (400 `validation_failed`; the fake provider's shape is `{eventId, type, checkoutId, amount: Money, paidAt}`), the checkout it names is found with no firm bound (404 when unknown, or when its firm's `firm.billing` is off) and, in that firm's transaction, a provider event id seen before changes nothing. `payment.succeeded` records a payment (`source` `provider`, `method` `card`) and moves the invoice as a recorded payment does; an invoice that is no longer payable keeps its status and the payment is kept for the firm to refund. Other event types are taken and ignored. 204 for a repeat too.
       security: []
       x-permission: none
       x-permission-reason: 'signed by the payment provider (HMAC over the body), checked by the service; no user token'
       parameters:
         - { name: provider, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9-]{1,30}$' } }
+        - name: X-Signature
+          in: header
+          required: true
+          description: 'HMAC-SHA256 of `X-Timestamp`, a dot and the raw body under the provider secret, hex'
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+        - name: X-Timestamp
+          in: header
+          required: true
+          description: Provider time of sending (RFC 3339)
+          schema: { type: string, format: date-time }
       requestBody:
         required: true
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
       responses:
-        '204': { description: Taken }
+        '204': { description: Taken (or seen before) }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/Problem' }
   /v1/settings:
     get:
       tags: [settings]
       operationId: getBillingSettings
-      summary: The firm's billing settings (slice B, design)
+      summary: The firm's billing settings
+      description: |
+        The firm's settings, or the defaults while it has saved none (`paymentTermDays` from the service's configuration, 14; `pauseOnOverdue` false; `overdueDays` 0; `firstInvoiceNumber` 1). `seriesStarted` says whether a number was given already.
       x-permission: invoice.read
       responses:
         '200':
@@ -419,7 +444,9 @@ paths:
     put:
       tags: [settings]
       operationId: setBillingSettings
-      summary: Change the firm's billing settings (slice B, design)
+      summary: Change the firm's billing settings
+      description: |
+        Fields left out keep their value; `seriesStarted` is ignored. `firstInvoiceNumber` changes only until the firm's first number was given (422 `series_started`) `[verify]`. A new `paymentTermDays` applies to invoices issued afterwards; `pauseOnOverdue` to invoices that become overdue afterwards.
       x-permission: firm.manage
       requestBody:
         required: true
@@ -435,6 +462,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/extra-work:
     get:
@@ -926,6 +954,8 @@ components:
         creditOf: { type: string, format: uuid, description: 'On a credit note: the invoice it credits' }
         creditedBy: { type: string, format: uuid, description: 'On a credited invoice: its credit note' }
         creditReason: { type: string, maxLength: 500 }
+        paid: { $ref: '#/components/schemas/Money', description: 'What its payments add up to; set by the service once issued' }
+        paidOn: { type: string, format: date, description: 'The date of the payment that made it `paid`; set by the service' }
         note: { type: string, maxLength: 500 }
     Invoice:
       allOf:
@@ -977,8 +1007,8 @@ components:
       type: object
       required: [amount, paidOn, method]
       properties:
-        amount: { $ref: '#/components/schemas/Money' }
-        paidOn: { type: string, format: date }
+        amount: { $ref: '#/components/schemas/Money', description: Above zero, in the invoice's currency }
+        paidOn: { type: string, format: date, description: Not in the future }
         method: { type: string, enum: [bank_transfer, cash, card, other] }
         reference: { type: string, maxLength: 100, description: 'The bank reference, never card data' }
     Payment:
@@ -992,7 +1022,8 @@ components:
         paidOn: { type: string, format: date }
         method: { type: string, enum: [bank_transfer, cash, card, other] }
         source: { type: string, enum: [manual, provider] }
-        reference: { type: string, maxLength: 100 }
+        reference: { type: string, maxLength: 100, description: "The bank reference, or the provider's payment reference" }
+        recordedBy: { type: string, description: 'Member id, or `system` for the provider' }
         createdAt: { type: string, format: date-time }
     PaymentPage:
       type: object
@@ -1012,5 +1043,7 @@ components:
       type: object
       properties:
         paymentTermDays: { type: integer, minimum: 0, maximum: 120, description: Default days from issue to due }
-        pauseOnOverdue: { type: boolean, description: "New work of a client with an overdue invoice is paused in work-service until it is paid" }
-        overdueDays: { type: integer, minimum: 0, maximum: 365, description: Days past the due date before an invoice counts as overdue for the pause }
+        pauseOnOverdue: { type: boolean, description: "New work of a client with an overdue invoice is paused in work-service until it is paid or credited" }
+        overdueDays: { type: integer, minimum: 0, maximum: 365, description: "Days past the due date before an unpaid invoice becomes `overdue` (status, event, notices and the pause)" }
+        firstInvoiceNumber: { type: integer, format: int64, minimum: 1, maximum: 9999999999, description: "The number the firm's first issued invoice gets (a firm moving from another system continues its series); fixed once a number was given `[verify]`" }
+        seriesStarted: { type: boolean, readOnly: true, description: Whether the firm's series has given a number (set by the service) }

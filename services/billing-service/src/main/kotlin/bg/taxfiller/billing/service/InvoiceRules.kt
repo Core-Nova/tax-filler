@@ -14,6 +14,7 @@ import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.records.Transition
 import bg.taxfiller.records.TransitionNotAllowedException
 import com.fasterxml.jackson.databind.node.ObjectNode
+import java.math.BigDecimal
 import java.util.UUID
 
 /** What the invoice rules work with: the lines, the client check, issuing (numbers, dates, credit notes), extra work and events. */
@@ -73,7 +74,11 @@ class InvoiceRules(
         ) {
             throw NoLinesException()
         }
-        return parts.issuing.issued(context.caller, context.record.data)
+        return parts.issuing.issued(context.caller, context.record.data).apply {
+            putObject(InvoiceKind.PAID_AMOUNT)
+                .put(InvoiceLines.AMOUNT, InvoiceMath.text(BigDecimal.ZERO))
+                .put(InvoiceLines.CURRENCY, path(InvoiceKind.CURRENCY).asText())
+        }
     }
 
     private fun credit(context: TransitionContext): ObjectNode {

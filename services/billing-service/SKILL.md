@@ -1,6 +1,6 @@
 ---
 name: svc-billing-service
-description: Contract and rules for billing-service — the firm invoicing module (AX10; invoices of a firm to its client groups with lines from engagements' fees and extra work, VAT per line, Bulgarian numbering per firm, issue and lock, credit notes instead of edits, extra work and write-offs, the issued and credited events that work-service and others read; payments, the portal checkout, overdue and pause on overdue in slice B) and the platform billing module still to come (plans, checkout, payment webhooks, accountant subscriptions). Use when changing invoices, numbering, VAT, credit notes, extra work, payment providers or the paid/unpaid gate before filing.
+description: Contract and rules for billing-service — the firm invoicing module (AX10; invoices of a firm to its client groups with lines from engagements' fees and extra work, VAT per line, Bulgarian numbering per firm from the firm's first number, issue and lock, credit notes instead of edits, extra work and write-offs; payments by hand and from the payment provider's signed webhook, the portal's invoices and checkout, reminders, the overdue sweep, the firm's billing settings and pause on overdue; the issued, paid, overdue and credited events that work-service and others read) and the platform billing module still to come (plans, checkout, payment webhooks, accountant subscriptions). Use when changing invoices, numbering, VAT, credit notes, extra work, payment providers or the paid/unpaid gate before filing.
 ---
 
 # billing-service
@@ -13,8 +13,8 @@ development server, 8095 insights-service's). Two modules: **firm invoicing** (b
 from `settings.gradle.kts` without a workflow edit.
 
 Contract: [openapi/billing.yaml](../../contracts/openapi/billing.yaml) (firm invoicing; the spec, `ServedContractTest`
-compares what springdoc sees with it, slice B's operations are pending there and in `KOTLIN_PENDING`). Events:
-`billing.firm_invoice.*` and the identity and practice events it consumes in
+compares what springdoc sees with it; every operation is served). Events: `billing.firm_invoice.*`, the command
+`notify.requested` and the identity and practice events it consumes in
 [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml). Design: "Firm workspace architecture" tab; statuses and
 fields from the demo [docs/demo/firm-workspace.html](../../docs/demo/firm-workspace.html) (`LIFE.inv`, `EXTRA`).
 
@@ -22,17 +22,29 @@ fields from the demo [docs/demo/firm-workspace.html](../../docs/demo/firm-worksp
 against ЗДДС (чл. 114 for the invoice's contents and numbering) and the accounting rules: the 10-digit sequential number
 per firm with no gaps, one series for invoices and credit notes, credit notes with negative amounts, the VAT rates
 (20 and 0, default 20, `taxfiller.billing.invoices.*`), rounding per line, the tax event date defaulting to the issue
-date. skills/tax-law has no invoice topic yet; none of these names a legal basis in code.
+date, a firm continuing its series from another system (`firstInvoiceNumber`). skills/tax-law has no invoice topic yet;
+none of these names a legal basis in code.
 
-## Firm invoicing (built, slice A)
+## Firm invoicing (built, slices A and B)
 
 | Record (`type`, table)               | Statuses and moves (action key)                                                                                                                                                                                                                                            | Write permission                     |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| invoice (`invoice`, `invoice`)       | draft → issued `issue` (a line needed, else 422 `no_lines`); issued (and partial, overdue in slice B) → credited `credit` (`invoice.credit`, `input.reason`). Not draft: locked `invoice_issued`, moves still go; only a draft is deleted (`not_draft`). Credit notes never move | `invoice.issue`                      |
+| invoice (`invoice`, `invoice`)       | draft → issued `issue` (a line needed, else 422 `no_lines`); issued, partial, overdue → credited `credit` (`invoice.credit`, `input.reason`). The system only: issued → partial `pay_part`, issued/partial/overdue → paid `pay` (payments), issued/partial → overdue `overdue` (the sweep); a member gets 403 `permission_missing`. Not draft: locked `invoice_issued`, moves still go; only a draft is deleted (`not_draft`). Credit notes never move | `invoice.issue`                      |
 | extra work (`extra_work`, `extra_work`) | open → written_off `writeoff` (optional `input.reason`) → open `reopen`, both `invoice.credit`; open → billed `bill` and back `unbill` by the system only (a member gets 403 `permission_missing`); billed locks with `invoice_issued`; only open work no draft carries is deleted (`not_open`, `on_invoice`) | `invoice.issue`                      |
 
-Reads need `invoice.read` (partner, accountant, assistant, read-only); issue and credit are partner rights in the
-catalogue (refusals answer `partner_only`). Reception and portal contacts have none here.
+Reads need `invoice.read` (partner, accountant, assistant, read-only); issue, credit, payments and reminders are
+partner rights in the catalogue (refusals answer `partner_only`); the settings change with `firm.manage`. Reception has
+none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the checkout `portal.pay`).
+
+| Route                                                        | What                                                                                                                                                                            | Permission                     |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `POST /v1/invoices/{id}/payments`                            | A payment by hand (`Idempotency-Key`, `If-Match`): above zero, the invoice's currency, not in the future, at most what is open (422 `overpayment`); answers the invoice (201)    | `invoice.issue`                |
+| `POST /v1/invoices/{id}/remind`                              | `notify.requested` `billing.invoice.reminder` to the client's portal contacts; a history line `system` note `reminder`; 202                                                     | `invoice.issue`                |
+| `GET /v1/payments`                                           | Payments newest first (`client`, `invoice`, page); restricted clients left out                                                                                                  | `invoice.read`                 |
+| `GET /v1/portal/invoices`, `GET /v1/portal/invoices/{id}`     | A contact's non-draft invoices of the client groups and entities their access covers, no actions                                                                                | `portal.read` (list: in service) |
+| `POST /v1/portal/invoices/{id}/checkout`                     | The provider's page for what is open (an open checkout of the same amount within 30 minutes is reused)                                                                          | `portal.pay`                   |
+| `POST /v1/webhooks/payments/{provider}`                      | The provider's signed notice; no token                                                                                                                                          | none (signature)               |
+| `GET` / `PUT /v1/settings`                                   | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only)                                                                            | `invoice.read` / `firm.manage` |
 
 ## Rules
 
@@ -60,23 +72,48 @@ catalogue (refusals answer `partner_only`). Reception and portal contacts have n
 - **Tenancy.** The firm is the token's `ws`. Every transaction starts with `FirmScope.bind` (`FirmTransactions`);
   every table except `outbox_event` has forced RLS on `firm_id`. The `/{id}` loader reads in the caller's firm and the
   resource carries the client, so another firm's or a restricted client's record is 404; lists leave them out.
+- **Numbering from the settings.** The series starts at the firm's `firstInvoiceNumber` (1 by default), read in the
+  upsert of the first issue; a transaction-scoped advisory lock per firm keeps a change of that number and the first
+  issue apart, and once a number was given the setting is fixed (422 `series_started`). The due date of an issue uses
+  the firm's `paymentTermDays` (the configured 14 until the firm saves its own).
+- **Payments** (`payment`, decimal, the invoice's currency) are recorded by a member or reported by the provider; each
+  grows the invoice's `paid` (`InvoiceSettlement`): below the total an issued invoice becomes `partial` (an overdue one
+  stays `overdue`), at the total it becomes `paid` with `paidOn` and `billing.firm_invoice.paid.v1`. History lines name
+  the field `paid`, never an amount. A webhook payment for an invoice that no longer takes payments (paid, credited) is
+  kept and changes nothing else, for the firm to refund.
+- **Payment provider** (`PaymentProvider`, `PaymentProviders`): opens hosted checkouts (no card data ever reaches the
+  service), checks its webhook signature and reads its notices. Only `FakePaymentProvider` (`fake`, no money moves,
+  pages under `taxfiller.billing.payments.fake-checkout-url`) exists until a real provider is chosen. Checkouts
+  (`checkout_session`) remember the provider's reference.
+- **Webhook order** (nothing of the body is read before the signature passes): size (413 above 64 KiB) → provider
+  (404) → hex HMAC-SHA256 under `BILLING_PAYMENT_WEBHOOK_SECRET` over `X-Timestamp`, `.` and the raw body, time within
+  5 minutes (401 `invalid_signature`; an empty secret refuses everything) → the notice read by the adapter (400) → the
+  checkout it names, read with no firm bound through the select-only RLS policy on `app.checkout_id` (404) →
+  `firm.billing` for that firm (404) → in the firm's transaction: the provider event id once (`provider_event`),
+  `payment.succeeded` records the payment (`provider`, `card`, `system`) and settles the invoice; other types are taken
+  and ignored. Public path `/v1/webhooks/payments/*`, outside the flag gate.
+- **Portal.** A contact's list is decided per client group in the service (`@DecidedInService("portal.read")`; a member
+  is 403); one invoice and the checkout are decided before the handler on the invoice's client group. Drafts and
+  entities the access does not name are 404. Envelopes carry no actions and link to `/v1/portal/invoices/{id}`.
+- **Overdue sweep** (`OverdueSweepService`, hourly, `taxfiller.billing.sweep.*`): with no firm bound it reads through
+  the select-only policy on `app.overdue_sweep` the unpaid issued or partial invoices (never credit notes) whose due date
+  plus the firm's `overdueDays` lies before today (Europe/Sofia), then in each firm's transaction moves each to `overdue`
+  once (`system`), publishes `billing.firm_invoice.overdue.v1` with `days` and `pauseWork` (the firm's `pauseOnOverdue`)
+  and asks `notify.requested` `billing.invoice.overdue` for the client's portal contacts (those whose access covers the
+  invoice's entity) and `billing.invoice.overdue_lead` for the member who issued it unless deactivated. billing keeps no
+  copy of the client's lead, so the issuer stands in.
+- **Pause on overdue.** work-service keeps the holds (`billing_hold`) from the overdue event with `pauseWork`, marks jobs
+  created meanwhile `billingHold` and clears the mark when `paid` or `credited` releases the client's last hold.
 - **Access projection.** `practice.client.access_changed.v1` → `client_access`, `practice.portal.access_changed.v1` →
-  `portal_access` (for the portal's invoices in slice B), `identity.member.joined.v1` / `.deactivated.v1` →
-  `member_status` (`member_inactive` at once).
+  `portal_access` (the portal's invoices, reminder and overdue recipients), `identity.member.joined.v1` /
+  `.deactivated.v1` → `member_status` (`member_inactive` at once).
 - **Events** through the outbox (relay every 2 s, stream `BILLING`, `billing.>`): ids and codes only, never a line
   text, a name or an amount (the design's rule; consumers read amounts from the API). work-service consumes
-  `issued` and moves the filed jobs to `invoiced`. Access decision records (`audit.decision.v1`) use the same outbox.
+  `issued` (filed jobs to `invoiced`) and `overdue`, `paid`, `credited` (the pause). `notify.requested` (stream `NOTIFY`)
+  and access decision records (`audit.decision.v1`) use the same outbox.
 - **Flag** `firm.billing` (default off, targeting key = firm id): off, every `/v1` route is 404 (`BillingFlagGate`,
-  before the access check). `BILLING_FLAGS_ENABLED=firm.billing` turns it on until the service reads admin-service's
-  snapshot.
-
-## Slice B (design, pending in the contract)
-
-Payments recorded by hand and from a `PaymentProvider` webhook (fake provider, HMAC like conversation-service's inbound;
-no card data ever reaches the service), `partial` / `paid` and `billing.firm_invoice.paid.v1`, reminders, the portal's
-invoices and checkout (`portal.read`, `portal.pay`, a checkout URL from the provider), the overdue sweep
-(`billing.firm_invoice.overdue.v1`, `notify.requested`) and the firm setting "pause on overdue" that work-service
-honours through an event.
+  before the access check; the webhook checks the checkout's firm itself). `BILLING_FLAGS_ENABLED=firm.billing` turns it
+  on until the service reads admin-service's snapshot.
 
 ## Platform billing (design, a later module)
 
@@ -107,5 +144,10 @@ restricted clients, edits and deletes of drafts, issue with numbers, dates, lock
 no gaps under concurrent issues, lists), `ExtraWorkTest` (currency, lists, write-off and take-back, one draft at a time,
 billed on issue and open again on credit, system-only moves), `IsolationAndEventsTest` (RLS on every table, member
 events, portal contacts, relay without texts or amounts), `HttpEngagementFeesTest`, `FlagOffTest`, `ServedContractTest`,
-`ArchitectureTest`. Against the local PostgreSQL `billing` database, each JVM in a throwaway schema; practice-service is
-a fake (`FakeEngagementFees`); made-up texts and random UUIDs only.
+`ArchitectureTest`; `PaymentTest` (partial and paid, overdue stays overdue, retries, checks, system-only moves,
+permissions, restricted clients, paging, reminders), `PortalAndWebhookTest` (a contact's invoices by client group and
+entity, members refused, checkout and reuse, signed notices once, other event types, refused calls),
+`OverdueAndSettingsTest` (the sweep once with event and notices, overdue days and pause, deactivated issuer, settings
+defaults and changes, the first number). Against the local PostgreSQL `billing` database, each JVM in a throwaway
+schema; practice-service is a fake (`FakeEngagementFees`), the provider the fake with a made-up secret; made-up texts and
+random UUIDs only.

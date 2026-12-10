@@ -29,11 +29,15 @@ class CatalogueTest {
     @Test
     fun `every key the firm services send today is in the catalogue for the right audience`() {
         // work-service RequestItemService.REMINDER_KEY, conversation-service CommentService.MENTION_EVENT and
-        // MessageService.CHAT_MESSAGE; automations may use any key below (work-service checks only the shape)
+        // MessageService.CHAT_MESSAGE, billing-service PaymentService.REMINDER_EVENT and OverdueSweepService's two keys;
+        // automations may use any key below (work-service checks only the shape)
         mapOf(
             "work.request.reminder" to Audience.CONTACT,
             "conversation.mention" to Audience.MEMBER,
             "conversation.chat_message" to Audience.CONTACT,
+            "billing.invoice.reminder" to Audience.CONTACT,
+            "billing.invoice.overdue" to Audience.CONTACT,
+            "billing.invoice.overdue_lead" to Audience.MEMBER,
         ).forEach { (key, audience) -> catalogue.find(key)?.audience shouldBe audience }
     }
 
@@ -43,6 +47,9 @@ class CatalogueTest {
         catalogue.find("conversation.mention")!!.linkRefs() shouldBe listOf("record")
         catalogue.find("conversation.chat_message")!!.linkRefs() shouldBe listOf("threadId")
         catalogue.find("compliance.aml.rereview_due")!!.linkRefs() shouldBe listOf("amlFileId")
+        catalogue.find("billing.invoice.reminder")!!.linkRefs() shouldBe listOf("invoiceId")
+        catalogue.find("billing.invoice.overdue")!!.linkRefs() shouldBe listOf("invoiceId")
+        catalogue.find("billing.invoice.overdue_lead")!!.linkRefs() shouldBe listOf("invoiceId")
     }
 
     @Test

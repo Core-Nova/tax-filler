@@ -118,7 +118,7 @@ On Windows write `.\gradlew.bat` for `./gradlew`.
 | [submission-service](services/submission-service/README.md)     | Kotlin           | 8089 | prepared return (PDF, XML) and submission           |
 | [audit-service](services/audit-service/README.md)               | Kotlin           | 8090 | who saw or changed what                             |
 | [api-gateway](services/api-gateway/README.md)                   | Kong (config)    | –    | the edge in Kubernetes; not used in way A           |
-| [billing-service](services/billing-service/README.md)           | Kotlin           | 8096 | firm invoicing (AX10 slice A)                       |
+| [billing-service](services/billing-service/README.md)           | Kotlin           | 8096 | firm invoicing and payments (AX10)                  |
 
 Shared code: `libs/` (Kotlin), `packages/` (TypeScript). Every folder's README is listed in [docs/README.md](docs/README.md).
 

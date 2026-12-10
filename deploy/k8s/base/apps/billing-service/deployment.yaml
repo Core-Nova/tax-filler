@@ -49,6 +49,10 @@ spec:
           env:
             - name: BILLING_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            # the payment provider's webhook key; while the secret is absent every webhook call is refused (401)
+            - name: BILLING_PAYMENT_WEBHOOK_SECRET
+              valueFrom:
+                { secretKeyRef: { name: billing-payments, key: WEBHOOK_SECRET, optional: true } }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 768Mi }

@@ -51,6 +51,11 @@ fun databaseProperties(registry: DynamicPropertyRegistry) {
 const val CONSUMERS_OFF = "taxfiller.billing.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.billing.outbox.relay-enabled=false"
 const val BILLING_ON = "taxfiller.billing.flags.enabled=firm.billing"
+const val SWEEP_OFF = "taxfiller.billing.sweep.enabled=false"
+
+/** The payment provider's webhook key in the tests (made up). */
+const val WEBHOOK_SECRET = "test-webhook-secret-not-real"
+const val WEBHOOK_SECRET_ON = "taxfiller.billing.payments.webhook-secret=$WEBHOOK_SECRET"
 
 @TestConfiguration
 class TestBeans {

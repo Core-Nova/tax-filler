@@ -8,6 +8,7 @@ import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
+import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.OutboxDecisionRecorder
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxSettings
@@ -36,8 +37,9 @@ class TemplateTransactionRunner(
 }
 
 /**
- * The transactional outbox (`outbox_event`): billing events and the access decision records (`audit.decision.v1`) are
- * written in the transaction of the change and published by the relay to the BILLING and AUDIT streams.
+ * The transactional outbox (`outbox_event`): billing events, `notify.requested` and the access decision records
+ * (`audit.decision.v1`) are written in the transaction of the change and published by the relay to the BILLING, NOTIFY
+ * and AUDIT streams.
  */
 @Configuration
 class OutboxConfig {
@@ -70,7 +72,7 @@ class OutboxConfig {
             props.natsUrl,
             "billing-service-outbox",
             BillingEvents.streamSpec,
-            listOf(AuditEvents.streamSpec),
+            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec),
         )
 
     @Bean

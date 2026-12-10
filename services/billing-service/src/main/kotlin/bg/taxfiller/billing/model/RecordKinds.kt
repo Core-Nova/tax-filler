@@ -54,6 +54,8 @@ object BillingPermissions {
     const val INVOICE_ISSUE = "invoice.issue"
     const val INVOICE_CREDIT = "invoice.credit"
     const val CLIENT_RESTRICTED_READ = "client.restricted.read"
+    const val PORTAL_READ = "portal.read"
+    const val PORTAL_PAY = "portal.pay"
 }
 
 /** Moves only the system makes (an issued invoice bills extra work): a member is never offered them and is refused. */
@@ -62,9 +64,10 @@ internal fun systemOnly(context: TransitionContext): String? =
 
 /**
  * Invoice or credit note of a client group (demo `LIFE.inv`): draft → issued (`issue`: numbered, dated, locked with
- * `invoice_issued`) → credited (`credit`, with a reason: a credit note is issued for it). `partial`, `paid` and
- * `overdue` come with payments (slice B); a part paid or overdue invoice is credited the same way. Only a draft changes;
- * an issued invoice still moves. A credit note is made issued and never moves.
+ * `invoice_issued`) → credited (`credit`, with a reason: a credit note is issued for it). Payments move it by the
+ * system only: issued → partial (`pay_part`), issued, partial or overdue → paid (`pay`); the overdue sweep moves an
+ * unpaid one issued or partial → overdue (`overdue`). A part paid or overdue invoice is credited the same way. Only a
+ * draft changes; an issued invoice still moves. A credit note is made issued and never moves.
  */
 object InvoiceKind : RecordKind {
     const val DRAFT = "draft"
@@ -92,11 +95,19 @@ object InvoiceKind : RecordKind {
     const val CREDIT_OF = "creditOf"
     const val CREDITED_BY = "creditedBy"
     const val CREDIT_REASON = "creditReason"
+    const val PAID_AMOUNT = "paid"
+    const val PAID_ON = "paidOn"
     const val NOTE = "note"
     const val REASON = "reason"
 
     const val ISSUE = "issue"
     const val CREDIT = "credit"
+    const val PAY_PART = "pay_part"
+    const val PAY = "pay"
+    const val MARK_OVERDUE = "overdue"
+
+    /** Statuses a payment is taken in (and a reminder or a checkout made for). */
+    val PAYABLE = setOf(ISSUED, PARTIAL, OVERDUE)
 
     override val type = "invoice"
     override val table = RecordTables.INVOICE
@@ -104,7 +115,7 @@ object InvoiceKind : RecordKind {
     override val writePermission = BillingPermissions.INVOICE_ISSUE
     override val movesWhenLocked = true
     override val readOnlyFields =
-        setOf(KIND, CURRENCY, NET, VAT, TOTAL, NUMBER, ISSUE_DATE, ISSUED_BY, CREDIT_OF, CREDITED_BY, CREDIT_REASON)
+        setOf(KIND, CURRENCY, NET, VAT, TOTAL, NUMBER, ISSUE_DATE, ISSUED_BY, CREDIT_OF, CREDITED_BY, CREDIT_REASON, PAID_AMOUNT, PAID_ON)
     override val sortKeys = setOf("createdAt", "updatedAt", "status", "number", "issueDate", "dueDate", "period")
 
     override val machine =
@@ -121,6 +132,9 @@ object InvoiceKind : RecordKind {
             listOf(
                 Transition(ISSUE, setOf(DRAFT), ISSUED, BillingPermissions.INVOICE_ISSUE),
                 Transition(CREDIT, setOf(ISSUED, PARTIAL, OVERDUE), CREDITED, BillingPermissions.INVOICE_CREDIT, listOf(REASON)),
+                Transition(PAY_PART, setOf(ISSUED), PARTIAL, BillingPermissions.INVOICE_ISSUE, guard = ::systemOnly),
+                Transition(PAY, PAYABLE, PAID, BillingPermissions.INVOICE_ISSUE, guard = ::systemOnly),
+                Transition(MARK_OVERDUE, setOf(ISSUED, PARTIAL), OVERDUE, BillingPermissions.INVOICE_ISSUE, guard = ::systemOnly),
             ),
         )
 
@@ -129,6 +143,9 @@ object InvoiceKind : RecordKind {
 
     /** Whether [record] is a credit note (it never moves). */
     fun isCreditNote(record: StoredRecord): Boolean = record.data.path(KIND).asText() == KIND_CREDIT_NOTE
+
+    /** Whether [record] is an invoice that takes payments now (issued, part paid or overdue; never a credit note). */
+    fun isPayable(record: StoredRecord): Boolean = record.status in PAYABLE && !isCreditNote(record)
 }
 
 /**

@@ -4,7 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 
 /**
  * `taxfiller.billing`: NATS, the consumers, practice-service's address, the outbox relay, the invoice rules (`[verify]`
- * VAT rates, the payment term) and the flags this environment turns on.
+ * VAT rates, the payment term), the payment provider and its webhook, the overdue sweep and the flags this environment
+ * turns on.
  */
 @ConfigurationProperties("taxfiller.billing")
 data class BillingProperties(
@@ -15,8 +16,33 @@ data class BillingProperties(
     val practiceUrl: String = "http://localhost:8091",
     val outbox: Outbox = Outbox(),
     val invoices: Invoices = Invoices(),
+    val payments: Payments = Payments(),
+    val sweep: Sweep = Sweep(),
     val flags: Flags = Flags(),
 ) {
+    /** The payment provider portal checkouts go to and its webhook (`/v1/webhooks/payments/{provider}`). */
+    data class Payments(
+        /** The provider of new checkouts; only `fake` (no money moves) exists until a real provider is chosen. */
+        val provider: String = "fake",
+        /** Where the fake provider's checkout pages live (development only). */
+        val fakeCheckoutUrl: String = "https://pay.taxfiller.localhost/checkout",
+        /** HMAC-SHA256 key shared with the provider (`X-Signature`). Empty refuses every webhook call. Never logged. */
+        val webhookSecret: String = "",
+        /** The largest webhook body taken (64 KiB). */
+        val maxBytes: Int = 65_536,
+        /** How far the provider's `X-Timestamp` may be from our clock. */
+        val maxSkewSeconds: Long = 300,
+        /** How long an open checkout of the same invoice and amount is handed out again. */
+        val checkoutReuseMinutes: Long = 30,
+    )
+
+    /** The overdue sweep; tests switch the timer off and call the service. */
+    data class Sweep(
+        val enabled: Boolean = true,
+        val intervalMs: Long = 3_600_000,
+        val batchSize: Int = 100,
+    )
+
     /** `[verify]` against ЗДДС: the VAT rates a line may carry (percent) and the default; the days from issue to due. */
     data class Invoices(
         val vatRates: List<String> = listOf("20", "0"),

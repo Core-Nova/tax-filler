@@ -14,6 +14,7 @@ import bg.taxfiller.billing.model.RecordDataShape
 import bg.taxfiller.billing.model.RecordKinds
 import bg.taxfiller.billing.repository.JdbcInvoiceNumberSeries
 import bg.taxfiller.billing.repository.JdbcRecordRepository
+import bg.taxfiller.billing.service.BillingSettingsService
 import bg.taxfiller.billing.service.ClientReferences
 import bg.taxfiller.billing.service.ExtraWorkBilling
 import bg.taxfiller.billing.service.ExtraWorkRules
@@ -97,9 +98,9 @@ class BillingConfig {
     fun invoiceIssuing(
         store: RecordStore,
         jdbc: JdbcClient,
-        policy: InvoicePolicy,
+        settings: BillingSettingsService,
         clock: Clock,
-    ): InvoiceIssuing = InvoiceIssuing(store, JdbcInvoiceNumberSeries(jdbc), policy, clock)
+    ): InvoiceIssuing = InvoiceIssuing(store, JdbcInvoiceNumberSeries(jdbc), settings, clock)
 
     @Bean
     fun extraWorkBilling(

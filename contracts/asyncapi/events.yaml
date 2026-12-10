@@ -419,13 +419,13 @@ channels:
   billingFirmInvoicePaid:
     address: billing.firm_invoice.paid.v1
     description: |
-      A firm invoice was paid. Design (AX10 slice B, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A firm invoice was paid in full: its payments, recorded by hand or reported by the payment provider's webhook, reached its total. work-service lifts the pause the invoice's overdue event put on the client's new work. Published by billing-service through its outbox (AX10). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingFirmInvoicePaid' }
   billingFirmInvoiceOverdue:
     address: billing.firm_invoice.overdue.v1
     description: |
-      A firm invoice is overdue (work-service pauses new work when the firm asks for it). Design (AX10 slice B, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A firm invoice became overdue: still unpaid the firm's `overdueDays` after its due date; sent once per invoice by billing-service's daily sweep through its outbox (AX10). `pauseWork` is true when the firm's setting `pauseOnOverdue` is on: work-service then marks the client's new jobs paused until the invoice is paid or credited. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingFirmInvoiceOverdue' }
   billingFirmInvoiceCredited:
@@ -1262,11 +1262,11 @@ operations:
   billing-service_publishBillingFirmInvoicePaid:
     action: send
     channel: { $ref: '#/channels/billingFirmInvoicePaid' }
-    title: billing-service publishes billing.firm_invoice.paid.v1 (design, AX10 slice B, not built; Nats-Msg-Id = eventId)
+    title: billing-service publishes billing.firm_invoice.paid.v1 (AX10, outbox; Nats-Msg-Id = eventId)
   work-service_receiveBillingFirmInvoicePaid:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoicePaid' }
-    title: work-service consumes billing.firm_invoice.paid.v1 (design, AX01, not built; durable `work-billing-firm-invoice-paid`)
+    title: work-service consumes billing.firm_invoice.paid.v1 (AX10, lifts the invoice's hold on the client's new work; durable `work-billing-firm-invoice-paid`)
   notification-service_receiveBillingFirmInvoicePaid:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoicePaid' }
@@ -1282,11 +1282,11 @@ operations:
   billing-service_publishBillingFirmInvoiceOverdue:
     action: send
     channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
-    title: billing-service publishes billing.firm_invoice.overdue.v1 (design, AX10 slice B, not built; Nats-Msg-Id = eventId)
+    title: billing-service publishes billing.firm_invoice.overdue.v1 (AX10, outbox, the overdue sweep; Nats-Msg-Id = eventId)
   work-service_receiveBillingFirmInvoiceOverdue:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
-    title: work-service consumes billing.firm_invoice.overdue.v1 (design, AX01, not built; durable `work-billing-firm-invoice-overdue`)
+    title: work-service consumes billing.firm_invoice.overdue.v1 (AX10, with `pauseWork` holds the client's new work; durable `work-billing-firm-invoice-overdue`)
   notification-service_receiveBillingFirmInvoiceOverdue:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
@@ -1303,6 +1303,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/billingFirmInvoiceCredited' }
     title: billing-service publishes billing.firm_invoice.credited.v1 (AX10, outbox; Nats-Msg-Id = eventId)
+  work-service_receiveBillingFirmInvoiceCredited:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceCredited' }
+    title: work-service consumes billing.firm_invoice.credited.v1 (AX10, lifts the invoice's hold on the client's new work; durable `work-billing-firm-invoice-credited`)
   insights-service_receiveBillingFirmInvoiceCredited:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceCredited' }
@@ -1322,7 +1326,7 @@ operations:
   firmServices_sendNotifyRequested:
     action: send
     channel: { $ref: '#/channels/notifyRequested' }
-    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`, and for a member's message in a client's chat to its portal contacts, event key `conversation.chat_message`, refs `messageId`, `threadId` and `clientId`; compliance-service for AML re-review reminders to a file's preparer and reviewer, AX09, outbox, event key `compliance.aml.rereview_due`, refs `amlFileId` and `clientId`; the others are design, AX01)
+    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`, and for a member's message in a client's chat to its portal contacts, event key `conversation.chat_message`, refs `messageId`, `threadId` and `clientId`; compliance-service for AML re-review reminders to a file's preparer and reviewer, AX09, outbox, event key `compliance.aml.rereview_due`, refs `amlFileId` and `clientId`; billing-service for payment reminders and overdue invoices to the client group's portal contacts, AX10, outbox, event keys `billing.invoice.reminder` and `billing.invoice.overdue`, and to the member who issued an overdue invoice, `billing.invoice.overdue_lead`, refs `invoiceId` and `clientId`; the others are design, AX01)
   notification-service_receiveNotifyRequested:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
@@ -2365,7 +2369,7 @@ components:
           items: { type: string, format: uuid }
     BillingFirmInvoicePaid:
       type: object
-      description: "A firm invoice was paid. Design (AX01, not built)."
+      description: "A firm invoice was paid in full. Published by billing-service through its outbox (AX10)."
       required: [eventId, occurredAt, firmId, invoiceId, clientId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2377,8 +2381,8 @@ components:
         clientId: { type: string, format: uuid }
     BillingFirmInvoiceOverdue:
       type: object
-      description: "A firm invoice is overdue (work-service pauses new work). Design (AX01, not built)."
-      required: [eventId, occurredAt, firmId, invoiceId, clientId, days]
+      description: "A firm invoice became overdue (work-service pauses the client's new work when `pauseWork`). Published by billing-service's overdue sweep through its outbox (AX10)."
+      required: [eventId, occurredAt, firmId, invoiceId, clientId, days, pauseWork]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
@@ -2387,7 +2391,8 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         invoiceId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
-        days: { type: integer, description: Days overdue }
+        days: { type: integer, description: Days past the due date }
+        pauseWork: { type: boolean, description: "The firm's `pauseOnOverdue` setting when the invoice became overdue" }
     BillingFirmInvoiceCredited:
       type: object
       description: "A firm invoice was credited with a credit note. Published by billing-service through its outbox (AX10)."

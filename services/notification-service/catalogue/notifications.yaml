@@ -192,3 +192,51 @@ notices:
         title: 'An AML review is coming up',
         body: 'A file is due for its periodic review. Open it to start.',
       }
+
+  billing.invoice.reminder:
+    audience: contact
+    label: { bg: 'Напомняне за плащане', en: 'Payment reminder' }
+    channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    link: /portal/invoices/{invoiceId}
+    bg:
+      {
+        title: 'Напомняне за неплатена фактура',
+        body: 'Счетоводната кантора ви напомня за фактура. Влезте, за да я видите и платите.',
+      }
+    en:
+      {
+        title: 'Reminder about an unpaid invoice',
+        body: 'Your accounting firm reminds you of an invoice. Sign in to see and pay it.',
+      }
+
+  billing.invoice.overdue:
+    audience: contact
+    label: { bg: 'Просрочена фактура', en: 'Overdue invoice' }
+    channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    link: /portal/invoices/{invoiceId}
+    bg:
+      {
+        title: 'Имате просрочена фактура',
+        body: 'Срокът за плащане на фактура изтече. Влезте, за да я видите и платите.',
+      }
+    en:
+      {
+        title: 'You have an overdue invoice',
+        body: 'The payment date of an invoice has passed. Sign in to see and pay it.',
+      }
+
+  billing.invoice.overdue_lead:
+    audience: member
+    label: { bg: 'Просрочена фактура на клиент', en: 'Client invoice overdue' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/invoices/{invoiceId}
+    bg:
+      {
+        title: 'Фактура на клиент е просрочена',
+        body: 'Фактура, която издадохте, не е платена в срок. Отворете я, за да видите какво следва.',
+      }
+    en:
+      {
+        title: 'A client invoice is overdue',
+        body: 'An invoice you issued was not paid on time. Open it to see what to do next.',
+      }

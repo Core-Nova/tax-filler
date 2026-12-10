@@ -57,6 +57,7 @@ data class JobData(
     @field:Size(max = 60) val nraNumber: String? = null,
     val filedAt: Instant? = null,
     @field:Valid val fee: MoneyData? = null,
+    val billingHold: Boolean? = null,
 )
 
 /** `TaskData`: a to-do, of a client group (and entity, job) or of the firm when [clientId] is left out. */
