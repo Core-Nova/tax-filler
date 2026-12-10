@@ -1,0 +1,479 @@
+openapi: 3.1.0
+info:
+  title: notification-service
+  version: 1.0.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    notification-service sends every system notice: the e-mail command `notify.email.requested` and, since AX11, the
+    firm services' command `notify.requested` (asyncapi/events.yaml). The command names an event key of the
+    notification catalogue (`services/notification-service/catalogue/notifications.yaml`); a key not in it is refused
+    and counted, never sent. Each key has an audience (`member` of a firm or a client's portal `contact`), the channels
+    it may use (`email`, `push`, `sms`, `viber`, `in_app`) with a default, and fixed text in Bulgarian and English that
+    links into the app instead of quoting content.
+
+    This file is the HTTP side, all about the signed-in account itself:
+
+    - `GET|PUT /v1/notifications/preferences`: language, quiet hours (Europe/Sofia; push, SMS and Viber wait until they
+      end, e-mail and in-app go at once) and per key and channel on or off.
+    - `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`: Expo push tokens of the app
+      installs (register on sign-in or when Expo hands out a new token, remove on sign-out). Tokens are sealed at rest
+      and never returned.
+    - `GET /v1/notifications/inbox`, `POST /v1/notifications/inbox/{id}/read`: the in-app notices.
+    - `GET /v1/users/me/export`: the caller's e-mail log for "download my data" (M14, events/export.md).
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`); every operation is checked with the
+    shared decision function (`x-permission`). The `/v1/notifications` routes need `account.manage` on the caller's own
+    account (owner in person; a delegate is refused with 403 `owner_in_person_required`).
+
+    **Feature flag.** `firm.notifications` (targeting key the token's firm `ws`); off, every `/v1/notifications` route
+    answers 404 and `notify.requested` commands are acknowledged and counted, not sent.
+
+    **No personal data.** Responses and delivery records hold ids, keys, channels and codes; no address, phone number,
+    token or message text. Errors are problem details (`application/problem+json`, RFC 9457) with a stable `code`.
+servers:
+  - url: http://localhost:8086
+    description: Local development
+tags:
+  - name: preferences
+    description: The caller's notification settings
+  - name: devices
+    description: Push devices of the caller
+  - name: inbox
+    description: In-app notices of the caller
+  - name: export
+    description: Download my data (M14)
+security:
+  - bearer: []
+paths:
+  /v1/notifications/preferences:
+    get:
+      tags: [preferences]
+      operationId: getNotificationPreferences
+      summary: The caller's language, quiet hours and channel settings for every catalogue key
+      description: |
+        Every catalogue key is listed (member and portal keys alike: one account can be both), with the channels it
+        allows, whether each is on for the caller and the catalogue default. An account that never changed anything
+        has the defaults, language `bg` and no quiet hours. `label` is in the caller's language.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The preferences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Preferences' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [preferences]
+      operationId: updateNotificationPreferences
+      summary: Change language, quiet hours or channel settings
+      description: |
+        What is left out stays as it is: `locale` when absent, quiet hours when `quietHours` is absent
+        (`{"enabled": false}` removes them), and every key and channel not in `settings`. A key not in the catalogue,
+        a channel the key does not allow, a locked key, an unknown channel or language, or quiet hours that are not
+        two different `HH:mm` times answer 400 `validation_failed` with the field in `errors` (codes
+        `unknown_event_key`, `channel_not_allowed`, `setting_locked`, `unknown_channel`, `unsupported_locale`,
+        `invalid_quiet_hours`). Returns the preferences after the change.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PreferencesUpdate' }
+      responses:
+        '200':
+          description: The preferences after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Preferences' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/devices:
+    get:
+      tags: [devices]
+      operationId: listNotificationDevices
+      summary: The caller's registered push devices (never the tokens)
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The devices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [devices]
+      operationId: registerNotificationDevice
+      summary: Register or refresh this app install's Expo push token
+      description: |
+        The app calls it after sign-in and whenever Expo hands out a token. A token not seen before is stored sealed
+        (AES-256-GCM) and answers 201; a known token answers 200 with the same `id`, records that it was seen and moves
+        the device to the caller (a device belongs to whoever signed in last). Keep the `id` to remove the device on
+        sign-out. A token that is not `ExponentPushToken[...]` or `ExpoPushToken[...]` is 400 `invalid_device_token`, an
+        unknown platform 400 `invalid_platform`. 503 `push_unavailable` when no token key is configured behind https.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceRegistration' }
+      responses:
+        '200':
+          description: A known device, refreshed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Device' }
+        '201':
+          description: A new device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Device' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/devices/{id}:
+    delete:
+      tags: [devices]
+      operationId: removeNotificationDevice
+      summary: Remove a push device (sign-out)
+      description: 404 when the id is not one of the caller's devices.
+      x-permission: account.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/inbox:
+    get:
+      tags: [inbox]
+      operationId: listNotificationInbox
+      summary: The caller's in-app notices, newest first
+      description: |
+        Sent in-app notices with their catalogue text in the caller's current language and the app path to open
+        (filled from the command's ids; the audience's home when one is missing). `limit` 1 to 100, default 50.
+      x-permission: account.manage
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: The notices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Inbox' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/inbox/{id}/read:
+    post:
+      tags: [inbox]
+      operationId: markNotificationRead
+      summary: Mark one in-app notice read
+      description: Idempotent (the first read time is kept). 404 when the id is not one of the caller's in-app notices.
+      x-permission: account.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Marked read }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/users/me/export:
+    get:
+      tags: [export]
+      operationId: exportMyMessages
+      summary: The caller's e-mail log for "download my data" (M14)
+      description: |
+        Template, language, status, reason and times of every e-mail sent to the caller; never an address, a body, a
+        provider id or failure text. Owner in person only. `Cache-Control: no-store`. Flow: events/export.md.
+      x-permission: account.export
+      responses:
+        '200':
+          description: The caller's messages
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageExport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /dev/templates:
+    get:
+      operationId: listDevTemplates
+      summary: E-mail template list for previews (profiles `dev` and `local` only)
+      security: []
+      x-permission: none
+      x-permission-reason: 'development preview of template text; dev and local profiles only'
+      responses:
+        '200':
+          description: The templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TemplateSummary' }
+  /dev/templates/{name}/{locale}:
+    get:
+      operationId: previewDevTemplate
+      summary: One e-mail template rendered with its sample parameters (profiles `dev` and `local` only)
+      security: []
+      x-permission: none
+      x-permission-reason: 'development preview of template text; dev and local profiles only'
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+        - name: locale
+          in: path
+          required: true
+          schema: { type: string, enum: [bg, en] }
+        - name: format
+          in: query
+          required: false
+          schema: { type: string, enum: [html, txt], default: html }
+      responses:
+        '200':
+          description: The rendered template
+          content:
+            text/html:
+              schema: { type: string }
+            text/plain:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+  /actuator/health/liveness:
+    get:
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+  /version:
+    get:
+      operationId: version
+      summary: Which build is running (public)
+      description: |
+        Build identity for the admin System page (PV22): `version` and `commit` come from `TAXFILLER_VERSION` and
+        `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+      security: []
+      x-permission: none
+      x-permission-reason: 'build identity only; no data'
+      responses:
+        '200':
+          description: The running build
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionInfo' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from identity-service.
+  responses:
+    Forbidden:
+      description: Refused by the permission check; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Channel:
+      type: string
+      enum: [email, push, sms, viber, in_app]
+    QuietHours:
+      type: object
+      description: Quiet hours in Europe/Sofia. `start` after `end` spans midnight (22:00 to 07:00).
+      required: [enabled]
+      properties:
+        enabled: { type: boolean, description: 'false: none (start and end are ignored)' }
+        start: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', example: '22:00' }
+        end: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', example: '07:00' }
+    ChannelState:
+      type: object
+      required: [channel, enabled, default]
+      properties:
+        channel: { $ref: '#/components/schemas/Channel' }
+        enabled: { type: boolean, description: On for the caller }
+        default: { type: boolean, description: The catalogue default }
+    NotificationSetting:
+      type: object
+      required: [eventKey, audience, label, locked, channels]
+      properties:
+        eventKey: { type: string, example: conversation.mention }
+        audience: { type: string, enum: [member, contact] }
+        label: { type: string, description: Name for the settings screen in the caller's language }
+        locked: { type: boolean, description: 'true: the channels cannot be switched (security notices)' }
+        channels:
+          type: array
+          description: The channels this key may use; others are never used for it
+          items: { $ref: '#/components/schemas/ChannelState' }
+    Preferences:
+      type: object
+      required: [locale, timeZone, quietHours, notifications]
+      properties:
+        locale: { type: string, enum: [bg, en] }
+        timeZone: { type: string, example: Europe/Sofia }
+        quietHours: { $ref: '#/components/schemas/QuietHours' }
+        notifications:
+          type: array
+          items: { $ref: '#/components/schemas/NotificationSetting' }
+    SettingChange:
+      type: object
+      required: [eventKey, channel, enabled]
+      properties:
+        eventKey: { type: string }
+        channel: { type: string, description: A channel code (`Channel`); anything else is 400 `unknown_channel` }
+        enabled: { type: boolean }
+    PreferencesUpdate:
+      type: object
+      properties:
+        locale: { type: string, enum: [bg, en] }
+        quietHours: { $ref: '#/components/schemas/QuietHours' }
+        settings:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/SettingChange' }
+    DeviceRegistration:
+      type: object
+      required: [token, platform]
+      properties:
+        token:
+          type: string
+          description: The Expo push token of this install. Stored sealed; never returned or logged.
+          example: 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]'
+        platform: { type: string, enum: [ios, android, web] }
+    Device:
+      type: object
+      required: [id, platform, registeredAt, lastSeenAt]
+      properties:
+        id: { type: string, format: uuid }
+        platform: { type: string, enum: [ios, android, web] }
+        registeredAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+    DeviceList:
+      type: object
+      required: [devices]
+      properties:
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/Device' }
+    InboxItem:
+      type: object
+      required: [id, eventKey, title, body, path, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        eventKey: { type: string }
+        title: { type: string, description: Catalogue text in the caller's language }
+        body: { type: string, description: Catalogue text in the caller's language }
+        path: { type: string, description: 'App path to open (`/firm/jobs/{id}`, `/portal/requests/{id}`)' }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: [string, 'null'], format: date-time }
+    Inbox:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/InboxItem' }
+    MessageExport:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            type: object
+            required: [template, locale, status, requestedAt, updatedAt]
+            properties:
+              template: { type: string }
+              locale: { type: string }
+              status: { type: string, enum: [pending, sent, failed, refused, dead] }
+              reason: { type: [string, 'null'] }
+              requestedAt: { type: string, format: date-time }
+              updatedAt: { type: string, format: date-time }
+    TemplateSummary:
+      type: object
+      required: [name, locales, params]
+      properties:
+        name: { type: string }
+        locales:
+          type: array
+          items: { type: string }
+        params:
+          type: array
+          items:
+            type: object
+            required: [name, kind]
+            properties:
+              name: { type: string }
+              kind: { type: string, enum: [link, first_name, date] }
+    VersionInfo:
+      type: object
+      required: [service, version, commit, builtAt]
+      properties:
+        service: { type: string, example: notification-service }
+        version: { type: string, example: 1.4.0, description: "`dev` when not set" }
+        commit: { type: string, example: abc1234, description: "`unknown` when not set" }
+        builtAt: { type: string, example: '2026-12-01T10:00:00Z', description: "`unknown` when not set" }
+    DenyReason:
+      type: string
+      description: |
+        Why the permission check refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+        403 with the reason as `code`.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+    DenyProblem:
+      description: A 403 from the permission check
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: |
+            Stable: unauthenticated, invalid_token, validation_failed, invalid_device_token, invalid_platform,
+            push_unavailable, not_found, a deny reason, internal_error.
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }

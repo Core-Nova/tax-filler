@@ -437,7 +437,7 @@ channels:
   notifyRequested:
     address: notify.requested
     description: |
-      Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Design (AX01, not built). Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Built (AX11): the key must be in the notification catalogue (else refused and counted), each recipient gets one delivery per channel their preferences leave on (idempotent by eventId, account and channel), push, SMS and Viber wait for quiet hours. Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/NotifyRequested' }
   workCreateFromTemplate:
@@ -1300,7 +1300,7 @@ operations:
   notification-service_receiveNotifyRequested:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
-    title: notification-service consumes notify.requested (design, AX01, not built; durable `notification-notify-requested`)
+    title: notification-service consumes notify.requested (AX11, durable `notification-notify-requested`; tolerant reader; gated by the flag `firm.notifications`)
   automations_sendWorkCreateFromTemplate:
     action: send
     channel: { $ref: '#/channels/workCreateFromTemplate' }
@@ -1580,7 +1580,7 @@ components:
     NotifyRequested:
       x-schema-version: 1
       name: notify.requested
-      summary: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Design (AX01, not built)."
+      summary: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Built (AX11): the key must be in the notification catalogue (else refused and counted), each recipient gets one delivery per channel their preferences leave on (idempotent by eventId, account and channel), push, SMS and Viber wait for quiet hours."
       payload: { $ref: '#/components/schemas/NotifyRequested' }
     WorkCreateFromTemplate:
       x-schema-version: 1
@@ -2358,7 +2358,7 @@ components:
         clientId: { type: string, format: uuid }
     NotifyRequested:
       type: object
-      description: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Design (AX01, not built)."
+      description: "Command: a service asks notification-service to notify members or clients by event key. Handled by notification-service. Built (AX11): the key must be in the notification catalogue (else refused and counted), each recipient gets one delivery per channel their preferences leave on (idempotent by eventId, account and channel), push, SMS and Viber wait for quiet hours."
       required: [eventId, occurredAt, firmId, eventKey, recipientIds]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }

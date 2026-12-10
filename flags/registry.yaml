@@ -155,3 +155,13 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # Firm workspace (AX11): notification-service's catalogue path; off, `notify.requested` commands are acknowledged and
+  # counted (`flag_off`) but nothing is sent, and every /v1/notifications route answers 404. Targeting key is the firm.
+  firm.notifications:
+    description: Notifications from the firm services (catalogue, preferences, push, SMS and Viber, in-app inbox, device tokens)
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

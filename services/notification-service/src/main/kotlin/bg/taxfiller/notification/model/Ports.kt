@@ -1,0 +1,51 @@
+package bg.taxfiller.notification.model
+
+/** Feature flags through the shared flag client; the firm is the targeting key. */
+fun interface FeatureFlags {
+    fun enabled(
+        key: String,
+        firmId: String?,
+    ): Boolean
+
+    companion object {
+        /** AX11: `notify.requested` handling and the `/v1/notifications` routes. */
+        const val NOTIFICATIONS = "firm.notifications"
+    }
+}
+
+/** Counters for the catalogue path (Micrometer in the application, a fake in tests). Codes only. */
+interface NoticeMetrics {
+    fun refused(reason: NoticeRefusal)
+
+    fun delivered(
+        channel: Channel,
+        status: DeliveryStatus,
+    )
+}
+
+/**
+ * Seals push tokens at rest. [index] is a keyed hash, so a token can be found again without opening every row.
+ * [binding] ties a sealed value to its row (the device id), so a value copied to another row fails to open.
+ */
+interface TokenCipher {
+    fun seal(
+        token: String,
+        binding: String,
+    ): SealedToken
+
+    fun open(
+        sealed: SealedToken,
+        binding: String,
+    ): String
+
+    fun index(token: String): String
+}
+
+/** A sealed token and the id of the key that sealed it. */
+data class SealedToken(
+    val keyId: String,
+    val payload: String,
+)
+
+/** No key is configured where one is required (an https issuer): device tokens cannot be kept. */
+class TokenKeyUnavailableException : RuntimeException("no device token key is configured")

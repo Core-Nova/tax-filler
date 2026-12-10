@@ -90,10 +90,15 @@ class TemplateLinter(
 
     private companion object {
         val SUSPICIOUS_NAME_PARTS = listOf("amount", "egn", "iban", "income", "salary", "tax_id")
-        val SUSPICIOUS_WORD =
-            Regex(
-                "(?<![\\p{L}\\p{N}_])(amounts?|egn|iban|income|salary|егн|доход\\p{L}*|сума|сумата|суми|заплата)(?![\\p{L}\\p{N}_])",
-                RegexOption.IGNORE_CASE,
-            )
+        val SUSPICIOUS_WORD = TaxDataWords.PATTERN
     }
+}
+
+/** Words that point at tax data; no notice text (e-mail template or catalogue entry) may contain them. */
+object TaxDataWords {
+    val PATTERN =
+        Regex(
+            "(?<![\\p{L}\\p{N}_])(amounts?|egn|iban|income|salary|егн|доход\\p{L}*|сума|сумата|суми|заплата)(?![\\p{L}\\p{N}_])",
+            RegexOption.IGNORE_CASE,
+        )
 }

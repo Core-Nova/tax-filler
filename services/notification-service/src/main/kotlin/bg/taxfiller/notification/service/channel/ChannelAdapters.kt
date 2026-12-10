@@ -1,0 +1,150 @@
+package bg.taxfiller.notification.service.channel
+
+import bg.taxfiller.notification.client.EmailSender
+import bg.taxfiller.notification.client.PushMessage
+import bg.taxfiller.notification.client.PushSender
+import bg.taxfiller.notification.client.RecipientDirectory
+import bg.taxfiller.notification.client.SmsSender
+import bg.taxfiller.notification.client.TextMessage
+import bg.taxfiller.notification.client.ViberSender
+import bg.taxfiller.notification.model.Channel
+import bg.taxfiller.notification.model.DeliveryOutcome
+import bg.taxfiller.notification.model.EmailTemplate
+import bg.taxfiller.notification.model.Notice
+import bg.taxfiller.notification.model.OutgoingEmail
+import bg.taxfiller.notification.model.ParamKind
+import bg.taxfiller.notification.model.ParamSpec
+import bg.taxfiller.notification.model.SealedToken
+import bg.taxfiller.notification.model.TemplateBody
+import bg.taxfiller.notification.model.TokenCipher
+import bg.taxfiller.notification.repository.DeviceTokenRepository
+import bg.taxfiller.notification.service.LinkBuilder
+import bg.taxfiller.notification.service.TemplateRenderer
+import java.util.UUID
+
+/**
+ * Delivers one rendered notice to one account on one channel. A new channel is a new adapter in the list wired in
+ * config. Implementations return [DeliveryOutcome.Skipped] when there is nowhere to deliver and throw or return
+ * [DeliveryOutcome.Failed] on a provider failure; none logs an address, a phone number, a token or the text.
+ */
+interface ChannelAdapter {
+    val channel: Channel
+
+    fun deliver(
+        accountId: UUID,
+        notice: Notice,
+    ): DeliveryOutcome
+}
+
+/** In-app: the delivery record itself is the inbox item; the text is rebuilt from the catalogue when it is read. */
+class InAppChannel : ChannelAdapter {
+    override val channel = Channel.IN_APP
+
+    override fun deliver(
+        accountId: UUID,
+        notice: Notice,
+    ): DeliveryOutcome = DeliveryOutcome.Sent(null)
+}
+
+/** E-mail through the shared [EmailSender], in the shared layout with one button into the web app. */
+class EmailChannel(
+    private val directory: RecipientDirectory,
+    private val sender: EmailSender,
+    private val renderer: TemplateRenderer,
+    private val links: LinkBuilder,
+) : ChannelAdapter {
+    override val channel = Channel.EMAIL
+
+    override fun deliver(
+        accountId: UUID,
+        notice: Notice,
+    ): DeliveryOutcome {
+        val address = directory.lookup(accountId).email ?: return DeliveryOutcome.Skipped("no_address")
+        val rendered = renderer.render(templateOf(notice), notice.locale, mapOf(LINK to links.web(notice.path)))
+        return DeliveryOutcome.Sent(sender.send(OutgoingEmail(address, rendered.subject, rendered.html, rendered.text)))
+    }
+
+    /** The notice as a one-off template: its fixed text, escaped, and the button; the link is the only parameter. */
+    private fun templateOf(notice: Notice): EmailTemplate {
+        val html = "<p>${escape(notice.body)}</p>\n<p><a class=\"btn\" href=\"{{$LINK}}\">${escape(notice.button)}</a></p>"
+        val text = "${notice.body}\n\n${notice.button}: {{$LINK}}"
+        return EmailTemplate(
+            notice.eventKey,
+            mapOf(notice.locale to notice.title),
+            mapOf(LINK to ParamSpec(LINK, ParamKind.LINK, "")),
+            mapOf(notice.locale to TemplateBody(html, text)),
+        )
+    }
+
+    private fun escape(value: String): String =
+        value
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+
+    private companion object {
+        const val LINK = "link"
+    }
+}
+
+/** Push to every registered device of the account; devices the provider reports gone are removed. */
+class PushChannel(
+    private val devices: DeviceTokenRepository,
+    private val cipher: TokenCipher,
+    private val sender: PushSender,
+    private val links: LinkBuilder,
+) : ChannelAdapter {
+    override val channel = Channel.PUSH
+
+    override fun deliver(
+        accountId: UUID,
+        notice: Notice,
+    ): DeliveryOutcome {
+        val rows = devices.forAccount(accountId)
+        if (rows.isEmpty()) return DeliveryOutcome.Skipped("no_device")
+        val byToken = rows.associateBy { cipher.open(SealedToken(it.keyId, it.tokenSealed), it.id.toString()) }
+        val data = mapOf("key" to notice.eventKey, "url" to links.deepLink(notice.path))
+        val result = sender.send(PushMessage(byToken.keys.toList(), notice.title, notice.body, data))
+        devices.deleteAll(result.rejectedTokens.mapNotNull { byToken[it]?.id })
+        return when {
+            result.accepted -> DeliveryOutcome.Sent(result.ticketId)
+            result.rejectedTokens.size == byToken.size -> DeliveryOutcome.Skipped("no_device")
+            else -> DeliveryOutcome.Failed("push_not_accepted")
+        }
+    }
+}
+
+/** SMS: the title and a link, kept short. */
+class SmsChannel(
+    private val directory: RecipientDirectory,
+    private val sender: SmsSender,
+    private val links: LinkBuilder,
+) : ChannelAdapter {
+    override val channel = Channel.SMS
+
+    override fun deliver(
+        accountId: UUID,
+        notice: Notice,
+    ): DeliveryOutcome {
+        val phone = directory.lookup(accountId).phone ?: return DeliveryOutcome.Skipped("no_phone")
+        return DeliveryOutcome.Sent(sender.send(TextMessage(phone, "${notice.title}: ${links.web(notice.path)}")))
+    }
+}
+
+/** Viber: title, body and a link. */
+class ViberChannel(
+    private val directory: RecipientDirectory,
+    private val sender: ViberSender,
+    private val links: LinkBuilder,
+) : ChannelAdapter {
+    override val channel = Channel.VIBER
+
+    override fun deliver(
+        accountId: UUID,
+        notice: Notice,
+    ): DeliveryOutcome {
+        val phone = directory.lookup(accountId).phone ?: return DeliveryOutcome.Skipped("no_phone")
+        return DeliveryOutcome.Sent(sender.send(TextMessage(phone, "${notice.title}\n${notice.body}\n${links.web(notice.path)}")))
+    }
+}

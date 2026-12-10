@@ -1,0 +1,66 @@
+package bg.taxfiller.notification.model
+
+/** The ways a notice can reach a person. [interrupts]: the channel buzzes a phone, so quiet hours hold it back. */
+enum class Channel(
+    val code: String,
+    val interrupts: Boolean,
+) {
+    EMAIL("email", false),
+    PUSH("push", true),
+    SMS("sms", true),
+    VIBER("viber", true),
+    IN_APP("in_app", false),
+    ;
+
+    companion object {
+        fun fromCode(code: String): Channel? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/** Who a catalogue key is for: a firm member (firm workspace) or a client's portal contact. */
+enum class Audience(
+    val code: String,
+) {
+    MEMBER("member"),
+    CONTACT("contact"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): Audience? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/** Title and body of one notice in one language: fixed text, nothing personal. */
+data class NoticeText(
+    val title: String,
+    val body: String,
+)
+
+/** One key of the catalogue: audience, allowed channels with their default, link and text. */
+data class CatalogueEntry(
+    val key: String,
+    val audience: Audience,
+    val label: Map<TemplateLocale, String>,
+    val defaults: Map<Channel, Boolean>,
+    val locked: Boolean,
+    val link: String,
+    val texts: Map<TemplateLocale, NoticeText>,
+) {
+    fun allows(channel: Channel): Boolean = channel in defaults
+
+    /** The `{name}` placeholders of [link]: refs the command must carry for the link to point at the record. */
+    fun linkRefs(): List<String> = LINK_REF.findAll(link).map { it.groupValues[1] }.toList()
+
+    companion object {
+        val LINK_REF = Regex("""\{([A-Za-z][A-Za-z0-9]*)}""")
+    }
+}
+
+/** Every key services may send, plus the shared parts: each audience's home path and the e-mail button label. */
+data class Catalogue(
+    val entries: Map<String, CatalogueEntry>,
+    val home: Map<Audience, String>,
+    val button: Map<TemplateLocale, String>,
+) {
+    fun find(key: String): CatalogueEntry? = entries[key]
+}

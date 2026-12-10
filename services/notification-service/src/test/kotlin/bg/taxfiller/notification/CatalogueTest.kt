@@ -1,0 +1,91 @@
+package bg.taxfiller.notification
+
+import bg.taxfiller.notification.mapper.CatalogueYamlMapper
+import bg.taxfiller.notification.model.Audience
+import bg.taxfiller.notification.model.Channel
+import bg.taxfiller.notification.model.QuietHours
+import bg.taxfiller.notification.model.TemplateLocale
+import bg.taxfiller.notification.repository.ClasspathCatalogueRepository
+import bg.taxfiller.notification.service.CatalogueLinter
+import bg.taxfiller.notification.service.NoticeRenderer
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.core.io.DefaultResourceLoader
+import java.time.Instant
+import java.time.LocalTime
+
+/** The catalogue as shipped: complete, lint-clean, covering every key the services send; and quiet-hour arithmetic. */
+class CatalogueTest {
+    private val catalogue = ClasspathCatalogueRepository(DefaultResourceLoader(), CatalogueYamlMapper()).catalogue()
+
+    @Test
+    fun `the catalogue passes the lint`() {
+        CatalogueLinter().lint(catalogue).shouldBeEmpty()
+    }
+
+    @Test
+    fun `every key the firm services send today is in the catalogue for the right audience`() {
+        // work-service RequestItemService.REMINDER_KEY, conversation-service CommentService.MENTION_EVENT and
+        // MessageService.CHAT_MESSAGE; automations may use any key below (work-service checks only the shape)
+        mapOf(
+            "work.request.reminder" to Audience.CONTACT,
+            "conversation.mention" to Audience.MEMBER,
+            "conversation.chat_message" to Audience.CONTACT,
+        ).forEach { (key, audience) -> catalogue.find(key)?.audience shouldBe audience }
+    }
+
+    @Test
+    fun `the links of the sent keys use the refs their senders put in`() {
+        catalogue.find("work.request.reminder")!!.linkRefs() shouldBe listOf("requestId")
+        catalogue.find("conversation.mention")!!.linkRefs() shouldBe listOf("record")
+        catalogue.find("conversation.chat_message")!!.linkRefs() shouldBe listOf("threadId")
+    }
+
+    @Test
+    fun `SMS and Viber are offered to portal contacts only and are off by default`() {
+        catalogue.entries.values.forEach { entry ->
+            listOf(Channel.SMS, Channel.VIBER).forEach { channel ->
+                if (entry.allows(channel)) {
+                    entry.audience shouldBe Audience.CONTACT
+                    entry.defaults[channel] shouldBe false
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a missing ref sends the person to the audience home`() {
+        val renderer = NoticeRenderer()
+        val entry = catalogue.find("work.request.reminder")!!
+        renderer.render(catalogue, entry, TemplateLocale.EN, mapOf("requestId" to "r1")).path shouldBe "/portal/requests/r1"
+        renderer.render(catalogue, entry, TemplateLocale.EN, emptyMap()).path shouldBe "/portal"
+        renderer.render(catalogue, entry, TemplateLocale.BG, emptyMap()).title shouldContain "Напомняне"
+    }
+
+    @Test
+    fun `a broken catalogue stops startup`() {
+        val bad = "home: {member: /firm, contact: /portal}\nbutton: {bg: a, en: b}\nnotices:\n  x.y:\n    audience: member\n"
+        assertThrows<IllegalStateException> { CatalogueYamlMapper().catalogue(bad) }
+        val badChannel = bad + "    label: {bg: a, en: b}\n    channels: {fax: true}\n"
+        assertThrows<IllegalStateException> { CatalogueYamlMapper().catalogue(badChannel) }
+    }
+
+    @Test
+    fun `quiet hours across midnight end the next morning in Sofia`() {
+        val quiet = QuietHours(LocalTime.of(22, 0), LocalTime.of(7, 0))
+        quiet.nextAllowed(Instant.parse("2026-12-09T21:30:00Z")) shouldBe Instant.parse("2026-12-10T05:00:00Z")
+        quiet.nextAllowed(Instant.parse("2026-12-10T03:00:00Z")) shouldBe Instant.parse("2026-12-10T05:00:00Z")
+        quiet.nextAllowed(Instant.parse("2026-12-09T10:00:00Z")) shouldBe Instant.parse("2026-12-09T10:00:00Z")
+    }
+
+    @Test
+    fun `quiet hours within a day and in summer time`() {
+        val lunch = QuietHours(LocalTime.of(12, 0), LocalTime.of(13, 0))
+        // 12:30 in Sofia in July is 09:30 UTC (UTC+3)
+        lunch.nextAllowed(Instant.parse("2026-07-01T09:30:00Z")) shouldBe Instant.parse("2026-07-01T10:00:00Z")
+        lunch.nextAllowed(Instant.parse("2026-07-01T10:00:00Z")) shouldBe Instant.parse("2026-07-01T10:00:00Z")
+    }
+}

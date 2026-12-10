@@ -33,7 +33,34 @@ src/main/kotlin/bg/taxfiller/notification/
   event/       EmailRequestedListener, EmailConsumerLifecycle (durable consumer on NOTIFY)
   entity/ dto/ model/ mapper/ config/
 templates/     one folder per template, plus _layout/ (see below)
+catalogue/     notifications.yaml: every event key of notify.requested (AX11, see below)
 ```
+
+AX11 added `controller/NotificationController`, `service/` `NoticeRequestService`, `DeliveryService`,
+`PreferenceService`, `DeviceTokenService`, `InboxService`, `CatalogueLinter`, `service/channel/` (one adapter per
+channel), `client/` `PushSender` (`ExpoPushSender`), `SmsSender`, `ViberSender`, `RecipientDirectory`,
+`crypto/AesGcmTokenCipher`, `event/NotifyRequestedListener` and `repository/` for preferences, devices and deliveries.
+
+## Catalogue
+
+`catalogue/notifications.yaml` lists every key other services send with `notify.requested`: audience, allowed
+channels and their defaults, the app path and the bg and en text. A new notice is a new entry, no code. Text is fixed
+(no placeholders), says that something is waiting and links into the app; `CatalogueTest` fails on placeholders,
+words that point at tax data, a lock-screen-unfriendly length or a link ref that is not an id. A key not listed is
+refused and counted (`notification.refused`), never sent. Rules in [SKILL.md](SKILL.md).
+
+Settings of this path (environment): `NOTIFICATION_NOTICES_ENABLED` (consumer and delivery timer),
+`NOTIFICATION_WEB_BASE`, `NOTIFICATION_APP_SCHEME`, `NOTIFICATION_PUSH_PROVIDER` (`log` or `expo`), `EXPO_PUSH_URL`,
+`EXPO_ACCESS_TOKEN` (optional), `NOTIFICATION_SMS_PROVIDER` and `NOTIFICATION_VIBER_PROVIDER` (`log` only for now),
+`NOTIFICATION_TOKEN_KEYS` and `NOTIFICATION_TOKEN_KEY_ACTIVE` (`kid:base64` of 32 bytes; empty = a public development
+key, refused behind an https issuer, where registering a device then answers 503 `push_unavailable`),
+`NOTIFICATION_FLAGS_ENABLED` (e.g. `firm.notifications`). No provider credential is in the repository.
+
+Not done yet: a `RecipientDirectory` client of identity-service (until then e-mail, SMS and Viber of this path are
+skipped as `no_address`/`no_phone`), real SMS and Viber providers, provider delivery webhooks, the deployment's token
+key secret and flag setting, the preferences in the M14 export, and the line `'notification.yaml'` in
+`scripts/contract-permissions.mjs` `KOTLIN_SOURCES` so `pnpm contracts:check` compares the contract with the
+controllers.
 
 ## Templates
 

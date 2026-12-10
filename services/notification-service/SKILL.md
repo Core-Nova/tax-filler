@@ -16,6 +16,8 @@ or release cadence demands.
 
 - [events/notify.md](../../contracts/events/notify.md): the `notify.email.requested` command
 - [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml): the events it consumes
+- [openapi/notification.yaml](../../contracts/openapi/notification.yaml): `/v1/notifications/...` (AX11) and the export
+- [catalogue/notifications.yaml](catalogue/notifications.yaml): every event key of `notify.requested`
 
 ## Responsibilities
 
@@ -62,6 +64,46 @@ accept page with the code, `date` the last day the code works; filed under the i
 (identity-service, AX04: a partner invites someone to join the firm; params `link` to `<web app>/firm/invitations/accept?code=...`,
 `date` the last day; filed under the inviting member's id), `welcome` and
 `password_changed` (templates only until their flows exist).
+
+## The catalogue path (AX11): `notify.requested`
+
+The firm services (work, conversation; later practice, billing, compliance) publish `notify.requested`
+`{eventId, firmId, eventKey, recipientIds, refs}` with account ids and id refs only. The durable consumer
+`notification-notify-requested` (NOTIFY stream, tolerant reader) hands it to `NoticeRequestService`:
+
+- **Catalogue** (`catalogue/notifications.yaml`, data shipped in the jar): per key the audience (`member` or portal
+  `contact`), the allowed channels (`email`, `push`, `sms`, `viber`, `in_app`) with their default, `locked`, the app
+  path (`{ref}` parts filled from `refs`; a missing ref sends the person to the audience home) and fixed text in
+  bg and en. Texts have no placeholders and no names, amounts or quoted content (`CatalogueLinter` in the build test).
+- **Unknown key: refused and counted** (`notification.refused{reason=unknown_key}`), nothing stored or sent. Also
+  refused: refs that are not ids, the flag `firm.notifications` off for the firm (`flag_off`); bad recipient ids are
+  counted one each.
+- **Preferences per account**: language, quiet hours (Europe/Sofia) and per key and channel on/off; absent = catalogue
+  default; a locked key keeps its defaults. Push, SMS and Viber wait for the end of quiet hours; e-mail and in-app go
+  at once. The preference is checked again when a held delivery is sent.
+- **Delivery records** (`notification_delivery`): one per (command, account, channel), so a redelivered command sends
+  nothing twice; status `scheduled`, `sending`, `retrying`, `sent`, `failed`, `skipped` with a code (`no_address`,
+  `no_device`, `no_phone`, `preference_off`, `quiet_hours`, the exception class). No text, no address. Failures retry
+  with backoff (30 s doubling, 5 attempts) through `DeliveryService.runDue` (timer every 5 s, `for update skip locked`).
+  In-app rows are the inbox (`read_at`).
+- **Channels** are `ChannelAdapter`s in a list (`service/channel`): in-app; e-mail through `EmailSender` in the shared
+  layout; push through `PushSender` (`ExpoPushSender`, data `{key, url}` with `taxfiller://` deep links; devices Expo
+  reports `DeviceNotRegistered` are removed); `SmsSender` and `ViberSender` (log only: no provider chosen, no
+  credentials in the repository). Addresses and phone numbers come from `RecipientDirectory` at send time and are
+  never stored or logged; until identity-service serves them to services it is `NoRecipientDirectory`, so e-mail, SMS
+  and Viber of this path are `skipped` (`no_address`, `no_phone`).
+- **Device tokens** (`device_token`): Expo tokens sealed with AES-256-GCM (`NOTIFICATION_TOKEN_KEYS`, device id as
+  associated data) plus an HMAC index to find a re-registration; never returned, logged or put in an event.
+- **HTTP** (SELF, `account.manage`, owner in person; 404 while `firm.notifications` is off): `GET|PUT
+  /v1/notifications/preferences`, `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`
+  (sign-out), `GET /v1/notifications/inbox`, `POST /v1/notifications/inbox/{id}/read`.
+- `firm_invitation` and the other `notify.email.requested` templates stay outside the catalogue: they go to an
+  address the sender holds (often someone without an account yet), so preferences cannot apply.
+- Erasure (`user.deleted`) also deletes the account's preferences, settings, devices and delivery records.
+
+Tests: `NoticeRoutingTest` (routing through fakes: preference off, quiet hours, unknown key, flag off, retries,
+redelivery, gone devices, no address/phone/token in logs, outbox or events), `NotificationApiTest`, `CatalogueTest`,
+`PushProviderTest`, `ArchitectureTest`.
 
 ## Triggers
 

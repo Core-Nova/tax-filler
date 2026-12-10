@@ -336,6 +336,23 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |
 
+## notification-service ([notification.yaml](../openapi/notification.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/v1/notifications/preferences` | `account.manage` (in person) | not compared |
+| PUT | `/v1/notifications/preferences` | `account.manage` (in person) | not compared |
+| GET | `/v1/notifications/devices` | `account.manage` (in person) | not compared |
+| POST | `/v1/notifications/devices` | `account.manage` (in person) | not compared |
+| DELETE | `/v1/notifications/devices/{id}` | `account.manage` (in person) | not compared |
+| GET | `/v1/notifications/inbox` | `account.manage` (in person) | not compared |
+| POST | `/v1/notifications/inbox/{id}/read` | `account.manage` (in person) | not compared |
+| GET | `/v1/users/me/export` | `account.export` (in person) | not compared |
+| GET | `/dev/templates` | none (development preview of template text; dev and local profiles only) | not compared |
+| GET | `/dev/templates/{name}/{locale}` | none (development preview of template text; dev and local profiles only) | not compared |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
+| GET | `/version` | none (build identity only; no data) | not compared |
+
 ## practice-service ([practice.yaml](../openapi/practice.yaml))
 
 | Method | Path | Permission | Declared in code |

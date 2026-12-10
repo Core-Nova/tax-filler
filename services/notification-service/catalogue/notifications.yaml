@@ -1,0 +1,178 @@
+# The notification catalogue (AX11): every event key other services send with `notify.requested`, who it is for,
+# which channels it may use and whether each is on by default, and its text in Bulgarian and English.
+# A key not listed here is refused and counted, never sent. Rules: ../README.md, section "Catalogue".
+#
+#   audience  member (a firm member, firm workspace) | contact (a client's portal contact)
+#   label     the name on the settings screen
+#   channels  allowed channels with their default: email, push, sms, viber, in_app. A channel not listed is never used.
+#   locked    true: the person cannot switch the channels off (none of the keys below; kept for security notices)
+#   link      app path; {name} is filled from the command's refs (ids only). A missing ref sends the audience home.
+#   bg, en    title and body. Plain text, no placeholders: nothing personal, no amounts, no names, no message text.
+#             The notice says that something is waiting and links into the app, where the person signs in to see it.
+home:
+  member: /firm/today
+  contact: /portal
+button:
+  bg: Отворете
+  en: Open
+
+notices:
+  conversation.mention:
+    audience: member
+    label: { bg: 'Споменаване в коментар', en: 'Mentioned in a comment' }
+    channels: { in_app: true, push: true, email: false }
+    link: /firm/records/{record}
+    bg: { title: 'Споменаха ви в коментар', body: 'Отворете записа, за да прочетете коментара.' }
+    en: { title: 'You were mentioned in a comment', body: 'Open the record to read the comment.' }
+
+  work.job.assigned:
+    audience: member
+    label: { bg: 'Възложена ви е задача', en: 'Job assigned to you' }
+    channels: { in_app: true, push: true, email: true }
+    link: /firm/jobs/{jobId}
+    bg:
+      {
+        title: 'Имате нова задача',
+        body: 'Възложена ви е задача. Отворете я, за да видите подробностите.',
+      }
+    en:
+      {
+        title: 'You have a new job',
+        body: 'A job was assigned to you. Open it to see the details.',
+      }
+
+  work.job.status_changed:
+    audience: member
+    label: { bg: 'Промяна в статуса на задача', en: 'Job status changed' }
+    channels: { in_app: true, push: false, email: false }
+    link: /firm/jobs/{jobId}
+    bg:
+      {
+        title: 'Задача смени статуса си',
+        body: 'Отворете задачата, за да видите какво се промени.',
+      }
+    en: { title: 'A job changed status', body: 'Open the job to see what changed.' }
+
+  work.request.completed:
+    audience: member
+    label: { bg: 'Клиент изпрати поисканото', en: 'Client completed a request' }
+    channels: { in_app: true, push: true, email: false }
+    link: /firm/requests/{requestId}
+    bg:
+      {
+        title: 'Клиент изпрати поисканите документи',
+        body: 'Отворете заявката, за да ги прегледате.',
+      }
+    en: { title: 'A client sent what you asked for', body: 'Open the request to review it.' }
+
+  work.approval.answered:
+    audience: member
+    label: { bg: 'Клиент отговори на одобрение', en: 'Client answered an approval' }
+    channels: { in_app: true, push: true, email: true }
+    link: /firm/approvals/{approvalId}
+    bg:
+      {
+        title: 'Клиент отговори на искане за одобрение',
+        body: 'Отворете одобрението, за да видите отговора.',
+      }
+    en: { title: 'A client answered an approval', body: 'Open the approval to see the answer.' }
+
+  work.timesheet.submitted:
+    audience: member
+    label: { bg: 'Подаден седмичен отчет за време', en: 'Timesheet submitted' }
+    channels: { in_app: true, push: false, email: false }
+    link: /firm/time
+    bg:
+      {
+        title: 'Подаден е отчет за време',
+        body: 'Има седмичен отчет, който чака вашето одобрение.',
+      }
+    en:
+      {
+        title: 'A timesheet was submitted',
+        body: 'A weekly timesheet is waiting for your approval.',
+      }
+
+  work.timesheet.approved:
+    audience: member
+    label: { bg: 'Одобрен отчет за време', en: 'Timesheet approved' }
+    channels: { in_app: true, push: false, email: false }
+    link: /firm/time
+    bg: { title: 'Отчетът ви за време е одобрен', body: 'Отворете раздел Време, за да го видите.' }
+    en: { title: 'Your timesheet was approved', body: 'Open Time to see it.' }
+
+  work.proposal.signed:
+    audience: member
+    label: { bg: 'Подписано предложение', en: 'Proposal signed' }
+    channels: { in_app: true, push: true, email: true }
+    link: /firm/proposals/{proposalId}
+    bg:
+      {
+        title: 'Клиент подписа предложение',
+        body: 'Отворете предложението, за да видите следващите стъпки.',
+      }
+    en: { title: 'A client signed a proposal', body: 'Open the proposal to see the next steps.' }
+
+  conversation.chat_message:
+    audience: contact
+    label: { bg: 'Ново съобщение от счетоводителя', en: 'New message from your accountant' }
+    channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    link: /portal/messages/{threadId}
+    bg:
+      {
+        title: 'Имате ново съобщение',
+        body: 'Счетоводната кантора ви писа. Влезте, за да прочетете съобщението.',
+      }
+    en:
+      {
+        title: 'You have a new message',
+        body: 'Your accounting firm wrote to you. Sign in to read the message.',
+      }
+
+  work.request.sent:
+    audience: contact
+    label: { bg: 'Искане за документи', en: 'Request for documents' }
+    channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    link: /portal/requests/{requestId}
+    bg:
+      {
+        title: 'Счетоводителят ви иска документи',
+        body: 'Влезте, за да видите какво е нужно, и качете файловете.',
+      }
+    en:
+      {
+        title: 'Your accountant needs documents',
+        body: 'Sign in to see what is needed and upload the files.',
+      }
+
+  work.request.reminder:
+    audience: contact
+    label: { bg: 'Напомняне за документи', en: 'Reminder about documents' }
+    channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    link: /portal/requests/{requestId}
+    bg:
+      {
+        title: 'Напомняне за поискани документи',
+        body: 'Някои документи още не са качени. Влезте, за да ги добавите.',
+      }
+    en:
+      {
+        title: 'Reminder about requested documents',
+        body: 'Some documents are not uploaded yet. Sign in to add them.',
+      }
+
+  work.approval.requested:
+    audience: contact
+    label: { bg: 'Искане за одобрение', en: 'Approval requested' }
+    channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    link: /portal/approvals/{approvalId}
+    bg:
+      {
+        title: 'Чака се вашето одобрение',
+        body: 'Счетоводителят ви моли да прегледате и одобрите нещо. Влезте, за да го видите.',
+      }
+    en:
+      {
+        title: 'Your approval is needed',
+        body: 'Your accountant asks you to review and approve something. Sign in to see it.',
+      }

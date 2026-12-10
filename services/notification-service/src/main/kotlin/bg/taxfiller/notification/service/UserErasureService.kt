@@ -8,8 +8,8 @@ import java.time.Clock
 import java.util.UUID
 
 /**
- * Erases the message log of a deleted account (M14). The log holds no address and no body, only the user id,
- * template and status; all of it goes. Idempotent: a repeat deletes again but confirms only once.
+ * Erases the message log of a deleted account (M14) and its notification preferences, device tokens and delivery
+ * records (AX11). None holds an address or a body; all of it goes. Idempotent: a repeat deletes again but confirms only once.
  */
 class UserErasureService(
     private val erasures: ErasureRepository,
@@ -23,7 +23,7 @@ class UserErasureService(
         tx.inTransaction {
             val now = clock.instant()
             val first = erasures.markErased(userId, now)
-            val removed = erasures.deleteMessagesOf(userId)
+            val removed = erasures.deleteMessagesOf(userId) + erasures.deleteNotificationDataOf(userId)
             if (first) events.erasureCompleted(userId, now)
             log.info("user data erased user={} messages={} first={}", userId, removed, first)
         }

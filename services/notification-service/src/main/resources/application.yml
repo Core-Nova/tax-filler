@@ -51,3 +51,29 @@ taxfiller:
     retry:
       attempts: 3
       first-delay-millis: 500
+    # AX11: the catalogue path (`notify.requested` from the firm services): consumer, delivery timer, links, providers.
+    # Provider credentials are never in the repository; only these names.
+    notices:
+      enabled: ${NOTIFICATION_NOTICES_ENABLED:true}
+      durable: notification-notify-requested
+      # e-mail, SMS and Viber link into the web app, push into the phone app
+      web-base: ${NOTIFICATION_WEB_BASE:http://localhost:8082}
+      app-scheme: ${NOTIFICATION_APP_SCHEME:taxfiller://}
+      # expo: Expo push API; log: accept and forget
+      push: ${NOTIFICATION_PUSH_PROVIDER:log}
+      expo-url: ${EXPO_PUSH_URL:https://exp.host/--/api/v2/push/send}
+      expo-access-token: ${EXPO_ACCESS_TOKEN:}
+      # no SMS or Viber provider is chosen yet: log only
+      sms: ${NOTIFICATION_SMS_PROVIDER:log}
+      viber: ${NOTIFICATION_VIBER_PROVIDER:log}
+      # device tokens sealed at rest: kid1:base64key,kid2:base64key (32 bytes each); empty = development key,
+      # refused behind an https issuer (then registering a device answers 503 push_unavailable)
+      token-keys: ${NOTIFICATION_TOKEN_KEYS:}
+      token-key-active: ${NOTIFICATION_TOKEN_KEY_ACTIVE:}
+      max-attempts: 5
+      first-retry-seconds: 30
+    # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml), until the
+    # service fetches admin-service's snapshot. firm.notifications gates notify.requested and /v1/notifications.
+    flags:
+      enabled: ${NOTIFICATION_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}

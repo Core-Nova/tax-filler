@@ -26,6 +26,7 @@ client-facing API of the BFF, and the events on NATS.
 | [openapi/work.yaml](openapi/work.yaml) | work-service: jobs, tasks, checklists, deadlines, document requests, meetings, NRA letters, client approvals, time and timesheets, capacity, automations | slice A built (AX07: jobs, tasks, checklists; checked against the code), the rest design (AX01) |
 | [openapi/conversation.yaml](openapi/conversation.yaml) | conversation-service: mailboxes, inbound mail, triage, threads, client chat, firm e-mail, comments and mentions, templates | slice A built (AX08: mailboxes, the inbound webhook, triage items; checked against the code), the rest design (AX01) |
 | [openapi/compliance.yaml](openapi/compliance.yaml) | compliance-service: AML (ЗМИП) files, risk rating, partner approval, re-review, training log | slice A built (AX09: AML files with answers, checks, owners, documents and moves; checked against the code), the training log design (AX01) |
+| [openapi/notification.yaml](openapi/notification.yaml) | notification-service: the caller's notification preferences, push devices and in-app inbox (AX11), the M14 export, the dev template preview | built (AX11; not yet compared with the controllers by `pnpm contracts:check`, see notification-service README) |
 | [openapi/insights.yaml](openapi/insights.yaml) | insights-service: Today counts, reports, planner, search (read only, event-fed) | **design only** (AX01) |
 | [asyncapi/events.yaml](asyncapi/events.yaml) | Every event and command on NATS, with publishers and consumers (AsyncAPI 3.0) | built (from the code) |
 
@@ -39,7 +40,7 @@ each OpenAPI file above; the BFF adds `GET /api/admin/system/versions` for the a
 
 admin-service has no OpenAPI file of its own yet: its flag and usage endpoints are described as the BFF
 exposes them (`/api/admin/flags*`, `/api/admin/usage*` in `bff.yaml`) and in `events/usage.md`.
-notification-service has only a development endpoint (`/dev/templates`) and `GET /v1/users/me/export` (described in `events/export.md`); it has no contract file.
+notification-service's HTTP side is [openapi/notification.yaml](openapi/notification.yaml) (AX11); its catalogue of event keys for `notify.requested` is `services/notification-service/catalogue/notifications.yaml`.
 
 Index of every document: [docs/README.md](../docs/README.md).
 

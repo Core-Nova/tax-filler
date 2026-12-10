@@ -14,6 +14,7 @@ export type * as DocumentApi from './generated/document.js';
 export type * as FilingApi from './generated/filing.js';
 export type * as IdentityApi from './generated/identity.js';
 export type * as InsightsApi from './generated/insights.js';
+export type * as NotificationApi from './generated/notification.js';
 export type * as PracticeApi from './generated/practice.js';
 export type * as SubmissionApi from './generated/submission.js';
 export type * as TaxEngineApi from './generated/tax-engine.js';
