@@ -55,6 +55,37 @@ export default tseslint.config(
     },
   },
   {
+    // apps/client/SKILL.md: features use src/platform, never native modules directly.
+    files: ['apps/client/**/*.{ts,tsx}'],
+    ignores: ['apps/client/src/platform/**', 'apps/client/test/**'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'expo-secure-store',
+                'expo-camera',
+                'expo-image-picker',
+                'expo-document-picker',
+                'expo-sharing',
+                'expo-local-authentication',
+                'expo-haptics',
+                'expo-file-system',
+                'expo-file-system/*',
+                'react-native-vision-camera',
+              ],
+              message:
+                'Use the adapters in src/platform (usePlatform()); native modules are imported only there.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['scripts/**/*.mjs'],
     rules: { 'no-console': 'off' },
   },

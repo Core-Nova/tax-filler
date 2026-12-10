@@ -21,8 +21,16 @@ app. Platform differences live in `*.native.tsx` / `*.web.tsx` files, kept few.
 
 The phone app is this code. The decision and its reasons are in [ADR 0001](../../docs/adr/0001-one-react-native-codebase.md).
 
-- Platform code only in the adapter layer: `src/platform/` (planned, MB02: secure storage, camera, files, share,
-  biometrics, haptics). Outside it, no new `Platform.OS` checks.
+- Platform code only in the adapter layer: `src/platform/` (MB02: secure storage, camera, files, share,
+  biometrics, haptics). **Features use `src/platform`, never native modules directly**: they call `usePlatform()`
+  and check `available`; an eslint `no-restricted-imports` rule fails the lint for `expo-secure-store`,
+  `expo-camera`, `expo-image-picker`, `expo-document-picker`, `expo-sharing`, `expo-local-authentication`,
+  `expo-haptics` and `expo-file-system` outside `src/platform`. Outside it, no new `Platform.OS` checks.
+  Interfaces in `types.ts`; `web/` (browser APIs, or a no-op with `available: false`) and `native/` (Expo modules,
+  loaded lazily with `require`) implementations, chosen by `defaultAdapters.ts` / `defaultAdapters.native.ts`;
+  tests inject `createFakePlatform()` from `platform/testing.ts` through `PlatformProvider`. On the web secure
+  storage is in memory only (no localStorage; the session is the BFF cookie). The Expo packages the native side
+  needs are added to `package.json` with the phone build (MB04).
 - Web signs in with the BFF cookie and a CSRF token; the phone will use OAuth PKCE (client `taxfiller-mobile`) with
   the refresh token in the keystore (MB03). Native sign-in is not built yet.
 - Deep links use the `taxfiller://` scheme from `app.json`; no personal or tax data in a URL.

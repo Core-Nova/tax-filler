@@ -1,0 +1,93 @@
+import type {
+  Biometrics,
+  Camera,
+  Files,
+  Haptics,
+  PickedFile,
+  PlatformAdapters,
+  SecureStorage,
+  Share,
+  ShareContent,
+  ShareResult,
+} from './types';
+
+/** Fakes for tests: scripted answers plus a record of what the code under test called. */
+export interface FakePlatform extends PlatformAdapters {
+  calls: string[];
+  stored: Map<string, string>;
+  shared: ShareContent[];
+  next: {
+    pickedFile: PickedFile | null;
+    photo: PickedFile | null;
+    biometricOk: boolean;
+    shareResult: ShareResult;
+  };
+}
+
+export function fakeFile(name = 'doc.pdf', content = 'x', type = 'application/pdf'): PickedFile {
+  const blob = new Blob([content], { type });
+  return { name, type, size: blob.size, blob };
+}
+
+export function createFakePlatform(): FakePlatform {
+  const calls: string[] = [];
+  const stored = new Map<string, string>();
+  const shared: ShareContent[] = [];
+  const next: FakePlatform['next'] = {
+    pickedFile: null,
+    photo: null,
+    biometricOk: true,
+    shareResult: 'shared',
+  };
+  const secureStorage: SecureStorage = {
+    available: true,
+    persistent: false,
+    getItem: (k) => Promise.resolve(stored.get(k) ?? null),
+    setItem: (k, v) => {
+      stored.set(k, v);
+      return Promise.resolve();
+    },
+    removeItem: (k) => {
+      stored.delete(k);
+      return Promise.resolve();
+    },
+  };
+  const camera: Camera = {
+    available: true,
+    requestPermission: () => Promise.resolve('granted'),
+    capturePhoto: () => {
+      calls.push('camera.capturePhoto');
+      return Promise.resolve(next.photo);
+    },
+  };
+  const files: Files = {
+    available: true,
+    pickFile: () => {
+      calls.push('files.pickFile');
+      return Promise.resolve(next.pickedFile);
+    },
+    readBytes: async (f) => new Uint8Array(await f.blob.arrayBuffer()),
+  };
+  const share: Share = {
+    available: true,
+    share: (content) => {
+      shared.push(content);
+      return Promise.resolve(next.shareResult);
+    },
+  };
+  const biometrics: Biometrics = {
+    available: true,
+    isEnrolled: () => Promise.resolve(true),
+    authenticate: (reason) => {
+      calls.push(`biometrics.authenticate:${reason}`);
+      return Promise.resolve(next.biometricOk);
+    },
+  };
+  const haptics: Haptics = {
+    available: true,
+    impact: (s) => Promise.resolve(void calls.push(`haptics.impact:${s}`)),
+    notify: (k) => Promise.resolve(void calls.push(`haptics.notify:${k}`)),
+    selection: () => Promise.resolve(void calls.push('haptics.selection')),
+  };
+  return { secureStorage, camera, files, share, biometrics, haptics, calls, stored, shared, next };
+}
