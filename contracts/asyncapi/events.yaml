@@ -413,25 +413,31 @@ channels:
   billingFirmInvoiceIssued:
     address: billing.firm_invoice.issued.v1
     description: |
-      A firm invoice (the firm to its client) was issued. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A firm invoice (the firm to its client) was issued: numbered, dated and locked. `jobIds` are the filed jobs its lines bill; work-service moves each to `invoiced`. Published by billing-service through its outbox (AX10). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingFirmInvoiceIssued' }
   billingFirmInvoicePaid:
     address: billing.firm_invoice.paid.v1
     description: |
-      A firm invoice was paid. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A firm invoice was paid. Design (AX10 slice B, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingFirmInvoicePaid' }
   billingFirmInvoiceOverdue:
     address: billing.firm_invoice.overdue.v1
     description: |
-      A firm invoice is overdue (work-service pauses new work). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A firm invoice is overdue (work-service pauses new work when the firm asks for it). Design (AX10 slice B, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingFirmInvoiceOverdue' }
+  billingFirmInvoiceCredited:
+    address: billing.firm_invoice.credited.v1
+    description: |
+      A firm invoice was credited: its credit note (`creditNoteId`, numbered in the same series) was issued and the invoice is `credited`. Published by billing-service through its outbox (AX10). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/BillingFirmInvoiceCredited' }
   documentReceived:
     address: document.received
     description: |
-      A document arrived for a request item; extends `document.uploaded` with `requestItemId`. Work-service clears the item. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service clears the item. Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/DocumentReceived' }
   notifyRequested:
@@ -725,6 +731,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
     title: compliance-service consumes identity.member.joined.v1 (AX09; durable `compliance-identity-member-joined`)
+  billing-service_receiveIdentityMemberJoined:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberJoined' }
+    title: billing-service consumes identity.member.joined.v1 (AX10; durable `billing-identity-member-joined`)
   insights-service_receiveIdentityMemberJoined:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
@@ -753,6 +763,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
     title: compliance-service consumes identity.member.deactivated.v1 (AX09; durable `compliance-identity-member-deactivated`)
+  billing-service_receiveIdentityMemberDeactivated:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberDeactivated' }
+    title: billing-service consumes identity.member.deactivated.v1 (AX10; durable `billing-identity-member-deactivated`)
   insights-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
@@ -832,7 +846,7 @@ operations:
   billing-service_receivePracticeClientAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientAccessChanged' }
-    title: billing-service consumes practice.client.access_changed.v1 (design, AX01, not built; durable `billing-practice-client-access-changed`)
+    title: billing-service consumes practice.client.access_changed.v1 (AX10; durable `billing-practice-client-access-changed`)
   insights-service_receivePracticeClientAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientAccessChanged' }
@@ -932,7 +946,7 @@ operations:
   billing-service_receivePracticePortalAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
-    title: billing-service consumes practice.portal.access_changed.v1 (design, AX06, not built; durable `billing-practice-portal-access-changed`)
+    title: billing-service consumes practice.portal.access_changed.v1 (AX10; durable `billing-practice-portal-access-changed`)
   practice-service_publishPracticePoaExpiring:
     action: send
     channel: { $ref: '#/channels/practicePoaExpiring' }
@@ -1228,11 +1242,11 @@ operations:
   billing-service_publishBillingFirmInvoiceIssued:
     action: send
     channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
-    title: billing-service publishes billing.firm_invoice.issued.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: billing-service publishes billing.firm_invoice.issued.v1 (AX10, outbox; Nats-Msg-Id = eventId)
   work-service_receiveBillingFirmInvoiceIssued:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
-    title: work-service consumes billing.firm_invoice.issued.v1 (design, AX01, not built; durable `work-billing-firm-invoice-issued`)
+    title: work-service consumes billing.firm_invoice.issued.v1 (AX10, moves the filed jobs in `jobIds` to invoiced; durable `work-billing-firm-invoice-issued`)
   notification-service_receiveBillingFirmInvoiceIssued:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
@@ -1248,7 +1262,7 @@ operations:
   billing-service_publishBillingFirmInvoicePaid:
     action: send
     channel: { $ref: '#/channels/billingFirmInvoicePaid' }
-    title: billing-service publishes billing.firm_invoice.paid.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: billing-service publishes billing.firm_invoice.paid.v1 (design, AX10 slice B, not built; Nats-Msg-Id = eventId)
   work-service_receiveBillingFirmInvoicePaid:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoicePaid' }
@@ -1268,7 +1282,7 @@ operations:
   billing-service_publishBillingFirmInvoiceOverdue:
     action: send
     channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
-    title: billing-service publishes billing.firm_invoice.overdue.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: billing-service publishes billing.firm_invoice.overdue.v1 (design, AX10 slice B, not built; Nats-Msg-Id = eventId)
   work-service_receiveBillingFirmInvoiceOverdue:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
@@ -1285,6 +1299,14 @@ operations:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
     title: conversation-service consumes billing.firm_invoice.overdue.v1 (design, AX01, not built; durable `conversation-billing-firm-invoice-overdue`)
+  billing-service_publishBillingFirmInvoiceCredited:
+    action: send
+    channel: { $ref: '#/channels/billingFirmInvoiceCredited' }
+    title: billing-service publishes billing.firm_invoice.credited.v1 (AX10, outbox; Nats-Msg-Id = eventId)
+  insights-service_receiveBillingFirmInvoiceCredited:
+    action: receive
+    channel: { $ref: '#/channels/billingFirmInvoiceCredited' }
+    title: insights-service consumes billing.firm_invoice.credited.v1 (design, AX10, not built; durable `insights-billing-firm-invoice-credited`)
   document-service_publishDocumentReceived:
     action: send
     channel: { $ref: '#/channels/documentReceived' }
@@ -1564,22 +1586,27 @@ components:
     BillingFirmInvoiceIssued:
       x-schema-version: 1
       name: billing.firm_invoice.issued.v1
-      summary: "A firm invoice (the firm to its client) was issued. Design (AX01, not built)."
+      summary: "A firm invoice (the firm to its client) was issued; `jobIds` are the filed jobs it bills. Published by billing-service through its outbox (AX10)."
       payload: { $ref: '#/components/schemas/BillingFirmInvoiceIssued' }
     BillingFirmInvoicePaid:
       x-schema-version: 1
       name: billing.firm_invoice.paid.v1
-      summary: "A firm invoice was paid. Design (AX01, not built)."
+      summary: "A firm invoice was paid. Design (AX10 slice B, not built)."
       payload: { $ref: '#/components/schemas/BillingFirmInvoicePaid' }
     BillingFirmInvoiceOverdue:
       x-schema-version: 1
       name: billing.firm_invoice.overdue.v1
-      summary: "A firm invoice is overdue (work-service pauses new work). Design (AX01, not built)."
+      summary: "A firm invoice is overdue (work-service pauses new work when the firm asks for it). Design (AX10 slice B, not built)."
       payload: { $ref: '#/components/schemas/BillingFirmInvoiceOverdue' }
+    BillingFirmInvoiceCredited:
+      x-schema-version: 1
+      name: billing.firm_invoice.credited.v1
+      summary: "A firm invoice was credited with a credit note. Published by billing-service through its outbox (AX10)."
+      payload: { $ref: '#/components/schemas/BillingFirmInvoiceCredited' }
     DocumentReceived:
       x-schema-version: 1
       name: document.received
-      summary: "A document arrived for a request item; extends `document.uploaded` with `requestItemId`. Work-service clears the item. Design (AX01, not built)."
+      summary: "A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service clears the item. Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11)."
       payload: { $ref: '#/components/schemas/DocumentReceived' }
     NotifyRequested:
       x-schema-version: 1
@@ -2322,7 +2349,7 @@ components:
         rating: { type: string, enum: [low, medium, high], description: Risk rating code }
     BillingFirmInvoiceIssued:
       type: object
-      description: "A firm invoice (the firm to its client) was issued. Design (AX01, not built)."
+      description: "A firm invoice (the firm to its client) was issued; `jobIds` are the filed jobs it bills. Published by billing-service through its outbox (AX10)."
       required: [eventId, occurredAt, firmId, invoiceId, clientId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -2332,6 +2359,10 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         invoiceId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
+        jobIds:
+          type: array
+          description: The filed jobs (work-service) the invoice's lines bill; left out when it bills none
+          items: { type: string, format: uuid }
     BillingFirmInvoicePaid:
       type: object
       description: "A firm invoice was paid. Design (AX01, not built)."
@@ -2357,9 +2388,22 @@ components:
         invoiceId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         days: { type: integer, description: Days overdue }
+    BillingFirmInvoiceCredited:
+      type: object
+      description: "A firm invoice was credited with a credit note. Published by billing-service through its outbox (AX10)."
+      required: [eventId, occurredAt, firmId, invoiceId, clientId, creditNoteId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        invoiceId: { type: string, format: uuid, description: The invoice that was credited }
+        clientId: { type: string, format: uuid }
+        creditNoteId: { type: string, format: uuid }
     DocumentReceived:
       type: object
-      description: "A document arrived for a request item; extends `document.uploaded` with `requestItemId`. Work-service clears the item. Design (AX01, not built)."
+      description: "A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service clears the item. Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11)."
       required: [eventId, occurredAt, firmId, documentId, requestItemId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }

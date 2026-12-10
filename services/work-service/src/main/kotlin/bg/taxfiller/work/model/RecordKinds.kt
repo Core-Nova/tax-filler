@@ -92,8 +92,9 @@ object WorkDenyReasons {
  * reviewer is never the preparer (`reviewer_must_differ`): `toreview` refuses a named reviewer who prepared it,
  * `approve` and `sendback` refuse the preparer. `request-approval` opens a client approval record (slice B), and the
  * client's approval moves the job on to ready_to_file. `file` asks for the NRA entry number and time and locks the job
- * (`job_filed`): a filed or invoiced job never changes or moves again here (billing moves it to `invoiced` through an
- * event, a later item). `reopen` takes a job ready to file back to review.
+ * (`job_filed`): a filed or invoiced job never changes or moves again here; billing-service's
+ * `billing.firm_invoice.issued.v1` moves a filed job its invoice bills to `invoiced` (`invoice`, the system only, AX10).
+ * `reopen` takes a job ready to file back to review.
  */
 object JobKind : RecordKind {
     const val WAITING = "waiting"
@@ -109,6 +110,7 @@ object JobKind : RecordKind {
     const val COMMENT = "comment"
     const val NRA_NUMBER = "nraNumber"
     const val FILED_AT = "filedAt"
+    const val INVOICE = "invoice"
 
     override val type = "job"
     override val table = RecordTables.JOB
@@ -147,11 +149,16 @@ object JobKind : RecordKind {
                 Transition("request-approval", setOf(REVIEW), CLIENT_APPROVAL, WorkPermissions.JOB_WRITE),
                 Transition("file", setOf(READY), FILED, WorkPermissions.JOB_FILE, listOf(NRA_NUMBER, FILED_AT)),
                 Transition("reopen", setOf(READY), REVIEW, WorkPermissions.JOB_FILE),
+                Transition(INVOICE, setOf(FILED), INVOICED, WorkPermissions.JOB_FILE, guard = ::systemOnly),
             ),
         )
 
     override fun ownLock(record: StoredRecord): RecordLock? =
         if (record.status == FILED || record.status == INVOICED) RecordLock(LockReason.JOB_FILED, record.updatedAt) else null
+
+    /** Only the system invoices a job (billing's event); a member is refused and never offered the move. */
+    private fun systemOnly(context: TransitionContext): String? =
+        if (context.caller.principal != null) WorkDenyReasons.PERMISSION_MISSING else null
 
     /** The reviewer the move names (input, else the job's) is not the job's preparer. */
     private fun namedReviewerDiffers(context: TransitionContext): String? {

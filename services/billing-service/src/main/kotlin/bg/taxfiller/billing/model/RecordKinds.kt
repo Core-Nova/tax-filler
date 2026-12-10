@@ -1,0 +1,192 @@
+package bg.taxfiller.billing.model
+
+import bg.taxfiller.records.LockReason
+import bg.taxfiller.records.RecordLock
+import bg.taxfiller.records.StateMachine
+import bg.taxfiller.records.Tone
+import bg.taxfiller.records.Transition
+import bg.taxfiller.security.authz.DenyReason
+import java.util.UUID
+
+/**
+ * One billing record type: where it is stored, its state machine, who may change it. A new type is a new
+ * implementation registered in [RecordKinds], never a new branch in the services.
+ */
+interface RecordKind {
+    /** The record `type` on the wire, in history lines and in `@Requires` (`invoice`, `extra_work`). */
+    val type: String
+
+    /** Its table (one of [RecordTables.ALL]). */
+    val table: String
+
+    val machine: StateMachine<TransitionContext>
+    val initialStatus: String
+
+    /** Catalogue key needed to create, edit and delete it. */
+    val writePermission: String
+
+    /** Fields the server fills; ignored when a client sends them. */
+    val readOnlyFields: Set<String> get() = emptySet()
+
+    /** `sort` field names its list accepts. */
+    val sortKeys: Set<String>
+
+    /** The client group [record] belongs to, as the decision function sees it. */
+    fun clientOf(record: StoredRecord): UUID? = record.clientId
+
+    /** Why the record itself no longer changes (its own status), or null. */
+    fun ownLock(record: StoredRecord): RecordLock? = null
+
+    /** Whether its moves go on while [ownLock] holds (an issued invoice is still credited). */
+    val movesWhenLocked: Boolean get() = false
+}
+
+/** The tables of the record types; repositories accept no other names. */
+object RecordTables {
+    const val INVOICE = "invoice"
+    const val EXTRA_WORK = "extra_work"
+    val ALL = setOf(INVOICE, EXTRA_WORK)
+}
+
+/** Catalogue keys used here (contracts/permissions/catalogue.yaml). */
+object BillingPermissions {
+    const val INVOICE_READ = "invoice.read"
+    const val INVOICE_ISSUE = "invoice.issue"
+    const val INVOICE_CREDIT = "invoice.credit"
+    const val CLIENT_RESTRICTED_READ = "client.restricted.read"
+}
+
+/** Moves only the system makes (an issued invoice bills extra work): a member is never offered them and is refused. */
+internal fun systemOnly(context: TransitionContext): String? =
+    if (context.caller.principal != null) DenyReason.PERMISSION_MISSING.code else null
+
+/**
+ * Invoice or credit note of a client group (demo `LIFE.inv`): draft → issued (`issue`: numbered, dated, locked with
+ * `invoice_issued`) → credited (`credit`, with a reason: a credit note is issued for it). `partial`, `paid` and
+ * `overdue` come with payments (slice B); a part paid or overdue invoice is credited the same way. Only a draft changes;
+ * an issued invoice still moves. A credit note is made issued and never moves.
+ */
+object InvoiceKind : RecordKind {
+    const val DRAFT = "draft"
+    const val ISSUED = "issued"
+    const val PARTIAL = "partial"
+    const val PAID = "paid"
+    const val OVERDUE = "overdue"
+    const val CREDITED = "credited"
+
+    const val KIND = "kind"
+    const val KIND_INVOICE = "invoice"
+    const val KIND_CREDIT_NOTE = "credit_note"
+    const val CLIENT_ID = "clientId"
+    const val PERIOD = "period"
+    const val CURRENCY = "currency"
+    const val LINES = "lines"
+    const val NET = "net"
+    const val VAT = "vat"
+    const val TOTAL = "total"
+    const val NUMBER = "number"
+    const val ISSUE_DATE = "issueDate"
+    const val TAX_EVENT_DATE = "taxEventDate"
+    const val DUE_DATE = "dueDate"
+    const val ISSUED_BY = "issuedBy"
+    const val CREDIT_OF = "creditOf"
+    const val CREDITED_BY = "creditedBy"
+    const val CREDIT_REASON = "creditReason"
+    const val NOTE = "note"
+    const val REASON = "reason"
+
+    const val ISSUE = "issue"
+    const val CREDIT = "credit"
+
+    override val type = "invoice"
+    override val table = RecordTables.INVOICE
+    override val initialStatus = DRAFT
+    override val writePermission = BillingPermissions.INVOICE_ISSUE
+    override val movesWhenLocked = true
+    override val readOnlyFields =
+        setOf(KIND, CURRENCY, NET, VAT, TOTAL, NUMBER, ISSUE_DATE, ISSUED_BY, CREDIT_OF, CREDITED_BY, CREDIT_REASON)
+    override val sortKeys = setOf("createdAt", "updatedAt", "status", "number", "issueDate", "dueDate", "period")
+
+    override val machine =
+        StateMachine<TransitionContext>(
+            type,
+            mapOf(
+                DRAFT to Tone.NEUTRAL,
+                ISSUED to Tone.INFO,
+                PARTIAL to Tone.WARNING,
+                PAID to Tone.SUCCESS,
+                OVERDUE to Tone.DANGER,
+                CREDITED to Tone.NEUTRAL,
+            ),
+            listOf(
+                Transition(ISSUE, setOf(DRAFT), ISSUED, BillingPermissions.INVOICE_ISSUE),
+                Transition(CREDIT, setOf(ISSUED, PARTIAL, OVERDUE), CREDITED, BillingPermissions.INVOICE_CREDIT, listOf(REASON)),
+            ),
+        )
+
+    override fun ownLock(record: StoredRecord): RecordLock? =
+        if (record.status == DRAFT) null else RecordLock(LockReason.INVOICE_ISSUED, record.updatedAt)
+
+    /** Whether [record] is a credit note (it never moves). */
+    fun isCreditNote(record: StoredRecord): Boolean = record.data.path(KIND).asText() == KIND_CREDIT_NOTE
+}
+
+/**
+ * Extra work of a client group (demo `EXTRA`, "Unbilled extra work"): open → written_off (`writeoff`, with an optional
+ * reason) → open (`reopen`), both `invoice.credit`. An issued invoice that carries it moves it to billed (`bill`, the
+ * system only), and crediting that invoice moves it back to open (`unbill`, the system only). Billed work no longer
+ * changes (`invoice_issued`).
+ */
+object ExtraWorkKind : RecordKind {
+    const val OPEN = "open"
+    const val BILLED = "billed"
+    const val WRITTEN_OFF = "written_off"
+
+    const val CLIENT_ID = "clientId"
+    const val DESCRIPTION = "description"
+    const val WORK_DATE = "workDate"
+    const val AMOUNT = "amount"
+    const val INVOICE_ID = "invoiceId"
+    const val REASON = "reason"
+
+    const val WRITEOFF = "writeoff"
+    const val REOPEN = "reopen"
+    const val BILL = "bill"
+    const val UNBILL = "unbill"
+
+    override val type = "extra_work"
+    override val table = RecordTables.EXTRA_WORK
+    override val initialStatus = OPEN
+    override val writePermission = BillingPermissions.INVOICE_ISSUE
+    override val movesWhenLocked = true
+    override val readOnlyFields = setOf(INVOICE_ID)
+    override val sortKeys = setOf("createdAt", "updatedAt", "status", "workDate")
+
+    override val machine =
+        StateMachine<TransitionContext>(
+            type,
+            mapOf(OPEN to Tone.WARNING, BILLED to Tone.SUCCESS, WRITTEN_OFF to Tone.NEUTRAL),
+            listOf(
+                Transition(WRITEOFF, setOf(OPEN), WRITTEN_OFF, BillingPermissions.INVOICE_CREDIT, listOf(REASON)),
+                Transition(REOPEN, setOf(WRITTEN_OFF), OPEN, BillingPermissions.INVOICE_CREDIT),
+                Transition(BILL, setOf(OPEN), BILLED, BillingPermissions.INVOICE_ISSUE, guard = ::systemOnly),
+                Transition(UNBILL, setOf(BILLED), OPEN, BillingPermissions.INVOICE_ISSUE, guard = ::systemOnly),
+            ),
+        )
+
+    override fun ownLock(record: StoredRecord): RecordLock? =
+        if (record.status == BILLED) RecordLock(LockReason.INVOICE_ISSUED, record.updatedAt) else null
+}
+
+/** Every record type of the service, by type key (the `resource` of `@Requires`). */
+class RecordKinds(
+    kinds: List<RecordKind>,
+) {
+    private val byType = kinds.associateBy { it.type }
+
+    fun of(type: String): RecordKind? = byType[type]
+
+    companion object {
+        val ALL = RecordKinds(listOf(InvoiceKind, ExtraWorkKind))
+    }
+}

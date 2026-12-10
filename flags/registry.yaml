@@ -156,6 +156,16 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AX10): billing-service's firm invoicing as a whole; off, every /v1 route of the service answers 404.
+  # Targeting key is the firm (token `ws`).
+  firm.billing:
+    description: billing-service firm invoicing (invoices with lines, numbering, issue, credit notes, extra work and write-offs; payments in a later slice) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX11): notification-service's catalogue path; off, `notify.requested` commands are acknowledged and
   # counted (`flag_off`) but nothing is sent, and every /v1/notifications route answers 404. Targeting key is the firm.
   firm.notifications:

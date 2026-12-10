@@ -10,7 +10,7 @@ that breaks one of them fails `tsc`.
   as a record's `data`) are `Record<string, unknown>`.
 - `src/index.ts`: the client BFF (bff.yaml) at the top level (`components`, `operations`, `paths` and friendly
   aliases such as `Case`, `Review`, `HomeView`), and every other contract as a namespace: `AuditApi`,
-  `BffFirmApi`, `ComplianceApi`, `ConversationApi`, `DocumentApi`, `FilingApi`, `IdentityApi`, `InsightsApi`,
+  `BffFirmApi`, `BillingApi`, `ComplianceApi`, `ConversationApi`, `DocumentApi`, `FilingApi`, `IdentityApi`, `InsightsApi`,
   `PracticeApi`, `SubmissionApi`, `TaxEngineApi`, `WorkApi` (`FilingApi.components['schemas']['Case']`).
 - `src/firm.ts`: firm workspace aliases (`RecordEnvelope`, `RecordPage`, `FirmRecord<JobData>`, `FirmMe`,
   the record `*Data` shapes). Add an alias when an app starts using a schema.

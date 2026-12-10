@@ -16,6 +16,7 @@ const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head', 'options'];
 /** Contract file → the Kotlin sources of the service it describes. The others are not compared with code. */
 export const KOTLIN_SOURCES = {
   'audit.yaml': 'services/audit-service/src/main/kotlin',
+  'billing.yaml': 'services/billing-service/src/main/kotlin',
   'compliance.yaml': 'services/compliance-service/src/main/kotlin',
   'conversation.yaml': 'services/conversation-service/src/main/kotlin',
   'filing.yaml': 'services/filing-service/src/main/kotlin',
@@ -29,7 +30,17 @@ export const KOTLIN_SOURCES = {
  * Paths of a Kotlin-backed contract whose service is built in slices: operations under these prefixes may have no
  * controller yet (matrix: "pending"). Each slice removes the prefixes it builds; the list may only shrink.
  */
-export const KOTLIN_PENDING = {};
+export const KOTLIN_PENDING = {
+  // AX10 slice B: payments, reminders, the portal's invoices and checkout, the provider webhook, the firm's settings.
+  'billing.yaml': [
+    '/v1/invoices/{id}/payments',
+    '/v1/invoices/{id}/remind',
+    '/v1/payments',
+    '/v1/portal',
+    '/v1/webhooks',
+    '/v1/settings',
+  ],
+};
 const RETIRED_ANNOTATIONS = ['x-scopes', 'x-roles', 'x-subject-rule'];
 /** Error codes replaced by the catalogue's deny reasons (PV06, PV07); a contract must not name them any more. */
 export const RETIRED_CODES = [

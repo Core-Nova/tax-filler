@@ -15,11 +15,15 @@ import bg.taxfiller.work.model.StoredRecord
 import bg.taxfiller.work.model.TransitionContext
 import java.util.UUID
 
-/** The target status of a move and the fields its action asks for. */
+/**
+ * The target status of a move and the fields its action asks for. [overLock] lets the system make a move the record's
+ * own lock would refuse (a filed job becomes invoiced when billing issues its invoice).
+ */
 data class MoveCommand(
     val to: String,
     val input: Map<String, Any?>,
     val ifMatch: String?,
+    val overLock: Boolean = false,
 )
 
 /**
@@ -56,7 +60,7 @@ class RecordTransitionService(
         current: StoredRecord,
         command: MoveCommand,
     ): StoredRecord {
-        if (!kind.movesWhenLocked) views.requireUnlocked(kind, current)
+        if (!kind.movesWhenLocked && !command.overLock) views.requireUnlocked(kind, current)
         val context = TransitionContext(caller, current, command.input)
         val move = kind.machine.move(current.status, command.to, context)
         caller.principal?.let { guard.require(it, Permission.fromKey(move.permission)!!, ClientReferences.resourceOf(kind, current)) }

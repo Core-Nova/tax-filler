@@ -28,6 +28,7 @@ const KOTLIN = {
   work: ['work-service', 8092],
   conversation: ['conversation-service', 8093],
   compliance: ['compliance-service', 8094],
+  billing: ['billing-service', 8096],
 };
 const docs = path.join(root, 'services/document-service');
 const OTHER = {

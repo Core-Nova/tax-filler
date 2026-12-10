@@ -27,6 +27,7 @@ import bg.taxfiller.work.service.JobDependants
 import bg.taxfiller.work.service.JobDocuments
 import bg.taxfiller.work.service.JobFactory
 import bg.taxfiller.work.service.JobFactoryPorts
+import bg.taxfiller.work.service.JobInvoicing
 import bg.taxfiller.work.service.JobRules
 import bg.taxfiller.work.service.MeetingRules
 import bg.taxfiller.work.service.NraLetterRules
@@ -220,6 +221,15 @@ class WorkConfig {
         commands: RecordCommandService,
         ports: JobFactoryPorts,
     ): JobFactory = JobFactory(core, commands, ports)
+
+    /** Filed jobs billed by an issued firm invoice become invoiced (`billing.firm_invoice.issued.v1`). */
+    @Bean
+    fun jobInvoicing(
+        core: RecordCore,
+        transitions: RecordTransitionService,
+        consumed: ConsumedEvents,
+        flags: FeatureFlags,
+    ): JobInvoicing = JobInvoicing(core, transitions, consumed, flags)
 
     /** Tasks other services ask for (`work.create_task`). */
     @Bean

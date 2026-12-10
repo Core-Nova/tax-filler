@@ -1,8 +1,9 @@
 /**
  * Friendly names for the firm workspace (contracts/openapi/bff-firm.yaml and the record `*Data` shapes of
- * practice, work, conversation and compliance). Names that the client BFF also has get a `Firm` prefix.
+ * practice, work, conversation, compliance and billing). Names that the client BFF also has get a `Firm` prefix.
  */
 import type { components as BffFirm } from './generated/bff-firm.js';
+import type { components as Billing } from './generated/billing.js';
 import type { components as Compliance } from './generated/compliance.js';
 import type { components as Conversation } from './generated/conversation.js';
 import type { components as Practice } from './generated/practice.js';
@@ -54,3 +55,6 @@ export type TriageItemData = Conversation['schemas']['TriageItemData'];
 export type MailData = Conversation['schemas']['MailData'];
 export type TemplateData = Conversation['schemas']['TemplateData'];
 export type AmlFileData = Compliance['schemas']['AmlFileData'];
+export type InvoiceData = Billing['schemas']['InvoiceData'];
+export type InvoiceLine = Billing['schemas']['InvoiceLine'];
+export type ExtraWorkData = Billing['schemas']['ExtraWorkData'];

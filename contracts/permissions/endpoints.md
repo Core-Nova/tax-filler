@@ -136,6 +136,36 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/admin/system/versions` | `admin.system.versions` | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |
 
+## billing-service ([billing.yaml](../openapi/billing.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/v1/invoices` | `invoice.read` | @Requires |
+| POST | `/v1/invoices` | `invoice.issue` | @Requires |
+| GET | `/v1/invoices/{id}` | `invoice.read` | @Requires |
+| DELETE | `/v1/invoices/{id}` | `invoice.issue` | @Requires |
+| PATCH | `/v1/invoices/{id}` | `invoice.issue` | @Requires |
+| POST | `/v1/invoices/{id}/transitions` | `invoice.issue`; the service also checks per transition: credit needs invoice.credit | @Requires |
+| GET | `/v1/invoices/{id}/history` | `invoice.read` | @Requires |
+| POST | `/v1/invoices/{id}/payments` | `invoice.issue` | pending (not built yet) |
+| POST | `/v1/invoices/{id}/remind` | `invoice.issue` | pending (not built yet) |
+| GET | `/v1/payments` | `invoice.read` | pending (not built yet) |
+| GET | `/v1/portal/invoices` | `portal.read` | pending (not built yet) |
+| GET | `/v1/portal/invoices/{id}` | `portal.read` | pending (not built yet) |
+| POST | `/v1/portal/invoices/{id}/checkout` | `portal.pay` | pending (not built yet) |
+| POST | `/v1/webhooks/payments/{provider}` | none (signed by the payment provider (HMAC over the body), checked by the service; no user token) | pending (not built yet) |
+| GET | `/v1/settings` | `invoice.read` | pending (not built yet) |
+| PUT | `/v1/settings` | `firm.manage` | pending (not built yet) |
+| GET | `/v1/extra-work` | `invoice.read` | @Requires |
+| POST | `/v1/extra-work` | `invoice.issue` | @Requires |
+| GET | `/v1/extra-work/{id}` | `invoice.read` | @Requires |
+| DELETE | `/v1/extra-work/{id}` | `invoice.issue` | @Requires |
+| PATCH | `/v1/extra-work/{id}` | `invoice.issue` | @Requires |
+| POST | `/v1/extra-work/{id}/transitions` | `invoice.credit` | @Requires |
+| GET | `/v1/extra-work/{id}/history` | `invoice.read` | @Requires |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
+
 ## compliance-service ([compliance.yaml](../openapi/compliance.yaml))
 
 | Method | Path | Permission | Declared in code |

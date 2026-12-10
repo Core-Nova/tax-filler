@@ -3027,7 +3027,7 @@ paths:
         (`toreview` with an optional `input.reviewerId`, or `reopen` a ready_to_file job), `client_approval`
         (`request-approval`; opens a client approval, `/v1/approvals`, unless one is waiting), `ready_to_file` (`approve` from review or
         client_approval), `filed` (`file`; `input` is {nraNumber, filedAt}, filedAt an ISO date-time with offset; locks
-        the job, `job_filed`), `invoiced` (set by billing after filing, a later item). A filed or invoiced job is 409
+        the job, `job_filed`), `invoiced` (set by the system when billing-service issues an invoice that bills the filed job, `billing.firm_invoice.issued.v1`; never by a member). A filed or invoiced job is 409
         `record_locked`. Each move publishes `work.job.status_changed.v1`."
       x-permission: job.write
       parameters:

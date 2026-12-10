@@ -1,0 +1,77 @@
+package bg.taxfiller.billing.model
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.node.ObjectNode
+import java.math.BigDecimal
+import java.util.UUID
+
+/**
+ * The contract shape of each record type's `data`: checks a merged edit against the type's `*Data` schema and returns
+ * it normalised (known fields only, nulls left out). Throws [ValidationFailedException].
+ */
+fun interface RecordDataShape {
+    fun normalise(
+        type: String,
+        data: JsonNode,
+    ): ObjectNode
+}
+
+/** The active firm (`ws`) of the request being served, for code that runs before the handler (the record loader). */
+fun interface ActiveFirmSource {
+    fun current(): UUID?
+}
+
+/** The bearer token of the request being served (to read practice-service as the caller), or null outside a request. */
+fun interface BearerTokenSource {
+    fun current(): String?
+}
+
+/** Feature flags read through the shared flag client (libs/flags). [firmId] is the targeting key, [roles] the firm roles. */
+fun interface FeatureFlags {
+    fun enabled(
+        key: String,
+        firmId: String?,
+        roles: Set<String>,
+    ): Boolean
+
+    companion object {
+        /** The flag the whole module sits behind; off, every `/v1` route answers 404. */
+        const val BILLING = "firm.billing"
+    }
+}
+
+/** An engagement's fee as practice-service holds it: the service it is for, the amount and its currency code. */
+data class EngagementFee(
+    val serviceKey: String?,
+    val amount: BigDecimal,
+    val currency: String,
+)
+
+/**
+ * Reads the fee of an engagement from practice-service, as the caller (their token), so practice decides with its own
+ * rules. Null when the caller may not read it or it does not exist; [PracticeUnavailableException] when practice-service
+ * cannot be reached.
+ */
+fun interface EngagementFees {
+    fun feeOf(
+        engagementId: UUID,
+        bearerToken: String?,
+    ): EngagementFee?
+}
+
+/**
+ * The invoice rules the service applies from config: the VAT rates a line may carry and the one it gets by default
+ * (`[verify]` against ЗДДС), and the days from issue to due when a draft names no due date (a product default).
+ */
+data class InvoicePolicy(
+    val vatRates: Set<BigDecimal>,
+    val defaultVatRate: BigDecimal,
+    val paymentTermDays: Long,
+) {
+    init {
+        require(vatRates.any { it.compareTo(defaultVatRate) == 0 }) { "the default VAT rate must be one of the rates" }
+    }
+
+    /** The configured rate equal to [rate] (`20` and `20.00` are the same rate), or null when it is not offered. */
+    fun rateOf(rate: BigDecimal): BigDecimal? = vatRates.firstOrNull { it.compareTo(rate) == 0 }
+}

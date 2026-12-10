@@ -5,6 +5,7 @@ import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.CreateFromTemplate
 import bg.taxfiller.messaging.CreateTask
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FirmInvoiceEvent
 import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.MemberJoined
@@ -12,6 +13,7 @@ import bg.taxfiller.messaging.PortalAccessChanged
 import bg.taxfiller.messaging.ProposalSigned
 import bg.taxfiller.work.service.AccessEventsService
 import bg.taxfiller.work.service.JobFactory
+import bg.taxfiller.work.service.JobInvoicing
 import bg.taxfiller.work.service.MemberStatusService
 import bg.taxfiller.work.service.TaskFactory
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -78,6 +80,16 @@ class WorkCommandListener(
 
     fun onCreateTask(event: Event) {
         tasks.fromCommand(json.readValue(event.data, CreateTask::class.java))
+    }
+}
+
+/** billing-service's `billing.firm_invoice.issued.v1`: the filed jobs the invoice bills become invoiced. */
+class BillingEventsListener(
+    private val jobs: JobInvoicing,
+    private val json: ObjectMapper,
+) {
+    fun onInvoiceIssued(event: Event) {
+        jobs.invoiceIssued(json.readValue(event.data, FirmInvoiceEvent::class.java))
     }
 }
 

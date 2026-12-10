@@ -1,0 +1,1572 @@
+/**
+ * GENERATED from contracts/openapi/billing.yaml by scripts/generate.mjs. Do not edit:
+ * change the contract and run `pnpm --filter @taxfiller/api-types generate`.
+ */
+
+export interface paths {
+    "/v1/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List invoices and credit notes
+         * @description Invoices of the firm that the caller may see, newest first by default. `counts` holds invoices per status for the filter chips. `q` matches the start of an invoice number. `sort`: `createdAt`, `updatedAt`, `status`, `number`, `issueDate`, `dueDate`, `period`.
+         */
+        get: operations["listInvoices"];
+        put?: never;
+        /**
+         * Make a draft invoice for a client group
+         * @description Creates a `draft` with its lines. A line names an engagement (`engagementId`: without `unitPrice` the fee and service are read from practice-service with the caller's token; an engagement the caller may not read is 400 `not_found` on the line, practice-service unreachable is 503 `practice_unavailable`), an extra work record of the same client group that is `open` and on no other draft or issued invoice (`extraWorkId`: description and amount come from it unless the line gives them), or is written by hand (`description`, `unitPrice`). `jobId` names the filed job the line bills. A line in another currency than the period's is 400 `wrong_currency`; a VAT rate the service does not offer is 400 `unknown_rate`. A client group the caller may not see is 400 `not_found` on `clientId`.
+         */
+        post: operations["createInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one invoice or credit note */
+        get: operations["getInvoice"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a draft invoice
+         * @description Only a `draft` (it has no number yet, so no gap is left); anything else is 409 `delete_not_allowed` with `reason` `not_draft`. Its extra work stays `open`.
+         */
+        delete: operations["deleteInvoice"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft invoice
+         * @description Merge patch of the draft: `entityId`, `period`, `lines` (the whole list), `dueDate`, `taxEventDate` and `note` change here; the client group never does (400 `immutable`) and the service's own fields are ignored. Lines are checked as on create. An issued or credited invoice is 409 `record_locked` (`invoice_issued`): credit it instead.
+         */
+        patch: operations["updateInvoice"];
+        trace?: never;
+    };
+    "/v1/invoices/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue or credit an invoice
+         * @description `to` is one of the invoice's `actions`: `issued` (`issue`: needs at least one line, else 422 `no_lines`; numbers, dates and locks the invoice; its extra work becomes `billed`; publishes `billing.firm_invoice.issued.v1`) or `credited` (`credit`, needs `invoice.credit` and `input.reason`: makes the credit note, numbered in the same series and issued at once, sets `creditedBy`, puts the invoice's extra work back to `open` and publishes `billing.firm_invoice.credited.v1`). A credit note itself is never credited (409 `transition_not_allowed`). A member without `invoice.credit` gets 403 `permission_missing` on `credit`.
+         */
+        post: operations["transitionInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoices/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one invoice */
+        get: operations["listInvoiceHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoices/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a payment received outside the portal (slice B, design)
+         * @description Records a bank transfer or cash payment of an issued, part paid or overdue invoice. The invoice becomes `paid` when the payments reach its total, else `partial`; `paid` publishes `billing.firm_invoice.paid.v1`. A retry with the same `Idempotency-Key` records nothing new.
+         */
+        post: operations["recordInvoicePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoices/{id}/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the client a payment reminder (slice B, design)
+         * @description Asks notification-service (`notify.requested`) to remind the client group's portal contacts of an issued, part paid or overdue invoice; ids only.
+         */
+        post: operations["remindInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List payments (slice B, design)
+         * @description Payments of the firm the caller may see, newest first: recorded by hand or reported by the payment provider.
+         */
+        get: operations["listPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Invoices of the contact's client group (slice B, design)
+         * @description For a portal contact (`ws_roles: [contact]`): the issued, part paid, overdue, paid and credited invoices of the client groups they have portal access to; drafts never.
+         */
+        get: operations["portalListInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One invoice as the portal contact sees it (slice B, design) */
+        get: operations["portalGetInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/invoices/{id}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start paying an invoice online (slice B, design)
+         * @description Returns the payment provider's page for what is still open on the invoice; card data never reaches the service. The invoice turns paid through the provider's webhook. A paid or credited invoice is 409 `transition_not_allowed`.
+         */
+        post: operations["portalCheckoutInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/payments/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A payment provider reports a payment (slice B, design)
+         * @description Reached through the gateway route `/webhooks/payments/*`. The body is checked against the provider's signature (HMAC over the raw body, header `X-Signature`); an unsigned or badly signed request is 401. Processed once per provider event id.
+         */
+        post: operations["paymentProviderWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firm's billing settings (slice B, design) */
+        get: operations["getBillingSettings"];
+        /** Change the firm's billing settings (slice B, design) */
+        put: operations["setBillingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/extra-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List extra work
+         * @description Extra work of the firm that the caller may see, newest first by default; `counts` per status. `q` matches words of the description. `sort`: `createdAt`, `updatedAt`, `status`, `workDate`.
+         */
+        get: operations["listExtraWork"];
+        put?: never;
+        /**
+         * Record billable extra work
+         * @description Creates `open` extra work for a client group. `amount` is in the currency of `workDate`'s year (400 `wrong_currency`). A client group the caller may not see is 400 `not_found` on `clientId`.
+         */
+        post: operations["createExtraWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/extra-work/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one extra work record */
+        get: operations["getExtraWork"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete extra work recorded by mistake
+         * @description Only `open` work that no draft carries; anything else is 409 `delete_not_allowed` with `reason` `not_open` or `on_invoice`. Work that will not be billed is written off instead, so the history keeps it.
+         */
+        delete: operations["deleteExtraWork"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit extra work
+         * @description Merge patch of `entityId`, `description`, `workDate`, `hours`, `amount` and `note`; the client group never changes (400 `immutable`). Billed work is 409 `record_locked` (`invoice_issued`). A draft that already carries it keeps the amount it was given.
+         */
+        patch: operations["updateExtraWork"];
+        trace?: never;
+    };
+    "/v1/extra-work/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write off extra work, or take it back
+         * @description `to` is one of the record's `actions`: `written_off` (`writeoff`, optional `input.reason`, kept as the history note; work a draft carries is 409 `transition_not_allowed`) or `open` (`reopen` written-off work). `billed` and back come from issuing and crediting invoices only.
+         */
+        post: operations["transitionExtraWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/extra-work/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one extra work record */
+        get: operations["listExtraWorkHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/actuator/health/liveness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`) */
+        get: operations["healthLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which build is running (public)
+         * @description Build identity for the admin System page: `version` and `commit` come from `TAXFILLER_VERSION` and
+         *     `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+         */
+        get: operations["version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        VersionInfo: {
+            /** @example billing-service */
+            service: string;
+            /**
+             * @description `dev` when not set
+             * @example 1.0.0
+             */
+            version: string;
+            /**
+             * @description `unknown` when not set
+             * @example abc1234
+             */
+            commit: string;
+            /**
+             * @description `unknown` when not set
+             * @example 2026-12-01T10:00:00Z
+             */
+            builtAt: string;
+        };
+        /**
+         * @description Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+         *     (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+         *     403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
+         * @enum {string}
+         */
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ";
+        /** @description A 403 from the permission check or a guard */
+        DenyProblem: components["schemas"]["Problem"] & {
+            code?: components["schemas"]["DenyReason"];
+        };
+        /**
+         * @description Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+         * @enum {string}
+         */
+        LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked" | "aml_submitted" | "aml_approved" | "aml_rejected";
+        /** @description A 409 */
+        ConflictProblem: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate";
+            lockReason?: components["schemas"]["LockReason"];
+            /** @description Why a delete is not allowed (`not_draft`, `not_open`, `on_invoice`) */
+            reason?: string;
+            /** @description With `record_changed` */
+            currentVersion?: number;
+        };
+        /** @description The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out). */
+        Status: {
+            /** @example review */
+            key: string;
+            /** @example In review */
+            label?: string;
+            /** @enum {string} */
+            tone: "neutral" | "info" | "success" | "warning" | "danger";
+        };
+        /** @description Something this caller may do to the record now. The server decides; the client never hard-codes guards. */
+        Action: {
+            /** @example approve */
+            key: string;
+            /** @description Added by the BFF */
+            label?: string;
+            /** @enum {string} */
+            kind: "transition" | "edit" | "delete" | "command";
+            /** @description Target status key of a transition */
+            to?: string;
+            /** @description Fields the action asks for (`comment`, `nraNumber`, `filedAt`) */
+            input?: string[];
+        };
+        Lock: {
+            reason: components["schemas"]["LockReason"];
+            /** Format: date-time */
+            since?: string;
+        } | null;
+        /**
+         * @description Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+         *     of its type); `version` goes back in `If-Match`; `links` are relative paths.
+         */
+        RecordEnvelope: {
+            /** Format: uuid */
+            id: string;
+            /** @example job */
+            type: string;
+            version: number;
+            /** Format: uuid */
+            firmId: string;
+            data: Record<string, unknown>;
+            status: components["schemas"]["Status"];
+            actions: components["schemas"]["Action"][];
+            lock: components["schemas"]["Lock"];
+            links?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        RecordPage: {
+            items: components["schemas"]["RecordEnvelope"][];
+            nextCursor: string | null;
+            /** @description Records per status key for the filter chips (first page only) */
+            counts?: {
+                [key: string]: number;
+            };
+        };
+        TransitionRequest: {
+            /** @description Target status key (one of the record's `actions`) */
+            to: string;
+            /** @description The fields the action asks for */
+            input?: {
+                [key: string]: unknown;
+            };
+        };
+        HistoryPage: {
+            items: components["schemas"]["HistoryLine"][];
+            nextCursor: string | null;
+        };
+        /** @description One change. Field values are not repeated here when they hold personal data; `changes` names the fields. */
+        HistoryLine: {
+            /** Format: date-time */
+            at: string;
+            /** @description Member id, contact id or `system` */
+            actorId: string;
+            /** @enum {string} */
+            kind: "created" | "edited" | "transition" | "deleted" | "restored" | "comment" | "system";
+            /** @description Status key before a transition */
+            from?: string;
+            /** @description Status key after a transition */
+            to?: string;
+            changes?: string[];
+            note?: string;
+        };
+        /** @description A decimal amount as a string, with its currency (BGN for periods up to 2025, EUR from 2026) */
+        Money: {
+            /** @example 120.00 */
+            amount: string;
+            /** @enum {string} */
+            currency: "BGN" | "EUR";
+        };
+        Problem: {
+            type: string;
+            title: string;
+            status: number;
+            /** @description Stable machine-readable code */
+            code: string;
+            detail?: string;
+            requestId?: string;
+            errors?: {
+                field: string;
+                code: string;
+            }[];
+        };
+        /** @description One line. On create and edit the caller sends `description`, `quantity`, `unitPrice`, `vatRate` and at most one of `engagementId` and `extraWorkId`, plus `jobId`; the service fills `id`, `serviceKey`, `net`, `vat` and `total` (amounts in the invoice's currency, negative on a credit note). */
+        InvoiceLine: {
+            /** Format: uuid */
+            id?: string;
+            /** @example VAT return, November */
+            description?: string;
+            /**
+             * @description Default 1
+             * @example 1
+             */
+            quantity?: string;
+            /** @example 120.00 */
+            unitPrice?: string;
+            /**
+             * @description Percent, one of the service's configured rates; default the configured default `[verify]`
+             * @example 20
+             */
+            vatRate?: string;
+            /**
+             * Format: uuid
+             * @description The engagement (practice-service) whose fee this line bills
+             */
+            engagementId?: string;
+            /**
+             * Format: uuid
+             * @description The extra work this line bills
+             */
+            extraWorkId?: string;
+            /**
+             * Format: uuid
+             * @description The filed job (work-service) this line bills; work-service moves it to `invoiced` when the invoice is issued
+             */
+            jobId?: string;
+            /** @description The engagement's service, set by the service */
+            serviceKey?: string;
+            /** @description Quantity x unit price */
+            net?: string;
+            vat?: string;
+            total?: string;
+        };
+        InvoiceCreate: {
+            /**
+             * Format: uuid
+             * @description The client group
+             */
+            clientId: string;
+            /**
+             * Format: uuid
+             * @description The entity billed (practice-service)
+             */
+            entityId?: string;
+            /**
+             * @description The month billed; its year sets the currency
+             * @example 2026-11
+             */
+            period: string;
+            lines: components["schemas"]["InvoiceLine"][];
+            /** Format: date */
+            dueDate?: string;
+            /**
+             * Format: date
+             * @description Date of the tax event `[verify]`; the issue date when left out
+             */
+            taxEventDate?: string;
+            note?: string;
+        };
+        InvoiceData: {
+            /**
+             * @description Set by the service
+             * @enum {string}
+             */
+            kind?: "invoice" | "credit_note";
+            /**
+             * Format: uuid
+             * @description The client group (read only after creation)
+             */
+            clientId?: string;
+            /** Format: uuid */
+            entityId?: string;
+            period?: string;
+            /**
+             * @description Set by the service from the period's year
+             * @enum {string}
+             */
+            currency?: "BGN" | "EUR";
+            lines?: components["schemas"]["InvoiceLine"][];
+            net?: components["schemas"]["Money"];
+            vat?: components["schemas"]["Money"];
+            total?: components["schemas"]["Money"];
+            /**
+             * @description The firm's next number, given on issue `[verify]`
+             * @example 0000000001
+             */
+            number?: string;
+            /**
+             * Format: date
+             * @description Set on issue
+             */
+            issueDate?: string;
+            /** Format: date */
+            taxEventDate?: string;
+            /** Format: date */
+            dueDate?: string;
+            /** @description Member id, set on issue */
+            issuedBy?: string;
+            /**
+             * Format: uuid
+             * @description On a credit note: the invoice it credits
+             */
+            creditOf?: string;
+            /**
+             * Format: uuid
+             * @description On a credited invoice: its credit note
+             */
+            creditedBy?: string;
+            creditReason?: string;
+            note?: string;
+        };
+        Invoice: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["InvoiceData"];
+            status?: {
+                /** @enum {unknown} */
+                key?: "draft" | "issued" | "partial" | "paid" | "overdue" | "credited";
+            };
+        };
+        InvoicePage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["Invoice"][];
+        };
+        ExtraWorkData: {
+            /**
+             * Format: uuid
+             * @description The client group (read only after creation)
+             */
+            clientId: string;
+            /** Format: uuid */
+            entityId?: string;
+            /** @example Support during a tax audit */
+            description: string;
+            /** Format: date */
+            workDate: string;
+            /** @example 6.5 */
+            hours?: string;
+            amount: components["schemas"]["Money"];
+            /**
+             * Format: uuid
+             * @description The issued invoice that billed it; set by the service
+             */
+            invoiceId?: string;
+            note?: string;
+        };
+        ExtraWork: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["ExtraWorkData"];
+            status?: {
+                /** @enum {unknown} */
+                key?: "open" | "billed" | "written_off";
+            };
+        };
+        ExtraWorkPage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["ExtraWork"][];
+        };
+        PaymentInput: {
+            amount: components["schemas"]["Money"];
+            /** Format: date */
+            paidOn: string;
+            /** @enum {string} */
+            method: "bank_transfer" | "cash" | "card" | "other";
+            /** @description The bank reference, never card data */
+            reference?: string;
+        };
+        Payment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoiceId: string;
+            /** Format: uuid */
+            clientId: string;
+            amount: components["schemas"]["Money"];
+            /** Format: date */
+            paidOn: string;
+            /** @enum {string} */
+            method: "bank_transfer" | "cash" | "card" | "other";
+            /** @enum {string} */
+            source: "manual" | "provider";
+            reference?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        PaymentPage: {
+            items: components["schemas"]["Payment"][];
+            nextCursor: string | null;
+        };
+        CheckoutLink: {
+            amount?: components["schemas"]["Money"];
+            /**
+             * Format: uri
+             * @description Payment provider page: the invoice turns paid through the provider webhook
+             */
+            checkoutUrl: string;
+        };
+        BillingSettings: {
+            /** @description Default days from issue to due */
+            paymentTermDays?: number;
+            /** @description New work of a client with an overdue invoice is paused in work-service until it is paid */
+            pauseOnOverdue?: boolean;
+            /** @description Days past the due date before an invoice counts as overdue for the pause */
+            overdueDays?: number;
+        };
+    };
+    responses: {
+        /** @description `audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md) */
+        AuditUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["DenyProblem"];
+            };
+        };
+        /** @description `not_found`: no such record, or the caller may not know it exists (another firm, a restricted client) */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
+         *     `delete_not_allowed` (with `reason`) or `duplicate`
+         */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ConflictProblem"];
+            };
+        };
+        /** @description Error (problem details with a stable `code`) */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: {
+        RecordId: string;
+        /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+        IfMatch: string;
+        /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+        IdempotencyKey: string;
+        /** @description The `nextCursor` of the previous page (opaque) */
+        Cursor: string;
+        Limit: number;
+        /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+        Query: string;
+        /** @description A field name, `-` in front for descending (`-due`) */
+        Sort: string;
+    };
+    requestBodies: never;
+    headers: {
+        /** @description The record `version`, quoted */
+        ETag: string;
+    };
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    listInvoices: {
+        parameters: {
+            query?: {
+                status?: "draft" | "issued" | "partial" | "paid" | "overdue" | "credited";
+                /** @description Client group id */
+                client?: string;
+                kind?: "invoice" | "credit_note";
+                period?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of invoices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice with its lines and totals */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    updateInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["InvoiceData"];
+            };
+        };
+        responses: {
+            /** @description The updated draft */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The invoice in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listInvoiceHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    recordInvoicePayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentInput"];
+            };
+        };
+        responses: {
+            /** @description The invoice with the payment */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    remindInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reminder requested */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listPayments: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                invoice?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of payments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalListInvoices: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of invoices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalGetInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalCheckoutInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to pay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutLink"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    paymentProviderWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Taken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getBillingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setBillingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listExtraWork: {
+        parameters: {
+            query?: {
+                status?: "open" | "billed" | "written_off";
+                /** @description Client group id */
+                client?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of extra work */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraWorkPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createExtraWork: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtraWorkData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraWork"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getExtraWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The extra work */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraWork"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteExtraWork: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    updateExtraWork: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["ExtraWorkData"];
+            };
+        };
+        responses: {
+            /** @description The updated extra work */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraWork"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionExtraWork: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The extra work in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraWork"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listExtraWorkHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    healthLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The running build */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionInfo"];
+                };
+            };
+        };
+    };
+}

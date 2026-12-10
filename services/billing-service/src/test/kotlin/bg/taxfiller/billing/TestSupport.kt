@@ -1,0 +1,86 @@
+package bg.taxfiller.billing
+
+import bg.taxfiller.billing.model.EngagementFee
+import bg.taxfiller.billing.model.EngagementFees
+import bg.taxfiller.security.TestTokens
+import bg.taxfiller.security.TokenVerifier
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
+import org.springframework.test.context.DynamicPropertyRegistry
+import java.math.BigDecimal
+import java.sql.DriverManager
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Tests run against the PostgreSQL started by `pnpm infra:up` (database `billing`, created on an older volume by
+ * `pnpm vm vm-service-db.sh billing`), each JVM in its own throwaway schema. Testcontainers is not used: this
+ * machine has no Docker engine on the Windows side.
+ */
+object TestDatabase {
+    private const val BASE = "jdbc:postgresql://localhost:5432/billing"
+    private const val USER = "billing_svc"
+    private const val PASSWORD = "dev-service"
+
+    val schema: String = "test_" + System.nanoTime().toString(36)
+
+    val url: String by lazy {
+        DriverManager.getConnection(BASE, USER, PASSWORD).use { c ->
+            c.createStatement().use { it.execute("create schema \"$schema\"") }
+        }
+        Runtime.getRuntime().addShutdownHook(
+            Thread {
+                runCatching {
+                    DriverManager.getConnection(BASE, USER, PASSWORD).use { c ->
+                        c.createStatement().use { it.execute("drop schema if exists \"$schema\" cascade") }
+                    }
+                }
+            },
+        )
+        "$BASE?currentSchema=$schema"
+    }
+}
+
+fun databaseProperties(registry: DynamicPropertyRegistry) {
+    registry.add("spring.datasource.url") { TestDatabase.url }
+    registry.add("spring.flyway.default-schema") { TestDatabase.schema }
+}
+
+/** The test application: NATS consumers and the relay off (tests drive them), the service's flag on. */
+const val CONSUMERS_OFF = "taxfiller.billing.consumers-enabled=false"
+const val RELAY_OFF = "taxfiller.billing.outbox.relay-enabled=false"
+const val BILLING_ON = "taxfiller.billing.flags.enabled=firm.billing"
+
+@TestConfiguration
+class TestBeans {
+    @Bean
+    fun testTokens() = TestTokens()
+
+    @Bean
+    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
+
+    /** practice-service stands in as a map of engagements the caller may read (no HTTP in these tests). */
+    @Bean
+    @Primary
+    fun fakeEngagementFees(): FakeEngagementFees = FakeEngagementFees()
+}
+
+/** Engagement fees the tests put in; an engagement not listed is one the caller may not read. */
+class FakeEngagementFees : EngagementFees {
+    val fees = ConcurrentHashMap<UUID, EngagementFee>()
+
+    fun add(
+        amount: String,
+        currency: String = "EUR",
+        serviceKey: String = "vat_monthly",
+    ): UUID = UUID.randomUUID().also { fees[it] = EngagementFee(serviceKey, BigDecimal(amount), currency) }
+
+    override fun feeOf(
+        engagementId: UUID,
+        bearerToken: String?,
+    ): EngagementFee? = fees[engagementId]
+}
+
+/** Synthetic ids only: a random UUID, never a real identifier. */
+fun someone(): String = UUID.randomUUID().toString()

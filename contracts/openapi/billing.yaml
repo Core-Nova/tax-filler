@@ -1,0 +1,1016 @@
+openapi: 3.1.0
+info:
+  title: billing-service
+  version: 1.0.0-draft
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    The firm invoicing module of billing-service (AX10): the firm's invoices to its client groups, numbered per firm,
+    credit notes, extra work and write-offs (slice A, built); payments recorded by hand or reported by the payment
+    provider's webhook, reminders, overdue detection, the portal's view and online payment of invoices, and the firm's
+    billing settings (slice B, design: the operations tagged `payments`, `portal`, `webhooks` and `settings`). The
+    platform's own checkout for taxpayers (services/billing-service/SKILL.md, "Platform billing") is a separate later
+    module and is not described here; both share the Bulgarian invoice rules.
+
+    **Invoices.** One invoice per client group and period (`YYYY-MM`), with lines from engagements' fees in
+    practice-service (`engagementId`: the service reads the fee with the caller's token), from extra work
+    (`extraWorkId`) or written by hand. Statuses: `draft` -> `issued` (`issue`) -> `paid` (slice B); `issued` ->
+    `partial` and `overdue` (slice B); `issued`, `partial` or `overdue` -> `credited` (`credit`). Status keys are open
+    enums: a client shows an unknown key with a generic text. Only a draft is edited or deleted. Issuing gives the
+    invoice the firm's next number (10 digits, sequential, no gaps, allocated in the transaction of the issue so a
+    failed issue leaves no hole `[verify]` against ЗДДС чл. 114), sets `issueDate` (today, Europe/Sofia), `taxEventDate`
+    (the issue date unless set) and `dueDate` (the issue date plus the payment terms, 14 days by default, unless set),
+    and locks it (409 `record_locked`, `lockReason` `invoice_issued`). An issued invoice is never edited: it is credited
+    with a credit note (`kind` `credit_note`, numbered in the same series `[verify]`, the same lines with negative
+    amounts `[verify]`, `creditOf` the invoice) and a new invoice is made. Issuing publishes
+    `billing.firm_invoice.issued.v1` (with the filed jobs its lines name, which work-service then moves to `invoiced`);
+    crediting publishes `billing.firm_invoice.credited.v1`.
+
+    **Money.** Amounts are decimal strings. The currency follows the year of the invoice's period: BGN up to 2025, EUR
+    from 2026 (`currency`, set by the service). Each line has a VAT rate from the service's configured rates (20 by
+    default `[verify]`); a line's `net` is quantity x unit price, its `vat` is `net` x rate / 100, both rounded half up
+    to cents per line `[verify]`; the invoice's `net`, `vat` and `total` are the sums.
+
+    **Extra work.** Billable work outside the engagements' fees (`extra-work`): `open` (unbilled) -> `billed` when an
+    issued invoice carries it (back to `open` when that invoice is credited); `open` -> `written_off` (`writeoff`,
+    `invoice.credit`) -> `open` (`reopen`). Its amount is in the currency of the year of `workDate`.
+
+    **Records.** Invoices and extra work follow the firm record pattern (libs/records): list, read with `ETag`, create
+    with `Idempotency-Key`, edit with `If-Match` and merge patch, transitions, history (field names only).
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`). The firm comes from the token `ws`; every
+    row is scoped to it, and a record of another firm or of a client the caller may not see answers 404 (not 403).
+    Every operation is checked with the shared decision function (`x-permission`); a request whose decision record
+    cannot be written is refused with 503 `audit_unavailable`. The whole module sits behind the flag `firm.billing`:
+    off, every `/v1` route answers 404.
+
+    **No personal data in logs, events or examples.** Events carry ids and codes only. Errors are problem details
+    (`application/problem+json`, RFC 9457) with a stable `code`.
+servers:
+  - url: http://localhost:8096
+    description: Local development
+tags:
+  - name: invoices
+    description: The firm's invoices and credit notes to its client groups
+  - name: extra-work
+    description: Billable extra work, its billing and write-off
+  - name: payments
+    description: Payments and reminders (slice B, design)
+  - name: portal
+    description: Invoices as a portal contact sees and pays them (slice B, design)
+  - name: webhooks
+    description: The payment provider's notices (slice B, design)
+  - name: settings
+    description: The firm's billing settings (slice B, design)
+  - name: ops
+    description: Health and build
+security:
+  - bearer: []
+paths:
+  /v1/invoices:
+    get:
+      tags: [invoices]
+      operationId: listInvoices
+      summary: List invoices and credit notes
+      description: |
+        Invoices of the firm that the caller may see, newest first by default. `counts` holds invoices per status for the filter chips. `q` matches the start of an invoice number. `sort`: `createdAt`, `updatedAt`, `status`, `number`, `issueDate`, `dueDate`, `period`.
+      x-permission: invoice.read
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [draft, issued, partial, paid, overdue, credited] } }
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [invoice, credit_note] } }
+        - { name: period, in: query, required: false, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of invoices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoicePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [invoices]
+      operationId: createInvoice
+      summary: Make a draft invoice for a client group
+      description: |
+        Creates a `draft` with its lines. A line names an engagement (`engagementId`: without `unitPrice` the fee and service are read from practice-service with the caller's token; an engagement the caller may not read is 400 `not_found` on the line, practice-service unreachable is 503 `practice_unavailable`), an extra work record of the same client group that is `open` and on no other draft or issued invoice (`extraWorkId`: description and amount come from it unless the line gives them), or is written by hand (`description`, `unitPrice`). `jobId` names the filed job the line bills. A line in another currency than the period's is 400 `wrong_currency`; a VAT rate the service does not offer is 400 `unknown_rate`. A client group the caller may not see is 400 `not_found` on `clientId`.
+      x-permission: invoice.issue
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invoices/{id}:
+    get:
+      tags: [invoices]
+      operationId: getInvoice
+      summary: Read one invoice or credit note
+      x-permission: invoice.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The invoice with its lines and totals
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [invoices]
+      operationId: updateInvoice
+      summary: Edit a draft invoice
+      description: |
+        Merge patch of the draft: `entityId`, `period`, `lines` (the whole list), `dueDate`, `taxEventDate` and `note` change here; the client group never does (400 `immutable`) and the service's own fields are ignored. Lines are checked as on create. An issued or credited invoice is 409 `record_locked` (`invoice_issued`): credit it instead.
+      x-permission: invoice.issue
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/InvoiceData' }
+      responses:
+        '200':
+          description: The updated draft
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [invoices]
+      operationId: deleteInvoice
+      summary: Delete a draft invoice
+      description: |
+        Only a `draft` (it has no number yet, so no gap is left); anything else is 409 `delete_not_allowed` with `reason` `not_draft`. Its extra work stays `open`.
+      x-permission: invoice.issue
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invoices/{id}/transitions:
+    post:
+      tags: [invoices]
+      operationId: transitionInvoice
+      summary: Issue or credit an invoice
+      description: |
+        `to` is one of the invoice's `actions`: `issued` (`issue`: needs at least one line, else 422 `no_lines`; numbers, dates and locks the invoice; its extra work becomes `billed`; publishes `billing.firm_invoice.issued.v1`) or `credited` (`credit`, needs `invoice.credit` and `input.reason`: makes the credit note, numbered in the same series and issued at once, sets `creditedBy`, puts the invoice's extra work back to `open` and publishes `billing.firm_invoice.credited.v1`). A credit note itself is never credited (409 `transition_not_allowed`). A member without `invoice.credit` gets 403 `permission_missing` on `credit`.
+      x-permission: invoice.issue
+      x-permission-note: 'the service also checks per transition: credit needs invoice.credit'
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The invoice in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invoices/{id}/history:
+    get:
+      tags: [invoices]
+      operationId: listInvoiceHistory
+      summary: History of one invoice
+      x-permission: invoice.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invoices/{id}/payments:
+    post:
+      tags: [payments]
+      operationId: recordInvoicePayment
+      summary: Record a payment received outside the portal (slice B, design)
+      description: |
+        Records a bank transfer or cash payment of an issued, part paid or overdue invoice. The invoice becomes `paid` when the payments reach its total, else `partial`; `paid` publishes `billing.firm_invoice.paid.v1`. A retry with the same `Idempotency-Key` records nothing new.
+      x-permission: invoice.issue
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentInput' }
+      responses:
+        '201':
+          description: The invoice with the payment
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invoices/{id}/remind:
+    post:
+      tags: [payments]
+      operationId: remindInvoice
+      summary: Send the client a payment reminder (slice B, design)
+      description: |
+        Asks notification-service (`notify.requested`) to remind the client group's portal contacts of an issued, part paid or overdue invoice; ids only.
+      x-permission: invoice.issue
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '202': { description: Reminder requested }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/payments:
+    get:
+      tags: [payments]
+      operationId: listPayments
+      summary: List payments (slice B, design)
+      description: |
+        Payments of the firm the caller may see, newest first: recorded by hand or reported by the payment provider.
+      x-permission: invoice.read
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: invoice, in: query, required: false, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of payments
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/invoices:
+    get:
+      tags: [portal]
+      operationId: portalListInvoices
+      summary: Invoices of the contact's client group (slice B, design)
+      description: |
+        For a portal contact (`ws_roles: [contact]`): the issued, part paid, overdue, paid and credited invoices of the client groups they have portal access to; drafts never.
+      x-permission: portal.read
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of invoices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoicePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/invoices/{id}:
+    get:
+      tags: [portal]
+      operationId: portalGetInvoice
+      summary: One invoice as the portal contact sees it (slice B, design)
+      x-permission: portal.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The invoice
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/invoices/{id}/checkout:
+    post:
+      tags: [portal]
+      operationId: portalCheckoutInvoice
+      summary: Start paying an invoice online (slice B, design)
+      description: |
+        Returns the payment provider's page for what is still open on the invoice; card data never reaches the service. The invoice turns paid through the provider's webhook. A paid or credited invoice is 409 `transition_not_allowed`.
+      x-permission: portal.pay
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: Where to pay
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckoutLink' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/webhooks/payments/{provider}:
+    post:
+      tags: [webhooks]
+      operationId: paymentProviderWebhook
+      summary: A payment provider reports a payment (slice B, design)
+      description: |
+        Reached through the gateway route `/webhooks/payments/*`. The body is checked against the provider's signature (HMAC over the raw body, header `X-Signature`); an unsigned or badly signed request is 401. Processed once per provider event id.
+      security: []
+      x-permission: none
+      x-permission-reason: 'signed by the payment provider (HMAC over the body), checked by the service; no user token'
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9-]{1,30}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '204': { description: Taken }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/settings:
+    get:
+      tags: [settings]
+      operationId: getBillingSettings
+      summary: The firm's billing settings (slice B, design)
+      x-permission: invoice.read
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingSettings' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [settings]
+      operationId: setBillingSettings
+      summary: Change the firm's billing settings (slice B, design)
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BillingSettings' }
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/extra-work:
+    get:
+      tags: [extra-work]
+      operationId: listExtraWork
+      summary: List extra work
+      description: |
+        Extra work of the firm that the caller may see, newest first by default; `counts` per status. `q` matches words of the description. `sort`: `createdAt`, `updatedAt`, `status`, `workDate`.
+      x-permission: invoice.read
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, billed, written_off] } }
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Query' }
+        - { $ref: '#/components/parameters/Sort' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of extra work
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExtraWorkPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [extra-work]
+      operationId: createExtraWork
+      summary: Record billable extra work
+      description: |
+        Creates `open` extra work for a client group. `amount` is in the currency of `workDate`'s year (400 `wrong_currency`). A client group the caller may not see is 400 `not_found` on `clientId`.
+      x-permission: invoice.issue
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExtraWorkData' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExtraWork' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/extra-work/{id}:
+    get:
+      tags: [extra-work]
+      operationId: getExtraWork
+      summary: Read one extra work record
+      x-permission: invoice.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The extra work
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExtraWork' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    patch:
+      tags: [extra-work]
+      operationId: updateExtraWork
+      summary: Edit extra work
+      description: |
+        Merge patch of `entityId`, `description`, `workDate`, `hours`, `amount` and `note`; the client group never changes (400 `immutable`). Billed work is 409 `record_locked` (`invoice_issued`). A draft that already carries it keeps the amount it was given.
+      x-permission: invoice.issue
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/ExtraWorkData' }
+      responses:
+        '200':
+          description: The updated extra work
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExtraWork' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [extra-work]
+      operationId: deleteExtraWork
+      summary: Delete extra work recorded by mistake
+      description: |
+        Only `open` work that no draft carries; anything else is 409 `delete_not_allowed` with `reason` `not_open` or `on_invoice`. Work that will not be billed is written off instead, so the history keeps it.
+      x-permission: invoice.issue
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/extra-work/{id}/transitions:
+    post:
+      tags: [extra-work]
+      operationId: transitionExtraWork
+      summary: Write off extra work, or take it back
+      description: |
+        `to` is one of the record's `actions`: `written_off` (`writeoff`, optional `input.reason`, kept as the history note; work a draft carries is 409 `transition_not_allowed`) or `open` (`reopen` written-off work). `billed` and back come from issuing and crediting invoices only.
+      x-permission: invoice.credit
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The extra work in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExtraWork' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/extra-work/{id}/history:
+    get:
+      tags: [extra-work]
+      operationId: listExtraWorkHistory
+      summary: History of one extra work record
+      x-permission: invoice.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /actuator/health/liveness:
+    get:
+      tags: [ops]
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+  /version:
+    get:
+      tags: [ops]
+      operationId: version
+      summary: Which build is running (public)
+      description: |
+        Build identity for the admin System page: `version` and `commit` come from `TAXFILLER_VERSION` and
+        `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+      security: []
+      x-permission: none
+      x-permission-reason: 'build identity only; no data'
+      responses:
+        '200':
+          description: The running build
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionInfo' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from identity-service (RS256, audience `taxfiller-api`). Firm members carry `ws` (the active firm)
+        and `ws_roles` (their firm roles); portal contacts carry `ws` and `ws_roles: [contact]`.
+  parameters:
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`.
+      schema: { type: string, example: '"7"' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A client-made UUID; a retry with the same key returns the first answer and creates nothing new.
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page (opaque)
+      schema: { type: string, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Query:
+      name: q
+      in: query
+      required: false
+      description: Free text, matched against names and numbers (PostgreSQL full text with trigram)
+      schema: { type: string, maxLength: 200 }
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: A field name, `-` in front for descending (`-due`)
+      schema: { type: string, maxLength: 40 }
+  headers:
+    ETag:
+      description: The record `version`, quoted
+      schema: { type: string, example: '"7"' }
+  responses:
+    AuditUnavailable:
+      description: "`audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotFound:
+      description: "`not_found`: no such record, or the caller may not know it exists (another firm, a restricted client)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: |
+        `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
+        `delete_not_allowed` (with `reason`) or `duplicate`
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ConflictProblem' }
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    VersionInfo:
+      type: object
+      required: [service, version, commit, builtAt]
+      properties:
+        service: { type: string, example: billing-service }
+        version: { type: string, example: 1.0.0, description: "`dev` when not set" }
+        commit: { type: string, example: abc1234, description: "`unknown` when not set" }
+        builtAt: { type: string, example: '2026-12-01T10:00:00Z', description: "`unknown` when not set" }
+    DenyReason:
+      type: string
+      description: |
+        Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+        403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ]
+    DenyProblem:
+      description: A 403 from the permission check or a guard
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
+    LockReason:
+      type: string
+      description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+      enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked, aml_submitted, aml_approved, aml_rejected]
+    ConflictProblem:
+      description: A 409
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate] }
+            lockReason: { $ref: '#/components/schemas/LockReason' }
+            reason: { type: string, description: 'Why a delete is not allowed (`not_draft`, `not_open`, `on_invoice`)' }
+            currentVersion: { type: integer, description: With `record_changed` }
+    Status:
+      type: object
+      description: The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out).
+      required: [key, tone]
+      properties:
+        key: { type: string, example: review }
+        label: { type: string, example: In review }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+    Action:
+      type: object
+      description: Something this caller may do to the record now. The server decides; the client never hard-codes guards.
+      required: [key, kind]
+      properties:
+        key: { type: string, example: approve }
+        label: { type: string, description: Added by the BFF }
+        kind: { type: string, enum: [transition, edit, delete, command] }
+        to: { type: string, description: Target status key of a transition }
+        input:
+          type: array
+          description: Fields the action asks for (`comment`, `nraNumber`, `filedAt`)
+          items: { type: string }
+    Lock:
+      type: [object, 'null']
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/LockReason' }
+        since: { type: string, format: date-time }
+    RecordEnvelope:
+      type: object
+      description: |
+        Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+        of its type); `version` goes back in `If-Match`; `links` are relative paths.
+      required: [id, type, version, firmId, data, status, actions, lock]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, example: job }
+        version: { type: integer, minimum: 1 }
+        firmId: { type: string, format: uuid }
+        data: { type: object }
+        status: { $ref: '#/components/schemas/Status' }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/Action' }
+        lock: { $ref: '#/components/schemas/Lock' }
+        links:
+          type: object
+          additionalProperties: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RecordPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/RecordEnvelope' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          description: Records per status key for the filter chips (first page only)
+          additionalProperties: { type: integer }
+    TransitionRequest:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string, description: Target status key (one of the record's `actions`) }
+        input:
+          type: object
+          description: The fields the action asks for
+          additionalProperties: true
+    HistoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryLine' }
+        nextCursor: { type: [string, 'null'] }
+    HistoryLine:
+      type: object
+      description: One change. Field values are not repeated here when they hold personal data; `changes` names the fields.
+      required: [at, actorId, kind]
+      properties:
+        at: { type: string, format: date-time }
+        actorId: { type: string, description: 'Member id, contact id or `system`' }
+        kind: { type: string, enum: [created, edited, transition, deleted, restored, comment, system] }
+        from: { type: string, description: Status key before a transition }
+        to: { type: string, description: Status key after a transition }
+        changes:
+          type: array
+          items: { type: string, description: Changed field name }
+        note: { type: string, maxLength: 500 }
+    Money:
+      type: object
+      description: A decimal amount as a string, with its currency (BGN for periods up to 2025, EUR from 2026)
+      required: [amount, currency]
+      properties:
+        amount: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', example: '120.00' }
+        currency: { type: string, enum: [BGN, EUR] }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: 'Stable machine-readable code' }
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+    InvoiceLine:
+      type: object
+      description: |
+        One line. On create and edit the caller sends `description`, `quantity`, `unitPrice`, `vatRate` and at most one of `engagementId` and `extraWorkId`, plus `jobId`; the service fills `id`, `serviceKey`, `net`, `vat` and `total` (amounts in the invoice's currency, negative on a credit note).
+      properties:
+        id: { type: string, format: uuid }
+        description: { type: string, maxLength: 200, example: 'VAT return, November' }
+        quantity: { type: string, pattern: '^[0-9]{1,6}(\.[0-9]{1,3})?$', example: '1', description: 'Default 1' }
+        unitPrice: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', example: '120.00' }
+        vatRate: { type: string, pattern: '^[0-9]{1,2}(\.[0-9]{1,2})?$', example: '20', description: 'Percent, one of the service''s configured rates; default the configured default `[verify]`' }
+        engagementId: { type: string, format: uuid, description: The engagement (practice-service) whose fee this line bills }
+        extraWorkId: { type: string, format: uuid, description: The extra work this line bills }
+        jobId: { type: string, format: uuid, description: The filed job (work-service) this line bills; work-service moves it to `invoiced` when the invoice is issued }
+        serviceKey: { type: string, description: 'The engagement''s service, set by the service' }
+        net: { type: string, description: Quantity x unit price }
+        vat: { type: string }
+        total: { type: string }
+    InvoiceCreate:
+      type: object
+      required: [clientId, period, lines]
+      properties:
+        clientId: { type: string, format: uuid, description: The client group }
+        entityId: { type: string, format: uuid, description: The entity billed (practice-service) }
+        period: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', example: '2026-11', description: The month billed; its year sets the currency }
+        lines:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/InvoiceLine' }
+        dueDate: { type: string, format: date }
+        taxEventDate: { type: string, format: date, description: 'Date of the tax event `[verify]`; the issue date when left out' }
+        note: { type: string, maxLength: 500 }
+    InvoiceData:
+      type: object
+      properties:
+        kind: { type: string, enum: [invoice, credit_note], description: Set by the service }
+        clientId: { type: string, format: uuid, description: The client group (read only after creation) }
+        entityId: { type: string, format: uuid }
+        period: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+        currency: { type: string, enum: [BGN, EUR], description: 'Set by the service from the period''s year' }
+        lines:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/InvoiceLine' }
+        net: { $ref: '#/components/schemas/Money' }
+        vat: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+        number: { type: string, pattern: '^[0-9]{10}$', example: '0000000001', description: 'The firm''s next number, given on issue `[verify]`' }
+        issueDate: { type: string, format: date, description: Set on issue }
+        taxEventDate: { type: string, format: date }
+        dueDate: { type: string, format: date }
+        issuedBy: { type: string, description: 'Member id, set on issue' }
+        creditOf: { type: string, format: uuid, description: 'On a credit note: the invoice it credits' }
+        creditedBy: { type: string, format: uuid, description: 'On a credited invoice: its credit note' }
+        creditReason: { type: string, maxLength: 500 }
+        note: { type: string, maxLength: 500 }
+    Invoice:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/InvoiceData' }
+            status:
+              properties:
+                key: { enum: [draft, issued, partial, paid, overdue, credited] }
+    InvoicePage:
+      allOf:
+        - $ref: '#/components/schemas/RecordPage'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/Invoice' }
+    ExtraWorkData:
+      type: object
+      required: [clientId, description, workDate, amount]
+      properties:
+        clientId: { type: string, format: uuid, description: The client group (read only after creation) }
+        entityId: { type: string, format: uuid }
+        description: { type: string, maxLength: 200, example: Support during a tax audit }
+        workDate: { type: string, format: date }
+        hours: { type: string, pattern: '^[0-9]{1,4}(\.[0-9]{1,2})?$', example: '6.5' }
+        amount: { $ref: '#/components/schemas/Money' }
+        invoiceId: { type: string, format: uuid, description: 'The issued invoice that billed it; set by the service' }
+        note: { type: string, maxLength: 500 }
+    ExtraWork:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/ExtraWorkData' }
+            status:
+              properties:
+                key: { enum: [open, billed, written_off] }
+    ExtraWorkPage:
+      allOf:
+        - $ref: '#/components/schemas/RecordPage'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/ExtraWork' }
+    PaymentInput:
+      type: object
+      required: [amount, paidOn, method]
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+        paidOn: { type: string, format: date }
+        method: { type: string, enum: [bank_transfer, cash, card, other] }
+        reference: { type: string, maxLength: 100, description: 'The bank reference, never card data' }
+    Payment:
+      type: object
+      required: [id, invoiceId, clientId, amount, paidOn, method, source]
+      properties:
+        id: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Money' }
+        paidOn: { type: string, format: date }
+        method: { type: string, enum: [bank_transfer, cash, card, other] }
+        source: { type: string, enum: [manual, provider] }
+        reference: { type: string, maxLength: 100 }
+        createdAt: { type: string, format: date-time }
+    PaymentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Payment' }
+        nextCursor: { type: [string, 'null'] }
+    CheckoutLink:
+      type: object
+      required: [checkoutUrl]
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+        checkoutUrl: { type: string, format: uri, description: 'Payment provider page: the invoice turns paid through the provider webhook' }
+    BillingSettings:
+      type: object
+      properties:
+        paymentTermDays: { type: integer, minimum: 0, maximum: 120, description: Default days from issue to due }
+        pauseOnOverdue: { type: boolean, description: "New work of a client with an overdue invoice is paused in work-service until it is paid" }
+        overdueDays: { type: integer, minimum: 0, maximum: 365, description: Days past the due date before an invoice counts as overdue for the pause }

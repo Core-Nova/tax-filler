@@ -1,5 +1,6 @@
 package bg.taxfiller.work.config
 
+import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.Event
@@ -8,6 +9,7 @@ import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.StreamSpec
 import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.records.AccessProjection
+import bg.taxfiller.work.event.BillingEventsListener
 import bg.taxfiller.work.event.MemberEventsListener
 import bg.taxfiller.work.event.PracticeEventsListener
 import bg.taxfiller.work.event.WorkCommandListener
@@ -16,6 +18,7 @@ import bg.taxfiller.work.repository.MemberCalendar
 import bg.taxfiller.work.service.AccessEventsService
 import bg.taxfiller.work.service.FirmTransactions
 import bg.taxfiller.work.service.JobFactory
+import bg.taxfiller.work.service.JobInvoicing
 import bg.taxfiller.work.service.MemberStatusService
 import bg.taxfiller.work.service.TaskFactory
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -23,7 +26,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
-/** The listeners of identity's and practice's events and of the work commands (they always exist; tests call them). */
+/** The listeners of identity's, practice's and billing's events and of the work commands (they always exist; tests call them). */
 @Configuration
 class EventListenersConfig {
     @Bean
@@ -43,6 +46,12 @@ class EventListenersConfig {
     ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions), jobs, json)
 
     @Bean
+    fun billingEventsListener(
+        jobs: JobInvoicing,
+        json: ObjectMapper,
+    ): BillingEventsListener = BillingEventsListener(jobs, json)
+
+    @Bean
     fun workCommandListener(
         jobs: JobFactory,
         tasks: TaskFactory,
@@ -60,6 +69,7 @@ class EventConsumerConfig {
         members: MemberEventsListener,
         practice: PracticeEventsListener,
         commands: WorkCommandListener,
+        billing: BillingEventsListener,
     ): WorkEventConsumers {
         val identity = FirmEvents.streamSpec
         val practiceStream = PracticeEvents.streamSpec
@@ -91,6 +101,13 @@ class EventConsumerConfig {
                     commands::onCreateFromTemplate,
                 ),
                 runner(props, WorkEvents.streamSpec, "work-work-create-task", WorkEvents.CREATE_TASK, commands::onCreateTask),
+                runner(
+                    props,
+                    BillingEvents.streamSpec,
+                    "work-billing-firm-invoice-issued",
+                    BillingEvents.FIRM_INVOICE_ISSUED,
+                    billing::onInvoiceIssued,
+                ),
             ),
         )
     }

@@ -79,7 +79,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
   [document-service](../contracts/openapi/document.yaml) · [submission-service (design)](../contracts/openapi/submission.yaml) ·
   [audit-service](../contracts/openapi/audit.yaml) · [practice-service](../contracts/openapi/practice.yaml) ·
   [work-service](../contracts/openapi/work.yaml) · [conversation-service](../contracts/openapi/conversation.yaml) ·
-  [compliance-service](../contracts/openapi/compliance.yaml)
+  [compliance-service](../contracts/openapi/compliance.yaml) · [billing-service](../contracts/openapi/billing.yaml)
 - [Events (AsyncAPI)](../contracts/asyncapi/events.yaml)
 - [Contract lint settings](../contracts/redocly.yaml)
 - [Questions contract](../contracts/questions/README.md)

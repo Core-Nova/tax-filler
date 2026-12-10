@@ -37,6 +37,7 @@ const IMAGE_SERVICES = [
   'work-service',
   'conversation-service',
   'compliance-service',
+  'billing-service',
 ];
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 

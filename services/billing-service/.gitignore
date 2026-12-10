@@ -1,4 +1,16 @@
-# billing-service (not built yet)
+# billing-service
+# Gradle and Kotlin build output
+build/
+.gradle/
+.kotlin/
+out/
+bin/
+*.class
+*.log
+# IDE
+.idea/
+*.iml
+
 # local secrets and config (only *.example templates are versioned)
 .env
 .env.*
@@ -7,4 +19,4 @@
 !*.env.example
 *.pem
 *.key
-*.log
+dev-admins.env
