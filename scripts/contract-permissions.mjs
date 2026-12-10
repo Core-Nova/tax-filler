@@ -21,6 +21,7 @@ export const KOTLIN_SOURCES = {
   'conversation.yaml': 'services/conversation-service/src/main/kotlin',
   'filing.yaml': 'services/filing-service/src/main/kotlin',
   'identity.yaml': 'services/identity-service/src/main/kotlin',
+  'insights.yaml': 'services/insights-service/src/main/kotlin',
   'practice.yaml': 'services/practice-service/src/main/kotlin',
   'submission.yaml': 'services/submission-service/src/main/kotlin',
   'tax-engine.yaml': 'services/tax-engine/src/main/kotlin',
@@ -30,7 +31,9 @@ export const KOTLIN_SOURCES = {
  * Paths of a Kotlin-backed contract whose service is built in slices: operations under these prefixes may have no
  * controller yet (matrix: "pending"). Each slice removes the prefixes it builds; the list may only shrink.
  */
-export const KOTLIN_PENDING = {};
+export const KOTLIN_PENDING = {
+  'insights.yaml': ['/v1/reports', '/v1/planner', '/v1/search'],
+};
 const RETIRED_ANNOTATIONS = ['x-scopes', 'x-roles', 'x-subject-rule'];
 /** Error codes replaced by the catalogue's deny reasons (PV06, PV07); a contract must not name them any more. */
 export const RETIRED_CODES = [

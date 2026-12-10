@@ -1,0 +1,32 @@
+package bg.taxfiller.insights.repository
+
+import bg.taxfiller.insights.model.DeadlineSnapshot
+import bg.taxfiller.insights.model.InvoiceSnapshot
+import bg.taxfiller.insights.model.ItemSnapshot
+import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.TimeSnapshot
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * Writes the read models. Every write keeps the newest event's view: a snapshot older than what a row reflects (a
+ * redelivery, an out-of-order delivery, a replay) changes nothing, so applying the same events again is harmless.
+ * Callers bind the firm first (row-level security).
+ */
+interface FactRepository {
+    fun saveJob(job: JobSnapshot)
+
+    fun saveDeadline(deadline: DeadlineSnapshot)
+
+    fun saveInvoice(invoice: InvoiceSnapshot)
+
+    fun saveWeek(week: TimeSnapshot)
+
+    fun saveItem(item: ItemSnapshot)
+
+    /** The firm's read models took in an event that happened at [at] (the Today page's `asOf`). */
+    fun touched(
+        firmId: UUID,
+        at: Instant,
+    )
+}

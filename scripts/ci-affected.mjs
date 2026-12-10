@@ -69,6 +69,7 @@ const SERVED_CONTRACTS = [
   ['conversation', 'services/conversation-service', 'bg/taxfiller/conversation'],
   ['filing', 'services/filing-service', 'bg/taxfiller/filing'],
   ['identity', 'services/identity-service', 'bg/taxfiller/identity'],
+  ['insights', 'services/insights-service', 'bg/taxfiller/insights'],
   ['practice', 'services/practice-service', 'bg/taxfiller/practice'],
   ['submission', 'services/submission-service', 'bg/taxfiller/submission'],
   ['tax-engine', 'services/tax-engine', 'bg/taxfiller/engine'],

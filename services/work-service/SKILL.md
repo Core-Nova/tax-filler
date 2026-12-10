@@ -98,7 +98,8 @@ unassigns) or a move's action key, each id in its own transaction with its own r
 - **Money.** A job's `fee` is in the currency of its period's year (`Currency.forTaxYear`, `wrong_currency`).
 - **Events** through the outbox (`outbox_event`, relay every 2 s, stream `WORK`, `work.>`): `work.job.status_changed.v1`
   on every move (client, from, to, preparer and reviewer), `work.job.assigned.v1` when preparer or reviewer change.
-  Ids and codes only; the NRA number, titles and comments never leave the service. Access decision records
+  Since AX12 both also name `preparerId`, `reviewerId` and the `due` date (assigned also `clientId` and `status`), and
+  the timesheet events the week's `minutes`, for insights-service's read models (additive, version 1). Ids and codes only; the NRA number, titles and comments never leave the service. Access decision records
   (`audit.decision.v1`) use the same outbox.
 - **Flag** `firm.work` (default off, targeting key = firm id): off, every `/v1` route is 404 (`WorkFlagGate`, before the
   access check). Until the service can fetch admin-service's snapshot, an environment turns it on with

@@ -1,0 +1,53 @@
+server:
+  port: 8095
+
+spring:
+  application:
+    name: insights-service
+  datasource:
+    url: ${INSIGHTS_DB_URL:jdbc:postgresql://localhost:5432/insights}
+    username: ${INSIGHTS_DB_USER:insights_svc}
+    password: ${INSIGHTS_DB_PASSWORD:dev-service}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+taxfiller:
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+  insights:
+    nats-url: ${NATS_URL:nats://localhost:4222}
+    # the durable consumers of the firm events the read models are fed from (identity, practice, work, compliance,
+    # billing); tests switch them off and call the listeners
+    consumers-enabled: ${INSIGHTS_CONSUMERS_ENABLED:true}
+    # replay every stream from its start into the read models once at start-up (the rebuild command, README)
+    rebuild-on-start: ${INSIGHTS_REBUILD_ON_START:false}
+    outbox:
+      # publishes the audit.decision.v1 records of access decisions (the service publishes no events of its own)
+      relay-enabled: ${INSIGHTS_OUTBOX_RELAY_ENABLED:true}
+      interval-ms: 2000
+    today:
+      # the Today page's product defaults: the time zone of "today", how many days ahead a job with work left counts
+      # as at risk, how far ahead a power of attorney or КЕП counts as expiring, and the weekly hours target (work-service's
+      # capacity default: 8 hours a day, 5 days)
+      zone: ${INSIGHTS_TODAY_ZONE:Europe/Sofia}
+      at-risk-days: ${INSIGHTS_AT_RISK_DAYS:7}
+      expiring-days: ${INSIGHTS_EXPIRING_DAYS:30}
+      target-hours: ${INSIGHTS_TARGET_HOURS:40.00}
+    flags:
+      # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml). Until the
+      # service reads admin-service's snapshot (it needs a service token), this is how an environment turns on
+      # `firm.insights`; everything else keeps its registry default.
+      enabled: ${INSIGHTS_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}

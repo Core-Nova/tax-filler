@@ -738,7 +738,7 @@ operations:
   insights-service_receiveIdentityMemberJoined:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
-    title: insights-service consumes identity.member.joined.v1 (design, AX01, not built; durable `insights-identity-member-joined`)
+    title: insights-service consumes identity.member.joined.v1 (AX12; durable `insights-identity-member-joined`)
   notification-service_receiveIdentityMemberJoined:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
@@ -770,7 +770,7 @@ operations:
   insights-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
-    title: insights-service consumes identity.member.deactivated.v1 (design, AX01, not built; durable `insights-identity-member-deactivated`)
+    title: insights-service consumes identity.member.deactivated.v1 (AX12; durable `insights-identity-member-deactivated`)
   notification-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
@@ -850,7 +850,7 @@ operations:
   insights-service_receivePracticeClientAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientAccessChanged' }
-    title: insights-service consumes practice.client.access_changed.v1 (design, AX01, not built; durable `insights-practice-client-access-changed`)
+    title: insights-service consumes practice.client.access_changed.v1 (AX12; durable `insights-practice-client-access-changed`)
   notification-service_receivePracticeClientAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientAccessChanged' }
@@ -947,6 +947,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
     title: billing-service consumes practice.portal.access_changed.v1 (AX10; durable `billing-practice-portal-access-changed`)
+  insights-service_receivePracticePortalAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practicePortalAccessChanged' }
+    title: insights-service consumes practice.portal.access_changed.v1 (AX12; durable `insights-practice-portal-access-changed`)
   practice-service_publishPracticePoaExpiring:
     action: send
     channel: { $ref: '#/channels/practicePoaExpiring' }
@@ -962,7 +966,7 @@ operations:
   insights-service_receivePracticePoaExpiring:
     action: receive
     channel: { $ref: '#/channels/practicePoaExpiring' }
-    title: insights-service consumes practice.poa.expiring.v1 (design, AX01, not built; durable `insights-practice-poa-expiring`)
+    title: insights-service consumes practice.poa.expiring.v1 (AX12, consumer built; the producer is design, not built; durable `insights-practice-poa-expiring`)
   practice-service_publishPracticeKepExpiring:
     action: send
     channel: { $ref: '#/channels/practiceKepExpiring' }
@@ -978,7 +982,7 @@ operations:
   insights-service_receivePracticeKepExpiring:
     action: receive
     channel: { $ref: '#/channels/practiceKepExpiring' }
-    title: insights-service consumes practice.kep.expiring.v1 (design, AX01, not built; durable `insights-practice-kep-expiring`)
+    title: insights-service consumes practice.kep.expiring.v1 (AX12, consumer built; the producer is design, not built; durable `insights-practice-kep-expiring`)
   work-service_publishWorkJobStatusChanged:
     action: send
     channel: { $ref: '#/channels/workJobStatusChanged' }
@@ -994,7 +998,7 @@ operations:
   insights-service_receiveWorkJobStatusChanged:
     action: receive
     channel: { $ref: '#/channels/workJobStatusChanged' }
-    title: insights-service consumes work.job.status_changed.v1 (design, AX01, not built; durable `insights-work-job-status-changed`)
+    title: insights-service consumes work.job.status_changed.v1 (AX12; durable `insights-work-job-status-changed`)
   conversation-service_receiveWorkJobStatusChanged:
     action: receive
     channel: { $ref: '#/channels/workJobStatusChanged' }
@@ -1014,7 +1018,7 @@ operations:
   insights-service_receiveWorkJobAssigned:
     action: receive
     channel: { $ref: '#/channels/workJobAssigned' }
-    title: insights-service consumes work.job.assigned.v1 (design, AX01, not built; durable `insights-work-job-assigned`)
+    title: insights-service consumes work.job.assigned.v1 (AX12; durable `insights-work-job-assigned`)
   conversation-service_receiveWorkJobAssigned:
     action: receive
     channel: { $ref: '#/channels/workJobAssigned' }
@@ -1062,7 +1066,7 @@ operations:
   insights-service_receiveWorkApprovalRequested:
     action: receive
     channel: { $ref: '#/channels/workApprovalRequested' }
-    title: insights-service consumes work.approval.requested.v1 (design, AX01, not built; durable `insights-work-approval-requested`)
+    title: insights-service consumes work.approval.requested.v1 (AX12; durable `insights-work-approval-requested`)
   conversation-service_receiveWorkApprovalRequested:
     action: receive
     channel: { $ref: '#/channels/workApprovalRequested' }
@@ -1078,7 +1082,7 @@ operations:
   insights-service_receiveWorkApprovalAnswered:
     action: receive
     channel: { $ref: '#/channels/workApprovalAnswered' }
-    title: insights-service consumes work.approval.answered.v1 (design, AX01, not built; durable `insights-work-approval-answered`)
+    title: insights-service consumes work.approval.answered.v1 (AX12; durable `insights-work-approval-answered`)
   conversation-service_receiveWorkApprovalAnswered:
     action: receive
     channel: { $ref: '#/channels/workApprovalAnswered' }
@@ -1094,7 +1098,7 @@ operations:
   insights-service_receiveWorkDeadlineDueSoon:
     action: receive
     channel: { $ref: '#/channels/workDeadlineDueSoon' }
-    title: insights-service consumes work.deadline.due_soon.v1 (design, AX01, not built; durable `insights-work-deadline-due-soon`)
+    title: insights-service consumes work.deadline.due_soon.v1 (AX12, consumer built; the producer is design, not built; durable `insights-work-deadline-due-soon`)
   work-service_publishWorkDeadlineMissed:
     action: send
     channel: { $ref: '#/channels/workDeadlineMissed' }
@@ -1106,7 +1110,7 @@ operations:
   insights-service_receiveWorkDeadlineMissed:
     action: receive
     channel: { $ref: '#/channels/workDeadlineMissed' }
-    title: insights-service consumes work.deadline.missed.v1 (design, AX01, not built; durable `insights-work-deadline-missed`)
+    title: insights-service consumes work.deadline.missed.v1 (AX12, consumer built; the producer is design, not built; durable `insights-work-deadline-missed`)
   work-service_publishWorkTimesheetSubmitted:
     action: send
     channel: { $ref: '#/channels/workTimesheetSubmitted' }
@@ -1122,7 +1126,7 @@ operations:
   insights-service_receiveWorkTimesheetSubmitted:
     action: receive
     channel: { $ref: '#/channels/workTimesheetSubmitted' }
-    title: insights-service consumes work.timesheet.submitted.v1 (design, AX01, not built; durable `insights-work-timesheet-submitted`)
+    title: insights-service consumes work.timesheet.submitted.v1 (AX12; durable `insights-work-timesheet-submitted`)
   work-service_publishWorkTimesheetApproved:
     action: send
     channel: { $ref: '#/channels/workTimesheetApproved' }
@@ -1138,7 +1142,7 @@ operations:
   insights-service_receiveWorkTimesheetApproved:
     action: receive
     channel: { $ref: '#/channels/workTimesheetApproved' }
-    title: insights-service consumes work.timesheet.approved.v1 (design, AX01, not built; durable `insights-work-timesheet-approved`)
+    title: insights-service consumes work.timesheet.approved.v1 (AX12; durable `insights-work-timesheet-approved`)
   conversation-service_publishConversationTriageItemCreated:
     action: send
     channel: { $ref: '#/channels/conversationTriageItemCreated' }
@@ -1190,7 +1194,7 @@ operations:
   insights-service_receiveComplianceAmlSubmitted:
     action: receive
     channel: { $ref: '#/channels/complianceAmlSubmitted' }
-    title: insights-service consumes compliance.aml.submitted.v1 (design, AX01, not built; durable `insights-compliance-aml-submitted`)
+    title: insights-service consumes compliance.aml.submitted.v1 (AX12; durable `insights-compliance-aml-submitted`)
   compliance-service_publishComplianceAmlHighRisk:
     action: send
     channel: { $ref: '#/channels/complianceAmlHighRisk' }
@@ -1206,7 +1210,7 @@ operations:
   insights-service_receiveComplianceAmlHighRisk:
     action: receive
     channel: { $ref: '#/channels/complianceAmlHighRisk' }
-    title: insights-service consumes compliance.aml.high_risk.v1 (design, AX01, not built; durable `insights-compliance-aml-high-risk`)
+    title: insights-service consumes compliance.aml.high_risk.v1 (AX12; durable `insights-compliance-aml-high-risk`)
   compliance-service_publishComplianceAmlApproved:
     action: send
     channel: { $ref: '#/channels/complianceAmlApproved' }
@@ -1222,7 +1226,7 @@ operations:
   insights-service_receiveComplianceAmlApproved:
     action: receive
     channel: { $ref: '#/channels/complianceAmlApproved' }
-    title: insights-service consumes compliance.aml.approved.v1 (design, AX01, not built; durable `insights-compliance-aml-approved`)
+    title: insights-service consumes compliance.aml.approved.v1 (AX12; durable `insights-compliance-aml-approved`)
   compliance-service_publishComplianceAmlRereviewDue:
     action: send
     channel: { $ref: '#/channels/complianceAmlRereviewDue' }
@@ -1238,7 +1242,7 @@ operations:
   insights-service_receiveComplianceAmlRereviewDue:
     action: receive
     channel: { $ref: '#/channels/complianceAmlRereviewDue' }
-    title: insights-service consumes compliance.aml.rereview_due.v1 (design, AX01, not built; durable `insights-compliance-aml-rereview-due`)
+    title: insights-service consumes compliance.aml.rereview_due.v1 (AX12; durable `insights-compliance-aml-rereview-due`)
   billing-service_publishBillingFirmInvoiceIssued:
     action: send
     channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
@@ -1254,7 +1258,7 @@ operations:
   insights-service_receiveBillingFirmInvoiceIssued:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
-    title: insights-service consumes billing.firm_invoice.issued.v1 (design, AX01, not built; durable `insights-billing-firm-invoice-issued`)
+    title: insights-service consumes billing.firm_invoice.issued.v1 (AX12; durable `insights-billing-firm-invoice-issued`)
   conversation-service_receiveBillingFirmInvoiceIssued:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
@@ -1274,7 +1278,7 @@ operations:
   insights-service_receiveBillingFirmInvoicePaid:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoicePaid' }
-    title: insights-service consumes billing.firm_invoice.paid.v1 (design, AX01, not built; durable `insights-billing-firm-invoice-paid`)
+    title: insights-service consumes billing.firm_invoice.paid.v1 (AX12; durable `insights-billing-firm-invoice-paid`)
   conversation-service_receiveBillingFirmInvoicePaid:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoicePaid' }
@@ -1294,7 +1298,7 @@ operations:
   insights-service_receiveBillingFirmInvoiceOverdue:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
-    title: insights-service consumes billing.firm_invoice.overdue.v1 (design, AX01, not built; durable `insights-billing-firm-invoice-overdue`)
+    title: insights-service consumes billing.firm_invoice.overdue.v1 (AX12; durable `insights-billing-firm-invoice-overdue`)
   conversation-service_receiveBillingFirmInvoiceOverdue:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceOverdue' }
@@ -1310,7 +1314,7 @@ operations:
   insights-service_receiveBillingFirmInvoiceCredited:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceCredited' }
-    title: insights-service consumes billing.firm_invoice.credited.v1 (design, AX10, not built; durable `insights-billing-firm-invoice-credited`)
+    title: insights-service consumes billing.firm_invoice.credited.v1 (AX12; durable `insights-billing-firm-invoice-credited`)
   document-service_publishDocumentReceived:
     action: send
     channel: { $ref: '#/channels/documentReceived' }
@@ -2147,6 +2151,9 @@ components:
         from: { type: string }
         to: { type: string }
         memberIds: { type: array, items: { type: string, format: uuid } }
+        preparerId: { type: [string, 'null'], format: uuid, description: "AX12: the job's preparer (null when none); absent in payloads from before" }
+        reviewerId: { type: [string, 'null'], format: uuid, description: "AX12: the job's reviewer (null when none); absent in payloads from before" }
+        due: { type: [string, 'null'], format: date, description: "AX12: the job's due date (null when none); absent in payloads from before" }
     WorkJobAssigned:
       type: object
       description: "A job was assigned to members. Published by work-service through its outbox (AX07)."
@@ -2159,6 +2166,11 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         jobId: { type: string, format: uuid }
         memberIds: { type: array, items: { type: string, format: uuid } }
+        clientId: { type: string, format: uuid, description: "AX12: the job's client group; absent in payloads from before" }
+        status: { type: string, description: "AX12: the job's status; absent in payloads from before" }
+        preparerId: { type: [string, 'null'], format: uuid, description: "AX12: the job's preparer (null when none); absent in payloads from before" }
+        reviewerId: { type: [string, 'null'], format: uuid, description: "AX12: the job's reviewer (null when none); absent in payloads from before" }
+        due: { type: [string, 'null'], format: date, description: "AX12: the job's due date (null when none); absent in payloads from before" }
     WorkRequestSent:
       type: object
       description: "A document or information request was sent to a client. Published by work-service through its outbox (AX07)."
@@ -2221,6 +2233,7 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         deadlineId: { type: string, format: uuid }
         jobId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid, description: "AX12: the deadline's client group (readers filter by access with it)" }
         days: { type: integer, description: Days left }
     WorkDeadlineMissed:
       type: object
@@ -2234,6 +2247,7 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         deadlineId: { type: string, format: uuid }
         jobId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid, description: "AX12: the deadline's client group (readers filter by access with it)" }
         days: { type: integer, description: Days late }
     WorkTimesheetSubmitted:
       type: object
@@ -2246,6 +2260,7 @@ components:
         firmId: { type: string, format: uuid }
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         memberId: { type: string, format: uuid }
+        minutes: { type: integer, minimum: 0, description: "AX12: the week's total time in minutes; absent in payloads from before" }
         week: { type: string, description: ISO week, e.g. 2026-W49 }
     WorkTimesheetApproved:
       type: object
@@ -2258,6 +2273,7 @@ components:
         firmId: { type: string, format: uuid }
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         memberId: { type: string, format: uuid }
+        minutes: { type: integer, minimum: 0, description: "AX12: the week's total time in minutes; absent in payloads from before" }
         week: { type: string, description: ISO week }
     ConversationTriageItemCreated:
       type: object

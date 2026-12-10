@@ -1,0 +1,101 @@
+package bg.taxfiller.insights.model
+
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+/**
+ * A job as work-service's job events describe it. [status] is null when the event does not name it (an assignment
+ * from before AX12); [membersKnown] is false when the event does not say who prepares and reviews it and when it is
+ * due (also from before AX12): the read model then keeps what it had. [at] is the event's `occurredAt`.
+ */
+data class JobSnapshot(
+    val firmId: UUID,
+    val jobId: UUID,
+    val clientId: UUID?,
+    val status: String?,
+    val preparerId: String?,
+    val reviewerId: String?,
+    val due: LocalDate?,
+    val membersKnown: Boolean,
+    val at: Instant,
+)
+
+/** A deadline work-service's scheduler reported due soon or missed; [due] is the date it falls on. */
+data class DeadlineSnapshot(
+    val firmId: UUID,
+    val deadlineId: UUID,
+    val jobId: UUID?,
+    val clientId: UUID?,
+    val state: String,
+    val days: Int,
+    val due: LocalDate,
+    val at: Instant,
+)
+
+/** A firm invoice's payment state from billing-service's events (no amounts: the events carry none). */
+data class InvoiceSnapshot(
+    val firmId: UUID,
+    val invoiceId: UUID,
+    val clientId: UUID,
+    val status: String,
+    val daysOverdue: Int?,
+    val at: Instant,
+)
+
+/** A member's ISO week of time, submitted or approved; [minutes] when the event names them. */
+data class TimeSnapshot(
+    val firmId: UUID,
+    val memberId: String,
+    val week: String,
+    val state: String,
+    val minutes: Int?,
+    val at: Instant,
+)
+
+/** Something else a member's day shows: an approval asked for, an AML file, an expiring power of attorney or КЕП. */
+data class ItemSnapshot(
+    val firmId: UUID,
+    val kind: String,
+    val refId: UUID,
+    val clientId: UUID?,
+    val memberId: String?,
+    val state: String,
+    val due: LocalDate?,
+    val at: Instant,
+)
+
+/** The codes the read models keep. */
+object FactCodes {
+    const val INVOICE_ISSUED = "issued"
+    const val INVOICE_PAID = "paid"
+    const val INVOICE_OVERDUE = "overdue"
+    const val INVOICE_CREDITED = "credited"
+
+    const val DEADLINE_DUE_SOON = "due_soon"
+    const val DEADLINE_MISSED = "missed"
+
+    const val WEEK_SUBMITTED = "submitted"
+    const val WEEK_APPROVED = "approved"
+
+    const val KIND_APPROVAL = "approval"
+    const val KIND_AML = "aml"
+    const val KIND_POA = "poa"
+    const val KIND_KEP = "kep"
+
+    const val APPROVAL_REQUESTED = "requested"
+    const val EXPIRING = "expiring"
+
+    const val AML_SUBMITTED = "submitted"
+    const val AML_HIGH_RISK = "high_risk"
+    const val AML_APPROVED = "approved"
+    const val AML_REREVIEW_DUE = "rereview_due"
+
+    /** work-service's job statuses after which a job is no one's open work. */
+    val JOB_DONE = setOf("filed", "invoiced")
+
+    /** Job statuses with no work left before filing (the job is no longer at risk). */
+    val JOB_READY = setOf("ready_to_file", "filed", "invoiced")
+
+    const val JOB_REVIEW = "review"
+}

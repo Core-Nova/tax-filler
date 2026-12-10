@@ -369,12 +369,12 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
-| GET | `/v1/today/{memberId}` | `job.read` | not compared |
-| GET | `/v1/reports/{name}` | `report.read` | not compared |
-| GET | `/v1/planner` | `report.read` | not compared |
-| GET | `/v1/search` | `client.read` | not compared |
-| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
-| GET | `/version` | none (build identity only; no data) | not compared |
+| GET | `/v1/today/{memberId}` | `job.read` | @Requires |
+| GET | `/v1/reports/{name}` | `report.read` | pending (not built yet) |
+| GET | `/v1/planner` | `report.read` | pending (not built yet) |
+| GET | `/v1/search` | `client.read` | pending (not built yet) |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## notification-service ([notification.yaml](../openapi/notification.yaml))
 

@@ -6,8 +6,10 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
   description: |
-    Design only, AX01 (the service is not built yet). Read models of the firm workspace, fed by events (job, deadline,
-    request, timesheet, invoice, client access, AML and member events) and rebuildable from them at any time:
+    Read models of the firm workspace, fed by events (job, deadline, approval, timesheet, invoice, client access, AML
+    and member events) and rebuildable from them at any time (replayed from the streams' start). Built in slices (AX12):
+    slice A serves `GET /v1/today/{memberId}`; reports, the planner and search are slice B (design, not served yet).
+    The whole service sits behind the flag `firm.insights`: off, every `/v1` route answers 404.
 
     - `GET /v1/today/{memberId}`: the counts behind the Today page (my work, waiting for my review, risk, my time this week).
     - `GET /v1/reports/{name}`: `wip`, `workload`, `aging`, `utilisation`, `deadlines-at-risk`.
@@ -50,11 +52,13 @@ paths:
       summary: Today counts for one member
       description: |
         Counts of the member's open work, jobs waiting for their review, items at risk, and their time this week. A
-        member reads their own page; another member's page is 403 `permission_missing` unless the caller is a partner.
-        Counts cover only clients the caller may see.
+        member reads their own page; another member's page is 403 `permission_missing` unless the caller is a partner
+        (`firm.manage`), and 404 when the id is not a member of the caller's firm. Counts cover only clients the caller
+        may see; the invoice, AML and timesheet counts only roles that hold `invoice.read`, `aml.read` and
+        `time.approve` (else `invoices` is left out and the others are 0).
       x-permission: job.read
       parameters:
-        - { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: memberId, in: path, required: true, description: "The member's account id (token `sub`)", schema: { type: string, format: uuid } }
       responses:
         '200':
           description: The counts
@@ -270,18 +274,27 @@ components:
           type: object
           required: [atRisk, missed, amlDue, expiring]
           properties:
-            atRisk: { type: integer, minimum: 0, description: Jobs whose deadline is close with work left }
-            missed: { type: integer, minimum: 0 }
-            amlDue: { type: integer, minimum: 0, description: AML reviews due }
-            expiring: { type: integer, minimum: 0, description: 'Powers of attorney and КЕП expiring' }
+            atRisk: { type: integer, minimum: 0, description: "The member's jobs due within 7 days (a product default) with work left (not yet ready to file)" }
+            missed: { type: integer, minimum: 0, description: "The member's open jobs with a missed deadline" }
+            amlDue: { type: integer, minimum: 0, description: "AML files submitted for approval or due for re-review (`aml.read` holders only)" }
+            expiring: { type: integer, minimum: 0, description: 'Powers of attorney and КЕП expiring within 30 days (a product default)' }
         myTimeThisWeek:
           type: object
           required: [weekStart, hours, targetHours, submitted]
           properties:
             weekStart: { type: string, format: date }
-            hours: { type: string, pattern: '^[0-9]{1,3}(\.[0-9]{1,2})?$', example: '23.50' }
+            hours: { type: string, pattern: '^[0-9]{1,3}(\.[0-9]{1,2})?$', example: '23.50', description: "The week's hours once its timesheet is submitted (work-service's timesheet events carry the week's minutes); 0.00 before" }
             targetHours: { type: string, pattern: '^[0-9]{1,3}(\.[0-9]{1,2})?$', example: '40.00' }
             submitted: { type: boolean }
+        invoices:
+          type: object
+          description: |
+            Added in AX12: the firm's unpaid invoices (issued, partly paid or overdue) and the overdue ones, for clients
+            the caller may see. Only for callers whose role holds `invoice.read`; left out otherwise.
+          required: [unpaid, overdue]
+          properties:
+            unpaid: { type: integer, minimum: 0 }
+            overdue: { type: integer, minimum: 0 }
     ReportName:
       type: string
       enum: [wip, workload, aging, utilisation, deadlines-at-risk]

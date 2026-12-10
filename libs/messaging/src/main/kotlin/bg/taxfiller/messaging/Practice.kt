@@ -2,6 +2,7 @@ package bg.taxfiller.messaging
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -21,6 +22,10 @@ object PracticeEvents {
     const val PROPOSAL_SIGNED = "practice.proposal.signed.v1"
     const val POA_SIGNED = "practice.poa.signed.v1"
     const val PORTAL_ACCESS_CHANGED = "practice.portal.access_changed.v1"
+
+    /** Design (AX01): practice-service's expiry sweep is not built yet; insights-service already consumes them. */
+    const val POA_EXPIRING = "practice.poa.expiring.v1"
+    const val KEP_EXPIRING = "practice.kep.expiring.v1"
     val RETENTION: Duration = Duration.ofDays(30)
 
     val streamSpec = StreamSpec(STREAM, listOf("practice.>"), RETENTION)
@@ -128,4 +133,26 @@ data class PortalAccessChanged(
     val active: Boolean,
     val rights: List<String>,
     val entityIds: List<UUID>,
+)
+
+/** Payload of `practice.poa.expiring.v1` (design, AX01; not published yet): the power of attorney expires [expiresOn]. */
+data class PoaExpiring(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val poaId: UUID,
+    val clientId: UUID,
+    val expiresOn: LocalDate,
+)
+
+/** Payload of `practice.kep.expiring.v1` (design, AX01; not published yet): the КЕП expires [expiresOn]. */
+data class KepExpiring(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val kepId: UUID,
+    val clientId: UUID,
+    val expiresOn: LocalDate,
 )

@@ -185,3 +185,13 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # Firm workspace (AX12): insights-service's read models (Today counts; reports, planner and search in slice B); off,
+  # every /v1 route of the service answers 404. Targeting key is the firm (token `ws`).
+  firm.insights:
+    description: insights-service read models fed by events (Today counts per member; reports, planner and search in a later slice) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

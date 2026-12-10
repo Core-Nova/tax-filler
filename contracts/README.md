@@ -28,7 +28,7 @@ client-facing API of the BFF, and the events on NATS.
 | [openapi/compliance.yaml](openapi/compliance.yaml) | compliance-service: AML (ЗМИП) files, risk rating, partner approval, re-review, training log | slice A built (AX09: AML files with answers, checks, owners, documents and moves; checked against the code), the training log design (AX01) |
 | [openapi/billing.yaml](openapi/billing.yaml) | billing-service, firm invoicing: invoices with lines and VAT, numbering per firm, issue, credit notes, extra work and write-offs; payments, reminders, the portal's invoices and checkout, the payment webhook, billing settings | built (AX10 slices A and B; checked against the code) |
 | [openapi/notification.yaml](openapi/notification.yaml) | notification-service: the caller's notification preferences, push devices and in-app inbox (AX11), the M14 export, the dev template preview | built (AX11; not yet compared with the controllers by `pnpm contracts:check`, see notification-service README) |
-| [openapi/insights.yaml](openapi/insights.yaml) | insights-service: Today counts, reports, planner, search (read only, event-fed) | **design only** (AX01) |
+| [openapi/insights.yaml](openapi/insights.yaml) | insights-service: Today counts, reports, planner, search (read only, event-fed) | slice A built (AX12: Today); reports, planner, search design |
 | [asyncapi/events.yaml](asyncapi/events.yaml) | Every event and command on NATS, with publishers and consumers (AsyncAPI 3.0) | built (from the code) |
 
 The firm-workspace files (AX01) share one record shape: a `RecordEnvelope` (`id`, `type`, `version`, `firmId`, `data`,

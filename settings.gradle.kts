@@ -28,4 +28,5 @@ include(
     "services:conversation-service",
     "services:compliance-service",
     "services:billing-service",
+    "services:insights-service",
 )

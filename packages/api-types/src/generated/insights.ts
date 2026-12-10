@@ -14,8 +14,10 @@ export interface paths {
         /**
          * Today counts for one member
          * @description Counts of the member's open work, jobs waiting for their review, items at risk, and their time this week. A
-         *     member reads their own page; another member's page is 403 `permission_missing` unless the caller is a partner.
-         *     Counts cover only clients the caller may see.
+         *     member reads their own page; another member's page is 403 `permission_missing` unless the caller is a partner
+         *     (`firm.manage`), and 404 when the id is not a member of the caller's firm. Counts cover only clients the caller
+         *     may see; the invoice, AML and timesheet counts only roles that hold `invoice.read`, `aml.read` and
+         *     `time.approve` (else `invoices` is left out and the others are 0).
          */
         get: operations["getToday"];
         put?: never;
@@ -206,22 +208,34 @@ export interface components {
                 timesheets: number;
             };
             risk: {
-                /** @description Jobs whose deadline is close with work left */
+                /** @description The member's jobs due within 7 days (a product default) with work left (not yet ready to file) */
                 atRisk: number;
+                /** @description The member's open jobs with a missed deadline */
                 missed: number;
-                /** @description AML reviews due */
+                /** @description AML files submitted for approval or due for re-review (`aml.read` holders only) */
                 amlDue: number;
-                /** @description Powers of attorney and КЕП expiring */
+                /** @description Powers of attorney and КЕП expiring within 30 days (a product default) */
                 expiring: number;
             };
             myTimeThisWeek: {
                 /** Format: date */
                 weekStart: string;
-                /** @example 23.50 */
+                /**
+                 * @description The week's hours once its timesheet is submitted (work-service's timesheet events carry the week's minutes); 0.00 before
+                 * @example 23.50
+                 */
                 hours: string;
                 /** @example 40.00 */
                 targetHours: string;
                 submitted: boolean;
+            };
+            /**
+             * @description Added in AX12: the firm's unpaid invoices (issued, partly paid or overdue) and the overdue ones, for clients
+             *     the caller may see. Only for callers whose role holds `invoice.read`; left out otherwise.
+             */
+            invoices?: {
+                unpaid: number;
+                overdue: number;
             };
         };
         /** @enum {string} */
@@ -396,6 +410,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The member's account id (token `sub`) */
                 memberId: string;
             };
             cookie?: never;

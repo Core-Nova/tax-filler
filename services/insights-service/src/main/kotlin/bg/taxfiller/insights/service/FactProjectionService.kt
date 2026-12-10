@@ -1,0 +1,39 @@
+package bg.taxfiller.insights.service
+
+import bg.taxfiller.insights.model.DeadlineSnapshot
+import bg.taxfiller.insights.model.InvoiceSnapshot
+import bg.taxfiller.insights.model.ItemSnapshot
+import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.TimeSnapshot
+import bg.taxfiller.insights.repository.FactRepository
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * Applies what one event says to the read models, in a transaction bound to the event's firm, and notes when the
+ * firm's read models last took in an event. The repository keeps each row's newest view, so redeliveries and replays
+ * are harmless.
+ */
+class FactProjectionService(
+    private val facts: FactRepository,
+    private val transactions: FirmTransactions,
+) {
+    fun job(job: JobSnapshot) = apply(job.firmId, job.at) { facts.saveJob(job) }
+
+    fun deadline(deadline: DeadlineSnapshot) = apply(deadline.firmId, deadline.at) { facts.saveDeadline(deadline) }
+
+    fun invoice(invoice: InvoiceSnapshot) = apply(invoice.firmId, invoice.at) { facts.saveInvoice(invoice) }
+
+    fun week(week: TimeSnapshot) = apply(week.firmId, week.at) { facts.saveWeek(week) }
+
+    fun item(item: ItemSnapshot) = apply(item.firmId, item.at) { facts.saveItem(item) }
+
+    private fun apply(
+        firmId: UUID,
+        at: Instant,
+        write: () -> Unit,
+    ) = transactions.inFirm(firmId) {
+        write()
+        facts.touched(firmId, at)
+    }
+}

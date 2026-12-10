@@ -57,6 +57,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [work-service](../services/work-service/README.md) · [SKILL](../services/work-service/SKILL.md)
 - [conversation-service](../services/conversation-service/README.md) · [SKILL](../services/conversation-service/SKILL.md)
 - [compliance-service](../services/compliance-service/README.md) · [SKILL](../services/compliance-service/SKILL.md)
+- [insights-service](../services/insights-service/README.md) · [SKILL](../services/insights-service/SKILL.md)
 - [admin-service](../services/admin-service/README.md) · [SKILL](../services/admin-service/SKILL.md)
 
 ## Libraries and packages
@@ -79,7 +80,8 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
   [document-service](../contracts/openapi/document.yaml) · [submission-service (design)](../contracts/openapi/submission.yaml) ·
   [audit-service](../contracts/openapi/audit.yaml) · [practice-service](../contracts/openapi/practice.yaml) ·
   [work-service](../contracts/openapi/work.yaml) · [conversation-service](../contracts/openapi/conversation.yaml) ·
-  [compliance-service](../contracts/openapi/compliance.yaml) · [billing-service](../contracts/openapi/billing.yaml)
+  [compliance-service](../contracts/openapi/compliance.yaml) · [billing-service](../contracts/openapi/billing.yaml) ·
+  [insights-service](../contracts/openapi/insights.yaml)
 - [Events (AsyncAPI)](../contracts/asyncapi/events.yaml)
 - [Contract lint settings](../contracts/redocly.yaml)
 - [Questions contract](../contracts/questions/README.md)
