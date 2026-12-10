@@ -4,8 +4,9 @@ The firm's AML (ЗМИП) files (AX09): one file per client group and review rou
 they give, the checks of the demo (identity of the representative, register extract, beneficial owners, source of
 funds, PEP and sanctions screening, risk rating, partner approval for high risk), beneficial owners, references to
 documents in document-service, submit, approve, reject and re-review with review dates, on the record pattern of
-[libs/records](../../libs/records/README.md). Answers and owners are sealed at rest. The scoring and the review rules
-are placeholders `[verify]` until checked against ЗМИП. Contract: [openapi/compliance.yaml](../../contracts/openapi/compliance.yaml);
+[libs/records](../../libs/records/README.md); the staff AML training log, re-review reminders and the deletion of former
+clients' files after the retention period, both by a scheduled sweep. Answers and owners are sealed at rest. The
+scoring, the review rules and the retention period are placeholders `[verify]` until checked against ЗМИП. Contract: [openapi/compliance.yaml](../../contracts/openapi/compliance.yaml);
 rules and what is built: [SKILL.md](SKILL.md).
 
 ## Run, build, test
@@ -26,23 +27,28 @@ and the outbox relay are switched off and driven by the tests.
 
 ## Configuration
 
-| Property / variable                                                 | Default                                                                        | Meaning                                                                                |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `COMPLIANCE_DB_URL`, `COMPLIANCE_DB_USER`, `COMPLIANCE_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/compliance`, `compliance_svc`, `dev-service` | Database                                                                               |
-| `NATS_URL`                                                          | `nats://localhost:4222`                                                        | JetStream (outbox relay, consumers)                                                    |
-| `COMPLIANCE_CONSUMERS_ENABLED`                                      | `true`                                                                         | Consumers of the identity member events and practice's client and portal access events |
-| `COMPLIANCE_OUTBOX_RELAY_ENABLED`                                   | `true`                                                                         | Publishes `compliance.*` events and `audit.decision.v1` from the outbox                |
-| `COMPLIANCE_FIELD_KEYS`, `COMPLIANCE_FIELD_KEY_ACTIVE`              | empty (development key, refused behind https)                                  | AES-256 keys sealing answers and owners (`kid:base64,...`) and the one new values use  |
-| `COMPLIANCE_REVIEW_LOW`, `_MEDIUM`, `_HIGH`                         | `P2Y`, `P1Y`, `P6M`                                                            | Next review after an approval, by rating `[verify]`                                    |
-| `COMPLIANCE_EXTRACT_MAX_AGE`                                        | `P6M`                                                                          | Oldest register extract the `reg` check takes `[verify]`                               |
-| `COMPLIANCE_FLAGS_ENABLED`                                          | empty                                                                          | Flags on for everyone here, e.g. `firm.compliance` (default off: 404)                  |
-| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                              | `http://localhost:8081/...`                                                    | Token verification                                                                     |
+| Property / variable                                                 | Default                                                                        | Meaning                                                                                 |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `COMPLIANCE_DB_URL`, `COMPLIANCE_DB_USER`, `COMPLIANCE_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/compliance`, `compliance_svc`, `dev-service` | Database                                                                                |
+| `NATS_URL`                                                          | `nats://localhost:4222`                                                        | JetStream (outbox relay, consumers)                                                     |
+| `COMPLIANCE_CONSUMERS_ENABLED`                                      | `true`                                                                         | Consumers of the identity member events and practice's client, status and portal events |
+| `COMPLIANCE_OUTBOX_RELAY_ENABLED`                                   | `true`                                                                         | Publishes `compliance.*` events and `audit.decision.v1` from the outbox                 |
+| `COMPLIANCE_FIELD_KEYS`, `COMPLIANCE_FIELD_KEY_ACTIVE`              | empty (development key, refused behind https)                                  | AES-256 keys sealing answers and owners (`kid:base64,...`) and the one new values use   |
+| `COMPLIANCE_REVIEW_LOW`, `_MEDIUM`, `_HIGH`                         | `P2Y`, `P1Y`, `P6M`                                                            | Next review after an approval, by rating `[verify]`                                     |
+| `COMPLIANCE_EXTRACT_MAX_AGE`                                        | `P6M`                                                                          | Oldest register extract the `reg` check takes `[verify]`                                |
+| `COMPLIANCE_REVIEW_REMINDER_LEAD`                                   | `P30D`                                                                         | How long before the review date the re-review reminder goes out                         |
+| `COMPLIANCE_RETENTION_PERIOD`                                       | `P5Y`                                                                          | How long a former client's files are kept, then deleted `[verify]`                      |
+| `COMPLIANCE_SWEEP_ENABLED`, `COMPLIANCE_SWEEP_INTERVAL_MS`          | `true`, `3600000`                                                              | The re-review reminder and retention sweeps                                             |
+| `COMPLIANCE_FLAGS_ENABLED`                                          | empty                                                                          | Flags on for everyone here, e.g. `firm.compliance` (default off: 404)                   |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                              | `http://localhost:8081/...`                                                    | Token verification                                                                      |
 
 ## Layout
 
-`controller/` (`AmlFileController`, `AmlPartsController`, `RecordEndpoints`, `RequestProblems`), `service/` (query,
-command, transition, the record loader, `AmlFileRules`, `AmlPartsService`, `PlaceholderRiskScoring`, sealed fields,
-client references, the access projection), `repository/` (`JdbcRecordRepository` over `aml_file`, sealed content),
+`controller/` (`AmlFileController`, `AmlPartsController`, `TrainingLogController`, `RecordEndpoints`, `RequestProblems`),
+`service/` (query, command, transition, the record loader, `AmlFileRules`, `AmlPartsService`, `PlaceholderRiskScoring`,
+`ManualScreening`, sealed fields, client references, the access projection, `TrainingLogService`,
+`ReviewReminderService`, `RetentionService`), `repository/` (`JdbcRecordRepository` over `aml_file`, sealed content,
+the training log, the sweeps' reads and reminders),
 `crypto/` (AES-GCM field cipher and keys), `entity/`, `dto/`, `model/` (record kind and state machine, caller, ports,
-review policy, problems), `mapper/`, `event/` (outbox events, consumers, relay timer), `config/`. Migrations in
+review policy, problems), `mapper/`, `event/` (outbox events, consumers, relay and sweep timers), `config/`. Migrations in
 `src/main/resources/db/migration`.

@@ -5,6 +5,8 @@ import bg.taxfiller.compliance.model.AmlFileKind
 import bg.taxfiller.compliance.model.ExtractTooOldException
 import bg.taxfiller.compliance.model.RecordView
 import bg.taxfiller.compliance.model.ReviewPolicy
+import bg.taxfiller.compliance.model.ScreeningProvider
+import bg.taxfiller.compliance.model.ScreeningRequest
 import bg.taxfiller.compliance.model.StoredRecord
 import bg.taxfiller.compliance.model.ValidationFailedException
 import bg.taxfiller.records.DuplicateRecordException
@@ -34,12 +36,14 @@ data class AddedPart(
 /**
  * The parts of an AML file, each changed at the version read (`If-Match`) like an edit, with a history line naming the
  * part only: the risk answers (the rating follows), one check, beneficial owners (sealed with the answers) and
- * references to documents in document-service. Adding an owner or a document takes an `Idempotency-Key`.
+ * references to documents in document-service. Adding an owner or a document takes an `Idempotency-Key`. The `pep`
+ * check, when done, goes through the [ScreeningProvider] (manual today: the member who ticks it answers for it).
  */
 class AmlPartsService(
     private val core: RecordCore,
     private val commands: RecordCommandService,
     private val policy: ReviewPolicy,
+    private val screening: ScreeningProvider,
     private val json: ObjectMapper,
 ) {
     fun setAnswers(
@@ -65,7 +69,7 @@ class AmlPartsService(
         val entry = json.createObjectNode().put(KEY, key).put(AmlFileRules.DONE, result.done)
         if (result.done) {
             entry.put(AmlFileRules.DONE_AT, core.clock.instant().toString())
-            entry.put(AmlFileRules.DONE_BY, target.caller.sub)
+            entry.put(AmlFileRules.DONE_BY, doneBy(target, key))
         }
         evidence?.let { entry.put(EVIDENCE_DATE, it.toString()) }
         result.note?.let { entry.put(NOTE, it) }
@@ -74,6 +78,15 @@ class AmlPartsService(
             val ordered = (checks + listOf(entry)).sortedBy { AmlChecks.ALL.indexOf(it.path(KEY).asText()) }
             opened.data.deepCopy().set(AmlFileKind.CHECKS, json.createArrayNode().addAll(ordered))
         }
+    }
+
+    /** Who answers for a check: the caller, or for `pep` whoever the screening provider names. */
+    private fun doneBy(
+        target: ChangeTarget,
+        key: String,
+    ): String {
+        if (key != AmlChecks.PEP) return target.caller.sub
+        return screening.screen(ScreeningRequest(target.caller.firmId, target.id, target.caller.sub)).checkedBy
     }
 
     fun addOwner(

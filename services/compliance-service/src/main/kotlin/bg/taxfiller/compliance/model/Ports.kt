@@ -85,3 +85,25 @@ data class RiskResult(
 fun interface RiskScoring {
     fun rate(answers: RiskAnswers): RiskResult
 }
+
+/** Who screens the people of a file against PEP and sanctions lists, for which file, and on whose behalf. */
+data class ScreeningRequest(
+    val firmId: UUID,
+    val amlFileId: UUID,
+    val requestedBy: String,
+)
+
+/** How a screening was done (`manual`) and who answers for it (an account id). */
+data class ScreeningOutcome(
+    val method: String,
+    val checkedBy: String,
+)
+
+/**
+ * Screens the people of a file against PEP and sanctions lists when its `pep` check is recorded as done. Screening
+ * against real lists is out of scope: the one implementation is manual (the member who ticks the check answers for
+ * it). A list provider would replace the bean, never the services.
+ */
+fun interface ScreeningProvider {
+    fun screen(request: ScreeningRequest): ScreeningOutcome
+}

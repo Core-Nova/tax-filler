@@ -41,7 +41,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a draft file
-         * @description Only a `draft` (a draft was never submitted); anything else is 409 `delete_not_allowed` with `reason` `not_draft`. The sealed answers and owners are erased with it. Files are otherwise kept for the retention period.
+         * @description Only a `draft` (a draft was never submitted); anything else is 409 `delete_not_allowed` with `reason` `not_draft`. The sealed answers and owners are erased with it. Files are otherwise kept until the retention sweep deletes them (`keepUntil` passed).
          */
         delete: operations["deleteAmlFile"];
         options?: never;
@@ -215,13 +215,13 @@ export interface paths {
         };
         /**
          * List AML training entries
-         * @description Design (AX09 slice B, not built yet). Entries of the firm, newest first; filter by member or year.
+         * @description Entries of the firm, newest training first; filter by member (account id) or calendar year. `limit` out of range, a `year` outside 2000-2100 or a bad `cursor` is 400 `validation_failed`.
          */
         get: operations["listTrainingLog"];
         put?: never;
         /**
          * Log a training
-         * @description Design (AX09 slice B, not built yet). Records that a member took an AML training on a date. Entries are not edited; a wrong one is corrected with a new entry and the old one is deleted by a partner (`DELETE`).
+         * @description Records that a member took an AML training on a date. Entries are not edited; a wrong one is corrected with a new entry and the old one is deleted by a partner (`DELETE`). A `trainedOn` after today (Europe/Sofia) is 400 `validation_failed` (`in_future`). A retry with the same `Idempotency-Key` answers the entry the first request made; the same key with another body is 422 `idempotency_key_reused`. Each entry gets a history line (type `training_entry`) on create and delete.
          */
         post: operations["addTrainingEntry"];
         delete?: never;
@@ -240,7 +240,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a training entry (partner) */
+        /**
+         * Delete a training entry (partner)
+         * @description Deletes the entry for good (a history line stays). Another firm's entry is 404.
+         */
         delete: operations["deleteTrainingEntry"];
         options?: never;
         head?: never;
@@ -545,7 +548,7 @@ export interface components {
             nextReview?: string;
             /**
              * Format: date
-             * @description Set when the relationship ends: 5 years later `[verify]`
+             * @description Set by the system when practice-service reports the client `former`: that day plus the retention period (5 years `[verify]`); removed when the client comes back. The file is deleted after this date.
              */
             keepUntil?: string;
             note?: string;
@@ -1209,7 +1212,6 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
             422: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };

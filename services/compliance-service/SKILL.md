@@ -1,6 +1,6 @@
 ---
 name: svc-compliance-service
-description: Contract and rules for compliance-service, the firm's AML (ЗМИП) files (AX09) — one file per client group and review round with risk answers and the rating they give, the checks (identity, register extract, beneficial owners, source of funds, PEP and sanctions screening, rating, partner approval for high risk), beneficial owners, document references, submit/approve/reject/re-review with the partner-only and reviewer-must-differ guards, review dates, answers and owners sealed at rest, and the events practice-service waits for before a prospect becomes a client. Use when changing an AML file, its checks, scoring, sealing, the review rules or the compliance events.
+description: Contract and rules for compliance-service, the firm's AML (ЗМИП) files (AX09) — one file per client group and review round with risk answers and the rating they give, the checks (identity, register extract, beneficial owners, source of funds, PEP and sanctions screening, rating, partner approval for high risk), beneficial owners, document references, submit/approve/reject/re-review with the partner-only and reviewer-must-differ guards, review dates, answers and owners sealed at rest, the events practice-service waits for before a prospect becomes a client, the staff training log, re-review reminders and the retention of former clients' files. Use when changing an AML file, its checks, scoring, sealing, the review rules, the training log, the sweeps or the compliance events.
 ---
 
 # compliance-service
@@ -10,18 +10,19 @@ description: Contract and rules for compliance-service, the firm's AML (ЗМИП
 **Builds alone:** `.\gradlew.bat :services:compliance-service:check`; `libs/*` only, never another service.
 
 Contract: [openapi/compliance.yaml](../../contracts/openapi/compliance.yaml) (the spec; `ServedContractTest` compares
-what springdoc sees with it; the training log is left out until slice B). Events: `compliance.*` and the identity and
+what springdoc sees with it). Events: `compliance.*` and the identity and
 practice events it consumes in [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml). Design: "Firm workspace
 architecture" tab; checks and scoring from the demo [docs/demo/firm-workspace.html](../../docs/demo/firm-workspace.html)
 (`AML_CHECKS`, `riskOf`).
 
 **Legal status.** The AML rules here are engineering placeholders from the approved demo, not legal requirements:
 the scoring weights and thresholds, the review intervals (low 2 years, medium 1 year, high 6 months), the register
-extract's maximum age (6 months) and the 5-year retention are all `[verify]` against ЗМИП and its implementing rules
-before a firm relies on them. They are config values (`taxfiller.compliance.review.*`) or one replaceable bean
-(`RiskScoring`), never hard-coded in the services.
+extract's maximum age (6 months) and the retention period of a former client's files (5 years after the relationship
+ends, from the design) are all `[verify]` against ЗМИП and its implementing rules before a firm relies on them; the
+service names no legal basis for any of them. They are config values (`taxfiller.compliance.review.*`,
+`taxfiller.compliance.retention.period`) or one replaceable bean (`RiskScoring`), never hard-coded in the services.
 
-## Built (slice A)
+## Built (slices A and B)
 
 | Record (`type`, table) | Statuses and moves (action key)                                                                                                                                                                                                                                                                                                                                                                                 | Write permission                                        |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -71,17 +72,41 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   (`ComplianceFlagGate`, before the access check). An environment turns it on with
   `COMPLIANCE_FLAGS_ENABLED=firm.compliance` until the service reads admin-service's snapshot.
 
-## Not built (slice B)
+## Slice B: training log, reminders, retention, screening
 
-The training log (`/v1/training-log`), re-review reminders (`compliance.aml.rereview_due.v1` and `notify.requested`
-from a scheduled sweep), retention (`keepUntil`, deleting files of former clients after the period, 5 years
-`[verify]`), and a `ScreeningProvider` (PEP and sanctions screening stays a manual check).
+- **Training log** (`/v1/training-log`, table `training_entry`, not a record envelope): list newest training first
+  (`member`, `year` 2000-2100, offset cursor; `aml.read`), log with `Idempotency-Key` (`aml.write`; a retry answers the
+  first entry, the key with another body 422 `idempotency_key_reused`; `trainedOn` after today 400 `in_future`),
+  delete by a partner (`aml.approve`; others 403 `partner_only`; another firm's entry 404 through the loader, which
+  knows `training_entry` besides the record types). Entries are never edited. History lines (type `training_entry`)
+  on create and delete, in `record_activity`, with no values.
+- **Re-review reminders** (`ReviewReminderService`, scheduled by `SweepScheduler`): an approved file whose
+  `nextReview` is within `review.reminder-lead` (30 days, a product default) gets one reminder per review date
+  (`aml_review_reminder`): `compliance.aml.rereview_due.v1` (actor null) and `notify.requested` (event key
+  `compliance.aml.rereview_due`, refs `amlFileId`, `clientId`) to the preparer and reviewer, those identity reported
+  deactivated left out. On the date itself the system moves the file to `rereview` (`moveIn` with the system caller:
+  checks start again, history actor `system`).
+- **Retention** (`RetentionService`): `practice.client.status_changed.v1` to `former` sets `keepUntil` = that day
+  (Europe/Sofia) + `retention.period` (`P5Y` `[verify]`) on every file of the client, by the system with a history
+  line; back from `former` removes it; a redelivery changes nothing. The sweep deletes a file whose `keepUntil` has
+  passed, with its sealed answers and owners, its reminders and its history lines. A file created for a client already
+  former gets no `keepUntil` (practice does not take new work for former clients).
+- **Sweeps across firms.** Like work-service's automation sweep: each names itself for the transaction
+  (`app.review_sweep`, `app.retention_sweep`), which opens a read-only `for select` policy (`aml_file_review_sweep`,
+  `aml_review_reminder_review_sweep`, `aml_file_retention_sweep`) on just the rows it looks for; every change then
+  happens in a transaction bound to the file's firm. Timer `taxfiller.compliance.sweep.*` (hourly, batches of 100,
+  off in tests). The sweeps run whatever the `firm.compliance` flag says: they only touch files that exist.
+- **Screening.** `ScreeningProvider` with one implementation, `ManualScreening`: no PEP or sanctions list is queried;
+  the member who records the `pep` check as done answers for it (`doneBy`). A list provider would replace the bean.
 
 ## Tests
 
-`AmlFileTest` (create, retry, duplicate, permissions, other firm and restricted clients, header edits, submit and its
+`TrainingLogTest` (log, retry, key reuse, filters and paging, bad input, reception, other firm, partner-only delete,
+history, RLS), `RemindersAndRetentionTest` (one reminder per date with event and notification, deactivated members,
+the move to re-review by the system, `keepUntil` set and removed by practice's events, the retention sweep deleting
+sealed fields and history, the sweep policies read-only), `AmlFileTest` (create, retry, duplicate, permissions, other firm and restricted clients, header edits, submit and its
 missing checks, locks, both guards, approval dates, high risk and the partner, rejection, re-review, delete rule,
 events), `AmlPartsTest` (answers and rating, checks and the extract's age, owners sealed and found by index, idempotent
 adds, documents), `IsolationAndEventsTest` (RLS, member events, portal contacts, relay), `FlagOffTest`,
-`ServedContractTest`, `ArchitectureTest` (layers, `@Requires`, the placeholder scoring). Against the local PostgreSQL
+`ServedContractTest`, `ArchitectureTest` (layers, `@Requires`, the placeholder scoring, manual screening). Against the local PostgreSQL
 `compliance` database, each JVM in a throwaway schema; made-up names, identifiers of zeros and random UUIDs only.

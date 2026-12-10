@@ -176,3 +176,19 @@ notices:
         title: 'Your approval is needed',
         body: 'Your accountant asks you to review and approve something. Sign in to see it.',
       }
+
+  compliance.aml.rereview_due:
+    audience: member
+    label: { bg: 'Предстоящ преглед по ЗМИП', en: 'AML review due' }
+    channels: { in_app: true, push: true, email: true }
+    link: /firm/aml/{amlFileId}
+    bg:
+      {
+        title: 'Наближава преглед по ЗМИП',
+        body: 'Наближава датата за повторен преглед на досие. Отворете го, за да започнете.',
+      }
+    en:
+      {
+        title: 'An AML review is coming up',
+        body: 'A file is due for its periodic review. Open it to start.',
+      }

@@ -55,6 +55,8 @@ class AmlPartsTest : ComplianceTestBase() {
         val undone = put("$path/id", accountant, done.ifMatch(), mapOf("done" to false))
         undone.body!!["data"]["checks"].first { it["key"].asText() == "id" }.has("doneBy") shouldBe false
         undone.body!!["data"]["checks"].map { it["key"].asText() } shouldContainExactly listOf("id", "reg", "ubo", "funds", "pep", "rating")
+        val screened = put("$path/pep", accountant, undone.ifMatch(), mapOf("done" to true, "note" to "Lists checked by hand"))
+        screened.body!!["data"]["checks"].first { it["key"].asText() == "pep" }["doneBy"].asText() shouldBe accountant.sub
     }
 
     @Test

@@ -42,6 +42,7 @@ class CatalogueTest {
         catalogue.find("work.request.reminder")!!.linkRefs() shouldBe listOf("requestId")
         catalogue.find("conversation.mention")!!.linkRefs() shouldBe listOf("record")
         catalogue.find("conversation.chat_message")!!.linkRefs() shouldBe listOf("threadId")
+        catalogue.find("compliance.aml.rereview_due")!!.linkRefs() shouldBe listOf("amlFileId")
     }
 
     @Test

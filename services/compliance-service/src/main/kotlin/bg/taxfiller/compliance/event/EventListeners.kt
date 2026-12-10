@@ -2,7 +2,9 @@ package bg.taxfiller.compliance.event
 
 import bg.taxfiller.compliance.service.AccessEventsService
 import bg.taxfiller.compliance.service.MemberStatusService
+import bg.taxfiller.compliance.service.RetentionService
 import bg.taxfiller.messaging.ClientAccessChanged
+import bg.taxfiller.messaging.ClientStatusChanged
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.MemberDeactivated
@@ -32,12 +34,18 @@ class MemberEventsListener(
 
 /**
  * practice-service's events: `practice.client.access_changed.v1` and `practice.portal.access_changed.v1` into the
- * access projection (restricted clients; portal contacts).
+ * access projection (restricted clients; portal contacts), and `practice.client.status_changed.v1` into the retention
+ * of the client's files (a former client's files are kept until `keepUntil`).
  */
 class PracticeEventsListener(
     private val access: AccessEventsService,
+    private val retention: RetentionService,
     private val json: ObjectMapper,
 ) {
+    fun onClientStatusChanged(event: Event) {
+        retention.clientStatusChanged(json.readValue(event.data, ClientStatusChanged::class.java))
+    }
+
     fun onClientAccessChanged(event: Event) {
         access.clientAccessChanged(json.readValue(event.data, ClientAccessChanged::class.java))
     }

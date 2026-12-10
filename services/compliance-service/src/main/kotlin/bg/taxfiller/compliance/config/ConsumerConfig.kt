@@ -6,6 +6,7 @@ import bg.taxfiller.compliance.event.PracticeEventsListener
 import bg.taxfiller.compliance.service.AccessEventsService
 import bg.taxfiller.compliance.service.FirmTransactions
 import bg.taxfiller.compliance.service.MemberStatusService
+import bg.taxfiller.compliance.service.RetentionService
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.Event
@@ -32,11 +33,15 @@ class EventListenersConfig {
     fun practiceEventsListener(
         projection: AccessProjection,
         transactions: FirmTransactions,
+        retention: RetentionService,
         json: ObjectMapper,
-    ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions), json)
+    ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions), retention, json)
 }
 
-/** The durable consumers (asyncapi: `compliance-identity-member-joined`, `compliance-practice-client-access-changed`, ...). */
+/**
+ * The durable consumers (asyncapi: `compliance-identity-member-joined`, `compliance-practice-client-access-changed`,
+ * `compliance-practice-client-status-changed`, ...).
+ */
 @Configuration
 @ConditionalOnProperty(prefix = "taxfiller.compliance", name = ["consumers-enabled"], havingValue = "true", matchIfMissing = true)
 class EventConsumerConfig {
@@ -58,6 +63,13 @@ class EventConsumerConfig {
                     "compliance-practice-client-access-changed",
                     PracticeEvents.CLIENT_ACCESS_CHANGED,
                     practice::onClientAccessChanged,
+                ),
+                runner(
+                    props,
+                    practiceStream,
+                    "compliance-practice-client-status-changed",
+                    PracticeEvents.CLIENT_STATUS_CHANGED,
+                    practice::onClientStatusChanged,
                 ),
                 runner(
                     props,

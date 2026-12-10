@@ -3,11 +3,15 @@ package bg.taxfiller.compliance.config
 import bg.taxfiller.compliance.event.ComplianceEventRecorder
 import bg.taxfiller.compliance.event.OutboxComplianceEventRecorder
 import bg.taxfiller.compliance.event.OutboxScheduler
+import bg.taxfiller.compliance.event.SweepScheduler
+import bg.taxfiller.compliance.service.RetentionService
+import bg.taxfiller.compliance.service.ReviewReminderService
 import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.ComplianceEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
+import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.OutboxDecisionRecorder
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxSettings
@@ -36,8 +40,9 @@ class TemplateTransactionRunner(
 }
 
 /**
- * The transactional outbox (`outbox_event`): compliance events and the access decision records (`audit.decision.v1`)
- * are written in the transaction of the change and published by the relay to the COMPLIANCE and AUDIT streams.
+ * The transactional outbox (`outbox_event`): compliance events, the access decision records (`audit.decision.v1`) and
+ * the `notify.requested` commands of the re-review reminders are written in the transaction of the change and published
+ * by the relay to the COMPLIANCE, AUDIT and NOTIFY streams.
  */
 @Configuration
 class OutboxConfig {
@@ -70,7 +75,7 @@ class OutboxConfig {
             props.natsUrl,
             "compliance-service-outbox",
             ComplianceEvents.streamSpec,
-            listOf(AuditEvents.streamSpec),
+            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec),
         )
 
     @Bean
@@ -101,4 +106,16 @@ class OutboxConfig {
 class OutboxSchedulingConfig {
     @Bean
     fun outboxScheduler(relay: OutboxRelay): OutboxScheduler = OutboxScheduler(relay)
+}
+
+@Configuration
+@EnableScheduling
+@ConditionalOnProperty(prefix = "taxfiller.compliance.sweep", name = ["enabled"], havingValue = "true", matchIfMissing = true)
+class SweepSchedulingConfig {
+    @Bean
+    fun sweepScheduler(
+        reminders: ReviewReminderService,
+        retention: RetentionService,
+        props: ComplianceProperties,
+    ): SweepScheduler = SweepScheduler(reminders, retention, props.sweep.batchSize)
 }

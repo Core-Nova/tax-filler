@@ -7,20 +7,26 @@ import bg.taxfiller.compliance.event.ComplianceEventRecorder
 import bg.taxfiller.compliance.mapper.RecordDataValidator
 import bg.taxfiller.compliance.mapper.RecordDtoMapper
 import bg.taxfiller.compliance.mapper.RecordRowMapper
+import bg.taxfiller.compliance.mapper.TrainingDtoMapper
 import bg.taxfiller.compliance.model.ActiveFirmSource
 import bg.taxfiller.compliance.model.FieldCipher
 import bg.taxfiller.compliance.model.RecordDataShape
 import bg.taxfiller.compliance.model.RecordKinds
+import bg.taxfiller.compliance.model.RetentionPolicy
 import bg.taxfiller.compliance.model.ReviewPolicy
 import bg.taxfiller.compliance.model.RiskRatings
 import bg.taxfiller.compliance.model.RiskScoring
+import bg.taxfiller.compliance.model.ScreeningProvider
 import bg.taxfiller.compliance.repository.JdbcRecordRepository
+import bg.taxfiller.compliance.repository.JdbcSweepRepository
+import bg.taxfiller.compliance.repository.JdbcTrainingLogRepository
 import bg.taxfiller.compliance.repository.SealedStore
 import bg.taxfiller.compliance.service.AmlFileParts
 import bg.taxfiller.compliance.service.AmlFileRules
 import bg.taxfiller.compliance.service.AmlPartsService
 import bg.taxfiller.compliance.service.ClientReferences
 import bg.taxfiller.compliance.service.FirmTransactions
+import bg.taxfiller.compliance.service.ManualScreening
 import bg.taxfiller.compliance.service.PlaceholderRiskScoring
 import bg.taxfiller.compliance.service.RecordAccessService
 import bg.taxfiller.compliance.service.RecordCommandService
@@ -31,7 +37,12 @@ import bg.taxfiller.compliance.service.RecordRulesRegistry
 import bg.taxfiller.compliance.service.RecordStore
 import bg.taxfiller.compliance.service.RecordTransitionService
 import bg.taxfiller.compliance.service.RecordViews
+import bg.taxfiller.compliance.service.RetentionService
+import bg.taxfiller.compliance.service.ReviewReminderService
 import bg.taxfiller.compliance.service.SealedFields
+import bg.taxfiller.compliance.service.SweepPorts
+import bg.taxfiller.compliance.service.TrainingLogPorts
+import bg.taxfiller.compliance.service.TrainingLogService
 import bg.taxfiller.records.ActivityLog
 import bg.taxfiller.records.IdempotencyStore
 import bg.taxfiller.security.authz.ResourceOwnerLoader
@@ -84,7 +95,16 @@ class ComplianceConfig {
         ReviewPolicy(
             mapOf(RiskRatings.LOW to props.review.low, RiskRatings.MEDIUM to props.review.medium, RiskRatings.HIGH to props.review.high),
             props.review.extractMaxAge,
+            props.review.reminderLead,
         )
+
+    /** `[verify]`: the retention period of a former client's files, from config. */
+    @Bean
+    fun retentionPolicy(props: ComplianceProperties): RetentionPolicy = RetentionPolicy(props.retention.period)
+
+    /** PEP and sanctions screening by hand; a list provider would replace this bean. */
+    @Bean
+    fun screeningProvider(): ScreeningProvider = ManualScreening()
 
     @Bean
     fun amlFileParts(
@@ -154,20 +174,58 @@ class ComplianceConfig {
         core: RecordCore,
         commands: RecordCommandService,
         policy: ReviewPolicy,
+        screening: ScreeningProvider,
         json: ObjectMapper,
-    ): AmlPartsService = AmlPartsService(core, commands, policy, json)
+    ): AmlPartsService = AmlPartsService(core, commands, policy, screening, json)
 
-    /** The one `ResourceOwnerLoader`: the `/{id}` record in the caller's active firm. */
+    @Bean
+    fun trainingLogService(
+        jdbc: JdbcClient,
+        store: RecordStore,
+        transactions: FirmTransactions,
+        json: ObjectMapper,
+        clock: Clock,
+    ): TrainingLogService =
+        TrainingLogService(TrainingLogPorts(JdbcTrainingLogRepository(jdbc), store.idempotency, store.activity), transactions, json, clock)
+
+    @Bean
+    fun sweepPorts(jdbc: JdbcClient): SweepPorts {
+        val sweeps = JdbcSweepRepository(jdbc)
+        return SweepPorts(sweeps, sweeps, sweeps, sweeps)
+    }
+
+    @Bean
+    fun reviewReminderService(
+        core: RecordCore,
+        transitions: RecordTransitionService,
+        ports: SweepPorts,
+        events: ComplianceEventRecorder,
+        policy: ReviewPolicy,
+    ): ReviewReminderService = ReviewReminderService(core, transitions, ports, events, policy)
+
+    @Bean
+    fun retentionService(
+        core: RecordCore,
+        commands: RecordCommandService,
+        ports: SweepPorts,
+        policy: RetentionPolicy,
+    ): RetentionService = RetentionService(core, commands, ports, policy)
+
+    /** The one `ResourceOwnerLoader`: the `/{id}` record or training entry in the caller's active firm. */
     @Bean
     fun recordAccess(
         kinds: RecordKinds,
         store: RecordStore,
         transactions: FirmTransactions,
         activeFirm: ActiveFirmSource,
-    ): ResourceOwnerLoader = RecordAccessService(kinds, store.reader, store.rows, transactions, activeFirm)
+        training: TrainingLogService,
+    ): ResourceOwnerLoader = RecordAccessService(kinds, store.reader, store.rows, transactions, activeFirm, training)
 
     @Bean
     fun recordDtoMapper(json: ObjectMapper): RecordDtoMapper = RecordDtoMapper(json)
+
+    @Bean
+    fun trainingDtoMapper(): TrainingDtoMapper = TrainingDtoMapper()
 
     @Bean
     fun recordEndpoints(

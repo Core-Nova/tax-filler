@@ -153,9 +153,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/aml-files/{id}/owners/{ownerId}` | `aml.write` | @Requires |
 | POST | `/v1/aml-files/{id}/documents` | `aml.write` | @Requires |
 | DELETE | `/v1/aml-files/{id}/documents/{documentId}` | `aml.write` | @Requires |
-| GET | `/v1/training-log` | `aml.read` | pending (not built yet) |
-| POST | `/v1/training-log` | `aml.write` | pending (not built yet) |
-| DELETE | `/v1/training-log/{id}` | `aml.approve` | pending (not built yet) |
+| GET | `/v1/training-log` | `aml.read` | @Requires |
+| POST | `/v1/training-log` | `aml.write` | @Requires |
+| DELETE | `/v1/training-log/{id}` | `aml.approve` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 

@@ -4,8 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 import java.time.Period
 
 /**
- * `taxfiller.compliance`: NATS, the consumers, the outbox relay, the flags this environment turns on, the field keys
- * and the review rules (`[verify]` placeholders).
+ * `taxfiller.compliance`: NATS, the consumers, the outbox relay, the flags this environment turns on, the field keys,
+ * the review rules and the retention period (`[verify]` placeholders) and the sweeps.
  */
 @ConfigurationProperties("taxfiller.compliance")
 data class ComplianceProperties(
@@ -16,6 +16,8 @@ data class ComplianceProperties(
     val flags: Flags = Flags(),
     val crypto: Crypto = Crypto(),
     val review: Review = Review(),
+    val retention: Retention = Retention(),
+    val sweep: Sweep = Sweep(),
 ) {
     data class Crypto(
         /** `kid1:base64key,kid2:base64key` (32 bytes each, AES-256); empty = development key, refused behind https. */
@@ -30,6 +32,20 @@ data class ComplianceProperties(
         val medium: Period = Period.ofYears(1),
         val high: Period = Period.ofMonths(6),
         val extractMaxAge: Period = Period.ofMonths(6),
+        /** How long before the review date the reminder goes out (a product default, not a legal rule). */
+        val reminderLead: Period = Period.ofDays(30),
+    )
+
+    /** `[verify]`: how long a former client's files are kept after the relationship ends (the design says 5 years). */
+    data class Retention(
+        val period: Period = Period.ofYears(5),
+    )
+
+    /** The re-review reminders and the retention sweep; tests switch the timer off and call the services. */
+    data class Sweep(
+        val enabled: Boolean = true,
+        val intervalMs: Long = 3_600_000,
+        val batchSize: Int = 100,
     )
 
     data class Outbox(

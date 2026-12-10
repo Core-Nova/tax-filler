@@ -42,9 +42,10 @@ fun databaseProperties(registry: DynamicPropertyRegistry) {
     registry.add("spring.flyway.default-schema") { TestDatabase.schema }
 }
 
-/** The test application: NATS consumers and the relay off (tests drive them), the service's flag on. */
+/** The test application: NATS consumers, the relay and the sweeps off (tests drive them), the service's flag on. */
 const val CONSUMERS_OFF = "taxfiller.compliance.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.compliance.outbox.relay-enabled=false"
+const val SWEEP_OFF = "taxfiller.compliance.sweep.enabled=false"
 const val COMPLIANCE_ON = "taxfiller.compliance.flags.enabled=firm.compliance"
 
 @TestConfiguration

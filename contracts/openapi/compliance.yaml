@@ -6,18 +6,22 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
   description: |
-    Slice A built (AX09): the AML files and their parts; the training log (`/v1/training-log`) is design until slice B.
+    Built (AX09): the AML files and their parts (slice A); the training log, the re-review reminders and retention (slice B).
     Scoring weights, review intervals and the extract's age are placeholders `[verify]` until checked against ЗМИП.
     The anti-money-laundering file (ЗМИП) of a client group: risk
     answers and the rating they give (low, medium, high), identity and commercial register checks, beneficial owners,
     document references, the partner approval of a high-risk file, re-review dates, and the staff training log.
-    Retention is 5 years after the relationship ends `[verify]`, then the file is deleted. Personal fields (ID
+    Retention is 5 years after the relationship ends `[verify]` (a config value; its legal basis is to be checked
+    against ЗМИП): when practice-service reports a client `former`, every file of the client gets `keepUntil`, and a
+    scheduled sweep deletes a file (with its sealed fields and history) once that date has passed. Personal fields (ID
     numbers, dates of birth, owner details) are encrypted at rest.
 
     **Files.** One AML file per client group and review round. States: `draft` (being filled in) -> `submitted` (sent
     for approval) -> `approved` or `rejected`; an approved file moves to `rereview` when its review date comes (or on
     request), which reopens it for new answers and checks (every check starts again), and it is submitted and approved
-    again. A rejected file is final: the group needs a new file. The preparer is who started or last submitted it. A `high` rating
+    again. A scheduled sweep sends one reminder per review date (`aml.rereview_due` and the command `notify.requested`,
+    event key `compliance.aml.rereview_due`, to the preparer and reviewer) 30 days before it (config), and moves the file
+    to `rereview` on the date itself (history actor `system`). A rejected file is final: the group needs a new file. The preparer is who started or last submitted it. A `high` rating
     needs the partner: approving it takes `aml.approve`; a member who only has `aml.write` gets 403 `partner_only`.
     The reviewer of a file must differ from its preparer (403 `reviewer_must_differ`). Status keys are open enums in
     practice: a client shows an unknown key with a generic text.
@@ -26,7 +30,8 @@ info:
     `Idempotency-Key`, edit with `If-Match` and merge patch, transitions, history. Edits (and every part) are refused
     with 409 `record_locked` once a file is `submitted` (`lockReason` `aml_submitted`), `approved` (`aml_approved`) or
     `rejected` (`aml_rejected`). Events: `aml.submitted`, `aml.high_risk`,
-    `aml.approved`, `aml.rereview_due` (contracts/events).
+    `aml.approved`, `aml.rereview_due` (contracts/events). PEP and sanctions screening is manual: no list is queried, and
+    the member who records the `pep` check as done answers for it (`doneBy`).
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`). The firm comes from the token `ws`; every
     row is scoped to it, and a file of another firm or of a client the caller may not see answers 404 (not 403).
@@ -161,7 +166,7 @@ paths:
       operationId: deleteAmlFile
       summary: Delete a draft file
       description: |
-        Only a `draft` (a draft was never submitted); anything else is 409 `delete_not_allowed` with `reason` `not_draft`. The sealed answers and owners are erased with it. Files are otherwise kept for the retention period.
+        Only a `draft` (a draft was never submitted); anything else is 409 `delete_not_allowed` with `reason` `not_draft`. The sealed answers and owners are erased with it. Files are otherwise kept until the retention sweep deletes them (`keepUntil` passed).
       x-permission: aml.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -442,7 +447,7 @@ paths:
       operationId: listTrainingLog
       summary: List AML training entries
       description: |
-        Design (AX09 slice B, not built yet). Entries of the firm, newest first; filter by member or year.
+        Entries of the firm, newest training first; filter by member (account id) or calendar year. `limit` out of range, a `year` outside 2000-2100 or a bad `cursor` is 400 `validation_failed`.
       x-permission: aml.read
       parameters:
         - { name: member, in: query, required: false, schema: { type: string, format: uuid } }
@@ -464,7 +469,7 @@ paths:
       operationId: addTrainingEntry
       summary: Log a training
       description: |
-        Design (AX09 slice B, not built yet). Records that a member took an AML training on a date. Entries are not edited; a wrong one is corrected with a new entry and the old one is deleted by a partner (`DELETE`).
+        Records that a member took an AML training on a date. Entries are not edited; a wrong one is corrected with a new entry and the old one is deleted by a partner (`DELETE`). A `trainedOn` after today (Europe/Sofia) is 400 `validation_failed` (`in_future`). A retry with the same `Idempotency-Key` answers the entry the first request made; the same key with another body is 422 `idempotency_key_reused`. Each entry gets a history line (type `training_entry`) on create and delete.
       x-permission: aml.write
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -482,7 +487,6 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/training-log/{id}:
@@ -490,6 +494,8 @@ paths:
       tags: [training-log]
       operationId: deleteTrainingEntry
       summary: Delete a training entry (partner)
+      description: |
+        Deletes the entry for good (a history line stays). Another firm's entry is 404.
       x-permission: aml.approve
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -843,7 +849,7 @@ components:
         approvedBy: { type: string, description: Member id of the reviewer }
         lastReview: { type: string, format: date }
         nextReview: { type: string, format: date }
-        keepUntil: { type: string, format: date, description: 'Set when the relationship ends: 5 years later `[verify]`' }
+        keepUntil: { type: string, format: date, description: 'Set by the system when practice-service reports the client `former`: that day plus the retention period (5 years `[verify]`); removed when the client comes back. The file is deleted after this date.' }
         note: { type: string, maxLength: 500 }
     AmlFile:
       allOf:

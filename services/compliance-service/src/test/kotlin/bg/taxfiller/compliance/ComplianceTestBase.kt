@@ -58,7 +58,7 @@ data class Answer(
  * practice-service, so a client here is a random id; a restricted one is announced through the practice event
  * listener. Synthetic data only: made-up names, random UUIDs and identifiers of zeros.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, COMPLIANCE_ON])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, COMPLIANCE_ON])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 abstract class ComplianceTestBase {

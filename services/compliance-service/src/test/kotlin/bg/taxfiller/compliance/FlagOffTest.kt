@@ -14,7 +14,7 @@ import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 
 /** `firm.compliance` at its registry default (off): every `/v1` route answers 404, health and `/version` still answer. */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 class FlagOffTest {
@@ -38,6 +38,7 @@ class FlagOffTest {
         mvc.post("/v1/aml-files") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
         mvc.get("/v1/aml-files/${someone()}") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
         mvc.put("/v1/aml-files/${someone()}/answers") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/training-log") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
         mvc.get("/version").andExpect { status { isOk() } }
         mvc.get("/actuator/health/liveness").andExpect { status { isOk() } }
     }

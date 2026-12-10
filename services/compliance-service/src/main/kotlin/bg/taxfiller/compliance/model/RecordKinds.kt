@@ -202,7 +202,28 @@ class RecordKinds(
 data class ReviewPolicy(
     val intervals: Map<String, Period>,
     val extractMaxAge: Period,
+    /** How long before its review date an approved file's reminder goes out (a product default, not a legal rule). */
+    val reminderLead: Period = Period.ofDays(DEFAULT_REMINDER_LEAD_DAYS),
 ) {
     /** The interval to the next review for [rating]; a file with no rating is reviewed as `medium`. */
     fun intervalFor(rating: String?): Period = intervals[rating] ?: intervals.getValue(RiskRatings.MEDIUM)
+
+    companion object {
+        const val DEFAULT_REMINDER_LEAD_DAYS = 30
+    }
+}
+
+/**
+ * How long the files of a former client are kept `[verify]`: the design says 5 years after the relationship ends; the
+ * period and its legal basis are to be checked against ЗМИП before a firm relies on it. Set in config
+ * (`taxfiller.compliance.retention.period`); the service names no legal basis.
+ */
+data class RetentionPolicy(
+    val period: Period,
+)
+
+/** The client statuses of practice-service this service reacts to (`practice.client.status_changed.v1`). */
+object ClientStatuses {
+    /** The relationship ended: the client's files are kept for the retention period, then deleted. */
+    const val FORMER = "former"
 }

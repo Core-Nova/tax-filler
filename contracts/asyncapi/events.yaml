@@ -407,7 +407,7 @@ channels:
   complianceAmlRereviewDue:
     address: compliance.aml.rereview_due.v1
     description: |
-      An AML file is due for re-review. Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      An approved AML file is due for re-review: sent once per review date by compliance-service's scheduled sweep within the reminder lead (30 days by default) before the date, through its outbox (AX09); on the date the file moves to `rereview`. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ComplianceAmlRereviewDue' }
   billingFirmInvoiceIssued:
@@ -797,6 +797,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/practiceClientStatusChanged' }
     title: conversation-service consumes practice.client.status_changed.v1 (design, AX01, not built; durable `conversation-practice-client-status-changed`)
+  compliance-service_receivePracticeClientStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientStatusChanged' }
+    title: compliance-service consumes practice.client.status_changed.v1 (AX09, retention of a former client's AML files; durable `compliance-practice-client-status-changed`)
   billing-service_receivePracticeClientStatusChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientStatusChanged' }
@@ -1208,7 +1212,7 @@ operations:
   compliance-service_publishComplianceAmlRereviewDue:
     action: send
     channel: { $ref: '#/channels/complianceAmlRereviewDue' }
-    title: compliance-service publishes compliance.aml.rereview_due.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
+    title: compliance-service publishes compliance.aml.rereview_due.v1 (AX09, outbox, scheduled sweep; actorId null; Nats-Msg-Id = eventId)
   practice-service_receiveComplianceAmlRereviewDue:
     action: receive
     channel: { $ref: '#/channels/complianceAmlRereviewDue' }
@@ -1296,7 +1300,7 @@ operations:
   firmServices_sendNotifyRequested:
     action: send
     channel: { $ref: '#/channels/notifyRequested' }
-    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`, and for a member's message in a client's chat to its portal contacts, event key `conversation.chat_message`, refs `messageId`, `threadId` and `clientId`; the others are design, AX01)
+    title: work-, practice-, billing-, compliance- and conversation-service ask for a notification (work-service sends it for request reminders and automations, AX07, outbox; conversation-service for comment mentions, AX08, outbox, event key `conversation.mention`, refs `commentId` and `record`, and for a member's message in a client's chat to its portal contacts, event key `conversation.chat_message`, refs `messageId`, `threadId` and `clientId`; compliance-service for AML re-review reminders to a file's preparer and reviewer, AX09, outbox, event key `compliance.aml.rereview_due`, refs `amlFileId` and `clientId`; the others are design, AX01)
   notification-service_receiveNotifyRequested:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
@@ -2295,7 +2299,7 @@ components:
         rating: { type: string, enum: [low, medium, high], description: Risk rating code }
     ComplianceAmlRereviewDue:
       type: object
-      description: "An AML file is due for re-review. Design (AX01, not built)."
+      description: "An approved AML file is due for re-review. Published by compliance-service's sweep through its outbox (AX09)."
       required: [eventId, occurredAt, firmId, amlFileId, clientId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }

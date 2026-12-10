@@ -2,12 +2,15 @@ package bg.taxfiller.compliance
 
 import bg.taxfiller.compliance.model.RecordKinds
 import bg.taxfiller.compliance.model.RiskAnswers
+import bg.taxfiller.compliance.model.ScreeningRequest
+import bg.taxfiller.compliance.service.ManualScreening
 import bg.taxfiller.compliance.service.PlaceholderRiskScoring
 import bg.taxfiller.testing.assertEveryEndpointDeclaresAccess
 import bg.taxfiller.testing.assertLayeredArchitecture
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class ArchitectureTest {
     @Test
@@ -34,5 +37,12 @@ class ArchitectureTest {
         val high = scoring.rate(RiskAnswers("NL", "yes", "no", "complex"))
         high.rating shouldBe "high"
         high.reasons shouldContainExactly listOf("country", "cash", "owners")
+    }
+
+    @Test
+    fun `screening is manual, whoever records the check answers for it`() {
+        val outcome = ManualScreening().screen(ScreeningRequest(UUID.randomUUID(), UUID.randomUUID(), "member-sub"))
+        outcome.method shouldBe "manual"
+        outcome.checkedBy shouldBe "member-sub"
     }
 }
