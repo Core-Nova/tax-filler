@@ -49,9 +49,33 @@ class DecisionRecordsTest {
                 ),
             )
         DecisionRecords.toJson(record).contains("\"owner\":null") shouldBe true
-        DecisionRecords.canonicalJson(record) shouldBe DecisionRecords.toJson(record).replace("\"owner\":null,", "")
+        DecisionRecords.canonicalJson(record) shouldBe
+            DecisionRecords.toJson(record).replace("\"owner\":null,", "").replace("\"firmId\":null,", "")
         val owned = record.copy(owner = "00000000-0000-4000-8000-0000000000a1")
-        DecisionRecords.canonicalJson(owned) shouldBe DecisionRecords.toJson(owned)
+        DecisionRecords.canonicalJson(owned) shouldBe DecisionRecords.toJson(owned).replace("\"firmId\":null,", "")
+    }
+
+    @Test
+    fun `the canonical form leaves out a null firm and keeps a set one`() {
+        val record =
+            DecisionRecords.of(
+                DecisionInput(
+                    Subject.Person("00000000-0000-4000-8000-0000000000f2"),
+                    Permission.JOB_READ,
+                    Resource("job", "00000000-0000-4000-8000-0000000000f4", null, firm = "00000000-0000-4000-8000-0000000000f1"),
+                    Decision.Deny(DenyReason.PERMISSION_MISSING),
+                ),
+                DecisionMeta(
+                    UUID.fromString("10000000-0000-4000-8000-000000000002"),
+                    Instant.parse("2026-11-29T10:15:30.123Z"),
+                    "filing-service",
+                ),
+            )
+        record.firmId shouldBe "00000000-0000-4000-8000-0000000000f1"
+        DecisionRecords.canonicalJson(record) shouldBe DecisionRecords.toJson(record).replace("\"owner\":null,", "")
+        val outside = record.copy(firmId = null)
+        DecisionRecords.canonicalJson(outside) shouldBe
+            DecisionRecords.toJson(outside).replace("\"owner\":null,", "").replace("\"firmId\":null,", "")
     }
 
     @TestFactory
@@ -116,7 +140,7 @@ class DecisionRecordsTest {
     }
 
     private fun resource(raw: Map<String, Any?>): Resource =
-        Resource(raw["type"] as String, raw["id"] as String, raw["owner"] as String?, raw["taxYear"] as Int?)
+        Resource(raw["type"] as String, raw["id"] as String, raw["owner"] as String?, raw["taxYear"] as Int?, firm = raw["firm"] as String?)
 
     private fun decision(raw: Map<String, Any?>): Decision =
         if (raw["decision"] == "deny") {

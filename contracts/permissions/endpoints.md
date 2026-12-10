@@ -15,6 +15,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
 | GET | `/v1/audit/me` | `audit.read.own` | @Requires |
+| GET | `/v1/audit/firm` | `audit.read.firm` | @Requires |
 | GET | `/v1/audit/chain/{day}` | `audit.read.all` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |

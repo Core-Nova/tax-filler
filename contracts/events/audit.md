@@ -20,6 +20,7 @@ Shared examples, run by the Kotlin, TypeScript and Python builders:
 | `permission` | The catalogue key decided (`case.read`). An endpoint that needs two permissions produces two records |
 | `resourceType`, `resourceId` | What was asked about. The id only when it is a UUID; anything else (a value a caller typed in a path) is null |
 | `owner` | Whose data it is: the resource's owner (a token `sub`); null for platform records and records not found. **Minor, additive change to schemaVersion 1** (2026-11-30, PV09): every builder sends it, readers accept records without it |
+| `firmId` | The firm the decided resource belongs to (`Resource.firm`); null outside a firm. **Minor, additive change to schemaVersion 1** (2026-12-10, AX11): every builder sends it, readers accept records without it |
 | `result`, `reason` | `allow` or `deny`; the deny reason (catalogue `denyReasons`) or null |
 | `needsSecondApprover` | An allow that still has to go through the second-approver workflow |
 | `requestId`, `traceId` | The request's `X-Request-Id`; the trace id when a tracer runs (none does yet, so null) |
@@ -76,12 +77,13 @@ back. The service's outbox relay publishes it; its publisher also makes sure of 
 audit-service stores every record in `decision_record` (all fields above plus `received_at`, `day`, `seq`, `prev_hash`,
 `hash`). Rows form one chain per UTC day of receipt: `hash = sha256(prev_hash + canonical JSON)`, where the canonical
 JSON is `DecisionRecords.canonicalJson`: `toJson` of the record with its time normalised to UTC milliseconds and
-`owner` left out when null, so records stored before `owner` existed still verify; other fields a later additive change
+`owner` and `firmId` left out when null, so records stored before those fields existed still verify; other fields a later additive change
 brings are ignored (tolerant reader) and not hashed. A record whose `schemaVersion` is missing or below 1, or that lacks a required
 field, is dropped with a warning naming the reason. Duplicates (same `decisionId`) are acknowledged and not stored again.
 UPDATE, DELETE and TRUNCATE are refused by a trigger; only the retention function removes days older than 1 January
 five years before the current year. `GET /v1/audit/me` ("who saw my data": records whose `subject` or `owner` is the
-caller, made by someone else) and `GET /v1/audit/chain/{day}` are in
+caller, made by someone else), `GET /v1/audit/firm` (the active firm's access log: records whose `firmId` is the
+caller's firm, by anyone; `audit.read.firm`, partners only) and `GET /v1/audit/chain/{day}` are in
 [openapi/audit.yaml](../openapi/audit.yaml).
 
 ## Metrics

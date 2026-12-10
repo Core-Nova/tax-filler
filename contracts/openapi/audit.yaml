@@ -12,11 +12,13 @@ info:
     - `GET /v1/audit/me`: "who saw my data" for the signed-in person: decisions about their data (`subject` or
       `owner` is them) made by someone else (their accountant, a staff member, a service), newest first. Their own
       actions are left out.
+    - `GET /v1/audit/firm`: the active firm's access log for its partners (AX11): every decision about the firm's
+      records (`firmId` is the caller's active firm), by anyone, newest first.
     - `GET /v1/audit/chain/{day}`: recomputes one day's hash chain and says whether it is intact (staff).
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`); every operation is checked with the
     shared decision function (`x-permission`). This service's own decision records are written straight into its
-    trail (no outbox); a staff request whose record cannot be written is refused with 503 `audit_unavailable`.
+    trail (no outbox); a staff or firm member's request whose record cannot be written is refused with 503 `audit_unavailable`.
 
     **No personal data.** Entries hold codes and opaque ids only: the actor's id is the token `sub` of the person or
     the client id of the service; no name, e-mail, identifier or value. Errors are problem details
@@ -63,6 +65,41 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/audit/firm:
+    get:
+      tags: [audit]
+      operationId: listFirmAccess
+      summary: Who reached the active firm's records (partners)
+      description: |
+        AX11. Records whose `firmId` (added to `audit.decision.v1`) is the caller's active firm (token `ws`), by
+        anyone: members, portal contacts, staff and services, the partner's own reads included; allows and refusals
+        (`result`), newest first (by decision time, then decision id). Checked on the active firm with
+        `audit.read.firm`, which only the `partner` firm role holds: another firm role is 403 `permission_missing`, a
+        caller without an active firm 404 `not_found`. Records stored before `firmId` existed have no firm and are not
+        listed. Codes and opaque ids only, never a name. Paging as in `GET /v1/audit/me` (400 `invalid_limit` or
+        `invalid_cursor`).
+      x-permission: audit.read.firm
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page (opaque)
+          schema: { type: string, maxLength: 200 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/audit/chain/{day}:
     get:
@@ -134,6 +171,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotFound:
+      description: "`not_found`: the caller has no active firm"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Problem:
       description: Error (problem details with a stable `code`)
       content:
@@ -188,9 +230,9 @@ components:
       properties:
         relationship:
           type: [string, 'null']
-          enum: [owner, delegate, staff, service, null]
-          description: Why it was allowed; null on a refusal
-        bundle: { type: [string, 'null'], description: '`delegate`, a staff role (`SUPPORT`) or a service name; null on a refusal' }
+          enum: [owner, delegate, staff, service, member, contact, null]
+          description: Why it was allowed (`member` and `contact` in a firm's log); null on a refusal
+        bundle: { type: [string, 'null'], description: '`delegate`, a staff role (`SUPPORT`), a firm role (`accountant`) or a service name; null on a refusal' }
         id: { type: string, description: 'The acting party: token `act.sub`, else the token `sub` (staff id or service client id)' }
     ChainReport:
       type: object

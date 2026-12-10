@@ -1,7 +1,7 @@
 # audit-service
 
 The audit trail (PV09): every access decision record (`audit.decision.v1`) stored once, append-only, in one hash chain
-per day; "who saw my data" for the person; a chain check for staff. Contract:
+per day; "who saw my data" for the person; the firm's access log for its partners; a chain check for staff. Contract:
 [openapi/audit.yaml](../../contracts/openapi/audit.yaml); events: [events/audit.md](../../contracts/events/audit.md);
 rules: [SKILL.md](SKILL.md).
 

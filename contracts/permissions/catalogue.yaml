@@ -127,6 +127,9 @@ permissions:
   firm.members.manage:
     description: Invite, change and deactivate members and hand over their work
     audience: firm
+  audit.read.firm:
+    description: Read who reached the firm's records (audit trail of the firm)
+    audience: firm
   client.read:
     description: Read client groups, entities, contacts, facts and engagements
     audience: firm
@@ -274,6 +277,7 @@ firmRoles:
       - firm.read
       - firm.manage
       - firm.members.manage
+      - audit.read.firm
       - client.read
       - client.write
       - client.assign

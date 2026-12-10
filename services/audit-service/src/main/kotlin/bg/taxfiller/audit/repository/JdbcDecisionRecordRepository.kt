@@ -56,6 +56,7 @@ class JdbcDecisionRecordRepository(
                 row.resourceType,
                 row.resourceId,
                 row.owner,
+                row.firmId,
                 row.result,
                 row.reason,
                 row.needsSecondApprover,
@@ -100,6 +101,25 @@ class JdbcDecisionRecordRepository(
             ).query { rs, _ -> entity(rs) }
             .list()
 
+    override fun inFirm(query: FirmAccessQuery): List<DecisionRecordEntity> =
+        jdbc
+            .sql(
+                """
+                select * from decision_record
+                where firm_id = ?
+                  and (?::timestamptz is null or (decided_at, decision_id) < (?::timestamptz, ?::uuid))
+                order by decided_at desc, decision_id desc
+                limit ?
+                """.trimIndent(),
+            ).params(
+                query.firmId,
+                query.beforeTime?.let(Timestamp::from),
+                query.beforeTime?.let(Timestamp::from),
+                query.beforeId,
+                query.limit,
+            ).query { rs, _ -> entity(rs) }
+            .list()
+
     override fun purgeBefore(cutoff: LocalDate): Long =
         jdbc
             .sql("select purge_decision_records(?)")
@@ -136,6 +156,7 @@ class JdbcDecisionRecordRepository(
             resourceType = rs.getString("resource_type"),
             resourceId = rs.getString("resource_id"),
             owner = rs.getString("owner"),
+            firmId = rs.getString("firm_id"),
             result = rs.getString("result"),
             reason = rs.getString("reason"),
             needsSecondApprover = rs.getBoolean("needs_second_approver"),
@@ -156,9 +177,9 @@ class JdbcDecisionRecordRepository(
             """
             insert into decision_record (
                 decision_id, schema_version, decided_at, service, subject, actor, relationship, bundle, permission,
-                resource_type, resource_id, owner, result, reason, needs_second_approver, request_id, trace_id,
+                resource_type, resource_id, owner, firm_id, result, reason, needs_second_approver, request_id, trace_id,
                 received_at, day, seq, prev_hash, hash
-            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict (decision_id) do nothing
             """.trimIndent()
     }

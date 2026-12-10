@@ -128,6 +128,7 @@ class DecisionAuditTest {
                 "usage.read",
                 "audit.read.all",
                 "firm.read",
+                "audit.read.firm",
                 "client.read",
                 "client.restricted.read",
                 "job.read",

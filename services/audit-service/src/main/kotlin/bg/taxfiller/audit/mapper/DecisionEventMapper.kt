@@ -67,6 +67,7 @@ class DecisionEventMapper(
             resourceType = node.path("resourceType").textValue(),
             resourceId = text(node, "resourceId")?.takeIf(::isUuid),
             owner = text(node, "owner"),
+            firmId = text(node, "firmId")?.takeIf(::isUuid),
             result = node.path("result").textValue(),
             reason = text(node, "reason"),
             needsSecondApprover = node.path("needsSecondApprover").asBoolean(false),

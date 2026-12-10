@@ -229,6 +229,12 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="firm",
         in_person=False,
     ),
+    "audit.read.firm": Permission(
+        key="audit.read.firm",
+        description="Read who reached the firm's records (audit trail of the firm)",
+        audience="firm",
+        in_person=False,
+    ),
     "client.read": Permission(
         key="client.read",
         description="Read client groups, entities, contacts, facts and engagements",
@@ -469,7 +475,7 @@ ROLE_NAMES: Final[frozenset[str]] = frozenset(ROLES)
 FIRM_ROLES: Final[dict[str, Bundle]] = {
     "partner": Bundle(
         description="Runs the firm; approves high-risk clients, credits and other members' time",
-        permissions=frozenset({"firm.read", "firm.manage", "firm.members.manage", "client.read", "client.write", "client.assign", "client.offboard", "client.restricted.read", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "time.approve", "invoice.read", "invoice.issue", "invoice.credit", "aml.read", "aml.write", "aml.approve", "mail.read", "mail.send", "triage.manage", "comment.write", "automation.manage", "report.read"}),
+        permissions=frozenset({"firm.read", "firm.manage", "firm.members.manage", "audit.read.firm", "client.read", "client.write", "client.assign", "client.offboard", "client.restricted.read", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "time.approve", "invoice.read", "invoice.issue", "invoice.credit", "aml.read", "aml.write", "aml.approve", "mail.read", "mail.send", "triage.manage", "comment.write", "automation.manage", "report.read"}),
         conditional={},
     ),
     "accountant": Bundle(

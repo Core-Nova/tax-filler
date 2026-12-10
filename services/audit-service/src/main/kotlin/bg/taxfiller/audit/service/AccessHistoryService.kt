@@ -1,11 +1,13 @@
 package bg.taxfiller.audit.service
 
+import bg.taxfiller.audit.entity.DecisionRecordEntity
 import bg.taxfiller.audit.mapper.AccessCursorCodec
 import bg.taxfiller.audit.mapper.DecisionEntityMapper
 import bg.taxfiller.audit.model.AccessCursor
 import bg.taxfiller.audit.model.AccessPage
 import bg.taxfiller.audit.repository.AccessQuery
 import bg.taxfiller.audit.repository.DecisionAccessReader
+import bg.taxfiller.audit.repository.FirmAccessQuery
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
 import java.util.UUID
@@ -14,6 +16,10 @@ import java.util.UUID
  * "Who saw my data": records about the caller (`subject` or `owner` = token `sub`) made by someone else: a delegate
  * acting for them, a staff member or a service on their data. Their own actions are left out, newest first. The permission check
  * (`audit.read.own` on the caller's own account) runs before this.
+ *
+ * A firm's access log (AX11): every record about the firm's records (`firmId` = the caller's active firm), by members,
+ * portal contacts, staff and services, refusals included, newest first. The check (`audit.read.firm` on the active
+ * firm, partners only) runs before this.
  */
 class AccessHistoryService(
     private val reader: DecisionAccessReader,
@@ -25,8 +31,30 @@ class AccessHistoryService(
         limit: String?,
     ): AccessPage {
         val size = limitOf(limit)
-        val after = cursor?.let { AccessCursorCodec.decode(it) ?: throw bad("invalid_cursor") }
-        val rows = reader.actedOnBySomeoneElse(AccessQuery(subject, after?.time, after?.decisionId?.let(UUID::fromString), size + 1))
+        val after = cursorOf(cursor)
+        return pageOf(
+            reader.actedOnBySomeoneElse(AccessQuery(subject, after?.time, after?.decisionId?.let(UUID::fromString), size + 1)),
+            size,
+        )
+    }
+
+    fun forFirm(
+        firmId: String,
+        cursor: String?,
+        limit: String?,
+    ): AccessPage {
+        val size = limitOf(limit)
+        val after = cursorOf(cursor)
+        return pageOf(reader.inFirm(FirmAccessQuery(firmId, after?.time, after?.decisionId?.let(UUID::fromString), size + 1)), size)
+    }
+
+    private fun cursorOf(text: String?): AccessCursor? = text?.let { AccessCursorCodec.decode(it) ?: throw bad("invalid_cursor") }
+
+    /** [rows] holds one more than [size] when there is a next page. */
+    private fun pageOf(
+        rows: List<DecisionRecordEntity>,
+        size: Int,
+    ): AccessPage {
         val items = rows.take(size).map(mapper::toAccessEntry)
         val next = if (rows.size > size) items.last().let { AccessCursor(it.time, it.decisionId) } else null
         return AccessPage(items, next)

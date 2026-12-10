@@ -1821,8 +1821,8 @@ components:
       type: object
       description: |
         Shared examples: `contracts/permissions/decision-records.yaml` (Kotlin, TypeScript and Python builders run them).
-        Every key is present (null when it does not apply), except `owner`, which records published before it was added
-        lack. No names, identifiers or amounts.
+        Every key is present (null when it does not apply), except `owner` and `firmId`, which records published before
+        they were added lack. No names, identifiers or amounts.
       additionalProperties: false
       required:
         - schemaVersion
@@ -1858,7 +1858,7 @@ components:
         actor: { type: [string, 'null'], description: 'Token `act.sub`: who acts for the subject; null without a delegate' }
         relationship:
           type: [string, 'null']
-          enum: [owner, delegate, staff, service, null]
+          enum: [owner, delegate, staff, service, member, contact, null]
           description: Why the caller may touch the record; null on a deny
         bundle:
           type: [string, 'null']
@@ -1875,6 +1875,13 @@ components:
             Whose data it is: the resource's owner (a token `sub`), null for platform records and records not found.
             Optional: added to schemaVersion 1 as a minor, additive change (2026-11-30, PV09); producers send it, a
             reader must accept a record without it. audit-service uses it for "who saw my data".
+        firmId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            The firm the record belongs to (`Resource.firm`), null outside a firm. Optional: added to schemaVersion 1
+            as a minor, additive change (2026-12-10, AX11); producers send it, a reader must accept a record without
+            it. audit-service uses it for a firm's access log (`GET /v1/audit/firm`).
         result: { type: string, enum: [allow, deny] }
         reason:
           type: [string, 'null']
@@ -1889,6 +1896,9 @@ components:
             - staff_client_required
             - break_glass_required
             - case_locked
+            - member_inactive
+            - partner_only
+            - reviewer_must_differ
             - null
           description: The deny reason (catalogue `denyReasons`); null on an allow
         needsSecondApprover: { type: boolean, description: An allow that still needs the second-approver workflow }

@@ -20,21 +20,25 @@ subjects:
   support: { sub: 00000000-0000-4000-8000-0000000000c1, roles: [SUPPORT] }
   admin: { sub: 00000000-0000-4000-8000-0000000000c2, roles: [ADMIN] }
   member: { sub: 00000000-0000-4000-8000-0000000000f2, roles: [ACCOUNTANT], ws: 00000000-0000-4000-8000-0000000000f1, wsRoles: [accountant] }
+  partner: { sub: 00000000-0000-4000-8000-0000000000f5, roles: [ACCOUNTANT], ws: 00000000-0000-4000-8000-0000000000f1, wsRoles: [partner] }
   contact: { sub: 00000000-0000-4000-8000-0000000000f3, roles: [TAX_USER], ws: 00000000-0000-4000-8000-0000000000f1, wsRoles: [contact] }
   filing: { service: filing-service }
 
-# Named resources: `type`, `id`, `owner` (optional), `taxYear` (optional).
+# Named resources: `type`, `id`, `owner` (optional), `taxYear` (optional), `firm` (optional, the firm a firm record
+# belongs to).
 resources:
   case-2025: { type: case, id: 00000000-0000-4000-8000-0000000000d1, owner: 00000000-0000-4000-8000-0000000000a1, taxYear: 2025 }
   typed-id: { type: case, id: '8001010000' }
   platform: { type: platform, id: '-' }
   rulepack: { type: rulepack, id: 00000000-0000-4000-8000-0000000000e1 }
-  firm-job: { type: job, id: 00000000-0000-4000-8000-0000000000f4 }
+  firm-job: { type: job, id: 00000000-0000-4000-8000-0000000000f4, firm: 00000000-0000-4000-8000-0000000000f1 }
+  active-firm: { type: firm, id: 00000000-0000-4000-8000-0000000000f1, firm: 00000000-0000-4000-8000-0000000000f1 }
 
 # Each case: `subject`, `permission`, `resource` (names above), `decision` (as `expect` in vectors.yaml), `decisionId`,
 # optional `requestId`, `traceId`, `service`, `time`, `sampling`; `draw` is the random number in [0, 1) the sampling
 # compares with the rate (kept when draw < rate). `expect.record` is the JSON payload, every key present. `owner` is the
 # resource's owner (null for platform records and for records not found); added in schemaVersion 1 as a minor change.
+# `firmId` is the resource's firm (null outside a firm); added the same way (AX11).
 cases:
   - name: an owner reading their own case is sampled out at the default read rate
     subject: owner
@@ -60,6 +64,7 @@ cases:
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
+        firmId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -90,6 +95,7 @@ cases:
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
+        firmId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -121,6 +127,7 @@ cases:
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
+        firmId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -151,6 +158,7 @@ cases:
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
+        firmId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -181,6 +189,7 @@ cases:
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
+        firmId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -211,6 +220,7 @@ cases:
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
+        firmId: null
         result: deny
         reason: grant_year_mismatch
         needsSecondApprover: false
@@ -241,6 +251,7 @@ cases:
         resourceType: case
         resourceId: null
         owner: null
+        firmId: null
         result: deny
         reason: not_found
         needsSecondApprover: false
@@ -272,6 +283,7 @@ cases:
         resourceType: platform
         resourceId: null
         owner: null
+        firmId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -302,6 +314,7 @@ cases:
         resourceType: rulepack
         resourceId: 00000000-0000-4000-8000-0000000000e1
         owner: null
+        firmId: null
         result: allow
         reason: null
         needsSecondApprover: true
@@ -331,6 +344,7 @@ cases:
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
+        firmId: null
         result: deny
         reason: break_glass_required
         needsSecondApprover: false
@@ -361,6 +375,7 @@ cases:
         resourceType: case
         resourceId: 00000000-0000-4000-8000-0000000000d1
         owner: 00000000-0000-4000-8000-0000000000a1
+        firmId: null
         result: allow
         reason: null
         needsSecondApprover: false
@@ -390,6 +405,7 @@ cases:
         resourceType: job
         resourceId: 00000000-0000-4000-8000-0000000000f4
         owner: null
+        firmId: 00000000-0000-4000-8000-0000000000f1
         result: allow
         reason: null
         needsSecondApprover: false
@@ -419,6 +435,7 @@ cases:
         resourceType: job
         resourceId: 00000000-0000-4000-8000-0000000000f4
         owner: null
+        firmId: 00000000-0000-4000-8000-0000000000f1
         result: deny
         reason: permission_missing
         needsSecondApprover: false
@@ -448,6 +465,38 @@ cases:
         resourceType: job
         resourceId: 00000000-0000-4000-8000-0000000000f4
         owner: null
+        firmId: 00000000-0000-4000-8000-0000000000f1
+        result: allow
+        reason: null
+        needsSecondApprover: false
+        requestId: null
+        traceId: null
+
+  - name: a partner reading the firm's access log carries the firm (AX11)
+    subject: partner
+    permission: audit.read.firm
+    resource: active-firm
+    decision: { decision: allow, relationship: member, bundle: partner }
+    decisionId: 10000000-0000-4000-8000-000000000024
+    service: audit-service
+    draw: 0.999
+    expect:
+      recorded: true
+      failsClosed: true
+      record:
+        schemaVersion: 1
+        decisionId: 10000000-0000-4000-8000-000000000024
+        time: '2026-11-29T10:15:30.123Z'
+        service: audit-service
+        subject: 00000000-0000-4000-8000-0000000000f5
+        actor: null
+        relationship: member
+        bundle: partner
+        permission: audit.read.firm
+        resourceType: firm
+        resourceId: 00000000-0000-4000-8000-0000000000f1
+        owner: null
+        firmId: 00000000-0000-4000-8000-0000000000f1
         result: allow
         reason: null
         needsSecondApprover: false

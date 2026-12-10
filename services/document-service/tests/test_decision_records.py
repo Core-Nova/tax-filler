@@ -46,7 +46,9 @@ def _subject(raw: dict[str, Any]) -> Subject:
 
 
 def _resource(raw: dict[str, Any]) -> Resource:
-    return Resource(raw["type"], str(raw["id"]), raw.get("owner"), raw.get("taxYear"))
+    return Resource(
+        raw["type"], str(raw["id"]), raw.get("owner"), raw.get("taxYear"), firm=raw.get("firm")
+    )
 
 
 def _decision(raw: dict[str, Any]) -> Decision:

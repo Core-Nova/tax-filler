@@ -250,6 +250,75 @@ class AuditTrailTest {
     }
 
     @Test
+    fun `AX11 a partner sees every access to the firm's records, newest first, and no other firm's`() {
+        val firm = someone()
+        val accountant = someone()
+        val partner = someone()
+        on(freshDay())
+        val older =
+            record(
+                accountant,
+                relationship = "member",
+                time = "2026-11-29T08:00:00.000Z",
+            ).copy(bundle = "accountant", firmId = firm)
+        val refusal = record(accountant, time = "2026-11-29T09:00:00.000Z", result = "deny").copy(firmId = firm)
+        listOf(older, refusal, record(someone()).copy(firmId = someone()), record(accountant)).forEach { records.append(it) }
+        // a payload published before `firmId` existed (no key at all) is still read, with no firm
+        val legacy = record(accountant, relationship = "member", time = "2026-11-29T07:00:00.000Z")
+        ingest.ingest(DecisionRecords.toJson(legacy).replace("\"firmId\":null,", "").toByteArray())
+        val bearer = "Bearer ${tokens.member(partner, firm, listOf("partner"))}"
+
+        mvc.get("/v1/audit/firm?limit=1") { header("Authorization", bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].decisionId") { value(refusal.decisionId) }
+            jsonPath("$.items[0].result") { value("deny") }
+            jsonPath("$.items[0].actor.id") { value(accountant) }
+            jsonPath("$.nextCursor") { exists() }
+        }
+        mvc.get("/v1/audit/firm") { header("Authorization", bearer) }.andExpect {
+            status { isOk() }
+            // the two records above, then the partner's own two reads (decided at the test clock, earlier)
+            jsonPath("$.items.length()") { value(4) }
+            jsonPath("$.items[1].decisionId") { value(older.decisionId) }
+            jsonPath("$.items[1].actor.relationship") { value("member") }
+            jsonPath("$.items[1].actor.bundle") { value("accountant") }
+            jsonPath("$.items[2].permission") { value("audit.read.firm") }
+            jsonPath("$.items[2].actor.id") { value(partner) }
+        }
+        val day = LocalDate.ofInstant(clock.now, java.time.ZoneOffset.UTC)
+        val stored = repository.page(day, 0, 10)
+        stored.first { it.decisionId.toString() == older.decisionId }.firmId shouldBe firm
+        stored.first { it.decisionId.toString() == legacy.decisionId }.firmId shouldBe null
+        chains.verify(day.toString()).ok shouldBe true
+        // the partner's own reads (two pages) are recorded with the firm
+        jdbc.queryForObject(
+            "select count(*) from decision_record where subject = ? and permission = 'audit.read.firm' and firm_id = ?",
+            Long::class.java,
+            partner,
+            firm,
+        ) shouldBe 2L
+    }
+
+    @Test
+    fun `AX11 the firm's access log is for partners of the active firm only`() {
+        val firm = someone()
+        mvc
+            .get("/v1/audit/firm") { header("Authorization", "Bearer ${tokens.member(someone(), firm, listOf("accountant"))}") }
+            .andExpect { status { isForbidden() } }
+        mvc.get("/v1/audit/firm") { header("Authorization", "Bearer ${tokens.user(someone())}") }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/audit/firm").andExpect { status { isUnauthorized() } }
+        mvc
+            .get(
+                "/v1/audit/firm?limit=0",
+            ) { header("Authorization", "Bearer ${tokens.member(someone(), firm, listOf("partner"))}") }
+            .andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("invalid_limit") }
+            }
+    }
+
+    @Test
     fun `the list needs a signed-in owner and valid paging`() {
         val me = someone()
         mvc.get("/v1/audit/me").andExpect { status { isUnauthorized() } }

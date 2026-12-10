@@ -37,12 +37,23 @@ data class AccessQuery(
     val limit: Int,
 )
 
+/** Position in the newest-first list of a firm's records. */
+data class FirmAccessQuery(
+    val firmId: String,
+    val beforeTime: Instant?,
+    val beforeId: UUID?,
+    val limit: Int,
+)
+
 /**
  * "Who saw my data": records about the person (`subject` or `owner` is them) made by someone else (the acting person,
  * `actor` or else `subject`, is not them), newest first.
  */
 interface DecisionAccessReader {
     fun actedOnBySomeoneElse(query: AccessQuery): List<DecisionRecordEntity>
+
+    /** A firm's access log: every record whose `firm_id` is the firm, by anyone, newest first (AX11). */
+    fun inFirm(query: FirmAccessQuery): List<DecisionRecordEntity>
 }
 
 /** Removes days past the retention period, through the database's own purge function. */

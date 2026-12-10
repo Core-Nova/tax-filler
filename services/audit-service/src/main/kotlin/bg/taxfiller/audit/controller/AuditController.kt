@@ -28,6 +28,14 @@ class AuditController(
         @RequestParam(required = false) limit: String?,
     ): AccessPageDto = mapper.toDto(access.forSubject(principal.subject, cursor, limit))
 
+    @GetMapping("/audit/firm")
+    @Requires("audit.read.firm", resource = ResourceTypes.ACTIVE_FIRM)
+    fun firm(
+        principal: Principal,
+        @RequestParam(required = false) cursor: String?,
+        @RequestParam(required = false) limit: String?,
+    ): AccessPageDto = mapper.toDto(access.forFirm(requireNotNull(principal.ws), cursor, limit))
+
     @GetMapping("/audit/chain/{day}")
     @Requires("audit.read.all")
     fun chain(

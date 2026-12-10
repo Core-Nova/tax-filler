@@ -34,6 +34,7 @@ export type Permission =
   | 'firm.read'
   | 'firm.manage'
   | 'firm.members.manage'
+  | 'audit.read.firm'
   | 'client.read'
   | 'client.write'
   | 'client.assign'
@@ -269,6 +270,11 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     audience: 'firm',
     inPerson: false,
   },
+  'audit.read.firm': {
+    description: "Read who reached the firm's records (audit trail of the firm)",
+    audience: 'firm',
+    inPerson: false,
+  },
   'client.read': {
     description: 'Read client groups, entities, contacts, facts and engagements',
     audience: 'firm',
@@ -491,6 +497,7 @@ export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = {
       'firm.read',
       'firm.manage',
       'firm.members.manage',
+      'audit.read.firm',
       'client.read',
       'client.write',
       'client.assign',

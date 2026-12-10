@@ -53,6 +53,7 @@ function toResource(raw: Raw): Resource {
     owner: raw.owner as string | undefined,
     taxYear: raw.taxYear as number | undefined,
     locked: false,
+    firm: raw.firm as string | undefined,
   };
 }
 

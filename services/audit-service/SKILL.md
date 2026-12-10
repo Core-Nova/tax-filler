@@ -24,7 +24,7 @@ The canonical JSON is `DecisionRecords.toJson` (libs/security) of the record wit
 milliseconds. Ids and codes only: no names, e-mails, identifiers or values, ever.
 
 `subject` is the token `sub` (whose data the token is for), `actor` the token `act.sub`, `owner` whose data the
-resource is (V2). This replaces the planned
+resource is (V2), `firm_id` the firm the resource belongs to (V3, AX11). This replaces the planned
 `audit_event` shape of the first draft of this page (IP and user-agent hashes are not collected).
 
 ## Rules
@@ -63,6 +63,10 @@ resource is (V2). This replaces the planned
   acting in person is not. Items:
   `decisionId`, `time`, `actor {relationship, bundle, id}`, `service`, `permission`, `resourceType`, `result`. The
   client shows a label from `relationship`/`bundle` ("your accountant", "support", "service filing-service").
+- `GET /v1/audit/firm?cursor=&limit=` (`audit.read.firm` on the active firm, `ResourceTypes.ACTIVE_FIRM`; only the
+  `partner` firm role holds it; AX11): every record whose `firm_id` is the caller's active firm (`ws`), by anyone
+  (members, portal contacts, staff, services, the partners' own reads), allows and refusals, newest first. Same items
+  and paging as `/v1/audit/me`. Another firm role is 403 `permission_missing`, no active firm 404.
 - `GET /v1/audit/chain/{day}` (`audit.read.all`): `{day, records, ok, lastHash, brokenAtSeq, problem}`.
 - The BFF relays the first as `GET /api/v1/account/data-access`.
 
@@ -70,11 +74,16 @@ resource is (V2). This replaces the planned
 from `Resource.owner`. The hash covers it only when set (`DecisionRecords.canonicalJson`), so rows stored before it
 existed verify unchanged; those rows match "who saw my data" on `subject` only.
 
+**`firmId`** (V3, nullable, column `firm_id`, partial index with the time): the firm of the decided resource
+(`Resource.firm`), added to `audit.decision.v1` the same way (AX11). Hashed only when set, like `owner`, so older rows
+and chains verify unchanged; a value that is not a UUID is dropped on reading. Rows stored before it have no firm and
+are not in a firm's log.
+
 Not built yet: the accountant's "my actions" view, a security-team query API, monthly partitions.
 
 ## Tests
 
 `UnitTests.kt` (hash, tolerant reader, cursor, retention cutoff, layers, every endpoint declares access) and
 `AuditTrailTest.kt` (chain and idempotency, consumer path, refused UPDATE/DELETE/TRUNCATE, tamper detection, retention
-floor, erasure, `/v1/audit/me` filtering and paging, the chain endpoint's permission and its own records). Fixtures use
+floor, erasure, `/v1/audit/me` filtering and paging, the firm's log and its permission, the chain endpoint's permission and its own records). Fixtures use
 random UUIDs only.

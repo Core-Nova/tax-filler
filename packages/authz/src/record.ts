@@ -19,6 +19,8 @@ export interface DecisionRecord {
   readonly resourceId: string | null;
   /** Whose data it is (`Resource.owner`); null for platform records. Added to schemaVersion 1 (minor, additive). */
   readonly owner: string | null;
+  /** The firm the record belongs to (`Resource.firm`); null outside a firm. Added to schemaVersion 1 (AX11, additive). */
+  readonly firmId: string | null;
   readonly result: 'allow' | 'deny';
   readonly reason: string | null;
   readonly needsSecondApprover: boolean;
@@ -75,6 +77,7 @@ export function toDecisionRecord(input: DecisionRecordInput): DecisionRecord {
     resourceType: input.resource.type,
     resourceId: UUID_PATTERN.test(input.resource.id) ? input.resource.id : null,
     owner: input.resource.owner ?? null,
+    firmId: input.resource.firm ?? null,
     result: allow ? 'allow' : 'deny',
     reason: deny?.reason ?? null,
     needsSecondApprover: allow?.needsSecondApprover ?? false,

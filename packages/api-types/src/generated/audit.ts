@@ -30,6 +30,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audit/firm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who reached the active firm's records (partners)
+         * @description AX11. Records whose `firmId` (added to `audit.decision.v1`) is the caller's active firm (token `ws`), by
+         *     anyone: members, portal contacts, staff and services, the partner's own reads included; allows and refusals
+         *     (`result`), newest first (by decision time, then decision id). Checked on the active firm with
+         *     `audit.read.firm`, which only the `partner` firm role holds: another firm role is 403 `permission_missing`, a
+         *     caller without an active firm 404 `not_found`. Records stored before `firmId` existed have no firm and are not
+         *     listed. Codes and opaque ids only, never a name. Paging as in `GET /v1/audit/me` (400 `invalid_limit` or
+         *     `invalid_cursor`).
+         */
+        get: operations["listFirmAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/audit/chain/{day}": {
         parameters: {
             query?: never;
@@ -150,11 +176,11 @@ export interface components {
         /** @description Who acted. The client shows a label from `relationship` and `bundle` ("your accountant"); names come later. */
         AccessActor: {
             /**
-             * @description Why it was allowed; null on a refusal
+             * @description Why it was allowed (`member` and `contact` in a firm's log); null on a refusal
              * @enum {string|null}
              */
-            relationship: "owner" | "delegate" | "staff" | "service" | null;
-            /** @description `delegate`, a staff role (`SUPPORT`) or a service name; null on a refusal */
+            relationship: "owner" | "delegate" | "staff" | "service" | "member" | "contact" | null;
+            /** @description `delegate`, a staff role (`SUPPORT`), a firm role (`accountant`) or a service name; null on a refusal */
             bundle: string | null;
             /** @description The acting party: token `act.sub`, else the token `sub` (staff id or service client id) */
             id: string;
@@ -203,6 +229,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["DenyProblem"];
             };
         };
+        /** @description `not_found`: the caller has no active firm */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Error (problem details with a stable `code`) */
         Problem: {
             headers: {
@@ -245,6 +280,35 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listFirmAccess: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

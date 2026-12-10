@@ -114,7 +114,7 @@ writes the rest through the service's outbox and refuses a staff member's or a d
 | `version` | `1` |
 | `defaults` | `service`, `time` (ISO-8601 instant), `sampling` (`ownerReadRate`, `ownerWriteRate`) for every case |
 | `subjects` | Map of name → `sub`, `actor` (optional), `roles`; or `service: <serviceSets key>` |
-| `resources` | Map of name → `type`, `id`, `owner` (optional), `taxYear` (optional) |
+| `resources` | Map of name → `type`, `id`, `owner` (optional), `taxYear` (optional), `firm` (optional: the firm of a firm record, the record's `firmId`) |
 | `cases` | `name`, `subject`, `permission`, `resource`, `decision` (as `expect` in `vectors.yaml`), `decisionId`, optional `requestId`, `traceId`, `service`, `time`, `sampling`; `draw` (the random number in `[0, 1)` the sampling compares, kept when `draw < rate`); `expect`: `recorded` (kept by sampling), `failsClosed` (a lost record refuses the request), `record` (the payload, every key present) |
 
 ## Endpoint matrix

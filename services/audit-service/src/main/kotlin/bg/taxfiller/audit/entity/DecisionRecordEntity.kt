@@ -19,6 +19,8 @@ data class DecisionRecordEntity(
     val resourceId: String?,
     /** Whose data it was; null for platform records and rows stored before the field existed. */
     val owner: String?,
+    /** The firm the record belongs to; null outside a firm and for rows stored before the field existed (AX11). */
+    val firmId: String? = null,
     val result: String,
     val reason: String?,
     val needsSecondApprover: Boolean,

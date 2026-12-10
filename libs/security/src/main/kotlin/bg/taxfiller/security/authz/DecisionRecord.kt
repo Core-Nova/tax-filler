@@ -12,7 +12,9 @@ import java.util.UUID
  * allow; [resourceId] is null unless it is a UUID (a path value that is not one could be anything a caller typed).
  * [owner] is the resource's owner (`Resource.owner`: whose data it is), null for platform records and records not
  * found; added to schemaVersion 1 as a minor, additive change, so audit-service can show staff and service access to
- * the person whose data it was.
+ * the person whose data it was. [firmId] is the firm the decided resource belongs to (`Resource.firm`), null for
+ * records outside a firm; added the same way (AX11), so audit-service can show a firm's partner who reached the
+ * firm's records.
  */
 data class DecisionRecord(
     val schemaVersion: Int = SCHEMA_VERSION,
@@ -27,6 +29,7 @@ data class DecisionRecord(
     val resourceType: String,
     val resourceId: String?,
     val owner: String? = null,
+    val firmId: String? = null,
     val result: String,
     val reason: String?,
     val needsSecondApprover: Boolean,
@@ -66,6 +69,7 @@ data class DecisionMeta(
  */
 object DecisionRecords {
     private val UUID_PATTERN = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+    private val OPTIONAL_KEYS = setOf("owner", "firmId")
     private val TIME_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
 
     fun of(
@@ -85,6 +89,7 @@ object DecisionRecords {
             resourceType = input.resource.type,
             resourceId = input.resource.id.takeIf { UUID_PATTERN.matches(it) },
             owner = input.resource.owner,
+            firmId = input.resource.firm,
             result = if (allow != null) DecisionRecord.RESULT_ALLOW else DecisionRecord.RESULT_DENY,
             reason = (input.decision as? Decision.Deny)?.reason?.code,
             needsSecondApprover = allow?.needsSecondApprover ?: false,
@@ -107,10 +112,16 @@ object DecisionRecords {
     fun toJson(record: DecisionRecord): String = render(fields(record))
 
     /**
-     * The form audit-service hashes: [toJson] without `owner` when it is null, so a record stored before the field
-     * existed hashes the same as before.
+     * The form audit-service hashes: [toJson] without `owner` and `firmId` when they are null, so a record stored
+     * before those fields existed hashes the same as before.
      */
-    fun canonicalJson(record: DecisionRecord): String = render(fields(record).filterNot { (key, value) -> key == "owner" && value == null })
+    fun canonicalJson(record: DecisionRecord): String =
+        render(
+            fields(record).filterNot { (key, value) ->
+                key in OPTIONAL_KEYS &&
+                    value == null
+            },
+        )
 
     private fun render(fields: List<Pair<String, Any?>>): String =
         fields.joinToString(",", "{", "}") { (key, value) -> "${quote(key)}:${jsonValue(value)}" }
@@ -129,6 +140,7 @@ object DecisionRecords {
             "resourceType" to record.resourceType,
             "resourceId" to record.resourceId,
             "owner" to record.owner,
+            "firmId" to record.firmId,
             "result" to record.result,
             "reason" to record.reason,
             "needsSecondApprover" to record.needsSecondApprover,

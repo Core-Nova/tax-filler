@@ -115,6 +115,9 @@ enum class Permission(
     /** Invite, change and deactivate members and hand over their work */
     FIRM_MEMBERS_MANAGE("firm.members.manage", Audience.FIRM, false),
 
+    /** Read who reached the firm's records (audit trail of the firm) */
+    AUDIT_READ_FIRM("audit.read.firm", Audience.FIRM, false),
+
     /** Read client groups, entities, contacts, facts and engagements */
     CLIENT_READ("client.read", Audience.FIRM, false),
 
@@ -310,6 +313,7 @@ object FirmRoleBundles {
                     Permission.FIRM_READ,
                     Permission.FIRM_MANAGE,
                     Permission.FIRM_MEMBERS_MANAGE,
+                    Permission.AUDIT_READ_FIRM,
                     Permission.CLIENT_READ,
                     Permission.CLIENT_WRITE,
                     Permission.CLIENT_ASSIGN,

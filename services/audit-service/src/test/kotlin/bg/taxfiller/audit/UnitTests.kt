@@ -49,7 +49,8 @@ class HashChainTest {
 
     @Test
     fun `a record without owner hashes exactly as before the field existed`() {
-        val legacy = DecisionRecords.toJson(base).replace("\"owner\":null,", "")
+        // a record from before both optional fields existed had neither key
+        val legacy = DecisionRecords.toJson(base).replace("\"owner\":null,", "").replace("\"firmId\":null,", "")
         legacy.contains("\"owner\":") shouldBe false
         val expected =
             java.security.MessageDigest
@@ -58,6 +59,19 @@ class HashChainTest {
                 .joinToString("") { "%02x".format(it) }
         HashChain.hash(HashChain.GENESIS, base) shouldBe expected
         HashChain.hash(HashChain.GENESIS, base.copy(owner = someone())) shouldNotBe expected
+    }
+
+    @Test
+    fun `AX11 a record without firmId hashes exactly as before the field existed`() {
+        val legacy = DecisionRecords.toJson(base).replace("\"owner\":null,", "").replace("\"firmId\":null,", "")
+        legacy.contains("\"firmId\":") shouldBe false
+        val expected =
+            java.security.MessageDigest
+                .getInstance("SHA-256")
+                .digest((HashChain.GENESIS + legacy).toByteArray())
+                .joinToString("") { "%02x".format(it) }
+        HashChain.hash(HashChain.GENESIS, base) shouldBe expected
+        HashChain.hash(HashChain.GENESIS, base.copy(firmId = someone())) shouldNotBe expected
     }
 
     @Test
@@ -72,6 +86,7 @@ class HashChainTest {
 class DecisionEventMapperTest {
     private val mapper = DecisionEventMapper(jacksonObjectMapper())
     private val sample = record(someone(), actor = someone())
+    private val firmSample = sample.copy(firmId = someone())
 
     private fun parse(text: String) = mapper.parse(text.toByteArray())
 
@@ -80,6 +95,13 @@ class DecisionEventMapperTest {
         val parsed = parse(DecisionRecords.toJson(sample))
         parsed.shouldBeInstanceOf<ParsedDecision.Valid>()
         parsed.record shouldBe sample
+    }
+
+    @Test
+    fun `AX11 a firm record round-trips, and a firmId that is not a UUID is dropped`() {
+        (parse(DecisionRecords.toJson(firmSample)) as ParsedDecision.Valid).record shouldBe firmSample
+        val typed = DecisionRecords.toJson(firmSample).replace(firmSample.firmId!!, "Firm Ltd")
+        (parse(typed) as ParsedDecision.Valid).record.firmId shouldBe null
     }
 
     @Test
