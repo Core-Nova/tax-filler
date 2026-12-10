@@ -20,6 +20,7 @@ export const named = {
     leaf: '#15803D',
     amber: '#B45309',
     brick: '#B91C1C',
+    plum: '#6B21A8',
   },
   dark: {
     night: '#12131F',
@@ -37,6 +38,7 @@ export const named = {
     lightLeaf: '#4ADE80',
     lightAmber: '#FB923C',
     lightBrick: '#F87171',
+    lavender: '#D8B4FE',
   },
 } as const;
 
@@ -61,6 +63,8 @@ export const palette = {
     success: l.leaf,
     warning: l.amber,
     error: l.brick,
+    acting: l.plum,
+    onActing: l.white,
   },
   dark: {
     text: d.frost,
@@ -78,6 +82,8 @@ export const palette = {
     success: d.lightLeaf,
     warning: d.lightAmber,
     error: d.lightBrick,
+    acting: d.lavender,
+    onActing: d.night,
   },
 } as const;
 

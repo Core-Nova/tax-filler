@@ -18,6 +18,9 @@ export function SignedInHome({ me }: { me: { id: string; roles: string[] } }) {
       onContinue={() => router.push((home ? hrefForNext(home.next) : '/interview') as Href)}
       onDocuments={() => router.push('/documents' as Href)}
       onAccount={() => router.push('/account' as Href)}
+      onDelegations={() => router.push('/delegations' as Href)}
+      onClients={() => router.push('/accountant/clients' as Href)}
+      onApproval={() => router.push('/approval' as Href)}
       onSignOut={() => void signOut()}
       onToggleLang={toggle}
     />

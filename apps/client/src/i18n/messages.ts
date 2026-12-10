@@ -4,6 +4,7 @@
  * from the server with each question.
  */
 import { accountMessages } from './accountMessages';
+import { delegationMessages } from './delegationMessages';
 import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { homeMessages } from './homeMessages';
@@ -227,6 +228,7 @@ export const messages = {
     ...finishMessages.bg,
     ...homeMessages.bg,
     ...accountMessages.bg,
+    ...delegationMessages.bg,
     ...recordMessages.bg,
     ...updateMessages.bg,
     ...errorMessages.bg,
@@ -446,6 +448,7 @@ export const messages = {
     ...finishMessages.en,
     ...homeMessages.en,
     ...accountMessages.en,
+    ...delegationMessages.en,
     ...recordMessages.en,
     ...updateMessages.en,
     ...errorMessages.en,

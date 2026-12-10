@@ -16,6 +16,8 @@ const REQUIRED: [string, string, string, number][] = [
   ['Haze on Dusk', D.haze, D.dusk, 4.5],
   ['Night on Periwinkle', D.night, D.periwinkle, 4.5],
   ['Dim heather on Dusk (outline)', D.dimHeather, D.dusk, 3],
+  ['White on Plum (acting banner)', L.white, L.plum, 4.5],
+  ['Night on Lavender (acting banner)', D.night, D.lavender, 4.5],
 ];
 
 describe('design document contrast pairs, recomputed from the tokens', () => {

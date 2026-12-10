@@ -9,6 +9,7 @@ import {
 import type { MessageKey } from '../../../i18n/messages';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
+import { useFlag } from '../../flags/useFlag';
 import { hasStarted, type HomeData } from '../model/home';
 import { HomeStages } from './HomeStages';
 
@@ -21,6 +22,9 @@ export function HomeBody({
   onAccount,
   onSignOut,
   onToggleLang,
+  onDelegations,
+  onClients,
+  onApproval,
 }: {
   me: { id: string; roles: string[] };
   home: HomeData | null;
@@ -29,9 +33,15 @@ export function HomeBody({
   onAccount: () => void;
   onSignOut: () => void;
   onToggleLang: () => void;
+  /** The accountant network (flag `accountant.network`): give access, my clients, a return to approve. */
+  onDelegations?: () => void;
+  onClients?: () => void;
+  onApproval?: () => void;
 }) {
   const { t } = useI18n();
   const colors = useColors();
+  const network = useFlag('accountant.network');
+  const isAccountant = me.roles.includes('ACCOUNTANT');
   return (
     <Screen
       footer={
@@ -46,6 +56,23 @@ export function HomeBody({
             label={t('home.documents')}
             onPress={onDocuments}
           />
+          {network && onApproval ? (
+            <LinkButton testID="open-approval" label={t('home.approval')} onPress={onApproval} />
+          ) : null}
+          {network && onDelegations ? (
+            <LinkButton
+              testID="open-delegations"
+              label={t('home.delegations')}
+              onPress={onDelegations}
+            />
+          ) : null}
+          {network && isAccountant && onClients ? (
+            <LinkButton
+              testID="open-clients"
+              label={t('home.accountantClients')}
+              onPress={onClients}
+            />
+          ) : null}
           <LinkButton testID="open-account" label={t('home.account')} onPress={onAccount} />
           <LinkButton testID="sign-out" label={t('home.signOut')} onPress={onSignOut} />
         </>

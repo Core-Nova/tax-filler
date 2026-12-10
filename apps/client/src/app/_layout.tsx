@@ -9,7 +9,10 @@ import { SourceSerif4_700Bold } from '@expo-google-fonts/source-serif-4';
 import { Stack, useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ActingBanner } from '../features/delegation/components/ActingBanner';
+import { PlatformProvider } from '../platform';
 import { Providers, useUpdateRequired } from '../providers';
 
 /** Sends the person to the update screen as soon as the BFF says this version is too old (426). */
@@ -36,11 +39,18 @@ export default function RootLayout() {
   if (!loaded) return null;
   return (
     <SafeAreaProvider>
-      <Providers>
-        <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false, gestureEnabled: true }} />
-        <UpdateGate />
-      </Providers>
+      <PlatformProvider>
+        <Providers>
+          <StatusBar style="auto" />
+          <View style={{ flex: 1 }}>
+            <ActingBanner />
+            <View style={{ flex: 1 }}>
+              <Stack screenOptions={{ headerShown: false, gestureEnabled: true }} />
+            </View>
+          </View>
+          <UpdateGate />
+        </Providers>
+      </PlatformProvider>
     </SafeAreaProvider>
   );
 }

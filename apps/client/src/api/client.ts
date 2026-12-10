@@ -15,6 +15,14 @@ import type {
 import type { ExportDownload, SessionList } from '../features/account/model/types';
 import type { DataAccessPage } from '../features/account/model/dataAccess';
 import type {
+  Acting,
+  ClientEntry,
+  Grant,
+  Invitation,
+  InvitationCreate,
+  MyDelegations,
+} from '../features/delegation/model/delegation';
+import type {
   DetailsResponse,
   FieldError,
   MissingPage,
@@ -307,6 +315,56 @@ export class Api {
     return this.request('POST', `${this.caseBase(caseId)}/approve`, undefined, {
       ifMatch: `"${version}"`,
     });
+  }
+
+  /** The client sends the return back to the accountant with the reason (PV11, in person). */
+  sendBack(caseId: string, version: number, note: string): Promise<CaseInfo> {
+    return this.request(
+      'POST',
+      `${this.caseBase(caseId)}/send-back`,
+      { note },
+      { ifMatch: `"${version}"` },
+    );
+  }
+
+  /** My grants as a client and as an accountant, and the invitations still open. */
+  delegations(): Promise<MyDelegations> {
+    return this.request('GET', '/api/v1/delegations');
+  }
+
+  /** Invites an accountant; the code goes to them by mail and is never in the answer. */
+  inviteAccountant(body: InvitationCreate): Promise<Invitation> {
+    return this.request('POST', '/api/v1/delegations/invitations', body);
+  }
+
+  cancelInvitation(id: string): Promise<void> {
+    return this.request('DELETE', `/api/v1/delegations/invitations/${encodeURIComponent(id)}`);
+  }
+
+  /** Ends a grant the person gave (or, for an accountant, one they hold). */
+  revokeGrant(id: string): Promise<void> {
+    return this.request('DELETE', `/api/v1/delegations/${encodeURIComponent(id)}`);
+  }
+
+  /** The code from the invitation mail goes in the body, never in a URL. */
+  acceptInvitation(code: string): Promise<Grant> {
+    return this.request('POST', '/api/v1/delegations/invitations/accept', { code });
+  }
+
+  /** The clients an accountant may open (active grants held). */
+  async clients(): Promise<ClientEntry[]> {
+    const res = await this.request<{ clients: ClientEntry[] }>('GET', '/api/v1/clients');
+    return res.clients;
+  }
+
+  /** Starts acting for a client; `me()` then carries `acting`. */
+  openClient(grantId: string): Promise<Acting> {
+    return this.request('POST', `/api/v1/clients/${encodeURIComponent(grantId)}/session`);
+  }
+
+  /** Stops acting for the client. */
+  closeClient(grantId: string): Promise<void> {
+    return this.request('DELETE', `/api/v1/clients/${encodeURIComponent(grantId)}/session`);
   }
 
   /** Address of the prepared PDF; the browser sends the session cookie. `inline` shows it instead of saving it. */
