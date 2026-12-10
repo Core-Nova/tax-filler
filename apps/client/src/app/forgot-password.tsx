@@ -52,6 +52,7 @@ export default function ForgotPassword() {
 
   return (
     <Screen
+      scroll
       footer={
         <>
           <PrimaryButton

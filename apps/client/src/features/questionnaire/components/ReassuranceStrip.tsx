@@ -1,5 +1,5 @@
-import { Pressable, View } from 'react-native';
-import { Text } from '../../../components/ui';
+import { View } from 'react-native';
+import { Text, Tap } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { size, space } from '../../../theme/tokens';
 
@@ -24,7 +24,7 @@ export function ReassuranceStrip({ helpOpen, onHelp }: { helpOpen: boolean; onHe
         <Text variant="caption" testID="secure-note">
           {t('interview.secure')}
         </Text>
-        <Pressable
+        <Tap
           testID="help-top"
           accessibilityRole="link"
           accessibilityState={{ expanded: helpOpen }}
@@ -34,7 +34,7 @@ export function ReassuranceStrip({ helpOpen, onHelp }: { helpOpen: boolean; onHe
           <Text variant="caption" color={colors.brand} style={{ fontFamily: 'Inter_500Medium' }}>
             {t('interview.helpTop')}
           </Text>
-        </Pressable>
+        </Tap>
       </View>
     </View>
   );

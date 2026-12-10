@@ -1,7 +1,7 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useColors } from '../providers';
 import { radius, size, space } from '../theme/tokens';
-import { Text } from './ui';
+import { Text, Tap } from './ui';
 
 /**
  * One thing still to finish: what is missing, why, and a tap that opens the exact place. The whole
@@ -22,7 +22,7 @@ export function FixItCard({
 }) {
   const colors = useColors();
   return (
-    <Pressable
+    <Tap
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${reason}. ${openLabel}`}
@@ -51,6 +51,6 @@ export function FixItCard({
       <Text variant="label" color={colors.brand}>
         {`${openLabel} ›`}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }

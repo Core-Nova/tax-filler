@@ -1,8 +1,8 @@
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useColors } from '../providers';
 import { space } from '../theme/tokens';
 import { secondaryTileAppearance, tileAppearance } from './answerTileStyle';
-import { Text } from './ui';
+import { Text, Tap } from './ui';
 
 /**
  * A full-width answer. The label is centred; a selected tile also shows a tick at the right,
@@ -35,7 +35,7 @@ export function AnswerTile({
   const colors = useColors();
   const on = Boolean(selected);
   return (
-    <Pressable
+    <Tap
       testID={testID}
       disabled={disabled}
       accessibilityRole={multi ? 'checkbox' : 'button'}
@@ -116,6 +116,6 @@ export function AnswerTile({
           />
         ) : null}
       </View>
-    </Pressable>
+    </Tap>
   );
 }

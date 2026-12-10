@@ -1,8 +1,8 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import type { TileState } from '../documents/types';
 import { useColors } from '../providers';
 import { radius, size, space } from '../theme/tokens';
-import { Text } from './ui';
+import { Text, Tap } from './ui';
 
 const ICON: Record<TileState, string> = {
   needed: '○',
@@ -51,7 +51,7 @@ export function DocumentTile({
           ? colors.warning
           : colors.textSecondary;
   return (
-    <Pressable
+    <Tap
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${stateLabel}`}
@@ -94,6 +94,6 @@ export function DocumentTile({
           {'›'}
         </Text>
       ) : null}
-    </Pressable>
+    </Tap>
   );
 }

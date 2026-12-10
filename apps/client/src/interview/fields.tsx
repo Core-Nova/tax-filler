@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
-import { Text } from '../components/ui';
+import { TextInput, View, type TextInputProps } from 'react-native';
+import { Text, Tap } from '../components/ui';
 import { useColors, useI18n } from '../providers';
 import { radius, size, space, type } from '../theme/tokens';
 import { allowedKinds, maxIdentifierLength } from './identifiers';
@@ -318,7 +318,7 @@ export function CountryField({
           {results.map((c) => {
             const selected = c.code === value;
             return (
-              <Pressable
+              <Tap
                 key={c.code}
                 testID={`country-${c.code}`}
                 accessibilityRole="button"
@@ -335,7 +335,7 @@ export function CountryField({
                 }}
               >
                 <Text variant="body">{selected ? `✓ ${c[lang]}` : c[lang]}</Text>
-              </Pressable>
+              </Tap>
             );
           })}
         </View>

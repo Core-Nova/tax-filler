@@ -2,6 +2,20 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+/** Function-shape selectors (code guidelines section 2), reused by blocks that add selectors. */
+const functionShapeSelectors = [
+  {
+    selector: ':function FunctionDeclaration',
+    message: 'No function declared inside another function: move it to module level.',
+  },
+  {
+    selector:
+      ':function VariableDeclarator[init.type=/^(ArrowFunctionExpression|FunctionExpression)$/]',
+    message:
+      'No named function assigned inside another function: move it to module level (inline arrows as call arguments, e.g. useCallback(() => ..., []), are fine).',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -63,6 +77,14 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: [
+            {
+              name: 'react-native',
+              importNames: ['Pressable', 'TouchableOpacity', 'TouchableHighlight'],
+              message:
+                'Use Tap from components/ui: it enforces the 44 pt minimum tap target (MB05).',
+            },
+          ],
           patterns: [
             {
               group: [
@@ -81,6 +103,31 @@ export default tseslint.config(
                 'Use the adapters in src/platform (usePlatform()); native modules are imported only there.',
             },
           ],
+        },
+      ],
+    },
+  },
+  {
+    // MB05: ui.tsx wraps the raw Pressable once.
+    files: ['apps/client/src/components/ui.tsx'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    // MB07: colours come from the design tokens (apps/client/src/theme), never literals.
+    // Repeats the function-shape selectors because a rule replaces, not merges.
+    files: ['apps/client/src/**/*.{ts,tsx}'],
+    ignores: ['apps/client/src/theme/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...functionShapeSelectors,
+        {
+          selector: 'Literal[value=/^#[0-9a-fA-F]{3,8}$/]',
+          message: 'Hard-coded colour: add a token in apps/client/src/theme and use it.',
+        },
+        {
+          selector: 'Literal[value=/^(rgb|hsl)a?[(]/i]',
+          message: 'Hard-coded colour: add a token in apps/client/src/theme and use it.',
         },
       ],
     },

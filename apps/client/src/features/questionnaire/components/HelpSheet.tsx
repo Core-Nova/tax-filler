@@ -1,7 +1,7 @@
-import { Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
-import { LinkButton, Text } from '../../../components/ui';
+import { Modal, ScrollView, View, useWindowDimensions } from 'react-native';
+import { LinkButton, Text, Tap } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
-import { breakpoints, radius, size, space } from '../../../theme/tokens';
+import { breakpoints, fixed, radius, size, space } from '../../../theme/tokens';
 
 /** Width of the side panel on a desktop screen. */
 const PANEL_WIDTH = 420;
@@ -39,7 +39,7 @@ export function HelpSheet({
           alignItems: side ? 'flex-end' : 'stretch',
         }}
       >
-        <Pressable
+        <Tap
           testID="help-backdrop"
           accessibilityRole="button"
           accessibilityLabel={t('help.close')}
@@ -50,7 +50,7 @@ export function HelpSheet({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(18, 19, 31, 0.45)',
+            backgroundColor: fixed.helpScrim,
           }}
         />
         <View

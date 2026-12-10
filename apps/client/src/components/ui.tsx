@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
+  type PressableProps,
+  ScrollView,
+  type StyleProp,
+  type ViewStyle,
   Text as RNText,
   TextInput,
   type TextInputProps,
@@ -9,6 +16,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useColors } from '../providers';
 import { type TypeVariant, breakpoints, radius, size, space, type } from '../theme/tokens';
@@ -38,17 +46,55 @@ export function Text({
   );
 }
 
-/** Page frame: safe areas, side padding, and a centred column on wide screens. */
+/** Style that gives any tap target the minimum hit area (`size.minTapTarget`, 44 pt). */
+export const minTap = { minHeight: size.minTapTarget, minWidth: size.minTapTarget } as const;
+
+/**
+ * The one pressable of the app: same as `Pressable`, but its box is never smaller than the
+ * minimum tap target. Features import this, never `Pressable` (lint rule, eslint.config.mjs).
+ */
+export function Tap({ style, ...rest }: PressableProps) {
+  return (
+    <Pressable
+      {...rest}
+      style={(state) => [minTap, typeof style === 'function' ? style(state) : style]}
+    />
+  );
+}
+
+/**
+ * Handles the Android hardware back button and the web/desktop equivalent while mounted.
+ * `handler` returns true when it consumed the event; false lets the navigator go back.
+ */
+export function useHardwareBack(handler: (() => boolean) | undefined): void {
+  useEffect(() => {
+    if (!handler || Platform.OS === 'web') return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', handler);
+    return () => subscription.remove();
+  }, [handler]);
+}
+
+/**
+ * Page frame: safe areas, side padding, a centred column on wide screens, and a keyboard that
+ * pushes the content up. `scroll` lets a long form scroll under the keyboard; `onBack` takes
+ * over the hardware back button (return true when handled).
+ */
 export function Screen({
   children,
   footer,
   wide,
+  scroll,
+  onBack,
 }: {
   children: ReactNode;
   footer?: ReactNode;
   /** A two-column desktop page: lifts the phone column limit. */
   wide?: boolean;
+  /** The body scrolls (forms); taps on buttons still work while the keyboard is open. */
+  scroll?: boolean;
+  onBack?: () => boolean;
 }) {
+  useHardwareBack(onBack);
   const colors = useColors();
   const { width } = useWindowDimensions();
   const column = wide
@@ -58,21 +104,44 @@ export function Screen({
       : undefined;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <View
-        style={{
-          flex: 1,
-          width: '100%',
-          maxWidth: column,
-          alignSelf: 'center',
-          paddingHorizontal: size.screenPadding,
-          paddingTop: space.xl,
-          paddingBottom: space.lg,
-        }}
+      <KeyboardAvoidingView
+        testID="screen-keyboard-avoiding"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
       >
-        <View style={{ flex: 1, gap: space.lg }}>{children}</View>
-        {footer ? <View style={{ gap: space.md, paddingTop: space.lg }}>{footer}</View> : null}
-      </View>
+        <View
+          style={{
+            flex: 1,
+            width: '100%',
+            maxWidth: column,
+            alignSelf: 'center',
+            paddingHorizontal: size.screenPadding,
+            paddingTop: space.xl,
+            paddingBottom: space.lg,
+          }}
+        >
+          <ScreenBody scroll={scroll}>{children}</ScreenBody>
+          {footer ? <View style={{ gap: space.md, paddingTop: space.lg }}>{footer}</View> : null}
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+const bodyStyle: StyleProp<ViewStyle> = { gap: space.lg };
+
+function ScreenBody({ scroll, children }: { scroll?: boolean | undefined; children: ReactNode }) {
+  if (!scroll) return <View style={[{ flex: 1 }, bodyStyle]}>{children}</View>;
+  return (
+    <ScrollView
+      testID="screen-scroll"
+      style={{ flex: 1 }}
+      contentContainerStyle={bodyStyle}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
+      {children}
+    </ScrollView>
   );
 }
 
@@ -99,7 +168,7 @@ export function PrimaryButton({
   const colors = useColors();
   const inactive = disabled || loading;
   return (
-    <Pressable
+    <Tap
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading) }}
@@ -124,7 +193,7 @@ export function PrimaryButton({
           {label}
         </Text>
       )}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -147,7 +216,7 @@ export function LinkButton({
 }) {
   const colors = useColors();
   return (
-    <Pressable
+    <Tap
       testID={testID}
       accessibilityRole="link"
       accessibilityLabel={accessibilityLabel}
@@ -157,7 +226,7 @@ export function LinkButton({
       <Text variant="label" color={color ?? colors.brand}>
         {label}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -240,7 +309,7 @@ export function SecondaryButton({
 }) {
   const colors = useColors();
   return (
-    <Pressable
+    <Tap
       testID={testID}
       accessibilityRole="button"
       onPress={onPress}
@@ -258,6 +327,6 @@ export function SecondaryButton({
       <Text variant="answer" color={colors.brand}>
         {label}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }

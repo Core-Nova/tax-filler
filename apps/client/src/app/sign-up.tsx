@@ -40,6 +40,7 @@ export default function SignUp() {
 
   return (
     <Screen
+      scroll
       footer={
         <>
           <PrimaryButton

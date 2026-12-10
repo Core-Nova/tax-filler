@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
-import { LinkButton, PrimaryButton, SecondaryButton, Text } from '../components/ui';
+import { Modal, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinkButton, PrimaryButton, SecondaryButton, Text, Tap } from '../components/ui';
 import { useAuth, useColors, useI18n } from '../providers';
-import { radius, space } from '../theme/tokens';
+import { fixed, radius, space } from '../theme/tokens';
 import { fileProblem } from './logic';
 import { type PickedFile, canPickFiles, isMobileWeb, pickFile } from './io';
 import { ManualForm } from './ManualForm';
@@ -40,6 +41,7 @@ export function CaptureSheet({
   const { api } = useAuth();
   const { t, lang, errorText } = useI18n();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState<Step>('choose');
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
@@ -64,8 +66,8 @@ export function CaptureSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
-        <Pressable
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: fixed.captureScrim }}>
+        <Tap
           accessibilityRole="button"
           accessibilityLabel={t('capture.close')}
           onPress={onClose}
@@ -79,6 +81,7 @@ export function CaptureSheet({
             borderTopLeftRadius: radius.card,
             borderTopRightRadius: radius.card,
             padding: space.xl,
+            paddingBottom: space.xl + insets.bottom,
             gap: space.lg,
             maxHeight: '90%',
             width: '100%',

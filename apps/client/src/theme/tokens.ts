@@ -94,6 +94,16 @@ export const tileShadow = {
   boxShadow: '0 4px 12px rgba(27, 31, 59, 0.06)',
 } as const;
 
+/** Colours that do not follow the light/dark theme: scrims over content and a scanned page. */
+export const fixed = {
+  captureScrim: 'rgba(0,0,0,0.4)',
+  helpScrim: 'rgba(18, 19, 31, 0.45)',
+  /** A scanned page is shown as it is, in the same colours in both themes. */
+  scanPage: '#FFFFFF',
+  scanPageInk: '#14213D',
+  scanHighlight: 'rgba(15,118,110,0.12)',
+} as const;
+
 export const type = {
   /** Question heading on phones. Source Serif 4 carries Cyrillic. */
   question: { fontSize: 24, lineHeight: 30, fontFamily: 'SourceSerif4_700Bold' },
@@ -118,6 +128,8 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 }
 export const radius = { card: 16, input: 12, tile: 12, pill: 999 } as const;
 
 export const size = {
+  /** Hard floor for any tap target (HIG 44 pt); `touchTarget` is the comfortable default. */
+  minTapTarget: 44,
   touchTarget: 48,
   answerButton: 60,
   tile: 64,

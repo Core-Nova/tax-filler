@@ -301,6 +301,19 @@ works by keyboard alone (Tab order question → drop zone → primary button →
 list → side panel; arrows within a question; number keys only inside the
 focused question).
 
+## Touch, layout and code quality (MB05, MB07)
+
+- Tap targets are at least 44 pt (`size.minTapTarget`). Use `Tap` from `components/ui` instead of
+  `Pressable` (lint rule and a test enforce it); the stock buttons already do.
+- `Screen` is the page wrapper: safe areas, `KeyboardAvoidingView` (iOS padding), `scroll` for forms
+  (keyboard taps stay live), `onBack` for the Android hardware back button (`useHardwareBack`).
+  Stack swipe-back is on; modals close on `onRequestClose`. Sheets add the bottom inset.
+- The `taxfiller://` scheme is declared in `app.json`; routing for it comes in R03.
+- TypeScript is `strict` plus `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`.
+- Colours only from `src/theme` (`palette`, `fixed`, `avatar`): a lint rule and a test fail on literals.
+- `eslint-plugin-react-hooks` and the React Native plugin are not installed and cannot be resolved by
+  `pnpm install --offline`; add them (rules-of-hooks, exhaustive-deps) when the network is available.
+
 ## Tests
 
 - Unit: question renderer and validation (Jest + React Native Testing Library).

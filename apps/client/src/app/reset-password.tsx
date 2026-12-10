@@ -71,6 +71,7 @@ export default function ResetPassword() {
 
   return (
     <Screen
+      scroll
       footer={
         <PrimaryButton
           testID="submit-reset"

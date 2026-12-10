@@ -38,7 +38,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <Providers>
         <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false, gestureEnabled: true }} />
         <UpdateGate />
       </Providers>
     </SafeAreaProvider>

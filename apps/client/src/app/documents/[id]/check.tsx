@@ -21,7 +21,7 @@ import {
 import type { Proposal, ProposalField } from '../../../documents/types';
 import { currencyLabel, localText } from '../../../interview/logic';
 import { useAuth, useColors, useI18n } from '../../../providers';
-import { breakpoints, radius, size, space } from '../../../theme/tokens';
+import { breakpoints, fixed, radius, size, space } from '../../../theme/tokens';
 
 type Load = { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready' };
 
@@ -365,12 +365,12 @@ function PageImage({
         borderWidth: 1.5,
         borderColor: colors.border,
         // the page is shown as it is, in the same colours in light and dark themes
-        backgroundColor: '#FFFFFF',
+        backgroundColor: fixed.scanPage,
       }}
     >
       {failed ? (
         <View style={{ padding: space.xl }}>
-          <Text color="#14213D" testID="page-failed">
+          <Text color={fixed.scanPageInk} testID="page-failed">
             {t('check.imageFailed')}
           </Text>
         </View>
@@ -404,7 +404,7 @@ function PageImage({
                 borderWidth: 3,
                 borderColor: colors.brand,
                 borderRadius: 4,
-                backgroundColor: 'rgba(15,118,110,0.12)',
+                backgroundColor: fixed.scanHighlight,
               }}
             />
           ) : null}

@@ -1,5 +1,5 @@
-import { Pressable, View } from 'react-native';
-import { Field, Text } from '../../../components/ui';
+import { View } from 'react-native';
+import { Field, Text, Tap } from '../../../components/ui';
 import type { Language } from '../../../i18n/messages';
 import { useColors } from '../../../providers';
 import { radius, size, space } from '../../../theme/tokens';
@@ -49,7 +49,7 @@ function EnumChoice({
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {spec.options?.map((o) => (
-          <Pressable
+          <Tap
             key={o.value}
             testID={`edit-${spec.key}-${o.value}`}
             accessibilityRole="radio"
@@ -67,7 +67,7 @@ function EnumChoice({
             }}
           >
             <Text variant="label">{o.label[language]}</Text>
-          </Pressable>
+          </Tap>
         ))}
       </View>
     </View>

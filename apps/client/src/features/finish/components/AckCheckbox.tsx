@@ -1,5 +1,4 @@
-import { Pressable } from 'react-native';
-import { Text } from '../../../components/ui';
+import { Text, Tap } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { size, space } from '../../../theme/tokens';
 
@@ -17,7 +16,7 @@ export function AckCheckbox({
 }) {
   const colors = useColors();
   return (
-    <Pressable
+    <Tap
       testID={testID}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
@@ -35,6 +34,6 @@ export function AckCheckbox({
         {checked ? '☑' : '☐'}
       </Text>
       <Text variant="answer">{label}</Text>
-    </Pressable>
+    </Tap>
   );
 }
