@@ -251,6 +251,7 @@ class ProposalIntake(
     private val cases: CaseRepository,
     private val proposals: ProposalRepository,
     private val json: ObjectMapper,
+    private val reminders: bg.taxfiller.filing.event.DocumentReminders,
 ) {
     private val log = LoggerFactory.getLogger(ProposalIntake::class.java)
 
@@ -284,6 +285,7 @@ class ProposalIntake(
                     body["templateSetVersion"]?.asText(),
                     warningsFor(fields, case.taxYear),
                 )
+                reminders.waiting(caseId, case.taxpayerId, documentId)
             }
             SUBJECT_FAILED -> proposals.saveFailed(documentId, caseId, body["reason"]?.asText()?.take(64) ?: "failed")
             else -> drop("unknown_subject", documentId)

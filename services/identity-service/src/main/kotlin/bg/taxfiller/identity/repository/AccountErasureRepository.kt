@@ -99,6 +99,6 @@ class AccountErasureRepository(
         )
 
     private companion object {
-        val DEPENDENT_TABLES = listOf("one_time_token", "consent", "user_totp", "recovery_code", "role_assignment")
+        val DEPENDENT_TABLES = listOf("one_time_token", "consent", "user_totp", "recovery_code", "role_assignment", "known_device")
     }
 }

@@ -8,6 +8,7 @@ import bg.taxfiller.identity.model.Base32
 import bg.taxfiller.identity.model.CodeOutcome
 import bg.taxfiller.identity.model.MfaStatus
 import bg.taxfiller.identity.model.Totp
+import bg.taxfiller.identity.repository.AdminUserRepository
 import bg.taxfiller.identity.repository.TotpRepository
 import bg.taxfiller.messaging.LoginFailureReason
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -48,6 +49,7 @@ class TotpCodeChecker(
  * Decides whether a second-factor code is good: a TOTP code (each time step usable once) or a
  * single-use recovery code. Wrong codes are counted per account and lock code checks for a while.
  */
+@Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 @Service
 class SecondFactorService(
     private val totp: TotpRepository,
@@ -55,6 +57,8 @@ class SecondFactorService(
     private val checker: TotpCodeChecker,
     private val recovery: RecoveryCodes,
     private val events: UserEventRecorder,
+    private val users: AdminUserRepository,
+    private val notices: SecurityNotifier,
     private val props: IdentityProperties,
     private val clock: Clock,
 ) {
@@ -84,7 +88,7 @@ class SecondFactorService(
         val outcome = attempt(row) { acceptsTotp(row, rawCode) }
         if (outcome != CodeOutcome.OK) return ActivationResult(outcome)
         totp.confirm(userId, clock.instant())
-        return ActivationResult(CodeOutcome.OK, recovery.issue(userId))
+        return ActivationResult(CodeOutcome.OK, recovery.issue(userId)).also { announce(userId) }
     }
 
     /** New recovery codes, after proving possession of the authenticator; the old ones stop working. */
@@ -95,7 +99,12 @@ class SecondFactorService(
     ): ActivationResult {
         val row = totp.find(userId)?.takeIf { it.confirmed } ?: return ActivationResult(CodeOutcome.INVALID)
         val outcome = attempt(row) { acceptsTotp(row, rawCode) }
-        return if (outcome == CodeOutcome.OK) ActivationResult(outcome, recovery.issue(userId)) else ActivationResult(outcome)
+        if (outcome != CodeOutcome.OK) return ActivationResult(outcome)
+        return ActivationResult(outcome, recovery.issue(userId)).also { announce(userId) }
+    }
+
+    private fun announce(userId: UUID) {
+        users.findById(userId)?.let { notices.twoFactorChanged(userId, it.email, clock.instant()) }
     }
 
     fun status(userId: UUID): MfaStatus {

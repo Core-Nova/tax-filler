@@ -62,7 +62,7 @@ class MfaLoginSession(
         authentication: Authentication,
     ) {
         request.getSession(false)?.removeAttribute(ATTRIBUTE)
-        signIns.completed(UUID.fromString(authentication.name))
+        signIns.completed(UUID.fromString(authentication.name), request.getHeader("User-Agent"))
         savedRequest.onAuthenticationSuccess(request, response, authentication)
     }
 
@@ -82,7 +82,7 @@ class MfaLoginSession(
         SecurityContextHolder.setContext(context)
         contexts.saveContext(context, request, response)
         request.getSession(false)?.removeAttribute(ATTRIBUTE)
-        signIns.completed(UUID.fromString(authentication.name))
+        signIns.completed(UUID.fromString(authentication.name), request.getHeader("User-Agent"))
         savedRequest.onAuthenticationSuccess(request, response, upgraded)
     }
 

@@ -6,13 +6,16 @@ import bg.taxfiller.identity.model.MfaRequirement
 import bg.taxfiller.identity.model.StaffRoles
 import bg.taxfiller.identity.model.Totp
 import bg.taxfiller.identity.model.TotpEnrolment
+import bg.taxfiller.identity.model.UserAgentSummary
 import bg.taxfiller.identity.repository.AdminUserRepository
+import bg.taxfiller.identity.repository.KnownDeviceRepository
 import bg.taxfiller.identity.repository.MembershipRepository
 import bg.taxfiller.identity.repository.TotpRepository
 import bg.taxfiller.web.NotFoundException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.util.UriUtils
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Clock
 import java.util.UUID
@@ -80,13 +83,27 @@ class MfaPolicy(
     }
 }
 
-/** Remembers when each sign-in finished, for the admin user view. */
+/** Remembers when each sign-in finished, for the admin user view, and tells the owner about a sign-in from a new device. */
 @Service
 class SignInService(
     private val users: AdminUserRepository,
+    private val devices: KnownDeviceRepository,
+    private val notices: SecurityNotifier,
     private val clock: Clock,
 ) {
-    fun completed(userId: UUID) {
-        users.recordSignIn(userId, clock.instant())
+    fun completed(
+        userId: UUID,
+        userAgent: String? = null,
+    ) {
+        val now = clock.instant()
+        users.recordSignIn(userId, now)
+        val label = UserAgentSummary.summarize(userAgent) ?: "unknown"
+        val isNew = devices.remember(userId, hash(userId, label), now)
+        if (isNew) users.findById(userId)?.let { notices.newSignIn(userId, it.email, now) }
     }
+
+    private fun hash(
+        userId: UUID,
+        label: String,
+    ): String = MessageDigest.getInstance("SHA-256").digest("$userId|$label".toByteArray()).joinToString("") { "%02x".format(it) }
 }

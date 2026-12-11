@@ -314,3 +314,13 @@ field cipher, for the owner), the confirmed document values by document and the 
 `owner_in_person_required`, whatever scopes the grant has. `no-store`; the log line holds counts only. Controller
 `AccountExportController`, service `AccountExportService`, mapper `ExportMapper`; test `AccountExportTest`.
 Flow and file: [contracts/events/export.md](../../contracts/events/export.md).
+
+## Reminder e-mails (U08, U09)
+
+`ReminderService` asks for `notify.email.requested` (templates `document_ready`, `return_unfinished`; param `link` only, never a document
+type, value or amount) through `EmailRequester` (NATS, `NOTIFY` stream). Off unless `taxfiller.filing.reminders.enabled=true`
+(`ReminderProperties`: base URL, paths, 3/10/30 day limits, sweep interval). The address is the contact e-mail of the case's
+"Your details"; a case without one gets none. `reminder_log(subject, kind, marker)` (V17, no address or text) makes every request
+idempotent: `document_ready` at most once an hour per taxpayer (`ProposalIntake` calls `DocumentReminders` after a pending proposal is
+stored); `return_unfinished` for an `in_progress` case unchanged 3 days and again 10 days (not once idle 30 days), once per last
+change, found by `ReminderScheduler` (hourly). A publish that fails releases its claim. Test: `ReminderTest` (fake clock).

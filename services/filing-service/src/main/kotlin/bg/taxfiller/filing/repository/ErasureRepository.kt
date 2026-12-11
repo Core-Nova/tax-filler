@@ -22,5 +22,11 @@ class ErasureRepository(
             .update() == 1
 
     /** Deletes every case of the taxpayer; answers, proposals, items, details and computations go with them (cascade). */
-    fun deleteCasesOf(userId: UUID): Int = jdbc.sql("delete from tax_case where taxpayer_id = ?").param(userId).update()
+    fun deleteCasesOf(userId: UUID): Int {
+        jdbc
+            .sql("delete from reminder_log where subject = ? or subject in (select id from tax_case where taxpayer_id = ?)")
+            .params(userId, userId)
+            .update()
+        return jdbc.sql("delete from tax_case where taxpayer_id = ?").param(userId).update()
+    }
 }

@@ -51,7 +51,13 @@ in a template or in `reason`.
 | `verify_email` | `link` | identity-service, registration and resend |
 | `welcome` | `first_name`, `link` | not wired yet |
 | `password_reset` | `link` | identity-service, `POST /v1/password-reset/requests` (link to `<web app>/reset-password?token=...`, valid 30 minutes, single use; `reason` `password_reset.requested`) |
-| `password_changed` | `date`, `link` | not wired yet |
+| `password_changed` | `date`, `link` | identity-service (U06): after a completed password reset; `date` the day (Europe/Sofia), `link` to `<web app>/account/security`; `reason` `password.changed` |
+| `email_change_confirm` | `link`, `date` | template only (U06): identity-service has no e-mail change flow yet; to the new address, `link` to the confirmation, `date` the last day it works |
+| `email_changed_notice` | `date`, `link` | template only (U06): to the old address after a change; `link` to `<web app>/account/security` |
+| `new_sign_in` | `date`, `link` | identity-service (U07): a sign-in from a device (coarse browser and system label) the account has not used before, not the first ever; `reason` `sign_in.new_device`; no device, address or place in the message |
+| `two_factor_changed` | `date`, `link` | identity-service (U07): second factor switched on or recovery codes replaced; `reason` `two_factor.changed`. Disabling has no endpoint yet |
+| `document_ready` | `link` | filing-service (U08): a scanned document waits for checking; at most one an hour per person; `messageId` `document_ready-<documentId>`; to the contact e-mail of the case's details, none if absent; `link` to `<web app>/documents`; `reason` `document.waiting`; no document type or value |
+| `return_unfinished` | `link` | filing-service (U09): an open case unchanged for 3 days and again for 10 days (not after 30); `messageId` `return_unfinished_first\|second-<caseId>-<last change in epoch seconds>`; `reason` `return.unfinished_3d` or `return.unfinished_10d`; link only |
 | `delegation_invitation` | `link`, `date` | identity-service, `POST /v1/delegations/invitations` (PV10): link to `<web app>/accountant/invitations/accept?code=...`, `date` the last day the code works (7 days, single use); `recipient.userId` is the inviting client's id (the accountant may have no account yet); `reason` `delegation.invited` |
 | `break_glass_opened` | `date`, `link` | identity-service, `POST /v1/admin/break-glass/{id}/token` (PV13): a support member opened the user's data in an approved break-glass session; `link` to `<web app>/data-access`; `reason` `breakglass.opened`; no ticket, reason or staff name in the message |
 | `firm_invitation` | `link`, `date` | identity-service, `POST /v1/invites` (AX04): link to `<web app>/firm/invitations/accept?code=...`, `date` the last day the code works (7 days, single use); `recipient.userId` is the inviting member's id (the invited person may have no account yet); `reason` `firm.invited` |

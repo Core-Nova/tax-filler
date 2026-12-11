@@ -16,6 +16,7 @@ import java.time.Clock
  * Password reset (D12). A request answers the same for every address; a confirmation turns a single-use token into a
  * new password and ends every session of the account.
  */
+@Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 @Service
 class PasswordResetService(
     private val users: UserRepository,
@@ -24,6 +25,7 @@ class PasswordResetService(
     private val encoder: PasswordEncoder,
     private val links: PasswordResetLinks,
     private val sessions: UserSessions,
+    private val notices: SecurityNotifier,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(PasswordResetService::class.java)
@@ -66,6 +68,7 @@ class PasswordResetService(
         users.resetFailedLogins(userId)
         resets.invalidateOpen(userId, clock.instant())
         val ended = sessions.revokeAll(userId)
+        notices.passwordChanged(userId, user.email, clock.instant())
         log.info("password reset done {} sessions_ended={}", userId, ended)
     }
 

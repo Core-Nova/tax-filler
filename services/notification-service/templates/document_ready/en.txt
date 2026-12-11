@@ -1,0 +1,7 @@
+Hello,
+
+we have read a document you uploaded. Open the app and check that what we found is right.
+
+It takes a minute, and your return builds on it:
+
+{{link}}

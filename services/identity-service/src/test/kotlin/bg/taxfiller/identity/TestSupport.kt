@@ -167,6 +167,47 @@ class CapturingBreakGlassNotifier : bg.taxfiller.identity.service.BreakGlassNoti
     }
 }
 
+/** Captures the account-security notices (U06, U07) identity-service would have asked notification-service to send. */
+class CapturingSecurityNotifier : bg.taxfiller.identity.service.SecurityNotifier {
+    data class Sent(
+        val kind: String,
+        val userId: UUID,
+        val email: String,
+        val at: Instant,
+    )
+
+    val sent = CopyOnWriteArrayList<Sent>()
+
+    override fun passwordChanged(
+        userId: UUID,
+        email: String,
+        at: Instant,
+    ) {
+        sent.add(Sent("password_changed", userId, email, at))
+    }
+
+    override fun newSignIn(
+        userId: UUID,
+        email: String,
+        at: Instant,
+    ) {
+        sent.add(Sent("new_sign_in", userId, email, at))
+    }
+
+    override fun twoFactorChanged(
+        userId: UUID,
+        email: String,
+        at: Instant,
+    ) {
+        sent.add(Sent("two_factor_changed", userId, email, at))
+    }
+
+    fun of(
+        userId: UUID,
+        kind: String,
+    ): List<Sent> = sent.filter { it.userId == userId && it.kind == kind }
+}
+
 /** A clock the tests move by hand, so the resend limits can be checked without waiting. */
 class MutableClock(
     private var now: Instant = Instant.now(),
@@ -208,6 +249,10 @@ class TestBeans {
     @Bean
     @Primary
     fun capturingBreakGlassNotifier(): CapturingBreakGlassNotifier = CapturingBreakGlassNotifier()
+
+    @Bean
+    @Primary
+    fun capturingSecurityNotifier(): CapturingSecurityNotifier = CapturingSecurityNotifier()
 
     @Bean
     @Primary

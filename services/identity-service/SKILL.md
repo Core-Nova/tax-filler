@@ -449,3 +449,13 @@ Never the password hash, the second-factor secret, recovery codes or tokens. Own
 403 `owner_in_person_required`), `Cache-Control: no-store`, one log line with counts. Controller
 `AccountExportController`, service `AccountExportService`, `ConsentRepository`, mapper `ExportMapper`; test
 `AccountExportTest`. The BFF joins it with the other services' exports: [contracts/events/export.md](../../contracts/events/export.md).
+
+## Security notices (U06, U07)
+
+`SecurityNotifier` (`service/`) asks notification-service, through the same after-commit `EmailCommandSender`, for `password_changed`
+(after a completed reset), `two_factor_changed` (second factor activated, recovery codes replaced) and `new_sign_in`. Params are the
+day (Europe/Sofia) and a link to `<publicBaseUrl>/account/security`; never a device, place, address or code. A sign-in counts as new
+when its coarse "Browser on System" label (`UserAgentSummary`) is not yet in `known_device` for the account and the account already had
+another one: the first sign-in is silent. `known_device` keeps `sha256(userId|label)` and a date, no User-Agent or IP; erased with the
+account. There is no e-mail change flow and no second-factor disable endpoint yet: `email_change_confirm`, `email_changed_notice` exist
+as templates only. Test: `SecurityNoticesTest`.

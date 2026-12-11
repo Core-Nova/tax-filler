@@ -1,0 +1,7 @@
+Hello,
+
+your tax return is not finished yet. You can continue right where you stopped.
+
+Everything you entered is saved:
+
+{{link}}

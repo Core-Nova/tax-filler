@@ -630,7 +630,11 @@ operations:
   identityService_publishEmailRequested:
     action: send
     channel: { $ref: '#/channels/notifyEmailRequested' }
-    title: identity-service asks for a verification e-mail (template `verify_email`)
+    title: identity-service asks for a verification e-mail (template `verify_email`), and for its security notices (`password_reset`, `password_changed`, `new_sign_in`, `two_factor_changed`; U06, U07)
+  filingService_publishEmailRequested:
+    action: send
+    channel: { $ref: '#/channels/notifyEmailRequested' }
+    title: filing-service asks for reminder e-mails (templates `document_ready` when a document waits for checking, at most one an hour per person, and `return_unfinished` after 3 and 10 days without a change; link only; U08, U09)
   notificationService_receiveEmailRequested:
     action: receive
     channel: { $ref: '#/channels/notifyEmailRequested' }

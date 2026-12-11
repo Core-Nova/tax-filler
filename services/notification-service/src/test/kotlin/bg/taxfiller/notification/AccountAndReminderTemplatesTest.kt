@@ -1,0 +1,79 @@
+package bg.taxfiller.notification
+
+import bg.taxfiller.notification.model.TemplateLocale
+import bg.taxfiller.notification.service.TemplateLinter
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import org.junit.jupiter.api.Test
+
+/** U06 to U09: the account and reminder e-mails carry a link (and a day) only, in both languages, and no tax data. */
+class AccountAndReminderTemplatesTest {
+    private val linter = TemplateLinter(RealTemplates.repository.layout(), RealTemplates.renderer)
+    private val link = "https://app.taxfiller.localhost/somewhere?x=1"
+
+    private val expectedParams =
+        mapOf(
+            "password_changed" to listOf("date", "link"),
+            "email_change_confirm" to listOf("date", "link"),
+            "email_changed_notice" to listOf("date", "link"),
+            "new_sign_in" to listOf("date", "link"),
+            "two_factor_changed" to listOf("date", "link"),
+            "document_ready" to listOf("link"),
+            "return_unfinished" to listOf("link"),
+        )
+
+    private fun render(
+        name: String,
+        locale: TemplateLocale,
+    ): bg.taxfiller.notification.model.RenderedEmail {
+        val template = RealTemplates.repository.find(name)!!
+        val params = template.params.keys.associateWith { if (it == "link") link else "2026-11-16" }
+        return RealTemplates.renderer.render(template, locale, RealTemplates.validator.validate(template, params))
+    }
+
+    @Test
+    fun `each template takes only its date and link and passes the lint`() {
+        expectedParams.forEach { (name, params) ->
+            val template = RealTemplates.repository.find(name)!!
+            template.params.keys.toList() shouldContainExactlyInAnyOrder params
+            linter.lint(template) shouldBe emptyList()
+        }
+    }
+
+    @Test
+    fun `each template renders in both languages with the link twice and no address, name or amount`() {
+        expectedParams.keys.forEach { name ->
+            TemplateLocale.entries.forEach { locale ->
+                val out = render(name, locale)
+                out.html shouldContain "href=\"$link\""
+                out.text shouldContain link
+                listOf(out.subject, out.html, out.text).forEach {
+                    it shouldNotContain "{{"
+                    it shouldNotContain "@"
+                    it shouldNotContain "€"
+                    it shouldNotContain "лв"
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a security notice names the day and the Bulgarian copy has no exclamation mark`() {
+        listOf("password_changed", "email_changed_notice", "new_sign_in", "two_factor_changed").forEach { name ->
+            TemplateLocale.entries.forEach { render(name, it).text shouldContain "16.11.2026" }
+        }
+        expectedParams.keys.forEach { render(it, TemplateLocale.BG).let { out -> out.text shouldNotContain "!" } }
+    }
+
+    @Test
+    fun `the reminders do not say what the document or the return contains`() {
+        listOf("document_ready", "return_unfinished").forEach { name ->
+            TemplateLocale.entries.forEach { locale ->
+                val out = render(name, locale)
+                listOf("EGN", "ЕГН", "salary", "заплата", "employer", "работодател").forEach { out.text shouldNotContain it }
+            }
+        }
+    }
+}

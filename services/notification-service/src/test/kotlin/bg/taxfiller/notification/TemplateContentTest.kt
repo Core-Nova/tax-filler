@@ -31,6 +31,12 @@ class TemplateContentTest {
                 "delegation_invitation",
                 "break_glass_opened",
                 "firm_invitation",
+                "email_change_confirm",
+                "email_changed_notice",
+                "new_sign_in",
+                "two_factor_changed",
+                "document_ready",
+                "return_unfinished",
             )
     }
 

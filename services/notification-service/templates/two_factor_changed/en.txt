@@ -1,0 +1,7 @@
+Hello,
+
+on {{date}} the two-step sign-in of your Tax Filler account was changed (switched on, or new recovery codes were made).
+
+If this was you, you do not need to do anything. If it was not, secure your account right away:
+
+{{link}}

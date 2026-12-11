@@ -1,0 +1,7 @@
+Hello,
+
+someone asked for this address to become the email of your Tax Filler account. If it was you, confirm the change by {{date}}.
+
+If it was not you, ignore this message: nothing will change:
+
+{{link}}

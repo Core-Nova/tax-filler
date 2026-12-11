@@ -1,0 +1,7 @@
+params:
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/account/email/confirm?token=sample
+  date:
+    kind: date
+    sample: '2026-11-16'

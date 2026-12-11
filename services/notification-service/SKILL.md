@@ -63,7 +63,11 @@ Templates in place: `verify_email` and `password_reset` (both used by identity-s
 accept page with the code, `date` the last day the code works; filed under the inviting client's id), `firm_invitation`
 (identity-service, AX04: a partner invites someone to join the firm; params `link` to `<web app>/firm/invitations/accept?code=...`,
 `date` the last day; filed under the inviting member's id), `welcome` and
-`password_changed` (templates only until their flows exist).
+`password_changed` (identity-service, U06: after a password reset). Account and security mails (U06, U07):
+`email_change_confirm` and `email_changed_notice` (templates only: identity has no e-mail change flow yet), `new_sign_in` and
+`two_factor_changed` (identity-service; params `date` and `link`, never a device, place or code). Reminders from
+filing-service (U08, U09): `document_ready` and `return_unfinished` (param `link` only; no document or return content).
+`welcome` has no flow yet.
 
 ## The catalogue path (AX11): `notify.requested`
 
