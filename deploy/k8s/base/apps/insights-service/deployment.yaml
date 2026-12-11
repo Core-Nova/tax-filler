@@ -10,6 +10,7 @@ data:
   INSIGHTS_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/insights
   NATS_URL: nats://nats.taxfiller-data.svc:4222
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
+  INSIGHTS_BILLING_URL: http://billing-service.taxfiller.svc:8096
   IDENTITY_ISSUER: https://taxfiller.localhost
 ---
 apiVersion: apps/v1

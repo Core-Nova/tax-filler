@@ -115,6 +115,9 @@ services:
     extra_hosts:
       - 'bff.taxfiller.svc:host-gateway'
       - 'identity-service.taxfiller.svc:host-gateway'
+      - 'conversation-service.taxfiller.svc:host-gateway'
+      - 'billing-service.taxfiller.svc:host-gateway'
+      - 'practice-service.taxfiller.svc:host-gateway'
     environment:
       KONG_DATABASE: 'off'
       KONG_DECLARATIVE_CONFIG: /kong/declarative/kong.yml

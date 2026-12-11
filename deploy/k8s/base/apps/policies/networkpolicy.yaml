@@ -72,6 +72,12 @@ spec:
         - podSelector: { matchLabels: { app: submission-service } }
         - podSelector: { matchLabels: { app: document-service } } # signing keys (JWKS) of the API
         - podSelector: { matchLabels: { app: notification-service } } # signing keys (JWKS) for the data export
+        - podSelector: { matchLabels: { app: practice-service } } # signing keys (JWKS) of the firm services
+        - podSelector: { matchLabels: { app: work-service } } # signing keys (JWKS) of the firm services
+        - podSelector: { matchLabels: { app: conversation-service } } # signing keys (JWKS) of the firm services
+        - podSelector: { matchLabels: { app: compliance-service } } # signing keys (JWKS) of the firm services
+        - podSelector: { matchLabels: { app: insights-service } } # signing keys (JWKS) of the firm services
+        - podSelector: { matchLabels: { app: billing-service } } # signing keys (JWKS) of the firm services
       ports:
         - { protocol: TCP, port: 8081 }
 ---
@@ -242,3 +248,103 @@ spec:
         - podSelector: { matchLabels: { app: identity-service } }
       ports:
         - { protocol: TCP, port: 8081 }
+---
+# Firm services (AX13-C): the BFF reaches each of them; the gateway reaches only the three that take a provider webhook;
+# the service-to-service hops are the ones the services make today (billing and conversation read practice, conversation reads work,
+# insights reads billing). Their database, NATS and Redis are in taxfiller-data (allow-from-taxfiller there).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-practice
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: practice-service }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: bff } }
+        - podSelector: { matchLabels: { app: kong } } # e-signature provider callback (/webhooks/esign)
+        - podSelector: { matchLabels: { app: conversation-service } } # client and entity names for comments and templates
+        - podSelector: { matchLabels: { app: billing-service } } # engagement fees
+      ports:
+        - { protocol: TCP, port: 8091 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-work
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: work-service }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: bff } }
+        - podSelector: { matchLabels: { app: conversation-service } } # comment owner check
+      ports:
+        - { protocol: TCP, port: 8092 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-conversation
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: conversation-service }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: bff } }
+        - podSelector: { matchLabels: { app: kong } } # mail provider inbound webhook (/webhooks/mail)
+      ports:
+        - { protocol: TCP, port: 8093 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-compliance
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: compliance-service }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: bff } }
+      ports:
+        - { protocol: TCP, port: 8094 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-insights
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: insights-service }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: bff } }
+      ports:
+        - { protocol: TCP, port: 8095 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-billing
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: billing-service }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: bff } }
+        - podSelector: { matchLabels: { app: kong } } # payment provider webhook (/webhooks/payments)
+        - podSelector: { matchLabels: { app: insights-service } } # invoice totals for the reports
+      ports:
+        - { protocol: TCP, port: 8096 }

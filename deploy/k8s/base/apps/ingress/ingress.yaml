@@ -57,3 +57,34 @@ spec:
               pathType: Prefix,
               backend: { service: { name: client, port: { number: 8080 } } },
             }
+---
+# The firm event stream (SSE): its own Ingress because ingress-nginx annotations are per Ingress. No response
+# buffering, so each frame reaches the browser at once, and read/send timeouts of an hour (the BFF sends a heartbeat
+# every 25 s and ends the stream when the token expires). The longer path wins over "/api" above.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: taxfiller-events
+  namespace: taxfiller
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: 'off'
+    nginx.ingress.kubernetes.io/proxy-request-buffering: 'off'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-http-version: '1.1'
+    nginx.ingress.kubernetes.io/proxy-buffer-size: 16k
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [taxfiller.localhost]
+      secretName: taxfiller-tls
+  rules:
+    - host: taxfiller.localhost
+      http:
+        paths:
+          - {
+              path: /api/firm/v1/events,
+              pathType: Exact,
+              backend: { service: { name: kong, port: { number: 8000 } } },
+            }

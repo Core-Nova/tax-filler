@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts or stops what the gateway test needs on the Linux host: stub upstreams on 8080 (bff) and 8081
-# (identity), and Kong from compose with the config file in $KONG_E2E_CONFIG (a path as the host sees it).
+# Starts or stops what the gateway test needs on the Linux host: stub upstreams on 8080 (bff), 8081
+# (identity), 8091 (practice), 8093 (conversation) and 8096 (billing), and Kong from compose with the config file in $KONG_E2E_CONFIG (a path as the host sees it).
 # Run (any OS):  pnpm vm vm-kong-e2e.sh up|down   (scripts/kong-e2e.test.mjs does this for you)
 set -euo pipefail
 cd "$REPO"
@@ -12,7 +12,7 @@ case "$mode" in
   up)
     mkdir -p "$dir"
     if [ -f "$dir/stub.pid" ]; then kill "$(cat "$dir/stub.pid")" 2>/dev/null || true; fi
-    nohup python3 "$REPO/scripts/kong-stub-upstream.py" 8080 8081 >"$dir/stub.log" 2>&1 &
+    nohup python3 "$REPO/scripts/kong-stub-upstream.py" 8080 8081 8091 8093 8096 >"$dir/stub.log" 2>&1 &
     echo $! >"$dir/stub.pid"
     compose up -d redis
     # fresh rate-limit counters, so a rerun within a minute starts from zero

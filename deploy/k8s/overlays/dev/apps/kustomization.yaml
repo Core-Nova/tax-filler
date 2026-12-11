@@ -331,6 +331,20 @@ patches:
           "value": "dev.taxfiller.localhost"
         }
       ]
+  - target: { kind: Ingress, name: taxfiller-events }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/spec/tls/0/hosts/0",
+          "value": "dev.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/spec/rules/0/host",
+          "value": "dev.taxfiller.localhost"
+        }
+      ]
   - target: { kind: Ingress, name: taxfiller-admin }
     patch: |-
       [
@@ -384,6 +398,9 @@ patches:
   - target: { kind: Ingress, name: taxfiller }
     patch: |-
       {"apiVersion":"v1","kind":"Ingress","metadata":{"name":"taxfiller","annotations":{"argocd.argoproj.io/sync-wave":"4"}}}
+  - target: { kind: Ingress, name: taxfiller-events }
+    patch: |-
+      {"apiVersion":"v1","kind":"Ingress","metadata":{"name":"taxfiller-events","annotations":{"argocd.argoproj.io/sync-wave":"4"}}}
   - target: { kind: Ingress, name: taxfiller-admin }
     patch: |-
       {"apiVersion":"v1","kind":"Ingress","metadata":{"name":"taxfiller-admin","annotations":{"argocd.argoproj.io/sync-wave":"4"}}}

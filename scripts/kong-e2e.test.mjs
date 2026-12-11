@@ -82,7 +82,10 @@ const HIDDEN_PATHS = [
   '/admin',
   '/apiary',
   '/oauth',
-  '/webhooks/payments/stripe',
+  '/webhooks/payments', // no provider
+  '/webhooks/unknown/x',
+  '/webhooks/mail/abc/extra',
+  '/webhooks/esign/not-a-uuid',
   '/health',
   '/version',
   '/.env',
@@ -220,6 +223,67 @@ function subjectLimitTest() {
   });
 }
 
+const hook = (p, body = '{}') => fetch(`${base}${p}`, { method: 'POST', body });
+
+function webhookAndStreamTests() {
+  test('AX13-C: provider webhooks reach their service on the service path, with no token and no CORS', async () => {
+    const proposal = '0b9d6c0e-1111-4222-8333-444455556666';
+    const cases = [
+      ['/webhooks/mail/tok_abc-1', 8093, '/v1/inbound/tok_abc-1'],
+      ['/webhooks/payments/fake-pay', 8096, '/v1/webhooks/payments/fake-pay'],
+      [`/webhooks/esign/${proposal}`, 8091, `/v1/proposals/${proposal}/sign-callback`],
+    ];
+    for (const [p, port, upstream] of cases) {
+      const res = await fetch(`${base}${p}`, {
+        method: 'POST',
+        headers: {
+          'x-signature': 'abc',
+          'x-timestamp': '2026-01-01T00:00:00Z',
+          origin: 'https://evil.example',
+        },
+        body: '{}',
+      });
+      assert.equal(res.status, 200, p);
+      const seen = await res.json();
+      assert.equal(seen.port, port, p);
+      assert.equal(seen.path, upstream, p);
+      assert.equal(seen.headers['x-signature'], 'abc', 'the provider headers pass through');
+      assert.equal(res.headers.get('access-control-allow-origin'), null, p);
+    }
+  });
+
+  test('AX13-C: webhooks are POST only and have their own size limits', async () => {
+    for (const p of ['/webhooks/mail/tok', '/webhooks/payments/fake-pay']) {
+      assert.equal((await get(p)).status, 404, `GET ${p}`);
+    }
+    assert.equal((await hook('/webhooks/payments/fake-pay', 'x'.repeat(65 * 1024))).status, 413);
+    assert.equal((await hook('/webhooks/mail/tok', 'x'.repeat(900 * 1024))).status, 200);
+    assert.equal((await hook('/webhooks/mail/tok', 'x'.repeat(1024 * 1024 + 10))).status, 413);
+  });
+
+  test('AX13-C: the event stream is not buffered: the first frame arrives while the upstream still streams', async () => {
+    const token = bearer(sign(claims({ sub: 'sse-user' }), { key: good.privateKey }));
+    for (const headers of [token, { cookie: 'tf_session=abc' }]) {
+      const started = Date.now();
+      const res = await get('/api/firm/v1/events', { ...headers, accept: 'text/event-stream' });
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get('content-type'), /text\/event-stream/);
+      const reader = res.body.getReader();
+      const first = await reader.read();
+      assert.match(new TextDecoder().decode(first.value), /^: hb/);
+      const second = await reader.read();
+      assert.match(new TextDecoder().decode(second.value), /^: hb/);
+      assert.ok(Date.now() - started < 5000, 'frames arrive one by one, not after the stream ends');
+      await reader.cancel();
+    }
+    const refused = await get(
+      '/api/firm/v1/events',
+      bearer(sign(claims({ aud: 'x' }), { key: good.privateKey })),
+    );
+    assert.equal(refused.status, 401, 'a bearer token is verified on the stream route too');
+  });
+}
+
 describe('gateway', { skip: !enabled && 'set KONG_E2E=1 (pnpm gateway:e2e)' }, () => {
   let stopKeepAlive;
 
@@ -312,6 +376,7 @@ describe('gateway', { skip: !enabled && 'set KONG_E2E=1 (pnpm gateway:e2e)' }, (
   });
 
   edgeTests();
+  webhookAndStreamTests();
 
   test('the login route allows 5 requests a minute, then 429 with Retry-After', async () => {
     const codes = [];

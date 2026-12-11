@@ -17,7 +17,8 @@ belongs in the BFF. Configuration, key rotation, local run and tests: [README.md
 - Route by path, matched on a boundary. Only two upstreams are public:
   - `/api` → bff
   - `/login`, `/oauth2`, `/logout`, `/userinfo`, `/connect`, `/.well-known` → identity-service (OIDC endpoints). There is no `/auth` route: sign-in is OIDC (`/oauth2/authorize`, `/oauth2/token`, `/oauth2/jwks`). `/authz/check`, `/users`, `/admin`, `/delegations` and the rest of identity are internal and answer 404 at the edge.
-  - Not routed yet: `/webhooks/payments/*` → billing-service (signature-verified there) is planned with the payment provider; until then it is a 404 at the edge.
+  - Provider webhooks (POST only, no token, no CORS; the service verifies the provider's HMAC): `/webhooks/mail/<token>` → conversation-service, `/webhooks/payments/<provider>` → billing-service, `/webhooks/esign/<proposal id>` → practice-service. The route rewrites the path onto the service's own (`request-transformer`, the only rewriting at the edge). Limits: 1 MB (mail), 64 KB (others), 600 a minute per IP, fail open (the signature protects). Other `/webhooks` paths are 404.
+  - `/api/firm/v1/events` (SSE) is its own service entity (`bff-events`, read timeout one hour) with `response_buffering: false`; ingress-nginx has its own Ingress for it (`proxy-buffering: off`, timeouts of an hour). Same plugins and limits as the `/api` routes.
 - Bearer requests to `/api` (an `Authorization: Bearer` header) are verified with identity's public keys: signature by `kid`
   (RS256 only, so `alg=none` and HS256 fail), `exp`, and `aud=taxfiller-api`; 401 before the BFF. Claims pass through
   unchanged. Cookie requests to `/api` (web) pass through: the BFF owns the session. Keys are copied into `kong.yml`
@@ -66,4 +67,5 @@ request, never by hand on a running node.
 - `pnpm gateway:e2e` (`KONG_E2E=1`, Linux host): real Kong in compose; only public paths reach an upstream (others 404),
   expired, wrong-audience, wrong-key, unknown-`kid`, `alg=none`, HS256 and tampered tokens get 401, cookie requests pass
   through, `/login` 5 a minute and `/api` 300 a minute give 429 (`Retry-After` on `/login`), a bearer subject at its limit does not block another subject, security headers, `X-Request-Id` and `traceparent` pass-through, 413 on oversized bodies, CORS preflight.
+- The e2e also checks the three webhook rewrites, POST only, the size limits, and that the event stream delivers frames one by one (stub upstream streams a frame a second) for bearer and cookie callers. `scripts/vm-sse-check.sh` is the in-cluster version.
 - Not covered yet: k6 limits per scope, the staging port scan, Redis-down behaviour, HSTS (ingress-nginx's).

@@ -210,6 +210,10 @@ function configPatches(env, app, data) {
       replaceOp('/spec/tls/0/hosts/0', env.host),
       replaceOp('/spec/rules/0/host', env.host),
     ]),
+    jsonPatch({ kind: 'Ingress', name: 'taxfiller-events' }, [
+      replaceOp('/spec/tls/0/hosts/0', env.host),
+      replaceOp('/spec/rules/0/host', env.host),
+    ]),
     jsonPatch({ kind: 'Ingress', name: 'taxfiller-admin' }, [
       replaceOp('/spec/tls/0/hosts/0', adminHost(env)),
       replaceOp('/spec/rules/0/host', adminHost(env)),
@@ -374,7 +378,7 @@ configMapGenerator:
     behavior: replace
     files: [kong.yml]
 patches:
-${configPatches(env, app, data)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
+${configPatches(env, app, data)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
 }
 
 function dataKustomization(env, app, data) {

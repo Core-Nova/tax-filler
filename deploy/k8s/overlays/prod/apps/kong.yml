@@ -170,6 +170,174 @@ services:
                 password: '{vault://env/redis-password}'
                 timeout: 2000
 
+  # The firm event stream (SSE, AX13): the same plugins as /api, on a service entity of its own because the read
+  # timeout is per service (the BFF sends a heartbeat every 25 s and cuts the stream at token expiry), and with response
+  # buffering off so every frame reaches the browser at once. The longer path wins over the /api routes above.
+  - name: bff-events
+    url: http://bff.taxfiller-prod.svc:8080
+    connect_timeout: 5000
+    read_timeout: 3600000
+    write_timeout: 60000
+    routes:
+      - name: bff-events-bearer
+        paths: ['~/api/firm/v1/events$']
+        regex_priority: 10
+        headers:
+          authorization: ['~*^Bearer\s+.+']
+        strip_path: false
+        response_buffering: false
+        preserve_host: true
+        plugins:
+          - name: cors
+            config:
+              origins: ['https://prod.taxfiller.localhost'] # the web origin of this environment (generated per overlay)
+              methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+              headers:
+                [
+                  Authorization,
+                  Content-Type,
+                  Accept,
+                  Idempotency-Key,
+                  X-CSRF-Token,
+                  X-Request-Id,
+                  traceparent,
+                  tracestate,
+                ]
+              exposed_headers: [X-Request-Id, Retry-After]
+              credentials: true
+              max_age: 3600
+              preflight_continue: false
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 1
+              size_unit: megabytes
+              require_content_length: false
+          - name: response-transformer
+            config:
+              add:
+                headers:
+                  - 'X-Content-Type-Options:nosniff'
+                  - 'X-Frame-Options:DENY'
+                  - 'Referrer-Policy:no-referrer'
+                  - "Content-Security-Policy:default-src 'none'; frame-ancestors 'none'"
+          # Rate-limit scope: the token's sub (300 a minute per user). This runs before jwt, which refuses forged
+          # tokens with 401 before the limiter counts anything, so only verified subjects ever reach a counter.
+          - name: pre-function
+            config:
+              access:
+                - |
+                  local auth = kong.request.get_header('authorization') or ''
+                  local token = auth:match('^[Bb][Ee][Aa][Rr][Ee][Rr]%s+(.+)$')
+                  local b64 = token and token:match('^[^.]+%.([^.]+)%.')
+                  local sub
+                  if b64 then
+                    b64 = b64:gsub('-', '+'):gsub('_', '/')
+                    b64 = b64 .. string.rep('=', (4 - #b64 % 4) % 4)
+                    local ok, claims = pcall(require('cjson.safe').decode, ngx.decode_base64(b64) or '')
+                    if ok and type(claims) == 'table' and type(claims.sub) == 'string' and #claims.sub <= 128 then
+                      sub = claims.sub
+                    end
+                  end
+                  if sub then
+                    kong.service.request.set_header('X-Tf-Rate-Subject', sub)
+                  else
+                    kong.service.request.clear_header('X-Tf-Rate-Subject') -- a header the caller forged
+                  end
+          - name: rate-limiting
+            config:
+              minute: 300
+              limit_by: header
+              header_name: X-Tf-Rate-Subject
+              fault_tolerant: true # Redis down: authenticated traffic stays open
+              policy: redis
+              redis:
+                host: redis.taxfiller-prod-data.svc
+                port: 6379
+                password: '{vault://env/redis-password}'
+                timeout: 2000
+          - name: jwt
+            config:
+              key_claim_name: kid
+              claims_to_verify: [exp]
+              header_names: [authorization]
+              cookie_names: []
+              uri_param_names: []
+              run_on_preflight: true
+          - name: post-function
+            config:
+              access:
+                - |
+                  kong.service.request.clear_header('X-Tf-Rate-Subject') -- internal, not for the upstream
+                  -- E02: the jwt plugin proved signature (key chosen by the token's kid) and exp; this checks aud.
+                  local token = kong.ctx.shared.authenticated_jwt_token
+                  local function refuse(why)
+                    return kong.response.exit(401, { message = 'Unauthorized', reason = why })
+                  end
+                  if not token then return refuse('no_token') end
+                  local b64 = token:match('^[^.]+%.([^.]+)%.')
+                  if not b64 then return refuse('malformed') end
+                  b64 = b64:gsub('-', '+'):gsub('_', '/')
+                  b64 = b64 .. string.rep('=', (4 - #b64 % 4) % 4)
+                  local ok, claims = pcall(require('cjson.safe').decode, ngx.decode_base64(b64) or '')
+                  if not ok or type(claims) ~= 'table' then return refuse('malformed') end
+                  local aud = claims.aud
+                  if type(aud) == 'string' then aud = { aud } end
+                  if type(aud) == 'table' then
+                    for _, a in ipairs(aud) do
+                      if a == 'taxfiller-api' then return end
+                    end
+                  end
+                  return refuse('audience')
+      - name: bff-events
+        paths: ['~/api/firm/v1/events$']
+        regex_priority: 10
+        strip_path: false
+        response_buffering: false
+        preserve_host: true
+        plugins:
+          - name: cors
+            config:
+              origins: ['https://prod.taxfiller.localhost'] # the web origin of this environment (generated per overlay)
+              methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+              headers:
+                [
+                  Authorization,
+                  Content-Type,
+                  Accept,
+                  Idempotency-Key,
+                  X-CSRF-Token,
+                  X-Request-Id,
+                  traceparent,
+                  tracestate,
+                ]
+              exposed_headers: [X-Request-Id, Retry-After]
+              credentials: true
+              max_age: 3600
+              preflight_continue: false
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 1
+              size_unit: megabytes
+              require_content_length: false
+          - name: response-transformer
+            config:
+              add:
+                headers:
+                  - 'X-Content-Type-Options:nosniff'
+                  - 'X-Frame-Options:DENY'
+                  - 'Referrer-Policy:no-referrer'
+                  - "Content-Security-Policy:default-src 'none'; frame-ancestors 'none'"
+          - name: rate-limiting
+            config:
+              minute: 300
+              limit_by: ip
+              fault_tolerant: true
+              policy: redis
+              redis:
+                host: redis.taxfiller-prod-data.svc
+                port: 6379
+                password: '{vault://env/redis-password}'
+                timeout: 2000
   - name: identity
     url: http://identity-service.taxfiller-prod.svc:8081
     routes:
@@ -205,6 +373,97 @@ services:
               allowed_payload_size: 64
               size_unit: kilobytes
               require_content_length: false
+
+  # Provider webhooks (AX13-C): no token, each service verifies the provider's HMAC itself. A route rewrites the public
+  # path onto the service's own (/v1/...) with the captured segment; POST only; a size limit matching the service's own;
+  # no CORS (a provider is not a browser); rate limited per IP and open when Redis is down (the signature protects).
+  - name: conversation
+    url: http://conversation-service.taxfiller-prod.svc:8093
+    routes:
+      - name: webhook-mail
+        paths: ['~/webhooks/mail/(?<token>[A-Za-z0-9_-]{1,128})$']
+        methods: [POST]
+        strip_path: false
+        preserve_host: true
+        plugins:
+          - name: request-transformer
+            config:
+              replace:
+                uri: /v1/inbound/$(uri_captures.token)
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 1
+              size_unit: megabytes
+              require_content_length: false
+          - name: rate-limiting
+            config:
+              minute: 600
+              limit_by: ip
+              fault_tolerant: true
+              policy: redis
+              redis:
+                host: redis.taxfiller-prod-data.svc
+                port: 6379
+                password: '{vault://env/redis-password}'
+                timeout: 2000
+  - name: billing
+    url: http://billing-service.taxfiller-prod.svc:8096
+    routes:
+      - name: webhook-payments
+        paths: ['~/webhooks/payments/(?<provider>[a-z][a-z0-9-]{1,30})$']
+        methods: [POST]
+        strip_path: false
+        preserve_host: true
+        plugins:
+          - name: request-transformer
+            config:
+              replace:
+                uri: /v1/webhooks/payments/$(uri_captures.provider)
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 64
+              size_unit: kilobytes
+              require_content_length: false
+          - name: rate-limiting
+            config:
+              minute: 600
+              limit_by: ip
+              fault_tolerant: true
+              policy: redis
+              redis:
+                host: redis.taxfiller-prod-data.svc
+                port: 6379
+                password: '{vault://env/redis-password}'
+                timeout: 2000
+  - name: practice
+    url: http://practice-service.taxfiller-prod.svc:8091
+    routes:
+      - name: webhook-esign
+        paths: ['~/webhooks/esign/(?<proposal>[0-9a-fA-F-]{36})$']
+        methods: [POST]
+        strip_path: false
+        preserve_host: true
+        plugins:
+          - name: request-transformer
+            config:
+              replace:
+                uri: /v1/proposals/$(uri_captures.proposal)/sign-callback
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 64
+              size_unit: kilobytes
+              require_content_length: false
+          - name: rate-limiting
+            config:
+              minute: 600
+              limit_by: ip
+              fault_tolerant: true
+              policy: redis
+              redis:
+                host: redis.taxfiller-prod-data.svc
+                port: 6379
+                password: '{vault://env/redis-password}'
+                timeout: 2000
 
 # Signing keys of the identity service (E02). One entry per published key, matched by the token's kid; the
 # block between the markers is rewritten by 'pnpm gateway:keys' (scripts/kong-keys.mjs) from /oauth2/jwks.

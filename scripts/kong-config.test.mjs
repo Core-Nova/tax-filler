@@ -22,6 +22,8 @@ const cfg = (name, route) =>
     routes.find((r) => r.name === route),
     name,
   ).config;
+const WEBHOOKS = ['webhook-mail', 'webhook-payments', 'webhook-esign'];
+const EVENTS = ['bff-events-bearer', 'bff-events'];
 const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = (kid) => ({ ...publicKey.export({ format: 'jwk' }), kid, use: 'sig', alg: 'RS256' });
 
@@ -29,11 +31,15 @@ test('uses the declarative format and no database', () => {
   assert.equal(config._format_version, '3.0');
 });
 
-test('only the bff and identity-service are upstreams, and only on the cluster hosts', () => {
+test('the upstreams are the bff, identity-service and the three services that take a provider webhook, on cluster hosts', () => {
   const urls = config.services.map((s) => s.url).sort();
   assert.deepEqual(urls, [
     'http://bff.taxfiller.svc:8080',
+    'http://bff.taxfiller.svc:8080', // the event stream: a service of its own (read timeout)
+    'http://billing-service.taxfiller.svc:8096',
+    'http://conversation-service.taxfiller.svc:8093',
     'http://identity-service.taxfiller.svc:8081',
+    'http://practice-service.taxfiller.svc:8091',
   ]);
 });
 
@@ -44,7 +50,12 @@ test('the public paths are exactly the known ones, each matched on a path bounda
     '~/\\.well-known(/|$)',
     '~/api(/|$)',
     '~/api(/|$)',
+    '~/api/firm/v1/events$',
+    '~/api/firm/v1/events$',
     '~/login(/|$)',
+    '~/webhooks/esign/(?<proposal>[0-9a-fA-F-]{36})$',
+    '~/webhooks/mail/(?<token>[A-Za-z0-9_-]{1,128})$',
+    '~/webhooks/payments/(?<provider>[a-z][a-z0-9-]{1,30})$',
   ]);
   for (const r of routes) assert.equal(r.strip_path, false, r.name);
   const re = new RegExp('^' + routes.find((r) => r.name === 'bff-api').paths[0].slice(1));
@@ -70,7 +81,7 @@ test('bearer requests to /api are verified at the edge, cookie requests pass thr
 });
 
 test('every /api route and the login route are rate limited through redis, with the password from the vault', () => {
-  for (const name of ['bff-api', 'bff-api-bearer', 'identity-login']) {
+  for (const name of ['bff-api', 'bff-api-bearer', 'identity-login', ...WEBHOOKS, ...EVENTS]) {
     const rl = plugin(
       routes.find((r) => r.name === name),
       'rate-limiting',
@@ -190,7 +201,10 @@ test('E04: request id kept or generated; trace context is not touched by any plu
   assert.equal(cid.echo_downstream, true);
   const names = JSON.stringify(config.plugins) + JSON.stringify(routes);
   assert.doesNotMatch(names, /remove[^]*traceparent/i);
-  assert.ok(!routes.some((r) => plugin(r, 'request-transformer')), 'no request rewriting');
+  assert.ok(
+    !routes.some((r) => plugin(r, 'request-transformer') && !WEBHOOKS.includes(r.name)),
+    'no request rewriting except the webhook paths',
+  );
 });
 
 test('E04: body limits on every route (1 MB for /api, 64 KB for identity) and CORS for one origin on /api only', () => {
@@ -204,7 +218,7 @@ test('E04: body limits on every route (1 MB for /api, 64 KB for identity) and CO
   }
   for (const r of routes) {
     const cors = plugin(r, 'cors');
-    assert.equal(Boolean(cors), r.service === 'bff', r.name);
+    assert.equal(Boolean(cors), r.service.startsWith('bff'), r.name);
     if (cors) {
       assert.equal(cors.config.origins.length, 1, 'one web origin');
       assert.ok(!cors.config.origins.some((o) => o.includes('*')));
@@ -212,6 +226,66 @@ test('E04: body limits on every route (1 MB for /api, 64 KB for identity) and CO
       assert.equal(cors.config.credentials, true);
       assert.ok(cors.config.headers.includes('traceparent'));
     }
+  }
+});
+
+test('AX13-C: the event stream is not buffered, has an hour of read timeout and wins over the /api routes', () => {
+  const svc = config.services.find((s) => s.name === 'bff-events');
+  assert.ok(svc.read_timeout >= 3600000, 'longer than the 25 s heartbeat by far');
+  assert.deepEqual(svc.routes.map((r) => r.name).sort(), [...EVENTS].sort());
+  const api = routes.find((r) => r.name === 'bff-api');
+  for (const r of svc.routes) {
+    assert.equal(r.response_buffering, false, r.name);
+    assert.ok(r.regex_priority > (api.regex_priority ?? 0), r.name);
+    assert.deepEqual(r.paths, ['~/api/firm/v1/events$']);
+    // the same checks as /api: bearer verified at the edge, cookie passes through, same limits and CORS
+    const twin = routes.find(
+      (t) => t.name === (r.name === 'bff-events' ? 'bff-api' : 'bff-api-bearer'),
+    );
+    assert.deepEqual(
+      r.plugins.map((p) => p.name),
+      twin.plugins.map((p) => p.name),
+      r.name,
+    );
+    assert.deepEqual(r.headers, twin.headers);
+  }
+  const re = new RegExp(svc.routes[0].paths[0].slice(1));
+  assert.ok(re.test('/api/firm/v1/events') && !re.test('/api/firm/v1/events/x'));
+});
+
+test('AX13-C: provider webhooks: POST only, no token, no CORS, signed by the provider and checked by the service', () => {
+  const targets = {
+    'webhook-mail': ['/webhooks/mail/abc123', '/v1/inbound/$(uri_captures.token)', 1, 'megabytes'],
+    'webhook-payments': [
+      '/webhooks/payments/fake-pay',
+      '/v1/webhooks/payments/$(uri_captures.provider)',
+      64,
+      'kilobytes',
+    ],
+    'webhook-esign': [
+      '/webhooks/esign/0b9d6c0e-1111-4222-8333-444455556666',
+      '/v1/proposals/$(uri_captures.proposal)/sign-callback',
+      64,
+      'kilobytes',
+    ],
+  };
+  for (const [name, [sample, uri, size, unit]] of Object.entries(targets)) {
+    const r = routes.find((x) => x.name === name);
+    assert.deepEqual(r.methods, ['POST'], name);
+    assert.equal(r.strip_path, false);
+    assert.ok(new RegExp('^' + r.paths[0].slice(1)).test(sample), name);
+    assert.ok(!new RegExp('^' + r.paths[0].slice(1)).test(sample + '/x'), name);
+    assert.ok(
+      !new RegExp('^' + r.paths[0].slice(1)).test(sample.replace('/webhooks', '/x/webhooks')),
+      name,
+    );
+    assert.equal(cfg('request-transformer', name).replace.uri, uri);
+    assert.equal(cfg('request-size-limiting', name).allowed_payload_size, size);
+    assert.equal(cfg('request-size-limiting', name).size_unit, unit);
+    assert.equal(plugin(r, 'jwt'), undefined, 'the provider has no token');
+    assert.equal(plugin(r, 'cors'), undefined);
+    assert.equal(cfg('rate-limiting', name).limit_by, 'ip');
+    assert.equal(cfg('rate-limiting', name).fault_tolerant, true);
   }
 });
 
@@ -223,7 +297,15 @@ test('the generated overlays carry their own web origin', () => {
   ]) {
     const file = new URL(`../deploy/k8s/overlays/${env}/apps/kong.yml`, import.meta.url);
     const overlay = parse(readFileSync(file, 'utf8'));
-    const cors = overlay.services[0].routes.map((r) => r.plugins.find((p) => p.name === 'cors'));
+    const cors = overlay.services
+      .flatMap((s) => s.routes)
+      .map((r) => r.plugins.find((p) => p.name === 'cors'))
+      .filter(Boolean);
+    assert.equal(
+      cors.length,
+      4,
+      'the four bff routes: /api and the event stream, bearer and cookie',
+    );
     for (const c of cors) assert.deepEqual(c.config.origins, [`https://${host}`], env);
   }
 });

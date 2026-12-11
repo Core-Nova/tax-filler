@@ -6,13 +6,17 @@ The edge: Kong OSS 3.8 in DB-less mode. There is no code here; the configuration
 
 ## What the configuration does
 
-| Path                                                          | Upstream         | At the edge                                                                                         |
-| ------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------- |
-| `/api` with `Authorization: Bearer …`                         | bff              | JWT checked (signature by `kid`, `exp`, `aud=taxfiller-api`), 300 requests a minute per token `sub` |
-| `/api` otherwise (web, session cookie)                        | bff              | passes through, the BFF checks the session; same limit                                              |
-| `/login`                                                      | identity-service | 5 requests a minute and 20 an hour per IP                                                           |
-| `/oauth2`, `/logout`, `/userinfo`, `/connect`, `/.well-known` | identity-service | none (public OIDC endpoints)                                                                        |
-| anything else (also `/auth`, `/authz/check`, `/users`)        | none             | 404 from the gateway                                                                                |
+| Path                                                          | Upstream                                              | At the edge                                                                                                   |
+| ------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `/api` with `Authorization: Bearer …`                         | bff                                                   | JWT checked (signature by `kid`, `exp`, `aud=taxfiller-api`), 300 requests a minute per token `sub`           |
+| `/api` otherwise (web, session cookie)                        | bff                                                   | passes through, the BFF checks the session; same limit                                                        |
+| `/login`                                                      | identity-service                                      | 5 requests a minute and 20 an hour per IP                                                                     |
+| `/oauth2`, `/logout`, `/userinfo`, `/connect`, `/.well-known` | identity-service                                      | none (public OIDC endpoints)                                                                                  |
+| `/api/firm/v1/events` (SSE)                                   | bff                                                   | the `/api` checks and limits; response buffering off, one hour read timeout (own service entity `bff-events`) |
+| `POST /webhooks/mail/<token>`                                 | conversation-service (`/v1/inbound/<token>`)          | none: the service checks the provider's HMAC; 1 MB, 600 a minute per IP, open if Redis is down                |
+| `POST /webhooks/payments/<provider>`                          | billing-service (`/v1/webhooks/payments/<provider>`)  | same, 64 KB                                                                                                   |
+| `POST /webhooks/esign/<proposal id>`                          | practice-service (`/v1/proposals/<id>/sign-callback`) | same, 64 KB                                                                                                   |
+| anything else (also `/auth`, `/authz/check`, `/users`)        | none                                                  | 404 from the gateway                                                                                          |
 
 Paths match on a boundary (`/api` and `/api/...`, not `/apiary`). Counters live in Redis (`ratelimit:*`), per route and
 scope: the token subject for bearer calls (a `pre-function` copies `sub` into the internal header `X-Tf-Rate-Subject`;
@@ -69,6 +73,7 @@ tests limits or the edge refusals; use the Docker mode or `pnpm gateway:e2e`.
 
 - `pnpm gateway:check` (part of `pnpm lint`): parses `kong.yml`, checks the upstream and path allow list, the bearer and
   cookie routes, the limit scopes, security headers, size limits, CORS, that no secret is in the file, the key block writer and the compose entry.
+- `scripts/vm-sse-check.sh` (`SSE_TOKEN=<member token> pnpm vm vm-sse-check.sh`): in the cluster, checks that the event stream reaches the client unbuffered through ingress-nginx (`taxfiller-events` Ingress) and Kong; needs a BFF image with the stream route deployed.
 - `pnpm gateway:e2e` with `KONG_E2E=1` (needs the Linux host): `scripts/kong-e2e.test.mjs` starts stub upstreams and Kong
   with a freshly generated test key (`scripts/vm-kong-e2e.sh`) and checks over HTTP that only the public paths reach an
   upstream, a valid token passes with its claims untouched, expired, wrong-audience, wrong-key, unknown-`kid`,
