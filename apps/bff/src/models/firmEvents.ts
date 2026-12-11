@@ -1,0 +1,133 @@
+/**
+ * The firm event stream `GET /api/firm/v1/events` (AX13 slice B): which NATS events become which `{type, id}` for the
+ * open screens. Only the type and the record id leave the BFF, never another field of the payload.
+ */
+import type { PortalAccessChanged } from './portal.js';
+
+/** One event as the stream sends it, with what the BFF needs to route it (firm, client) and to resume (`id`). */
+export interface FirmEvent {
+  /** `<occurredAt ms>-<eventId>`: the SSE `id`, ordered by time across replicas. */
+  seq: string;
+  firmId: string;
+  /** The record's client group, when the record has one: only members who may see it get the event. */
+  clientId?: string;
+  /** `job.changed`, `invoice.changed`, ... */
+  type: string;
+  /** The record id. */
+  id: string;
+  /** Set on `identity.member.deactivated.v1`: that member's streams end. */
+  deactivatedMember?: string;
+  /** Set on `practice.client.access_changed.v1`: who may see this client changed. */
+  accessChanged?: boolean;
+}
+
+/** Receives one NATS message: its subject and its parsed JSON payload (undefined when it is not JSON). */
+export type BusHandler = (subject: string, payload: unknown) => void;
+
+/** Where firm events come from (NATS JetStream in production, a fake in tests). */
+export interface FirmEventBus {
+  subscribe(streams: string[], handler: BusHandler): Promise<void>;
+}
+
+/** Feeds the portal access projection (`practice.portal.access_changed.v1`), acknowledging each applied event. */
+export interface PortalAccessFeed {
+  consumePortalAccess(apply: (event: PortalAccessChanged) => Promise<void>): Promise<void>;
+}
+
+/** The streams the BFF reads firm events from (contracts/asyncapi/events.yaml, "Streams"). */
+export const FIRM_EVENT_STREAMS = [
+  'WORK',
+  'PRACTICE',
+  'CONVERSATION',
+  'COMPLIANCE',
+  'BILLING',
+  'MEMBERS',
+];
+
+/** Subject → the event type sent and the payload field holding the record id. */
+export const FIRM_EVENT_TYPES: Record<string, { type: string; idField: string }> = {
+  'work.job.status_changed.v1': { type: 'job.changed', idField: 'jobId' },
+  'work.job.assigned.v1': { type: 'job.changed', idField: 'jobId' },
+  'work.job.planned.v1': { type: 'job.changed', idField: 'jobId' },
+  'work.request.sent.v1': { type: 'request.changed', idField: 'requestId' },
+  'work.request.completed.v1': { type: 'request.changed', idField: 'requestId' },
+  'work.approval.requested.v1': { type: 'approval.changed', idField: 'approvalId' },
+  'work.approval.answered.v1': { type: 'approval.changed', idField: 'approvalId' },
+  'work.meeting.changed.v1': { type: 'meeting.changed', idField: 'meetingId' },
+  'work.deadline.due_soon.v1': { type: 'deadline.changed', idField: 'deadlineId' },
+  'work.deadline.missed.v1': { type: 'deadline.changed', idField: 'deadlineId' },
+  'work.time_entry.changed.v1': { type: 'time-entry.changed', idField: 'timeEntryId' },
+  'work.timesheet.submitted.v1': { type: 'timesheet.changed', idField: 'memberId' },
+  'work.timesheet.approved.v1': { type: 'timesheet.changed', idField: 'memberId' },
+  'practice.client.status_changed.v1': { type: 'client.changed', idField: 'clientId' },
+  'practice.client.access_changed.v1': { type: 'client.changed', idField: 'clientId' },
+  'practice.engagement.created.v1': { type: 'engagement.changed', idField: 'engagementId' },
+  'practice.engagement.ended.v1': { type: 'engagement.changed', idField: 'engagementId' },
+  'practice.proposal.sent.v1': { type: 'proposal.changed', idField: 'proposalId' },
+  'practice.proposal.signed.v1': { type: 'proposal.changed', idField: 'proposalId' },
+  'practice.poa.signed.v1': { type: 'poa.changed', idField: 'poaId' },
+  'practice.poa.expiring.v1': { type: 'poa.changed', idField: 'poaId' },
+  'practice.kep.expiring.v1': { type: 'kep.changed', idField: 'kepId' },
+  'conversation.triage.item_created.v1': { type: 'triage-item.changed', idField: 'itemId' },
+  'conversation.triage.item_changed.v1': { type: 'triage-item.changed', idField: 'itemId' },
+  'conversation.message.received.v1': { type: 'message.changed', idField: 'messageId' },
+  'compliance.aml.submitted.v1': { type: 'aml-file.changed', idField: 'amlFileId' },
+  'compliance.aml.high_risk.v1': { type: 'aml-file.changed', idField: 'amlFileId' },
+  'compliance.aml.approved.v1': { type: 'aml-file.changed', idField: 'amlFileId' },
+  'compliance.aml.rereview_due.v1': { type: 'aml-file.changed', idField: 'amlFileId' },
+  'billing.firm_invoice.issued.v1': { type: 'invoice.changed', idField: 'invoiceId' },
+  'billing.firm_invoice.paid.v1': { type: 'invoice.changed', idField: 'invoiceId' },
+  'billing.firm_invoice.overdue.v1': { type: 'invoice.changed', idField: 'invoiceId' },
+  'billing.firm_invoice.credited.v1': { type: 'invoice.changed', idField: 'invoiceId' },
+  'identity.member.joined.v1': { type: 'member.changed', idField: 'userId' },
+  'identity.member.deactivated.v1': { type: 'member.changed', idField: 'userId' },
+  'identity.member.absence_set.v1': { type: 'absence.changed', idField: 'absenceId' },
+};
+
+const DEACTIVATED = 'identity.member.deactivated.v1';
+const ACCESS_CHANGED = 'practice.client.access_changed.v1';
+
+const text = (value: unknown): string | undefined =>
+  typeof value === 'string' && value !== '' ? value : undefined;
+
+/**
+ * The stream event of one NATS message, or undefined for a subject the stream does not send or a payload without a
+ * firm or record id. `receivedAt` stands in for a missing `occurredAt`.
+ */
+export function firmEventOf(
+  subject: string,
+  payload: unknown,
+  receivedAt: number,
+): FirmEvent | undefined {
+  const kind = FIRM_EVENT_TYPES[subject];
+  if (!kind || typeof payload !== 'object' || payload === null) return undefined;
+  const fields = payload as Record<string, unknown>;
+  const firmId = text(fields.firmId);
+  const id = text(fields[kind.idField]);
+  if (!firmId || !id) return undefined;
+  const occurred = Date.parse(text(fields.occurredAt) ?? '');
+  const at = Number.isNaN(occurred) ? receivedAt : occurred;
+  const event: FirmEvent = {
+    seq: `${at}-${text(fields.eventId) ?? id}`,
+    firmId,
+    type: kind.type,
+    id,
+  };
+  const clientId = text(fields.clientId);
+  if (clientId) event.clientId = clientId;
+  if (subject === DEACTIVATED) event.deactivatedMember = id;
+  if (subject === ACCESS_CHANGED) event.accessChanged = true;
+  return event;
+}
+
+/** Orders two `seq` values (time first, then the event id); negative when `a` came first. */
+export function compareSeq(a: string, b: string): number {
+  const [aTime, ...aRest] = a.split('-');
+  const [bTime, ...bRest] = b.split('-');
+  const byTime = Number(aTime) - Number(bTime);
+  if (byTime !== 0 && !Number.isNaN(byTime)) return byTime;
+  const aId = aRest.join('-');
+  const bId = bRest.join('-');
+  if (aId === bId) return 0;
+  return aId < bId ? -1 : 1;
+}

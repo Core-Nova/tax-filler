@@ -38,6 +38,13 @@ const Schema = z.object({
   BILLING_URL: z.string().url().default('http://localhost:8096'),
   /** Deadline of each call a composed firm screen makes; a slower part comes back in `partial`. */
   FIRM_SCREEN_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
+  /**
+   * NATS (JetStream) for the firm event stream and the portal access projection (AX13 slice B). Empty: no events and
+   * no portal contacts (the portal answers 404).
+   */
+  NATS_URL: z.string().default('nats://localhost:4222'),
+  /** How long a member's "may see this client" answer is kept for the event stream. */
+  FIRM_EVENT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   /** tax-engine: only the public `POST /v1/estimate` is called from here, without a token. */
   TAX_ENGINE_URL: z.string().url().default('http://localhost:8083'),
   /** Anonymous estimates allowed per client address in one window. */

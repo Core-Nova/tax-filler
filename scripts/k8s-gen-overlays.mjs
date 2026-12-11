@@ -137,6 +137,13 @@ function configPatches(env, app, data) {
       replaceOp('/data/SUBMISSION_URL', `http://submission-service.${app}.svc:8089`),
       replaceOp('/data/DOCUMENT_URL', `http://document-service.${app}.svc:8085`),
       replaceOp('/data/NOTIFICATION_URL', `http://notification-service.${app}.svc:8086`),
+      replaceOp('/data/PRACTICE_URL', `http://practice-service.${app}.svc:8091`),
+      replaceOp('/data/WORK_URL', `http://work-service.${app}.svc:8092`),
+      replaceOp('/data/CONVERSATION_URL', `http://conversation-service.${app}.svc:8093`),
+      replaceOp('/data/COMPLIANCE_URL', `http://compliance-service.${app}.svc:8094`),
+      replaceOp('/data/INSIGHTS_URL', `http://insights-service.${app}.svc:8095`),
+      replaceOp('/data/BILLING_URL', `http://billing-service.${app}.svc:8096`),
+      replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
       replaceOp('/data/ADMIN_APP_ORIGIN', `https://${adminHost(env)}`),
     ]),
     jsonPatch({ kind: 'Deployment', name: 'bff' }, [

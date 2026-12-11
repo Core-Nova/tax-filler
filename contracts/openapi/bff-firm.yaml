@@ -7,10 +7,17 @@ info:
     identifier: LicenseRef-Proprietary
   description: |
     The client-facing API of `apps/bff` for the firm workspace (`/api/firm/v1`) and the client portal
-    (`/api/portal/v1`). Designed in AX01; the firm module (`/api/firm/v1`, all but `events`) is built (AX13 slice A),
-    the portal and the event stream are not built yet. The taxpayer and admin APIs are in [bff.yaml](bff.yaml); health
-    and version operations are there too. `apps/bff/test/firmContract.test.ts` keeps the served firm routes equal to
+    (`/api/portal/v1`). Designed in AX01; the firm module (`/api/firm/v1`) is built (AX13 slice A), the portal module
+    and the event stream too (slice B). The taxpayer and admin APIs are in [bff.yaml](bff.yaml); health and version
+    operations are there too. `apps/bff/test/firmContract.test.ts` keeps the served firm and portal routes equal to
     this file.
+
+    **Portal.** For a token with `ws` and `ws_roles: [contact]` only (else 404), and only while the contact has an
+    active portal access in that firm (the BFF follows `practice.portal.access_changed.v1`). Each route calls the owning
+    service with the contact's own token and the service decides (`portal.*` on the record's client group). Where a
+    client group is needed and the contact has more than one in the firm, `client` names it (else 400
+    `client_required`). Operations no service offers to contacts yet (signing, meetings, colleagues, changes) answer
+    501 `not_implemented`.
 
     **Authentication.** A browser uses the session cookie (`__Host-tf_session`, `tf_session` without TLS) and must send
     the `X-CSRF-Token` header (from `GET /api/firm/v1/me`) on every non-safe request, else 403 `csrf_token_invalid`.
@@ -25,7 +32,7 @@ info:
     **Screens.** `today`, `triage`, `planner`, `reports/{name}`, `search` and `clients/{id}/overview` fan out to the
     services in parallel with a 2 s deadline per call. A part that fails does not fail the screen: the response carries
     `partial: [section names]` and the client shows those sections with "try again". `events` is a server-sent event
-    stream (type and id only, heartbeat every 25 s).
+    stream (type and id only, heartbeat every 25 s, resumed with `Last-Event-ID`).
 
     **Records.** Firm records are passed through to the owning service using the record pattern (libs/records). They
     are described once, with a path parameter `records` (clients, entities, contacts, engagements, services, proposals,
@@ -187,11 +194,20 @@ paths:
       summary: 'Server-sent events for the open screens'
       x-permission: firm.read
       x-permission-note: 'Events carry only the member''s own scope; the stream is cut off when the token expires.'
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: The `id` of the last event the client received; the events after it that the BFF still holds (5 minutes) are sent first
+          schema: { type: string, maxLength: 80 }
       responses:
         '200':
           description: |
-            `text/event-stream`. Each event has a `type` (for example `job.changed`) and the record `id` only; the client
-            re-reads what it shows. A comment line `:hb` is sent as a heartbeat every 25 s (the gateway idle timeout is 60 s).
+            `text/event-stream`. Each event is `id: <id>` and `data: {"type":"job.changed","id":"<record id>"}`: the type
+            and the record id only, never content; the client re-reads what it shows. An event reaches only members of the
+            same firm who may see the record's client (asked of practice-service). A comment line `:hb` is sent as a
+            heartbeat every 25 s (the gateway idle timeout is 60 s). The stream ends when the access token expires or the
+            member is deactivated; the client reconnects with `Last-Event-ID`.
           content:
             text/event-stream:
               schema: { type: string }
@@ -494,6 +510,9 @@ paths:
       tags: [portal]
       operationId: portalEntities
       summary: 'The entities the contact may see (switcher)'
+      description: |
+        The entities of each client group the contact has portal access to (practice-service, read with the contact's
+        token; narrowed to the entities the access names). A refusal by practice-service is passed on.
       x-permission: portal.read
       responses:
         '200':
@@ -509,10 +528,15 @@ paths:
       tags: [portal]
       operationId: portalRequestItemUpload
       summary: 'Ask for a pre-signed upload URL for a requested item'
+      description: |
+        Registers the file with document-service (`source: portal`, shared, this year's folder, linked to the request
+        item) and returns where to PUT the bytes. `Idempotency-Key` is passed on when sent.
       x-permission: portal.upload
       parameters:
         - $ref: '#/components/parameters/RecordId'
         - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
         - $ref: '#/components/parameters/CsrfToken'
       requestBody:
         required: true
@@ -525,6 +549,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UploadTarget' }
+        '400': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -535,9 +560,11 @@ paths:
       tags: [portal]
       operationId: portalAnswerApproval
       summary: 'Approve, or ask a question'
+      description: The answer goes to work-service (`comment` is its `question`); `If-Match` is passed on when sent.
       x-permission: portal.approve
       parameters:
         - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/OptionalIfMatch'
         - $ref: '#/components/parameters/CsrfToken'
       requestBody:
         required: true
@@ -576,6 +603,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
   /api/portal/v1/poas/{id}/sign:
     post:
       tags: [portal]
@@ -596,6 +624,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
   /api/portal/v1/meetings:
     get:
       tags: [portal]
@@ -614,6 +643,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
     post:
       tags: [portal]
       operationId: portalBookMeeting
@@ -638,6 +668,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
   /api/portal/v1/meetings/{id}/transitions:
     post:
       tags: [portal]
@@ -663,6 +694,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
   /api/portal/v1/invoices:
     get:
       tags: [portal]
@@ -727,8 +759,10 @@ paths:
       tags: [portal]
       operationId: portalListMessages
       summary: 'Messages with the firm'
+      description: The chat of the client group (conversation-service), oldest first.
       x-permission: portal.read
       parameters:
+        - $ref: '#/components/parameters/PortalClient'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -737,6 +771,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RecordPage' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
@@ -744,8 +779,10 @@ paths:
       tags: [portal]
       operationId: portalSendMessage
       summary: 'Send a message to the firm'
+      description: Into `threadId`, else the chat of the client group (`client`, or the one whose entity is `entityId`).
       x-permission: portal.message
       parameters:
+        - $ref: '#/components/parameters/PortalClient'
         - $ref: '#/components/parameters/CsrfToken'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -760,6 +797,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RecordEnvelope' }
         '422': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
@@ -768,8 +806,10 @@ paths:
       tags: [portal]
       operationId: portalListDocuments
       summary: 'Documents the firm shared with the contact'
+      description: The client group's files shared with the contact and their own uploads (document-service).
       x-permission: portal.read
       parameters:
+        - $ref: '#/components/parameters/PortalClient'
         - $ref: '#/components/parameters/Query'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -779,6 +819,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RecordPage' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
@@ -806,6 +847,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
   /api/portal/v1/colleagues:
     get:
       tags: [portal]
@@ -824,6 +866,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
     post:
       tags: [portal]
       operationId: portalInviteColleague
@@ -848,11 +891,13 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
   /api/portal/v1/account:
     get:
       tags: [portal]
       operationId: portalAccount
       summary: 'The contact account'
+      description: The contact (from the portal access); names come with the service operations that offer them.
       x-permission: portal.read
       responses:
         '200':
@@ -900,6 +945,24 @@ components:
       required: true
       description: The record type (see the list in the API description)
       schema: { $ref: '#/components/schemas/RecordType' }
+    PortalClient:
+      name: client
+      in: query
+      required: false
+      description: The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm
+      schema: { type: string, format: uuid }
+    OptionalIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: The record `version` the caller last read, quoted (`"7"`); passed on to the service
+      schema: { type: string, example: '"7"' }
+    OptionalIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: A client-made UUID, passed on to the service so a retry registers nothing new
+      schema: { type: string, format: uuid }
     ItemId:
       name: itemId
       in: path
@@ -960,6 +1023,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotImplemented:
+      description: "`not_implemented`: no service offers this to portal contacts yet"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     NotFound:
       description: "`not_found`: no such record, or the caller may not know it exists (another firm, a restricted client)"
       content:
@@ -1246,9 +1314,10 @@ components:
         partial: { $ref: '#/components/schemas/Partial' }
     PortalEntity:
       type: object
-      required: [id, name]
+      required: [id, name, clientId]
       properties:
         id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid, description: The client group of the entity (the `client` parameter) }
         name: { type: string, example: Sample Trade EOOD }
         kind: { type: string, example: company }
     UploadRequest:

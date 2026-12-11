@@ -7,6 +7,10 @@ import type { OidcClient } from '../src/oidc.js';
 import { FirmAccountService } from '../src/services/firmAccount.js';
 import { FirmScreenService } from '../src/services/firmScreens.js';
 import { RecordProxy } from '../src/services/records.js';
+import { MemoryPortalAccessStore } from '../src/clients/portalAccessStore.js';
+import { ClientAccessCheck } from '../src/services/eventAccess.js';
+import { FirmEventHub } from '../src/services/firmEvents.js';
+import { PortalService } from '../src/services/portal.js';
 import { MemorySessionStore } from '../src/session.js';
 import type { UpstreamResponse } from '../src/upstream.js';
 import { CSRF, unusedDocs } from './finishHarness.js';
@@ -107,9 +111,16 @@ export interface FirmApp {
   app: FastifyInstance;
   upstream: FakeFirmUpstream;
   store: MemorySessionStore;
+  /** The portal access projection (empty: no portal contact gets in). */
+  portalAccess: MemoryPortalAccessStore;
+  hub: FirmEventHub;
 }
 
-/** A BFF with the firm module, one cookie session `sess-1` holding `accessToken`, and fake firm services. */
+export const FILE_KEY = '4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c';
+
+/**
+ * A BFF with the firm and portal modules, one cookie session `sess-1` holding `accessToken`, and fake firm services.
+ */
 export async function firmApp(accessToken = memberToken, timeoutMs = 2000): Promise<FirmApp> {
   const store = new MemorySessionStore(now);
   await store.set(
@@ -127,6 +138,12 @@ export async function firmApp(accessToken = memberToken, timeoutMs = 2000): Prom
     1800,
   );
   const upstream = new FakeFirmUpstream();
+  const portalAccess = new MemoryPortalAccessStore();
+  const hub = new FirmEventHub(new ClientAccessCheck(upstream, { timeoutMs, ttlMs: 60_000, now }), {
+    bufferSize: 200,
+    bufferMs: 300_000,
+    now,
+  });
   const app = await buildApp({
     config,
     store,
@@ -139,7 +156,13 @@ export async function firmApp(accessToken = memberToken, timeoutMs = 2000): Prom
       screens: new FirmScreenService(upstream, { timeoutMs }),
       account: new FirmAccountService(upstream, timeoutMs),
       today: () => '2026-12-09',
+      events: { hub, heartbeatMs: 50, now },
     },
+    portal: new PortalService(upstream, portalAccess, {
+      timeoutMs,
+      now,
+      newKey: () => FILE_KEY,
+    }),
   });
-  return { app, upstream, store };
+  return { app, upstream, store, portalAccess, hub };
 }

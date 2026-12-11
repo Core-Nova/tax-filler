@@ -11,6 +11,8 @@ import { SystemVersionsService } from './services/systemVersions.js';
 import { HttpEstimateClient } from './clients/estimate.js';
 import { HttpFinishFilingClient } from './clients/finishFiling.js';
 import { HttpRecordUpstream } from './clients/records.js';
+import { NatsFirmBus } from './clients/natsBus.js';
+import { RedisPortalAccessStore } from './clients/portalAccessStore.js';
 import { HttpSubmissionClient } from './clients/submission.js';
 import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
 import { HttpOidcClient, adminOidcSettings } from './oidc.js';
@@ -27,6 +29,9 @@ import { FinishService } from './services/finish.js';
 import { FirmAccountService } from './services/firmAccount.js';
 import { FirmScreenService } from './services/firmScreens.js';
 import { RecordProxy } from './services/records.js';
+import { ClientAccessCheck } from './services/eventAccess.js';
+import { FirmEventHub } from './services/firmEvents.js';
+import { PortalService } from './services/portal.js';
 import { HomeService } from './services/home.js';
 import { PrepareService } from './services/prepare.js';
 import { RedisRateLimiter } from './rateLimit.js';
@@ -58,6 +63,26 @@ const firmUpstream = new HttpRecordUpstream({
   document: config.DOCUMENT_URL,
   insights: config.INSIGHTS_URL,
 });
+// the firm event stream and the portal access projection read NATS; the BFF starts without it and connects later
+const hub = new FirmEventHub(
+  new ClientAccessCheck(firmUpstream, {
+    timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
+    ttlMs: config.FIRM_EVENT_ACCESS_TTL_SECONDS * 1000,
+  }),
+  { bufferSize: 200, bufferMs: 5 * 60_000 },
+);
+const portalAccess = new RedisPortalAccessStore(redis);
+let bus: NatsFirmBus | undefined;
+if (config.NATS_URL) {
+  const log = (entry: object) => console.warn(JSON.stringify(entry));
+  void NatsFirmBus.connect(config.NATS_URL, log)
+    .then(async (connected) => {
+      bus = connected;
+      await hub.listen(connected);
+      await connected.consumePortalAccess((event) => portalAccess.apply(event));
+    })
+    .catch((e: unknown) => log({ msg: 'nats unavailable', err: (e as Error).name }));
+}
 const app = await buildApp({
   config,
   store,
@@ -104,7 +129,11 @@ const app = await buildApp({
       log: (entry) => console.warn(JSON.stringify({ msg: 'firm screen part failed', ...entry })),
     }),
     account: new FirmAccountService(firmUpstream, config.FIRM_SCREEN_TIMEOUT_MS),
+    events: { hub },
   },
+  portal: new PortalService(firmUpstream, portalAccess, {
+    timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
+  }),
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {
     limit: config.ESTIMATE_RATE_LIMIT,
     windowSeconds: config.ESTIMATE_RATE_WINDOW_SECONDS,
@@ -147,6 +176,7 @@ const app = await buildApp({
 
 const close = async () => {
   await app.close();
+  await bus?.close();
   redis.disconnect();
   process.exit(0);
 };

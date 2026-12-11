@@ -238,5 +238,52 @@ token or code. Test `test/delegation.test.ts`. No client screens yet (AC/N phase
   else the envelope `version`; a 201 gets `Location: /api/firm/v1/<type>/<id>`. Labels (`bg`, `en` by `Accept-Language`)
   come from `models/recordCopy.ts`, which covers every status of every service's state machine.
 - **Contract test.** `test/firmContract.test.ts` reads bff-firm.yaml and fails when a firm operation is not served or a
-  served firm route is not in the contract (`events` is pending, slice B). Other tests: `test/firmScreens.test.ts`,
-  `test/firmRecords.test.ts` (harness `test/firmHarness.ts`).
+  served firm or portal route is not in the contract (nothing is pending since slice B). Other tests:
+  `test/firmScreens.test.ts`, `test/firmRecords.test.ts`, `test/firmEvents.test.ts`, `test/portal.test.ts` (harness
+  `test/firmHarness.ts`).
+
+## Firm event stream (AX13 slice B)
+
+`GET /api/firm/v1/events` (`routes/firmEvents.ts`, `services/firmEvents.ts` `FirmEventHub`, `services/eventAccess.ts`,
+`models/firmEvents.ts`, `clients/natsBus.ts`).
+
+- **Source.** Each replica reads the streams `WORK`, `PRACTICE`, `CONVERSATION`, `COMPLIANCE`, `BILLING`, `MEMBERS` with
+  an ordered (ephemeral) JetStream consumer, new messages only, so every replica sees every event for its own open
+  streams. `FIRM_EVENT_TYPES` maps a subject to `{type, idField}` (`work.job.status_changed.v1` → `job.changed`,
+  `jobId`); other subjects are dropped. A stream that does not exist yet is retried every 30 s; the BFF starts without
+  NATS.
+- **Frame.** `id: <occurredAt ms>-<eventId>` and `data: {"type","id"}`: nothing else of the payload leaves the BFF.
+  Heartbeat `:hb` every 25 s, `retry: 3000`, `X-Accel-Buffering: no`. The stream ends at the token's `exp` (at most 15
+  minutes) and when `identity.member.deactivated.v1` names the member; the client reconnects and its session refreshes
+  the token.
+- **Who gets an event (decided).** Only open streams of the event's `firmId`. When the payload has a `clientId`, the
+  hub asks practice-service, which owns client access, `GET /v1/clients/{clientId}` with the member's own token: 2xx
+  sends, anything else (404 for a restricted client, a timeout, 5xx) does not (fail closed). Answers are cached per
+  member and client for `FIRM_EVENT_ACCESS_TTL_SECONDS` and dropped on `practice.client.access_changed.v1`. Events
+  without a client (members, absences, timesheets, engagements) go to the whole firm: they carry an id only and the
+  client re-reads through the services, which decide. Chosen over a BFF-side copy of `client_access` because practice
+  already answers it, with restricted clients and partner rights, and a stream asks once per client per minute.
+- **Resume.** The last 200 events per firm (5 minutes) are kept in memory; `Last-Event-ID` replays the later ones, each
+  checked again. Ids order by time, so a reconnect to another replica works too.
+
+## Client portal (AX13 slice B)
+
+`/api/portal/v1` (dep `portal` in `buildApp`): `routes/portal.ts`, `routes/portalContext.ts` (gate),
+`services/portal.ts`, `clients/portalAccessStore.ts`, `models/portal.ts`.
+
+- **Gate.** After authentication and CSRF: a token with `ws` and `contact` in `ws_roles` (else 404) and at least one
+  active portal access in that firm (else 404). Accesses come from a projection of `practice.portal.access_changed.v1`
+  (durable consumer `bff-portal-access` on `PRACTICE`, shared by the replicas, from the start of the stream) kept in
+  Redis (`bff:portal:<firm>:<account>`; ids and right codes only; an older redelivery never overwrites a newer state).
+  The BFF uses it only to know the contact's client groups; every permission is decided by the service.
+- **Calls** go with the contact's own token. `home` → billing `GET /v1/portal/invoices` (a `pay` to-do per issued, part
+  paid or overdue invoice; billing down is `partial: [pay]`); `entities` → practice `GET /v1/entities?client=` per client
+  group (narrowed to the access's entities; a refusal passes on); `requests/{id}/items/{itemId}/upload` → document
+  `POST /v1/files` (`source: portal`, shared, this year in Europe/Sofia, request and item ids) answered as `UploadTarget`;
+  `approvals/{id}` → work `POST /v1/approvals/{id}/answer` (`comment` → `question`, `If-Match` passed on); `invoices`,
+  `invoices/{id}`, `invoices/{id}/pay` → billing `/v1/portal/invoices...` (`pay` → `/checkout`); `messages` → conversation
+  `/v1/messages` (the client group's chat); `documents` → document `GET /v1/files?client=`; `account` → the contact id.
+  `client` (query) names the client group when the contact has several (else 400 `client_required`; not theirs: 404).
+  `Idempotency-Key` is passed on when sent, else a new one is made.
+- **Not offered yet** (501 `not_implemented`): proposal and power-of-attorney signing, meetings, colleagues, changes.
+  No service has a contact operation for them; the home's other to-do kinds wait for the same.

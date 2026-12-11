@@ -72,6 +72,41 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/PRACTICE_URL",
+          "value": "http://practice-service.taxfiller-dev.svc:8091"
+        },
+        {
+          "op": "replace",
+          "path": "/data/WORK_URL",
+          "value": "http://work-service.taxfiller-dev.svc:8092"
+        },
+        {
+          "op": "replace",
+          "path": "/data/CONVERSATION_URL",
+          "value": "http://conversation-service.taxfiller-dev.svc:8093"
+        },
+        {
+          "op": "replace",
+          "path": "/data/COMPLIANCE_URL",
+          "value": "http://compliance-service.taxfiller-dev.svc:8094"
+        },
+        {
+          "op": "replace",
+          "path": "/data/INSIGHTS_URL",
+          "value": "http://insights-service.taxfiller-dev.svc:8095"
+        },
+        {
+          "op": "replace",
+          "path": "/data/BILLING_URL",
+          "value": "http://billing-service.taxfiller-dev.svc:8096"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-dev-data.svc:4222"
+        },
+        {
+          "op": "replace",
           "path": "/data/ADMIN_APP_ORIGIN",
           "value": "https://admin.dev.taxfiller.localhost"
         }

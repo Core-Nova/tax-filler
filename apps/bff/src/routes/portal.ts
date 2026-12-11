@@ -1,0 +1,215 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { IdempotencyKey, IfMatch } from '../schemas/firm.js';
+import {
+  ApprovalAnswerBody,
+  ClientPageQuery,
+  ClientQuery,
+  DocumentQuery,
+  MessageBody,
+  PageQuery,
+  PortalIdParams,
+  PortalItemParams,
+  UploadBody,
+} from '../schemas/portal.js';
+import {
+  chooseClient,
+  type PassedHeaders,
+  type PortalOutcome,
+  type PortalService,
+} from '../services/portal.js';
+import { upstreamOr502 } from './firmContext.js';
+import { portalCallerOf, portalGate } from './portalContext.js';
+import { invalid, passThrough, problem } from './problem.js';
+
+const notFound = (req: FastifyRequest, reply: FastifyReply) =>
+  problem(req, reply, 404, 'not_found', 'Not found');
+
+/** `If-Match` and `Idempotency-Key` when sent; undefined when one is malformed (400). */
+function passedHeaders(req: FastifyRequest): PassedHeaders | undefined {
+  const ifMatch = req.headers['if-match'];
+  const key = req.headers['idempotency-key'];
+  const headers: PassedHeaders = {};
+  if (ifMatch !== undefined) {
+    const parsed = IfMatch.safeParse(ifMatch);
+    if (!parsed.success) return undefined;
+    headers.ifMatch = parsed.data;
+  }
+  if (key !== undefined) {
+    const parsed = IdempotencyKey.safeParse(key);
+    if (!parsed.success) return undefined;
+    headers.idempotencyKey = parsed.data;
+  }
+  return headers;
+}
+
+/** `cursor` and `limit` (and `q`) as the service's query string. */
+function pageOf(query: {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  q?: string | undefined;
+}) {
+  const params = new URLSearchParams();
+  if (query.q) params.set('q', query.q);
+  if (query.limit) params.set('limit', String(query.limit));
+  if (query.cursor) params.set('cursor', query.cursor);
+  return params.toString();
+}
+
+/** The client group of the request, or its problem (400 `client_required`, 404). */
+function clientOr(req: FastifyRequest, reply: FastifyReply, client?: string, entityId?: string) {
+  const choice = chooseClient(portalCallerOf(req).accesses, client, entityId);
+  if (choice.ok) return choice.clientId;
+  if (choice.code === 'not_found') notFound(req, reply);
+  else problem(req, reply, 400, 'client_required', 'Choose a client');
+  return undefined;
+}
+
+function sendOutcome<T>(req: FastifyRequest, reply: FastifyReply, outcome: PortalOutcome<T>) {
+  if (!outcome.ok) return passThrough(req, reply, outcome.response);
+  return reply.code(200).send(outcome.value);
+}
+
+/** Operations no service offers to portal contacts yet (bff-firm.yaml: 501 `not_implemented`). */
+const NOT_OFFERED = [
+  ['POST', '/api/portal/v1/proposals/:id/sign'],
+  ['POST', '/api/portal/v1/poas/:id/sign'],
+  ['GET', '/api/portal/v1/meetings'],
+  ['POST', '/api/portal/v1/meetings'],
+  ['POST', '/api/portal/v1/meetings/:id/transitions'],
+  ['POST', '/api/portal/v1/changes'],
+  ['GET', '/api/portal/v1/colleagues'],
+  ['POST', '/api/portal/v1/colleagues'],
+] as const;
+
+function registerNotOffered(app: FastifyInstance) {
+  for (const [method, url] of NOT_OFFERED) {
+    app.route({
+      method,
+      url,
+      handler: async (req, reply) =>
+        problem(req, reply, 501, 'not_implemented', 'Not available in the portal yet'),
+    });
+  }
+}
+
+function registerHomeRoutes(app: FastifyInstance, portal: PortalService) {
+  app.get('/api/portal/v1/home', async (req, reply) =>
+    reply.code(200).send(await portal.home(portalCallerOf(req))),
+  );
+
+  app.get('/api/portal/v1/entities', async (req, reply) => {
+    try {
+      return sendOutcome(req, reply, await portal.entities(portalCallerOf(req)));
+    } catch {
+      return problem(req, reply, 502, 'upstream_unavailable', 'Please try again');
+    }
+  });
+
+  app.get('/api/portal/v1/account', async (req, reply) =>
+    reply.code(200).send(portal.account(portalCallerOf(req))),
+  );
+}
+
+function registerTaskRoutes(app: FastifyInstance, portal: PortalService) {
+  app.post('/api/portal/v1/requests/:id/items/:itemId/upload', async (req, reply) => {
+    const params = PortalItemParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const query = ClientQuery.safeParse(req.query);
+    const body = UploadBody.safeParse(req.body);
+    const headers = passedHeaders(req);
+    if (!query.success || !body.success || !headers) return invalid(req, reply);
+    const clientId = clientOr(req, reply, query.data.client);
+    if (!clientId) return reply;
+    const target = { clientId, requestId: params.data.id, itemId: params.data.itemId };
+    try {
+      return sendOutcome(
+        req,
+        reply,
+        await portal.upload(portalCallerOf(req), target, body.data, headers),
+      );
+    } catch {
+      return problem(req, reply, 502, 'upstream_unavailable', 'Please try again');
+    }
+  });
+
+  app.post('/api/portal/v1/approvals/:id', async (req, reply) => {
+    const params = PortalIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = ApprovalAnswerBody.safeParse(req.body);
+    const headers = passedHeaders(req);
+    if (!body.success || !headers) return invalid(req, reply);
+    return upstreamOr502(req, reply, () =>
+      portal.answer(portalCallerOf(req), params.data.id, body.data, headers),
+    );
+  });
+}
+
+function registerInvoiceRoutes(app: FastifyInstance, portal: PortalService) {
+  app.get('/api/portal/v1/invoices', async (req, reply) => {
+    const query = PageQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    return upstreamOr502(req, reply, () =>
+      portal.invoices(portalCallerOf(req), pageOf(query.data)),
+    );
+  });
+
+  app.get('/api/portal/v1/invoices/:id', async (req, reply) => {
+    const params = PortalIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    return upstreamOr502(req, reply, () => portal.invoice(portalCallerOf(req), params.data.id));
+  });
+
+  app.post('/api/portal/v1/invoices/:id/pay', async (req, reply) => {
+    const params = PortalIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    return upstreamOr502(req, reply, () => portal.pay(portalCallerOf(req), params.data.id));
+  });
+}
+
+function registerConversationRoutes(app: FastifyInstance, portal: PortalService) {
+  app.get('/api/portal/v1/messages', async (req, reply) => {
+    const query = ClientPageQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    const clientId = clientOr(req, reply, query.data.client);
+    if (!clientId) return reply;
+    return upstreamOr502(req, reply, () =>
+      portal.messages(portalCallerOf(req), clientId, pageOf(query.data)),
+    );
+  });
+
+  app.post('/api/portal/v1/messages', async (req, reply) => {
+    const query = ClientQuery.safeParse(req.query);
+    const body = MessageBody.safeParse(req.body);
+    const headers = passedHeaders(req);
+    if (!query.success || !body.success || !headers) return invalid(req, reply);
+    const { threadId, entityId, body: text } = body.data;
+    const clientId = threadId ? undefined : clientOr(req, reply, query.data.client, entityId);
+    if (!threadId && !clientId) return reply;
+    return upstreamOr502(req, reply, () =>
+      portal.sendMessage(portalCallerOf(req), { threadId, clientId }, text, headers),
+    );
+  });
+
+  app.get('/api/portal/v1/documents', async (req, reply) => {
+    const query = DocumentQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    const clientId = clientOr(req, reply, query.data.client);
+    if (!clientId) return reply;
+    return upstreamOr502(req, reply, () =>
+      portal.documents(portalCallerOf(req), clientId, pageOf(query.data)),
+    );
+  });
+}
+
+/**
+ * `/api/portal/v1` (AX13 slice B) for a client's portal contacts. Register after the authentication hook (CSRF is
+ * checked there for cookie sessions); the portal gate runs first on every portal route.
+ */
+export function registerPortalRoutes(app: FastifyInstance, portal: PortalService): void {
+  app.addHook('preHandler', portalGate(portal));
+  registerHomeRoutes(app, portal);
+  registerTaskRoutes(app, portal);
+  registerInvoiceRoutes(app, portal);
+  registerConversationRoutes(app, portal);
+  registerNotOffered(app);
+}

@@ -16,6 +16,15 @@ data:
   SUBMISSION_URL: http://submission-service.taxfiller.svc:8089
   DOCUMENT_URL: http://document-service.taxfiller.svc:8085
   NOTIFICATION_URL: http://notification-service.taxfiller.svc:8086
+  # firm workspace and portal (AX13): records, composed screens, portal calls
+  PRACTICE_URL: http://practice-service.taxfiller.svc:8091
+  WORK_URL: http://work-service.taxfiller.svc:8092
+  CONVERSATION_URL: http://conversation-service.taxfiller.svc:8093
+  COMPLIANCE_URL: http://compliance-service.taxfiller.svc:8094
+  INSIGHTS_URL: http://insights-service.taxfiller.svc:8095
+  BILLING_URL: http://billing-service.taxfiller.svc:8096
+  # firm event stream (SSE) and the portal access projection read JetStream
+  NATS_URL: nats://nats.taxfiller-data.svc:4222
   # /api/admin answers only to this origin (the admin host); the admin sign-in returns to it
   ADMIN_APP_ORIGIN: https://admin.taxfiller.localhost
 ---

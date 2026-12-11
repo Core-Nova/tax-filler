@@ -1,0 +1,364 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { PortalAccessChanged } from '../src/models/portal.js';
+import { chooseClient, yearOf } from '../src/services/portal.js';
+import {
+  CLIENT,
+  CSRF,
+  FILE_KEY,
+  FIRM,
+  JOB,
+  KEY,
+  MEMBER,
+  OTHER_FIRM,
+  cookie,
+  envelope,
+  firmApp,
+  jwt,
+  memberToken,
+  page,
+  type FirmApp,
+} from './firmHarness.js';
+
+let ctx: FirmApp;
+afterEach(async () => ctx?.app.close());
+
+const contactToken = jwt({ ws: FIRM, ws_roles: ['contact'] });
+const write = { cookie, 'x-csrf-token': CSRF };
+const OTHER_CLIENT = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d';
+const ENTITY = '7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e';
+const ACCESS = '8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e1f';
+const CONTACT = '9d0e1f2a-3b4c-4d5e-9f6a-7b8c9d0e1f2a';
+
+const access = (over: Partial<PortalAccessChanged> = {}): PortalAccessChanged => ({
+  eventId: KEY,
+  occurredAt: '2026-12-09T09:00:00Z',
+  firmId: FIRM,
+  portalAccessId: ACCESS,
+  clientId: CLIENT,
+  contactId: CONTACT,
+  accountId: MEMBER,
+  active: true,
+  rights: ['pay', 'upload', 'approve'],
+  entityIds: [],
+  ...over,
+});
+
+/** A BFF whose session holds a contact token, with one active portal access to CLIENT. */
+async function portalApp(token = contactToken) {
+  const app = await firmApp(token);
+  await app.portalAccess.apply(access());
+  return app;
+}
+
+describe('portal gate (AX13 slice B)', () => {
+  it('a firm member, a contact without an active access, or no session cannot use the portal', async () => {
+    ctx = await firmApp(memberToken);
+    await ctx.portalAccess.apply(access());
+    const member = await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } });
+    expect(member.statusCode).toBe(404);
+    await ctx.app.close();
+
+    ctx = await firmApp(contactToken);
+    const noAccess = await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } });
+    expect(noAccess.statusCode).toBe(404);
+    const anonymous = await ctx.app.inject({ url: '/api/portal/v1/home' });
+    expect(anonymous.statusCode).toBe(401);
+    expect(ctx.upstream.seen).toEqual([]);
+  });
+
+  it('a contact token never reaches the firm module', async () => {
+    ctx = await portalApp();
+    const res = await ctx.app.inject({ url: '/api/firm/v1/today', headers: { cookie } });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('an access of another firm, a deactivated or an older event leaves the contact out', async () => {
+    ctx = await firmApp(contactToken);
+    await ctx.portalAccess.apply(access({ firmId: OTHER_FIRM }));
+    expect(
+      (await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } })).statusCode,
+    ).toBe(404);
+    await ctx.portalAccess.apply(access({ portalAccessId: KEY }));
+    await ctx.portalAccess.apply(
+      access({ portalAccessId: KEY, active: false, occurredAt: '2026-12-09T10:00:00Z' }),
+    );
+    await ctx.portalAccess.apply(
+      access({ portalAccessId: KEY, occurredAt: '2026-12-09T09:30:00Z' }),
+    );
+    expect(
+      (await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } })).statusCode,
+    ).toBe(404);
+  });
+
+  it('a changing request with the cookie needs the CSRF token', async () => {
+    ctx = await portalApp();
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/portal/v1/invoices/${JOB}/pay`,
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe('csrf_token_invalid');
+  });
+});
+
+describe('portal routes (AX13 slice B)', () => {
+  it('home: a pay to-do per invoice with something to pay, labelled', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['billing GET /v1/portal/invoices'] = {
+      status: 200,
+      body: page([
+        envelope('invoice', 'overdue', { data: { number: '0000000007', dueDate: '2026-12-01' } }),
+        envelope('invoice', 'paid', { id: KEY }),
+      ]),
+    };
+    const res = await ctx.app.inject({
+      url: '/api/portal/v1/home',
+      headers: { cookie, 'accept-language': 'en' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      todos: [
+        {
+          kind: 'pay',
+          id: JOB,
+          title: '0000000007',
+          due: '2026-12-01',
+          status: { key: 'overdue', tone: 'info', label: 'Overdue' },
+          actions: [],
+        },
+      ],
+    });
+    expect(ctx.upstream.seen[0]).toMatchObject({ service: 'billing', token: contactToken });
+  });
+
+  it('home: billing down is partial, never a failed page', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['billing GET /v1/portal/invoices'] = 'throw';
+    const res = await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ todos: [], partial: ['pay'] });
+  });
+
+  it('upload: registers the file with document-service and answers where to PUT', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['document POST /v1/files'] = {
+      status: 201,
+      body: {
+        ...envelope('file', 'uploading', { id: KEY }),
+        upload: {
+          uploadUrl: 'http://s3.local/put',
+          method: 'PUT',
+          headers: { 'content-type': 'application/pdf' },
+          expiresAt: '2026-12-09T10:10:00Z',
+        },
+      },
+    };
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/portal/v1/requests/${JOB}/items/${ENTITY}/upload`,
+      headers: write,
+      payload: { fileName: 'statement.pdf', contentType: 'application/pdf', size: 1200 },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      uploadUrl: 'http://s3.local/put',
+      headers: { 'content-type': 'application/pdf' },
+      expiresAt: '2026-12-09T10:10:00Z',
+      fileId: KEY,
+    });
+    expect(ctx.upstream.seen[0]?.call).toMatchObject({
+      method: 'POST',
+      path: '/v1/files',
+      headers: { 'idempotency-key': FILE_KEY },
+      body: {
+        clientId: CLIENT,
+        year: 2026,
+        source: 'portal',
+        shared: true,
+        requestId: JOB,
+        requestItemId: ENTITY,
+        name: 'statement.pdf',
+      },
+    });
+  });
+
+  it('upload: a refusal of document-service passes through unchanged', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['document POST /v1/files'] = {
+      status: 422,
+      body: { status: 422, code: 'unsupported_content_type', title: 'x', type: 'x' },
+    };
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/portal/v1/requests/${JOB}/items/${ENTITY}/upload`,
+      headers: { ...write, 'idempotency-key': KEY },
+      payload: { fileName: 'x.exe', contentType: 'application/x-msdownload', size: 1 },
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().code).toBe('unsupported_content_type');
+    expect(ctx.upstream.seen[0]?.call.headers).toEqual({ 'idempotency-key': KEY });
+  });
+});
+
+describe('portal routes: approvals (AX13 slice B)', () => {
+  it('approval answer: comment becomes the question, If-Match passes on; a question needs a comment', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers[`work POST /v1/approvals/${JOB}/answer`] = {
+      status: 200,
+      body: envelope('approval', 'query'),
+    };
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/portal/v1/approvals/${JOB}`,
+      headers: { ...write, 'if-match': '"3"', 'accept-language': 'en' },
+      payload: { answer: 'question', comment: 'Why is the tax higher?' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().status.label).toBeTruthy();
+    expect(ctx.upstream.seen[0]?.call).toMatchObject({
+      headers: { 'if-match': '"3"' },
+      body: { answer: 'question', question: 'Why is the tax higher?' },
+    });
+    const bad = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/portal/v1/approvals/${JOB}`,
+      headers: write,
+      payload: { answer: 'question' },
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+});
+
+describe('portal routes: invoices and conversation (AX13 slice B)', () => {
+  it('invoices, one invoice and pay go to billing-service portal operations', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers[`billing POST /v1/portal/invoices/${JOB}/checkout`] = {
+      status: 200,
+      body: { checkoutUrl: 'https://pay.example/c/1' },
+    };
+    await ctx.app.inject({ url: '/api/portal/v1/invoices?limit=5&x=1', headers: { cookie } });
+    await ctx.app.inject({ url: `/api/portal/v1/invoices/${JOB}`, headers: { cookie } });
+    const pay = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/portal/v1/invoices/${JOB}/pay`,
+      headers: write,
+    });
+    expect(pay.json()).toEqual({ checkoutUrl: 'https://pay.example/c/1' });
+    expect(ctx.upstream.seen.map((s) => `${s.call.method} ${s.call.path}`)).toEqual([
+      'GET /v1/portal/invoices?limit=5',
+      `GET /v1/portal/invoices/${JOB}`,
+      `POST /v1/portal/invoices/${JOB}/checkout`,
+    ]);
+  });
+
+  it('messages and documents read the client group of the contact; a message goes to its chat', async () => {
+    ctx = await portalApp();
+    await ctx.app.inject({ url: '/api/portal/v1/messages', headers: { cookie } });
+    await ctx.app.inject({ url: '/api/portal/v1/documents?q=bank', headers: { cookie } });
+    const sent = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/portal/v1/messages',
+      headers: write,
+      payload: { body: 'Hello' },
+    });
+    expect(sent.statusCode).toBe(200);
+    expect(ctx.upstream.seen.map((s) => `${s.service} ${s.call.method} ${s.call.path}`)).toEqual([
+      `conversation GET /v1/messages?client=${CLIENT}`,
+      `document GET /v1/files?client=${CLIENT}&q=bank`,
+      'conversation POST /v1/messages',
+    ]);
+    expect(ctx.upstream.seen[2]?.call.body).toEqual({ clientId: CLIENT, body: 'Hello' });
+  });
+
+  it("two client groups: client is required, and must be one of the contact's", async () => {
+    ctx = await portalApp();
+    await ctx.portalAccess.apply(
+      access({ portalAccessId: KEY, clientId: OTHER_CLIENT, entityIds: [ENTITY] }),
+    );
+    const ambiguous = await ctx.app.inject({ url: '/api/portal/v1/messages', headers: { cookie } });
+    expect(ambiguous.statusCode).toBe(400);
+    expect(ambiguous.json().code).toBe('client_required');
+    const foreign = await ctx.app.inject({
+      url: `/api/portal/v1/documents?client=${JOB}`,
+      headers: { cookie },
+    });
+    expect(foreign.statusCode).toBe(404);
+    const named = await ctx.app.inject({
+      url: `/api/portal/v1/messages?client=${OTHER_CLIENT}`,
+      headers: { cookie },
+    });
+    expect(named.statusCode).toBe(200);
+    await ctx.app.inject({
+      method: 'POST',
+      url: '/api/portal/v1/messages',
+      headers: write,
+      payload: { body: 'Hi', entityId: ENTITY },
+    });
+    expect(ctx.upstream.seen.at(-1)?.call.body).toEqual({ clientId: OTHER_CLIENT, body: 'Hi' });
+    expect(ctx.upstream.seen).toHaveLength(2);
+  });
+});
+
+describe('portal routes: entities, account, not offered (AX13 slice B)', () => {
+  it('entities: per client group from practice-service, narrowed to the access; a refusal passes on', async () => {
+    ctx = await portalApp();
+    await ctx.portalAccess.apply(
+      access({ portalAccessId: KEY, clientId: OTHER_CLIENT, entityIds: [ENTITY] }),
+    );
+    ctx.upstream.answers['practice GET /v1/entities'] = {
+      status: 200,
+      body: page([
+        envelope('entity', 'active', {
+          id: ENTITY,
+          data: { name: 'Sample Trade EOOD', kind: 'company' },
+        }),
+        envelope('entity', 'active', { id: KEY, data: { name: 'Other' } }),
+      ]),
+    };
+    const res = await ctx.app.inject({ url: '/api/portal/v1/entities', headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual([
+      { id: ENTITY, clientId: CLIENT, name: 'Sample Trade EOOD', kind: 'company' },
+      { id: KEY, clientId: CLIENT, name: 'Other' },
+      { id: ENTITY, clientId: OTHER_CLIENT, name: 'Sample Trade EOOD', kind: 'company' },
+    ]);
+    ctx.upstream.answers['practice GET /v1/entities'] = {
+      status: 403,
+      body: { status: 403, code: 'permission_missing', title: 'x', type: 'x' },
+    };
+    const refused = await ctx.app.inject({ url: '/api/portal/v1/entities', headers: { cookie } });
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().code).toBe('permission_missing');
+  });
+
+  it('account names the contact; operations no service offers yet are 501', async () => {
+    ctx = await portalApp();
+    const account = await ctx.app.inject({ url: '/api/portal/v1/account', headers: { cookie } });
+    expect(account.json()).toEqual({ contactId: CONTACT });
+    for (const [method, url] of [
+      ['POST', `/api/portal/v1/proposals/${JOB}/sign`],
+      ['GET', '/api/portal/v1/meetings'],
+      ['POST', '/api/portal/v1/colleagues'],
+      ['POST', '/api/portal/v1/changes'],
+    ] as const) {
+      const res = await ctx.app.inject({ method, url, headers: write, payload: {} });
+      expect(res.statusCode).toBe(501);
+      expect(res.json().code).toBe('not_implemented');
+    }
+    expect(ctx.upstream.seen).toEqual([]);
+  });
+});
+
+describe('portal helpers', () => {
+  it('chooseClient prefers the named client, then the entity, then the only one', () => {
+    const a = { ...access(), accessId: ACCESS, at: '' } as never;
+    expect(chooseClient([a], undefined)).toEqual({ ok: true, clientId: CLIENT });
+    expect(chooseClient([a], OTHER_CLIENT)).toEqual({ ok: false, code: 'not_found' });
+    expect(chooseClient([], undefined)).toEqual({ ok: false, code: 'client_required' });
+  });
+
+  it("a portal upload on new year's night in Sofia is filed in the new year", () => {
+    expect(yearOf(Date.parse('2026-12-31T22:30:00Z'))).toBe(2027);
+  });
+});

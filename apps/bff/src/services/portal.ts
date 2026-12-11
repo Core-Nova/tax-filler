@@ -1,0 +1,309 @@
+import { randomUUID } from 'node:crypto';
+import type { RecordCall, RecordUpstream } from '../clients/records.js';
+import {
+  ENTITY_LIMIT,
+  HOME_INVOICE_LIMIT,
+  PAYABLE_INVOICE_STATUSES,
+  type PortalAccess,
+  type PortalAccessStore,
+  type PortalAccount,
+  type PortalClaims,
+  type PortalEntity,
+  type PortalHome,
+  type PortalTodo,
+  type UploadTarget,
+} from '../models/portal.js';
+import type { FirmService, Language } from '../models/records.js';
+import type { UpstreamResponse } from '../upstream.js';
+import { withLabels } from './records.js';
+
+/** Who asks: the contact's own token and claims, their active accesses in the firm, and the label language. */
+export interface PortalCaller {
+  token: string;
+  claims: PortalClaims;
+  accesses: PortalAccess[];
+  language: Language;
+}
+
+/** A composed answer, or a refusal to pass on unchanged. */
+export type PortalOutcome<T> = { ok: true; value: T } | { ok: false; response: UpstreamResponse };
+
+/** The client group a request is about, or why there is none (400 `client_required`, 404 `not_found`). */
+export type ClientChoice =
+  { ok: true; clientId: string } | { ok: false; code: 'client_required' | 'not_found' };
+
+/** Headers the contact may send that are passed on. */
+export interface PassedHeaders {
+  ifMatch?: string | undefined;
+  idempotencyKey?: string | undefined;
+}
+
+export interface PortalOptions {
+  /** Deadline of each call (2 s). */
+  timeoutMs: number;
+  now?: () => number;
+  /** A new idempotency key when the contact sent none; tests fix it. */
+  newKey?: () => string;
+}
+
+type Row = Record<string, unknown>;
+const isObject = (value: unknown): value is Row => typeof value === 'object' && value !== null;
+const ok = (status: number) => status >= 200 && status < 300;
+const refusal = (status: number) => status >= 400 && status < 500 && status !== 401;
+
+/**
+ * The client group of a request: the one named (it must be one of the contact's), else the one whose access names the
+ * entity, else the contact's only one.
+ */
+export function chooseClient(
+  accesses: PortalAccess[],
+  client?: string,
+  entityId?: string,
+): ClientChoice {
+  const clients = [...new Set(accesses.map((a) => a.clientId))];
+  if (client)
+    return clients.includes(client)
+      ? { ok: true, clientId: client }
+      : { ok: false, code: 'not_found' };
+  const byEntity = entityId ? accesses.find((a) => a.entityIds.includes(entityId)) : undefined;
+  if (byEntity) return { ok: true, clientId: byEntity.clientId };
+  if (clients.length === 1) return { ok: true, clientId: clients[0] as string };
+  return { ok: false, code: 'client_required' };
+}
+
+/** The year of a moment in the firm's time zone (a portal upload goes to this year's folder). */
+export function yearOf(at: number): number {
+  return Number(
+    new Intl.DateTimeFormat('en', { timeZone: 'Europe/Sofia', year: 'numeric' }).format(at),
+  );
+}
+
+/** A `pay` to-do of each invoice that leaves something to pay (labelled status, no actions: paying is its own route). */
+export function payTodos(body: unknown): PortalTodo[] {
+  if (!isObject(body) || !Array.isArray(body.items)) return [];
+  const todos: PortalTodo[] = [];
+  for (const item of body.items as Row[]) {
+    const status = item.status as PortalTodo['status'] | undefined;
+    if (!status || !PAYABLE_INVOICE_STATUSES.has(status.key) || typeof item.id !== 'string')
+      continue;
+    const data = isObject(item.data) ? item.data : {};
+    const todo: PortalTodo = {
+      kind: 'pay',
+      id: item.id,
+      title: String(data.number ?? ''),
+      status,
+      actions: [],
+    };
+    if (typeof data.dueDate === 'string') todo.due = data.dueDate;
+    todos.push(todo);
+  }
+  return todos;
+}
+
+/** The switcher rows of one page of practice entities, narrowed to the entities the accesses name. */
+export function entityRows(
+  body: unknown,
+  clientId: string,
+  accesses: PortalAccess[],
+): PortalEntity[] {
+  if (!isObject(body) || !Array.isArray(body.items)) return [];
+  const named = accesses.filter((a) => a.clientId === clientId).flatMap((a) => a.entityIds);
+  const all = accesses.some((a) => a.clientId === clientId && a.entityIds.length === 0);
+  return (body.items as Row[])
+    .filter((item) => typeof item.id === 'string' && (all || named.includes(item.id)))
+    .map((item) => {
+      const data = isObject(item.data) ? item.data : {};
+      const row: PortalEntity = { id: item.id as string, clientId, name: String(data.name ?? '') };
+      if (typeof data.kind === 'string') row.kind = data.kind;
+      return row;
+    });
+}
+
+/**
+ * `/api/portal/v1` (AX13 slice B): every call goes to the owning service with the contact's own token; the service
+ * decides (`portal.*` on the record's client group) and its problems come back unchanged.
+ */
+export class PortalService {
+  private readonly now: () => number;
+  private readonly newKey: () => string;
+
+  constructor(
+    private readonly upstream: RecordUpstream,
+    private readonly store: PortalAccessStore,
+    private readonly options: PortalOptions,
+  ) {
+    this.now = options.now ?? Date.now;
+    this.newKey = options.newKey ?? randomUUID;
+  }
+
+  /** The contact's active accesses in the firm of their token. */
+  accessesOf(claims: PortalClaims): Promise<PortalAccess[]> {
+    return this.store.accessesOf(claims.firmId, claims.accountId);
+  }
+
+  private call(service: FirmService, caller: PortalCaller, call: Omit<RecordCall, 'timeoutMs'>) {
+    return this.upstream.call(service, caller.token, {
+      ...call,
+      timeoutMs: this.options.timeoutMs,
+    });
+  }
+
+  private async labelled(
+    service: FirmService,
+    caller: PortalCaller,
+    call: Omit<RecordCall, 'timeoutMs'>,
+    type: string,
+  ): Promise<UpstreamResponse> {
+    const res = await this.call(service, caller, call);
+    return ok(res.status) ? { ...res, body: withLabels(res.body, type, caller.language) } : res;
+  }
+
+  /** To-dos: `pay` from billing-service (the other kinds come when their services serve contacts). */
+  async home(caller: PortalCaller): Promise<PortalHome> {
+    try {
+      const res = await this.labelled(
+        'billing',
+        caller,
+        { method: 'GET', path: `/v1/portal/invoices?limit=${HOME_INVOICE_LIMIT}`, headers: {} },
+        'invoices',
+      );
+      if (ok(res.status)) return { todos: payTodos(res.body) };
+      if (refusal(res.status)) return { todos: [] };
+    } catch {
+      // timeout or refused connection: the section is partial
+    }
+    return { todos: [], partial: ['pay'] };
+  }
+
+  /** The entities of each client group (practice-service decides); the first refusal is passed on. */
+  async entities(caller: PortalCaller): Promise<PortalOutcome<PortalEntity[]>> {
+    const clients = [...new Set(caller.accesses.map((a) => a.clientId))];
+    const answers = await Promise.all(
+      clients.map(async (clientId) => ({
+        clientId,
+        res: await this.call('practice', caller, {
+          method: 'GET',
+          path: `/v1/entities?client=${clientId}&limit=${ENTITY_LIMIT}`,
+          headers: {},
+        }),
+      })),
+    );
+    const refused = answers.find((a) => !ok(a.res.status));
+    if (refused) return { ok: false, response: refused.res };
+    return {
+      ok: true,
+      value: answers.flatMap((a) => entityRows(a.res.body, a.clientId, caller.accesses)),
+    };
+  }
+
+  /** Registers a portal upload for a requested item with document-service; answers where to PUT the bytes. */
+  async upload(
+    caller: PortalCaller,
+    target: { clientId: string; requestId: string; itemId: string },
+    file: { fileName: string; contentType: string; size: number },
+    headers: PassedHeaders,
+  ): Promise<PortalOutcome<UploadTarget>> {
+    const res = await this.call('document', caller, {
+      method: 'POST',
+      path: '/v1/files',
+      headers: { 'idempotency-key': headers.idempotencyKey ?? this.newKey() },
+      body: {
+        clientId: target.clientId,
+        year: yearOf(this.now()),
+        name: file.fileName,
+        contentType: file.contentType,
+        size: file.size,
+        source: 'portal',
+        shared: true,
+        requestId: target.requestId,
+        requestItemId: target.itemId,
+      },
+    });
+    if (!ok(res.status) || !isObject(res.body) || !isObject(res.body.upload)) {
+      return { ok: false, response: ok(res.status) ? { status: 502, body: undefined } : res };
+    }
+    const upload = res.body.upload;
+    const value: UploadTarget = {
+      uploadUrl: String(upload.uploadUrl),
+      expiresAt: String(upload.expiresAt),
+      fileId: String(res.body.id),
+    };
+    if (isObject(upload.headers)) value.headers = upload.headers as Record<string, string>;
+    return { ok: true, value };
+  }
+
+  /** The contact's answer to an approval (work-service: `comment` is its `question`). */
+  answer(
+    caller: PortalCaller,
+    id: string,
+    body: { answer: string; comment?: string | undefined },
+    headers: PassedHeaders,
+  ): Promise<UpstreamResponse> {
+    return this.labelled(
+      'work',
+      caller,
+      {
+        method: 'POST',
+        path: `/v1/approvals/${encodeURIComponent(id)}/answer`,
+        headers: headers.ifMatch ? { 'if-match': headers.ifMatch } : {},
+        body: body.comment
+          ? { answer: body.answer, question: body.comment }
+          : { answer: body.answer },
+      },
+      'approvals',
+    );
+  }
+
+  invoices(caller: PortalCaller, page: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/invoices${page ? `?${page}` : ''}`;
+    return this.labelled('billing', caller, { method: 'GET', path, headers: {} }, 'invoices');
+  }
+
+  invoice(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/invoices/${encodeURIComponent(id)}`;
+    return this.labelled('billing', caller, { method: 'GET', path, headers: {} }, 'invoices');
+  }
+
+  pay(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/invoices/${encodeURIComponent(id)}/checkout`;
+    return this.call('billing', caller, { method: 'POST', path, headers: {} });
+  }
+
+  messages(caller: PortalCaller, clientId: string, page: string): Promise<UpstreamResponse> {
+    const path = `/v1/messages?client=${clientId}${page ? `&${page}` : ''}`;
+    return this.labelled('conversation', caller, { method: 'GET', path, headers: {} }, 'messages');
+  }
+
+  sendMessage(
+    caller: PortalCaller,
+    to: { threadId?: string | undefined; clientId?: string | undefined },
+    text: string,
+    headers: PassedHeaders,
+  ): Promise<UpstreamResponse> {
+    const body = to.threadId
+      ? { threadId: to.threadId, body: text }
+      : { clientId: to.clientId, body: text };
+    return this.labelled(
+      'conversation',
+      caller,
+      {
+        method: 'POST',
+        path: '/v1/messages',
+        headers: { 'idempotency-key': headers.idempotencyKey ?? this.newKey() },
+        body,
+      },
+      'messages',
+    );
+  }
+
+  documents(caller: PortalCaller, clientId: string, page: string): Promise<UpstreamResponse> {
+    const path = `/v1/files?client=${clientId}${page ? `&${page}` : ''}`;
+    return this.labelled('document', caller, { method: 'GET', path, headers: {} }, 'files');
+  }
+
+  /** The contact as the portal access names them. */
+  account(caller: PortalCaller): PortalAccount {
+    const first = caller.accesses[0];
+    return first ? { contactId: first.contactId } : {};
+  }
+}

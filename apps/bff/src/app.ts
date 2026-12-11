@@ -19,12 +19,14 @@ import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
 import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
 import { type DelegationDeps, registerDelegationRoutes } from './routes/delegation.js';
 import { type FirmDeps, registerFirmRoutes } from './routes/firm.js';
+import { registerPortalRoutes } from './routes/portal.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerClientVersionCheck } from './clientVersion.js';
 import { registerFlagRoutes } from './routes/flags.js';
 import { registerPasswordResetRoutes } from './routes/passwordReset.js';
 import type { EstimateService } from './services/estimate.js';
 import type { ClientFlagService } from './services/flags.js';
+import type { PortalService } from './services/portal.js';
 import type { DocumentClient, FilingClient, UpstreamResponse } from './upstream.js';
 
 declare module 'fastify' {
@@ -65,6 +67,8 @@ export interface Deps {
   delegation?: DelegationDeps;
   /** The firm workspace `/api/firm/v1` (AX13): screens, me, firm and records; when absent those routes do not exist. */
   firm?: FirmDeps;
+  /** The client portal `/api/portal/v1` (AX13 slice B); when absent those routes do not exist. */
+  portal?: PortalService;
   /** Where the logger writes (tests capture it); standard output when absent. */
   logStream?: NodeJS.WritableStream;
   /** Keeps access tokens fresh; defaults to in-process single flight (production adds the Redis lock). */
@@ -253,6 +257,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   // after the authentication hook: its own hook swaps in the acting token on case routes (finish and prepare too, so before them)
   if (deps.delegation) registerDelegationRoutes(app, deps.delegation);
   if (deps.firm) registerFirmRoutes(app, deps.firm);
+  if (deps.portal) registerPortalRoutes(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);

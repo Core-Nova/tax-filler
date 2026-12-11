@@ -270,7 +270,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The entities the contact may see (switcher) */
+        /**
+         * The entities the contact may see (switcher)
+         * @description The entities of each client group the contact has portal access to (practice-service, read with the contact's
+         *     token; narrowed to the entities the access names). A refusal by practice-service is passed on.
+         */
         get: operations["portalEntities"];
         put?: never;
         post?: never;
@@ -289,7 +293,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask for a pre-signed upload URL for a requested item */
+        /**
+         * Ask for a pre-signed upload URL for a requested item
+         * @description Registers the file with document-service (`source: portal`, shared, this year's folder, linked to the request
+         *     item) and returns where to PUT the bytes. `Idempotency-Key` is passed on when sent.
+         */
         post: operations["portalRequestItemUpload"];
         delete?: never;
         options?: never;
@@ -306,7 +314,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve, or ask a question */
+        /**
+         * Approve, or ask a question
+         * @description The answer goes to work-service (`comment` is its `question`); `If-Match` is passed on when sent.
+         */
         post: operations["portalAnswerApproval"];
         delete?: never;
         options?: never;
@@ -441,10 +452,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Messages with the firm */
+        /**
+         * Messages with the firm
+         * @description The chat of the client group (conversation-service), oldest first.
+         */
         get: operations["portalListMessages"];
         put?: never;
-        /** Send a message to the firm */
+        /**
+         * Send a message to the firm
+         * @description Into `threadId`, else the chat of the client group (`client`, or the one whose entity is `entityId`).
+         */
         post: operations["portalSendMessage"];
         delete?: never;
         options?: never;
@@ -459,7 +476,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Documents the firm shared with the contact */
+        /**
+         * Documents the firm shared with the contact
+         * @description The client group's files shared with the contact and their own uploads (document-service).
+         */
         get: operations["portalListDocuments"];
         put?: never;
         post?: never;
@@ -511,7 +531,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The contact account */
+        /**
+         * The contact account
+         * @description The contact (from the portal access); names come with the service operations that offer them.
+         */
         get: operations["portalAccount"];
         put?: never;
         post?: never;
@@ -763,6 +786,11 @@ export interface components {
         PortalEntity: {
             /** Format: uuid */
             id: string;
+            /**
+             * Format: uuid
+             * @description The client group of the entity (the `client` parameter)
+             */
+            clientId: string;
             /** @example Sample Trade EOOD */
             name: string;
             /** @example company */
@@ -888,6 +916,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["DenyProblem"];
             };
         };
+        /** @description `not_implemented`: no service offers this to portal contacts yet */
+        NotImplemented: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description `not_found`: no such record, or the caller may not know it exists (another firm, a restricted client) */
         NotFound: {
             headers: {
@@ -929,6 +966,12 @@ export interface components {
         AcceptLanguage: "bg" | "en";
         /** @description The record type (see the list in the API description) */
         Records: components["schemas"]["RecordType"];
+        /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+        PortalClient: string;
+        /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+        OptionalIfMatch: string;
+        /** @description A client-made UUID, passed on to the service so a retry registers nothing new */
+        OptionalIdempotencyKey: string;
         ItemId: string;
         RecordId: string;
         /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
@@ -1123,15 +1166,21 @@ export interface operations {
     firmEvents: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The `id` of the last event the client received; the events after it that the BFF still holds (5 minutes) are sent first */
+                "Last-Event-ID"?: string;
+            };
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /**
-             * @description `text/event-stream`. Each event has a `type` (for example `job.changed`) and the record `id` only; the client
-             *     re-reads what it shows. A comment line `:hb` is sent as a heartbeat every 25 s (the gateway idle timeout is 60 s).
+             * @description `text/event-stream`. Each event is `id: <id>` and `data: {"type":"job.changed","id":"<record id>"}`: the type
+             *     and the record id only, never content; the client re-reads what it shows. An event reaches only members of the
+             *     same firm who may see the record's client (asked of practice-service). A comment line `:hb` is sent as a
+             *     heartbeat every 25 s (the gateway idle timeout is 60 s). The stream ends when the access token expires or the
+             *     member is deactivated; the client reconnects with `Last-Event-ID`.
              */
             200: {
                 headers: {
@@ -1587,8 +1636,13 @@ export interface operations {
     };
     portalRequestItemUpload: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+            };
             header?: {
+                /** @description A client-made UUID, passed on to the service so a retry registers nothing new */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
                 /**
                  * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
                  *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
@@ -1616,6 +1670,7 @@ export interface operations {
                     "application/json": components["schemas"]["UploadTarget"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -1627,6 +1682,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
                 /**
                  * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
                  *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
@@ -1691,6 +1748,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -1724,6 +1782,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -1751,6 +1810,7 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -1788,6 +1848,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Problem"];
+            501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -1825,6 +1886,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -1921,6 +1983,8 @@ export interface operations {
     portalListMessages: {
         parameters: {
             query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
                 /** @description The `nextCursor` of the previous page (opaque) */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
@@ -1940,6 +2004,7 @@ export interface operations {
                     "application/json": components["schemas"]["RecordPage"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             503: components["responses"]["AuditUnavailable"];
@@ -1947,7 +2012,10 @@ export interface operations {
     };
     portalSendMessage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+            };
             header: {
                 /**
                  * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
@@ -1975,6 +2043,7 @@ export interface operations {
                     "application/json": components["schemas"]["RecordEnvelope"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Problem"];
@@ -1984,6 +2053,8 @@ export interface operations {
     portalListDocuments: {
         parameters: {
             query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
                 /** @description The `nextCursor` of the previous page (opaque) */
@@ -2005,6 +2076,7 @@ export interface operations {
                     "application/json": components["schemas"]["RecordPage"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             503: components["responses"]["AuditUnavailable"];
@@ -2043,6 +2115,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Problem"];
+            501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -2070,6 +2143,7 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -2107,6 +2181,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Problem"];
+            501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

@@ -16,6 +16,7 @@ import {
 } from '../services/firmScreens.js';
 import type { RecordProxy } from '../services/records.js';
 import { callerOf, firmGate, upstreamOr502 } from './firmContext.js';
+import { registerFirmEventRoute, type FirmEventDeps } from './firmEvents.js';
 import { registerFirmRecordRoutes } from './firmRecords.js';
 import { invalid, passThrough, problem } from './problem.js';
 
@@ -23,6 +24,8 @@ export interface FirmDeps {
   records: RecordProxy;
   screens: FirmScreenService;
   account: FirmAccountService;
+  /** The event stream `GET /api/firm/v1/events` (slice B); absent: the route does not exist. */
+  events?: FirmEventDeps;
   /** Today's date (`YYYY-MM-DD`) for the planner's default week; tests fix it. */
   today?: () => string;
 }
@@ -118,13 +121,14 @@ function registerAccountRoutes(app: FastifyInstance, { account }: FirmDeps) {
 }
 
 /**
- * `/api/firm/v1` (AX13 slice A): composed screens, the member and the firm, and the record routes of every record
- * type. Register after the authentication hook (it runs the firm gate after it; CSRF is checked there).
+ * `/api/firm/v1` (AX13): composed screens, the member and the firm, the record routes of every record type (slice A)
+ * and the event stream (slice B). Register after the authentication hook (it runs the firm gate after it; CSRF is checked there).
  */
 export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
   registerMergePatchParser(app);
   app.addHook('preHandler', firmGate);
   registerScreenRoutes(app, deps);
   registerAccountRoutes(app, deps);
+  if (deps.events) registerFirmEventRoute(app, deps.events);
   registerFirmRecordRoutes(app, deps.records);
 }

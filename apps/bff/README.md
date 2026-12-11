@@ -50,6 +50,8 @@ Environment variables, parsed with zod in `src/config.ts` (defaults are for loca
 | `PRACTICE_URL`, `WORK_URL`, `CONVERSATION_URL`                | `:8091`, `:8092`, `:8093`           | Firm services behind `/api/firm/v1` (records and composed screens, AX13)                        |
 | `COMPLIANCE_URL`, `INSIGHTS_URL`, `BILLING_URL`               | `:8094`, `:8095`, `:8096`           | Firm services behind `/api/firm/v1` (insights: today, planner, reports, search)                 |
 | `FIRM_SCREEN_TIMEOUT_MS`                                      | `2000`                              | Deadline of each call of a composed firm screen; a slower part is listed in `partial`           |
+| `NATS_URL`                                                    | `nats://localhost:4222`             | JetStream: firm event stream (SSE) and the portal access projection; empty turns both off       |
+| `FIRM_EVENT_ACCESS_TTL_SECONDS`                               | `60`                                | How long a member's "may see this client" answer is kept for the event stream                   |
 | `FLAGS_CLIENT_ID`, `FLAGS_CLIENT_SECRET`                      | `taxfiller-bff-service`, dev secret | client_credentials client for the flag snapshot (scope `flags:read`, token cached until expiry) |
 | `FLAGS_SERVICE_TOKEN`                                         | none                                | Fixed `flags:read` token; when set it replaces the client-credentials fetch                     |
 | `ADMIN_CLIENT_ID`, `ADMIN_CLIENT_SECRET`                      | `taxfiller-admin`, dev secret       | OIDC client of the admin panel                                                                  |
