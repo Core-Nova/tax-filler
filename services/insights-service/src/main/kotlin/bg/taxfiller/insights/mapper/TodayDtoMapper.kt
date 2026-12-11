@@ -14,7 +14,7 @@ class TodayDtoMapper {
         TodayDto(
             memberId = today.memberId,
             asOf = today.asOf,
-            myWork = MyWorkDto(today.myWork.open, today.myWork.dueToday, today.myWork.overdue),
+            myWork = MyWorkDto(today.myWork.open, today.myWork.dueToday, today.myWork.overdue, today.myWork.triage),
             waitingForMyReview =
                 WaitingForMyReviewDto(
                     today.waitingForMyReview.jobs,

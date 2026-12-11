@@ -67,6 +67,7 @@ class TodayService(
             invoices = permissions.roleHolds(principal, Permission.INVOICE_READ),
             aml = permissions.roleHolds(principal, Permission.AML_READ),
             timesheets = permissions.roleHolds(principal, Permission.TIME_APPROVE),
+            triage = permissions.roleHolds(principal, Permission.TRIAGE_MANAGE),
         )
 
     private fun window(): TodayWindow {
@@ -87,11 +88,12 @@ class TodayService(
     ): Today {
         val jobs = row.jobs
         val week = row.week
-        val hours = BigDecimal.valueOf((week?.minutes ?: 0).toLong()).divide(MINUTES_PER_HOUR, 2, RoundingMode.HALF_UP)
+        val minutes = row.entryMinutes ?: (week?.minutes ?: 0).toLong()
+        val hours = BigDecimal.valueOf(minutes).divide(MINUTES_PER_HOUR, 2, RoundingMode.HALF_UP)
         return Today(
             memberId = query.memberId,
             asOf = row.lastEventAt ?: clock.instant(),
-            myWork = MyWork(jobs.open, jobs.dueToday, jobs.overdue),
+            myWork = MyWork(jobs.open, jobs.dueToday, jobs.overdue, row.items.triage),
             waitingForMyReview = WaitingForReview(jobs.review, row.items.approvals, row.timesheetsToApprove),
             risk = Risk(jobs.atRisk, jobs.missed, row.items.amlDue, row.items.expiring),
             myTimeThisWeek =

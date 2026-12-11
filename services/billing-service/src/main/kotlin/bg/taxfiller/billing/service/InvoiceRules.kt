@@ -15,6 +15,7 @@ import bg.taxfiller.records.Transition
 import bg.taxfiller.records.TransitionNotAllowedException
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.util.UUID
 
 /** What the invoice rules work with: the lines, the client check, issuing (numbers, dates, credit notes), extra work and events. */
@@ -98,7 +99,7 @@ class InvoiceRules(
         val after = change.after ?: return
         if (before.status == InvoiceKind.DRAFT && after.status == InvoiceKind.ISSUED) {
             parts.extraWork.bill(change.caller, after)
-            parts.events.invoice(BillingEvents.FIRM_INVOICE_ISSUED, change.caller.eventActorId, facts(after).copy(jobIds = jobIds(after)))
+            parts.events.invoice(BillingEvents.FIRM_INVOICE_ISSUED, change.caller.eventActorId, issuedFacts(after))
         }
         if (before.status != InvoiceKind.CREDITED && after.status == InvoiceKind.CREDITED) {
             val note = parts.issuing.creditNote(change.caller, after)
@@ -116,6 +117,21 @@ class InvoiceRules(
 
     private fun facts(record: StoredRecord) =
         InvoiceFacts(record.firmId, record.id, record.clientId ?: error("an invoice always has a client group"))
+
+    /** The issued event's facts: the billed jobs, and (AX12, insights-service's reports) the total, currency and due date. */
+    private fun issuedFacts(record: StoredRecord): InvoiceFacts {
+        val total = record.data.path(InvoiceKind.TOTAL)
+        return facts(record).copy(
+            jobIds = jobIds(record),
+            total = total.path(InvoiceLines.AMOUNT).takeIf { it.isTextual }?.asText(),
+            currency = total.path(InvoiceLines.CURRENCY).takeIf { it.isTextual }?.asText(),
+            dueDate =
+                record.data
+                    .path(InvoiceKind.DUE_DATE)
+                    .takeIf { it.isTextual }
+                    ?.let { runCatching { LocalDate.parse(it.asText()) }.getOrNull() },
+        )
+    }
 
     /** The filed jobs the lines bill, once each. */
     private fun jobIds(record: StoredRecord): List<UUID> =

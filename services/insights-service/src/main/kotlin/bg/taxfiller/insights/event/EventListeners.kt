@@ -1,10 +1,14 @@
 package bg.taxfiller.insights.event
 
+import bg.taxfiller.common.Currency
+import bg.taxfiller.insights.model.AbsenceSnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.FactCodes
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.SearchDocSnapshot
+import bg.taxfiller.insights.model.TimeEntrySnapshot
 import bg.taxfiller.insights.model.TimeSnapshot
 import bg.taxfiller.insights.service.AccessEventsService
 import bg.taxfiller.insights.service.FactProjectionService
@@ -19,16 +23,23 @@ import bg.taxfiller.messaging.DeadlineAlert
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmInvoiceEvent
 import bg.taxfiller.messaging.JobAssigned
+import bg.taxfiller.messaging.JobPlanned
 import bg.taxfiller.messaging.JobStatusChanged
 import bg.taxfiller.messaging.KepExpiring
+import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.messaging.PoaExpiring
 import bg.taxfiller.messaging.PortalAccessChanged
+import bg.taxfiller.messaging.SearchDocChanged
+import bg.taxfiller.messaging.TimeEntryChanged
 import bg.taxfiller.messaging.TimesheetApproved
 import bg.taxfiller.messaging.TimesheetSubmitted
+import bg.taxfiller.messaging.TriageItemChanged
+import bg.taxfiller.messaging.TriageItemCreated
 import bg.taxfiller.messaging.WorkEvents
 import com.fasterxml.jackson.databind.ObjectMapper
+import java.math.BigDecimal
 import java.time.ZoneId
 
 /**
@@ -37,11 +48,19 @@ import java.time.ZoneId
  */
 class MemberEventsListener(
     private val members: MemberStatusService,
+    private val facts: FactProjectionService,
     private val json: ObjectMapper,
 ) {
     fun onJoined(event: Event) {
         val joined = json.readValue(event.data, MemberJoined::class.java)
         members.joined(joined.firmId, joined.userId)
+        facts.membership(joined.firmId, joined.memberId, joined.userId.toString(), joined.occurredAt)
+    }
+
+    /** `identity.member.absence_set.v1`: the days a membership is away (planner and capacity), never a reason. */
+    fun onAbsenceSet(event: Event) {
+        val away = json.readValue(event.data, MemberAbsenceSet::class.java)
+        facts.absence(AbsenceSnapshot(away.firmId, away.absenceId, away.memberId, away.fromDate, away.toDate, away.occurredAt))
     }
 
     fun onDeactivated(event: Event) {
@@ -105,6 +124,46 @@ class WorkEventsListener(
                 moved.due,
                 known,
                 moved.occurredAt,
+                filedOn = if (moved.to == FILED) moved.occurredAt.atZone(zone).toLocalDate() else null,
+            ),
+        )
+    }
+
+    /** `work.job.planned.v1` (AX12): a new job, or its due date or budget changed. */
+    fun onJobPlanned(event: Event) {
+        val planned = json.readValue(event.data, JobPlanned::class.java)
+        facts.job(
+            JobSnapshot(
+                planned.firmId,
+                planned.jobId,
+                planned.clientId,
+                planned.status.ifBlank { null },
+                planned.preparerId,
+                planned.reviewerId,
+                planned.due,
+                true,
+                planned.occurredAt,
+                budgetHours = planned.budgetHours,
+                budgetKnown = true,
+            ),
+        )
+    }
+
+    /** `work.time_entry.changed.v1` (AX12): one entry's day, minutes and billable, or that it was deleted. */
+    fun onTimeEntryChanged(event: Event) {
+        val entry = json.readValue(event.data, TimeEntryChanged::class.java)
+        facts.timeEntry(
+            TimeEntrySnapshot(
+                entry.firmId,
+                entry.timeEntryId,
+                entry.memberId,
+                entry.date,
+                entry.minutes,
+                entry.billable,
+                entry.jobId,
+                entry.clientId,
+                entry.deleted,
+                entry.occurredAt,
             ),
         )
     }
@@ -186,6 +245,7 @@ class WorkEventsListener(
     }
 
     private companion object {
+        const val FILED = "filed"
         val MEMBER_FIELDS = listOf("preparerId", "reviewerId", "due")
     }
 }
@@ -216,11 +276,27 @@ class ComplianceEventsListener(
 class BillingEventsListener(
     private val facts: FactProjectionService,
     private val json: ObjectMapper,
+    private val zone: ZoneId,
 ) {
     fun onInvoiceEvent(event: Event) {
         val invoice = json.readValue(event.data, FirmInvoiceEvent::class.java)
         val status = STATES[event.subject] ?: return
-        facts.invoice(InvoiceSnapshot(invoice.firmId, invoice.invoiceId, invoice.clientId, status, invoice.days, invoice.occurredAt))
+        val day = invoice.occurredAt.atZone(zone).toLocalDate()
+        facts.invoice(
+            InvoiceSnapshot(
+                invoice.firmId,
+                invoice.invoiceId,
+                invoice.clientId,
+                status,
+                invoice.days,
+                invoice.occurredAt,
+                total = invoice.total?.let { runCatching { BigDecimal(it) }.getOrNull() },
+                currency = invoice.currency?.takeIf { it in CURRENCIES },
+                dueDate = invoice.dueDate,
+                issuedOn = day.takeIf { status == FactCodes.INVOICE_ISSUED },
+                paidOn = day.takeIf { status == FactCodes.INVOICE_PAID },
+            ),
+        )
     }
 
     private companion object {
@@ -231,5 +307,67 @@ class BillingEventsListener(
                 BillingEvents.FIRM_INVOICE_OVERDUE to FactCodes.INVOICE_OVERDUE,
                 BillingEvents.FIRM_INVOICE_CREDITED to FactCodes.INVOICE_CREDITED,
             )
+        val CURRENCIES = Currency.entries.map { it.name }.toSet()
+    }
+}
+
+/**
+ * conversation-service's triage events (AX12): a new item (unassigned, `new`) and every change of its status,
+ * assignee or client group, into the day's items (kind `triage`, member = the assignee).
+ */
+class ConversationEventsListener(
+    private val facts: FactProjectionService,
+    private val json: ObjectMapper,
+) {
+    fun onTriageCreated(event: Event) {
+        val item = json.readValue(event.data, TriageItemCreated::class.java)
+        facts.item(ItemSnapshot(item.firmId, FactCodes.KIND_TRIAGE, item.itemId, null, null, FactCodes.TRIAGE_NEW, null, item.occurredAt))
+    }
+
+    fun onTriageChanged(event: Event) {
+        val item = json.readValue(event.data, TriageItemChanged::class.java)
+        facts.item(
+            ItemSnapshot(
+                item.firmId,
+                FactCodes.KIND_TRIAGE,
+                item.itemId,
+                item.clientId,
+                item.assigneeId,
+                item.status,
+                null,
+                item.occurredAt,
+            ),
+        )
+    }
+}
+
+/**
+ * The search feed (AX12): a record's label as its source shows it unsealed, or (removed) that it is gone. A label
+ * longer than the index keeps (200 characters) is cut, an unknown type ignored.
+ */
+class SearchEventsListener(
+    private val facts: FactProjectionService,
+    private val json: ObjectMapper,
+) {
+    fun onDocUpserted(event: Event) {
+        val doc = json.readValue(event.data, SearchDocChanged::class.java)
+        val label =
+            doc.label
+                ?.trim()
+                ?.take(MAX_LABEL)
+                ?.ifEmpty { null } ?: return
+        if (doc.docType !in TYPES) return
+        facts.searchDoc(SearchDocSnapshot(doc.firmId, doc.docType, doc.docId, doc.clientId, doc.state, label, doc.occurredAt))
+    }
+
+    fun onDocRemoved(event: Event) {
+        val doc = json.readValue(event.data, SearchDocChanged::class.java)
+        if (doc.docType !in TYPES) return
+        facts.searchDoc(SearchDocSnapshot(doc.firmId, doc.docType, doc.docId, doc.clientId, null, null, doc.occurredAt))
+    }
+
+    companion object {
+        const val MAX_LABEL = 200
+        val TYPES = setOf("client", "entity", "person", "job", "file", "invoice")
     }
 }

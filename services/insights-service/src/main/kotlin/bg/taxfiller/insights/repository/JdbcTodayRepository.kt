@@ -25,6 +25,7 @@ class JdbcTodayRepository(
             timesheetsToApprove = if (query.sections.timesheets) timesheets(query) else 0,
             week = week(query),
             invoices = if (query.sections.invoices) invoices(query) else null,
+            entryMinutes = entryMinutes(query),
             lastEventAt =
                 jdbc
                     .sql("select last_event_at from projection_state where firm_id = :firm")
@@ -90,7 +91,8 @@ class JdbcTodayRepository(
                 select
                     count(*) filter (where f.kind = :approval and f.member_id = :member and f.state = :requested) as approvals,
                     count(*) filter (where f.kind = :aml and f.state in (:amlDue)) as aml_due,
-                    count(*) filter (where f.kind in (:expiringKinds) and f.due between :today and :expiringUntil) as expiring
+                    count(*) filter (where f.kind in (:expiringKinds) and f.due between :today and :expiringUntil) as expiring,
+                    count(*) filter (where f.kind = :triage and f.member_id = :member and f.state = :triageAssigned) as triage
                 from today_item f
                 where f.firm_id = :firm and $VISIBLE
                 """.trimIndent(),
@@ -101,8 +103,15 @@ class JdbcTodayRepository(
             .param("amlDue", AML_DUE)
             .param("expiringKinds", listOf(FactCodes.KIND_POA, FactCodes.KIND_KEP))
             .param("expiringUntil", query.window.expiringUntil)
+            .param("triage", FactCodes.KIND_TRIAGE)
+            .param("triageAssigned", FactCodes.TRIAGE_ASSIGNED)
             .query { rs, _ ->
-                ItemCountsRow(rs.getInt("approvals"), if (query.sections.aml) rs.getInt("aml_due") else 0, rs.getInt("expiring"))
+                ItemCountsRow(
+                    rs.getInt("approvals"),
+                    if (query.sections.aml) rs.getInt("aml_due") else 0,
+                    rs.getInt("expiring"),
+                    if (query.sections.triage) rs.getInt("triage") else 0,
+                )
             }.single()
 
     private fun timesheets(query: TodayQuery): Int =
@@ -121,6 +130,22 @@ class JdbcTodayRepository(
             .param("member", query.memberId)
             .param("week", query.window.week)
             .query { rs, _ -> WeekRow(rs.getString("state"), rs.getObject("minutes") as? Int) }
+            .optional()
+            .orElse(null)
+
+    /** The member's own time this week from the time entries (their own: no access filter, as in their timesheet). */
+    private fun entryMinutes(query: TodayQuery): Long? =
+        jdbc
+            .sql(
+                """
+                select case when count(*) = 0 then null else coalesce(sum(minutes) filter (where not deleted), 0) end
+                from time_entry_fact where firm_id = :firm and member_id = :member and day between :from and :until
+                """.trimIndent(),
+            ).param("firm", query.firmId)
+            .param("member", query.memberId)
+            .param("from", query.window.weekStart)
+            .param("until", query.window.weekStart.plusDays(DAYS_IN_WEEK - 1))
+            .query(Long::class.javaObjectType)
             .optional()
             .orElse(null)
 
@@ -148,12 +173,9 @@ class JdbcTodayRepository(
         )
 
     private companion object {
+        const val DAYS_IN_WEEK = 7L
         val AML_DUE = listOf(FactCodes.AML_SUBMITTED, FactCodes.AML_HIGH_RISK, FactCodes.AML_REREVIEW_DUE)
 
-        /** The row's client is one the caller may see (alias `f`, parameters `viewer` and `seeRestricted`). */
-        const val VISIBLE =
-            "(f.client_id is null or cast(:seeRestricted as boolean) or not exists (select 1 from client_access ca " +
-                "where ca.firm_id = f.firm_id and ca.client_id = f.client_id and ca.restricted " +
-                "and not (cast(:viewer as text) = any(ca.members))))"
+        const val VISIBLE = Visibility.VISIBLE
     }
 }

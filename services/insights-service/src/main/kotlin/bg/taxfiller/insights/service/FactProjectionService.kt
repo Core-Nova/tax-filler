@@ -1,9 +1,12 @@
 package bg.taxfiller.insights.service
 
+import bg.taxfiller.insights.model.AbsenceSnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.SearchDocSnapshot
+import bg.taxfiller.insights.model.TimeEntrySnapshot
 import bg.taxfiller.insights.model.TimeSnapshot
 import bg.taxfiller.insights.repository.FactRepository
 import java.time.Instant
@@ -27,6 +30,19 @@ class FactProjectionService(
     fun week(week: TimeSnapshot) = apply(week.firmId, week.at) { facts.saveWeek(week) }
 
     fun item(item: ItemSnapshot) = apply(item.firmId, item.at) { facts.saveItem(item) }
+
+    fun timeEntry(entry: TimeEntrySnapshot) = apply(entry.firmId, entry.at) { facts.saveTimeEntry(entry) }
+
+    fun membership(
+        firmId: UUID,
+        membershipId: UUID,
+        accountSub: String,
+        at: Instant,
+    ) = apply(firmId, at) { facts.saveMembership(firmId, membershipId, accountSub) }
+
+    fun absence(absence: AbsenceSnapshot) = apply(absence.firmId, absence.at) { facts.saveAbsence(absence) }
+
+    fun searchDoc(doc: SearchDocSnapshot) = apply(doc.firmId, doc.at) { facts.saveSearchDoc(doc) }
 
     private fun apply(
         firmId: UUID,

@@ -1,5 +1,7 @@
 package bg.taxfiller.conversation.service
 
+import bg.taxfiller.conversation.event.ConversationEventRecorder
+import bg.taxfiller.conversation.event.TriageFacts
 import bg.taxfiller.conversation.model.BulkOutcome
 import bg.taxfiller.conversation.model.Caller
 import bg.taxfiller.conversation.model.ConversationPermissions
@@ -31,7 +33,8 @@ data class TriageCommand(
  * entity, which tags the thread and its messages too), `priority` and `to-task` (done with resolution `task`, asking
  * work-service for a task through [TriageTasks]), one at a time at the version read (`If-Match`)
  * or in bulk (each item in a transaction of its own, decided on its own). A command that changes nothing keeps the
- * version. History lines name the status move and the changed fields, never a subject or an address.
+ * version. History lines name the status move and the changed fields, never a subject or an address. A change of
+ * status, assignee or client group announces `conversation.triage.item_changed.v1` (AX12, ids and codes only).
  */
 class TriageService(
     core: RecordCore,
@@ -39,9 +42,10 @@ class TriageService(
     private val inputs: TriageInputs,
     private val threads: ThreadTagging,
     private val guard: PermissionGuard,
-    private val sealed: SealedFields,
+    private val events: ConversationEventRecorder,
     private val tasks: TriageTasks,
 ) {
+    private val sealed = core.sealed
     private val store = core.store
     private val transactions = core.transactions
     private val views = core.views
@@ -135,6 +139,9 @@ class TriageService(
         store.activity.add(RecordRef(caller.firmId, kind.type, current.id), line)
         if (command.key == TriageItemKind.FILE) threads.tag(caller, updated)
         if (command.key == TriageItemKind.TO_TASK) tasks.requested(caller, updated, command.input)
+        if (to != current.status || TriageItemKind.ASSIGNEE_ID in changes || TriageItemKind.CLIENT_ID in changes) {
+            events.triageItemChanged(caller.eventActorId, factsOf(updated))
+        }
         return updated
     }
 
@@ -154,3 +161,16 @@ class TriageService(
             )
     }
 }
+
+/** What `conversation.triage.item_changed.v1` says of [item]: status, assignee and client group, ids and codes only. */
+internal fun factsOf(item: StoredRecord): TriageFacts =
+    TriageFacts(
+        item.firmId,
+        item.id,
+        item.status,
+        item.data
+            .path(TriageItemKind.ASSIGNEE_ID)
+            .takeIf { it.isTextual }
+            ?.asText(),
+        item.clientId,
+    )

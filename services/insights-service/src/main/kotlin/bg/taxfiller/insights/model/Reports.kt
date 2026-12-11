@@ -1,0 +1,213 @@
+package bg.taxfiller.insights.model
+
+import bg.taxfiller.common.Money
+import bg.taxfiller.web.ProblemException
+import org.springframework.http.HttpStatus
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+/** 400 with a stable code (`invalid_period`, `period_too_long`, `invalid_week`, `query_too_short`, ...). */
+class BadInputException(
+    code: String,
+) : ProblemException(HttpStatus.BAD_REQUEST, code, "Bad request")
+
+/** The reports by their contract name (`ReportName`); an unknown name is 404. */
+enum class ReportName(
+    val key: String,
+) {
+    WIP("wip"),
+    WORKLOAD("workload"),
+    AGING("aging"),
+    UTILISATION("utilisation"),
+    DEADLINES_AT_RISK("deadlines-at-risk"),
+    DEADLINES("deadlines"),
+    REVENUE("revenue"),
+    AML("aml"),
+    ;
+
+    companion object {
+        fun of(key: String): ReportName? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/**
+ * Who reads what: the firm, the caller's account id ([viewer]) and whether their role sees restricted clients they
+ * are not assigned to; the period [from]..[to] (both included), [today], and the optional client and member filters.
+ */
+data class ReportQuery(
+    val firmId: UUID,
+    val viewer: String,
+    val seeRestricted: Boolean,
+    val from: LocalDate,
+    val to: LocalDate,
+    val today: LocalDate,
+    val client: UUID?,
+    val member: String?,
+)
+
+/** One report: rows of the report's own shape (below) and sums over them (amounts keyed `amount.<currency>`). */
+data class Report(
+    val name: ReportName,
+    val asOf: Instant,
+    val from: LocalDate?,
+    val to: LocalDate?,
+    val rows: List<Any>,
+    val totals: Map<String, String>,
+)
+
+data class WipLine(
+    val clientId: UUID,
+    val openJobs: Int,
+    val unbilledHours: BigDecimal,
+)
+
+data class WorkloadLine(
+    val memberId: String,
+    val openJobs: Int,
+    val plannedHours: BigDecimal,
+    val capacityHours: BigDecimal,
+    val absenceHours: BigDecimal,
+)
+
+/** Open invoices of one client group in one days-overdue bucket and one currency (amounts never mix currencies). */
+data class AgingLine(
+    val clientId: UUID,
+    val bucket: String,
+    val invoices: Int,
+    val amount: Money,
+)
+
+data class UtilisationLine(
+    val memberId: String,
+    val billableHours: BigDecimal,
+    val availableHours: BigDecimal,
+)
+
+data class DeadlineRiskLine(
+    val deadlineId: UUID,
+    val jobId: UUID?,
+    val clientId: UUID?,
+    val assigneeId: String?,
+    val due: LocalDate,
+    val state: String,
+    val daysLeft: Int,
+)
+
+/** Jobs due in the period per preparer: filed by the due date, filed late, missed (not filed, past due), still open. */
+data class DeadlineOutcomeLine(
+    val memberId: String?,
+    val met: Int,
+    val late: Int,
+    val missed: Int,
+    val open: Int,
+)
+
+/** Revenue of the period in one currency: issued, paid, and what of the issued is still unpaid. */
+data class RevenueLine(
+    val invoicesIssued: Int,
+    val issued: Money,
+    val invoicesPaid: Int,
+    val paid: Money,
+    val unpaid: Money,
+)
+
+data class AmlLine(
+    val state: String,
+    val files: Int,
+)
+
+/** What a member's capacity is computed from: their absences and the open jobs they prepare, with budgets and time spent. */
+data class PlannedJob(
+    val jobId: UUID,
+    val memberId: String,
+    val clientId: UUID?,
+    val status: String,
+    val due: LocalDate?,
+    val budgetHours: BigDecimal?,
+    val spentHours: BigDecimal,
+)
+
+/** A deadline at risk or missed, with its job's preparer (null when none). */
+data class DeadlineRow(
+    val deadlineId: UUID,
+    val jobId: UUID?,
+    val clientId: UUID?,
+    val assigneeId: String?,
+    val due: LocalDate,
+    val state: String,
+)
+
+/** An open issued invoice: its client group, total and currency, and how many days past due it is at the report date. */
+data class OpenInvoice(
+    val clientId: UUID,
+    val daysOverdue: Int,
+    val amount: Money,
+)
+
+data class MemberAbsence(
+    val memberId: String,
+    val from: LocalDate,
+    val to: LocalDate,
+    val absenceId: UUID,
+)
+
+/** The planner's week for the caller; [member] narrows it to one member. */
+data class PlannerQuery(
+    val firmId: UUID,
+    val viewer: String,
+    val seeRestricted: Boolean,
+    val weekStart: LocalDate,
+    val member: String?,
+)
+
+data class PlannerEntry(
+    val date: LocalDate,
+    val kind: String,
+    val refId: UUID,
+    val memberId: String?,
+    val clientId: UUID?,
+    val state: String?,
+)
+
+/** One member's week by the shared capacity formula. */
+data class PlannerCapacity(
+    val memberId: String,
+    val capacityHours: BigDecimal,
+    val plannedHours: BigDecimal,
+    val absenceHours: BigDecimal,
+)
+
+data class Planner(
+    val weekStart: LocalDate,
+    val weekEnd: LocalDate,
+    val items: List<PlannerEntry>,
+    val capacity: List<PlannerCapacity>,
+)
+
+/** A search: the normalised text, the types asked for (empty: all) and how many hits at most. */
+data class SearchQuery(
+    val firmId: UUID,
+    val viewer: String,
+    val seeRestricted: Boolean,
+    val text: String,
+    val types: List<String>,
+    val limit: Int,
+)
+
+data class SearchResult(
+    val type: String,
+    val id: UUID,
+    val label: String,
+    val clientId: UUID?,
+    val state: String?,
+    val rank: Double,
+)
+
+/** The planner's item kinds and the aging buckets (contract enums). */
+object PlannerKinds {
+    const val JOB_DUE = "job_due"
+    const val DEADLINE = "deadline"
+    const val ABSENCE = "absence"
+}

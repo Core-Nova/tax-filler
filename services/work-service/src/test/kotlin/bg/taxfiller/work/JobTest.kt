@@ -44,6 +44,12 @@ class JobTest : WorkTestBase() {
         val history = get("jobs/${created.id}/history", accountant).body!!["items"]
         history.map { it["kind"].asText() } shouldContainExactly listOf("edited", "created")
         history[0]["changes"].map { it.asText() } shouldContainExactly listOf("due")
+        val planned = outboxWhere(WorkEvents.JOB_PLANNED, "jobId", created.id)
+        planned.map { it.path("due").asText("") } shouldContainExactly listOf("", "2026-12-14")
+        planned.map { it["budgetHours"].decimalValue().toInt() } shouldContainExactly listOf(2, 2)
+        planned[1]["preparerId"].asText() shouldBe accountant.sub
+        planned[1]["status"].asText() shouldBe "waiting"
+        planned[1].has("title") shouldBe false
     }
 
     @Test

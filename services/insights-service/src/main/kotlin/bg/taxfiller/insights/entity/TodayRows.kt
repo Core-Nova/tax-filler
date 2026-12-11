@@ -17,6 +17,7 @@ data class ItemCountsRow(
     val approvals: Int,
     val amlDue: Int,
     val expiring: Int,
+    val triage: Int = 0,
 )
 
 /** A member's ISO week in `time_fact`. */
@@ -39,4 +40,6 @@ data class TodayCountsRow(
     val week: WeekRow?,
     val invoices: InvoiceCountsRow?,
     val lastEventAt: Instant?,
+    /** The minutes of the member's time entries this week (null when insights knows none of them). */
+    val entryMinutes: Long? = null,
 )

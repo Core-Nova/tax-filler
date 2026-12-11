@@ -1,14 +1,24 @@
 package bg.taxfiller.insights.config
 
+import bg.taxfiller.insights.mapper.ReportDtoMapper
 import bg.taxfiller.insights.mapper.TodayDtoMapper
 import bg.taxfiller.insights.model.TodaySettings
 import bg.taxfiller.insights.repository.FactRepository
 import bg.taxfiller.insights.repository.JdbcFactRepository
+import bg.taxfiller.insights.repository.JdbcReportRepository
+import bg.taxfiller.insights.repository.JdbcSearchRepository
 import bg.taxfiller.insights.repository.JdbcTodayRepository
+import bg.taxfiller.insights.repository.ReportRepository
+import bg.taxfiller.insights.repository.SearchRepository
 import bg.taxfiller.insights.repository.TodayRepository
 import bg.taxfiller.insights.service.FactProjectionService
 import bg.taxfiller.insights.service.FirmPermissions
 import bg.taxfiller.insights.service.FirmTransactions
+import bg.taxfiller.insights.service.PlannerService
+import bg.taxfiller.insights.service.ReportBuilder
+import bg.taxfiller.insights.service.ReportService
+import bg.taxfiller.insights.service.ReportSettings
+import bg.taxfiller.insights.service.SearchService
 import bg.taxfiller.insights.service.TodayService
 import bg.taxfiller.web.authz.PermissionGuard
 import org.springframework.context.annotation.Bean
@@ -56,4 +66,60 @@ class InsightsConfig {
 
     @Bean
     fun todayDtoMapper(): TodayDtoMapper = TodayDtoMapper()
+
+    @Bean
+    fun reportRepository(jdbc: JdbcClient): ReportRepository = JdbcReportRepository(jdbc)
+
+    @Bean
+    fun searchRepository(jdbc: JdbcClient): SearchRepository = JdbcSearchRepository(jdbc)
+
+    @Bean
+    fun reportSettings(props: InsightsProperties): ReportSettings =
+        ReportSettings(ZoneId.of(props.today.zone), BigDecimal(props.reports.hoursPerDay.trim()))
+
+    @Bean
+    fun reportBuilder(
+        reports: ReportRepository,
+        settings: ReportSettings,
+    ): ReportBuilder = ReportBuilder(reports, settings.hoursPerDay)
+
+    @Bean
+    fun reportService(
+        reports: ReportRepository,
+        ports: ReportPorts,
+        builder: ReportBuilder,
+    ): ReportService = ReportService(reports, ports.transactions, ports.permissions, builder, ports.settings, ports.clock)
+
+    @Bean
+    fun plannerService(
+        reports: ReportRepository,
+        ports: ReportPorts,
+        builder: ReportBuilder,
+    ): PlannerService = PlannerService(reports, ports.transactions, ports.permissions, builder, ports.settings, ports.clock)
+
+    @Bean
+    fun reportPorts(
+        transactions: FirmTransactions,
+        permissions: FirmPermissions,
+        settings: ReportSettings,
+        clock: Clock,
+    ): ReportPorts = ReportPorts(transactions, permissions, settings, clock)
+
+    @Bean
+    fun searchService(
+        index: SearchRepository,
+        transactions: FirmTransactions,
+        permissions: FirmPermissions,
+    ): SearchService = SearchService(index, transactions, permissions)
+
+    @Bean
+    fun reportDtoMapper(): ReportDtoMapper = ReportDtoMapper()
 }
+
+/** What the report and planner services share: firm transactions, permissions, settings and the clock. */
+data class ReportPorts(
+    val transactions: FirmTransactions,
+    val permissions: FirmPermissions,
+    val settings: ReportSettings,
+    val clock: Clock,
+)

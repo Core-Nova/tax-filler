@@ -37,9 +37,17 @@ export interface paths {
         };
         /**
          * One management report
-         * @description `wip` (open work and unbilled time per client), `workload` (open jobs and hours per member), `aging` (open
-         *     invoices by days overdue), `utilisation` (billable against available hours per member), `deadlines-at-risk`
-         *     (deadlines due soon or missed). Rows hold ids and numbers; the BFF adds names. An unknown name is 404.
+         * @description `wip` (open work and billable time logged in the period on jobs not yet invoiced, per client), `workload` (open
+         *     jobs per member; planned and capacity hours over the ISO weeks touching the period, by work-service's capacity
+         *     formula), `aging` (open issued invoices by days past due at `to`, per client and currency), `utilisation`
+         *     (billable hours logged in the period against the working hours of the period less absences, per member),
+         *     `deadlines-at-risk` (deadlines due soon or missed of open jobs; no period), and (AX12, the brief's reports)
+         *     `deadlines` (jobs due in the period per preparer: met, late, missed, open), `revenue` (per currency: issued,
+         *     paid and still unpaid in the period, credited invoices left out), `aml` (AML files per state; no period).
+         *     Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. An
+         *     unknown name is 404. `aml` also needs `aml.read`, `aging` and `revenue` `invoice.read` (else 403
+         *     `permission_missing`). 400: `invalid_period` (a bad date, or `to` before `from`), `period_too_long` (more than
+         *     366 days), `invalid_client`, `invalid_member`. Rows of clients the caller may not see are left out.
          */
         get: operations["getReport"];
         put?: never;
@@ -61,7 +69,10 @@ export interface paths {
          * What falls on each day of a week
          * @description Job due dates, deadlines, meetings and absences of the week, per member, for the clients the caller may see.
          *     `week` is any date in the wanted week; the week runs Monday to Sunday (default: this week). A bad date is 400
-         *     `invalid_week`.
+         *     `invalid_week`. Items: open jobs due (`job_due`, the preparer), deadlines of open jobs (`deadline`) and one
+         *     `absence` per day a member is away; `meeting` is not fed yet (work-service announces no meeting events).
+         *     `capacity`: each member's week by work-service's capacity formula (libs/common `WeekCapacity`): the firm's
+         *     active members and everyone with an item, or `member`.
          */
         get: operations["getPlanner"];
         put?: never;
@@ -83,7 +94,9 @@ export interface paths {
          * Search clients, jobs, people and files
          * @description Matches `q` against the search index (names and numbers, Cyrillic and Latin, accents ignored). Results are ids,
          *     types and labels, limited to what the caller may see: clients outside the `client_access` projection and
-         *     restricted clients never match. A query shorter than 2 characters is 400 `query_too_short`.
+         *     restricted clients never match. A query shorter than 2 characters is 400 `query_too_short` (longer than 200
+         *     `query_too_long`); an unknown `type` is `invalid_type`, a `limit` outside 1..50 `invalid_limit`. Fed by the
+         *     search feed (`search.doc.upserted.v1`; no source publishes it yet).
          */
         get: operations["search"];
         put?: never;
@@ -199,6 +212,8 @@ export interface components {
                 open: number;
                 dueToday: number;
                 overdue: number;
+                /** @description AX12: triage items assigned to the member and waiting (`triage.manage` holders only; else 0) */
+                triage: number;
             };
             waitingForMyReview: {
                 jobs: number;
@@ -221,7 +236,7 @@ export interface components {
                 /** Format: date */
                 weekStart: string;
                 /**
-                 * @description The week's hours once its timesheet is submitted (work-service's timesheet events carry the week's minutes); 0.00 before
+                 * @description The member's time entries this week (work.time_entry.changed.v1); for a week insights knows no entry of, the submitted timesheet's minutes; 0.00 when neither
                  * @example 23.50
                  */
                 hours: string;
@@ -239,7 +254,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk";
+        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk" | "deadlines" | "revenue" | "aml";
         /** @description One report. `columns` names the keys of every row; the shape of `rows` follows `name`. */
         Report: {
             name: components["schemas"]["ReportName"];
@@ -249,8 +264,8 @@ export interface components {
             from?: string;
             /** Format: date */
             to?: string;
-            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"])[];
-            /** @description Sums over the rows; amounts are decimal strings in the currency of the period */
+            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"])[];
+            /** @description Sums over the rows as decimal strings; amounts are keyed per currency (`amount.BGN`, `amount.EUR`), never added across currencies */
             totals?: {
                 [key: string]: string;
             };
@@ -271,6 +286,8 @@ export interface components {
             plannedHours: string;
             /** @example 40.00 */
             capacityHours: string;
+            /** @example 8.00 */
+            absenceHours?: string;
         };
         AgingRow: {
             /** Format: uuid */
@@ -293,8 +310,11 @@ export interface components {
             deadlineId: string;
             /** Format: uuid */
             jobId?: string;
-            /** Format: uuid */
-            clientId: string;
+            /**
+             * Format: uuid
+             * @description Left out for a deadline of no client group (AX12: not every deadline names one)
+             */
+            clientId?: string;
             /** Format: uuid */
             assigneeId?: string;
             /** Format: date */
@@ -302,7 +322,32 @@ export interface components {
             /** @enum {string} */
             state: "due_soon" | "missed";
             /** @description Negative when missed */
-            daysLeft?: number;
+            daysLeft: number;
+        };
+        /** @description AX12: jobs due in the period by preparer (left out when unassigned): filed by the due date, filed after it, not filed and past due, not filed and not yet due */
+        DeadlineOutcomeRow: {
+            /** Format: uuid */
+            memberId?: string;
+            met: number;
+            late: number;
+            missed: number;
+            open: number;
+        };
+        /** @description AX12: one currency of the period: invoices issued (credited ones left out), paid, and what of the issued is still unpaid */
+        RevenueRow: {
+            /** @enum {string} */
+            currency: "BGN" | "EUR";
+            invoicesIssued: number;
+            issued: components["schemas"]["Money"];
+            invoicesPaid: number;
+            paid: components["schemas"]["Money"];
+            unpaid: components["schemas"]["Money"];
+        };
+        /** @description AX12: AML files per state (compliance events) */
+        AmlRow: {
+            /** @enum {string} */
+            state: "submitted" | "high_risk" | "approved" | "rereview_due";
+            files: number;
         };
         Planner: {
             /** Format: date */
@@ -310,6 +355,18 @@ export interface components {
             /** Format: date */
             weekEnd: string;
             items: components["schemas"]["PlannerItem"][];
+            /** @description AX12: each member's week by the shared capacity formula */
+            capacity: components["schemas"]["PlannerCapacity"][];
+        };
+        PlannerCapacity: {
+            /** Format: uuid */
+            memberId: string;
+            /** @example 32.00 */
+            capacityHours: string;
+            /** @example 12.50 */
+            plannedHours: string;
+            /** @example 8.00 */
+            absenceHours: string;
         };
         PlannerItem: {
             /** Format: date */

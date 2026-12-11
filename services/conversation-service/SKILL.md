@@ -17,12 +17,12 @@ passwords); statuses from `LIFE` in [docs/demo/firm-workspace.html](../../docs/d
 
 ## Built (slices A and B)
 
-| Record (`type`, table)          | Statuses and moves (action key)                                                                                                                                                                                                                                  | Write permission |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| mailbox (`mailbox`)             | setup → testing `test`; setup/testing → live by the first inbound message (system); live → paused `pause`, paused → live `resume`. A paused mailbox takes no mail (202, nothing made)                                                                            | `firm.manage`    |
-| triage item (`triage_item`)     | commands, not `/transitions`: `assign` (new/assigned/snoozed/done → assigned, clears resolution), `snooze` (new/assigned → snoozed, `until` in the future; the sweep wakes it to assigned or new), `done` (→ done with `resolution`); `file` and `priority` change fields only | `triage.manage`  |
-| thread (`thread`)               | open → archived `archive`, archived → open `reopen` (`/transitions`); made by inbound mail and by a client's first chat message, never created or deleted by hand; `PATCH` changes `entityIds` and `subject` only (the client group moves by `file`); a new message reopens an archived thread | `triage.manage`  |
-| message (`message`)             | received ⇄ read (`read`, `unread`; the firm's shared read state, the thread's `unreadCount` follows); `sent` (a member's chat message) never moves; never edited or deleted                                                                                       | `mail.read`      |
+| Record (`type`, table)      | Statuses and moves (action key)                                                                                                                                                                                                                                                                | Write permission |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| mailbox (`mailbox`)         | setup → testing `test`; setup/testing → live by the first inbound message (system); live → paused `pause`, paused → live `resume`. A paused mailbox takes no mail (202, nothing made)                                                                                                          | `firm.manage`    |
+| triage item (`triage_item`) | commands, not `/transitions`: `assign` (new/assigned/snoozed/done → assigned, clears resolution), `snooze` (new/assigned → snoozed, `until` in the future; the sweep wakes it to assigned or new), `done` (→ done with `resolution`); `file` and `priority` change fields only                 | `triage.manage`  |
+| thread (`thread`)           | open → archived `archive`, archived → open `reopen` (`/transitions`); made by inbound mail and by a client's first chat message, never created or deleted by hand; `PATCH` changes `entityIds` and `subject` only (the client group moves by `file`); a new message reopens an archived thread | `triage.manage`  |
+| message (`message`)         | received ⇄ read (`read`, `unread`; the firm's shared read state, the thread's `unreadCount` follows); `sent` (a member's chat message) never moves; never edited or deleted                                                                                                                    | `mail.read`      |
 
 Plus messages and chat (`GET`/`POST /v1/messages`), comments (`/v1/comments`, below), `POST /v1/triage-items/bulk` (`assign`, `snooze`, `done`, `priority`; each id in its own transaction, decided on
 its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxToken}` (`@NoPermission`). Reads need
@@ -67,7 +67,9 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
 - **Events** through the outbox (relay every 2 s, stream `CONVERSATION`, `conversation.>`):
   `conversation.message.received.v1` (message, thread, client when filed, channel) and
   `conversation.triage.item_created.v1` (item, channel) per inbound message, `conversation.message.received.v1` with
-  channel `chat` per contact chat message, and the command `notify.requested` (stream `NOTIFY`) per comment with new
+  channel `chat` per contact chat message, `conversation.triage.item_changed.v1` (AX12: item,
+  status, assignee, client group) whenever a command or the snooze sweep changes a triage item's status, assignee or
+  client group, and the command `notify.requested` (stream `NOTIFY`) per comment with new
   mentions. Ids and codes only. Access decision records (`audit.decision.v1`) use the same outbox.
 - **Flag** `firm.conversation` (default off, targeting key = firm id): off, every `/v1` route is 404
   (`ConversationFlagGate`, before the access check; the webhook checks the mailbox's firm itself). Until the service
@@ -81,7 +83,7 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   sealed. Default order: latest message first; filters `status`, `client`, `entity` (one of the tags), `channel`.
   Counters (`messageCount`, `unreadCount`, `lastMessageAt`) change with `system` history lines naming them.
 - **Messages and client chat** (`@DecidedInService`: the thread or client is in the query or body). `GET
-  /v1/messages` takes `thread` or `client` (the client's open chat thread; an empty page before the first message),
+/v1/messages` takes `thread` or `client` (the client's open chat thread; an empty page before the first message),
   oldest first. `POST /v1/messages` takes `threadId` or `clientId` (the chat thread is made on first use) and a body.
   A member reads with `mail.read` and writes with `mail.send` on the thread's resource (a hidden thread is 404 when
   read, 400 `not_found` on the field when written to; a thread filed to no client takes no chat: `no_client`). A
@@ -105,10 +107,10 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
 
 ## Built (slice C)
 
-| Record (`type`, table)      | Statuses and moves (action key)                                                                                                                                                                                                                  | Write permission |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| mail (`mail`)               | draft → sent / scheduled by the command `send` (`POST /{id}/send`, optional `sendAt`; also from scheduled); `/transitions` while locked: sent → opened `open`, sent/opened → replied `reply` and → bounced `bounce`, bounced → sent `resend` (sends again). sent/opened/replied/bounced lock with `mail_sent` | `mail.send`      |
-| template (`template`)       | draft → live `publish`, live → archived `archive`, archived → live `restore`; only a draft is deleted (409 `delete_not_allowed`, `published`)                                                                                                    | `firm.manage`    |
+| Record (`type`, table) | Statuses and moves (action key)                                                                                                                                                                                                                                                                               | Write permission |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| mail (`mail`)          | draft → sent / scheduled by the command `send` (`POST /{id}/send`, optional `sendAt`; also from scheduled); `/transitions` while locked: sent → opened `open`, sent/opened → replied `reply` and → bounced `bounce`, bounced → sent `resend` (sends again). sent/opened/replied/bounced lock with `mail_sent` | `mail.send`      |
+| template (`template`)  | draft → live `publish`, live → archived `archive`, archived → live `restore`; only a draft is deleted (409 `delete_not_allowed`, `published`)                                                                                                                                                                 | `firm.manage`    |
 
 - **The firm's own correspondence** is sent here, not by notification-service (the approved exception, written in
   notification-service's SKILL too): `MailSender` (`SmtpMailSender` over `spring.mail.*`, Mailpit locally; a fake in

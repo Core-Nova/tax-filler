@@ -368,12 +368,30 @@ channels:
       A timesheet week was approved (time-based fees follow). Published by work-service through its outbox (AX07). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkTimesheetApproved' }
+  workJobPlanned:
+    address: work.job.planned.v1
+    description: |
+      A job was made, or its due date or budget changed: status, preparer, reviewer, due date and budget in hours (AX12, for insights-service's planner and capacity). Published by work-service through its outbox (AX12). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkJobPlanned' }
+  workTimeEntryChanged:
+    address: work.time_entry.changed.v1
+    description: |
+      A time entry was logged, changed or deleted: whose, which day, minutes, billable, job and client group; never its description (AX12, insights-service's hours, utilisation and WIP). Published by work-service through its outbox (AX12). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkTimeEntryChanged' }
   conversationTriageItemCreated:
     address: conversation.triage.item_created.v1
     description: |
       A triage item was created (inbound e-mail). Published by conversation-service through its outbox (AX08). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ConversationTriageItemCreated' }
+  conversationTriageItemChanged:
+    address: conversation.triage.item_changed.v1
+    description: |
+      A triage item's status, assignee or client group changed (a command or the snooze sweep); never its subject, sender or resolution (AX12, insights-service's triage count). Published by conversation-service through its outbox (AX12). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ConversationTriageItemChanged' }
   conversationMessageReceived:
     address: conversation.message.received.v1
     description: |
@@ -413,7 +431,7 @@ channels:
   billingFirmInvoiceIssued:
     address: billing.firm_invoice.issued.v1
     description: |
-      A firm invoice (the firm to its client) was issued: numbered, dated and locked. `jobIds` are the filed jobs its lines bill; work-service moves each to `invoiced`. Published by billing-service through its outbox (AX10). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A firm invoice (the firm to its client) was issued: numbered, dated and locked. `jobIds` are the filed jobs its lines bill; work-service moves each to `invoiced`. Since AX12 it also names the invoice's `total`, `currency` and `dueDate` (insights-service's revenue and aging reports): the one amount on a firm event, the firm's own revenue figure. Published by billing-service through its outbox (AX10). Firm workspace event; payload carries ids and codes only, never names or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingFirmInvoiceIssued' }
   billingFirmInvoicePaid:
@@ -458,6 +476,18 @@ channels:
       Command: make a task for a record of another service, with the task id the asker chose (so the asker keeps it at once). Issued by conversation-service when a triage e-mail is made a task (`to-task`). Handled by work-service. Built (AX08). The command carries ids, codes and the due date only: the task's title stays with the source record (`sourceRef`), and the task is titled `Task from a record` with `sourceRef` pointing back. Firm workspace command; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkCreateTask' }
+  searchDocUpserted:
+    address: search.doc.upserted.v1
+    description: |
+      A source tells insights-service what one of its records is called, for the global search: type, id, client group, state and `label`, the name or number exactly as the source shows it unsealed (never a field the source seals at rest). The one firm channel that carries names (AX12, design "Firm workspace architecture": search_doc holds names, filtered by access). Design: no producer is built yet; insights-service consumes it. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/SearchDocUpserted' }
+  searchDocRemoved:
+    address: search.doc.removed.v1
+    description: |
+      A record was deleted or erased: the search index forgets its label (AX12). Design: no producer is built yet; insights-service consumes it. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/SearchDocRemoved' }
 operations:
   documentService_publishScan:
     action: send
@@ -798,7 +828,7 @@ operations:
   insights-service_receiveIdentityMemberAbsenceSet:
     action: receive
     channel: { $ref: '#/channels/identityMemberAbsenceSet' }
-    title: insights-service consumes identity.member.absence_set.v1 (design, AX01, not built; durable `insights-identity-member-absence-set`)
+    title: insights-service consumes identity.member.absence_set.v1 (AX12, planner and capacity; durable `insights-identity-member-absence-set`)
   notification-service_receiveIdentityMemberAbsenceSet:
     action: receive
     channel: { $ref: '#/channels/identityMemberAbsenceSet' }
@@ -1147,6 +1177,22 @@ operations:
     action: receive
     channel: { $ref: '#/channels/workTimesheetApproved' }
     title: insights-service consumes work.timesheet.approved.v1 (AX12; durable `insights-work-timesheet-approved`)
+  work-service_publishWorkJobPlanned:
+    action: send
+    channel: { $ref: '#/channels/workJobPlanned' }
+    title: work-service publishes work.job.planned.v1 (AX12, outbox; Nats-Msg-Id = eventId)
+  insights-service_receiveWorkJobPlanned:
+    action: receive
+    channel: { $ref: '#/channels/workJobPlanned' }
+    title: insights-service consumes work.job.planned.v1 (AX12; durable `insights-work-job-planned`)
+  work-service_publishWorkTimeEntryChanged:
+    action: send
+    channel: { $ref: '#/channels/workTimeEntryChanged' }
+    title: work-service publishes work.time_entry.changed.v1 (AX12, outbox; Nats-Msg-Id = eventId)
+  insights-service_receiveWorkTimeEntryChanged:
+    action: receive
+    channel: { $ref: '#/channels/workTimeEntryChanged' }
+    title: insights-service consumes work.time_entry.changed.v1 (AX12; durable `insights-work-time-entry-changed`)
   conversation-service_publishConversationTriageItemCreated:
     action: send
     channel: { $ref: '#/channels/conversationTriageItemCreated' }
@@ -1158,7 +1204,15 @@ operations:
   insights-service_receiveConversationTriageItemCreated:
     action: receive
     channel: { $ref: '#/channels/conversationTriageItemCreated' }
-    title: insights-service consumes conversation.triage.item_created.v1 (design, AX01, not built; durable `insights-conversation-triage-item-created`)
+    title: insights-service consumes conversation.triage.item_created.v1 (AX12; durable `insights-conversation-triage-item-created`)
+  conversation-service_publishConversationTriageItemChanged:
+    action: send
+    channel: { $ref: '#/channels/conversationTriageItemChanged' }
+    title: conversation-service publishes conversation.triage.item_changed.v1 (AX12, outbox; Nats-Msg-Id = eventId)
+  insights-service_receiveConversationTriageItemChanged:
+    action: receive
+    channel: { $ref: '#/channels/conversationTriageItemChanged' }
+    title: insights-service consumes conversation.triage.item_changed.v1 (AX12; durable `insights-conversation-triage-item-changed`)
   conversation-service_publishConversationMessageReceived:
     action: send
     channel: { $ref: '#/channels/conversationMessageReceived' }
@@ -1355,6 +1409,22 @@ operations:
     action: receive
     channel: { $ref: '#/channels/workCreateTask' }
     title: work-service consumes work.create_task (AX08; durable `work-work-create-task`)
+  search-feed_publishSearchDocUpserted:
+    action: send
+    channel: { $ref: '#/channels/searchDocUpserted' }
+    title: a source service publishes search.doc.upserted.v1 (design, AX12, no producer built yet; Nats-Msg-Id = eventId)
+  insights-service_receiveSearchDocUpserted:
+    action: receive
+    channel: { $ref: '#/channels/searchDocUpserted' }
+    title: insights-service consumes search.doc.upserted.v1 (AX12, consumer built; durable `insights-search-doc-upserted`)
+  search-feed_publishSearchDocRemoved:
+    action: send
+    channel: { $ref: '#/channels/searchDocRemoved' }
+    title: a source service publishes search.doc.removed.v1 (design, AX12, no producer built yet; Nats-Msg-Id = eventId)
+  insights-service_receiveSearchDocRemoved:
+    action: receive
+    channel: { $ref: '#/channels/searchDocRemoved' }
+    title: insights-service consumes search.doc.removed.v1 (AX12, consumer built; durable `insights-search-doc-removed`)
 components:
   messages:
     DocumentScanJob:
@@ -1560,11 +1630,36 @@ components:
       name: work.timesheet.approved.v1
       summary: "A timesheet week was approved (time-based fees follow). Published by work-service through its outbox (AX07)."
       payload: { $ref: '#/components/schemas/WorkTimesheetApproved' }
+    WorkJobPlanned:
+      x-schema-version: 1
+      name: work.job.planned.v1
+      summary: "A job was made, or its due date or budget changed. Published by work-service through its outbox (AX12)."
+      payload: { $ref: '#/components/schemas/WorkJobPlanned' }
+    WorkTimeEntryChanged:
+      x-schema-version: 1
+      name: work.time_entry.changed.v1
+      summary: "A time entry was logged, changed or deleted. Published by work-service through its outbox (AX12)."
+      payload: { $ref: '#/components/schemas/WorkTimeEntryChanged' }
     ConversationTriageItemCreated:
       x-schema-version: 1
       name: conversation.triage.item_created.v1
       summary: "A triage item was created (inbound e-mail). Published by conversation-service through its outbox (AX08)."
       payload: { $ref: '#/components/schemas/ConversationTriageItemCreated' }
+    ConversationTriageItemChanged:
+      x-schema-version: 1
+      name: conversation.triage.item_changed.v1
+      summary: "A triage item's status, assignee or client group changed. Published by conversation-service through its outbox (AX12)."
+      payload: { $ref: '#/components/schemas/ConversationTriageItemChanged' }
+    SearchDocUpserted:
+      x-schema-version: 1
+      name: search.doc.upserted.v1
+      summary: "A record's search label (as its source shows it unsealed). Design (AX12): no producer yet."
+      payload: { $ref: '#/components/schemas/SearchDoc' }
+    SearchDocRemoved:
+      x-schema-version: 1
+      name: search.doc.removed.v1
+      summary: "A record left the search index. Design (AX12): no producer yet."
+      payload: { $ref: '#/components/schemas/SearchDoc' }
     ConversationMessageReceived:
       x-schema-version: 1
       name: conversation.message.received.v1
@@ -2279,6 +2374,41 @@ components:
         memberId: { type: string, format: uuid }
         minutes: { type: integer, minimum: 0, description: "AX12: the week's total time in minutes; absent in payloads from before" }
         week: { type: string, description: ISO week }
+    WorkJobPlanned:
+      type: object
+      description: "A job was made, or its due date or budget changed. Published by work-service through its outbox (AX12)."
+      required: [eventId, occurredAt, firmId, jobId, clientId, status]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        jobId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        status: { type: string, description: Job status code }
+        preparerId: { type: [string, 'null'], format: uuid, description: Account id }
+        reviewerId: { type: [string, 'null'], format: uuid, description: Account id }
+        due: { type: [string, 'null'], format: date }
+        budgetHours: { type: [number, 'null'], minimum: 0, description: The job's budget in hours }
+    WorkTimeEntryChanged:
+      type: object
+      description: "A time entry was logged, changed or deleted; never its description. Published by work-service through its outbox (AX12)."
+      required: [eventId, occurredAt, firmId, timeEntryId, memberId, date, minutes, billable, deleted]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        timeEntryId: { type: string, format: uuid }
+        memberId: { type: string, format: uuid, description: Whose time (account id) }
+        date: { type: string, format: date }
+        minutes: { type: integer, minimum: 0 }
+        billable: { type: boolean }
+        jobId: { type: [string, 'null'], format: uuid }
+        clientId: { type: [string, 'null'], format: uuid }
+        deleted: { type: boolean, description: The entry was deleted (the other fields are its last state) }
     ConversationTriageItemCreated:
       type: object
       description: "A triage item was created (inbound e-mail). Published by conversation-service through its outbox (AX08)."
@@ -2291,6 +2421,35 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         itemId: { type: string, format: uuid }
         channel: { type: string, enum: [email, sms, chat, portal, phone], description: Channel code }
+    ConversationTriageItemChanged:
+      type: object
+      description: "A triage item's status, assignee or client group changed. Published by conversation-service through its outbox (AX12)."
+      required: [eventId, occurredAt, firmId, itemId, status]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        itemId: { type: string, format: uuid }
+        status: { type: string, enum: [new, assigned, snoozed, done] }
+        assigneeId: { type: [string, 'null'], format: uuid, description: Account id }
+        clientId: { type: [string, 'null'], format: uuid, description: Null while not filed }
+    SearchDoc:
+      type: object
+      description: "One record of the search feed (AX12). `label` (upserted only, at most 200 characters) is the name or number as the source shows it unsealed; removed carries none."
+      required: [eventId, occurredAt, firmId, docType, docId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        docType: { type: string, enum: [client, entity, person, job, file, invoice] }
+        docId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        state: { type: string, description: State key }
+        label: { type: string, maxLength: 200 }
     ConversationMessageReceived:
       type: object
       description: "A message arrived: inbound e-mail (channel `email`) or a portal contact's chat message (channel `chat`); ids and channel only, never its text; `clientId` only once the thread is filed. Published by conversation-service through its outbox (AX08)."
@@ -2387,6 +2546,9 @@ components:
           type: array
           description: The filed jobs (work-service) the invoice's lines bill; left out when it bills none
           items: { type: string, format: uuid }
+        total: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', description: "AX12: the invoice's total, a decimal string (insights-service's revenue and aging)" }
+        currency: { type: string, enum: [BGN, EUR], description: "AX12: the total's currency" }
+        dueDate: { type: string, format: date, description: 'AX12: when payment is due' }
     BillingFirmInvoicePaid:
       type: object
       description: "A firm invoice was paid in full. Published by billing-service through its outbox (AX10)."

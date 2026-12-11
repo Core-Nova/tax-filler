@@ -32,6 +32,7 @@ data class TodaySections(
     val invoices: Boolean,
     val aml: Boolean,
     val timesheets: Boolean,
+    val triage: Boolean = false,
 )
 
 /** The dates the counts are taken at: today, the ISO week and how far ahead "at risk" and "expiring" look. */
@@ -58,6 +59,8 @@ data class MyWork(
     val open: Int,
     val dueToday: Int,
     val overdue: Int,
+    /** Triage items assigned to the member and waiting (AX12; 0 for roles without `triage.manage`). */
+    val triage: Int = 0,
 )
 
 data class WaitingForReview(

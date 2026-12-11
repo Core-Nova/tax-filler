@@ -1,0 +1,135 @@
+package bg.taxfiller.insights.dto
+
+import com.fasterxml.jackson.annotation.JsonInclude
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+/**
+ * The query parameters of `GET /v1/reports/{name}` (contract `parameters`), bound from the query string as text: the
+ * service checks them (400 `invalid_period`, `invalid_client`, `invalid_member`).
+ */
+data class ReportFilters(
+    val from: String? = null,
+    val to: String? = null,
+    val client: String? = null,
+    val member: String? = null,
+)
+
+/** Contract `Report`: rows of the report's own shape, totals as decimal strings (amounts keyed `amount.<currency>`). */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ReportDto(
+    val name: String,
+    val asOf: Instant,
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val rows: List<Any>,
+    val totals: Map<String, String>,
+)
+
+/** Contract `Money`: a decimal string with its currency. */
+data class MoneyDto(
+    val amount: String,
+    val currency: String,
+)
+
+data class WipRowDto(
+    val clientId: UUID,
+    val openJobs: Int,
+    val unbilledHours: String,
+)
+
+data class WorkloadRowDto(
+    val memberId: String,
+    val openJobs: Int,
+    val plannedHours: String,
+    val capacityHours: String,
+    val absenceHours: String,
+)
+
+data class AgingRowDto(
+    val clientId: UUID,
+    val bucket: String,
+    val invoices: Int,
+    val amount: MoneyDto,
+)
+
+data class UtilisationRowDto(
+    val memberId: String,
+    val billableHours: String,
+    val availableHours: String,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class DeadlineRiskRowDto(
+    val deadlineId: UUID,
+    val jobId: UUID?,
+    val clientId: UUID?,
+    val assigneeId: String?,
+    val due: LocalDate,
+    val state: String,
+    val daysLeft: Int,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class DeadlineOutcomeRowDto(
+    val memberId: String?,
+    val met: Int,
+    val late: Int,
+    val missed: Int,
+    val open: Int,
+)
+
+data class RevenueRowDto(
+    val currency: String,
+    val invoicesIssued: Int,
+    val issued: MoneyDto,
+    val invoicesPaid: Int,
+    val paid: MoneyDto,
+    val unpaid: MoneyDto,
+)
+
+data class AmlRowDto(
+    val state: String,
+    val files: Int,
+)
+
+/** Contract `Planner`: the week's items per day and each member's capacity. */
+data class PlannerDto(
+    val weekStart: LocalDate,
+    val weekEnd: LocalDate,
+    val items: List<PlannerItemDto>,
+    val capacity: List<PlannerCapacityDto>,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class PlannerItemDto(
+    val date: LocalDate,
+    val kind: String,
+    val refId: UUID,
+    val memberId: String?,
+    val clientId: UUID?,
+    val state: String?,
+)
+
+data class PlannerCapacityDto(
+    val memberId: String,
+    val capacityHours: String,
+    val plannedHours: String,
+    val absenceHours: String,
+)
+
+/** Contract `SearchResults`. */
+data class SearchResultsDto(
+    val items: List<SearchHitDto>,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class SearchHitDto(
+    val type: String,
+    val id: UUID,
+    val label: String,
+    val clientId: UUID?,
+    val state: String?,
+    val rank: Double,
+)

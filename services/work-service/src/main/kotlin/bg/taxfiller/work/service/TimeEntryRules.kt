@@ -7,6 +7,7 @@ import bg.taxfiller.records.RecordLockedException
 import bg.taxfiller.records.RecordRef
 import bg.taxfiller.records.Transition
 import bg.taxfiller.work.event.MemberWeek
+import bg.taxfiller.work.event.TimeEntryFacts
 import bg.taxfiller.work.event.WorkEventRecorder
 import bg.taxfiller.work.model.Caller
 import bg.taxfiller.work.model.IsoWeeks
@@ -122,6 +123,7 @@ data class TimeEntryPorts(
     val store: RecordStore,
     val book: TimesheetBook,
     val jobTime: JobTime,
+    val events: WorkEventRecorder,
 )
 
 /**
@@ -129,7 +131,8 @@ data class TimeEntryPorts(
  * changes. Of a job (its client group), a task (its client group, if any), a client group the caller may log time
  * for, or the firm. `week` is the ISO week of `date`; a submitted or approved week takes no new entries (409
  * `record_locked`, `timesheet_submitted`). The week's timesheet is made with its first entry, and the job's
- * `spentHours` follow every change. `billable` defaults to true.
+ * `spentHours` follow every change. `billable` defaults to true. Every change announces `work.time_entry.changed.v1`
+ * (AX12, insights-service's hours).
  */
 class TimeEntryRules(
     private val clients: ClientReferences,
@@ -166,7 +169,26 @@ class TimeEntryRules(
             ports.book.ensure(change.caller, it.data.path(TimeEntryKind.MEMBER_ID).asText(), it.data.path(TimeEntryKind.WEEK).asText())
         }
         setOfNotNull(jobOf(change.before), jobOf(change.after)).forEach { ports.jobTime.recount(change.caller, it) }
+        val entry = change.after ?: change.before ?: return
+        ports.events.timeEntryChanged(change.caller.eventActorId, factsOf(entry, change.after == null))
     }
+
+    /** What `work.time_entry.changed.v1` says of [entry]: ids, the day, minutes and billable only, never the description. */
+    private fun factsOf(
+        entry: StoredRecord,
+        deleted: Boolean,
+    ): TimeEntryFacts =
+        TimeEntryFacts(
+            entry.firmId,
+            entry.id,
+            entry.data.path(TimeEntryKind.MEMBER_ID).asText(),
+            LocalDate.parse(entry.data.path(TimeEntryKind.DATE).asText()),
+            entry.data.path(TimeEntryKind.MINUTES).asInt(0),
+            entry.data.path(TimeEntryKind.BILLABLE).asBoolean(true),
+            jobOf(entry),
+            entry.clientId,
+            deleted,
+        )
 
     /** The client group of the entry's job, else of its task, else the one it names; another one is `not_job_client`. */
     private fun clientOf(

@@ -6,6 +6,7 @@ import bg.taxfiller.messaging.MessageReceived
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
+import bg.taxfiller.messaging.TriageItemChanged
 import bg.taxfiller.messaging.TriageItemCreated
 import bg.taxfiller.messaging.WorkEvents
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -20,6 +21,15 @@ data class MessageFacts(
     val threadId: UUID,
     val clientId: UUID?,
     val channel: String,
+)
+
+/** What `conversation.triage.item_changed.v1` names: the item's status, assignee (account id) and client group after a change. */
+data class TriageFacts(
+    val firmId: UUID,
+    val itemId: UUID,
+    val status: String,
+    val assigneeId: String?,
+    val clientId: UUID?,
 )
 
 /** A `notify.requested` command: whom to notify ([recipientIds], account ids) by [eventKey], with id [refs] only. */
@@ -57,6 +67,12 @@ interface ConversationEventRecorder {
         channel: String,
     )
 
+    /** `conversation.triage.item_changed.v1` (AX12): a command or the snooze sweep changed the item's status, assignee or client group. */
+    fun triageItemChanged(
+        actorId: String?,
+        item: TriageFacts,
+    )
+
     fun messageReceived(
         actorId: String?,
         message: MessageFacts,
@@ -88,6 +104,15 @@ class OutboxConversationEventRecorder(
     ) {
         val id = UUID.randomUUID()
         add(id, ConversationEvents.TRIAGE_ITEM_CREATED, TriageItemCreated(id, clock.instant(), firmId, actorId, itemId, channel))
+    }
+
+    override fun triageItemChanged(
+        actorId: String?,
+        item: TriageFacts,
+    ) {
+        val id = UUID.randomUUID()
+        val payload = TriageItemChanged(id, clock.instant(), item.firmId, actorId, item.itemId, item.status, item.assigneeId, item.clientId)
+        add(id, ConversationEvents.TRIAGE_ITEM_CHANGED, payload)
     }
 
     override fun messageReceived(

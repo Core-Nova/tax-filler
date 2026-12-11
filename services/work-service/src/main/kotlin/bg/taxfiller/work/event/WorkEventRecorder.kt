@@ -3,25 +3,29 @@ package bg.taxfiller.work.event
 import bg.taxfiller.messaging.ApprovalAnswered
 import bg.taxfiller.messaging.ApprovalRequested
 import bg.taxfiller.messaging.JobAssigned
+import bg.taxfiller.messaging.JobPlanned
 import bg.taxfiller.messaging.JobStatusChanged
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
 import bg.taxfiller.messaging.RequestCompleted
 import bg.taxfiller.messaging.RequestSent
+import bg.taxfiller.messaging.TimeEntryChanged
 import bg.taxfiller.messaging.TimesheetApproved
 import bg.taxfiller.messaging.TimesheetSubmitted
 import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.work.model.WorkEventObserver
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
 import java.util.UUID
 
 /**
  * What a job event names: the job, its client group and its preparer and reviewer (account ids); since AX12 also which
- * member is which, the job's status and its due date (insights-service's read model).
+ * member is which, the job's status, its due date and (planned events) its budget in hours (insights-service's read
+ * model).
  */
 data class JobFacts(
     val firmId: UUID,
@@ -32,6 +36,20 @@ data class JobFacts(
     val preparerId: String? = null,
     val reviewerId: String? = null,
     val due: LocalDate? = null,
+    val budgetHours: BigDecimal? = null,
+)
+
+/** What `work.time_entry.changed.v1` names: the entry after the change ([deleted] when it was deleted). */
+data class TimeEntryFacts(
+    val firmId: UUID,
+    val timeEntryId: UUID,
+    val memberId: String,
+    val date: LocalDate,
+    val minutes: Int,
+    val billable: Boolean,
+    val jobId: UUID?,
+    val clientId: UUID?,
+    val deleted: Boolean,
 )
 
 /** What an event about a request or an approval names: the record and its client group. */
@@ -65,6 +83,18 @@ interface WorkEventRecorder {
     fun jobAssigned(
         actorId: String?,
         job: JobFacts,
+    )
+
+    /** `work.job.planned.v1` (AX12): the job was made, or its due date or budget changed. */
+    fun jobPlanned(
+        actorId: String?,
+        job: JobFacts,
+    )
+
+    /** `work.time_entry.changed.v1` (AX12): an entry was logged, changed or deleted. */
+    fun timeEntryChanged(
+        actorId: String?,
+        entry: TimeEntryFacts,
     )
 
     /** `work.request.sent.v1`: a request was made or reopened. */
@@ -175,6 +205,51 @@ class OutboxWorkEventRecorder(
                 job.due,
             )
         add(id, WorkEvents.JOB_ASSIGNED, payload)
+    }
+
+    override fun jobPlanned(
+        actorId: String?,
+        job: JobFacts,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            JobPlanned(
+                id,
+                clock.instant(),
+                job.firmId,
+                actorId,
+                job.jobId,
+                job.clientId,
+                job.status ?: "",
+                job.preparerId,
+                job.reviewerId,
+                job.due,
+                job.budgetHours,
+            )
+        add(id, WorkEvents.JOB_PLANNED, payload)
+    }
+
+    override fun timeEntryChanged(
+        actorId: String?,
+        entry: TimeEntryFacts,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            TimeEntryChanged(
+                id,
+                clock.instant(),
+                entry.firmId,
+                actorId,
+                entry.timeEntryId,
+                entry.memberId,
+                entry.date,
+                entry.minutes,
+                entry.billable,
+                entry.jobId,
+                entry.clientId,
+                entry.deleted,
+            )
+        add(id, WorkEvents.TIME_ENTRY_CHANGED, payload)
     }
 
     override fun requestSent(

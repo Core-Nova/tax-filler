@@ -6,13 +6,17 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * Events of conversation-service (AX08, contracts/asyncapi/events.yaml): a triage item was made, a message arrived.
+ * Events of conversation-service (AX08, contracts/asyncapi/events.yaml): a triage item was made or changed (AX12), a
+ * message arrived.
  * Stream `CONVERSATION`, subjects `conversation.>`, kept 30 days like the other firm events. Ids and channel codes
  * only, never an address, a subject or message text.
  */
 object ConversationEvents {
     const val STREAM = "CONVERSATION"
     const val TRIAGE_ITEM_CREATED = "conversation.triage.item_created.v1"
+
+    /** AX12: a triage item's status, assignee or client group changed (insights-service counts open triage). */
+    const val TRIAGE_ITEM_CHANGED = "conversation.triage.item_changed.v1"
     const val MESSAGE_RECEIVED = "conversation.message.received.v1"
     const val MENTION_CREATED = "conversation.mention.created.v1"
     val RETENTION: Duration = Duration.ofDays(30)
@@ -28,6 +32,22 @@ data class TriageItemCreated(
     val actorId: String?,
     val itemId: UUID,
     val channel: String,
+)
+
+/**
+ * Payload of `conversation.triage.item_changed.v1` (AX12): triage item [itemId] after a command or the snooze sweep
+ * changed its [status] (`new`, `assigned`, `snoozed`, `done`), its [assigneeId] (account id) or its [clientId] (null
+ * while not filed). Ids and codes only, never the subject, the sender or the resolution note.
+ */
+data class TriageItemChanged(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val itemId: UUID,
+    val status: String,
+    val assigneeId: String?,
+    val clientId: UUID?,
 )
 
 /** Payload of `conversation.message.received.v1`; [clientId] is left out while the thread is filed to no client group. */

@@ -61,13 +61,19 @@ class PlanningConfig {
     ): JobTime = JobTime(store, planning, clock)
 
     @Bean
-    fun timeEntryRules(
-        clients: ClientReferences,
+    fun timeEntryPorts(
         permissions: FirmPermissions,
         store: RecordStore,
         book: TimesheetBook,
         jobTime: JobTime,
-    ): RecordRules = TimeEntryRules(clients, TimeEntryPorts(permissions, store, book, jobTime))
+        events: WorkEventRecorder,
+    ): TimeEntryPorts = TimeEntryPorts(permissions, store, book, jobTime, events)
+
+    @Bean
+    fun timeEntryRules(
+        clients: ClientReferences,
+        ports: TimeEntryPorts,
+    ): RecordRules = TimeEntryRules(clients, ports)
 
     @Bean
     fun timesheetRules(

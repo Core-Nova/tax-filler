@@ -1,9 +1,12 @@
 package bg.taxfiller.insights.repository
 
+import bg.taxfiller.insights.model.AbsenceSnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.SearchDocSnapshot
+import bg.taxfiller.insights.model.TimeEntrySnapshot
 import bg.taxfiller.insights.model.TimeSnapshot
 import java.time.Instant
 import java.util.UUID
@@ -23,6 +26,20 @@ interface FactRepository {
     fun saveWeek(week: TimeSnapshot)
 
     fun saveItem(item: ItemSnapshot)
+
+    fun saveTimeEntry(entry: TimeEntrySnapshot)
+
+    fun saveAbsence(absence: AbsenceSnapshot)
+
+    /** Membership [membershipId] (identity) is account [accountSub]: absences name memberships. */
+    fun saveMembership(
+        firmId: UUID,
+        membershipId: UUID,
+        accountSub: String,
+    )
+
+    /** Indexes [doc] for search, or (label null) forgets its label: a removed record never matches again. */
+    fun saveSearchDoc(doc: SearchDocSnapshot)
 
     /** The firm's read models took in an event that happened at [at] (the Today page's `asOf`). */
     fun touched(

@@ -34,6 +34,9 @@ class FlagOffTest {
             status { isNotFound() }
             jsonPath("$.code") { value("not_found") }
         }
+        listOf("/v1/reports/wip", "/v1/planner", "/v1/search?q=ab").forEach { path ->
+            mvc.get(path) { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
+        }
         mvc.get("/version").andExpect { status { isOk() } }
         mvc.get("/actuator/health/liveness").andExpect { status { isOk() } }
     }

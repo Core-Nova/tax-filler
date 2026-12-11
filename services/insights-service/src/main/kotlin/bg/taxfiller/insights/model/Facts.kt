@@ -1,5 +1,6 @@
 package bg.taxfiller.insights.model
 
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -19,6 +20,11 @@ data class JobSnapshot(
     val due: LocalDate?,
     val membersKnown: Boolean,
     val at: Instant,
+    /** Only `work.job.planned.v1` names the budget ([budgetKnown]); other job events keep what the row had. */
+    val budgetHours: BigDecimal? = null,
+    val budgetKnown: Boolean = false,
+    /** The day the job was filed (a move to `filed`); null keeps what the row had. */
+    val filedOn: LocalDate? = null,
 )
 
 /** A deadline work-service's scheduler reported due soon or missed; [due] is the date it falls on. */
@@ -33,13 +39,57 @@ data class DeadlineSnapshot(
     val at: Instant,
 )
 
-/** A firm invoice's payment state from billing-service's events (no amounts: the events carry none). */
+/**
+ * A firm invoice's payment state from billing-service's events. The issued event (since AX12) names the [total], its
+ * [currency] and [dueDate]; [issuedOn] and [paidOn] are the days of the issued and paid events. Null keeps what the row
+ * had, whatever order the events arrive in.
+ */
 data class InvoiceSnapshot(
     val firmId: UUID,
     val invoiceId: UUID,
     val clientId: UUID,
     val status: String,
     val daysOverdue: Int?,
+    val at: Instant,
+    val total: BigDecimal? = null,
+    val currency: String? = null,
+    val dueDate: LocalDate? = null,
+    val issuedOn: LocalDate? = null,
+    val paidOn: LocalDate? = null,
+)
+
+/** One time entry of work-service after a change ([deleted] when it was deleted). */
+data class TimeEntrySnapshot(
+    val firmId: UUID,
+    val entryId: UUID,
+    val memberId: String,
+    val day: LocalDate,
+    val minutes: Int,
+    val billable: Boolean,
+    val jobId: UUID?,
+    val clientId: UUID?,
+    val deleted: Boolean,
+    val at: Instant,
+)
+
+/** A member's absence from identity: the membership and the days only, never a reason. */
+data class AbsenceSnapshot(
+    val firmId: UUID,
+    val absenceId: UUID,
+    val membershipId: UUID,
+    val from: LocalDate,
+    val to: LocalDate,
+    val at: Instant,
+)
+
+/** One record of the search feed; [label] is null when the source removed the record. */
+data class SearchDocSnapshot(
+    val firmId: UUID,
+    val docType: String,
+    val docId: UUID,
+    val clientId: UUID?,
+    val state: String?,
+    val label: String?,
     val at: Instant,
 )
 
@@ -82,6 +132,11 @@ object FactCodes {
     const val KIND_AML = "aml"
     const val KIND_POA = "poa"
     const val KIND_KEP = "kep"
+    const val KIND_TRIAGE = "triage"
+
+    /** A triage item assigned and waiting (not snoozed or done). */
+    const val TRIAGE_ASSIGNED = "assigned"
+    const val TRIAGE_NEW = "new"
 
     const val APPROVAL_REQUESTED = "requested"
     const val EXPIRING = "expiring"

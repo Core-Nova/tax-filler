@@ -3,10 +3,12 @@ package bg.taxfiller.insights.config
 import bg.taxfiller.insights.client.NatsStreamReplay
 import bg.taxfiller.insights.event.BillingEventsListener
 import bg.taxfiller.insights.event.ComplianceEventsListener
+import bg.taxfiller.insights.event.ConversationEventsListener
 import bg.taxfiller.insights.event.InsightsEventConsumers
 import bg.taxfiller.insights.event.MemberEventsListener
 import bg.taxfiller.insights.event.PracticeEventsListener
 import bg.taxfiller.insights.event.RebuildOnStart
+import bg.taxfiller.insights.event.SearchEventsListener
 import bg.taxfiller.insights.event.WorkEventsListener
 import bg.taxfiller.insights.model.StreamReplay
 import bg.taxfiller.insights.model.Subscription
@@ -20,8 +22,10 @@ import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.messaging.ComplianceEvents
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
+import bg.taxfiller.messaging.ConversationEvents
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.PracticeEvents
+import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.records.AccessProjection
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -34,6 +38,15 @@ data class InsightsSubscriptions(
     val all: List<Subscription>,
 )
 
+/** The listeners of the producers built before AX12 slice B. */
+data class InsightsListeners(
+    val members: MemberEventsListener,
+    val practice: PracticeEventsListener,
+    val work: WorkEventsListener,
+    val compliance: ComplianceEventsListener,
+    val billing: BillingEventsListener,
+)
+
 /** The listeners (they always exist; tests call them) and the subscriptions over them. */
 @Configuration
 class EventListenersConfig {
@@ -41,8 +54,9 @@ class EventListenersConfig {
     fun memberEventsListener(
         projection: AccessProjection,
         transactions: FirmTransactions,
+        facts: FactProjectionService,
         json: ObjectMapper,
-    ): MemberEventsListener = MemberEventsListener(MemberStatusService(projection, transactions), json)
+    ): MemberEventsListener = MemberEventsListener(MemberStatusService(projection, transactions), facts, json)
 
     @Bean
     fun practiceEventsListener(
@@ -69,28 +83,77 @@ class EventListenersConfig {
     fun billingEventsListener(
         facts: FactProjectionService,
         json: ObjectMapper,
-    ): BillingEventsListener = BillingEventsListener(facts, json)
+        settings: TodaySettings,
+    ): BillingEventsListener = BillingEventsListener(facts, json, settings.zone)
 
     @Bean
-    fun insightsSubscriptions(
+    fun conversationEventsListener(
+        facts: FactProjectionService,
+        json: ObjectMapper,
+    ): ConversationEventsListener = ConversationEventsListener(facts, json)
+
+    @Bean
+    fun searchEventsListener(
+        facts: FactProjectionService,
+        json: ObjectMapper,
+    ): SearchEventsListener = SearchEventsListener(facts, json)
+
+    /** Every listener, so the subscriptions are built from one bean. */
+    @Bean
+    fun insightsListeners(
         members: MemberEventsListener,
         practice: PracticeEventsListener,
         work: WorkEventsListener,
         compliance: ComplianceEventsListener,
         billing: BillingEventsListener,
+    ): InsightsListeners = InsightsListeners(members, practice, work, compliance, billing)
+
+    @Bean
+    fun insightsSubscriptions(
+        listeners: InsightsListeners,
+        conversation: ConversationEventsListener,
+        search: SearchEventsListener,
     ): InsightsSubscriptions =
         InsightsSubscriptions(
-            listOf(
-                Subscription(FirmEvents.streamSpec, FirmEvents.MEMBER_JOINED, "insights-identity-member-joined", members::onJoined),
-                Subscription(
-                    FirmEvents.streamSpec,
-                    FirmEvents.MEMBER_DEACTIVATED,
-                    "insights-identity-member-deactivated",
-                    members::onDeactivated,
-                ),
-            ) + practiceSubscriptions(practice) + workSubscriptions(work) + complianceSubscriptions(compliance) +
-                billingSubscriptions(billing),
+            memberSubscriptions(listeners.members) + practiceSubscriptions(listeners.practice) + workSubscriptions(listeners.work) +
+                complianceSubscriptions(listeners.compliance) + billingSubscriptions(listeners.billing) +
+                conversationSubscriptions(conversation) + searchSubscriptions(search),
         )
+
+    private fun memberSubscriptions(members: MemberEventsListener): List<Subscription> {
+        val stream = FirmEvents.streamSpec
+        return listOf(
+            Subscription(stream, FirmEvents.MEMBER_JOINED, "insights-identity-member-joined", members::onJoined),
+            Subscription(stream, FirmEvents.MEMBER_DEACTIVATED, "insights-identity-member-deactivated", members::onDeactivated),
+            Subscription(stream, FirmEvents.ABSENCE_SET, "insights-identity-member-absence-set", members::onAbsenceSet),
+        )
+    }
+
+    private fun conversationSubscriptions(conversation: ConversationEventsListener): List<Subscription> {
+        val stream = ConversationEvents.streamSpec
+        return listOf(
+            Subscription(
+                stream,
+                ConversationEvents.TRIAGE_ITEM_CREATED,
+                "insights-conversation-triage-item-created",
+                conversation::onTriageCreated,
+            ),
+            Subscription(
+                stream,
+                ConversationEvents.TRIAGE_ITEM_CHANGED,
+                "insights-conversation-triage-item-changed",
+                conversation::onTriageChanged,
+            ),
+        )
+    }
+
+    private fun searchSubscriptions(search: SearchEventsListener): List<Subscription> {
+        val stream = SearchEvents.streamSpec
+        return listOf(
+            Subscription(stream, SearchEvents.DOC_UPSERTED, "insights-search-doc-upserted", search::onDocUpserted),
+            Subscription(stream, SearchEvents.DOC_REMOVED, "insights-search-doc-removed", search::onDocRemoved),
+        )
+    }
 
     private fun practiceSubscriptions(practice: PracticeEventsListener): List<Subscription> {
         val stream = PracticeEvents.streamSpec
@@ -117,6 +180,8 @@ class EventListenersConfig {
         return listOf(
             Subscription(stream, WorkEvents.JOB_STATUS_CHANGED, "insights-work-job-status-changed", work::onJobStatusChanged),
             Subscription(stream, WorkEvents.JOB_ASSIGNED, "insights-work-job-assigned", work::onJobAssigned),
+            Subscription(stream, WorkEvents.JOB_PLANNED, "insights-work-job-planned", work::onJobPlanned),
+            Subscription(stream, WorkEvents.TIME_ENTRY_CHANGED, "insights-work-time-entry-changed", work::onTimeEntryChanged),
             Subscription(stream, WorkEvents.APPROVAL_REQUESTED, "insights-work-approval-requested", work::onApprovalRequested),
             Subscription(stream, WorkEvents.APPROVAL_ANSWERED, "insights-work-approval-answered", work::onApprovalAnswered),
             Subscription(stream, WorkEvents.TIMESHEET_SUBMITTED, "insights-work-timesheet-submitted", work::onTimesheetSubmitted),

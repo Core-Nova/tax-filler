@@ -1,6 +1,7 @@
 package bg.taxfiller.conversation
 
 import bg.taxfiller.conversation.service.SnoozeSweepService
+import bg.taxfiller.messaging.ConversationEvents
 import bg.taxfiller.messaging.WorkEvents
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
@@ -100,6 +101,13 @@ class TriageTest : ConversationTestBase() {
             listOf("assigned", "done", "snoozed", "assigned", "-")
         history[0]["changes"].map { it.asText() } shouldContainAll listOf("assigneeId", "resolution")
         history.toString().contains("Example subject") shouldBe false
+
+        val changed = outboxWhere(ConversationEvents.TRIAGE_ITEM_CHANGED, "itemId", item.id)
+        changed.map { it["status"].asText() } shouldContainExactly listOf("assigned", "snoozed", "done", "assigned")
+        changed.map { it["assigneeId"].asText() } shouldContainExactly listOf(accountant.sub, accountant.sub, accountant.sub, reception.sub)
+        changed[0]["actorId"].asText() shouldBe reception.sub
+        changed.toString().contains("Example subject") shouldBe false
+        changed.toString() shouldNotContain "resolution"
     }
 
     @Test
@@ -121,6 +129,9 @@ class TriageTest : ConversationTestBase() {
         woke.body!!["status"]["key"].asText() shouldBe "assigned"
         woke.body!!["data"].has("snoozedUntil") shouldBe false
         get("triage-items/${item.id}/history", accountant).body!!["items"][0]["actorId"].asText() shouldBe "system"
+        val woken = outboxWhere(ConversationEvents.TRIAGE_ITEM_CHANGED, "itemId", item.id).last()
+        woken["status"].asText() shouldBe "assigned"
+        woken["actorId"].isNull shouldBe true
     }
 
     @Test

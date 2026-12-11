@@ -15,8 +15,14 @@ data class InsightsProperties(
     val rebuildOnStart: Boolean = false,
     val outbox: Outbox = Outbox(),
     val today: Today = Today(),
+    val reports: Reports = Reports(),
     val flags: Flags = Flags(),
 ) {
+    /** Reports and the planner: a member's working hours a day (work-service's capacity default, 8). */
+    data class Reports(
+        val hoursPerDay: String = "8",
+    )
+
     /** Product defaults of the Today page (not tax rules). */
     data class Today(
         val zone: String = "Europe/Sofia",

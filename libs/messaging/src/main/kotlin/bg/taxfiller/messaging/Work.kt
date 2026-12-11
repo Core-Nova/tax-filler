@@ -1,6 +1,7 @@
 package bg.taxfiller.messaging
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -9,7 +10,7 @@ import java.util.UUID
 /**
  * Events and commands of work-service (AX07, contracts/asyncapi/events.yaml): a job moved to another status, a job's
  * preparer or reviewer changed, a document request was sent or completed, a client approval was requested or
- * answered, a member's week of time was submitted or approved, the command `work.create_from_template`
+ * answered, a member's week of time was submitted or approved, a job was planned and a time entry changed (AX12), the command `work.create_from_template`
  * (automations and other services ask for a job) and the command `work.create_task` (conversation-service's triage). Stream `WORK`, subjects `work.>`, kept 30 days like the other firm events. Ids and status codes only, never a
  * name, a title or an amount.
  */
@@ -25,6 +26,12 @@ object WorkEvents {
     const val APPROVAL_ANSWERED = "work.approval.answered.v1"
     const val TIMESHEET_SUBMITTED = "work.timesheet.submitted.v1"
     const val TIMESHEET_APPROVED = "work.timesheet.approved.v1"
+
+    /** AX12: a job was made, or its due date or budget changed (insights-service's planner and capacity). */
+    const val JOB_PLANNED = "work.job.planned.v1"
+
+    /** AX12: a time entry was logged, changed or deleted (insights-service's hours, utilisation and WIP). */
+    const val TIME_ENTRY_CHANGED = "work.time_entry.changed.v1"
 
     /** Design (AX01): work-service's deadline scheduler is not built yet; insights-service already consumes them. */
     const val DEADLINE_DUE_SOON = "work.deadline.due_soon.v1"
@@ -72,6 +79,45 @@ data class JobAssigned(
     val preparerId: String? = null,
     val reviewerId: String? = null,
     val due: LocalDate? = null,
+)
+
+/**
+ * Payload of `work.job.planned.v1` (AX12): job [jobId] was made, or its [due] date or [budgetHours] changed. It names
+ * what [JobAssigned] names (status, preparer, reviewer, due date; null when the job has none) and the job's budget in
+ * hours (null when it has none), so insights-service plans capacity from events alone. Ids, codes, a date and hours only.
+ */
+data class JobPlanned(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val jobId: UUID,
+    val clientId: UUID,
+    val status: String,
+    val preparerId: String?,
+    val reviewerId: String?,
+    val due: LocalDate?,
+    val budgetHours: BigDecimal?,
+)
+
+/**
+ * Payload of `work.time_entry.changed.v1` (AX12): the state of time entry [timeEntryId] after it was logged, changed
+ * or deleted ([deleted]): whose time ([memberId], account id), the day, the minutes, whether billable, and the job and
+ * client group it is for (null when none). Never the entry's description.
+ */
+data class TimeEntryChanged(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val timeEntryId: UUID,
+    val memberId: String,
+    val date: LocalDate,
+    val minutes: Int,
+    val billable: Boolean,
+    val jobId: UUID?,
+    val clientId: UUID?,
+    val deleted: Boolean,
 )
 
 /**

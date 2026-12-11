@@ -51,6 +51,22 @@ class TimeTest : WorkTestBase() {
         week.body!!["links"]["self"].asText() shouldBe "/v1/timesheets/${accountant.sub}/2026-W50"
         get("time-entries?member=${accountant.sub}&week=2026-W50&job=${job.id}", accountant).body!!["items"].size() shouldBe 1
         get("time-entries?week=2026-W99", accountant).body!!["errors"][0]["field"].asText() shouldBe "week"
+
+        val changed = outboxWhere(WorkEvents.TIME_ENTRY_CHANGED, "timeEntryId", first.id)
+        changed.map { it["minutes"].asInt() } shouldContainExactly listOf(90, 120)
+        changed[1]["memberId"].asText() shouldBe accountant.sub
+        changed[1]["jobId"].asText() shouldBe job.id
+        changed[1]["date"].asText() shouldBe "2026-12-08"
+        changed[1]["billable"].asBoolean() shouldBe true
+        changed[1]["deleted"].asBoolean() shouldBe false
+        changed[1].has("note") shouldBe false
+        val other =
+            get("time-entries?member=${accountant.sub}&week=2026-W50", accountant)
+                .body!!["items"]
+                .first { it["id"].asText() != first.id }["id"]
+                .asText()
+        delete("time-entries/$other", accountant, get("time-entries/$other", accountant).ifMatch()).status shouldBe 204
+        outboxWhere(WorkEvents.TIME_ENTRY_CHANGED, "timeEntryId", other).last()["deleted"].asBoolean() shouldBe true
     }
 
     @Test

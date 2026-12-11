@@ -42,7 +42,7 @@ data class JobDependants(
  * `toreview` may name the reviewer, `sendback` keeps its comment as the history line's note, `file` stores the NRA
  * entry number and time. A new job gets an empty checklist. A move to client_approval opens a client approval unless
  * one is already waiting. Every move announces `work.job.status_changed.v1`, every change of preparer or reviewer
- * `work.job.assigned.v1`. A job with tasks, requests, approvals or time entries is not deleted (`has_tasks`,
+ * `work.job.assigned.v1`, a new job and every change of its due date or budget `work.job.planned.v1` (AX12). A job with tasks, requests, approvals or time entries is not deleted (`has_tasks`,
  * `has_requests`, `has_approvals`, `has_time_entries`).
  */
 class JobRules(
@@ -106,6 +106,9 @@ class JobRules(
         if (members.isNotEmpty() && (before == null || membersOf(before) != members)) {
             events.jobAssigned(change.caller.eventActorId, facts(after))
         }
+        if (before == null || PLANNED.any { before.data.path(it) != after.data.path(it) }) {
+            events.jobPlanned(change.caller.eventActorId, facts(after))
+        }
     }
 
     override fun deleteBlocker(record: StoredRecord): String? =
@@ -161,6 +164,10 @@ class JobRules(
             textOf(job, JobKind.PREPARER_ID),
             textOf(job, JobKind.REVIEWER_ID),
             textOf(job, DUE)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            job.data
+                .path(BUDGET_HOURS)
+                .takeIf { it.isNumber }
+                ?.decimalValue(),
         )
 
     private fun textOf(
@@ -216,12 +223,16 @@ class JobRules(
         const val JOB_ID = "jobId"
         const val PERIOD = "period"
         const val DUE = "due"
+        const val BUDGET_HOURS = "budgetHours"
         const val FEE = "fee"
         const val CURRENCY = "currency"
         const val INPUT = "input"
         const val YEAR_DIGITS = 4
         const val MAX_NRA_NUMBER = 60
         const val MAX_COMMENT = 500
+
+        /** The fields whose change announces `work.job.planned.v1` (insights-service's planner and capacity). */
+        val PLANNED = listOf(DUE, BUDGET_HOURS)
 
         /** The tables of records that name a job, and the reason a job they name is not deleted. */
         val DEPENDANTS =

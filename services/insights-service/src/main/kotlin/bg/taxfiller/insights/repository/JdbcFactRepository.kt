@@ -1,9 +1,12 @@
 package bg.taxfiller.insights.repository
 
+import bg.taxfiller.insights.model.AbsenceSnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
+import bg.taxfiller.insights.model.SearchDocSnapshot
+import bg.taxfiller.insights.model.TimeEntrySnapshot
 import bg.taxfiller.insights.model.TimeSnapshot
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.sql.Timestamp
@@ -26,6 +29,9 @@ class JdbcFactRepository(
             .param("reviewer", job.reviewerId)
             .param("due", job.due)
             .param("membersKnown", job.membersKnown)
+            .param("budget", job.budgetHours)
+            .param("budgetKnown", job.budgetKnown)
+            .param("filedOn", job.filedOn)
             .param("at", Timestamp.from(job.at))
             .update()
     }
@@ -52,6 +58,11 @@ class JdbcFactRepository(
             .param("client", invoice.clientId)
             .param("status", invoice.status)
             .param("days", invoice.daysOverdue)
+            .param("total", invoice.total)
+            .param("currency", invoice.currency)
+            .param("dueDate", invoice.dueDate)
+            .param("issuedOn", invoice.issuedOn)
+            .param("paidOn", invoice.paidOn)
             .param("at", Timestamp.from(invoice.at))
             .update()
     }
@@ -82,6 +93,65 @@ class JdbcFactRepository(
             .update()
     }
 
+    override fun saveTimeEntry(entry: TimeEntrySnapshot) {
+        jdbc
+            .sql(SAVE_TIME_ENTRY)
+            .param("firm", entry.firmId)
+            .param("entry", entry.entryId)
+            .param("member", entry.memberId)
+            .param("day", entry.day)
+            .param("minutes", entry.minutes)
+            .param("billable", entry.billable)
+            .param("job", entry.jobId)
+            .param("client", entry.clientId)
+            .param("deleted", entry.deleted)
+            .param("at", Timestamp.from(entry.at))
+            .update()
+    }
+
+    override fun saveAbsence(absence: AbsenceSnapshot) {
+        jdbc
+            .sql(SAVE_ABSENCE)
+            .param("firm", absence.firmId)
+            .param("absence", absence.absenceId)
+            .param("membership", absence.membershipId)
+            .param("from", absence.from)
+            .param("to", absence.to)
+            .param("at", Timestamp.from(absence.at))
+            .update()
+    }
+
+    override fun saveSearchDoc(doc: SearchDocSnapshot) {
+        jdbc
+            .sql(SAVE_SEARCH_DOC)
+            .param("firm", doc.firmId)
+            .param("type", doc.docType)
+            .param("doc", doc.docId)
+            .param("client", doc.clientId)
+            .param("state", doc.state)
+            .param("label", doc.label.orEmpty())
+            .param("removed", doc.label == null)
+            .param("at", Timestamp.from(doc.at))
+            .update()
+    }
+
+    override fun saveMembership(
+        firmId: UUID,
+        membershipId: UUID,
+        accountSub: String,
+    ) {
+        jdbc
+            .sql(
+                """
+                insert into member_directory (firm_id, membership_id, account_sub) values (:firm, :membership, :account)
+                on conflict (firm_id, membership_id) do update set account_sub = excluded.account_sub
+                """.trimIndent(),
+            ).param("firm", firmId)
+            .param("membership", membershipId)
+            .param("account", accountSub)
+            .update()
+    }
+
     override fun touched(
         firmId: UUID,
         at: Instant,
@@ -100,10 +170,12 @@ class JdbcFactRepository(
     private companion object {
         val SAVE_JOB =
             """
-            insert into job_fact (firm_id, job_id, client_id, status, preparer_id, reviewer_id, due, updated_at)
+            insert into job_fact (firm_id, job_id, client_id, status, preparer_id, reviewer_id, due, budget_hours, filed_on, updated_at)
             values (:firm, :job, cast(:client as uuid), coalesce(cast(:status as text), 'waiting'), cast(:preparer as text),
-                    cast(:reviewer as text), cast(:due as date), :at)
+                    cast(:reviewer as text), cast(:due as date), cast(:budget as numeric), cast(:filedOn as date), :at)
             on conflict (firm_id, job_id) do update set
+                budget_hours = case when :budgetKnown then excluded.budget_hours else job_fact.budget_hours end,
+                filed_on = coalesce(excluded.filed_on, job_fact.filed_on),
                 client_id = coalesce(excluded.client_id, job_fact.client_id),
                 status = case when :statusKnown then excluded.status else job_fact.status end,
                 preparer_id = case when :membersKnown then excluded.preparer_id else job_fact.preparer_id end,
@@ -129,11 +201,20 @@ class JdbcFactRepository(
 
         val SAVE_INVOICE =
             """
-            insert into invoice_fact (firm_id, invoice_id, client_id, status, days_overdue, updated_at)
-            values (:firm, :invoice, :client, :status, cast(:days as integer), :at)
+            insert into invoice_fact (firm_id, invoice_id, client_id, status, days_overdue, total, currency, due_date, issued_on,
+                                      paid_on, updated_at)
+            values (:firm, :invoice, :client, :status, cast(:days as integer), cast(:total as numeric), cast(:currency as text),
+                    cast(:dueDate as date), cast(:issuedOn as date), cast(:paidOn as date), :at)
             on conflict (firm_id, invoice_id) do update set
-                status = excluded.status, days_overdue = excluded.days_overdue, updated_at = excluded.updated_at
-            where invoice_fact.updated_at <= excluded.updated_at
+                status = case when invoice_fact.updated_at <= excluded.updated_at then excluded.status else invoice_fact.status end,
+                days_overdue = case when invoice_fact.updated_at <= excluded.updated_at then excluded.days_overdue
+                               else invoice_fact.days_overdue end,
+                total = coalesce(excluded.total, invoice_fact.total),
+                currency = coalesce(excluded.currency, invoice_fact.currency),
+                due_date = coalesce(excluded.due_date, invoice_fact.due_date),
+                issued_on = coalesce(excluded.issued_on, invoice_fact.issued_on),
+                paid_on = coalesce(excluded.paid_on, invoice_fact.paid_on),
+                updated_at = greatest(invoice_fact.updated_at, excluded.updated_at)
             """.trimIndent()
 
         val SAVE_WEEK =
@@ -144,6 +225,40 @@ class JdbcFactRepository(
                 state = excluded.state, minutes = coalesce(excluded.minutes, time_fact.minutes),
                 updated_at = excluded.updated_at
             where time_fact.updated_at <= excluded.updated_at
+            """.trimIndent()
+
+        val SAVE_TIME_ENTRY =
+            """
+            insert into time_entry_fact (firm_id, entry_id, member_id, day, minutes, billable, job_id, client_id, deleted, updated_at)
+            values (:firm, :entry, :member, :day, :minutes, :billable, cast(:job as uuid), cast(:client as uuid), :deleted, :at)
+            on conflict (firm_id, entry_id) do update set
+                member_id = excluded.member_id, day = excluded.day, minutes = excluded.minutes, billable = excluded.billable,
+                job_id = excluded.job_id, client_id = excluded.client_id, deleted = excluded.deleted,
+                updated_at = excluded.updated_at
+            where time_entry_fact.updated_at <= excluded.updated_at
+            """.trimIndent()
+
+        val SAVE_ABSENCE =
+            """
+            insert into absence_fact (firm_id, absence_id, membership_id, from_date, to_date, updated_at)
+            values (:firm, :absence, :membership, :from, :to, :at)
+            on conflict (firm_id, absence_id) do update set
+                membership_id = excluded.membership_id, from_date = excluded.from_date, to_date = excluded.to_date,
+                updated_at = excluded.updated_at
+            where absence_fact.updated_at <= excluded.updated_at
+            """.trimIndent()
+
+        /** The label as written, lower-cased and unaccented for trigram matching, and as a full-text vector. */
+        val SAVE_SEARCH_DOC =
+            """
+            insert into search_doc (firm_id, doc_type, doc_id, client_id, state, label, search_text, search_vector, removed, updated_at)
+            values (:firm, :type, :doc, cast(:client as uuid), cast(:state as text), :label, lower(public.unaccent(:label)),
+                    to_tsvector('simple', lower(public.unaccent(:label))), :removed, :at)
+            on conflict (firm_id, doc_type, doc_id) do update set
+                client_id = excluded.client_id, state = excluded.state, label = excluded.label,
+                search_text = excluded.search_text, search_vector = excluded.search_vector, removed = excluded.removed,
+                updated_at = excluded.updated_at
+            where search_doc.updated_at <= excluded.updated_at
             """.trimIndent()
 
         val SAVE_ITEM =

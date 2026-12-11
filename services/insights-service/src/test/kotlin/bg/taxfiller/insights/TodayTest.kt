@@ -5,12 +5,15 @@ import bg.taxfiller.messaging.ApprovalAnswered
 import bg.taxfiller.messaging.ApprovalRequested
 import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.messaging.ComplianceEvents
+import bg.taxfiller.messaging.ConversationEvents
 import bg.taxfiller.messaging.DeadlineAlert
 import bg.taxfiller.messaging.FirmInvoiceEvent
 import bg.taxfiller.messaging.JobAssigned
 import bg.taxfiller.messaging.PoaExpiring
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.TimesheetSubmitted
+import bg.taxfiller.messaging.TriageItemChanged
+import bg.taxfiller.messaging.TriageItemCreated
 import bg.taxfiller.messaging.WorkEvents
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -274,5 +277,36 @@ class TodayTest : InsightsTestBase() {
             count("risk.expiring") shouldBe 1
         }
         inFirm(firm) { jdbc.sql("select client_id from deadline_fact").query(UUID::class.java).single() }.toString() shouldBe client
+    }
+
+    @Test
+    fun `triage assigned to the member counts until done, and the week's hours follow the time entries`() {
+        val firm = newFirm()
+        val me = accountant(firm)
+        val item = UUID.randomUUID()
+        val f = UUID.fromString(firm)
+        deliver(ConversationEvents.TRIAGE_ITEM_CREATED, TriageItemCreated(UUID.randomUUID(), Instant.now(), f, null, item, "email"))
+        today(me).count("myWork.triage") shouldBe 0
+        val assigned = TriageItemChanged(UUID.randomUUID(), Instant.now(), f, me.sub, item, "assigned", me.sub, null)
+        deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, assigned)
+        today(me).count("myWork.triage") shouldBe 1
+        today(member(firm, "read-only"), me.sub).status shouldBe 403
+        val hidden = someone()
+        val other =
+            TriageItemChanged(UUID.randomUUID(), Instant.now(), f, me.sub, UUID.randomUUID(), "assigned", me.sub, UUID.fromString(hidden))
+        deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, other)
+        restrict(firm, hidden, someone())
+        today(me).count("myWork.triage") shouldBe 1
+        val done = TriageItemChanged(UUID.randomUUID(), Instant.now(), f, me.sub, item, "done", me.sub, null)
+        deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, done)
+        deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, assigned)
+        today(me).count("myWork.triage") shouldBe 0
+
+        val entry = timeLogged(firm, EntrySpec(me.sub, today, 90))
+        timeLogged(firm, EntrySpec(me.sub, today, 30))
+        timeLogged(firm, EntrySpec(me.sub, today.minusDays(14), 600))
+        today(me).body!!["myTimeThisWeek"]["hours"].asText() shouldBe "2.00"
+        timeLogged(firm, EntrySpec(me.sub, today, 90, entryId = entry, deleted = true))
+        today(me).body!!["myTimeThisWeek"]["hours"].asText() shouldBe "0.50"
     }
 }

@@ -1,20 +1,20 @@
 ---
 name: svc-insights-service
-description: Contract and rules for insights-service — the firm workspace's read models fed by events (AX12; Today counts per member from work, practice, compliance, billing and identity events, filtered by the client_access projection, rebuildable by replaying the streams; reports, planner and search in slice B). Use when changing the Today counts, the read-model tables, the consumed firm events or the rebuild.
+description: Contract and rules for insights-service — the firm workspace's read models fed by events (AX12; Today counts per member, management reports with money per currency, the capacity planner and the global search over search_doc, from work, practice, conversation, compliance, billing, identity and search-feed events, filtered by the client_access projection, rebuildable by replaying the streams). Use when changing the Today counts, a report, the planner, search, the read-model tables, the consumed firm events or the rebuild.
 ---
 
 # insights-service
 
-**Stack:** Kotlin, Spring Boot, PostgreSQL (database `insights`), NATS JetStream. Port 8095. Read only: it owns no
-records, publishes no events of its own (only `audit.decision.v1` decision records) and holds ids, codes, states,
-dates and counts. Design: "Firm workspace architecture" tab ("insights is event-fed read models, rebuildable from
+**Stack:** Kotlin, Spring Boot, PostgreSQL (database `insights`, extensions `unaccent` and `pg_trgm`), NATS JetStream.
+Port 8095. Read only: it owns no records, publishes no events of its own (only `audit.decision.v1` decision records)
+and holds ids, codes, states, dates, counts, hours, issued invoices' totals per currency and (search only) labels. Design: "Firm workspace architecture" tab ("insights is event-fed read models, rebuildable from
 events at any time").
 
 **Builds alone:** `.\gradlew.bat :services:insights-service:check`; `libs/*` only, never another service; CI picks it up
 from `settings.gradle.kts` without a workflow edit.
 
 Contract: [openapi/insights.yaml](../../contracts/openapi/insights.yaml) (the spec; `ServedContractTest` compares what
-springdoc sees with it; slice B's reports, planner and search are pending there and in `KOTLIN_PENDING`). Events consumed:
+springdoc sees with it; nothing is pending). Events consumed:
 the `insights-service_receive*` operations of [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml).
 
 ## Built (slice A)
@@ -24,18 +24,19 @@ member's account id (token `sub`). A member reads their own; another member's da
 decided by the guard and recorded; else 403 `permission_missing`) and a member of the caller's firm (`member_status`
 or their jobs; else 404). A bad id is 404.
 
-| Count                            | From                                                                                                  |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `myWork.open / dueToday / overdue` | `job_fact`: jobs the member prepares, not `filed`/`invoiced`; due today / before today (Europe/Sofia) |
-| `waitingForMyReview.jobs`        | jobs the member reviews in `review`                                                                   |
-| `waitingForMyReview.approvals`   | `today_item` approvals the member asked for (`actorId` of `work.approval.requested.v1`), not answered |
-| `waitingForMyReview.timesheets`  | `time_fact` weeks of others `submitted` (only roles holding `time.approve`)                           |
-| `risk.atRisk`                    | the member's jobs (preparer or reviewer) due within 7 days, not yet `ready_to_file`                   |
-| `risk.missed`                    | the member's open jobs with a missed deadline (`deadline_fact`)                                       |
-| `risk.amlDue`                    | AML files `submitted`, `high_risk` or `rereview_due` (only roles holding `aml.read`)                  |
-| `risk.expiring`                  | powers of attorney and КЕП expiring within 30 days                                                    |
-| `myTimeThisWeek`                 | the member's ISO week in `time_fact` (hours from the week's minutes once submitted), target 40.00     |
-| `invoices.unpaid / overdue`      | `invoice_fact` issued or overdue / overdue (only roles holding `invoice.read`; else left out)          |
+| Count                              | From                                                                                                                             |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `myWork.open / dueToday / overdue` | `job_fact`: jobs the member prepares, not `filed`/`invoiced`; due today / before today (Europe/Sofia)                            |
+| `myWork.triage`                    | `today_item` triage items assigned to the member and `assigned` (only roles holding `triage.manage`)                             |
+| `waitingForMyReview.jobs`          | jobs the member reviews in `review`                                                                                              |
+| `waitingForMyReview.approvals`     | `today_item` approvals the member asked for (`actorId` of `work.approval.requested.v1`), not answered                            |
+| `waitingForMyReview.timesheets`    | `time_fact` weeks of others `submitted` (only roles holding `time.approve`)                                                      |
+| `risk.atRisk`                      | the member's jobs (preparer or reviewer) due within 7 days, not yet `ready_to_file`                                              |
+| `risk.missed`                      | the member's open jobs with a missed deadline (`deadline_fact`)                                                                  |
+| `risk.amlDue`                      | AML files `submitted`, `high_risk` or `rereview_due` (only roles holding `aml.read`)                                             |
+| `risk.expiring`                    | powers of attorney and КЕП expiring within 30 days                                                                               |
+| `myTimeThisWeek`                   | the member's time entries this week (`time_entry_fact`); a week with none known: the submitted timesheet's minutes; target 40.00 |
+| `invoices.unpaid / overdue`        | `invoice_fact` issued or overdue / overdue (only roles holding `invoice.read`; else left out)                                    |
 
 `asOf` is when the firm's read models last took in an event (`projection_state`). Days and the target are product
 defaults (`taxfiller.insights.today.*`), not tax rules.
@@ -48,19 +49,21 @@ defaults (`taxfiller.insights.today.*`), not tax rules.
   once (`member_status`, `member_inactive`); a portal contact has no route here (404).
 - **Tenancy.** Every table except `outbox_event` has `firm_id` and forced RLS; every transaction starts with
   `FirmScope.bind` (`FirmTransactions`); every query still filters by `firm_id`.
-- **Read models** (`V1__insights.sql`): `job_fact`, `deadline_fact`, `invoice_fact`, `time_fact`, `today_item`
-  (approvals, AML files, expiring POA/КЕП), `projection_state`, plus libs/records' `client_access`, `member_status`,
-  `portal_access`. `search_doc` comes with search in slice B. Each row keeps `updated_at` = the newest event's
+- **Read models** (`V1__insights.sql`, `V2__reports_planner_search.sql`): `job_fact` (with budget and filing day),
+  `deadline_fact`, `invoice_fact` (with total, currency, due, issued and paid days), `time_fact`, `time_entry_fact`,
+  `absence_fact`, `member_directory`, `search_doc`, `today_item` (approvals, AML files, expiring POA/КЕП, triage),
+  `projection_state`, plus libs/records' `client_access`, `member_status`, `portal_access`. Each row keeps `updated_at` = the newest event's
   `occurredAt`: an older or repeated event changes nothing (at-least-once delivery, out of order, replays).
 - **Events consumed** (durables `insights-<producer>-<event>`): identity member joined/deactivated; practice client and
   portal access, POA/КЕП expiring (producer not built yet); work job status changed/assigned, approval
   requested/answered, timesheet submitted/approved, deadline due soon/missed (producer not built yet); compliance AML
   submitted/high risk/approved/re-review due; billing firm invoice issued/paid/overdue/credited. work-service's job
   events name `preparerId`, `reviewerId` and `due`, and its timesheet events `minutes`, since AX12 (additive, version 1);
-  a job event from before keeps what the row had. A job's due date changed by an edit alone shows at its next move or
-  assignment (work-service sends no event for it).
-- **Not counted (yet):** triage. conversation-service announces new triage items but not when they are assigned or
-  done, so an event-fed count could only grow; it needs a triage status event first.
+  a job event from before keeps what the row had. Since slice B also identity absence set; work job planned (new job,
+  due date or budget changed) and time entry changed; conversation triage item created/changed; the search feed
+  upserted/removed (no producer yet).
+- **Triage** comes from `conversation.triage.item_created.v1` and `conversation.triage.item_changed.v1` (AX12: every
+  change of status, assignee or client group, from commands and the snooze sweep).
 - **Rebuild.** `RebuildService` replays every subscribed subject from the start of its stream (an ephemeral pull
   consumer that acknowledges nothing, `NatsStreamReplay`) through the same handlers; run it with
   `taxfiller.insights.rebuild-on-start=true` (`INSIGHTS_REBUILD_ON_START`). Safe on a live database; what the
@@ -68,9 +71,56 @@ defaults (`taxfiller.insights.today.*`), not tax rules.
 - **Flag** `firm.insights` (default off, targeting key = firm id): off, every `/v1` route is 404 (`InsightsFlagGate`,
   before the access check). `INSIGHTS_FLAGS_ENABLED=firm.insights` turns it on until the service reads admin-service's
   snapshot.
-- **No personal data**: ids, codes, dates and counts only; amounts are not in the events, so none here in slice A.
+- **No personal data**: ids, codes, dates, counts, hours and issued totals; the only names are search labels (above).
 
-## Slice B (design, pending in the contract)
+## Built (slice B)
 
-Reports (`report.read`), the capacity planner and search over `search_doc` (PostgreSQL full text with `unaccent` and
-trigram), filtered by access.
+`GET /v1/reports/{name}` (`report.read`; period `from`..`to`, default start of this month to today, at most 366
+days; filters `client`, `member`; 400 `invalid_period`, `period_too_long`, `invalid_client`, `invalid_member`; an
+unknown name 404). Every report leaves out clients the caller may not see, like the Today counts.
+
+| Report              | Rows                                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `wip`               | per client: open jobs, billable hours logged in the period on jobs not yet `invoiced`                      |
+| `workload`          | per member: open jobs, planned / capacity / absence hours over the ISO weeks touching the period           |
+| `utilisation`       | per member: billable hours in the period against the period's working hours less absences                  |
+| `aging`             | per client, bucket (`current`, `d1_30` ... `d90_plus` past due at `to`) and currency: open issued invoices |
+| `revenue`           | per currency: issued (credited left out), paid, and still unpaid of the issued, in the period              |
+| `deadlines`         | per preparer, jobs due in the period: met (filed by the due date), late, missed, open                      |
+| `deadlines-at-risk` | deadlines due soon or missed of open jobs, with the preparer and days left (no period)                     |
+| `aml`               | AML files per state (no period); also needs `aml.read`                                                     |
+
+`aging` and `revenue` also need `invoice.read`, `aml` `aml.read` (asked of the guard and recorded; else 403
+`permission_missing`). Money is libs/common `Money`, summed per currency only: rows carry `Money`, totals are keyed
+`amount.BGN` / `amount.EUR`, BGN and EUR are never added.
+
+`GET /v1/planner?week=&member=` (`report.read`; 400 `invalid_week`): the week's open jobs due (`job_due`), deadlines
+of open jobs and one `absence` item per day away, and `capacity` per member. Meetings are not fed (work-service
+announces no meeting events), so `meeting` items never appear yet.
+
+**Capacity is one formula.** libs/common `WeekCapacity` (Monday to Friday at `hoursPerDay`, less absent working
+days; planned = budget − time spent of open jobs due that week, never below zero) is what work-service's
+`/v1/capacity` uses too; `taxfiller.insights.reports.hours-per-day` must equal work's
+`taxfiller.work.capacity.hours-per-day` (both 8). Budgets come from `work.job.planned.v1`, time spent from
+`work.time_entry.changed.v1` (summed per job here), absences from `identity.member.absence_set.v1` (memberships turned
+into account ids through `member_directory`, from `identity.member.joined.v1`).
+
+`GET /v1/search?q=&type=&limit=` (`client.read`; 400 `query_too_short`, `query_too_long`, `invalid_type`,
+`invalid_limit`): `search_doc`, PostgreSQL only (design: measure before a search cluster). The label is stored with
+`lower(unaccent(label))` (trigram GIN index) and its `simple` tsvector; a document matches when it contains the query,
+when the full-text words match, or when a word is close (`word_similarity` ≥ 0.5, so a typo still finds it); best
+first by trigram similarity. A restricted client's documents match only for its members and roles holding
+`client.restricted.read`; removed documents keep their row with the label emptied, so a replayed older event cannot
+bring them back.
+
+**Names in search (decision).** `search_doc` is the one place insights keeps names. It is fed by the search feed
+`search.doc.upserted.v1` / `.removed.v1` (libs/messaging `SearchEvents`, stream `SEARCH`), whose `label` is the name or
+number exactly as its source shows it unsealed in its own lists: a field the source seals at rest (a conversation's
+subject and sender, an AML file's owners and answers) is never sent and so can never be searched. No source publishes
+the feed yet (each opts in when it is ready); until then search answers empty lists. The stream keeps 30 days like
+the other firm events: a rebuild keeps what it no longer holds.
+
+**Money in events (decision).** Reports need amounts, and billing's events carried none: since AX12
+`billing.firm_invoice.issued.v1` names the invoice's `total`, `currency` and `dueDate` (the firm's own revenue figure;
+never a line text or a name). Partial payments are not announced, so `unpaid` counts an invoice's whole total until
+its paid event.

@@ -38,7 +38,21 @@ class IsolationAndEventsTest : InsightsTestBase() {
         val client = someone()
         val jobId = job(firm, JobSpec(client, "in_progress", me.sub, null, today))
         restrict(firm, client, me.sub)
-        joined(me)
+        away(firm, joined(me), today, today)
+        timeLogged(firm, EntrySpec(me.sub, today, 30, jobId, client))
+        val doc =
+            bg.taxfiller.messaging.SearchDocChanged(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(firm),
+                null,
+                "client",
+                UUID.fromString(client),
+                UUID.fromString(client),
+                null,
+                "Примерен клиент",
+            )
+        deliver(bg.taxfiller.messaging.SearchEvents.DOC_UPSERTED, doc)
         val missed =
             bg.taxfiller.messaging.DeadlineAlert(
                 UUID.randomUUID(),
@@ -50,7 +64,17 @@ class IsolationAndEventsTest : InsightsTestBase() {
                 UUID.fromString(jobId),
             )
         deliver(WorkEvents.DEADLINE_MISSED, missed)
-        listOf("job_fact", "deadline_fact", "client_access", "member_status", "projection_state").forEach { table ->
+        listOf(
+            "job_fact",
+            "deadline_fact",
+            "client_access",
+            "member_status",
+            "projection_state",
+            "time_entry_fact",
+            "absence_fact",
+            "member_directory",
+            "search_doc",
+        ).forEach { table ->
             (count(table, firm) > 0) shouldBe true
             count(table, newFirm()) shouldBe 0
             count(table, null) shouldBe 0

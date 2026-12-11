@@ -15,9 +15,9 @@ import java.util.Locale
 
 /**
  * AX03: the API insights-service serves (springdoc, on the test classpath only) matches contracts/openapi/insights.yaml.
- * Reports, the planner and search are slice B: pending in the contract (and in `KOTLIN_PENDING`), so not served yet.
+ * Every operation is served (slice B built reports, the planner and search): nothing is pending.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, INSIGHTS_ON])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, INSIGHTS_ON, "springdoc.default-flat-param-object=true"])
 @Import(TestBeans::class)
 class ServedContractTest {
     companion object {
@@ -25,8 +25,8 @@ class ServedContractTest {
         @DynamicPropertySource
         fun database(registry: DynamicPropertyRegistry) = databaseProperties(registry)
 
-        /** Slice B's operations, in the contract but not built yet. */
-        val PENDING = setOf("GET /v1/reports/{}", "GET /v1/planner", "GET /v1/search")
+        /** Nothing is pending any more. */
+        val PENDING = emptySet<String>()
     }
 
     @Autowired lateinit var openApi: OpenApiWebMvcResource

@@ -20,6 +20,7 @@ data class MyWorkDto(
     val open: Int,
     val dueToday: Int,
     val overdue: Int,
+    val triage: Int,
 )
 
 data class WaitingForMyReviewDto(

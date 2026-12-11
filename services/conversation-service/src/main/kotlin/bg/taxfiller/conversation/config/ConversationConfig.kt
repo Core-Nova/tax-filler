@@ -227,18 +227,18 @@ class ConversationConfig {
     @Bean
     fun triageService(
         core: RecordCore,
-        queries: RecordQueryService,
         clients: ClientReferences,
         guard: PermissionGuard,
         tasks: TriageTasks,
+        events: ConversationEventRecorder,
     ): TriageService =
         TriageService(
             core,
-            queries,
+            RecordQueryService(core.store, core.transactions, core.views),
             TriageInputs(clients, core.clock),
             ThreadTagging(core.store, core.clock),
             guard,
-            core.sealed,
+            events,
             tasks,
         )
 
@@ -246,7 +246,8 @@ class ConversationConfig {
     fun snoozeSweepService(
         core: RecordCore,
         due: SnoozeSweepReader,
-    ): SnoozeSweepService = SnoozeSweepService(core, due)
+        events: ConversationEventRecorder,
+    ): SnoozeSweepService = SnoozeSweepService(core, due, events)
 
     /** The provider webhook's inputs: the mailbox tokens, the messages taken in, the parser and the signature (secret from config). */
     @Bean

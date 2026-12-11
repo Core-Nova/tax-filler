@@ -4,9 +4,12 @@ import bg.taxfiller.insights.config.InsightsSubscriptions
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.JobPlanned
 import bg.taxfiller.messaging.JobStatusChanged
+import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.messaging.PracticeEvents
+import bg.taxfiller.messaging.TimeEntryChanged
 import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.security.TestTokens
 import com.fasterxml.jackson.databind.JsonNode
@@ -21,6 +24,7 @@ import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.transaction.support.TransactionTemplate
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -42,6 +46,28 @@ data class JobSpec(
     val due: LocalDate? = null,
     val jobId: String = someone(),
     val at: Instant = Instant.now(),
+)
+
+/** A job's plan as `work.job.planned.v1` names it. */
+data class PlanSpec(
+    val jobId: String,
+    val clientId: String,
+    val preparer: String?,
+    val due: LocalDate?,
+    val budgetHours: String?,
+    val status: String = "in_progress",
+)
+
+/** One time entry as `work.time_entry.changed.v1` names it. */
+data class EntrySpec(
+    val member: String,
+    val day: LocalDate,
+    val minutes: Int,
+    val jobId: String? = null,
+    val clientId: String? = null,
+    val billable: Boolean = true,
+    val entryId: String = someone(),
+    val deleted: Boolean = false,
 )
 
 /** A response read once: status and body as JSON (or null). */
@@ -164,19 +190,99 @@ abstract class InsightsTestBase {
         deliver(PracticeEvents.CLIENT_ACCESS_CHANGED, event)
     }
 
-    /** identity announces that [who] joined their firm. */
-    protected fun joined(who: Member) {
+    /** identity announces that [who] joined their firm; answers the membership id. */
+    protected fun joined(who: Member): UUID {
+        val membership = UUID.randomUUID()
         val event =
             MemberJoined(
                 UUID.randomUUID(),
                 Instant.now(),
                 UUID.fromString(who.firm),
                 UUID.randomUUID(),
-                UUID.randomUUID(),
+                membership,
                 UUID.fromString(who.sub),
                 listOf("accountant"),
             )
         deliver(FirmEvents.MEMBER_JOINED, event)
+        return membership
+    }
+
+    /** A GET of [path] (under `/v1/`) by [who]. */
+    protected fun read(
+        path: String,
+        who: Member,
+    ): Answer {
+        val response = mvc.get("/v1/$path") { header("Authorization", "Bearer ${who.token}") }.andReturn().response
+        val text = response.getContentAsString(Charsets.UTF_8)
+        return Answer(response.status, if (text.isBlank()) null else json.readTree(text))
+    }
+
+    /** work-service planned [PlanSpec.jobId]: preparer, due date and budget (a new job or a changed due date or budget). */
+    protected fun planned(
+        firm: String,
+        spec: PlanSpec,
+    ) {
+        val event =
+            JobPlanned(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(firm),
+                null,
+                UUID.fromString(spec.jobId),
+                UUID.fromString(spec.clientId),
+                spec.status,
+                spec.preparer,
+                null,
+                spec.due,
+                spec.budgetHours?.let(::BigDecimal),
+            )
+        deliver(WorkEvents.JOB_PLANNED, event)
+    }
+
+    /** work-service logged (changed, deleted) one time entry; answers its id. */
+    protected fun timeLogged(
+        firm: String,
+        spec: EntrySpec,
+    ): String {
+        val event =
+            TimeEntryChanged(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(firm),
+                spec.member,
+                UUID.fromString(spec.entryId),
+                spec.member,
+                spec.day,
+                spec.minutes,
+                spec.billable,
+                spec.jobId?.let(UUID::fromString),
+                spec.clientId?.let(UUID::fromString),
+                spec.deleted,
+            )
+        deliver(WorkEvents.TIME_ENTRY_CHANGED, event)
+        return spec.entryId
+    }
+
+    /** identity announces that [membership] of [firm] is away from [from] to [to]. */
+    protected fun away(
+        firm: String,
+        membership: UUID,
+        from: LocalDate,
+        to: LocalDate,
+    ) {
+        val event =
+            MemberAbsenceSet(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(firm),
+                UUID.randomUUID(),
+                membership,
+                UUID.randomUUID(),
+                from,
+                to,
+                null,
+            )
+        deliver(FirmEvents.ABSENCE_SET, event)
     }
 
     /** Runs [work] in a transaction with [firm] bound for row-level security (none when null). */

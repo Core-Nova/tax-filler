@@ -1,5 +1,6 @@
 package bg.taxfiller.conversation.service
 
+import bg.taxfiller.conversation.event.ConversationEventRecorder
 import bg.taxfiller.conversation.model.Caller
 import bg.taxfiller.conversation.model.TriageItemKind
 import bg.taxfiller.conversation.repository.SnoozeSweepReader
@@ -11,11 +12,12 @@ import java.util.UUID
 
 /**
  * Wakes snoozed triage items whose time has come: back to `assigned` when the item has an assignee, else `new`, by
- * the system. The due items are found across firms; each is then changed in a transaction bound to its own firm.
+ * the system (announced as `conversation.triage.item_changed.v1`). The due items are found across firms; each is then changed in a transaction bound to its own firm.
  */
 class SnoozeSweepService(
     core: RecordCore,
     private val due: SnoozeSweepReader,
+    private val events: ConversationEventRecorder,
 ) {
     private val store = core.store
     private val transactions = core.transactions
@@ -50,6 +52,7 @@ class SnoozeSweepService(
                 changes = listOf(kind.SNOOZED_UNTIL),
             )
         store.activity.add(RecordRef(firmId, kind.type, id), line)
+        events.triageItemChanged(null, factsOf(item.copy(status = to)))
         return true
     }
 }
