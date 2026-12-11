@@ -1,0 +1,336 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { RECORD_COPY } from '../src/models/recordCopy.js';
+import { RECORD_OWNERS } from '../src/models/records.js';
+import {
+  CLIENT,
+  CSRF,
+  JOB,
+  KEY,
+  MEMBER,
+  cookie,
+  envelope,
+  firmApp,
+  memberToken,
+  page,
+  type FirmApp,
+} from './firmHarness.js';
+
+let ctx: FirmApp;
+afterEach(async () => ctx?.app.close());
+
+const write = { cookie, 'x-csrf-token': CSRF };
+
+describe('firm record routes (AX13)', () => {
+  it('lists through the owning service: contract filters only, assignee=me is the member id', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['billing GET /v1/invoices'] = {
+      status: 200,
+      body: page([envelope('invoice', 'overdue')]),
+    };
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/invoices?assignee=me&client=${CLIENT}&status=issued,overdue&evil=1`,
+      headers: { cookie, 'accept-language': 'en' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().items[0].status.label).toBe('Overdue');
+    expect(ctx.upstream.seen[0]).toMatchObject({
+      service: 'billing',
+      token: memberToken,
+      call: {
+        method: 'GET',
+        path: `/v1/invoices?status=issued%2Coverdue&assignee=${MEMBER}&client=${CLIENT}`,
+      },
+    });
+  });
+
+  it('every record type of the contract reaches its owner; an unknown type or a bad id is 404', async () => {
+    ctx = await firmApp();
+    for (const [type, owner] of Object.entries(RECORD_OWNERS)) {
+      const res = await ctx.app.inject({
+        method: 'GET',
+        url: `/api/firm/v1/${type}/${JOB}`,
+        headers: { cookie },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(ctx.upstream.seen.at(-1)).toMatchObject({
+        service: owner,
+        call: { path: `/v1/${type}/${JOB}` },
+      });
+    }
+    const unknown = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/planets',
+      headers: { cookie },
+    });
+    expect(unknown.statusCode).toBe(404);
+    const badId = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/jobs/7',
+      headers: { cookie },
+    });
+    expect(badId.statusCode).toBe(404);
+  });
+
+  it('read sets the ETag from the version; create passes the Idempotency-Key and answers 201 with Location', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers[`work GET /v1/jobs/${JOB}`] = {
+      status: 200,
+      body: envelope('job', 'review'),
+    };
+    const read = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/jobs/${JOB}`,
+      headers: { cookie },
+    });
+    expect(read.headers.etag).toBe('"4"');
+    expect(read.json().status.label).toBe('За преглед');
+
+    ctx.upstream.answers['work POST /v1/jobs'] = { status: 201, body: envelope('job', 'waiting') };
+    const created = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/firm/v1/jobs',
+      headers: { ...write, 'idempotency-key': KEY },
+      payload: { title: 'VAT return' },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.headers.location).toBe(`/api/firm/v1/jobs/${JOB}`);
+    expect(ctx.upstream.seen.at(-1)?.call).toEqual({
+      method: 'POST',
+      path: '/v1/jobs',
+      body: { title: 'VAT return' },
+      headers: { 'idempotency-key': KEY },
+    });
+  });
+
+  it('edit sends a merge patch with If-Match; a stale version comes back unchanged', async () => {
+    ctx = await firmApp();
+    const stale = {
+      type: 'x',
+      title: 'Conflict',
+      status: 409,
+      code: 'record_changed',
+      currentVersion: 5,
+    };
+    ctx.upstream.answers[`work PATCH /v1/jobs/${JOB}`] = { status: 409, body: stale };
+    const res = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/firm/v1/jobs/${JOB}`,
+      headers: { ...write, 'if-match': '"4"', 'content-type': 'application/merge-patch+json' },
+      payload: JSON.stringify({ due: null }),
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.headers['content-type']).toContain('application/problem+json');
+    expect(res.json()).toEqual(stale);
+    expect(ctx.upstream.seen.at(-1)?.call).toEqual({
+      method: 'PATCH',
+      path: `/v1/jobs/${JOB}`,
+      body: { due: null },
+      headers: { 'if-match': '"4"', 'content-type': 'application/merge-patch+json' },
+    });
+  });
+});
+
+describe('firm record routes: operations and failures (AX13)', () => {
+  it('transition, history, bulk and delete reach the service; locked and deny problems pass through', async () => {
+    ctx = await firmApp();
+    const locked = {
+      type: 'x',
+      title: 'Locked',
+      status: 409,
+      code: 'record_locked',
+      lockReason: 'job_filed',
+    };
+    ctx.upstream.answers[`work POST /v1/jobs/${JOB}/transitions`] = { status: 409, body: locked };
+    const moved = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/jobs/${JOB}/transitions`,
+      headers: { ...write, 'if-match': '4' },
+      payload: { to: 'review', input: { reviewerId: MEMBER } },
+    });
+    expect(moved.json()).toEqual(locked);
+
+    const deny = { type: 'x', title: 'Forbidden', status: 403, code: 'reviewer_must_differ' };
+    ctx.upstream.answers[`work DELETE /v1/jobs/${JOB}`] = { status: 403, body: deny };
+    const del = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/api/firm/v1/jobs/${JOB}`,
+      headers: { ...write, 'if-match': '"4"' },
+    });
+    expect(del.statusCode).toBe(403);
+    expect(del.json()).toEqual(deny);
+
+    ctx.upstream.answers[`work DELETE /v1/tasks/${JOB}`] = { status: 204, body: undefined };
+    const gone = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/api/firm/v1/tasks/${JOB}`,
+      headers: write,
+    });
+    expect(gone.statusCode).toBe(204);
+
+    await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/jobs/${JOB}/history?limit=5&x=1`,
+      headers: { cookie },
+    });
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe(`/v1/jobs/${JOB}/history?limit=5`);
+
+    const bulk = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/firm/v1/triage-items/bulk',
+      headers: write,
+      payload: { ids: [JOB], action: 'assign', input: { assignee: MEMBER } },
+    });
+    expect(bulk.statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)).toMatchObject({
+      service: 'conversation',
+      call: { path: '/v1/triage-items/bulk' },
+    });
+  });
+});
+
+describe('firm record routes: validation, CSRF and service failures (AX13)', () => {
+  it('validates shapes before calling anyone', async () => {
+    ctx = await firmApp();
+    const cases = [
+      {
+        method: 'PATCH',
+        url: `/api/firm/v1/jobs/${JOB}`,
+        headers: { ...write, 'if-match': 'yesterday' },
+        payload: {},
+      },
+      {
+        method: 'POST',
+        url: '/api/firm/v1/jobs',
+        headers: { ...write, 'idempotency-key': 'k1' },
+        payload: {},
+      },
+      {
+        method: 'POST',
+        url: `/api/firm/v1/jobs/${JOB}/transitions`,
+        headers: write,
+        payload: { input: {} },
+      },
+      {
+        method: 'POST',
+        url: '/api/firm/v1/jobs/bulk',
+        headers: write,
+        payload: { ids: [], action: 'x' },
+      },
+      { method: 'GET', url: '/api/firm/v1/jobs?limit=500', headers: { cookie } },
+    ] as const;
+    for (const c of cases) {
+      const res = await ctx.app.inject(c as never);
+      expect(res.statusCode, c.url).toBe(400);
+    }
+    const malformed = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/firm/v1/jobs/${JOB}`,
+      headers: { ...write, 'content-type': 'application/merge-patch+json' },
+      payload: '{not json',
+    });
+    expect(malformed.statusCode).toBe(400);
+    expect(ctx.upstream.seen).toEqual([]);
+  });
+
+  it('a cookie session needs the CSRF header on changes; a bearer token does not', async () => {
+    ctx = await firmApp();
+    const noCsrf = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/firm/v1/jobs',
+      headers: { cookie },
+      payload: {},
+    });
+    expect(noCsrf.statusCode).toBe(403);
+    expect(noCsrf.json().code).toBe('csrf_token_invalid');
+    const bearer = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/firm/v1/jobs',
+      headers: { authorization: `Bearer ${memberToken}` },
+      payload: {},
+    });
+    expect(bearer.statusCode).toBe(200);
+    expect(ctx.upstream.seen).toHaveLength(1);
+  });
+
+  it('service failures: 5xx and no answer are 502, 503 audit_unavailable stays, 401 is never the caller', async () => {
+    ctx = await firmApp();
+    const url = `/api/firm/v1/jobs/${JOB}`;
+    const answers = [
+      [{ status: 500, body: { code: 'internal', detail: 'stack' } }, 502, 'upstream_error'],
+      ['throw', 502, 'upstream_unavailable'],
+      [{ status: 503, body: { code: 'audit_unavailable', status: 503 } }, 503, 'audit_unavailable'],
+      [{ status: 401, body: { code: 'invalid_token' } }, 502, 'upstream_error'],
+    ] as const;
+    for (const [answer, status, code] of answers) {
+      ctx.upstream.answers[`work GET /v1/jobs/${JOB}`] = answer as never;
+      const res = await ctx.app.inject({ method: 'GET', url, headers: { cookie } });
+      expect(res.statusCode).toBe(status);
+      expect(res.json().code).toBe(code);
+      expect(JSON.stringify(res.json())).not.toContain('stack');
+    }
+  });
+});
+
+describe('record copy (AX13)', () => {
+  // Status keys of each service's state machine (services/*/model/RecordKinds.kt, document-service firm/model.py,
+  // identity FirmMapper): every one is labelled in both languages.
+  const MACHINES: Record<string, string[]> = {
+    jobs: [
+      'waiting',
+      'in_progress',
+      'review',
+      'client_approval',
+      'ready_to_file',
+      'filed',
+      'invoiced',
+    ],
+    tasks: ['open', 'in_progress', 'done', 'cancelled'],
+    deadlines: ['upcoming', 'met', 'missed'],
+    requests: ['sent', 'viewed', 'partial', 'complete', 'cancelled'],
+    meetings: ['scheduled', 'accepted', 'done', 'cancelled'],
+    'nra-letters': ['received', 'drafting', 'approval', 'filed', 'closed'],
+    approvals: ['sent', 'approved', 'query'],
+    'time-entries': ['open', 'submitted', 'approved'],
+    timesheets: ['open', 'submitted', 'approved'],
+    automations: ['on', 'off'],
+    clients: ['prospect', 'client', 'leaving', 'former'],
+    entities: ['active', 'dormant', 'closed'],
+    contacts: ['active', 'inactive'],
+    services: ['live', 'retired'],
+    engagements: ['active', 'ended'],
+    proposals: ['draft', 'sent', 'viewed', 'signed', 'declined', 'withdrawn'],
+    poas: ['draft', 'signing', 'signed', 'active', 'renewing', 'revoked'],
+    keps: ['valid', 'ordered'],
+    mailboxes: ['setup', 'testing', 'live', 'paused'],
+    'triage-items': ['new', 'assigned', 'snoozed', 'done'],
+    messages: ['received', 'read', 'sent'],
+    templates: ['draft', 'live', 'archived'],
+    files: [
+      'uploading',
+      'to_sort',
+      'received',
+      'reviewed',
+      'booked',
+      'unreadable',
+      'not_needed',
+      'rejected',
+    ],
+    invoices: ['draft', 'issued', 'partial', 'paid', 'overdue', 'credited'],
+    'extra-work': ['open', 'billed', 'written_off'],
+    'aml-files': ['draft', 'submitted', 'approved', 'rejected', 'rereview'],
+    members: ['active', 'inactive'],
+    invites: ['open', 'accepted', 'cancelled', 'expired'],
+    absences: ['set'],
+  };
+
+  it('labels every status of every record type in bg and en', () => {
+    expect(Object.keys(MACHINES).sort()).toEqual(Object.keys(RECORD_OWNERS).sort());
+    const missing = Object.entries(MACHINES).flatMap(([type, keys]) =>
+      keys.filter(
+        (k) => !RECORD_COPY[`${type}.status.${k}`]?.bg || !RECORD_COPY[`${type}.status.${k}`]?.en,
+      ),
+    );
+    expect(missing).toEqual([]);
+  });
+});

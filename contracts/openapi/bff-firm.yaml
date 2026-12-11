@@ -7,8 +7,10 @@ info:
     identifier: LicenseRef-Proprietary
   description: |
     The client-facing API of `apps/bff` for the firm workspace (`/api/firm/v1`) and the client portal
-    (`/api/portal/v1`). Design only, AX01: the routes are not built yet. The taxpayer and admin APIs are in
-    [bff.yaml](bff.yaml); health and version operations are there too.
+    (`/api/portal/v1`). Designed in AX01; the firm module (`/api/firm/v1`, all but `events`) is built (AX13 slice A),
+    the portal and the event stream are not built yet. The taxpayer and admin APIs are in [bff.yaml](bff.yaml); health
+    and version operations are there too. `apps/bff/test/firmContract.test.ts` keeps the served firm routes equal to
+    this file.
 
     **Authentication.** A browser uses the session cookie (`__Host-tf_session`, `tf_session` without TLS) and must send
     the `X-CSRF-Token` header (from `GET /api/firm/v1/me`) on every non-safe request, else 403 `csrf_token_invalid`.
@@ -1204,6 +1206,9 @@ components:
         timezone: { type: string }
     Me:
       type: object
+      description: |
+        `memberId` is the member's account id (token `sub`), the id the firm services use for assignees and preparers.
+        `roles` are the token's `ws_roles`; `permissions` follow from them by the catalogue (contracts/permissions).
       required: [memberId, firmId, roles, csrfToken]
       properties:
         memberId: { type: string, format: uuid }
@@ -1212,6 +1217,10 @@ components:
         roles: { type: array, items: { type: string, example: accountant } }
         permissions: { type: array, items: { type: string, example: job.read } }
         csrfToken: { type: string, description: Cookie sessions only }
+        firm:
+          description: The active firm from identity-service; absent when identity did not answer in time (then `partial` is `[firm]`)
+          allOf: [{ $ref: '#/components/schemas/Firm' }]
+        partial: { $ref: '#/components/schemas/Partial' }
     TodoKind:
       type: string
       enum: [sign, approve, poa, meeting, request_item, pay]

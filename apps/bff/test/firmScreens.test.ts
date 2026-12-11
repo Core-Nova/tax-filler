@@ -1,0 +1,321 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { isoWeekMonday } from '../src/services/firmScreens.js';
+import {
+  CLIENT,
+  CSRF,
+  FIRM,
+  MEMBER,
+  cookie,
+  envelope,
+  firmApp,
+  jwt,
+  memberToken,
+  page,
+  type FirmApp,
+} from './firmHarness.js';
+
+let ctx: FirmApp;
+afterEach(async () => ctx?.app.close());
+
+const get = (url: string, headers: Record<string, string> = { cookie }) =>
+  ctx.app.inject({ method: 'GET', url, headers });
+
+const today = {
+  memberId: MEMBER,
+  asOf: '2026-12-09T09:00:00Z',
+  myWork: { open: 5, dueToday: 1, overdue: 2, triage: 3 },
+  waitingForMyReview: { jobs: 2, approvals: 1, timesheets: 0 },
+  risk: { atRisk: 1, missed: 0, amlDue: 2, expiring: 1 },
+  myTimeThisWeek: {
+    weekStart: '2026-12-07',
+    hours: '12.50',
+    targetHours: '40.00',
+    submitted: false,
+  },
+};
+
+describe('firm gate (AX13)', () => {
+  it('asks for sign-in without a session', async () => {
+    ctx = await firmApp();
+    const res = await get('/api/firm/v1/today', {});
+    expect(res.statusCode).toBe(401);
+    expect(res.json().code).toBe('unauthenticated');
+  });
+
+  it('is 404 for a token without an active firm, and for a portal contact', async () => {
+    for (const token of [jwt({}), jwt({ ws: FIRM, ws_roles: ['contact'] })]) {
+      ctx = await firmApp(token);
+      for (const url of ['/api/firm/v1/today', '/api/firm/v1/jobs', '/api/firm/v1/me']) {
+        const res = await get(url);
+        expect(res.statusCode).toBe(404);
+        expect(res.json().code).toBe('not_found');
+      }
+      expect(ctx.upstream.seen).toEqual([]);
+      await ctx.app.close();
+    }
+  });
+
+  it('accepts a bearer token with ws (phone app)', async () => {
+    ctx = await firmApp();
+    const res = await get('/api/firm/v1/me', { authorization: `Bearer ${memberToken}` });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().csrfToken).toBeUndefined();
+  });
+});
+
+describe('GET /api/firm/v1/me', () => {
+  it('is the member from the token with the firm from identity and the CSRF token', async () => {
+    ctx = await firmApp(jwt({ ws: FIRM, ws_roles: ['accountant', 'contact'] }));
+    ctx.upstream.answers['identity GET /v1/firms/current'] = {
+      status: 200,
+      body: { id: FIRM, name: 'Sample Accounting Ltd', timezone: 'Europe/Sofia', version: 3 },
+    };
+    const res = await get('/api/firm/v1/me');
+    expect(res.statusCode).toBe(200);
+    const me = res.json();
+    expect(me).toMatchObject({
+      memberId: MEMBER,
+      firmId: FIRM,
+      roles: ['accountant'],
+      csrfToken: CSRF,
+    });
+    expect(me.firm).toEqual({ id: FIRM, name: 'Sample Accounting Ltd', timezone: 'Europe/Sofia' });
+    expect(me.permissions).toContain('job.read');
+    expect(me.permissions).not.toContain('firm.manage');
+    expect(me.partial).toBeUndefined();
+  });
+
+  it('still answers when identity is down (partial firm), and passes identity refusals on', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['identity GET /v1/firms/current'] = 'throw';
+    const down = await get('/api/firm/v1/me');
+    expect(down.statusCode).toBe(200);
+    expect(down.json()).toMatchObject({ partial: ['firm'], csrfToken: CSRF });
+    const inactive = { type: 'x', title: 'Forbidden', status: 403, code: 'member_inactive' };
+    ctx.upstream.answers['identity GET /v1/firms/current'] = { status: 403, body: inactive };
+    const refused = await get('/api/firm/v1/me');
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toEqual(inactive);
+  });
+});
+
+describe('composed screens', () => {
+  it('today joins insights counts and the lists, with labels, using the member token everywhere', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers[`insights GET /v1/today/${MEMBER}`] = { status: 200, body: today };
+    ctx.upstream.answers['work GET /v1/jobs'] = {
+      status: 200,
+      body: page([envelope('job', 'review')], { review: 1, waiting: 2 }),
+    };
+    ctx.upstream.answers['conversation GET /v1/triage-items'] = {
+      status: 403,
+      body: { code: 'permission_missing', status: 403 },
+    };
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/today',
+      headers: { cookie, 'accept-language': 'en' },
+    });
+    expect(res.statusCode).toBe(200);
+    const screen = res.json();
+    expect(screen.partial).toBeUndefined();
+    expect(screen.sections.map((s: { key: string }) => s.key)).toEqual([
+      'my-work',
+      'waiting-for-review',
+      'risk',
+      'my-time',
+      'my-jobs',
+    ]);
+    expect(screen.sections[0]).toEqual({
+      key: 'my-work',
+      count: 5,
+      items: [
+        { key: 'due-today', count: 1 },
+        { key: 'overdue', count: 2 },
+        { key: 'triage', count: 3 },
+      ],
+    });
+    const jobs = screen.sections[4];
+    expect(jobs.count).toBe(3);
+    expect(jobs.items[0].status.label).toBe('In review');
+    expect(jobs.items[0].actions[0].label).toBe('Approve');
+    expect(ctx.upstream.pathOf('work', '/v1/jobs')).toBe(`/v1/jobs?assignee=${MEMBER}&limit=10`);
+    expect(new Set(ctx.upstream.seen.map((s) => s.token))).toEqual(new Set([memberToken]));
+    expect(ctx.upstream.seen.every((s) => s.call.timeoutMs === 2000)).toBe(true);
+  });
+
+  it('a failing or slow part is partial, never a whole-page error', async () => {
+    ctx = await firmApp(memberToken, 30);
+    ctx.upstream.answers[`insights GET /v1/today/${MEMBER}`] = 'hang';
+    ctx.upstream.answers['work GET /v1/jobs'] = { status: 500, body: { code: 'boom' } };
+    ctx.upstream.answers['conversation GET /v1/triage-items'] = { status: 200, body: page([]) };
+    const res = await get('/api/firm/v1/today');
+    expect(res.statusCode).toBe(200);
+    // an accountant holds invoice.read, so the invoice counts are among what insights would have filled
+    expect(res.json().partial).toEqual([
+      'my-work',
+      'waiting-for-review',
+      'risk',
+      'my-time',
+      'invoices',
+      'my-jobs',
+    ]);
+    expect(res.json().sections.map((s: { key: string }) => s.key)).toEqual(['my-triage']);
+  });
+
+  it('client overview: the client read decides (404 unchanged), other parts degrade', async () => {
+    ctx = await firmApp();
+    const missing = { type: 'x', title: 'Not found', status: 404, code: 'not_found' };
+    ctx.upstream.answers[`practice GET /v1/clients/${CLIENT}`] = { status: 404, body: missing };
+    const gone = await get(`/api/firm/v1/clients/${CLIENT}/overview`);
+    expect(gone.statusCode).toBe(404);
+    expect(gone.json()).toEqual(missing);
+
+    ctx.upstream.answers[`practice GET /v1/clients/${CLIENT}`] = {
+      status: 200,
+      body: envelope('client', 'client', { id: CLIENT }),
+    };
+    ctx.upstream.answers['billing GET /v1/invoices'] = 'throw';
+    const res = await get(`/api/firm/v1/clients/${CLIENT}/overview`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().partial).toEqual(['invoices']);
+    expect(res.json().sections[0].items[0].status.label).toBe('Клиент');
+    expect(ctx.upstream.pathOf('practice', '/v1/contacts')).toBe(
+      `/v1/contacts?client=${CLIENT}&limit=50`,
+    );
+    expect((await get('/api/firm/v1/clients/not-a-uuid/overview')).statusCode).toBe(404);
+  });
+});
+
+describe('composed screens: triage, planner, reports, search, firm', () => {
+  it('triage: the inbox read decides permission, the lists use the member id', async () => {
+    ctx = await firmApp();
+    const denied = { status: 403, code: 'permission_missing', title: 'Forbidden', type: 'x' };
+    ctx.upstream.answers['conversation GET /v1/triage-items'] = { status: 403, body: denied };
+    const res = await get('/api/firm/v1/triage');
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual(denied);
+    const paths = ctx.upstream.seen.map((s) => s.call.path);
+    expect(paths).toContain(`/v1/triage-items?status=assigned&assignee=${MEMBER}&limit=10`);
+  });
+
+  it('planner: ISO week to its Monday; a bad week is 400', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['insights GET /v1/planner'] = {
+      status: 200,
+      body: {
+        weekStart: '2026-12-07',
+        weekEnd: '2026-12-13',
+        items: [{ date: '2026-12-08', kind: 'job_due', refId: CLIENT, state: 'review' }],
+        capacity: [],
+      },
+    };
+    const res = await get('/api/firm/v1/planner?week=2026-W50');
+    expect(res.statusCode).toBe(200);
+    expect(ctx.upstream.pathOf('insights', '/v1/planner')).toBe('/v1/planner?week=2026-12-07');
+    expect(res.json().sections[0].items[0].stateLabel).toBe('За преглед');
+    await get('/api/firm/v1/planner');
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe('/v1/planner?week=2026-12-09');
+    expect((await get('/api/firm/v1/planner?week=2026-W54')).statusCode).toBe(400);
+    expect(isoWeekMonday('2026-W53')).toBe('2026-12-28');
+    expect(isoWeekMonday('2027-W53')).toBeUndefined();
+    expect(isoWeekMonday('2026-W01')).toBe('2025-12-29');
+  });
+
+  it('reports: filters passed on; an insights 400 comes back unchanged', async () => {
+    ctx = await firmApp();
+    const bad = { type: 'x', title: 'Bad', status: 400, code: 'invalid_period' };
+    ctx.upstream.answers['insights GET /v1/reports/wip'] = { status: 400, body: bad };
+    const res = await get('/api/firm/v1/reports/wip?from=2026-12-31&to=2026-01-01&x=1');
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual(bad);
+    expect(ctx.upstream.pathOf('insights', '/v1/reports')).toBe(
+      '/v1/reports/wip?from=2026-12-31&to=2026-01-01',
+    );
+    ctx.upstream.answers['insights GET /v1/reports/wip'] = {
+      status: 200,
+      body: {
+        name: 'wip',
+        asOf: today.asOf,
+        rows: [{ clientId: CLIENT }],
+        totals: { hours: '3.00' },
+      },
+    };
+    const ok = await get('/api/firm/v1/reports/wip');
+    expect(ok.json().sections).toEqual([
+      { key: 'rows', count: 1, items: [{ clientId: CLIENT }] },
+      { key: 'totals', items: [{ hours: '3.00' }] },
+    ]);
+  });
+});
+
+describe('composed screens: search and firm settings', () => {
+  it('search: hit types become record types; too short is 400; insights down is partial', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['insights GET /v1/search'] = {
+      status: 200,
+      body: {
+        items: [
+          { type: 'client', id: CLIENT, label: 'Sample Trade EOOD', state: 'client' },
+          { type: 'planet', id: CLIENT, label: 'x' },
+        ],
+      },
+    };
+    const res = await get('/api/firm/v1/search?q=sample');
+    expect(res.json()).toEqual({
+      items: [
+        {
+          type: 'clients',
+          id: CLIENT,
+          title: 'Sample Trade EOOD',
+          state: 'client',
+          stateLabel: 'Клиент',
+        },
+      ],
+    });
+    expect(ctx.upstream.pathOf('insights', '/v1/search')).toBe('/v1/search?q=sample&limit=20');
+    expect((await get('/api/firm/v1/search?q=a')).statusCode).toBe(400);
+    ctx.upstream.answers['insights GET /v1/search'] = { status: 503, body: { code: 'boom' } };
+    const down = await get('/api/firm/v1/search?q=sample');
+    expect(down.statusCode).toBe(200);
+    expect(down.json()).toEqual({ items: [], partial: ['search'] });
+  });
+
+  it('firm settings: ETag passed on, PATCH sends If-Match and a merge patch, conflicts unchanged', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['identity GET /v1/firms/current'] = {
+      status: 200,
+      body: { id: FIRM, name: 'Sample Accounting Ltd' },
+      etag: '"3"',
+    };
+    const read = await get('/api/firm/v1/firm');
+    expect(read.headers.etag).toBe('"3"');
+    const conflict = {
+      type: 'x',
+      title: 'Conflict',
+      status: 409,
+      code: 'record_changed',
+      currentVersion: 4,
+    };
+    ctx.upstream.answers['identity PATCH /v1/firms/current'] = { status: 409, body: conflict };
+    const res = await ctx.app.inject({
+      method: 'PATCH',
+      url: '/api/firm/v1/firm',
+      headers: {
+        cookie,
+        'x-csrf-token': CSRF,
+        'if-match': '"3"',
+        'content-type': 'application/merge-patch+json',
+      },
+      payload: JSON.stringify({ timezone: 'Europe/Sofia' }),
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual(conflict);
+    const call = ctx.upstream.seen.at(-1)?.call;
+    expect(call).toMatchObject({
+      method: 'PATCH',
+      body: { timezone: 'Europe/Sofia' },
+      headers: { 'if-match': '"3"', 'content-type': 'application/merge-patch+json' },
+    });
+  });
+});

@@ -29,6 +29,15 @@ const Schema = z.object({
   /** "Download my data": exports allowed per user in one window. */
   EXPORT_RATE_LIMIT: z.coerce.number().int().positive().default(3),
   EXPORT_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(3600),
+  /** Firm workspace services (AX13): `/api/firm/v1` passes records to them and composes screens from them. */
+  PRACTICE_URL: z.string().url().default('http://localhost:8091'),
+  WORK_URL: z.string().url().default('http://localhost:8092'),
+  CONVERSATION_URL: z.string().url().default('http://localhost:8093'),
+  COMPLIANCE_URL: z.string().url().default('http://localhost:8094'),
+  INSIGHTS_URL: z.string().url().default('http://localhost:8095'),
+  BILLING_URL: z.string().url().default('http://localhost:8096'),
+  /** Deadline of each call a composed firm screen makes; a slower part comes back in `partial`. */
+  FIRM_SCREEN_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
   /** tax-engine: only the public `POST /v1/estimate` is called from here, without a token. */
   TAX_ENGINE_URL: z.string().url().default('http://localhost:8083'),
   /** Anonymous estimates allowed per client address in one window. */

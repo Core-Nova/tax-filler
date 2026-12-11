@@ -9,9 +9,14 @@ export interface RecordCall {
   path: string;
   body?: unknown;
   headers: Record<string, string>;
+  /** Deadline of the call (composed screens: 2 s); the default of `callJson` otherwise. */
+  timeoutMs?: number;
 }
 
-/** Calls to the firm services on behalf of the signed-in member. An interface so tests can fake it. */
+/**
+ * Calls to the firm services on behalf of the signed-in member: record operations and the reads the composed screens
+ * make (insights, identity's firm). An interface so tests can fake it.
+ */
 export interface RecordUpstream {
   call(service: FirmService, token: string, call: RecordCall): Promise<UpstreamResponse>;
 }
@@ -30,6 +35,7 @@ export class HttpRecordUpstream implements RecordUpstream {
       path: call.path,
       body: call.body,
       headers: call.headers,
+      ...(call.timeoutMs ? { timeoutMs: call.timeoutMs } : {}),
     });
   }
 }

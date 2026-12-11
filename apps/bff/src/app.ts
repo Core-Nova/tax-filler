@@ -18,6 +18,7 @@ import { registerVersionRoute } from './routes/version.js';
 import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
 import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
 import { type DelegationDeps, registerDelegationRoutes } from './routes/delegation.js';
+import { type FirmDeps, registerFirmRoutes } from './routes/firm.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerClientVersionCheck } from './clientVersion.js';
 import { registerFlagRoutes } from './routes/flags.js';
@@ -62,6 +63,8 @@ export interface Deps {
   account?: Omit<AccountDeps, 'endSession'>;
   /** Invitations, grants and "acting as" a client (PV10); when absent those routes do not exist. */
   delegation?: DelegationDeps;
+  /** The firm workspace `/api/firm/v1` (AX13): screens, me, firm and records; when absent those routes do not exist. */
+  firm?: FirmDeps;
   /** Where the logger writes (tests capture it); standard output when absent. */
   logStream?: NodeJS.WritableStream;
   /** Keeps access tokens fresh; defaults to in-process single flight (production adds the Redis lock). */
@@ -158,12 +161,13 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     reply.header('access-control-allow-credentials', 'true');
     reply.header('vary', 'Origin');
     // the web app reads the file name of a download (the data export) and the wait after a 429/503
-    reply.header('access-control-expose-headers', 'content-disposition,retry-after');
+    // ...and a firm record's version and new address (ETag, Location)
+    reply.header('access-control-expose-headers', 'content-disposition,retry-after,etag,location');
     if (req.method === 'OPTIONS') {
       reply.header('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE');
       reply.header(
         'access-control-allow-headers',
-        'content-type,x-csrf-token,x-request-id,if-match,x-client-version,x-client-platform',
+        'content-type,x-csrf-token,x-request-id,if-match,idempotency-key,x-client-version,x-client-platform',
       );
       reply.header('access-control-max-age', '600');
       return reply.code(204).send();
@@ -248,6 +252,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   registerVersionRoute(app, deps.buildInfo);
   // after the authentication hook: its own hook swaps in the acting token on case routes (finish and prepare too, so before them)
   if (deps.delegation) registerDelegationRoutes(app, deps.delegation);
+  if (deps.firm) registerFirmRoutes(app, deps.firm);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);

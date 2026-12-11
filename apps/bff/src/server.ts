@@ -10,6 +10,7 @@ import { HttpVersionClient } from './clients/version.js';
 import { SystemVersionsService } from './services/systemVersions.js';
 import { HttpEstimateClient } from './clients/estimate.js';
 import { HttpFinishFilingClient } from './clients/finishFiling.js';
+import { HttpRecordUpstream } from './clients/records.js';
 import { HttpSubmissionClient } from './clients/submission.js';
 import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
 import { HttpOidcClient, adminOidcSettings } from './oidc.js';
@@ -23,6 +24,9 @@ import { buildClientFlagService } from './services/flags.js';
 import { EstimateService } from './services/estimate.js';
 import { ApprovalService } from './services/approval.js';
 import { FinishService } from './services/finish.js';
+import { FirmAccountService } from './services/firmAccount.js';
+import { FirmScreenService } from './services/firmScreens.js';
+import { RecordProxy } from './services/records.js';
 import { HomeService } from './services/home.js';
 import { PrepareService } from './services/prepare.js';
 import { RedisRateLimiter } from './rateLimit.js';
@@ -42,6 +46,17 @@ const store = new RedisSessionStore(redis);
 const identityDelegation = new HttpIdentityDelegationClient(config.IDENTITY_INTERNAL_URL, {
   clientId: config.CLIENT_ID,
   clientSecret: config.CLIENT_SECRET,
+});
+// the firm services by owner name (RECORD_OWNERS); insights only serves the composed screens
+const firmUpstream = new HttpRecordUpstream({
+  identity: config.IDENTITY_INTERNAL_URL,
+  practice: config.PRACTICE_URL,
+  work: config.WORK_URL,
+  conversation: config.CONVERSATION_URL,
+  compliance: config.COMPLIANCE_URL,
+  billing: config.BILLING_URL,
+  document: config.DOCUMENT_URL,
+  insights: config.INSIGHTS_URL,
 });
 const app = await buildApp({
   config,
@@ -81,6 +96,14 @@ const app = await buildApp({
       idleSeconds: config.SESSION_IDLE_MINUTES * 60,
       now: Date.now,
     }),
+  },
+  firm: {
+    records: new RecordProxy(firmUpstream),
+    screens: new FirmScreenService(firmUpstream, {
+      timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
+      log: (entry) => console.warn(JSON.stringify({ msg: 'firm screen part failed', ...entry })),
+    }),
+    account: new FirmAccountService(firmUpstream, config.FIRM_SCREEN_TIMEOUT_MS),
   },
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {
     limit: config.ESTIMATE_RATE_LIMIT,

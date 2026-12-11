@@ -14,6 +14,8 @@ for each downstream service, Redis for web sessions. Shares a workspace with
 ## Contracts
 
 - [openapi/bff.yaml](../../contracts/openapi/bff.yaml): the client-facing API, built routes, error codes, concurrency
+- [openapi/bff-firm.yaml](../../contracts/openapi/bff-firm.yaml): the firm workspace (`/api/firm/v1`, built) and the
+  client portal (`/api/portal/v1`, not built yet)
 - [questions/README.md](../../contracts/questions/README.md): the interview step the BFF relays
 - [documents/README.md](../../contracts/documents/README.md): the documents page end to end
 
@@ -47,6 +49,9 @@ GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sig
 /api/admin/usage/* → admin-service (ADMIN, ANALYST)
 GET  /api/admin/system/versions → every service's public GET /version in parallel, with a drift flag (ADMIN; PV22)
 GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
+
+/api/firm/v1/today|triage|planner|reports/{name}|search|clients/{id}/overview|me|firm → composed (section "Firm workspace")
+/api/firm/v1/{records}[/{id}[/transitions|/history]|/bulk] → owning firm service (record pattern, AX13)
 
 GET  /api/v1/health · GET /api/v1/flags      → flags for the caller (anonymous allowed)
 POST /api/v1/auth/login|callback|logout      → web sign-in (OIDC code flow)
@@ -201,3 +206,37 @@ or ended: 403 `grant_expired`, 404 `grant_not_found`) drops the context and answ
 (502, 503 `audit_unavailable`) keeps it. `GET /api/v1/me` shows `acting` (grant, client id, ends; no token). Cookie
 sessions only (a bearer caller gets 409 `session_required`). Logged: user id and grant id when acting starts; never a
 token or code. Test `test/delegation.test.ts`. No client screens yet (AC/N phases).
+
+## Firm workspace (AX13 slice A)
+
+`/api/firm/v1` per [bff-firm.yaml](../../contracts/openapi/bff-firm.yaml) (dep `firm` in `buildApp`): `routes/firm.ts`
+(screens, `me`, `firm`), `routes/firmRecords.ts` (record routes), `routes/firmContext.ts` (gate, caller),
+`services/firmScreens.ts` + `services/fanOut.ts` (composition), `services/firmAccount.ts`, `services/firmClaims.ts`,
+`services/records.ts` (`RecordProxy`, labels), `clients/records.ts` (one HTTP client for every firm service, base URLs
+`PRACTICE_URL` ... `INSIGHTS_URL`, identity and document from their existing variables).
+
+- **Gate.** After authentication and CSRF (the global hook: cookie sessions send `X-CSRF-Token` on changes, bearer
+  tokens do not), `/api/firm/` needs a token with `ws` and a firm role in `ws_roles`; none, or only `contact`, is 404
+  `not_found`; no session is 401. The claims are read from the access token on every request (`firmClaimsOf`), so a
+  refreshed token's new firm counts at once. The member's own token goes to every service (never an acting token).
+- **Member id** is the token `sub`: the id the firm services store for assignees and preparers and insights' `today/{memberId}`.
+  `assignee=me` in a list becomes it. `GET /me` adds the permissions the `ws_roles` hold outright (`@taxfiller/authz`)
+  and the firm from identity `/v1/firms/current` (identity refusing is the answer; identity down is `partial: [firm]`).
+- **Screens** (`today`, `triage`, `planner`, `reports/{name}`, `search`, `clients/{id}/overview`) read their parts in
+  parallel, each with `FIRM_SCREEN_TIMEOUT_MS` (2 s). A part that throws, times out or answers 401 or 5xx puts its
+  section names in `partial` (the service and status are logged, never a body or id); a secondary part's 403 or 404
+  leaves its section out; the main read's client errors (the client of an overview, the inbox, the report, the
+  planner, the search) are the answer, passed on unchanged. Sections: today `my-work`, `waiting-for-review`, `risk`,
+  `my-time`, `invoices` (insights counts), `my-jobs`, `my-triage`; triage `new`, `assigned-to-me`, `snoozed`; planner
+  `items`, `capacity` (ISO week to its Monday); reports `rows`, `totals`; overview `group`, `entities`, `people`, `facts`,
+  `jobs`, `requests`, `invoices`. Search maps insights hit types to record types and answers `{items, partial?}`.
+- **Records.** Every `RecordType` goes to its owner (`RECORD_OWNERS`) under `/v1/<type>`; only the contract's list
+  filters are passed; `If-Match` (`"7"`, `7`, `W/"7"`) and `Idempotency-Key` (UUID) are checked for shape and passed on,
+  bodies as JSON or `application/merge-patch+json`. The answer keeps its status and body: problems unchanged
+  (`record_changed` with `currentVersion`, `record_locked` with `lockReason`, deny reasons), 503 `audit_unavailable`
+  stays; a service's 401 or 5xx is 502 `upstream_error`, no answer 502 `upstream_unavailable`. `ETag` is the service's,
+  else the envelope `version`; a 201 gets `Location: /api/firm/v1/<type>/<id>`. Labels (`bg`, `en` by `Accept-Language`)
+  come from `models/recordCopy.ts`, which covers every status of every service's state machine.
+- **Contract test.** `test/firmContract.test.ts` reads bff-firm.yaml and fails when a firm operation is not served or a
+  served firm route is not in the contract (`events` is pending, slice B). Other tests: `test/firmScreens.test.ts`,
+  `test/firmRecords.test.ts` (harness `test/firmHarness.ts`).

@@ -84,8 +84,13 @@ function withLabel(entry: unknown, keys: (key: string) => string[], language: La
   return text ? { ...item, label: text } : entry;
 }
 
+/** The label of a status key of a record type (`jobs`, `facts`), or undefined when the catalogue has none. */
+export function statusLabel(type: string, key: string, language: Language): string | undefined {
+  return label([`${type}.status.${key}`], language);
+}
+
 /** One envelope with `label` on its status and actions, from the copy catalogue; unknown keys stay unlabelled. */
-function labelEnvelope(envelope: unknown, type: RecordType, language: Language): unknown {
+function labelEnvelope(envelope: unknown, type: string, language: Language): unknown {
   if (typeof envelope !== 'object' || envelope === null || !('status' in envelope)) return envelope;
   const record = envelope as Record<string, unknown>;
   const actions = Array.isArray(record.actions)
@@ -98,7 +103,7 @@ function labelEnvelope(envelope: unknown, type: RecordType, language: Language):
 }
 
 /** Labels an answer: an envelope, a page of envelopes, or anything else (problems, history) unchanged. */
-export function withLabels(body: unknown, type: RecordType, language: Language): unknown {
+export function withLabels(body: unknown, type: string, language: Language): unknown {
   if (typeof body !== 'object' || body === null) return body;
   const page = body as Record<string, unknown>;
   if (Array.isArray(page.items) && 'nextCursor' in page) {
@@ -123,6 +128,41 @@ export class RecordProxy {
   ): Promise<UpstreamResponse> {
     const res = await this.upstream.call(RECORD_OWNERS[type], token, recordCall(type, op, headers));
     if (res.status >= 400 || op.kind === 'history') return res;
-    return { status: res.status, body: withLabels(res.body, type, language) };
+    return { ...res, body: withLabels(res.body, type, language) };
   }
+}
+
+/** The filters of a record list, as the browser may send them (validated by the route). */
+export interface ListFilters {
+  q?: string | undefined;
+  sort?: string | undefined;
+  limit?: number | undefined;
+  cursor?: string | undefined;
+  status?: string | undefined;
+  assignee?: string | undefined;
+  client?: string | undefined;
+  entity?: string | undefined;
+}
+
+/**
+ * The query string of a list call: only the contract's filters, in a fixed order; `assignee=me` becomes the member's
+ * own id (token `sub`), the id the services store.
+ */
+export function listQuery(filters: ListFilters, memberId: string): string {
+  const query = new URLSearchParams();
+  for (const key of [
+    'status',
+    'assignee',
+    'client',
+    'entity',
+    'q',
+    'sort',
+    'limit',
+    'cursor',
+  ] as const) {
+    const value = filters[key];
+    if (value === undefined || value === '') continue;
+    query.set(key, key === 'assignee' && value === 'me' ? memberId : String(value));
+  }
+  return query.toString();
 }

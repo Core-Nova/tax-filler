@@ -722,6 +722,10 @@ export interface components {
             defaultLanguage?: "bg" | "en";
             timezone?: string;
         };
+        /**
+         * @description `memberId` is the member's account id (token `sub`), the id the firm services use for assignees and preparers.
+         *     `roles` are the token's `ws_roles`; `permissions` follow from them by the catalogue (contracts/permissions).
+         */
         Me: {
             /** Format: uuid */
             memberId: string;
@@ -733,6 +737,9 @@ export interface components {
             permissions?: string[];
             /** @description Cookie sessions only */
             csrfToken: string;
+            /** @description The active firm from identity-service; absent when identity did not answer in time (then `partial` is `[firm]`) */
+            firm?: components["schemas"]["Firm"];
+            partial?: components["schemas"]["Partial"];
         };
         /** @enum {string} */
         TodoKind: "sign" | "approve" | "poa" | "meeting" | "request_item" | "pay";

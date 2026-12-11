@@ -1,0 +1,130 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import {
+  IfMatch,
+  PlannerQuery,
+  RecordBody,
+  RecordIdParams,
+  ReportParams,
+  ReportQuery,
+  SearchQuery,
+} from '../schemas/firm.js';
+import type { FirmAccountService } from '../services/firmAccount.js';
+import {
+  isoWeekMonday,
+  type FirmScreenService,
+  type ScreenOutcome,
+} from '../services/firmScreens.js';
+import type { RecordProxy } from '../services/records.js';
+import { callerOf, firmGate, upstreamOr502 } from './firmContext.js';
+import { registerFirmRecordRoutes } from './firmRecords.js';
+import { invalid, passThrough, problem } from './problem.js';
+
+export interface FirmDeps {
+  records: RecordProxy;
+  screens: FirmScreenService;
+  account: FirmAccountService;
+  /** Today's date (`YYYY-MM-DD`) for the planner's default week; tests fix it. */
+  today?: () => string;
+}
+
+const MERGE_PATCH = 'application/merge-patch+json';
+
+/** JSON Merge Patch bodies (RFC 7396) are JSON; an unreadable one is 400 `malformed_request`. */
+function registerMergePatchParser(app: FastifyInstance) {
+  if (app.hasContentTypeParser(MERGE_PATCH)) return;
+  app.addContentTypeParser(MERGE_PATCH, { parseAs: 'string' }, (_req, body, done) => {
+    try {
+      done(null, body === '' ? undefined : JSON.parse(body as string));
+    } catch {
+      done(Object.assign(new Error('malformed merge patch'), { statusCode: 400 }), undefined);
+    }
+  });
+}
+
+/** Sends a composed screen, or the refusal of its main read unchanged. */
+function sendScreen<T>(req: FastifyRequest, reply: FastifyReply, outcome: ScreenOutcome<T>) {
+  if (!outcome.ok) return passThrough(req, reply, outcome.response);
+  return reply.code(200).send(outcome.value);
+}
+
+function utcToday(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function registerScreenRoutes(app: FastifyInstance, deps: FirmDeps) {
+  const { screens } = deps;
+  const today = deps.today ?? utcToday;
+
+  app.get('/api/firm/v1/today', async (req, reply) =>
+    sendScreen(req, reply, await screens.today(callerOf(req))),
+  );
+
+  app.get('/api/firm/v1/triage', async (req, reply) =>
+    sendScreen(req, reply, await screens.triage(callerOf(req))),
+  );
+
+  app.get('/api/firm/v1/planner', async (req, reply) => {
+    const query = PlannerQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    const monday = query.data.week ? isoWeekMonday(query.data.week) : today();
+    if (!monday) return invalid(req, reply);
+    return sendScreen(req, reply, await screens.planner(callerOf(req), monday));
+  });
+
+  app.get('/api/firm/v1/reports/:name', async (req, reply) => {
+    const params = ReportParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'not_found', 'Not found');
+    const query = ReportQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    return sendScreen(
+      req,
+      reply,
+      await screens.report(callerOf(req), params.data.name, query.data),
+    );
+  });
+
+  app.get('/api/firm/v1/search', async (req, reply) => {
+    const query = SearchQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    return sendScreen(req, reply, await screens.search(callerOf(req), query.data.q));
+  });
+
+  app.get('/api/firm/v1/clients/:id/overview', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return problem(req, reply, 404, 'not_found', 'Not found');
+    return sendScreen(req, reply, await screens.clientOverview(callerOf(req), params.data.id));
+  });
+}
+
+function registerAccountRoutes(app: FastifyInstance, { account }: FirmDeps) {
+  app.get('/api/firm/v1/me', async (req, reply) => {
+    const caller = callerOf(req);
+    const csrf = req.auth?.via === 'cookie' ? req.auth.session?.csrfToken : undefined;
+    return sendScreen(req, reply, await account.me(caller.token, caller.claims, csrf));
+  });
+
+  app.get('/api/firm/v1/firm', async (req, reply) =>
+    upstreamOr502(req, reply, () => account.firm(callerOf(req).token)),
+  );
+
+  app.patch('/api/firm/v1/firm', async (req, reply) => {
+    const ifMatch = IfMatch.safeParse(req.headers['if-match']);
+    const body = RecordBody.safeParse(req.body);
+    if (!ifMatch.success || !body.success) return invalid(req, reply);
+    return upstreamOr502(req, reply, () =>
+      account.changeFirm(callerOf(req).token, body.data, ifMatch.data),
+    );
+  });
+}
+
+/**
+ * `/api/firm/v1` (AX13 slice A): composed screens, the member and the firm, and the record routes of every record
+ * type. Register after the authentication hook (it runs the firm gate after it; CSRF is checked there).
+ */
+export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
+  registerMergePatchParser(app);
+  app.addHook('preHandler', firmGate);
+  registerScreenRoutes(app, deps);
+  registerAccountRoutes(app, deps);
+  registerFirmRecordRoutes(app, deps.records);
+}

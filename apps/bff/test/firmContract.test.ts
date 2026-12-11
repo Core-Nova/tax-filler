@@ -1,0 +1,71 @@
+// The firm routes the BFF serves match contracts/openapi/bff-firm.yaml (AX13): every firm operation of the contract is
+// served, and the BFF serves no firm route the contract does not describe. The portal module and the event stream come
+// with slice B; they are listed in PENDING until then.
+import { readFileSync } from 'node:fs';
+import Fastify from 'fastify';
+import { describe, expect, it } from 'vitest';
+import type { RecordUpstream } from '../src/clients/records.js';
+import { registerFirmRoutes } from '../src/routes/firm.js';
+import { FirmAccountService } from '../src/services/firmAccount.js';
+import { FirmScreenService } from '../src/services/firmScreens.js';
+import { RecordProxy } from '../src/services/records.js';
+
+const CONTRACT = new URL('../../../contracts/openapi/bff-firm.yaml', import.meta.url);
+
+/** Operations of the contract that a later slice builds (AX13 slice B). */
+const PENDING = new Set(['GET /api/firm/v1/events']);
+
+/** `METHOD /path` of every operation under `paths:`, read line by line (paths at 2 spaces, methods at 4). */
+function contractOperations(yaml: string): string[] {
+  const ops: string[] = [];
+  let path: string | undefined;
+  for (const line of yaml.split(/\r?\n/)) {
+    if (/^\S/.test(line) && !line.startsWith('paths:')) path = undefined;
+    const pathMatch = /^ {2}(\/\S*):\s*$/.exec(line);
+    if (pathMatch) path = pathMatch[1];
+    const method = /^ {4}(get|put|post|patch|delete):\s*$/.exec(line)?.[1];
+    if (path && method) ops.push(`${method.toUpperCase()} ${path.replace(/\{(\w+)\}/g, ':$1')}`);
+  }
+  return ops;
+}
+
+const unused = {} as RecordUpstream;
+
+async function servedFirmRoutes(): Promise<string[]> {
+  const app = Fastify();
+  const routes: string[] = [];
+  app.addHook('onRoute', (route) => {
+    const methods = Array.isArray(route.method) ? route.method : [route.method];
+    for (const m of methods) if (m !== 'HEAD') routes.push(`${m} ${route.url}`);
+  });
+  registerFirmRoutes(app, {
+    records: new RecordProxy(unused),
+    screens: new FirmScreenService(unused, { timeoutMs: 1 }),
+    account: new FirmAccountService(unused, 1),
+  });
+  await app.ready();
+  await app.close();
+  return routes;
+}
+
+describe('firm routes match bff-firm.yaml', () => {
+  const contract = contractOperations(readFileSync(CONTRACT, 'utf8')).filter((op) =>
+    op.includes(' /api/firm/'),
+  );
+
+  it('reads the contract', () => {
+    expect(contract).toContain('GET /api/firm/v1/:records');
+    expect(contract).toContain('PATCH /api/firm/v1/firm');
+    expect(contract.length).toBeGreaterThan(15);
+  });
+
+  it('serves every firm operation of the contract and nothing else', async () => {
+    const served = await servedFirmRoutes();
+    const expected = contract.filter((op) => !PENDING.has(op)).sort();
+    expect([...served].sort()).toEqual(expected);
+  });
+
+  it('pending operations are still in the contract (drop them here once built)', () => {
+    for (const op of PENDING) expect(contract).toContain(op);
+  });
+});

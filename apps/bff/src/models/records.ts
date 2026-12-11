@@ -7,7 +7,14 @@ import type { BffFirmApi, RecordEnvelope, RecordPage, RecordType } from '@taxfil
 export type { RecordEnvelope, RecordPage, RecordType };
 
 export type FirmService =
-  'identity' | 'practice' | 'work' | 'conversation' | 'compliance' | 'billing' | 'document';
+  | 'identity'
+  | 'practice'
+  | 'work'
+  | 'conversation'
+  | 'compliance'
+  | 'billing'
+  | 'document'
+  | 'insights';
 
 /** The owner of every record type; the service answers the same path under `/v1/<type>`. */
 export const RECORD_OWNERS: Record<RecordType, FirmService> = {

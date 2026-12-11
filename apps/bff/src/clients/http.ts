@@ -35,5 +35,6 @@ export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
   } catch {
     parsed = undefined;
   }
-  return { status: res.status, body: parsed };
+  const etag = res.headers.get('etag');
+  return etag ? { status: res.status, body: parsed, etag } : { status: res.status, body: parsed };
 }

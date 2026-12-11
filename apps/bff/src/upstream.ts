@@ -2,6 +2,8 @@
 export interface UpstreamResponse {
   status: number;
   body: unknown;
+  /** The upstream `ETag`, when it sent one (the firm record and firm settings routes pass it on). */
+  etag?: string;
 }
 
 /** What goes with an answer besides its value: the If-Match header and the optional page view. */

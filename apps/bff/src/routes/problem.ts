@@ -73,3 +73,33 @@ export function problemWith(
       ...(failure.parts ? { parts: failure.parts } : {}),
     });
 }
+
+/** The record `version` of an envelope as an `ETag` value (`"7"`), when the service sent none. */
+function versionTag(body: unknown): string | undefined {
+  const version = (body as { version?: unknown } | undefined)?.version;
+  return typeof version === 'number' ? `"${version}"` : undefined;
+}
+
+/**
+ * Passes a firm service's answer on as it is (AX13, bff-firm.yaml "Errors"): a 2xx with its body and `ETag`; a client
+ * error with its status and problem body unchanged (`record_changed` with `currentVersion`, `record_locked` with
+ * `lockReason`, deny reasons); 503 `audit_unavailable` stays 503. A 401 from a service and any other 5xx are the BFF's
+ * problem, not the caller's: 502 `upstream_error`.
+ */
+export function passThrough(req: FastifyRequest, reply: FastifyReply, res: UpstreamResponse) {
+  const code = (res.body as { code?: unknown } | undefined)?.code;
+  if (res.status >= 200 && res.status < 300) {
+    const etag = res.etag ?? versionTag(res.body);
+    if (etag) reply.header('etag', etag);
+    return res.status === 204 || res.body === undefined
+      ? reply.code(res.status).send()
+      : reply.code(res.status).send(res.body);
+  }
+  const clientError = res.status >= 400 && res.status < 500 && res.status !== 401;
+  const auditDown = res.status === 503 && code === 'audit_unavailable';
+  if ((clientError || auditDown) && typeof code === 'string') {
+    return reply.code(res.status).type('application/problem+json').send(res.body);
+  }
+  if (clientError) return problem(req, reply, res.status, 'request_failed', 'Request failed');
+  return problem(req, reply, 502, 'upstream_error', 'Please try again');
+}
