@@ -4,6 +4,7 @@ import { createNativeCamera } from './camera';
 import { createNativeFiles } from './files';
 import { createNativeHaptics } from './haptics';
 import { createNativeSecureStorage } from './secureStorage';
+import { createNativeLiveEvents } from './liveEvents';
 import { createNativeShare } from './share';
 
 export function createNativeAdapters(): PlatformAdapters {
@@ -14,5 +15,6 @@ export function createNativeAdapters(): PlatformAdapters {
     share: createNativeShare(),
     biometrics: createNativeBiometrics(),
     haptics: createNativeHaptics(),
+    liveEvents: createNativeLiveEvents(),
   };
 }

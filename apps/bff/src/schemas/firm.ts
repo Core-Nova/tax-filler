@@ -71,3 +71,25 @@ export const ReportQuery = z.object({
   client: Uuid.optional(),
   member: Uuid.optional(),
 });
+
+const ChecklistItem = z.object({ text: z.string().min(1).max(200), done: z.boolean() }).strip();
+
+/** A job's checklist as saved: the steps (at most 50); who ticked a step and when is the service's to set. */
+export const ChecklistBody = z.object({ items: z.array(ChecklistItem).max(50) }).strict();
+
+/** `service:type:id` of the record a comment thread belongs to. */
+export const RecordRef = z.string().regex(/^[a-z]+:[a-z-]+:[0-9a-f-]{36}$/);
+
+export const CommentsQuery = z.object({
+  record: RecordRef,
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export const CommentBody = z
+  .object({
+    record: RecordRef,
+    body: z.string().min(1).max(5000),
+    mentions: z.array(Uuid).max(20).optional(),
+  })
+  .strict();

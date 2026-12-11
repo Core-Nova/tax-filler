@@ -1,8 +1,9 @@
+import { type Href, useRouter } from 'expo-router';
 import { useAuth, useI18n } from '../../../providers';
 import { useCopy } from '../hooks/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
 import { useLoad } from '../hooks/useLoad';
-import { canSeeSettings } from '../model/more';
+import { can, canSeeSettings } from '../model/more';
 import { FirmFrame } from './FirmParts';
 import { MoreView, SettingsCard } from './MoreView';
 
@@ -19,6 +20,7 @@ export function MoreScreen() {
   const { signOut } = useAuth();
   const { t, toggle } = useI18n();
   const copyOf = useCopy();
+  const router = useRouter();
   return (
     <FirmFrame title={copyOf('firm.more.title')}>
       <MoreView
@@ -27,6 +29,12 @@ export function MoreScreen() {
         onToggleLang={toggle}
         langLabel={t('lang.switch')}
         onSignOut={() => void signOut()}
+        onOpenPipelines={
+          can(me, 'job.read') ? () => router.push('/firm/pipelines' as Href) : undefined
+        }
+        onOpenReports={
+          can(me, 'report.read') ? () => router.push('/firm/reports' as Href) : undefined
+        }
       />
     </FirmFrame>
   );

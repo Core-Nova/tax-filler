@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { useCopy } from '../hooks/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
 import { useLoad } from '../hooks/useLoad';
+import { useLiveRefresh } from '../hooks/FirmLive';
 import { useI18n } from '../../../providers';
 import { FirmFrame, LoadGate } from './FirmParts';
 import { TodayView } from './TodayView';
@@ -14,6 +15,7 @@ export function TodayScreen() {
   const { lang } = useI18n();
   const copyOf = useCopy();
   const { state, reload } = useLoad(() => api.today(), lang);
+  useLiveRefresh(reload, ['job', 'triage-item', 'approval', 'deadline', 'timesheet', 'invoice']);
   const open = useCallback(
     (type: string, id: string) => router.push(`/firm/record/${type}/${id}` as Href),
     [router],

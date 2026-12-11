@@ -29,11 +29,13 @@ export interface RecordPanelProps {
   /** Asks the caller to fetch the record again (offered after `record_changed`). */
   onReload?: () => void;
   language: Language;
+  /** Action keys the caller shows itself (job review moves): the panel leaves their buttons out. */
+  hideActions?: readonly string[];
 }
 
 /** The record panel of the firm workspace: status, fields, edit with a check step, actions, lock and history. */
 export function RecordPanel(props: RecordPanelProps) {
-  const { record, fields, history, onReload, language } = props;
+  const { record, fields, history, onReload, language, hideActions = [] } = props;
   const colors = useColors();
   const panel = useRecordPanel(record, fields, props);
   const message = panel.problem ? conflictMessage(panel.problem) : null;
@@ -86,7 +88,7 @@ export function RecordPanel(props: RecordPanelProps) {
         ) : null}
         {panel.mode === 'view' ? (
           <ActionBar
-            buttons={actionButtons(record.actions)}
+            buttons={actionButtons(record.actions).filter((b) => !hideActions.includes(b.key))}
             canEdit={!locked && canEdit(record.actions)}
             language={language}
             onEdit={panel.startEdit}

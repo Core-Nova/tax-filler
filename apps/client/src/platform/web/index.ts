@@ -4,6 +4,7 @@ import { createWebCamera } from './camera';
 import { createWebFiles } from './files';
 import { createWebHaptics } from './haptics';
 import { createWebSecureStorage } from './secureStorage';
+import { createWebLiveEvents } from './liveEvents';
 import { createWebShare } from './share';
 
 export function createWebAdapters(): PlatformAdapters {
@@ -14,5 +15,6 @@ export function createWebAdapters(): PlatformAdapters {
     share: createWebShare(),
     biometrics: createWebBiometrics(),
     haptics: createWebHaptics(),
+    liveEvents: createWebLiveEvents(),
   };
 }

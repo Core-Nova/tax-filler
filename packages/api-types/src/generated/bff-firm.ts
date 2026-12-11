@@ -158,6 +158,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/jobs/{id}/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The checklist of a job */
+        get: operations["getJobChecklist"];
+        /** Tick, add or reorder checklist steps */
+        put: operations["saveJobChecklist"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The comment thread of a record, oldest first */
+        get: operations["listComments"];
+        put?: never;
+        /** Comment on a record, mentioning colleagues */
+        post: operations["createComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/{records}": {
         parameters: {
             query?: never;
@@ -717,6 +753,53 @@ export interface components {
             sections: components["schemas"]["Section"][];
             partial?: components["schemas"]["Partial"];
         };
+        ChecklistItem: {
+            text: string;
+            done: boolean;
+            /** Format: uuid */
+            readonly doneBy?: string;
+            /** Format: date-time */
+            readonly doneAt?: string;
+        };
+        Checklist: {
+            /** Format: uuid */
+            jobId: string;
+            /** @description Sent back as `If-Match` when saving */
+            version: number;
+            items: components["schemas"]["ChecklistItem"][];
+            lock?: components["schemas"]["Lock"];
+        };
+        ChecklistInput: {
+            items: components["schemas"]["ChecklistItem"][];
+        };
+        CommentInput: {
+            /** @example work:job:2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a */
+            record: string;
+            /** @description Personal data; never in events or logs */
+            body: string;
+            /** @description Member ids mentioned in the text */
+            mentions?: string[];
+        };
+        Comment: {
+            /** Format: uuid */
+            id: string;
+            record: string;
+            /** Format: uuid */
+            authorId: string;
+            body: string;
+            mentions: string[];
+            version?: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt?: string | null;
+            /** Format: date-time */
+            deletedAt?: string | null;
+        };
+        CommentPage: {
+            items: components["schemas"]["Comment"][];
+            nextCursor: string | null;
+        };
         SearchResult: {
             items: {
                 type: components["schemas"]["RecordType"];
@@ -724,6 +807,12 @@ export interface components {
                 id: string;
                 /** @example Sample Trade EOOD */
                 title: string;
+                /** Format: uuid */
+                clientId?: string;
+                /** @description The record's status key */
+                state?: string;
+                /** @description The status in the language asked for */
+                stateLabel?: string;
             }[];
             partial?: components["schemas"]["Partial"];
         };
@@ -1274,6 +1363,142 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getJobChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checklist */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checklist"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    saveJobChecklist: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistInput"];
+            };
+        };
+        responses: {
+            /** @description The checklist after the change */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checklist"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listComments: {
+        parameters: {
+            query: {
+                /** @description Record reference `service:type:id`, for example `work:job:<id>` */
+                record: string;
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of comments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentInput"];
+            };
+        };
+        responses: {
+            /** @description The new comment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

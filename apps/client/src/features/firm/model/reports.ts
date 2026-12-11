@@ -1,0 +1,172 @@
+import type { FirmScreen, Money } from '@taxfiller/api-types';
+import { type Row, isPartial, itemsOf, str } from './screens';
+
+/** The reports of insights-service the phone offers, in the order of the picker. */
+export const REPORTS = [
+  'deadlines-at-risk',
+  'workload',
+  'deadlines',
+  'wip',
+  'utilisation',
+  'aging',
+  'revenue',
+  'aml',
+] as const;
+
+export type ReportName = (typeof REPORTS)[number];
+
+/** Reports that have no period (the service ignores `from` and `to`). */
+const NO_PERIOD: ReportName[] = ['deadlines-at-risk', 'aml'];
+
+export const usesPeriod = (name: ReportName): boolean => !NO_PERIOD.includes(name);
+
+/** Reports that can be filtered to one client or one member. */
+const BY_CLIENT: ReportName[] = ['wip', 'aging', 'revenue', 'deadlines-at-risk'];
+const BY_MEMBER: ReportName[] = ['workload', 'utilisation', 'deadlines'];
+
+export const usesClient = (name: ReportName): boolean => BY_CLIENT.includes(name);
+export const usesMember = (name: ReportName): boolean => BY_MEMBER.includes(name);
+
+export type ColumnKind =
+  'text' | 'number' | 'hours' | 'money' | 'client' | 'member' | 'date' | 'enum';
+
+export interface Column {
+  key: string;
+  kind: ColumnKind;
+}
+
+/** The columns of each report row, by the keys insights-service sends. */
+export const COLUMNS: Record<ReportName, Column[]> = {
+  'deadlines-at-risk': [
+    { key: 'due', kind: 'date' },
+    { key: 'state', kind: 'enum' },
+    { key: 'daysLeft', kind: 'number' },
+    { key: 'clientId', kind: 'client' },
+    { key: 'assigneeId', kind: 'member' },
+  ],
+  workload: [
+    { key: 'memberId', kind: 'member' },
+    { key: 'openJobs', kind: 'number' },
+    { key: 'plannedHours', kind: 'hours' },
+    { key: 'capacityHours', kind: 'hours' },
+    { key: 'absenceHours', kind: 'hours' },
+  ],
+  deadlines: [
+    { key: 'memberId', kind: 'member' },
+    { key: 'met', kind: 'number' },
+    { key: 'late', kind: 'number' },
+    { key: 'missed', kind: 'number' },
+    { key: 'open', kind: 'number' },
+  ],
+  wip: [
+    { key: 'clientId', kind: 'client' },
+    { key: 'openJobs', kind: 'number' },
+    { key: 'unbilledHours', kind: 'hours' },
+    { key: 'unbilledAmount', kind: 'money' },
+  ],
+  utilisation: [
+    { key: 'memberId', kind: 'member' },
+    { key: 'billableHours', kind: 'hours' },
+    { key: 'availableHours', kind: 'hours' },
+  ],
+  aging: [
+    { key: 'clientId', kind: 'client' },
+    { key: 'bucket', kind: 'enum' },
+    { key: 'invoices', kind: 'number' },
+    { key: 'amount', kind: 'money' },
+  ],
+  revenue: [
+    { key: 'currency', kind: 'text' },
+    { key: 'invoicesIssued', kind: 'number' },
+    { key: 'issued', kind: 'money' },
+    { key: 'invoicesPaid', kind: 'number' },
+    { key: 'paid', kind: 'money' },
+    { key: 'unpaid', kind: 'money' },
+  ],
+  aml: [
+    { key: 'state', kind: 'enum' },
+    { key: 'files', kind: 'number' },
+  ],
+};
+
+/** Names for the ids a report row holds (clients, members); the screen resolves them from the lists it has. */
+export interface Names {
+  client: (id: string) => string;
+  member: (id: string) => string;
+}
+
+export interface Cell {
+  key: string;
+  kind: ColumnKind;
+  /** The text to show; undefined for an amount that is not available right now. */
+  text: string | undefined;
+  /** The raw value, for an enum cell the copy key is built from it. */
+  raw: string;
+}
+
+/** A money value as `120.00 EUR`; each currency stands alone, never added to another. */
+export function moneyText(value: unknown): string | undefined {
+  const money = value as Partial<Money> | undefined;
+  if (!money || typeof money.amount !== 'string' || typeof money.currency !== 'string') {
+    return undefined;
+  }
+  return `${money.amount} ${money.currency}`;
+}
+
+function textOf(column: Column, value: unknown, names: Names): string | undefined {
+  if (column.kind === 'money') return moneyText(value);
+  if (value === undefined || value === null) return '';
+  const text = String(value);
+  if (column.kind === 'client') return names.client(text);
+  if (column.kind === 'member') return names.member(text);
+  return text;
+}
+
+/** The cells of one row. A money cell the row lacks is `undefined`: "not available right now". */
+export function cellsOf(name: ReportName, row: Row, names: Names): Cell[] {
+  return COLUMNS[name]
+    .filter((column) => column.kind === 'money' || row[column.key] !== undefined)
+    .map((column) => ({
+      key: column.key,
+      kind: column.kind,
+      text: textOf(column, row[column.key], names),
+      raw: String(row[column.key] ?? ''),
+    }));
+}
+
+export function reportRows(screen: FirmScreen): Row[] {
+  return itemsOf(screen, 'rows');
+}
+
+/** True when the amounts could not be read (billing did not answer): the report shows what it has. */
+export function amountsMissing(screen: FirmScreen): boolean {
+  return (
+    isPartial(screen, 'amounts') ||
+    itemsOf(screen, 'partial').some((r) => str(r, 'name') === 'amounts')
+  );
+}
+
+export interface TotalLine {
+  key: string;
+  currency: string | undefined;
+  value: string;
+}
+
+/** The totals of the report: `hours` and the like as they come, `amount.EUR` as an amount of that currency. */
+export function totalLines(screen: FirmScreen): TotalLine[] {
+  const totals = itemsOf(screen, 'totals')[0] ?? {};
+  return Object.entries(totals)
+    .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+    .map(([key, value]) => {
+      const [base = key, currency] = key.split('.');
+      return { key: base, currency, value };
+    });
+}
+
+/** `YYYY-MM-DD` or empty: the report period fields. */
+export function validDay(text: string): boolean {
+  return (
+    text === '' ||
+    (/^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`)))
+  );
+}

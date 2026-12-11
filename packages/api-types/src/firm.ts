@@ -30,6 +30,12 @@ export type FirmMe = Firm['Me'];
 export type FirmSettings = Firm['Firm'];
 export type FirmScreen = Firm['Screen'];
 export type FirmSearchResult = Firm['SearchResult'];
+export type Checklist = Firm['Checklist'];
+export type ChecklistItem = Firm['ChecklistItem'];
+export type ChecklistInput = Firm['ChecklistInput'];
+export type FirmComment = Firm['Comment'];
+export type FirmCommentInput = Firm['CommentInput'];
+export type FirmCommentPage = Firm['CommentPage'];
 export type PortalHome = Firm['PortalHome'];
 export type PortalTodo = Firm['PortalTodo'];
 

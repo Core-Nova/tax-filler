@@ -1,11 +1,15 @@
 import { Redirect, Tabs } from 'expo-router';
+import type { ReactNode } from 'react';
 import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
 import { PrimaryButton, Screen } from '../../../components/ui';
-import { useColors } from '../../../providers';
+import { usePlatform } from '../../../platform';
+import { useAuth, useColors } from '../../../providers';
 import { breakpoints } from '../../../theme/tokens';
-import { FirmProvider, useHttpFirmApi } from '../hooks/FirmProvider';
+import { FirmLiveProvider } from '../hooks/FirmLive';
+import { FirmProvider, useFirm, useHttpFirmApi } from '../hooks/FirmProvider';
 import { useCopy } from '../hooks/useCopy';
 import { useFirmAccess } from '../hooks/useFirmAccess';
+import { SearchHost } from './SearchHost';
 
 const TABS = [
   { name: 'index', title: 'firm.tab.today' },
@@ -35,8 +39,29 @@ function FirmTabs() {
       {TABS.map((tab) => (
         <Tabs.Screen key={tab.name} name={tab.name} options={{ title: copyOf(tab.title) }} />
       ))}
+      <Tabs.Screen
+        name="pipelines"
+        options={{ href: null, title: copyOf('firm.pipeline.title') }}
+      />
+      <Tabs.Screen name="reports" options={{ href: null, title: copyOf('firm.reports.title') }} />
       <Tabs.Screen name="record/[type]/[id]" options={{ href: null }} />
     </Tabs>
+  );
+}
+
+/** Opens the event stream for the firm screens while the member is signed in; the phone polls instead. */
+function LiveHost({ children }: { children: ReactNode }) {
+  const { api } = useFirm();
+  const auth = useAuth();
+  const { liveEvents } = usePlatform();
+  return (
+    <FirmLiveProvider
+      source={liveEvents}
+      url={api.eventsUrl()}
+      active={auth.state.status === 'signedIn'}
+    >
+      {children}
+    </FirmLiveProvider>
   );
 }
 
@@ -71,7 +96,11 @@ export function FirmShell() {
   }
   return (
     <FirmProvider me={access.me} api={api}>
-      <FirmTabs />
+      <LiveHost>
+        <SearchHost>
+          <FirmTabs />
+        </SearchHost>
+      </LiveHost>
     </FirmProvider>
   );
 }

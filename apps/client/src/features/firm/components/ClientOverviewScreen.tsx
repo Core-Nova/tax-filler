@@ -5,6 +5,7 @@ import { useI18n } from '../../../providers';
 import { useCopy } from '../hooks/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
 import { useLoad } from '../hooks/useLoad';
+import { useLiveRefresh } from '../hooks/FirmLive';
 import { ClientOverviewView } from './ClientOverviewView';
 import { FirmFrame, LoadGate } from './FirmParts';
 
@@ -15,6 +16,7 @@ export function ClientOverviewScreen({ id }: { id: string }) {
   const { lang } = useI18n();
   const copyOf = useCopy();
   const { state, reload } = useLoad(() => api.clientOverview(id), `${lang}:${id}`);
+  useLiveRefresh(reload, ['client', 'job', 'request', 'invoice', 'engagement']);
   const open = useCallback(
     (type: string, recordId: string) => router.push(`/firm/record/${type}/${recordId}` as Href),
     [router],

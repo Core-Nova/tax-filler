@@ -86,4 +86,22 @@ export interface PlatformAdapters {
   share: Share;
   biometrics: Biometrics;
   haptics: Haptics;
+  liveEvents: LiveEvents;
+}
+
+/** What the source of live events reports to its listener. */
+export interface LiveHandlers {
+  /** One event: `type` such as `job.changed` and the record `id` (never content). */
+  onEvent(event: { type: string; id: string }): void;
+  /** The stream is (again) open. */
+  onOpen(): void;
+  /** The stream ended for good (the platform's own retries gave up): the caller opens it again later. */
+  onClosed(): void;
+}
+
+/** Server-sent events. Where `available` is false (phone: no stream is installed) the caller polls instead. */
+export interface LiveEvents {
+  readonly available: boolean;
+  /** Opens the stream with the session; returns the function that closes it. The platform resumes with `Last-Event-ID` itself. */
+  open(url: string, handlers: LiveHandlers): () => void;
 }

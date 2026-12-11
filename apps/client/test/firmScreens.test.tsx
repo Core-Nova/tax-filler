@@ -327,14 +327,14 @@ describe('Record', () => {
     const transition = ok(job);
     const get = ok(job);
     renderFirm(
-      <RecordScreen type="jobs" id="j1" />,
+      <RecordScreen type="requests" id="j1" />,
       fakeApi({ get, history: ok({ items: [], nextCursor: null }), transition }),
     );
     await waitFor(() => dom.getByTestId('record-panel'));
     click('action-approve');
     click('action-confirm');
     await waitFor(() =>
-      expect(transition).toHaveBeenCalledWith('jobs', 'j1', 5, { to: 'approved' }),
+      expect(transition).toHaveBeenCalledWith('requests', 'j1', 5, { to: 'approved' }),
     );
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
   });

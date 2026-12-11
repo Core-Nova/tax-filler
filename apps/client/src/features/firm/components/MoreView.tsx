@@ -74,6 +74,8 @@ export function MoreView({
   onToggleLang,
   langLabel,
   onSignOut,
+  onOpenPipelines,
+  onOpenReports,
 }: {
   me: FirmMe;
   /** The firm settings card, for members who manage the firm; null for the rest. */
@@ -81,6 +83,10 @@ export function MoreView({
   onToggleLang: () => void;
   langLabel: string;
   onSignOut: () => void;
+  /** Opens the pipeline board; absent when the member may not read jobs. */
+  onOpenPipelines?: (() => void) | undefined;
+  /** Opens the reports; absent without `report.read`. */
+  onOpenReports?: (() => void) | undefined;
 }) {
   const copyOf = useCopy();
   const colors = useColors();
@@ -98,6 +104,20 @@ export function MoreView({
           ) : null}
         </View>
       </Card>
+      {onOpenPipelines ? (
+        <SecondaryButton
+          testID="more-pipelines"
+          label={copyOf('firm.more.pipelines')}
+          onPress={onOpenPipelines}
+        />
+      ) : null}
+      {onOpenReports ? (
+        <SecondaryButton
+          testID="more-reports"
+          label={copyOf('firm.more.reports')}
+          onPress={onOpenReports}
+        />
+      ) : null}
       {settings}
       <Text variant="caption" color={colors.textSecondary}>
         {copyOf('firm.more.laterNote')}

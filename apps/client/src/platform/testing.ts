@@ -3,6 +3,8 @@ import type {
   Camera,
   Files,
   Haptics,
+  LiveEvents,
+  LiveHandlers,
   PickedFile,
   PlatformAdapters,
   SecureStorage,
@@ -16,6 +18,8 @@ export interface FakePlatform extends PlatformAdapters {
   calls: string[];
   stored: Map<string, string>;
   shared: ShareContent[];
+  /** The listeners opened on the live source, with the address each was opened on. */
+  live: { url: string; handlers: LiveHandlers; closed: boolean }[];
   next: {
     pickedFile: PickedFile | null;
     photo: PickedFile | null;
@@ -33,6 +37,7 @@ export function createFakePlatform(): FakePlatform {
   const calls: string[] = [];
   const stored = new Map<string, string>();
   const shared: ShareContent[] = [];
+  const live: FakePlatform['live'] = [];
   const next: FakePlatform['next'] = {
     pickedFile: null,
     photo: null,
@@ -89,5 +94,28 @@ export function createFakePlatform(): FakePlatform {
     notify: (k) => Promise.resolve(void calls.push(`haptics.notify:${k}`)),
     selection: () => Promise.resolve(void calls.push('haptics.selection')),
   };
-  return { secureStorage, camera, files, share, biometrics, haptics, calls, stored, shared, next };
+  const liveEvents: LiveEvents = {
+    available: true,
+    open: (url, handlers) => {
+      const entry = { url, handlers, closed: false };
+      live.push(entry);
+      return () => {
+        entry.closed = true;
+      };
+    },
+  };
+  return {
+    secureStorage,
+    camera,
+    files,
+    share,
+    biometrics,
+    haptics,
+    liveEvents,
+    calls,
+    stored,
+    shared,
+    live,
+    next,
+  };
 }

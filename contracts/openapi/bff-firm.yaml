@@ -31,7 +31,7 @@ info:
 
     **Screens.** `today`, `triage`, `planner`, `reports/{name}`, `search` and `clients/{id}/overview` fan out to the
     services in parallel with a 2 s deadline per call. A part that fails does not fail the screen: the response carries
-    `partial: [section names]` and the client shows those sections with "try again". `events` is a server-sent event
+    `partial: [section names]` and the client shows those sections with "try again". A report whose amounts could not be read (billing did not answer) comes back whole with a section `partial` whose items are `{name}` (`amounts`). `events` is a server-sent event
     stream (type and id only, heartbeat every 25 s, resumed with `Last-Event-ID`).
 
     **Records.** Firm records are passed through to the owning service using the record pattern (libs/records). They
@@ -266,6 +266,107 @@ paths:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/jobs/{id}/checklist:
+    get:
+      tags: [firm-records]
+      operationId: getJobChecklist
+      summary: 'The checklist of a job'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`job.read`); passed through with the member''s token (GET /v1/checklists/{jobId}).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The checklist
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Checklist' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-records]
+      operationId: saveJobChecklist
+      summary: 'Tick, add or reorder checklist steps'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides (`job.write`); a filed job''s checklist is 409 `record_locked`.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChecklistInput' }
+      responses:
+        '200':
+          description: The checklist after the change
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Checklist' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/comments:
+    get:
+      tags: [firm-records]
+      operationId: listComments
+      summary: 'The comment thread of a record, oldest first'
+      x-permission: firm.read
+      x-permission-note: 'conversation-service asks the record''s owner whether the member may read it (404 when not). Mentions are member ids; the client resolves names from the `members` list.'
+      parameters:
+        - name: record
+          in: query
+          required: true
+          description: 'Record reference `service:type:id`, for example `work:job:<id>`'
+          schema: { type: string, pattern: '^[a-z]+:[a-z-]+:[0-9a-f-]{36}$' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of comments
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommentPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [firm-records]
+      operationId: createComment
+      summary: 'Comment on a record, mentioning colleagues'
+      x-permission: firm.read
+      x-permission-note: 'conversation-service decides (`comment.write`); a mention that is not an active member (or not assigned to a restricted client) is 400 `mention_not_allowed`.'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentInput' }
+      responses:
+        '201':
+          description: The new comment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/{records}:
     get:
@@ -1243,6 +1344,60 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Section' }
         partial: { $ref: '#/components/schemas/Partial' }
+    ChecklistItem:
+      type: object
+      required: [text, done]
+      properties:
+        text: { type: string, maxLength: 200 }
+        done: { type: boolean }
+        doneBy: { type: string, format: uuid, readOnly: true }
+        doneAt: { type: string, format: date-time, readOnly: true }
+    Checklist:
+      type: object
+      required: [jobId, version, items]
+      properties:
+        jobId: { type: string, format: uuid }
+        version: { type: integer, minimum: 1, description: 'Sent back as `If-Match` when saving' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ChecklistItem' }
+        lock: { $ref: '#/components/schemas/Lock' }
+    ChecklistInput:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/ChecklistItem' }
+    CommentInput:
+      type: object
+      required: [record, body]
+      properties:
+        record: { type: string, example: 'work:job:2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a' }
+        body: { type: string, minLength: 1, maxLength: 5000, description: Personal data; never in events or logs }
+        mentions: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: Member ids mentioned in the text }
+    Comment:
+      type: object
+      required: [id, record, authorId, body, mentions, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        record: { type: string }
+        authorId: { type: string, format: uuid }
+        body: { type: string }
+        mentions: { type: array, items: { type: string, format: uuid } }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        editedAt: { type: [string, 'null'], format: date-time }
+        deletedAt: { type: [string, 'null'], format: date-time }
+    CommentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Comment' }
+        nextCursor: { type: [string, 'null'] }
     SearchResult:
       type: object
       required: [items]
@@ -1256,6 +1411,9 @@ components:
               type: { $ref: '#/components/schemas/RecordType' }
               id: { type: string, format: uuid }
               title: { type: string, example: Sample Trade EOOD }
+              clientId: { type: string, format: uuid }
+              state: { type: string, description: The record's status key }
+              stateLabel: { type: string, description: The status in the language asked for }
         partial: { $ref: '#/components/schemas/Partial' }
     Firm:
       type: object

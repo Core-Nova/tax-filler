@@ -4,7 +4,7 @@ import { callJson } from './http.js';
 
 /** One call to the service that owns a record type. */
 export interface RecordCall {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** `/v1/<type>...` with its query string, already encoded. */
   path: string;
   body?: unknown;

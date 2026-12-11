@@ -4,3 +4,8 @@ import type { FirmMe } from '@taxfiller/api-types';
 export function canSeeSettings(me: FirmMe): boolean {
   return me.permissions?.includes('firm.manage') ?? false;
 }
+
+/** Whether the member holds a permission; a token that lists none shows everything and lets the services decide. */
+export function can(me: FirmMe, permission: string): boolean {
+  return me.permissions === undefined || me.permissions.includes(permission);
+}

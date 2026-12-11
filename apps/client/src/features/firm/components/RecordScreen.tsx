@@ -8,6 +8,11 @@ import { RecordPanel } from '../../records';
 import { useCopy } from '../hooks/useCopy';
 import { useRecord } from '../hooks/useRecord';
 import { fieldsFor, openableType } from '../model/recordFields';
+import { REVIEW_MOVES } from '../model/jobReview';
+import { JobReviewSection } from './JobReviewSection';
+import { isAbout } from '../model/live';
+import { useLiveRefresh } from '../hooks/FirmLive';
+import { eventTypeOf } from '../model/live';
 import { FirmFrame, LoadGate } from './FirmParts';
 
 function LoadedRecord({ type, id }: { type: RecordType; id: string }) {
@@ -15,10 +20,11 @@ function LoadedRecord({ type, id }: { type: RecordType; id: string }) {
   const { lang } = useI18n();
   const goBack = useCallback(() => router.back(), [router]);
   const loaded = useRecord(type, id, goBack);
+  useLiveRefresh(loaded.reload, [eventTypeOf(type) ?? type], (event) => isAbout(event, type, id));
   return (
     <LoadGate load={loaded.state} onRetry={loaded.reload}>
       {({ record, history }) => (
-        <ScrollView style={{ flex: 1 }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16 }}>
           <RecordPanel
             record={record}
             fields={fieldsFor(type, record)}
@@ -27,7 +33,11 @@ function LoadedRecord({ type, id }: { type: RecordType; id: string }) {
             onAction={loaded.onAction}
             onReload={loaded.reload}
             language={lang}
+            {...(type === 'jobs' ? { hideActions: REVIEW_MOVES } : {})}
           />
+          {type === 'jobs' ? (
+            <JobReviewSection record={record} onAction={loaded.onAction} onReload={loaded.reload} />
+          ) : null}
         </ScrollView>
       )}
     </LoadGate>

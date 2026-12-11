@@ -94,6 +94,11 @@ export class Api {
     this.fetchImpl = options.fetchImpl ?? ((...args) => fetch(...args));
   }
 
+  /** The absolute address of a path on the BFF (for a stream the browser opens itself, such as server-sent events). */
+  urlFor(path: string): string {
+    return `${this.options.baseUrl}${path}`;
+  }
+
   get loginUrl(): string {
     return `${this.options.baseUrl}/api/v1/auth/login`;
   }

@@ -4,6 +4,7 @@ import { useI18n } from '../../../providers';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../hooks/useCopy';
 import { useLoad } from '../hooks/useLoad';
+import { useLiveRefresh } from '../hooks/FirmLive';
 import { isoDay } from '../model/dates';
 import { weekAt } from '../model/planner';
 import { CalendarView } from './CalendarView';
@@ -18,6 +19,7 @@ export function CalendarScreen({ now = () => new Date() }: { now?: () => Date })
   const [offset, setOffset] = useState(0);
   const { week } = weekAt(isoDay(now()), offset);
   const { state, reload } = useLoad(() => api.planner(week), `${lang}:${week}`);
+  useLiveRefresh(reload, ['job', 'deadline', 'meeting', 'absence']);
   const open = useCallback(
     (type: string, id: string) => router.push(`/firm/record/${type}/${id}` as Href),
     [router],

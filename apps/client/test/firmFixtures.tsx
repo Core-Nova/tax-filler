@@ -59,6 +59,12 @@ export function fakeApi(over: Partial<FirmApi> = {}): FirmApi {
     edit: never(),
     transition: never(),
     remove: never(),
+    report: never(),
+    checklist: never(),
+    saveChecklist: never(),
+    comments: never(),
+    addComment: never(),
+    eventsUrl: () => 'http://localhost:8080/api/firm/v1/events',
     ...over,
   } as FirmApi;
 }

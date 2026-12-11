@@ -34,6 +34,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/firm` | `firm.read` | not compared |
 | PATCH | `/api/firm/v1/firm` | `firm.manage` | not compared |
 | GET | `/api/firm/v1/me` | `firm.read` | not compared |
+| GET | `/api/firm/v1/jobs/{id}/checklist` | `firm.read`; work-service decides (`job.read`); passed through with the member's token (GET /v1/checklists/{jobId}). | not compared |
+| PUT | `/api/firm/v1/jobs/{id}/checklist` | `firm.read`; work-service decides (`job.write`); a filed job's checklist is 409 `record_locked`. | not compared |
+| GET | `/api/firm/v1/comments` | `firm.read`; conversation-service asks the record's owner whether the member may read it (404 when not). Mentions are member ids; the client resolves names from the `members` list. | not compared |
+| POST | `/api/firm/v1/comments` | `firm.read`; conversation-service decides (`comment.write`); a mention that is not an active member (or not assigned to a restricted client) is 400 `mention_not_allowed`. | not compared |
 | GET | `/api/firm/v1/{records}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | POST | `/api/firm/v1/{records}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | GET | `/api/firm/v1/{records}/{id}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |

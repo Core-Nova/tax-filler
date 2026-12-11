@@ -150,6 +150,11 @@ export function reportSections(body: unknown): Section[] {
   const rows = report.rows.map((row) => ({ ...(row as Row) }));
   const sections: Section[] = [{ key: 'rows', count: rows.length, items: rows }];
   if (report.totals) sections.push({ key: 'totals', items: [{ ...report.totals }] });
+  // the report's own `partial` (`amounts`: billing did not answer) reaches the screen as a `partial` section of names
+  const names = Array.isArray(report.partial)
+    ? report.partial.filter((n) => typeof n === 'string')
+    : [];
+  if (names.length > 0) sections.push({ key: 'partial', items: names.map((name) => ({ name })) });
   return sections;
 }
 

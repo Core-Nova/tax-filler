@@ -247,6 +247,19 @@ describe('composed screens: triage, planner, reports, search, firm', () => {
       { key: 'totals', items: [{ hours: '3.00' }] },
     ]);
   });
+
+  it("reports: the report's own `partial: [amounts]` reaches the screen as a section of names", async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['insights GET /v1/reports/revenue'] = {
+      status: 200,
+      body: { name: 'revenue', asOf: today.asOf, rows: [], partial: ['amounts'] },
+    };
+    const res = await get('/api/firm/v1/reports/revenue');
+    expect(res.json().sections).toEqual([
+      { key: 'rows', count: 0, items: [] },
+      { key: 'partial', items: [{ name: 'amounts' }] },
+    ]);
+  });
 });
 
 describe('composed screens: search and firm settings', () => {

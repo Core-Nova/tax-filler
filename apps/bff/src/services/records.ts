@@ -2,6 +2,7 @@ import type { RecordCall, RecordUpstream } from '../clients/records.js';
 import { RECORD_COPY } from '../models/recordCopy.js';
 import {
   RECORD_OWNERS,
+  type FirmService,
   type Language,
   type RecordOperation,
   type RecordType,
@@ -117,7 +118,7 @@ export function withLabels(body: unknown, type: string, language: Language): unk
  * answer. Problems (403, 404, 409, 428) go back unchanged: the service decides, the BFF only translates keys.
  */
 export class RecordProxy {
-  constructor(private readonly upstream: RecordUpstream) {}
+  constructor(readonly upstream: RecordUpstream) {}
 
   async forward(
     token: string,
@@ -130,6 +131,16 @@ export class RecordProxy {
     if (res.status >= 400 || op.kind === 'history') return res;
     return { ...res, body: withLabels(res.body, type, language) };
   }
+}
+
+/** A call to a firm service that is not a record operation (a job's checklist, the comments of a record). */
+export function passCall(
+  proxy: RecordProxy,
+  service: FirmService,
+  token: string,
+  call: RecordCall,
+): Promise<UpstreamResponse> {
+  return proxy.upstream.call(service, token, call);
 }
 
 /** The filters of a record list, as the browser may send them (validated by the route). */
