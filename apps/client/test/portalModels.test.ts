@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { fileProblem, documentRow } from '../src/features/portal/model/documents';
+import {
+  clientIds,
+  clientOf,
+  groupLabel,
+  needsChoice,
+} from '../src/features/portal/model/entities';
+import { invoiceRow } from '../src/features/portal/model/invoices';
+import { chatOf, sendable, threadOf } from '../src/features/portal/model/messages';
+import { isClientRequired, isComingSoon } from '../src/features/portal/model/problems';
+import { partialOf, sortedTodos, targetOf, uploadSlots } from '../src/features/portal/model/todos';
+import { CLIENT_A, CLIENT_B, entity, envelope, todo } from './portalFixtures';
+
+describe('entities', () => {
+  const one = [entity('Sample Trade', CLIENT_A), entity('Sample Shop', CLIENT_A)];
+  const two = [...one, entity('Other Ltd', CLIENT_B)];
+
+  it('sends no client while the contact has one client group', () => {
+    expect(needsChoice(one)).toBe(false);
+    expect(clientOf(one, CLIENT_A)).toBeUndefined();
+    expect(clientIds(one)).toEqual([CLIENT_A]);
+  });
+
+  it('with several groups takes the chosen one, else the first; a stranger id is ignored', () => {
+    expect(needsChoice(two)).toBe(true);
+    expect(clientOf(two)).toBe(CLIENT_A);
+    expect(clientOf(two, CLIENT_B)).toBe(CLIENT_B);
+    expect(clientOf(two, 'someone-else')).toBe(CLIENT_A);
+    expect(groupLabel(two, CLIENT_A)).toBe('Sample Trade, Sample Shop');
+  });
+});
+
+describe('to-dos', () => {
+  it('sorts by date, the undated last, then by kind', () => {
+    const home = {
+      todos: [
+        todo({ kind: 'pay', id: 'p' }),
+        todo({ kind: 'pay', id: 'late', due: '2026-12-30' }),
+        todo({ kind: 'sign', id: 'soon', due: '2026-12-20' }),
+        todo({ kind: 'approve', id: 'a' }),
+      ],
+    };
+    expect(sortedTodos(home).map((t) => t.id)).toEqual(['soon', 'late', 'a', 'p']);
+  });
+
+  it('knows where each kind leads and which parts failed', () => {
+    expect(targetOf(todo({ kind: 'pay', id: '1' }))).toBe('invoice');
+    expect(targetOf(todo({ kind: 'request_item', id: '1' }))).toBe('documents');
+    expect(targetOf(todo({ kind: 'approve', id: '1' }))).toBe('approve');
+    expect(targetOf(todo({ kind: 'meeting', id: '1' }))).toBe('later');
+    expect(partialOf({ todos: [], partial: ['pay'] })).toEqual(['pay']);
+    expect(partialOf({ todos: [] })).toEqual([]);
+  });
+
+  it('offers an upload only for a requested item that names its item', () => {
+    const withItem = { ...todo({ kind: 'request_item', id: 'r1' }), itemId: 'i1' };
+    const home = {
+      todos: [withItem, todo({ kind: 'request_item', id: 'r2' }), todo({ kind: 'pay', id: 'p' })],
+    };
+    expect(uploadSlots(home).map((s) => s.itemId)).toEqual(['i1']);
+  });
+});
+
+describe('chat', () => {
+  const mine = envelope('message', {
+    body: 'Hello',
+    authorKind: 'contact',
+    threadId: 't1',
+    sentAt: '2026-12-01T08:00:00Z',
+  });
+  const theirs = envelope('message', {
+    body: 'Hi',
+    authorKind: 'member',
+    direction: 'out',
+    threadId: 't1',
+  });
+
+  it('marks the contact own lines and finds the thread of the latest message', () => {
+    const lines = chatOf([mine, theirs]);
+    expect(lines.map((l) => l.mine)).toEqual([true, false]);
+    expect(threadOf([mine, theirs])).toBe('t1');
+    expect(threadOf([])).toBeUndefined();
+  });
+
+  it('sends a trimmed, non-empty draft of at most 5000 characters', () => {
+    expect(sendable('  hi  ')).toBe('hi');
+    expect(sendable('   ')).toBeUndefined();
+    expect(sendable('x'.repeat(5001))).toBeUndefined();
+  });
+});
+
+describe('invoices and documents', () => {
+  it('shows number, regrouped total and due date; only an open status can be paid', () => {
+    const invoice = envelope('invoice', {
+      number: '0000000012',
+      total: { amount: '1200.50', currency: 'EUR' },
+      dueDate: '2026-12-31',
+      lines: [{ description: 'Bookkeeping, December' }],
+    });
+    const row = invoiceRow(invoice, 'en');
+    expect(row).toMatchObject({ number: '0000000012', due: '31/12/2026', payable: true });
+    expect(row.total).toContain('€');
+    expect(row.lines).toEqual([{ text: 'Bookkeeping, December' }]);
+    const paid = envelope('invoice', { number: '1' }, { status: { key: 'paid', tone: 'success' } });
+    expect(invoiceRow(paid, 'bg').payable).toBe(false);
+  });
+
+  it('names a document and refuses a file of another type or without bytes', () => {
+    const doc = envelope(
+      'document',
+      { fileName: 'statement.pdf' },
+      { createdAt: '2026-12-02T10:00:00Z' },
+    );
+    expect(documentRow(doc, 'bg')).toMatchObject({ name: 'statement.pdf', uploaded: '02.12.2026' });
+    expect(fileProblem({ type: 'application/pdf', size: 10 })).toBeUndefined();
+    expect(fileProblem({ type: 'image/gif', size: 10 })).toBe('type');
+    expect(fileProblem({ type: 'image/png', size: 0 })).toBe('empty');
+  });
+
+  it('reads the BFF problem codes', () => {
+    expect(isComingSoon('not_implemented')).toBe(true);
+    expect(isClientRequired('client_required')).toBe(true);
+    expect(isComingSoon('client_required')).toBe(false);
+  });
+});

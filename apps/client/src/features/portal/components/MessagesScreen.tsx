@@ -1,0 +1,27 @@
+import { FirmFrame } from '../../firm/components/FirmParts';
+import { useCopy } from '../../firm/hooks/useCopy';
+import { useChat } from '../hooks/useChat';
+import { MessagesView } from './MessagesView';
+import { EntitySwitcher, PortalGate } from './PortalParts';
+
+/** The Messages tab: the chat of the client group with the firm. */
+export function MessagesScreen() {
+  const copyOf = useCopy();
+  const chat = useChat();
+  return (
+    <FirmFrame title={copyOf('portal.tab.messages')} header={<EntitySwitcher />}>
+      <PortalGate load={chat.state} name="messages" onRetry={chat.reload}>
+        {() => (
+          <MessagesView
+            lines={chat.lines}
+            draft={chat.draft}
+            busy={chat.busy}
+            failed={chat.failed}
+            onDraft={chat.setDraft}
+            onSend={() => void chat.send()}
+          />
+        )}
+      </PortalGate>
+    </FirmFrame>
+  );
+}

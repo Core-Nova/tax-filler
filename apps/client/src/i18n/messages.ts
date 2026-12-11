@@ -9,6 +9,7 @@ import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { firmMessages } from './firmMessages';
 import { homeMessages } from './homeMessages';
+import { portalMessages } from './portalMessages';
 import { recordMessages } from './recordMessages';
 import { updateMessages } from './updateMessages';
 
@@ -234,6 +235,7 @@ export const messages = {
     ...delegationMessages.bg,
     ...recordMessages.bg,
     ...firmMessages.bg,
+    ...portalMessages.bg,
     ...updateMessages.bg,
     ...errorMessages.bg,
   },
@@ -457,6 +459,7 @@ export const messages = {
     ...delegationMessages.en,
     ...recordMessages.en,
     ...firmMessages.en,
+    ...portalMessages.en,
     ...updateMessages.en,
     ...errorMessages.en,
   },

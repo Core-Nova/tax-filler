@@ -1,0 +1,69 @@
+import { type Href, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { useI18n } from '../../../providers';
+import { FirmFrame } from '../../firm/components/FirmParts';
+import { useCopy } from '../../firm/hooks/useCopy';
+import { useLoad } from '../../firm/hooks/useLoad';
+import { usePortal } from '../hooks/PortalProvider';
+import { openCheckout } from '../model/open';
+import { InvoiceDetailView, InvoicesView } from './InvoicesView';
+import { PortalGate } from './PortalParts';
+
+/** The Invoices tab. */
+export function InvoicesScreen() {
+  const { api } = usePortal();
+  const router = useRouter();
+  const { lang } = useI18n();
+  const copyOf = useCopy();
+  const { state, reload } = useLoad(() => api.invoices(), lang);
+  return (
+    <FirmFrame title={copyOf('portal.tab.invoices')}>
+      <PortalGate load={state} name="invoices" onRetry={reload}>
+        {(page) => (
+          <InvoicesView
+            items={page.items}
+            onOpen={(id) => router.push(`/portal/invoices/${id}` as Href)}
+          />
+        )}
+      </PortalGate>
+    </FirmFrame>
+  );
+}
+
+/** One invoice; Pay asks the BFF for the provider's checkout address and opens it (no card data here). */
+export function InvoiceScreen({ id }: { id: string }) {
+  const { api } = usePortal();
+  const { lang } = useI18n();
+  const copyOf = useCopy();
+  const { state, reload } = useLoad(() => api.invoice(id), `${lang}|${id}`);
+  const [paying, setPaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const pay = useCallback(async () => {
+    setPaying(true);
+    setFailed(false);
+    try {
+      const link = await api.pay(id);
+      if (!(await openCheckout(link.checkoutUrl))) setFailed(true);
+    } catch {
+      setFailed(true);
+    }
+    setPaying(false);
+    reload();
+  }, [api, id, reload]);
+
+  return (
+    <FirmFrame title={copyOf('portal.tab.invoices')}>
+      <PortalGate load={state} name="invoice" onRetry={reload}>
+        {(record) => (
+          <InvoiceDetailView
+            record={record}
+            paying={paying}
+            failed={failed}
+            onPay={() => void pay()}
+          />
+        )}
+      </PortalGate>
+    </FirmFrame>
+  );
+}

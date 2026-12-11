@@ -1,0 +1,137 @@
+import type { Api } from '../../../api/client';
+import type {
+  CheckoutLink,
+  PortalAccount,
+  PortalEntity,
+  PortalHome,
+  RecordEnvelope,
+  RecordPage,
+  UploadRequest,
+  UploadTarget,
+} from '../model/types';
+
+/** Where a request item's upload goes. */
+export interface UploadSlot {
+  requestId: string;
+  itemId: string;
+}
+
+/** What the portal screens need from the BFF portal module (`/api/portal/v1`); tests pass a fake. */
+export interface PortalApi {
+  home(): Promise<PortalHome>;
+  entities(): Promise<PortalEntity[]>;
+  account(): Promise<PortalAccount>;
+  documents(client?: string, cursor?: string | null): Promise<RecordPage>;
+  /** Registers the file and returns where to PUT the bytes. */
+  uploadTarget(
+    slot: UploadSlot,
+    file: UploadRequest,
+    key: string,
+    client?: string,
+  ): Promise<UploadTarget>;
+  /** PUTs the bytes to the object store address of `uploadTarget` (never through the BFF). */
+  putBytes(target: UploadTarget, bytes: Blob): Promise<void>;
+  messages(client?: string, cursor?: string | null): Promise<RecordPage>;
+  sendMessage(
+    body: string,
+    key: string,
+    client?: string,
+    threadId?: string,
+  ): Promise<RecordEnvelope>;
+  invoices(cursor?: string | null): Promise<RecordPage>;
+  invoice(id: string): Promise<RecordEnvelope>;
+  pay(id: string): Promise<CheckoutLink>;
+  approve(id: string): Promise<RecordEnvelope>;
+}
+
+const BASE = '/api/portal/v1';
+const seg = encodeURIComponent;
+
+function queryOf(client?: string, cursor?: string | null): string {
+  const query = new URLSearchParams();
+  if (client) query.set('client', client);
+  if (cursor) query.set('cursor', cursor);
+  const text = query.toString();
+  return text ? `?${text}` : '';
+}
+
+/** The portal API over the shared request layer (retries, CSRF, connection banner). */
+export class HttpPortalApi implements PortalApi {
+  constructor(
+    private readonly api: Api,
+    private readonly language: () => string,
+  ) {}
+
+  private read<T>(path: string): Promise<T> {
+    return this.api.request<T>('GET', `${BASE}${path}`, undefined, { language: this.language() });
+  }
+
+  home() {
+    return this.read<PortalHome>('/home');
+  }
+
+  entities() {
+    return this.read<PortalEntity[]>('/entities');
+  }
+
+  account() {
+    return this.read<PortalAccount>('/account');
+  }
+
+  documents(client?: string, cursor?: string | null) {
+    return this.read<RecordPage>(`/documents${queryOf(client, cursor)}`);
+  }
+
+  uploadTarget(slot: UploadSlot, file: UploadRequest, key: string, client?: string) {
+    const path = `/requests/${seg(slot.requestId)}/items/${seg(slot.itemId)}/upload${queryOf(client)}`;
+    return this.api.request<UploadTarget>('POST', `${BASE}${path}`, file, {
+      idempotencyKey: key,
+      language: this.language(),
+    });
+  }
+
+  async putBytes(target: UploadTarget, bytes: Blob) {
+    const res = await fetch(target.uploadUrl, {
+      method: 'PUT',
+      headers: target.headers ?? {},
+      body: bytes,
+    });
+    if (!res.ok) throw new Error('upload_failed');
+  }
+
+  messages(client?: string, cursor?: string | null) {
+    return this.read<RecordPage>(`/messages${queryOf(client, cursor)}`);
+  }
+
+  sendMessage(body: string, key: string, client?: string, threadId?: string) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/messages${queryOf(client)}`,
+      threadId ? { threadId, body } : { body },
+      { idempotencyKey: key, language: this.language() },
+    );
+  }
+
+  invoices(cursor?: string | null) {
+    return this.read<RecordPage>(`/invoices${queryOf(undefined, cursor)}`);
+  }
+
+  invoice(id: string) {
+    return this.read<RecordEnvelope>(`/invoices/${seg(id)}`);
+  }
+
+  pay(id: string) {
+    return this.api.request<CheckoutLink>('POST', `${BASE}/invoices/${seg(id)}/pay`, undefined, {
+      language: this.language(),
+    });
+  }
+
+  approve(id: string) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/approvals/${seg(id)}`,
+      { answer: 'approve' },
+      { language: this.language() },
+    );
+  }
+}
