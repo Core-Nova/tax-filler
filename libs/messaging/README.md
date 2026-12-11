@@ -29,7 +29,8 @@ and entity ids; feeds `AccessProjection.portalAccessChanged`); ids and status co
 command `work.create_from_template` (`CreateFromTemplate`), and the command `work.create_task` (`CreateTask`, AX08:
 conversation-service asks for a task with the id it chose and a `sourceRef`, never a title); since AX12 also
 `work.job.planned.v1` (`JobPlanned`: a new job or a changed due date or budget, with `budgetHours`) and
-`work.time_entry.changed.v1` (`TimeEntryChanged`: member, day, minutes, billable, job, client, `deleted`); ids and codes only.
+`work.time_entry.changed.v1` (`TimeEntryChanged`: member, day, minutes, billable, job, client, `deleted`) and
+`work.meeting.changed.v1` (`MeetingChanged`: client, host, start, end, status, `deleted`; no consumer yet); ids and codes only.
 `ConversationEvents` (AX08): stream `CONVERSATION` (`conversation.>`, 30 days), `conversation.triage.item_created.v1`
 (`TriageItemCreated`: item and channel), `conversation.triage.item_changed.v1` (`TriageItemChanged`, AX12: status,
 assignee, client group) and `conversation.message.received.v1` (`MessageReceived`: message, thread,
@@ -39,7 +40,7 @@ client once filed, channel); ids and channel codes only, never an address, a sub
 rating code only, never an answer or an owner.
 `SearchEvents` (AX12): stream `SEARCH` (`search.>`, 30 days), `search.doc.upserted.v1` / `.removed.v1`
 (`SearchDocChanged`: type, id, client group, state, `label`): the search feed of insights-service, the one firm channel
-that carries names (only as the source shows them unsealed); no producer yet. `FirmInvoiceEvent` (billing) names the
+that carries names (only as the source shows them unsealed); published by practice, work, billing and document-service. `FirmInvoiceEvent` (billing) names the
 issued invoice's `total`, `currency` and `dueDate` since AX12.
 Revoked-grant cache (PV11): `RevokedGrantCache` is libs/security's `RevokedGrants` (libs/web's `PermissionGuard` reads it);
 it keeps a revoked grant id until the grant's planned end, at most 24 hours after the revocation, and reads the event

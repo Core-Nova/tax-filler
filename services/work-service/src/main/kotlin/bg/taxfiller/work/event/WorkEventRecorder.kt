@@ -5,11 +5,14 @@ import bg.taxfiller.messaging.ApprovalRequested
 import bg.taxfiller.messaging.JobAssigned
 import bg.taxfiller.messaging.JobPlanned
 import bg.taxfiller.messaging.JobStatusChanged
+import bg.taxfiller.messaging.MeetingChanged
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
 import bg.taxfiller.messaging.RequestCompleted
 import bg.taxfiller.messaging.RequestSent
+import bg.taxfiller.messaging.SearchDocChanged
+import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.messaging.TimeEntryChanged
 import bg.taxfiller.messaging.TimesheetApproved
 import bg.taxfiller.messaging.TimesheetSubmitted
@@ -19,6 +22,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.math.BigDecimal
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -50,6 +54,28 @@ data class TimeEntryFacts(
     val jobId: UUID?,
     val clientId: UUID?,
     val deleted: Boolean,
+)
+
+/** What `work.meeting.changed.v1` names: the meeting after the change ([deleted] when it was deleted); never its title or notes. */
+data class MeetingFacts(
+    val firmId: UUID,
+    val meetingId: UUID,
+    val clientId: UUID,
+    val hostId: String?,
+    val start: Instant,
+    val end: Instant?,
+    val status: String,
+    val deleted: Boolean,
+)
+
+/** One searchable record for the search feed (AX12): type, id, client group, state code and its label (upserted only). */
+data class SearchDocFacts(
+    val firmId: UUID,
+    val docType: String,
+    val docId: UUID,
+    val clientId: UUID?,
+    val state: String?,
+    val label: String?,
 )
 
 /** What an event about a request or an approval names: the record and its client group. */
@@ -95,6 +121,24 @@ interface WorkEventRecorder {
     fun timeEntryChanged(
         actorId: String?,
         entry: TimeEntryFacts,
+    )
+
+    /** `work.meeting.changed.v1`: a meeting was booked, changed, cancelled or deleted. */
+    fun meetingChanged(
+        actorId: String?,
+        meeting: MeetingFacts,
+    )
+
+    /** `search.doc.upserted.v1` (AX12): what a record is called, as work shows it unsealed. */
+    fun searchDocUpserted(
+        actorId: String?,
+        doc: SearchDocFacts,
+    )
+
+    /** `search.doc.removed.v1`: the record was deleted; the search forgets its label. */
+    fun searchDocRemoved(
+        actorId: String?,
+        doc: SearchDocFacts,
     )
 
     /** `work.request.sent.v1`: a request was made or reopened. */
@@ -252,6 +296,48 @@ class OutboxWorkEventRecorder(
         add(id, WorkEvents.TIME_ENTRY_CHANGED, payload)
     }
 
+    override fun meetingChanged(
+        actorId: String?,
+        meeting: MeetingFacts,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            MeetingChanged(
+                id,
+                clock.instant(),
+                meeting.firmId,
+                actorId,
+                meeting.meetingId,
+                meeting.clientId,
+                meeting.hostId,
+                meeting.start,
+                meeting.end,
+                meeting.status,
+                meeting.deleted,
+            )
+        add(id, WorkEvents.MEETING_CHANGED, payload)
+    }
+
+    override fun searchDocUpserted(
+        actorId: String?,
+        doc: SearchDocFacts,
+    ) = searchDoc(SearchEvents.DOC_UPSERTED, actorId, doc)
+
+    override fun searchDocRemoved(
+        actorId: String?,
+        doc: SearchDocFacts,
+    ) = searchDoc(SearchEvents.DOC_REMOVED, actorId, doc.copy(label = null))
+
+    private fun searchDoc(
+        subject: String,
+        actorId: String?,
+        doc: SearchDocFacts,
+    ) {
+        val id = UUID.randomUUID()
+        val label = doc.label?.take(MAX_LABEL)
+        add(id, subject, SearchDocChanged(id, clock.instant(), doc.firmId, actorId, doc.docType, doc.docId, doc.clientId, doc.state, label))
+    }
+
     override fun requestSent(
         actorId: String?,
         request: ClientRecordFacts,
@@ -339,6 +425,7 @@ class OutboxWorkEventRecorder(
     }
 
     private companion object {
+        const val MAX_LABEL = 200
         const val EVENT_PREFIX = "work."
         const val VERSION_SUFFIX = ".v1"
         const val FIRM_ID = "firmId"

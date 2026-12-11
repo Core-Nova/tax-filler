@@ -95,6 +95,11 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
   (`audit.decision.v1`) use the same outbox. Ids and status codes only. Engagement events carry a period code after
   the service's recurrence (`2026-03`, `2026-Q1`, `2026`): of `from` when created, of `to` (or today) when ended or
   deleted while active.
+- **Search feed (AX12).** `SearchFeedRules` wraps the rules of client groups (`client`), entities (`entity`) and contacts
+  (`person`) and publishes `search.doc.upserted.v1` through the same outbox, in the transaction of the change (on create
+  and when `data.name` or the status changed; `ClientActivation` too), and `search.doc.removed.v1` on delete (entities and
+  contacts; client groups are never deleted). The label is `data.name` only: contact details, register numbers and notes
+  never go out. Test: `SearchFeedTest`.
 - **Flag** `firm.practice` (default off, targeting key = firm id): off, every `/v1` route is 404 (`PracticeFlagGate`,
   before the access check; the sign callback checks it after finding the firm, so an unsigned callback is 401 even
   when off). Until the service can fetch admin-service's snapshot (it needs a service token), an

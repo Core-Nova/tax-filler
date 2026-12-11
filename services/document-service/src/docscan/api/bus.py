@@ -39,6 +39,10 @@ class Bus:
         await self.ensure_stream(
             self.s.audit_stream, self.s.audit_stream_subjects, max_age=30 * DAY
         )
+        # the search feed (search.doc.*.v1); same settings as libs/messaging SearchEvents
+        await self.ensure_stream(
+            self.s.search_stream, self.s.search_stream_subjects, max_age=30 * DAY
+        )
 
     async def close(self) -> None:
         if self.nc is not None and not self.nc.is_closed:

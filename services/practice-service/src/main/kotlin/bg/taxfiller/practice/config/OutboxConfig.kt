@@ -9,6 +9,7 @@ import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxSettings
 import bg.taxfiller.messaging.OutboxStore
 import bg.taxfiller.messaging.PracticeEvents
+import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.messaging.TransactionRunner
 import bg.taxfiller.practice.event.OutboxPracticeEventRecorder
 import bg.taxfiller.practice.event.OutboxScheduler
@@ -66,7 +67,12 @@ class OutboxConfig {
 
     @Bean
     fun outboxPublisher(props: PracticeProperties): CommandPublisher =
-        JetStreamCommandPublisher(props.natsUrl, "practice-service-outbox", PracticeEvents.streamSpec, listOf(AuditEvents.streamSpec))
+        JetStreamCommandPublisher(
+            props.natsUrl,
+            "practice-service-outbox",
+            PracticeEvents.streamSpec,
+            listOf(AuditEvents.streamSpec, SearchEvents.streamSpec),
+        )
 
     @Bean
     fun outboxRelay(

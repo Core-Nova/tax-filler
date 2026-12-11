@@ -143,7 +143,7 @@ and runs in a transaction bound with `set_config('app.firm_id', …, true)`; mig
 members `client.read` / `job.write`, contacts `portal.read` (shared files and own uploads) / `portal.upload`; restricted
 clients and anything unseen are 404; each decision is an `audit.decision.v1` record with `firmId`. The worker keeps
 the access projection from `identity.member.joined|deactivated.v1` (MEMBERS) and `practice.client|portal.access_changed.v1`
-(PRACTICE). A file for a request item publishes `document.received` (ids only). The flag is read through
+(PRACTICE). A file for a request item publishes `document.received` (ids only). Search feed (AX12): the file's `name` (as the file list shows it; never the note or the content) goes to `search.doc.upserted.v1` (type `file`, state = status) when the file is completed and when its name, status or client changes, and `search.doc.removed.v1` when it goes to the bin, published straight to the bus (stream `SEARCH`, `SEARCH_STREAM` / `SEARCH_SUBJECT_PREFIX`; no outbox here, so a failed publish is logged and never fails the change). Test: `tests/service/test_firm_files.py`. The flag is read through
 `docscan/flags.py` (`FlagStore`, the libs/flags evaluation, shared vectors); until an admin-service snapshot source is
 wired the registry default (off) holds. Not built yet: emptying the bin after 30 days, scanning firm files with the
 templates, inbound e-mail attachments. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.

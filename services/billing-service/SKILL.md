@@ -111,7 +111,10 @@ none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the c
   text or a name; the one amount is the issued event's total (AX12, for insights-service's money reports; otherwise
   consumers read amounts from the API). work-service consumes
   `issued` (filed jobs to `invoiced`) and `overdue`, `paid`, `credited` (the pause). `notify.requested` (stream `NOTIFY`)
-  and access decision records (`audit.decision.v1`) use the same outbox.
+  and access decision records (`audit.decision.v1`) use the same outbox. Search feed (AX12): `InvoiceSearch` publishes
+  `search.doc.upserted.v1` (`invoice`, label = the issued number, state = status) when an invoice is issued, credited
+  (the credit note too), paid, partly paid or overdue; a draft has no number and is never announced (nor removed, as
+  only drafts are deleted). Nothing but number and state leaves; test `SearchFeedTest`.
 - **Flag** `firm.billing` (default off, targeting key = firm id): off, every `/v1` route is 404 (`BillingFlagGate`,
   before the access check; the webhook checks the checkout's firm itself). `BILLING_FLAGS_ENABLED=firm.billing` turns it
   on until the service reads admin-service's snapshot.

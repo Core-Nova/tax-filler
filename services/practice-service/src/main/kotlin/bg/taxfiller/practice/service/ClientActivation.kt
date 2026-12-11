@@ -1,6 +1,7 @@
 package bg.taxfiller.practice.service
 
 import bg.taxfiller.practice.event.PracticeEventRecorder
+import bg.taxfiller.practice.event.SearchDocFacts
 import bg.taxfiller.practice.model.Actor
 import bg.taxfiller.practice.model.ClientGroupKind
 import bg.taxfiller.practice.model.RecordTables
@@ -40,5 +41,11 @@ class ClientActivation(
             HistoryLine(now, actor.historyId, HistoryKind.TRANSITION, from = ClientGroupKind.PROSPECT, to = ClientGroupKind.CLIENT),
         )
         events.clientStatusChanged(firmId, actor.eventId, clientId, ClientGroupKind.PROSPECT, ClientGroupKind.CLIENT)
+        val name =
+            client.data
+                .path("name")
+                .takeIf { it.isTextual }
+                ?.asText()
+        events.searchDocUpserted(firmId, actor.eventId, SearchDocFacts(ClientGroupKind.type, clientId, clientId, updated.status, name))
     }
 }

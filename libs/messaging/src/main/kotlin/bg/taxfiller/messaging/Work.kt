@@ -33,6 +33,9 @@ object WorkEvents {
     /** AX12: a time entry was logged, changed or deleted (insights-service's hours, utilisation and WIP). */
     const val TIME_ENTRY_CHANGED = "work.time_entry.changed.v1"
 
+    /** A meeting was booked, changed, cancelled or deleted (for the planner; insights-service has no consumer yet). */
+    const val MEETING_CHANGED = "work.meeting.changed.v1"
+
     /** Design (AX01): work-service's deadline scheduler is not built yet; insights-service already consumes them. */
     const val DEADLINE_DUE_SOON = "work.deadline.due_soon.v1"
     const val DEADLINE_MISSED = "work.deadline.missed.v1"
@@ -117,6 +120,25 @@ data class TimeEntryChanged(
     val billable: Boolean,
     val jobId: UUID?,
     val clientId: UUID?,
+    val deleted: Boolean,
+)
+
+/**
+ * Payload of `work.meeting.changed.v1`: a meeting was booked, changed, moved, cancelled or deleted ([deleted]; the other
+ * fields are its last state): its client group, host (account id, null when none), start, end (null when none) and
+ * status code. Never its title, place or notes.
+ */
+data class MeetingChanged(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val meetingId: UUID,
+    val clientId: UUID,
+    val hostId: String?,
+    val start: Instant,
+    val end: Instant?,
+    val status: String,
     val deleted: Boolean,
 )
 

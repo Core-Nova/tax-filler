@@ -380,6 +380,12 @@ channels:
       A time entry was logged, changed or deleted: whose, which day, minutes, billable, job and client group; never its description (AX12, insights-service's hours, utilisation and WIP). Published by work-service through its outbox (AX12). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkTimeEntryChanged' }
+  workMeetingChanged:
+    address: work.meeting.changed.v1
+    description: |
+      A meeting was booked, changed, moved, cancelled or deleted: its client group, host, start, end and status; never its title, place or notes (AX12, for insights-service's planner). Published by work-service through its outbox. insights-service has no consumer for it yet, so its planner shows no `meeting` items until one is built. Firm workspace event; payload carries ids and codes only. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkMeetingChanged' }
   conversationTriageItemCreated:
     address: conversation.triage.item_created.v1
     description: |
@@ -479,13 +485,13 @@ channels:
   searchDocUpserted:
     address: search.doc.upserted.v1
     description: |
-      A source tells insights-service what one of its records is called, for the global search: type, id, client group, state and `label`, the name or number exactly as the source shows it unsealed (never a field the source seals at rest). The one firm channel that carries names (AX12, design "Firm workspace architecture": search_doc holds names, filtered by access). Design: no producer is built yet; insights-service consumes it. schemaVersion 1.
+      A source tells insights-service what one of its records is called, for the global search: type, id, client group, state and `label`, the name or number exactly as the source shows it unsealed (never a field the source seals at rest). The one firm channel that carries names (AX12, design "Firm workspace architecture": search_doc holds names, filtered by access). Published through their outbox by practice-service (client group `client`, entity `entity`, contact `person`: `data.name`), work-service (job: its title) and billing-service (invoice and credit note: the number, once issued), and by document-service straight to the bus (firm file: its name; no outbox there, a failed publish is logged and never fails the change); insights-service consumes it. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/SearchDocUpserted' }
   searchDocRemoved:
     address: search.doc.removed.v1
     description: |
-      A record was deleted or erased: the search index forgets its label (AX12). Design: no producer is built yet; insights-service consumes it. schemaVersion 1.
+      A record was deleted or erased: the search index forgets its label (AX12). Published by practice-service (entity, contact), work-service (job) and document-service (a file put in the bin; billing deletes only unnumbered drafts, which are never announced); insights-service consumes it. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/SearchDocRemoved' }
 operations:
@@ -1193,6 +1199,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/workTimeEntryChanged' }
     title: insights-service consumes work.time_entry.changed.v1 (AX12; durable `insights-work-time-entry-changed`)
+  work-service_publishWorkMeetingChanged:
+    action: send
+    channel: { $ref: '#/channels/workMeetingChanged' }
+    title: work-service publishes work.meeting.changed.v1 (AX12, outbox; Nats-Msg-Id = eventId; no consumer yet)
   conversation-service_publishConversationTriageItemCreated:
     action: send
     channel: { $ref: '#/channels/conversationTriageItemCreated' }
@@ -1412,7 +1422,7 @@ operations:
   search-feed_publishSearchDocUpserted:
     action: send
     channel: { $ref: '#/channels/searchDocUpserted' }
-    title: a source service publishes search.doc.upserted.v1 (design, AX12, no producer built yet; Nats-Msg-Id = eventId)
+    title: practice-, work-, billing- and document-service publish search.doc.upserted.v1 (AX12, stream SEARCH; Nats-Msg-Id = eventId)
   insights-service_receiveSearchDocUpserted:
     action: receive
     channel: { $ref: '#/channels/searchDocUpserted' }
@@ -1420,7 +1430,7 @@ operations:
   search-feed_publishSearchDocRemoved:
     action: send
     channel: { $ref: '#/channels/searchDocRemoved' }
-    title: a source service publishes search.doc.removed.v1 (design, AX12, no producer built yet; Nats-Msg-Id = eventId)
+    title: practice-, work- and document-service publish search.doc.removed.v1 (AX12, stream SEARCH; Nats-Msg-Id = eventId)
   insights-service_receiveSearchDocRemoved:
     action: receive
     channel: { $ref: '#/channels/searchDocRemoved' }
@@ -1640,6 +1650,11 @@ components:
       name: work.time_entry.changed.v1
       summary: "A time entry was logged, changed or deleted. Published by work-service through its outbox (AX12)."
       payload: { $ref: '#/components/schemas/WorkTimeEntryChanged' }
+    WorkMeetingChanged:
+      x-schema-version: 1
+      name: work.meeting.changed.v1
+      summary: "A meeting was booked, changed, cancelled or deleted. Published by work-service through its outbox (AX12); no consumer yet."
+      payload: { $ref: '#/components/schemas/WorkMeetingChanged' }
     ConversationTriageItemCreated:
       x-schema-version: 1
       name: conversation.triage.item_created.v1
@@ -1653,12 +1668,12 @@ components:
     SearchDocUpserted:
       x-schema-version: 1
       name: search.doc.upserted.v1
-      summary: "A record's search label (as its source shows it unsealed). Design (AX12): no producer yet."
+      summary: "A record's search label (as its source shows it unsealed). Published by practice, work, billing and document-service (AX12)."
       payload: { $ref: '#/components/schemas/SearchDoc' }
     SearchDocRemoved:
       x-schema-version: 1
       name: search.doc.removed.v1
-      summary: "A record left the search index. Design (AX12): no producer yet."
+      summary: "A record left the search index. Published by practice, work and document-service (AX12)."
       payload: { $ref: '#/components/schemas/SearchDoc' }
     ConversationMessageReceived:
       x-schema-version: 1
@@ -2409,6 +2424,23 @@ components:
         jobId: { type: [string, 'null'], format: uuid }
         clientId: { type: [string, 'null'], format: uuid }
         deleted: { type: boolean, description: The entry was deleted (the other fields are its last state) }
+    WorkMeetingChanged:
+      type: object
+      description: "A meeting was booked, changed, moved, cancelled or deleted; never its title, place or notes. Published by work-service through its outbox (AX12)."
+      required: [eventId, occurredAt, firmId, meetingId, clientId, start, status, deleted]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        meetingId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        hostId: { type: [string, 'null'], format: uuid, description: Account id of the host }
+        start: { type: string, format: date-time }
+        end: { type: [string, 'null'], format: date-time }
+        status: { type: string, description: 'Status key (scheduled, accepted, done, cancelled)' }
+        deleted: { type: boolean, description: The meeting was deleted (the other fields are its last state) }
     ConversationTriageItemCreated:
       type: object
       description: "A triage item was created (inbound e-mail). Published by conversation-service through its outbox (AX08)."

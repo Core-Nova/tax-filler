@@ -5,6 +5,8 @@ import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.mapper.RecordDataValidator
 import bg.taxfiller.practice.mapper.RecordDtoMapper
 import bg.taxfiller.practice.model.ActiveFirmSource
+import bg.taxfiller.practice.model.ClientGroupKind
+import bg.taxfiller.practice.model.EntityKind
 import bg.taxfiller.practice.model.FeatureFlags
 import bg.taxfiller.practice.model.RecordDataShape
 import bg.taxfiller.practice.model.RecordKinds
@@ -35,6 +37,7 @@ import bg.taxfiller.practice.service.RecordRulesRegistry
 import bg.taxfiller.practice.service.RecordStore
 import bg.taxfiller.practice.service.RecordTransitionService
 import bg.taxfiller.practice.service.RecordViews
+import bg.taxfiller.practice.service.SearchFeedRules
 import bg.taxfiller.practice.service.ServiceCatalogue
 import bg.taxfiller.practice.service.ServiceRules
 import bg.taxfiller.records.AccessProjection
@@ -53,6 +56,11 @@ import java.time.Clock
  */
 @Configuration
 class PracticeConfig {
+    private companion object {
+        /** The search feed's type of a contact. */
+        const val SEARCH_PERSON = "person"
+    }
+
     @Bean
     fun recordKinds(): RecordKinds = RecordKinds.ALL
 
@@ -101,16 +109,20 @@ class PracticeConfig {
     fun clientGroupRules(
         store: RecordStore,
         events: PracticeEventRecorder,
-    ): RecordRules = ClientGroupRules(store.reader, store.rows, events)
+    ): RecordRules = SearchFeedRules(ClientGroupRules(store.reader, store.rows, events), ClientGroupKind.type, events)
 
     @Bean
     fun entityRules(
         store: RecordStore,
         clients: ClientReferences,
-    ): RecordRules = EntityRules(clients, store.reader)
+        events: PracticeEventRecorder,
+    ): RecordRules = SearchFeedRules(EntityRules(clients, store.reader), EntityKind.type, events)
 
     @Bean
-    fun contactRules(clients: ClientReferences): RecordRules = ContactRules(clients)
+    fun contactRules(
+        clients: ClientReferences,
+        events: PracticeEventRecorder,
+    ): RecordRules = SearchFeedRules(ContactRules(clients), SEARCH_PERSON, events)
 
     @Bean
     fun factRules(clients: ClientReferences): RecordRules = FactRules(clients)

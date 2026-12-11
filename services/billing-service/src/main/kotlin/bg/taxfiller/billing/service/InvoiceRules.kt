@@ -95,8 +95,8 @@ class InvoiceRules(
     override fun moveNote(context: TransitionContext): String? = if (context.record.status == InvoiceKind.DRAFT) null else reasonOf(context)
 
     override fun saved(change: RecordChange) {
-        val before = change.before ?: return
-        val after = change.after ?: return
+        val before = change.before ?: return announceRemoved(change)
+        val after = change.after ?: return announceRemoved(change)
         if (before.status == InvoiceKind.DRAFT && after.status == InvoiceKind.ISSUED) {
             parts.extraWork.bill(change.caller, after)
             parts.events.invoice(BillingEvents.FIRM_INVOICE_ISSUED, change.caller.eventActorId, issuedFacts(after))
@@ -105,7 +105,14 @@ class InvoiceRules(
             val note = parts.issuing.creditNote(change.caller, after)
             parts.extraWork.unbill(change.caller, after)
             parts.events.invoice(BillingEvents.FIRM_INVOICE_CREDITED, change.caller.eventActorId, facts(after).copy(creditNoteId = note.id))
+            InvoiceSearch.upsert(parts.events, change.caller.eventActorId, note)
         }
+        if (before.status != after.status) InvoiceSearch.upsert(parts.events, change.caller.eventActorId, after)
+    }
+
+    /** A deleted invoice is forgotten by the search; only a draft is deleted and a draft has no number, so this is a no-op then. */
+    private fun announceRemoved(change: RecordChange) {
+        change.before?.let { InvoiceSearch.remove(parts.events, change.caller.eventActorId, it) }
     }
 
     override fun deleteBlocker(record: StoredRecord): String? = if (record.status == InvoiceKind.DRAFT) null else NOT_DRAFT

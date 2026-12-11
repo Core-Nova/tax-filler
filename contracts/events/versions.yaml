@@ -64,6 +64,7 @@ events:
   work.timesheet.approved.v1: 1
   work.job.planned.v1: 1
   work.time_entry.changed.v1: 1
+  work.meeting.changed.v1: 1
   conversation.triage.item_created.v1: 1
   conversation.triage.item_changed.v1: 1
   search.doc.upserted.v1: 1

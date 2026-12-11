@@ -95,8 +95,8 @@ unknown name 404). Every report leaves out clients the caller may not see, like 
 `amount.BGN` / `amount.EUR`, BGN and EUR are never added.
 
 `GET /v1/planner?week=&member=` (`report.read`; 400 `invalid_week`): the week's open jobs due (`job_due`), deadlines
-of open jobs and one `absence` item per day away, and `capacity` per member. Meetings are not fed (work-service
-announces no meeting events), so `meeting` items never appear yet.
+of open jobs and one `absence` item per day away, and `capacity` per member. Meetings are not fed yet: work-service now announces
+`work.meeting.changed.v1`, but insights has no consumer for it, so `meeting` items never appear until one is built.
 
 **Capacity is one formula.** libs/common `WeekCapacity` (Monday to Friday at `hoursPerDay`, less absent working
 days; planned = budget − time spent of open jobs due that week, never below zero) is what work-service's
@@ -116,8 +116,8 @@ bring them back.
 **Names in search (decision).** `search_doc` is the one place insights keeps names. It is fed by the search feed
 `search.doc.upserted.v1` / `.removed.v1` (libs/messaging `SearchEvents`, stream `SEARCH`), whose `label` is the name or
 number exactly as its source shows it unsealed in its own lists: a field the source seals at rest (a conversation's
-subject and sender, an AML file's owners and answers) is never sent and so can never be searched. No source publishes
-the feed yet (each opts in when it is ready); until then search answers empty lists. The stream keeps 30 days like
+subject and sender, an AML file's owners and answers) is never sent and so can never be searched. practice-service (client, entity, contact as `person`), work-service (job), billing-service (invoice, by number) and document-service (file, by name) publish it (AX12 follow-up); a source that is down
+leaves its records unsearchable until it announces them again. The stream keeps 30 days like
 the other firm events: a rebuild keeps what it no longer holds.
 
 **Money in events (decision).** Reports need amounts, and billing's events carried none: since AX12

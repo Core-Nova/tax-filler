@@ -10,7 +10,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from anyio import to_thread
+from anyio import from_thread, to_thread
 
 from docscan.api.auth import Principal
 from docscan.api.bus import Bus
@@ -224,6 +224,7 @@ class FileService:
         changes = {"status": status, "page_count": pages}
         line = Activity(principal.audit_actor, "transition", UPLOADING, status)
         done = await to_thread.run_sync(self._save, row, changes, [line])
+        await self._announce(principal, done)
         return await to_thread.run_sync(self.view, principal, done)
 
     def _reject(self, principal: Principal, row: dict[str, Any], reason: str) -> None:
@@ -250,6 +251,47 @@ class FileService:
         except Exception as exc:
             log.error("could not publish document.received", extra=ctx(fileId=str(row["id"])))
             raise ProblemError(503, "queue_unavailable", "Try again shortly") from exc
+
+    # ---------------------------------------------------------------- search feed (AX12)
+    def _search_payload(self, principal: Principal, row: dict[str, Any], removed: bool) -> dict:
+        """What the search may know of a file: type, id, client group, state and its name as the
+        file list shows it (never the note, the storage key or the bytes' contents)."""
+        payload: dict[str, Any] = {
+            "eventId": str(uuid.uuid4()),
+            "occurredAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            "firmId": str(row["firm_id"]),
+            "actorId": principal.audit_actor,
+            "docType": "file",
+            "docId": str(row["id"]),
+            "clientId": str(row["client_id"]),
+            "state": row["status"],
+        }
+        if not removed:
+            payload["label"] = str(row["name"])[:200]
+        return payload
+
+    async def _announce(
+        self, principal: Principal, row: dict[str, Any], removed: bool = False
+    ) -> None:
+        """``search.doc.upserted.v1`` / ``.removed.v1``. A derived feed, so a failed publish is
+        logged (ids only) and never fails the change that was already saved."""
+        if self.bus is None:
+            return
+        payload = self._search_payload(principal, row, removed)
+        subject = self.s.search_subject("removed" if removed else "upserted")
+        try:
+            await self.bus.publish(subject, payload, msg_id=payload["eventId"])
+        except Exception:
+            log.error("could not publish the search feed", extra=ctx(fileId=str(row["id"])))
+
+    def _announce_from_thread(
+        self, principal: Principal, row: dict[str, Any], removed: bool = False
+    ) -> None:
+        """For the synchronous use cases, which run in a worker thread of the event loop."""
+        try:
+            from_thread.run(self._announce, principal, row, removed)
+        except RuntimeError:  # not in a worker thread (a direct call): nothing to publish to
+            log.warning("search feed skipped", extra=ctx(fileId=str(row["id"])))
 
     def _save(
         self, row: dict[str, Any], changes: dict[str, Any], lines: list[Activity]
@@ -288,7 +330,10 @@ class FileService:
         if row["status"] == TO_SORT and wanted.get("kind"):
             changes["status"] = RECEIVED
             lines.append(Activity(principal.audit_actor, "transition", TO_SORT, RECEIVED))
-        return self.view(principal, self._save(row, changes, lines))
+        saved = self._save(row, changes, lines)
+        if {"name", "status", "client_id"} & set(changes):
+            self._announce_from_thread(principal, saved)
+        return self.view(principal, saved)
 
     def _changeable(
         self, principal: Principal, file_id: str, if_match: str | None
@@ -323,7 +368,9 @@ class FileService:
         comment = (request.get("input") or {}).get("comment")
         note = str(comment)[:500] if comment else None
         line = Activity(principal.audit_actor, "transition", row["status"], to, note=note)
-        return self.view(principal, self._save(row, changes, [line]))
+        saved = self._save(row, changes, [line])
+        self._announce_from_thread(principal, saved)
+        return self.view(principal, saved)
 
     def delete(self, principal: Principal, file_id: str, if_match: str | None) -> None:
         """To the bin (``deletedAt``); a booked file is locked (409 ``record_locked``)."""
@@ -333,7 +380,8 @@ class FileService:
         require_version(if_match, row["version"])
         require_unlocked(lock_of(row))
         line = Activity(principal.audit_actor, "deleted")
-        self._save(row, {"deleted_at": datetime.now(UTC)}, [line])
+        binned = self._save(row, {"deleted_at": datetime.now(UTC)}, [line])
+        self._announce_from_thread(principal, binned, removed=True)
         log.info("firm file binned", extra=ctx(fileId=str(row["id"])))
 
 

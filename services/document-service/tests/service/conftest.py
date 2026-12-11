@@ -89,6 +89,8 @@ def settings() -> Settings:
         consumer_prefix=f"c{u}",
         audit_stream=f"AUD_{u}",
         audit_subject_prefix=f"t{u}.audit",
+        search_stream=f"SRCH_{u}",
+        search_subject_prefix=f"t{u}.search",
         grants_stream=f"GR_{u}",
         grants_subject_prefix=f"t{u}.identity.grant",
         issuer=ISSUER,
@@ -109,6 +111,7 @@ async def comps(settings, rsa_key) -> Components:
             settings.stream,
             settings.identity_stream,
             settings.audit_stream,
+            settings.search_stream,
             settings.grants_stream,
         ):
             with contextlib.suppress(Exception):

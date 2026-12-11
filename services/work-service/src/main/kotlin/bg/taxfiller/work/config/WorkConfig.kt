@@ -33,6 +33,8 @@ import bg.taxfiller.work.service.JobFactoryPorts
 import bg.taxfiller.work.service.JobHolds
 import bg.taxfiller.work.service.JobInvoicing
 import bg.taxfiller.work.service.JobRules
+import bg.taxfiller.work.service.JobSearchFeedRules
+import bg.taxfiller.work.service.MeetingFeedRules
 import bg.taxfiller.work.service.MeetingRules
 import bg.taxfiller.work.service.NraLetterRules
 import bg.taxfiller.work.service.RecordAccessService
@@ -84,7 +86,7 @@ class WorkConfig {
         clients: ClientReferences,
         dependants: JobDependants,
         events: WorkEventRecorder,
-    ): RecordRules = JobRules(clients, dependants, events)
+    ): RecordRules = JobSearchFeedRules(JobRules(clients, dependants, events), events)
 
     @Bean
     fun billingHolds(jdbc: JdbcClient): BillingHolds = JdbcBillingHolds(jdbc)
@@ -125,7 +127,8 @@ class WorkConfig {
         store: RecordStore,
         clients: ClientReferences,
         slots: SlotBookings,
-    ): RecordRules = MeetingRules(clients, store, slots)
+        events: WorkEventRecorder,
+    ): RecordRules = MeetingFeedRules(MeetingRules(clients, store, slots), events)
 
     @Bean
     fun slotRules(store: RecordStore): RecordRules = SlotRules(store)

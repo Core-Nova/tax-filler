@@ -79,6 +79,12 @@ EVENT_VERSIONS: dict[str, int] = {
     "billing.firm_invoice.credited.v1": 1,
     "document.received": 1,
     "notify.requested": 1,
+    "work.job.planned.v1": 1,
+    "work.time_entry.changed.v1": 1,
+    "work.meeting.changed.v1": 1,
+    "conversation.triage.item_changed.v1": 1,
+    "search.doc.upserted.v1": 1,
+    "search.doc.removed.v1": 1,
     "work.create_from_template": 1,
     "work.create_task": 1,
 }

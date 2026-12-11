@@ -13,6 +13,7 @@ import bg.taxfiller.messaging.OutboxDecisionRecorder
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxSettings
 import bg.taxfiller.messaging.OutboxStore
+import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.messaging.TransactionRunner
 import bg.taxfiller.security.authz.DecisionRecorder
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -72,7 +73,7 @@ class OutboxConfig {
             props.natsUrl,
             "billing-service-outbox",
             BillingEvents.streamSpec,
-            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec),
+            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec, SearchEvents.streamSpec),
         )
 
     @Bean

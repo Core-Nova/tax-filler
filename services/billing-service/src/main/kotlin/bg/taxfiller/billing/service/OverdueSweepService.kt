@@ -72,6 +72,7 @@ class OverdueSweepService(
         val days = ChronoUnit.DAYS.between(dueDate, today).toInt()
         val facts = InvoiceFacts(swept.firmId, invoice.id, clientId, days = days, pauseWork = settings.pauseOnOverdue)
         parts.events.invoice(BillingEvents.FIRM_INVOICE_OVERDUE, null, facts)
+        InvoiceSearch.upsert(parts.events, null, updated)
         notify(invoice, clientId)
         return true
     }

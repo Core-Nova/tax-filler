@@ -100,7 +100,8 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   on every move (client, from, to, preparer and reviewer), `work.job.assigned.v1` when preparer or reviewer change,
   `work.job.planned.v1` (AX12) for a new job and every change of its due date or budget (status, preparer, reviewer,
   due, `budgetHours`), `work.time_entry.changed.v1` (AX12) on every time entry create, edit and delete (member, day,
-  minutes, billable, job, client, `deleted`; never the note). insights-service plans capacity and counts hours from them.
+  minutes, billable, job, client, `deleted`; never the note), and `work.meeting.changed.v1` (AX12) on every meeting create, edit, move and delete (client, host, start, end, status, `deleted`; never title, place or notes; `MeetingFeedRules`; insights-service has no consumer yet, so its planner shows no meetings). insights-service plans capacity and counts hours from them.
+  Search feed (AX12): `JobSearchFeedRules` publishes `search.doc.upserted.v1` (`job`, label = the job's title, state = status) on create and when the title or status changes, and `search.doc.removed.v1` on delete, through the same outbox (stream `SEARCH`). Test `SearchFeedTest`.
   Since AX12 both also name `preparerId`, `reviewerId` and the `due` date (assigned also `clientId` and `status`), and
   the timesheet events the week's `minutes`, for insights-service's read models (additive, version 1). Ids and codes only; the NRA number, titles and comments never leave the service. Access decision records
   (`audit.decision.v1`) use the same outbox.

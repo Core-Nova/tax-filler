@@ -334,3 +334,42 @@ async def test_decisions_are_recorded_with_the_firm(client, on, comps, member, s
     assert ("client.read", "allow", "member", "read-only") in {
         (r["permission"], r["result"], r["relationship"], r["bundle"]) for r in files
     }
+
+
+async def _search_events(comps, name: str) -> list[dict]:
+    """Every message of ``search.doc.<name>.v1`` the test's stream holds so far."""
+    sub = await comps.bus.js.pull_subscribe(
+        comps.settings.search_subject(name), stream=comps.settings.search_stream
+    )
+    events: list[dict] = []
+    while True:
+        try:
+            batch = await sub.fetch(10, timeout=1)
+        except TimeoutError:
+            return events
+        events += [json.loads(m.data) for m in batch]
+
+
+async def test_the_search_feed_names_a_file_on_complete_and_rename_and_forgets_it_in_the_bin(
+    client, on, comps, member, sample
+):
+    f = await stored(client, member(), sample.pdf, note="private note")
+    r = await client.patch(
+        f"/v1/files/{f['id']}",
+        json={"name": "renamed.pdf"},
+        headers=if_match(member(), f["version"]),
+    )
+    assert r.status_code == 200, r.text
+    upserted = [e for e in await _search_events(comps, "upserted") if e["docId"] == f["id"]]
+    assert [e["label"] for e in upserted] == ["statement-november.pdf", "renamed.pdf"]
+    first = upserted[0]
+    assert first["docType"] == "file" and first["firmId"] == FIRM and first["clientId"] == CLIENT
+    assert first["state"] == "received" and first["schemaVersion"] == 1
+    assert "private note" not in json.dumps(upserted) and "storage" not in json.dumps(upserted)
+
+    gone = await client.delete(
+        f"/v1/files/{f['id']}", headers=if_match(member(), r.json()["version"])
+    )
+    assert gone.status_code == 204
+    [removed] = [e for e in await _search_events(comps, "removed") if e["docId"] == f["id"]]
+    assert "label" not in removed and removed["docType"] == "file"

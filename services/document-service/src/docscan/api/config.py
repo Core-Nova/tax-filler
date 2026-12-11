@@ -67,6 +67,11 @@ class Settings:
     service_name: str = "document-service"
     audit_stream: str = field(default_factory=lambda: _env("AUDIT_STREAM", "AUDIT"))
     audit_subject_prefix: str = field(default_factory=lambda: _env("AUDIT_SUBJECT_PREFIX", "audit"))
+    # the firm search feed (AX12): libs/messaging SearchEvents, stream SEARCH, subjects search.>
+    search_stream: str = field(default_factory=lambda: _env("SEARCH_STREAM", "SEARCH"))
+    search_subject_prefix: str = field(
+        default_factory=lambda: _env("SEARCH_SUBJECT_PREFIX", "search")
+    )
     owner_read_sample_rate: float = field(
         default_factory=lambda: float(_env("AUDIT_OWNER_READ_SAMPLE_RATE", "0.0"))
     )
@@ -108,6 +113,14 @@ class Settings:
     @property
     def audit_stream_subjects(self) -> list[str]:
         return [f"{self.audit_subject_prefix}.>"]
+
+    @property
+    def search_stream_subjects(self) -> list[str]:
+        return [f"{self.search_subject_prefix}.>"]
+
+    def search_subject(self, name: str) -> str:
+        """``search.doc.upserted.v1`` / ``search.doc.removed.v1`` for ``upserted`` / ``removed``."""
+        return f"{self.search_subject_prefix}.doc.{name}.v1"
 
     @property
     def grants_stream_subjects(self) -> list[str]:

@@ -247,7 +247,7 @@ class IsolationAndEventsTest : WorkTestBase() {
     }
 
     @Test
-    fun `the relay publishes work events and decision records with their ids, never a title`() {
+    fun `the relay publishes work events and decision records with their ids, a title only in the search feed`() {
         val accountant = accountant(newFirm())
         val job = newJob(accountant, extra = mapOf("title" to "Example Secret Title"))
         move("jobs/${job.id}", accountant, job.ifMatch(), "in_progress").status shouldBe 200
@@ -270,6 +270,7 @@ class IsolationAndEventsTest : WorkTestBase() {
         moved.size shouldBe 1
         json.readTree(moved[0].third)["eventId"].asText() shouldBe moved[0].second
         sent.map { it.first } shouldContain AuditEvents.DECISION
-        sent.forEach { it.third shouldNotContain "Example Secret Title" }
+        // the search feed (AX12) is the one channel that carries a title, as the label
+        sent.filterNot { it.first.startsWith("search.") }.forEach { it.third shouldNotContain "Example Secret Title" }
     }
 }

@@ -105,6 +105,7 @@ class InvoiceSettlement(
                 HistoryLine(now, caller.actorId, HistoryKind.TRANSITION, from = invoice.status, to = to, changes = changes)
             }
         store.activity.add(RecordRef(invoice.firmId, InvoiceKind.type, invoice.id), line)
+        if (to != invoice.status) InvoiceSearch.upsert(events, caller.eventActorId, updated)
         if (to == InvoiceKind.PAID) {
             events.invoice(
                 BillingEvents.FIRM_INVOICE_PAID,

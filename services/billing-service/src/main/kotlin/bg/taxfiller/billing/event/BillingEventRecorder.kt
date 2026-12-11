@@ -4,6 +4,8 @@ import bg.taxfiller.messaging.FirmInvoiceEvent
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
+import bg.taxfiller.messaging.SearchDocChanged
+import bg.taxfiller.messaging.SearchEvents
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Clock
 import java.time.LocalDate
@@ -27,6 +29,15 @@ data class InvoiceFacts(
     val dueDate: LocalDate? = null,
 )
 
+/** One issued invoice or credit note for the search feed (AX12): its [number] is the label, [state] its status code. */
+data class InvoiceSearchFacts(
+    val firmId: UUID,
+    val invoiceId: UUID,
+    val clientId: UUID,
+    val state: String,
+    val number: String,
+)
+
 /** A `notify.requested` command: whom to notify ([recipientIds], account ids) by [eventKey], with id [refs] only. */
 data class NotifyCommand(
     val firmId: UUID,
@@ -47,6 +58,18 @@ interface BillingEventRecorder {
         subject: String,
         actorId: String?,
         invoice: InvoiceFacts,
+    )
+
+    /** `search.doc.upserted.v1` (AX12): an issued invoice's number and state, as billing shows them unsealed. */
+    fun searchDocUpserted(
+        actorId: String?,
+        doc: InvoiceSearchFacts,
+    )
+
+    /** `search.doc.removed.v1`: the invoice is gone; the search forgets its number. */
+    fun searchDocRemoved(
+        actorId: String?,
+        doc: InvoiceSearchFacts,
     )
 
     /** The command `notify.requested` (a payment reminder, an overdue invoice). */
@@ -86,6 +109,38 @@ class OutboxBillingEventRecorder(
         outbox.add(id, subject, json.writeValueAsString(payload), clock.instant())
     }
 
+    override fun searchDocUpserted(
+        actorId: String?,
+        doc: InvoiceSearchFacts,
+    ) = searchDoc(SearchEvents.DOC_UPSERTED, actorId, doc, doc.number)
+
+    override fun searchDocRemoved(
+        actorId: String?,
+        doc: InvoiceSearchFacts,
+    ) = searchDoc(SearchEvents.DOC_REMOVED, actorId, doc, null)
+
+    private fun searchDoc(
+        subject: String,
+        actorId: String?,
+        doc: InvoiceSearchFacts,
+        label: String?,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            SearchDocChanged(
+                id,
+                clock.instant(),
+                doc.firmId,
+                actorId,
+                DOC_TYPE,
+                doc.invoiceId,
+                doc.clientId,
+                doc.state,
+                label?.take(MAX_LABEL),
+            )
+        outbox.add(id, subject, json.writeValueAsString(payload), clock.instant())
+    }
+
     override fun notifyRequested(
         actorId: String?,
         command: NotifyCommand,
@@ -93,5 +148,10 @@ class OutboxBillingEventRecorder(
         val id = UUID.randomUUID()
         val payload = NotifyRequested(id, clock.instant(), command.firmId, actorId, command.eventKey, command.recipientIds, command.refs)
         outbox.add(id, NotifyContract.REQUESTED, json.writeValueAsString(payload), clock.instant())
+    }
+
+    private companion object {
+        const val DOC_TYPE = "invoice"
+        const val MAX_LABEL = 200
     }
 }

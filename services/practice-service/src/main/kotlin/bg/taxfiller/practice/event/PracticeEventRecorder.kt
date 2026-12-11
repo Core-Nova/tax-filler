@@ -9,6 +9,8 @@ import bg.taxfiller.messaging.PortalAccessChanged
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.ProposalChanged
 import bg.taxfiller.messaging.ProposalSigned
+import bg.taxfiller.messaging.SearchDocChanged
+import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.messaging.SignedEngagement
 import bg.taxfiller.records.PortalGrant
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -87,7 +89,30 @@ interface PracticeEventRecorder {
         contactId: UUID,
         grant: PortalGrant,
     )
+
+    /** What a record is called now, for the global search (AX12): its `label` is the name as practice shows it, never a sealed field. */
+    fun searchDocUpserted(
+        firmId: UUID,
+        actorId: String?,
+        doc: SearchDocFacts,
+    )
+
+    /** A record was deleted: the search forgets its label. */
+    fun searchDocRemoved(
+        firmId: UUID,
+        actorId: String?,
+        doc: SearchDocFacts,
+    )
 }
+
+/** One searchable record: type (`client`, `entity`, `person`), id, client group, state code and its label (upserted only). */
+data class SearchDocFacts(
+    val docType: String,
+    val docId: UUID,
+    val clientId: UUID,
+    val state: String?,
+    val label: String?,
+)
 
 class OutboxPracticeEventRecorder(
     private val outbox: OutboxWriter,
@@ -182,6 +207,29 @@ class OutboxPracticeEventRecorder(
         add(id, PracticeEvents.PORTAL_ACCESS_CHANGED, payload)
     }
 
+    override fun searchDocUpserted(
+        firmId: UUID,
+        actorId: String?,
+        doc: SearchDocFacts,
+    ) = searchDoc(SearchEvents.DOC_UPSERTED, firmId, actorId, doc)
+
+    override fun searchDocRemoved(
+        firmId: UUID,
+        actorId: String?,
+        doc: SearchDocFacts,
+    ) = searchDoc(SearchEvents.DOC_REMOVED, firmId, actorId, doc.copy(label = null))
+
+    private fun searchDoc(
+        subject: String,
+        firmId: UUID,
+        actorId: String?,
+        doc: SearchDocFacts,
+    ) {
+        val id = UUID.randomUUID()
+        val label = doc.label?.take(MAX_LABEL)
+        add(id, subject, SearchDocChanged(id, clock.instant(), firmId, actorId, doc.docType, doc.docId, doc.clientId, doc.state, label))
+    }
+
     private fun engagement(
         subject: String,
         firmId: UUID,
@@ -210,4 +258,8 @@ class OutboxPracticeEventRecorder(
         subject: String,
         payload: Any,
     ) = outbox.add(id, subject, json.writeValueAsString(payload), clock.instant())
+
+    private companion object {
+        const val MAX_LABEL = 200
+    }
 }

@@ -117,7 +117,7 @@ class IsolationAndEventsTest : PracticeTestBase() {
     }
 
     @Test
-    fun `the relay publishes practice events and decision records with their ids, never a name`() {
+    fun `the relay publishes practice events and decision records with their ids, a name only in the search feed`() {
         val partner = partner(newFirm())
         val client = newClient(partner, "Example Secret Name")
         create("assignments", partner, mapOf("clientId" to client.id, "leadId" to partner.sub))
@@ -140,6 +140,7 @@ class IsolationAndEventsTest : PracticeTestBase() {
         access.size shouldBe 1
         json.readTree(access[0].third)["eventId"].asText() shouldBe access[0].second
         sent.map { it.first } shouldContain AuditEvents.DECISION
-        sent.forEach { it.third shouldNotContain "Example Secret Name" }
+        // the search feed (AX12) is the one channel that carries a name, as the label
+        sent.filterNot { it.first.startsWith("search.") }.forEach { it.third shouldNotContain "Example Secret Name" }
     }
 }
