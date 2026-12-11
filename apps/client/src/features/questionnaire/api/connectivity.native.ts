@@ -9,3 +9,10 @@ export function subscribeOnline(onOnline: () => void): () => void {
     wasOnline = online;
   });
 }
+
+/** Calls `onChange(true|false)` whenever the device goes online or offline (native: NetInfo). */
+export function subscribeConnection(onChange: (online: boolean) => void): () => void {
+  return NetInfo.addEventListener((s) =>
+    onChange(s.isConnected === true && s.isInternetReachable !== false),
+  );
+}

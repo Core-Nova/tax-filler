@@ -33,6 +33,7 @@ import type {
 import type { HomeData } from '../features/home/model/home';
 import type { AnswerValue, CaseInfo, InterviewResponse } from '../interview/types';
 import { SAVE_TIMEOUT_MS } from '../features/questionnaire/model/saveStatus';
+import { backoffDelay, newIdempotencyKey, parseRetryAfter, shouldRetry } from './retryPolicy';
 
 /** The tax year the app works on for now; the case is created for it on first use. */
 export const TAX_YEAR = 2026;
@@ -63,6 +64,22 @@ export interface ApiOptions {
   clientInfo?: { version: string; platform: 'ios' | 'android' | 'web' };
   /** Called once per answer of 426 `client_update_required`, before the error is thrown. */
   onUpdateRequired?: () => void;
+  /** Called with false when a request failed for lack of connection, with true when any answer arrived. */
+  onConnection?: (online: boolean) => void;
+  /** Waits between repeats; tests pass a fake. */
+  sleep?: (ms: number) => Promise<void>;
+  /** Jitter source in [0, 1); tests pass a fixed one. */
+  random?: () => number;
+}
+
+/** Per-call options of the request layer. */
+export interface RequestExtra {
+  ifMatch?: string;
+  timeoutMs?: number;
+  /** Sent as `Idempotency-Key`; with it a POST may be repeated. */
+  idempotencyKey?: string;
+  /** Repeats after the first try; 0 for a caller that queues instead (the answer save). */
+  retries?: number;
 }
 
 export class Api {
@@ -145,7 +162,7 @@ export class Api {
    * failure names the parts that did not answer (`ApiError.parts`) and nothing is returned.
    */
   async downloadMyData(): Promise<ExportDownload> {
-    const res = await this.send('GET', '/api/v1/account/export');
+    const res = await this.send('GET', '/api/v1/account/export', undefined, { retries: 0 });
     if (!res.ok) throw await this.problemOf(res);
     const disposition = res.headers.get('content-disposition') ?? '';
     const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'taxfiller-export.json';
@@ -159,7 +176,12 @@ export class Api {
 
   /** Creates the case for the tax year, or returns the one that exists. */
   createCase(taxYear: number): Promise<CaseInfo> {
-    return this.request('POST', '/api/v1/cases', { taxYear });
+    return this.request(
+      'POST',
+      '/api/v1/cases',
+      { taxYear },
+      { idempotencyKey: newIdempotencyKey() },
+    );
   }
 
   /** The five stages of the return, where each stands, and the one place to continue. */
@@ -193,7 +215,7 @@ export class Api {
       'PUT',
       `/api/v1/cases/${encodeURIComponent(caseId)}/answers/${encodeURIComponent(key)}${query}`,
       { value },
-      { ifMatch: `"${version}"`, timeoutMs: SAVE_TIMEOUT_MS },
+      { ifMatch: `"${version}"`, timeoutMs: SAVE_TIMEOUT_MS, retries: 0 },
     );
   }
 
@@ -207,7 +229,9 @@ export class Api {
   }
 
   createDocument(caseId: string, body: CreateDocument): Promise<UploadTicket> {
-    return this.request('POST', this.docBase(caseId), body);
+    return this.request('POST', this.docBase(caseId), body, {
+      idempotencyKey: newIdempotencyKey(),
+    });
   }
 
   completeDocument(
@@ -386,12 +410,7 @@ export class Api {
     return `/api/v1/cases/${encodeURIComponent(caseId)}/documents`;
   }
 
-  async request<T>(
-    method: string,
-    path: string,
-    body?: unknown,
-    extra?: { ifMatch?: string; timeoutMs?: number },
-  ): Promise<T> {
+  async request<T>(method: string, path: string, body?: unknown, extra?: RequestExtra): Promise<T> {
     const res = await this.send(method, path, body, extra);
     if (res.ok) {
       if (res.status === 204) return undefined as T;
@@ -401,15 +420,59 @@ export class Api {
     throw await this.problemOf(res);
   }
 
-  /** One call with the session cookie and, for a changing method, the CSRF token; a network failure is `ApiError(0, 'network')`. */
+  /**
+   * The call with its repeats (see retryPolicy.ts). A network failure ends as `ApiError(0, 'network')`;
+   * a transient answer (408, 429, 502-504) that is not repeated is returned for the caller to read.
+   */
   private async send(
     method: string,
     path: string,
     body?: unknown,
-    extra?: { ifMatch?: string; timeoutMs?: number },
+    extra?: RequestExtra,
+  ): Promise<Response> {
+    const sleep = this.options.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+    for (let attempt = 1; ; attempt += 1) {
+      let failure: { status: number; retryAfterMs?: number; res?: Response };
+      try {
+        const res = await this.sendOnce(method, path, body, extra);
+        this.options.onConnection?.(true);
+        if (res.ok) return res;
+        failure = {
+          status: res.status,
+          retryAfterMs: parseRetryAfter(res.headers.get('retry-after')),
+          res,
+        };
+      } catch (e) {
+        if (!(e instanceof ApiError)) throw e;
+        failure = { status: 0 };
+      }
+      const again = shouldRetry({
+        method,
+        hasIdempotencyKey: Boolean(extra?.idempotencyKey),
+        status: failure.status,
+        attempt,
+        maxRetries: extra?.retries,
+        retryAfterMs: failure.retryAfterMs,
+      });
+      if (!again) {
+        if (failure.res) return failure.res;
+        this.options.onConnection?.(false);
+        throw new ApiError(0, 'network');
+      }
+      await sleep(backoffDelay(attempt, this.options.random, failure.retryAfterMs));
+    }
+  }
+
+  /** One call with the session cookie and, for a changing method, the CSRF token; a network failure is `ApiError(0, 'network')`. */
+  private async sendOnce(
+    method: string,
+    path: string,
+    body?: unknown,
+    extra?: RequestExtra,
   ): Promise<Response> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (extra?.ifMatch) headers['if-match'] = extra.ifMatch;
+    if (extra?.idempotencyKey) headers['idempotency-key'] = extra.idempotencyKey;
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (method !== 'GET' && this.csrfToken) headers['x-csrf-token'] = this.csrfToken;
     const info = this.options.clientInfo;

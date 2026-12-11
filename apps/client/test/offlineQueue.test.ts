@@ -153,3 +153,22 @@ describe('AnswerQueue', () => {
     expect(await queue.all()).toEqual([]);
   });
 });
+
+describe('where the queue is kept', () => {
+  it('uses the platform secure storage, which on the web is memory only and never localStorage', async () => {
+    const local = { setItem: vi.fn(), getItem: vi.fn(() => null), removeItem: vi.fn() };
+    vi.stubGlobal('localStorage', local);
+    try {
+      const { createPersistentStore } =
+        await import('../src/features/questionnaire/api/persistentStore');
+      const store = createPersistentStore();
+      await store.set('k', 'v');
+      expect(await store.get('k')).toBe('v');
+      await store.remove('k');
+      expect(await store.get('k')).toBeNull();
+      expect(local.setItem).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

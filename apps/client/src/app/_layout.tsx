@@ -11,6 +11,7 @@ import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ConnectionBanner } from '../features/connection/components/ConnectionBanner';
 import { ActingBanner } from '../features/delegation/components/ActingBanner';
 import { PlatformProvider } from '../platform';
 import { Providers, useUpdateRequired } from '../providers';
@@ -43,6 +44,7 @@ export default function RootLayout() {
         <Providers>
           <StatusBar style="auto" />
           <View style={{ flex: 1 }}>
+            <ConnectionBanner />
             <ActingBanner />
             <View style={{ flex: 1 }}>
               <Stack screenOptions={{ headerShown: false, gestureEnabled: true }} />

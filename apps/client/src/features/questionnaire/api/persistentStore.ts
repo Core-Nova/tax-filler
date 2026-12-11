@@ -1,46 +1,16 @@
-import { type KeyValueStore, createMemoryStore } from '../model/keyValueStore';
+import { createDefaultAdapters } from '../../../platform/defaultAdapters';
+import type { KeyValueStore } from '../model/keyValueStore';
 
-function webStorage(): Storage | undefined {
-  try {
-    return typeof localStorage === 'undefined' ? undefined : localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
-async function readOne(fallback: KeyValueStore, key: string): Promise<string | null> {
-  try {
-    return webStorage()?.getItem(key) ?? (await fallback.get(key));
-  } catch {
-    return fallback.get(key);
-  }
-}
-
-async function writeOne(fallback: KeyValueStore, key: string, value: string): Promise<void> {
-  try {
-    const s = webStorage();
-    if (s) s.setItem(key, value);
-    else await fallback.set(key, value);
-  } catch {
-    await fallback.set(key, value);
-  }
-}
-
-async function removeOne(fallback: KeyValueStore, key: string): Promise<void> {
-  try {
-    webStorage()?.removeItem(key);
-  } catch {
-    // blocked storage: nothing was stored there
-  }
-  await fallback.remove(key);
-}
-
-/** Web: localStorage (this file is also what tests and Node use); memory when it is blocked. */
+/**
+ * The offline queue's storage is the platform secure storage (MB02): the keystore on a phone, memory
+ * only on the web (never localStorage: the answers are tax data). Metro picks the phone or web
+ * adapters, so this one file serves both.
+ */
 export function createPersistentStore(): KeyValueStore {
-  const fallback = createMemoryStore();
+  const storage = createDefaultAdapters().secureStorage;
   return {
-    get: (key) => readOne(fallback, key),
-    set: (key, value) => writeOne(fallback, key, value),
-    remove: (key) => removeOne(fallback, key),
+    get: (key) => storage.getItem(key),
+    set: (key, value) => storage.setItem(key, value),
+    remove: (key) => storage.removeItem(key),
   };
 }

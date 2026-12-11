@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import { Api, type Me } from './api/client';
 import { getAnswerQueue } from './features/questionnaire/api/answerQueueInstance';
+import { setOnline } from './features/connection/model/connectionStore';
 import { clientInfo } from './features/update/model/clientInfo';
 import { loadFlags } from './features/flags/api/loadFlags';
 import { type Language, type MessageKey, errorText, translate } from './i18n/messages';
@@ -91,6 +92,7 @@ export function Providers({ children }: { children: ReactNode }) {
         baseUrl: BFF_URL,
         clientInfo: clientInfo(),
         onUpdateRequired: () => setUpdateRequired(true),
+        onConnection: setOnline,
       }),
     [],
   );
