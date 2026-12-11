@@ -1,0 +1,33 @@
+import { useAuth, useI18n } from '../../../providers';
+import { useCopy } from '../hooks/useCopy';
+import { useFirm } from '../hooks/FirmProvider';
+import { useLoad } from '../hooks/useLoad';
+import { canSeeSettings } from '../model/more';
+import { FirmFrame } from './FirmParts';
+import { MoreView, SettingsCard } from './MoreView';
+
+function FirmSettingsSection() {
+  const { api } = useFirm();
+  const { lang } = useI18n();
+  const { state, reload } = useLoad(() => api.firm(), lang);
+  return <SettingsCard settings={state} onRetry={reload} />;
+}
+
+/** The More tab. Work, documents, time, approvals, billing and team are later items of the phone plan. */
+export function MoreScreen() {
+  const { me } = useFirm();
+  const { signOut } = useAuth();
+  const { t, toggle } = useI18n();
+  const copyOf = useCopy();
+  return (
+    <FirmFrame title={copyOf('firm.more.title')}>
+      <MoreView
+        me={me}
+        settings={canSeeSettings(me) ? <FirmSettingsSection /> : null}
+        onToggleLang={toggle}
+        langLabel={t('lang.switch')}
+        onSignOut={() => void signOut()}
+      />
+    </FirmFrame>
+  );
+}

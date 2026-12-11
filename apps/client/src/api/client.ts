@@ -80,6 +80,10 @@ export interface RequestExtra {
   idempotencyKey?: string;
   /** Repeats after the first try; 0 for a caller that queues instead (the answer save). */
   retries?: number;
+  /** Sent as `Accept-Language` (`bg` or `en`): the language of the labels the firm API adds. */
+  language?: string;
+  /** Replaces `application/json` as the body type (a merge patch is `application/merge-patch+json`). */
+  contentType?: string;
 }
 
 export class Api {
@@ -473,7 +477,8 @@ export class Api {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (extra?.ifMatch) headers['if-match'] = extra.ifMatch;
     if (extra?.idempotencyKey) headers['idempotency-key'] = extra.idempotencyKey;
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (body !== undefined) headers['content-type'] = extra?.contentType ?? 'application/json';
+    if (extra?.language) headers['accept-language'] = extra.language;
     if (method !== 'GET' && this.csrfToken) headers['x-csrf-token'] = this.csrfToken;
     const info = this.options.clientInfo;
     if (info) {

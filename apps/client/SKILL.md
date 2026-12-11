@@ -39,6 +39,14 @@ The phone app is this code. The decision and its reasons are in [ADR 0001](../..
 - EAS builds and over-the-air updates per environment, gated by the minimum-version check (PV16). Nothing goes to
   Expo's cloud without the owner's approval.
 
+## Firm tabs (AX14 first part)
+
+`src/app/firm/` (Today, Inbox, Clients, Calendar, More, plus the hidden record route) and `src/features/firm/`. The
+layout is reached only when `GET /api/firm/v1/me` succeeds (`FirmEntry` on the home route, `FirmShell` in the layout);
+no client flag exists for it, the call is the gate. Screens read the BFF firm module through `FirmApi` (`HttpFirmApi`,
+fakeable in tests); a `partial` section shows "try again"; lists are `FlatList`. Records open the `RecordPanel`. Not built yet:
+portal tabs, push, camera, biometrics, deep links, offline queue, the sticky footer of the record screen.
+
 ## Contracts
 
 - [openapi/bff.yaml](../../contracts/openapi/bff.yaml): the API the client calls

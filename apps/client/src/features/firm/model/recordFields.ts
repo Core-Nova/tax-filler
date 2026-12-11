@@ -1,0 +1,78 @@
+import type { RecordEnvelope, RecordType } from '@taxfiller/api-types';
+import type { FieldSpec } from '../../records';
+
+const label = (bg: string, en: string) => ({ bg, en });
+
+/** The fields the phone shows for the record types it opens; others are listed from their own data, read-only. */
+const KNOWN: Partial<Record<RecordType, FieldSpec[]>> = {
+  jobs: [
+    { key: 'title', label: label('Заглавие', 'Title'), kind: 'text' },
+    { key: 'period', label: label('Период', 'Period'), kind: 'text' },
+    { key: 'due', label: label('Срок', 'Due'), kind: 'date' },
+    { key: 'budgetHours', label: label('Бюджет (часове)', 'Budget (hours)'), kind: 'number' },
+    {
+      key: 'spentHours',
+      label: label('Отработени часове', 'Hours spent'),
+      kind: 'number',
+      readOnly: true,
+    },
+    { key: 'fee', label: label('Такса', 'Fee'), kind: 'money' },
+  ],
+  clients: [
+    { key: 'name', label: label('Име', 'Name'), kind: 'text' },
+    { key: 'riskNote', label: label('Бележка за риск', 'Risk note'), kind: 'text' },
+    {
+      key: 'since',
+      label: label('Клиент от година', 'Client since'),
+      kind: 'number',
+      readOnly: true,
+    },
+  ],
+  entities: [
+    { key: 'name', label: label('Име', 'Name'), kind: 'text' },
+    { key: 'registerId', label: label('Номер в регистъра', 'Register number'), kind: 'text' },
+    { key: 'yearEnd', label: label('Край на годината', 'Year end'), kind: 'text' },
+  ],
+  'triage-items': [
+    { key: 'subject', label: label('Тема', 'Subject'), kind: 'text', readOnly: true },
+    { key: 'fromAddress', label: label('От', 'From'), kind: 'text', readOnly: true },
+    { key: 'receivedAt', label: label('Получено', 'Received'), kind: 'date', readOnly: true },
+  ],
+};
+
+const SKIP = /(^id$|Id$|Ids$)/;
+
+function generic(data: Record<string, unknown>): FieldSpec[] {
+  return Object.entries(data)
+    .filter(([key, value]) => !SKIP.test(key) && ['string', 'number'].includes(typeof value))
+    .map(([key, value]) => ({
+      key,
+      label: label(key, key),
+      kind: typeof value === 'number' ? ('number' as const) : ('text' as const),
+      readOnly: true,
+    }));
+}
+
+/** The fields of a record on its screen: the known list for its type, else its own scalar fields read-only. */
+export function fieldsFor(type: RecordType, record: RecordEnvelope): FieldSpec[] {
+  return KNOWN[type] ?? generic(record.data);
+}
+
+/** The record types the phone opens on its own screen (the ones its lists and the planner link to). */
+export const OPENABLE: RecordType[] = [
+  'clients',
+  'entities',
+  'contacts',
+  'jobs',
+  'requests',
+  'invoices',
+  'triage-items',
+  'deadlines',
+  'meetings',
+  'absences',
+];
+
+/** The route parameter as a record type, or undefined when the phone has no screen for it. */
+export function openableType(value: string | undefined): RecordType | undefined {
+  return OPENABLE.find((type) => type === value);
+}

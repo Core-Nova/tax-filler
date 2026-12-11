@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
+import { FirmEntry } from '../features/firm/components/FirmEntry';
 import { SignedInHome } from '../features/home/components/SignedInHome';
 import { LinkButton, PrimaryButton, Screen, Text } from '../components/ui';
 import { useAuth, useColors, useI18n } from '../providers';
@@ -30,7 +31,13 @@ export default function Index() {
     );
   }
 
-  if (state.status === 'signedIn') return <SignedInHome me={state.me} />;
+  if (state.status === 'signedIn') {
+    return (
+      <FirmEntry>
+        <SignedInHome me={state.me} />
+      </FirmEntry>
+    );
+  }
 
   return (
     <Screen

@@ -1,0 +1,168 @@
+import type { ReactNode } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { Card, PrimaryButton, Screen, Tap, Text } from '../../../components/ui';
+import { useColors } from '../../../providers';
+import { radius, size, space } from '../../../theme/tokens';
+import { StatusChip } from '../../records/components/PanelParts';
+import { useCopy } from '../hooks/useCopy';
+import type { Load } from '../hooks/useLoad';
+import type { RecordRow } from '../model/rows';
+
+/** Page frame of a firm screen: a heading and the body, full width on a desktop browser. */
+export function FirmFrame({
+  title,
+  children,
+  header,
+}: {
+  title: string;
+  children: ReactNode;
+  /** Controls under the heading (search, week switch). */
+  header?: ReactNode;
+}) {
+  return (
+    <Screen wide>
+      <Text variant="title" accessibilityRole="header" testID="firm-title">
+        {title}
+      </Text>
+      {header}
+      {children}
+    </Screen>
+  );
+}
+
+/** Loading and failure states of a screen; `children` gets the data once it is there. */
+export function LoadGate<T>({
+  load,
+  onRetry,
+  children,
+}: {
+  load: Load<T>;
+  onRetry: () => void;
+  children: (data: T) => ReactNode;
+}) {
+  const colors = useColors();
+  const copyOf = useCopy();
+  if (load.status === 'loading') {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={colors.brand} accessibilityLabel={copyOf('firm.loading')} />
+      </View>
+    );
+  }
+  if (load.status === 'error') {
+    return (
+      <View style={{ gap: space.md }} testID="firm-error" accessibilityRole="alert">
+        <Text>{copyOf('firm.loadFailed')}</Text>
+        <PrimaryButton testID="firm-retry" label={copyOf('firm.partialRetry')} onPress={onRetry} />
+      </View>
+    );
+  }
+  return <>{children(load.data)}</>;
+}
+
+/** Shown in place of a part of a screen whose service did not answer ("try again"). */
+export function PartialNote({ onRetry, name }: { onRetry: () => void; name: string }) {
+  const colors = useColors();
+  const copyOf = useCopy();
+  return (
+    <View style={{ gap: space.xs }} testID={`partial-${name}`} accessibilityRole="alert">
+      <Text color={colors.warning}>{`⚠ ${copyOf('firm.partial')}`}</Text>
+      <Tap
+        accessibilityRole="button"
+        testID={`partial-retry-${name}`}
+        onPress={onRetry}
+        style={{ justifyContent: 'center', alignSelf: 'flex-start' }}
+      >
+        <Text variant="label" color={colors.brand}>
+          {copyOf('firm.partialRetry')}
+        </Text>
+      </Tap>
+    </View>
+  );
+}
+
+/** A small outlined button for the actions of a row. */
+export function ChipButton({
+  label,
+  onPress,
+  testID,
+  selected,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  testID?: string;
+  selected?: boolean;
+  disabled?: boolean;
+}) {
+  const colors = useColors();
+  return (
+    <Tap
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        minHeight: size.touchTarget,
+        paddingHorizontal: space.lg,
+        borderRadius: radius.pill,
+        borderWidth: 1.5,
+        borderColor: colors.brand,
+        backgroundColor: selected ? colors.brandTint : colors.surface,
+        justifyContent: 'center',
+        opacity: disabled ? 0.5 : 1,
+      }}
+    >
+      <Text variant="label" color={colors.brand}>
+        {label}
+      </Text>
+    </Tap>
+  );
+}
+
+/** A card row: title, second line, due date and status chip; the whole row opens the record when `onOpen` is set. */
+export function RowCard({
+  row,
+  onOpen,
+  footer,
+}: {
+  row: RecordRow;
+  onOpen?: () => void;
+  footer?: ReactNode;
+}) {
+  const colors = useColors();
+  const body = (
+    <View style={{ gap: space.xs }}>
+      <Text variant="answer">{row.title}</Text>
+      {row.subtitle ? (
+        <Text variant="caption" color={colors.textSecondary}>
+          {row.subtitle}
+        </Text>
+      ) : null}
+      {row.due ? (
+        <Text variant="caption" color={colors.textSecondary}>
+          {row.due}
+        </Text>
+      ) : null}
+      <StatusChip status={{ key: row.statusLabel, label: row.statusLabel, tone: row.tone }} />
+    </View>
+  );
+  return (
+    <Card>
+      {onOpen ? (
+        <Tap
+          testID={`row-${row.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={row.title}
+          onPress={onOpen}
+        >
+          {body}
+        </Tap>
+      ) : (
+        <View testID={`row-${row.id}`}>{body}</View>
+      )}
+      {footer}
+    </Card>
+  );
+}

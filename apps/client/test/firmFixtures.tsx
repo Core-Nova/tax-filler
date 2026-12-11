@@ -1,0 +1,77 @@
+import type { FirmMe, FirmScreen, RecordEnvelope } from '@taxfiller/api-types';
+import type { ReactElement } from 'react';
+import { vi } from 'vitest';
+import type { FirmApi } from '../src/features/firm/api/firmApi';
+import { FirmProvider } from '../src/features/firm/hooks/FirmProvider';
+import { renderDom } from './dom';
+
+export const MEMBER = '00000000-0000-4000-8000-0000000000a1';
+export const FIRM = '00000000-0000-4000-8000-0000000000f1';
+
+/** A signed-in member (made-up data). */
+export function me(over: Partial<FirmMe> = {}): FirmMe {
+  return {
+    memberId: MEMBER,
+    firmId: FIRM,
+    displayName: 'Sample Member',
+    roles: ['accountant'],
+    permissions: ['firm.read', 'job.read'],
+    csrfToken: 'csrf',
+    ...over,
+  };
+}
+
+let counter = 0;
+
+/** A record envelope with made-up data. */
+export function record(over: Partial<RecordEnvelope> & { data?: Record<string, unknown> } = {}) {
+  counter += 1;
+  const id = `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`;
+  const envelope: RecordEnvelope = {
+    id,
+    type: 'job',
+    version: 3,
+    firmId: FIRM,
+    data: { title: `Job ${counter}` },
+    status: { key: 'open', label: 'Open', tone: 'info' },
+    actions: [],
+    lock: null,
+    ...over,
+  };
+  return envelope;
+}
+
+const never = () => vi.fn(() => Promise.reject(new Error('not faked')));
+
+/** A fake API: every call fails until a test gives it an answer. */
+export function fakeApi(over: Partial<FirmApi> = {}): FirmApi {
+  return {
+    me: never(),
+    firm: never(),
+    today: never(),
+    triage: never(),
+    planner: never(),
+    search: never(),
+    clientOverview: never(),
+    list: never(),
+    get: never(),
+    history: never(),
+    edit: never(),
+    transition: never(),
+    remove: never(),
+    ...over,
+  } as FirmApi;
+}
+
+export const screen = (sections: FirmScreen['sections'], partial?: string[]): FirmScreen =>
+  partial ? { sections, partial } : { sections };
+
+/** Renders under the app providers and a firm provider with the fake API. */
+export function renderFirm(ui: ReactElement, api: FirmApi, member: FirmMe = me()) {
+  vi.stubGlobal('fetch', async () => new Response('{}', { status: 401 }));
+  return renderDom(
+    <FirmProvider me={member} api={api}>
+      {ui}
+    </FirmProvider>,
+  );
+}

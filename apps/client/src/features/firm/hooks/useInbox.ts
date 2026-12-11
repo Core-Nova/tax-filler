@@ -1,0 +1,39 @@
+import type { RecordAction, RecordEnvelope } from '@taxfiller/api-types';
+import { useCallback, useRef, useState } from 'react';
+import { ApiError } from '../../../api/client';
+import { useI18n } from '../../../providers';
+import { useFirm } from './FirmProvider';
+import { useLoad } from './useLoad';
+import { quickRequest } from '../model/triage';
+
+export type InboxNotice = 'failed' | 'changed' | null;
+
+/** The inbox: the triage lists, and the quick actions run through the record routes (assign, snooze, done). */
+export function useInbox(now: () => Date = () => new Date()) {
+  const { api, me } = useFirm();
+  const { lang } = useI18n();
+  const { state, reload } = useLoad(() => api.triage(), lang);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<InboxNotice>(null);
+  const clock = useRef(now);
+  clock.current = now;
+
+  const run = useCallback(
+    async (record: RecordEnvelope, action: RecordAction) => {
+      setBusy(record.id);
+      setNotice(null);
+      try {
+        const request = quickRequest(action, { memberId: me.memberId, now: clock.current() });
+        await api.transition('triage-items', record.id, record.version, request);
+      } catch (e) {
+        setNotice(e instanceof ApiError && e.status === 409 ? 'changed' : 'failed');
+      } finally {
+        setBusy(null);
+      }
+      reload();
+    },
+    [api, me.memberId, reload],
+  );
+
+  return { state, reload, busy, notice, run };
+}

@@ -1,0 +1,61 @@
+import type { RecordType } from '@taxfiller/api-types';
+import { useRouter } from 'expo-router';
+import { useCallback } from 'react';
+import { ScrollView } from 'react-native';
+import { LinkButton, Text } from '../../../components/ui';
+import { useI18n } from '../../../providers';
+import { RecordPanel } from '../../records';
+import { useCopy } from '../hooks/useCopy';
+import { useRecord } from '../hooks/useRecord';
+import { fieldsFor, openableType } from '../model/recordFields';
+import { FirmFrame, LoadGate } from './FirmParts';
+
+function LoadedRecord({ type, id }: { type: RecordType; id: string }) {
+  const router = useRouter();
+  const { lang } = useI18n();
+  const goBack = useCallback(() => router.back(), [router]);
+  const loaded = useRecord(type, id, goBack);
+  return (
+    <LoadGate load={loaded.state} onRetry={loaded.reload}>
+      {({ record, history }) => (
+        <ScrollView style={{ flex: 1 }}>
+          <RecordPanel
+            record={record}
+            fields={fieldsFor(type, record)}
+            history={history}
+            onSave={loaded.onSave}
+            onAction={loaded.onAction}
+            onReload={loaded.reload}
+            language={lang}
+          />
+        </ScrollView>
+      )}
+    </LoadGate>
+  );
+}
+
+/** A firm record on its own full screen: the record panel with its next steps, edit and history. */
+export function RecordScreen({ type, id }: { type: string; id: string }) {
+  const router = useRouter();
+  const copyOf = useCopy();
+  const known = openableType(type);
+  return (
+    <FirmFrame
+      title={copyOf('firm.record.title')}
+      header={
+        <LinkButton
+          testID="record-back"
+          align="flex-start"
+          label={copyOf('firm.back')}
+          onPress={() => router.back()}
+        />
+      }
+    >
+      {known ? (
+        <LoadedRecord type={known} id={id} />
+      ) : (
+        <Text testID="record-unknown">{copyOf('firm.record.notFound')}</Text>
+      )}
+    </FirmFrame>
+  );
+}
