@@ -16,7 +16,7 @@ data class ReportFilters(
     val member: String? = null,
 )
 
-/** Contract `Report`: rows of the report's own shape, totals as decimal strings (amounts keyed `amount.<currency>`). */
+/** Contract `Report`: rows of the report's own shape, totals as decimal strings (amounts keyed `amount.<currency>`), `partial` when billing-service's amounts are missing. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class ReportDto(
     val name: String,
@@ -25,6 +25,8 @@ data class ReportDto(
     val to: LocalDate? = null,
     val rows: List<Any>,
     val totals: Map<String, String>,
+    /** Sections left unfilled (`amounts`: billing-service did not answer); absent when the report is whole. */
+    val partial: List<String>? = null,
 )
 
 /** Contract `Money`: a decimal string with its currency. */

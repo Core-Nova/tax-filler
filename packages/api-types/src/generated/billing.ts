@@ -150,6 +150,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invoice-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totals of named invoices
+         * @description The total and currency of each named issued, part paid, paid, overdue or credited invoice or credit note, for insights-service's revenue and aging reports (it sends the caller's token, so this permission and the client restriction apply). An invoice that does not exist, is a draft or belongs to a restricted client the caller is not assigned to is left out. Totals keep their own currency, never converted or added. At most 200 ids (400 `too_many` on `ids`).
+         */
+        get: operations["listInvoiceTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/portal/invoices": {
         parameters: {
             query?: never;
@@ -738,6 +758,14 @@ export interface components {
             items: components["schemas"]["Payment"][];
             nextCursor: string | null;
         };
+        InvoiceTotalList: {
+            items: components["schemas"]["InvoiceTotal"][];
+        };
+        InvoiceTotal: {
+            /** Format: uuid */
+            invoiceId: string;
+            total: components["schemas"]["Money"];
+        };
         CheckoutLink: {
             amount?: components["schemas"]["Money"];
             /**
@@ -1155,6 +1183,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listInvoiceTotals: {
+        parameters: {
+            query?: {
+                /** @description Invoice ids, comma separated or repeated */
+                ids?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The totals found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceTotalList"];
                 };
             };
             400: components["responses"]["Problem"];

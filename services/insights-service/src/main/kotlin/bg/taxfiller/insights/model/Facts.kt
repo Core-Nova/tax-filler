@@ -40,8 +40,8 @@ data class DeadlineSnapshot(
 )
 
 /**
- * A firm invoice's payment state from billing-service's events. The issued event (since AX12) names the [total], its
- * [currency] and [dueDate]; [issuedOn] and [paidOn] are the days of the issued and paid events. Null keeps what the row
+ * A firm invoice's payment state from billing-service's events. The issued event (since AX12) names the [dueDate] (never an
+ * amount); [issuedOn] and [paidOn] are the days of the issued and paid events. Null keeps what the row
  * had, whatever order the events arrive in.
  */
 data class InvoiceSnapshot(
@@ -51,8 +51,6 @@ data class InvoiceSnapshot(
     val status: String,
     val daysOverdue: Int?,
     val at: Instant,
-    val total: BigDecimal? = null,
-    val currency: String? = null,
     val dueDate: LocalDate? = null,
     val issuedOn: LocalDate? = null,
     val paidOn: LocalDate? = null,

@@ -1,6 +1,7 @@
 package bg.taxfiller.billing.repository
 
 import bg.taxfiller.billing.entity.RecordRow
+import bg.taxfiller.billing.model.InvoiceTotal
 import bg.taxfiller.billing.model.RecordQuery
 import java.util.UUID
 
@@ -43,6 +44,17 @@ interface RecordReader {
         firmId: UUID,
         filter: ListFilter,
     ): Map<String, Int>
+}
+
+/** The totals of issued invoices by id, for the totals read endpoint (restricted clients left out as in the lists). */
+fun interface InvoiceTotalsReader {
+    /** Totals of the non-draft invoices among [ids]; those of restricted clients are left out unless [viewerSub] is assigned or [seeRestricted]. */
+    fun totals(
+        firmId: UUID,
+        ids: List<UUID>,
+        viewerSub: String,
+        seeRestricted: Boolean,
+    ): List<InvoiceTotal>
 }
 
 /** Writes the record tables; the service checks the version and the lock first. */

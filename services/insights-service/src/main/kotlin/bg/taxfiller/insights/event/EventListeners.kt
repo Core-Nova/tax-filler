@@ -1,6 +1,5 @@
 package bg.taxfiller.insights.event
 
-import bg.taxfiller.common.Currency
 import bg.taxfiller.insights.model.AbsenceSnapshot
 import bg.taxfiller.insights.model.DeadlineSnapshot
 import bg.taxfiller.insights.model.FactCodes
@@ -39,7 +38,6 @@ import bg.taxfiller.messaging.TriageItemChanged
 import bg.taxfiller.messaging.TriageItemCreated
 import bg.taxfiller.messaging.WorkEvents
 import com.fasterxml.jackson.databind.ObjectMapper
-import java.math.BigDecimal
 import java.time.ZoneId
 
 /**
@@ -272,7 +270,7 @@ class ComplianceEventsListener(
     }
 }
 
-/** billing-service's firm invoice events into the invoices' payment states (ids and codes only, never an amount). */
+/** billing-service's firm invoice events into the invoices' payment states (ids, codes and dates only, never an amount). */
 class BillingEventsListener(
     private val facts: FactProjectionService,
     private val json: ObjectMapper,
@@ -290,8 +288,6 @@ class BillingEventsListener(
                 status,
                 invoice.days,
                 invoice.occurredAt,
-                total = invoice.total?.let { runCatching { BigDecimal(it) }.getOrNull() },
-                currency = invoice.currency?.takeIf { it in CURRENCIES },
                 dueDate = invoice.dueDate,
                 issuedOn = day.takeIf { status == FactCodes.INVOICE_ISSUED },
                 paidOn = day.takeIf { status == FactCodes.INVOICE_PAID },
@@ -307,7 +303,6 @@ class BillingEventsListener(
                 BillingEvents.FIRM_INVOICE_OVERDUE to FactCodes.INVOICE_OVERDUE,
                 BillingEvents.FIRM_INVOICE_CREDITED to FactCodes.INVOICE_CREDITED,
             )
-        val CURRENCIES = Currency.entries.map { it.name }.toSet()
     }
 }
 

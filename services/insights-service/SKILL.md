@@ -7,7 +7,7 @@ description: Contract and rules for insights-service — the firm workspace's re
 
 **Stack:** Kotlin, Spring Boot, PostgreSQL (database `insights`, extensions `unaccent` and `pg_trgm`), NATS JetStream.
 Port 8095. Read only: it owns no records, publishes no events of its own (only `audit.decision.v1` decision records)
-and holds ids, codes, states, dates, counts, hours, issued invoices' totals per currency and (search only) labels. Design: "Firm workspace architecture" tab ("insights is event-fed read models, rebuildable from
+and holds ids, codes, states, dates, counts, hours and (search only) labels, never an amount (the revenue and aging reports read invoice totals from billing-service when built). Design: "Firm workspace architecture" tab ("insights is event-fed read models, rebuildable from
 events at any time").
 
 **Builds alone:** `.\gradlew.bat :services:insights-service:check`; `libs/*` only, never another service; CI picks it up
@@ -50,7 +50,7 @@ defaults (`taxfiller.insights.today.*`), not tax rules.
 - **Tenancy.** Every table except `outbox_event` has `firm_id` and forced RLS; every transaction starts with
   `FirmScope.bind` (`FirmTransactions`); every query still filters by `firm_id`.
 - **Read models** (`V1__insights.sql`, `V2__reports_planner_search.sql`): `job_fact` (with budget and filing day),
-  `deadline_fact`, `invoice_fact` (with total, currency, due, issued and paid days), `time_fact`, `time_entry_fact`,
+  `deadline_fact`, `invoice_fact` (status, due, issued and paid days; no amounts), `time_fact`, `time_entry_fact`,
   `absence_fact`, `member_directory`, `search_doc`, `today_item` (approvals, AML files, expiring POA/КЕП, triage),
   `projection_state`, plus libs/records' `client_access`, `member_status`, `portal_access`. Each row keeps `updated_at` = the newest event's
   `occurredAt`: an older or repeated event changes nothing (at-least-once delivery, out of order, replays).
@@ -71,7 +71,7 @@ defaults (`taxfiller.insights.today.*`), not tax rules.
 - **Flag** `firm.insights` (default off, targeting key = firm id): off, every `/v1` route is 404 (`InsightsFlagGate`,
   before the access check). `INSIGHTS_FLAGS_ENABLED=firm.insights` turns it on until the service reads admin-service's
   snapshot.
-- **No personal data**: ids, codes, dates, counts, hours and issued totals; the only names are search labels (above).
+- **No personal data**: ids, codes, dates, counts and hours, never an amount; the only names are search labels (above).
 
 ## Built (slice B)
 
@@ -120,7 +120,15 @@ subject and sender, an AML file's owners and answers) is never sent and so can n
 leaves its records unsearchable until it announces them again. The stream keeps 30 days like
 the other firm events: a rebuild keeps what it no longer holds.
 
-**Money in events (decision).** Reports need amounts, and billing's events carried none: since AX12
-`billing.firm_invoice.issued.v1` names the invoice's `total`, `currency` and `dueDate` (the firm's own revenue figure;
-never a line text or a name). Partial payments are not announced, so `unpaid` counts an invoice's whole total until
-its paid event.
+**Money over HTTP (owner decision, 2026-12-11).** Firm events carry ids, codes and dates only, never amounts:
+`billing.firm_invoice.issued.v1` names the invoice and its `dueDate`, and `invoice_fact` keeps status and days (V3 dropped
+the total and currency columns V2 had added). The `aging` and `revenue` reports (`MoneyReports`) read the invoice facts
+in a firm transaction, end it, and then ask billing-service for the totals (`GET /v1/invoice-totals?ids=`, `invoice.read`,
+200 ids a call) through the `BillingTotals` port (`HttpBillingTotals`, wired in `InsightsConfig`; a fake in tests) with the
+caller's own bearer token, so billing applies its own permission and client restrictions; an invoice it does not return is
+left out of the amounts. Timeout `taxfiller.insights.billing.timeout-ms` (2 s, env `INSIGHTS_BILLING_TIMEOUT_MS`), address
+`INSIGHTS_BILLING_URL` (default `http://localhost:8096`). If billing refuses, errors or is too slow, the report still
+answers 200: no rows, the counts it can give (aging: `invoices`) and `partial: [amounts]` (the `Report.partial` list, named
+as the BFF's `partial` names its sections), never a half-summed amount. Amounts stay decimal per currency and are never
+added across currencies. Partial payments are not announced, so `unpaid` counts an invoice's whole total until its paid
+event.

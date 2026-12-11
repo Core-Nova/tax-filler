@@ -10,7 +10,7 @@ info:
     and member events) and rebuildable from them at any time (replayed from the streams' start). Built in slices (AX12):
     slice A serves `GET /v1/today/{memberId}`; slice B reports, the planner and search (fed also by
     `work.job.planned.v1`, `work.time_entry.changed.v1`, `conversation.triage.item_changed.v1`,
-    `identity.member.absence_set.v1`, the issued invoice's total and the search feed `search.doc.*.v1`).
+    `identity.member.absence_set.v1`, the issued invoice's due date and the search feed `search.doc.*.v1`).
     The whole service sits behind the flag `firm.insights`: off, every `/v1` route answers 404.
 
     - `GET /v1/today/{memberId}`: the counts behind the Today page (my work, waiting for my review, risk, my time this week).
@@ -20,8 +20,9 @@ info:
     - `GET /v1/search?q=`: the global search (Ctrl+K), PostgreSQL full text with trigram and `unaccent`.
 
     The service is read only: there are no edits, so no record pattern (no `ETag`, `If-Match` or transitions); responses
-    are plain schemas. It holds ids, counts, states, hours and (issued invoices) amounts per currency; the BFF resolves
-    names, labels and copy. The one exception is the search index, which holds names for matching (only as the source
+    are plain schemas. It holds ids, counts, states, dates and hours, never an amount (firm events carry none): the `aging` and
+    `revenue` reports read invoice totals from billing-service (`GET /v1/invoice-totals`) when a report is built, with
+    the caller's token and a timeout. The BFF resolves names, labels and copy. The one exception is the search index, which holds names for matching (only as the source
     shows them unsealed) and returns them only as `label`, filtered by access.
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`). The firm comes from the token `ws`; every
@@ -86,7 +87,7 @@ paths:
         `deadlines-at-risk` (deadlines due soon or missed of open jobs; no period), and (AX12, the brief's reports)
         `deadlines` (jobs due in the period per preparer: met, late, missed, open), `revenue` (per currency: issued,
         paid and still unpaid in the period, credited invoices left out), `aml` (AML files per state; no period).
-        Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. An
+        Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. If billing-service does not answer in time (or refuses), `aging` and `revenue` still answer 200 with no rows, the counts they can give and `partial: [amounts]`. An
         unknown name is 404. `aml` also needs `aml.read`, `aging` and `revenue` `invoice.read` (else 403
         `permission_missing`). 400: `invalid_period` (a bad date, or `to` before `from`), `period_too_long` (more than
         366 days), `invalid_client`, `invalid_member`. Rows of clients the caller may not see are left out.
@@ -337,6 +338,10 @@ components:
               - $ref: '#/components/schemas/DeadlineOutcomeRow'
               - $ref: '#/components/schemas/RevenueRow'
               - $ref: '#/components/schemas/AmlRow'
+        partial:
+          type: array
+          description: Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. Absent when the report is whole.
+          items: { type: string, example: amounts }
         totals:
           type: object
           description: Sums over the rows as decimal strings; amounts are keyed per currency (`amount.BGN`, `amount.EUR`), never added across currencies

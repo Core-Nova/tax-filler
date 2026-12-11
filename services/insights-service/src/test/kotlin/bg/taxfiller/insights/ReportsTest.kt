@@ -1,5 +1,7 @@
 package bg.taxfiller.insights
 
+import bg.taxfiller.common.Currency
+import bg.taxfiller.common.Money
 import bg.taxfiller.common.WeekCapacity
 import bg.taxfiller.messaging.AmlFileEvent
 import bg.taxfiller.messaging.BillingEvents
@@ -11,16 +13,15 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
-/** A firm invoice as billing's events name it (total, currency and due date on the issued event only). */
+/** A firm invoice as billing's events name it (ids and the due date on the issued event only, never an amount). */
 data class InvoiceSpec(
     val invoiceId: String,
     val clientId: String,
-    val total: String? = null,
-    val currency: String? = null,
     val dueDate: LocalDate? = null,
 )
 
@@ -41,11 +42,18 @@ class ReportsTest : InsightsTestBase() {
                 null,
                 UUID.fromString(spec.invoiceId),
                 UUID.fromString(spec.clientId),
-                total = spec.total,
-                currency = spec.currency,
                 dueDate = spec.dueDate,
             )
         deliver(subject, event)
+    }
+
+    /** What billing-service will answer for [invoiceId] when asked for its total. */
+    private fun billed(
+        invoiceId: String,
+        amount: String,
+        currency: Currency,
+    ) {
+        billing.amounts[UUID.fromString(invoiceId)] = Money(BigDecimal(amount), currency)
     }
 
     private fun report(
@@ -99,18 +107,25 @@ class ReportsTest : InsightsTestBase() {
         val leva = someone()
         val euro = someone()
         val first = someone()
-        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(first, leva, "100.00", "BGN", today.minusDays(40)))
-        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(someone(), euro, "50.50", "EUR", today.plusDays(5)))
+        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(first, leva, today.minusDays(40)))
+        billed(first, "100.00", Currency.BGN)
+        val second = someone()
+        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(second, euro, today.plusDays(5)))
+        billed(second, "50.50", Currency.EUR)
         val paid = someone()
-        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(paid, euro, "20.00", "EUR", today.plusDays(5)))
+        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(paid, euro, today.plusDays(5)))
         invoice(firm, BillingEvents.FIRM_INVOICE_PAID, InvoiceSpec(paid, euro))
+        billed(paid, "20.00", Currency.EUR)
         val credited = someone()
-        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(credited, euro, "30.00", "EUR", today.plusDays(5)))
+        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(credited, euro, today.plusDays(5)))
         invoice(firm, BillingEvents.FIRM_INVOICE_CREDITED, InvoiceSpec(credited, euro))
+        billed(credited, "30.00", Currency.EUR)
         val day = "?from=$today&to=$today"
 
         val revenue = report(partner, "revenue", day)
         revenue.status shouldBe 200
+        revenue.body!!.has("partial") shouldBe false
+        billing.lastToken shouldBe partner.token
         val byCurrency = rows(revenue).associateBy { it["currency"].asText() }
         byCurrency.keys shouldBe setOf("BGN", "EUR")
         byCurrency["BGN"]!!["issued"]["amount"].asText() shouldBe "100.00"
@@ -132,6 +147,82 @@ class ReportsTest : InsightsTestBase() {
         rows(report(outsider, "aging", day)).map { it["clientId"].asText() } shouldContainExactly listOf(leva)
         rows(report(outsider, "revenue", day)).map { it["currency"].asText() } shouldContainExactly listOf("BGN")
         rows(report(partner(newFirm()), "revenue", day)).shouldBeEmpty()
+    }
+
+    @Test
+    fun `an invoice billing-service does not return, because it is hidden there, is left out of the amounts`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val client = someone()
+        val known = someone()
+        val hidden = someone()
+        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(known, client, today.plusDays(3)))
+        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(hidden, client, today.plusDays(3)))
+        billed(known, "10.00", Currency.EUR)
+        val aging = report(partner, "aging", "?from=$today&to=$today")
+        rows(aging).single()["invoices"].asInt() shouldBe 1
+        aging.body!!["totals"]["amount.EUR"].asText() shouldBe "10.00"
+    }
+
+    @Test
+    fun `when billing-service is down the amount reports answer with no rows and partial amounts, the others stay whole`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val client = someone()
+        val invoiceId = someone()
+        invoice(firm, BillingEvents.FIRM_INVOICE_ISSUED, InvoiceSpec(invoiceId, client, today.minusDays(3)))
+        billed(invoiceId, "10.00", Currency.EUR)
+        planned(firm, PlanSpec(someone(), client, partner.sub, today, "4"))
+        billing.down = true
+        try {
+            val day = "?from=$today&to=$today"
+            listOf("aging", "revenue").forEach { name ->
+                val answer = report(partner, name, day)
+                answer.status shouldBe 200
+                answer.body!!["partial"].map { it.asText() } shouldBe listOf("amounts")
+                rows(answer).shouldBeEmpty()
+                answer.body!!["totals"].has("amount.EUR") shouldBe false
+            }
+            report(partner, "aging", day).body!!["totals"]["invoices"].asInt() shouldBe 1
+            val workload = report(partner, "workload", day)
+            workload.status shouldBe 200
+            workload.body!!.has("partial") shouldBe false
+        } finally {
+            billing.down = false
+        }
+    }
+
+    @Test
+    fun `no amount is ever kept, and a legacy issued event with a total is read for its ids only`() {
+        val firm = newFirm()
+        val invoiceId = someone()
+        val legacy =
+            mapOf(
+                "eventId" to someone(),
+                "occurredAt" to Instant.now().toString(),
+                "firmId" to firm,
+                "invoiceId" to invoiceId,
+                "clientId" to someone(),
+                "total" to "999.99",
+                "currency" to "EUR",
+                "dueDate" to today.plusDays(1).toString(),
+            )
+        deliver(BillingEvents.FIRM_INVOICE_ISSUED, legacy)
+        val columns =
+            jdbc
+                .sql(
+                    "select column_name from information_schema.columns where table_name = 'invoice_fact' and table_schema = current_schema()",
+                ).query(String::class.java)
+                .list()
+        columns.none { it == "total" || it == "currency" } shouldBe true
+        inFirm(firm) {
+            jdbc
+                .sql(
+                    "select count(*) from invoice_fact where invoice_id = cast(? as uuid)",
+                ).param(invoiceId)
+                .query(Long::class.javaObjectType)
+                .single()
+        } shouldBe 1L
     }
 
     @Test

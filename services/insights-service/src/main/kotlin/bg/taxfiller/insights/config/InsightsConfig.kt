@@ -1,7 +1,10 @@
 package bg.taxfiller.insights.config
 
+import bg.taxfiller.insights.client.HttpBillingTotals
 import bg.taxfiller.insights.mapper.ReportDtoMapper
 import bg.taxfiller.insights.mapper.TodayDtoMapper
+import bg.taxfiller.insights.model.BearerTokenSource
+import bg.taxfiller.insights.model.BillingTotals
 import bg.taxfiller.insights.model.TodaySettings
 import bg.taxfiller.insights.repository.FactRepository
 import bg.taxfiller.insights.repository.JdbcFactRepository
@@ -14,6 +17,7 @@ import bg.taxfiller.insights.repository.TodayRepository
 import bg.taxfiller.insights.service.FactProjectionService
 import bg.taxfiller.insights.service.FirmPermissions
 import bg.taxfiller.insights.service.FirmTransactions
+import bg.taxfiller.insights.service.MoneyReports
 import bg.taxfiller.insights.service.PlannerService
 import bg.taxfiller.insights.service.ReportBuilder
 import bg.taxfiller.insights.service.ReportService
@@ -26,6 +30,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.math.BigDecimal
 import java.time.Clock
+import java.time.Duration
 import java.time.ZoneId
 
 /** Wiring of the read models: the repositories, the projection the listeners write through and the Today service. */
@@ -83,12 +88,26 @@ class InsightsConfig {
         settings: ReportSettings,
     ): ReportBuilder = ReportBuilder(reports, settings.hoursPerDay)
 
+    /** Invoice totals read from billing-service with the caller's token (the aging and revenue reports). */
+    @Bean
+    fun billingTotals(props: InsightsProperties): BillingTotals =
+        HttpBillingTotals(props.billing.url, Duration.ofMillis(props.billing.timeoutMs))
+
+    @Bean
+    fun moneyReports(
+        reports: ReportRepository,
+        transactions: FirmTransactions,
+        billing: BillingTotals,
+        tokens: BearerTokenSource,
+    ): MoneyReports = MoneyReports(reports, transactions, billing, tokens)
+
     @Bean
     fun reportService(
         reports: ReportRepository,
         ports: ReportPorts,
         builder: ReportBuilder,
-    ): ReportService = ReportService(reports, ports.transactions, ports.permissions, builder, ports.settings, ports.clock)
+        money: MoneyReports,
+    ): ReportService = ReportService(reports, ports.transactions, ports.permissions, builder, money, ports.settings, ports.clock)
 
     @Bean
     fun plannerService(

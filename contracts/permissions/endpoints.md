@@ -150,6 +150,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/invoices/{id}/payments` | `invoice.issue` | @Requires |
 | POST | `/v1/invoices/{id}/remind` | `invoice.issue` | @Requires |
 | GET | `/v1/payments` | `invoice.read` | @Requires |
+| GET | `/v1/invoice-totals` | `invoice.read` | @Requires |
 | GET | `/v1/portal/invoices` | `portal.read` | @DecidedInService |
 | GET | `/v1/portal/invoices/{id}` | `portal.read` | @Requires |
 | POST | `/v1/portal/invoices/{id}/checkout` | `portal.pay` | @Requires |

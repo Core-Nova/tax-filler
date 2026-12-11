@@ -36,15 +36,16 @@ Reads need `invoice.read` (partner, accountant, assistant, read-only); issue, cr
 partner rights in the catalogue (refusals answer `partner_only`); the settings change with `firm.manage`. Reception has
 none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the checkout `portal.pay`).
 
-| Route                                                     | What                                                                                                                                                                          | Permission                       |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `POST /v1/invoices/{id}/payments`                         | A payment by hand (`Idempotency-Key`, `If-Match`): above zero, the invoice's currency, not in the future, at most what is open (422 `overpayment`); answers the invoice (201) | `invoice.issue`                  |
-| `POST /v1/invoices/{id}/remind`                           | `notify.requested` `billing.invoice.reminder` to the client's portal contacts; a history line `system` note `reminder`; 202                                                   | `invoice.issue`                  |
-| `GET /v1/payments`                                        | Payments newest first (`client`, `invoice`, page); restricted clients left out                                                                                                | `invoice.read`                   |
-| `GET /v1/portal/invoices`, `GET /v1/portal/invoices/{id}` | A contact's non-draft invoices of the client groups and entities their access covers, no actions                                                                              | `portal.read` (list: in service) |
-| `POST /v1/portal/invoices/{id}/checkout`                  | The provider's page for what is open (an open checkout of the same amount within 30 minutes is reused)                                                                        | `portal.pay`                     |
-| `POST /v1/webhooks/payments/{provider}`                   | The provider's signed notice; no token                                                                                                                                        | none (signature)                 |
-| `GET` / `PUT /v1/settings`                                | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only)                                                                          | `invoice.read` / `firm.manage`   |
+| Route                                                     | What                                                                                                                                                                                                                                                                     | Permission                       |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| `POST /v1/invoices/{id}/payments`                         | A payment by hand (`Idempotency-Key`, `If-Match`): above zero, the invoice's currency, not in the future, at most what is open (422 `overpayment`); answers the invoice (201)                                                                                            | `invoice.issue`                  |
+| `POST /v1/invoices/{id}/remind`                           | `notify.requested` `billing.invoice.reminder` to the client's portal contacts; a history line `system` note `reminder`; 202                                                                                                                                              | `invoice.issue`                  |
+| `GET /v1/invoice-totals?ids=`                             | The total and currency of each named non-draft invoice (at most 200 ids, 400 `too_many`; drafts, unknown ids and restricted clients' invoices left out): the one way other services read amounts, since events carry none (insights-service's aging and revenue reports) | `invoice.read`                   |
+| `GET /v1/payments`                                        | Payments newest first (`client`, `invoice`, page); restricted clients left out                                                                                                                                                                                           | `invoice.read`                   |
+| `GET /v1/portal/invoices`, `GET /v1/portal/invoices/{id}` | A contact's non-draft invoices of the client groups and entities their access covers, no actions                                                                                                                                                                         | `portal.read` (list: in service) |
+| `POST /v1/portal/invoices/{id}/checkout`                  | The provider's page for what is open (an open checkout of the same amount within 30 minutes is reused)                                                                                                                                                                   | `portal.pay`                     |
+| `POST /v1/webhooks/payments/{provider}`                   | The provider's signed notice; no token                                                                                                                                                                                                                                   | none (signature)                 |
+| `GET` / `PUT /v1/settings`                                | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only)                                                                                                                                                                     | `invoice.read` / `firm.manage`   |
 
 ## Rules
 
@@ -66,7 +67,7 @@ none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the c
   number back; a unique index refuses a second use. Drafts have no number, so deleting one leaves no gap.
 - **Issue** sets `number`, `issueDate` (today, Europe/Sofia), `taxEventDate` and `dueDate` (+ `payment-term-days`, 14)
   unless set, `issuedBy`; the extra work it carries becomes billed (`invoiceId`); `billing.firm_invoice.issued.v1` with
-  `jobIds` and (AX12, insights-service's revenue and aging reports) the invoice's `total`, `currency` and `dueDate`. **Credit** sets `creditedBy` and `creditReason`, issues the credit note (`kind` `credit_note`, `creditOf`,
+  `jobIds` and (AX12, insights-service's aging report) `dueDate`; no amounts. **Credit** sets `creditedBy` and `creditReason`, issues the credit note (`kind` `credit_note`, `creditOf`,
   the lines and totals negated, numbered and dated), puts its extra work back to open and publishes
   `billing.firm_invoice.credited.v1` with `creditNoteId`. A new invoice is then made by hand.
 - **Tenancy.** The firm is the token's `ws`. Every transaction starts with `FirmScope.bind` (`FirmTransactions`);
@@ -108,8 +109,8 @@ none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the c
   `portal_access` (the portal's invoices, reminder and overdue recipients), `identity.member.joined.v1` /
   `.deactivated.v1` → `member_status` (`member_inactive` at once).
 - **Events** through the outbox (relay every 2 s, stream `BILLING`, `billing.>`): ids and codes only, never a line
-  text or a name; the one amount is the issued event's total (AX12, for insights-service's money reports; otherwise
-  consumers read amounts from the API). work-service consumes
+  text, a name or an amount (the design's rule; consumers read amounts over HTTP, e.g. insights-service's money
+  reports through `GET /v1/invoice-totals`). The issued event also names `dueDate`. work-service consumes
   `issued` (filed jobs to `invoiced`) and `overdue`, `paid`, `credited` (the pause). `notify.requested` (stream `NOTIFY`)
   and access decision records (`audit.decision.v1`) use the same outbox. Search feed (AX12): `InvoiceSearch` publishes
   `search.doc.upserted.v1` (`invoice`, label = the issued number, state = status) when an invoice is issued, credited

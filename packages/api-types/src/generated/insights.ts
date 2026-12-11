@@ -44,7 +44,7 @@ export interface paths {
          *     `deadlines-at-risk` (deadlines due soon or missed of open jobs; no period), and (AX12, the brief's reports)
          *     `deadlines` (jobs due in the period per preparer: met, late, missed, open), `revenue` (per currency: issued,
          *     paid and still unpaid in the period, credited invoices left out), `aml` (AML files per state; no period).
-         *     Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. An
+         *     Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. If billing-service does not answer in time (or refuses), `aging` and `revenue` still answer 200 with no rows, the counts they can give and `partial: [amounts]`. An
          *     unknown name is 404. `aml` also needs `aml.read`, `aging` and `revenue` `invoice.read` (else 403
          *     `permission_missing`). 400: `invalid_period` (a bad date, or `to` before `from`), `period_too_long` (more than
          *     366 days), `invalid_client`, `invalid_member`. Rows of clients the caller may not see are left out.
@@ -265,6 +265,8 @@ export interface components {
             /** Format: date */
             to?: string;
             rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"])[];
+            /** @description Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. Absent when the report is whole. */
+            partial?: string[];
             /** @description Sums over the rows as decimal strings; amounts are keyed per currency (`amount.BGN`, `amount.EUR`), never added across currencies */
             totals?: {
                 [key: string]: string;

@@ -1,7 +1,9 @@
 package bg.taxfiller.insights.model
 
+import bg.taxfiller.common.Money
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.StreamSpec
+import java.util.UUID
 
 /** Feature flags read through the shared flag client (libs/flags). [firmId] is the targeting key, [roles] the firm roles. */
 fun interface FeatureFlags {
@@ -33,3 +35,26 @@ data class Subscription(
 fun interface StreamReplay {
     fun replay(subscription: Subscription): Int
 }
+
+/** The bearer token of the request on this thread (already verified), to read billing-service as the caller. */
+fun interface BearerTokenSource {
+    fun current(): String?
+}
+
+/**
+ * The totals of firm invoices, read from billing-service (`GET /v1/invoice-totals`) with the caller's token so billing
+ * applies its own permission (`invoice.read`) and client restrictions. Events carry no amounts (owner decision,
+ * 2026-12-11). An invoice billing does not return (unknown, a draft, hidden from the caller) is absent from the answer.
+ */
+fun interface BillingTotals {
+    /** Each invoice's total in its own currency; throws [BillingUnavailableException] when billing does not answer in time. */
+    fun totals(
+        invoiceIds: Collection<UUID>,
+        bearerToken: String?,
+    ): Map<UUID, Money>
+}
+
+/** billing-service did not answer (timeout, refusal or error): the report marks its amount sections `partial`. */
+class BillingUnavailableException(
+    cause: Throwable? = null,
+) : RuntimeException("billing-service is unavailable", cause)

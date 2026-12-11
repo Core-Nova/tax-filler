@@ -58,8 +58,6 @@ class JdbcFactRepository(
             .param("client", invoice.clientId)
             .param("status", invoice.status)
             .param("days", invoice.daysOverdue)
-            .param("total", invoice.total)
-            .param("currency", invoice.currency)
             .param("dueDate", invoice.dueDate)
             .param("issuedOn", invoice.issuedOn)
             .param("paidOn", invoice.paidOn)
@@ -201,16 +199,14 @@ class JdbcFactRepository(
 
         val SAVE_INVOICE =
             """
-            insert into invoice_fact (firm_id, invoice_id, client_id, status, days_overdue, total, currency, due_date, issued_on,
-                                      paid_on, updated_at)
-            values (:firm, :invoice, :client, :status, cast(:days as integer), cast(:total as numeric), cast(:currency as text),
-                    cast(:dueDate as date), cast(:issuedOn as date), cast(:paidOn as date), :at)
+            insert into invoice_fact (firm_id, invoice_id, client_id, status, days_overdue, due_date, issued_on, paid_on,
+                                      updated_at)
+            values (:firm, :invoice, :client, :status, cast(:days as integer), cast(:dueDate as date), cast(:issuedOn as date),
+                    cast(:paidOn as date), :at)
             on conflict (firm_id, invoice_id) do update set
                 status = case when invoice_fact.updated_at <= excluded.updated_at then excluded.status else invoice_fact.status end,
                 days_overdue = case when invoice_fact.updated_at <= excluded.updated_at then excluded.days_overdue
                                else invoice_fact.days_overdue end,
-                total = coalesce(excluded.total, invoice_fact.total),
-                currency = coalesce(excluded.currency, invoice_fact.currency),
                 due_date = coalesce(excluded.due_date, invoice_fact.due_date),
                 issued_on = coalesce(excluded.issued_on, invoice_fact.issued_on),
                 paid_on = coalesce(excluded.paid_on, invoice_fact.paid_on),

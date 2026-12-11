@@ -7,7 +7,7 @@ import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.OpenInvoice
 import bg.taxfiller.insights.model.PlannedJob
 import bg.taxfiller.insights.model.ReportQuery
-import bg.taxfiller.insights.model.RevenueLine
+import bg.taxfiller.insights.model.RevenueInvoice
 import bg.taxfiller.insights.model.SearchQuery
 import bg.taxfiller.insights.model.SearchResult
 import bg.taxfiller.insights.model.WipLine
@@ -39,6 +39,7 @@ interface ReportRepository {
     /** Billable minutes per member in the period. */
     fun billableMinutes(query: ReportQuery): Map<String, Long>
 
+    /** Issued and overdue invoices (ids, clients, days overdue at the period's end; amounts come from billing-service). */
     fun openInvoices(query: ReportQuery): List<OpenInvoice>
 
     /** Deadlines due soon or missed whose job is still open. */
@@ -53,7 +54,8 @@ interface ReportRepository {
 
     fun deadlineOutcomes(query: ReportQuery): List<DeadlineOutcomeLine>
 
-    fun revenue(query: ReportQuery): List<RevenueLine>
+    /** Invoices issued or paid in the period (ids, states, days; amounts come from billing-service). */
+    fun revenueInvoices(query: ReportQuery): List<RevenueInvoice>
 
     fun aml(query: ReportQuery): List<AmlLine>
 

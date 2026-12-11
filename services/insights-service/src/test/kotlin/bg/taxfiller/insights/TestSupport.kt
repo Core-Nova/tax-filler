@@ -1,12 +1,17 @@
 package bg.taxfiller.insights
 
+import bg.taxfiller.common.Money
+import bg.taxfiller.insights.model.BillingTotals
+import bg.taxfiller.insights.model.BillingUnavailableException
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
 import org.springframework.test.context.DynamicPropertyRegistry
 import java.sql.DriverManager
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Tests run against the PostgreSQL started by `pnpm infra:up` (database `insights`, created on an older volume by
@@ -47,8 +52,33 @@ const val CONSUMERS_OFF = "taxfiller.insights.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.insights.outbox.relay-enabled=false"
 const val INSIGHTS_ON = "taxfiller.insights.flags.enabled=firm.insights"
 
+/**
+ * billing-service's invoice totals as the tests want them: amounts per invoice, a switch for an outage, and the token
+ * and ids of the last call. Replaces the HTTP client (a real server is covered by `HttpBillingTotalsTest`).
+ */
+class FakeBillingTotals : BillingTotals {
+    val amounts = ConcurrentHashMap<UUID, Money>()
+    var down = false
+    var lastToken: String? = null
+    var calls = 0
+
+    override fun totals(
+        invoiceIds: Collection<UUID>,
+        bearerToken: String?,
+    ): Map<UUID, Money> {
+        calls++
+        lastToken = bearerToken
+        if (down) throw BillingUnavailableException()
+        return invoiceIds.mapNotNull { id -> amounts[id]?.let { id to it } }.toMap()
+    }
+}
+
 @TestConfiguration
 class TestBeans {
+    @Bean
+    @Primary
+    fun fakeBillingTotals() = FakeBillingTotals()
+
     @Bean
     fun testTokens() = TestTokens()
 

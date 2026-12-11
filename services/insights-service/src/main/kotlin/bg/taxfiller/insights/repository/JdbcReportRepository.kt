@@ -1,7 +1,5 @@
 package bg.taxfiller.insights.repository
 
-import bg.taxfiller.common.Currency
-import bg.taxfiller.common.Money
 import bg.taxfiller.insights.model.AmlLine
 import bg.taxfiller.insights.model.DeadlineOutcomeLine
 import bg.taxfiller.insights.model.DeadlineRow
@@ -10,7 +8,7 @@ import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.OpenInvoice
 import bg.taxfiller.insights.model.PlannedJob
 import bg.taxfiller.insights.model.ReportQuery
-import bg.taxfiller.insights.model.RevenueLine
+import bg.taxfiller.insights.model.RevenueInvoice
 import bg.taxfiller.insights.model.WipLine
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.math.BigDecimal
@@ -128,18 +126,16 @@ class JdbcReportRepository(
         jdbc
             .sql(
                 """
-                select f.client_id, f.currency, f.total,
+                select f.invoice_id, f.client_id,
                        case when f.due_date is not null then cast(:to as date) - f.due_date else coalesce(f.days_overdue, 0) end as days
                 from invoice_fact f
-                where f.firm_id = :firm and f.status in (:open) and f.total is not null and f.currency is not null
-                    and $VISIBLE and $CLIENT
+                where f.firm_id = :firm and f.status in (:open) and $VISIBLE and $CLIENT
                 order by f.client_id, f.invoice_id
                 """.trimIndent(),
             ).params(common(query))
             .param("open", OPEN_INVOICES)
-            .query { rs, _ ->
-                OpenInvoice(uuid(rs, "client_id")!!, rs.getInt("days"), Money(rs.getBigDecimal("total"), currency(rs)))
-            }.list()
+            .query { rs, _ -> OpenInvoice(uuid(rs, "invoice_id")!!, uuid(rs, "client_id")!!, rs.getInt("days")) }
+            .list()
 
     override fun deadlinesAtRisk(query: ReportQuery): List<DeadlineRow> =
         deadlines(query, "f.state in (:states)", mapOf("states" to listOf(FactCodes.DEADLINE_DUE_SOON, FactCodes.DEADLINE_MISSED)))
@@ -207,35 +203,25 @@ class JdbcReportRepository(
                 )
             }.list()
 
-    override fun revenue(query: ReportQuery): List<RevenueLine> =
+    override fun revenueInvoices(query: ReportQuery): List<RevenueInvoice> =
         jdbc
             .sql(
                 """
-                select f.currency,
-                    count(*) filter (where f.issued_on between :from and :to and f.status <> :credited) as issued_count,
-                    coalesce(sum(f.total) filter (where f.issued_on between :from and :to and f.status <> :credited), 0) as issued,
-                    count(*) filter (where f.paid_on between :from and :to) as paid_count,
-                    coalesce(sum(f.total) filter (where f.paid_on between :from and :to), 0) as paid,
-                    coalesce(sum(f.total) filter (where f.issued_on between :from and :to and f.status in (:open)), 0) as unpaid
+                select f.invoice_id, f.status, f.issued_on, f.paid_on
                 from invoice_fact f
-                where f.firm_id = :firm and f.total is not null and f.currency is not null and $VISIBLE and $CLIENT
-                group by f.currency
-                order by f.currency
+                where f.firm_id = :firm and (f.issued_on between :from and :to or f.paid_on between :from and :to)
+                    and $VISIBLE and $CLIENT
+                order by f.invoice_id
                 """.trimIndent(),
             ).params(common(query))
-            .param("credited", FactCodes.INVOICE_CREDITED)
-            .param("open", OPEN_INVOICES)
             .query { rs, _ ->
-                val currency = currency(rs)
-                RevenueLine(
-                    rs.getInt("issued_count"),
-                    Money(rs.getBigDecimal("issued"), currency),
-                    rs.getInt("paid_count"),
-                    Money(rs.getBigDecimal("paid"), currency),
-                    Money(rs.getBigDecimal("unpaid"), currency),
+                RevenueInvoice(
+                    uuid(rs, "invoice_id")!!,
+                    rs.getString("status"),
+                    rs.getDate("issued_on")?.toLocalDate(),
+                    rs.getDate("paid_on")?.toLocalDate(),
                 )
             }.list()
-            .filter { it.invoicesIssued > 0 || it.invoicesPaid > 0 }
 
     override fun aml(query: ReportQuery): List<AmlLine> =
         jdbc
@@ -275,8 +261,6 @@ class JdbcReportRepository(
         rs: ResultSet,
         column: String,
     ): UUID? = rs.getObject(column, UUID::class.java)
-
-    private fun currency(rs: ResultSet): Currency = Currency.valueOf(rs.getString("currency"))
 
     private fun hours(minutes: Long): BigDecimal = BigDecimal.valueOf(minutes).divide(MINUTES_PER_HOUR, 2, RoundingMode.HALF_UP)
 

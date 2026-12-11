@@ -34,7 +34,9 @@ data class ReportParams(
 /**
  * `GET /v1/reports/{name}` (`report.read`, firm from the token `ws`): builds the caller's query (period, filters,
  * access) and runs the named report in a firm transaction. The AML report also needs `aml.read`, the money reports
- * `invoice.read` (decided by the guard and recorded; else 403 `permission_missing`). The period defaults to the start
+ * `invoice.read` (decided by the guard and recorded; else 403 `permission_missing`); their amounts are read from
+ * billing-service with the caller's token ([MoneyReports]), and a report whose amounts it could not read answers with
+ * `partial` `[amounts]`. The period defaults to the start
  * of this month until today, may span at most 366 days (`period_too_long`) and must not end before it starts
  * (`invalid_period`).
  */
@@ -43,6 +45,7 @@ class ReportService(
     private val transactions: FirmTransactions,
     private val permissions: FirmPermissions,
     private val builder: ReportBuilder,
+    private val money: MoneyReports,
     private val settings: ReportSettings,
     private val clock: Clock,
 ) {
@@ -55,9 +58,8 @@ class ReportService(
         val firm = firmOf(principal)
         SECOND_PERMISSION[report]?.let { if (!permissions.decide(principal, it)) throw ForbiddenException(PERMISSION_MISSING) }
         val query = queryOf(principal, firm, params)
-        return transactions.inFirm(firm) {
-            builder.build(report, query).copy(asOf = reports.lastEventAt(firm) ?: clock.instant())
-        }
+        val built = if (report.hasAmounts) money.build(report, query) else transactions.inFirm(firm) { builder.build(report, query) }
+        return built.copy(asOf = transactions.inFirm(firm) { reports.lastEventAt(firm) } ?: clock.instant())
     }
 
     private fun queryOf(

@@ -9,8 +9,7 @@ import java.util.UUID
 /**
  * Events of billing-service's firm invoicing (AX10, contracts/asyncapi/events.yaml): a firm invoice was issued, paid,
  * became overdue or was credited. Stream `BILLING`, subjects `billing.>`, kept 30 days like the other firm events.
- * Ids and codes only: never a name or a line text. The one amount is the issued invoice's [FirmInvoiceEvent.total]
- * (AX12, the firm's own revenue figure for insights-service's reports).
+ * Ids, codes and dates only: never a name, a line text or an amount (consumers read amounts over HTTP).
  */
 object BillingEvents {
     const val STREAM = "BILLING"
@@ -28,8 +27,8 @@ object BillingEvents {
  * jobs its lines bill, which work-service moves to `invoiced`; [creditNoteId] (credited) is the credit note made;
  * [days] (overdue) is how many days past due and [pauseWork] (overdue) whether the firm asks work-service to pause
  * the client's new work until the invoice is paid or credited. Since AX12 the issued event also names the invoice's
- * [total] (a decimal string), its [currency] (`BGN`, `EUR`) and its [dueDate], for insights-service's revenue and
- * aging reports. Fields that do not apply are left out. [actorId] is the member who acted, or null for the system.
+ * [dueDate] (a date, for insights-service's aging report); never an amount. Fields that do not apply are left out. [actorId] is the member who acted, or null for the
+ * system.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class FirmInvoiceEvent(
@@ -43,7 +42,5 @@ data class FirmInvoiceEvent(
     val creditNoteId: UUID? = null,
     val days: Int? = null,
     val pauseWork: Boolean? = null,
-    val total: String? = null,
-    val currency: String? = null,
     val dueDate: LocalDate? = null,
 )

@@ -25,19 +25,21 @@ fake stream.
 
 ## Configuration
 
-| Property / variable                                           | Default                                                                    | Meaning                                                             |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `INSIGHTS_DB_URL`, `INSIGHTS_DB_USER`, `INSIGHTS_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/insights`, `insights_svc`, `dev-service` | Database                                                            |
-| `NATS_URL`                                                    | `nats://localhost:4222`                                                    | JetStream (consumers, rebuild, outbox relay)                        |
-| `INSIGHTS_CONSUMERS_ENABLED`                                  | `true`                                                                     | The durable consumers of the firm events                            |
-| `INSIGHTS_REBUILD_ON_START`                                   | `false`                                                                    | Replay every stream from its start once at start-up                 |
-| `INSIGHTS_OUTBOX_RELAY_ENABLED`                               | `true`                                                                     | Publishes `audit.decision.v1`                                       |
-| `INSIGHTS_TODAY_ZONE`                                         | `Europe/Sofia`                                                             | The time zone of "today"                                            |
-| `INSIGHTS_AT_RISK_DAYS`, `INSIGHTS_EXPIRING_DAYS`             | `7`, `30`                                                                  | How far ahead a job is at risk and an authorisation is expiring     |
-| `INSIGHTS_TARGET_HOURS`                                       | `40.00`                                                                    | Weekly hours target (work-service's capacity default)               |
-| `INSIGHTS_HOURS_PER_DAY`                                      | `8`                                                                        | Working hours a day for capacity (= work-service's setting)         |
-| `INSIGHTS_FLAGS_ENABLED`                                      | empty                                                                      | Flags on for everyone here, e.g. `firm.insights` (default off: 404) |
-| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                        | `http://localhost:8081/...`                                                | Token verification                                                  |
+| Property / variable                                           | Default                                                                    | Meaning                                                                           |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `INSIGHTS_DB_URL`, `INSIGHTS_DB_USER`, `INSIGHTS_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/insights`, `insights_svc`, `dev-service` | Database                                                                          |
+| `NATS_URL`                                                    | `nats://localhost:4222`                                                    | JetStream (consumers, rebuild, outbox relay)                                      |
+| `INSIGHTS_CONSUMERS_ENABLED`                                  | `true`                                                                     | The durable consumers of the firm events                                          |
+| `INSIGHTS_REBUILD_ON_START`                                   | `false`                                                                    | Replay every stream from its start once at start-up                               |
+| `INSIGHTS_OUTBOX_RELAY_ENABLED`                               | `true`                                                                     | Publishes `audit.decision.v1`                                                     |
+| `INSIGHTS_TODAY_ZONE`                                         | `Europe/Sofia`                                                             | The time zone of "today"                                                          |
+| `INSIGHTS_AT_RISK_DAYS`, `INSIGHTS_EXPIRING_DAYS`             | `7`, `30`                                                                  | How far ahead a job is at risk and an authorisation is expiring                   |
+| `INSIGHTS_TARGET_HOURS`                                       | `40.00`                                                                    | Weekly hours target (work-service's capacity default)                             |
+| `INSIGHTS_HOURS_PER_DAY`                                      | `8`                                                                        | Working hours a day for capacity (= work-service's setting)                       |
+| `INSIGHTS_BILLING_URL`                                        | `http://localhost:8096`                                                    | billing-service, read with the caller's token for invoice totals (aging, revenue) |
+| `INSIGHTS_BILLING_TIMEOUT_MS`                                 | `2000`                                                                     | Per call; slower or failing: the report is `partial: [amounts]`                   |
+| `INSIGHTS_FLAGS_ENABLED`                                      | empty                                                                      | Flags on for everyone here, e.g. `firm.insights` (default off: 404)               |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                        | `http://localhost:8081/...`                                                | Token verification                                                                |
 
 ## Layout
 

@@ -1,8 +1,10 @@
 package bg.taxfiller.billing.repository
 
 import bg.taxfiller.billing.entity.RecordRow
+import bg.taxfiller.billing.model.InvoiceTotal
 import bg.taxfiller.billing.model.RecordTables
 import org.springframework.jdbc.core.simple.JdbcClient
+import java.math.BigDecimal
 import java.sql.ResultSet
 import java.sql.Timestamp
 import java.util.UUID
@@ -15,7 +17,34 @@ class JdbcRecordRepository(
     private val jdbc: JdbcClient,
 ) : RecordReader,
     RecordWriter,
-    InvoiceLinks {
+    InvoiceLinks,
+    InvoiceTotalsReader {
+    override fun totals(
+        firmId: UUID,
+        ids: List<UUID>,
+        viewerSub: String,
+        seeRestricted: Boolean,
+    ): List<InvoiceTotal> =
+        jdbc
+            .sql(
+                "select t.id, t.data -> 'total' ->> 'amount' as amount, t.data -> 'total' ->> 'currency' as currency " +
+                    "from invoice t where t.firm_id = :firm and t.id in (:ids) and t.status <> 'draft' " +
+                    "and t.data -> 'total' ->> 'amount' is not null and t.data -> 'total' ->> 'currency' is not null " +
+                    "and (cast(:seeRestricted as boolean) or not exists (select 1 from client_access ca where ca.firm_id = t.firm_id " +
+                    "and ca.client_id = t.client_id and ca.restricted and not (cast(:viewer as text) = any(ca.members)))) " +
+                    "order by t.id",
+            ).param("firm", firmId)
+            .param("ids", ids)
+            .param("seeRestricted", seeRestricted)
+            .param("viewer", viewerSub)
+            .query(::total)
+            .list()
+
+    private fun total(
+        rs: ResultSet,
+        row: Int,
+    ): InvoiceTotal = InvoiceTotal(rs.getObject("id", UUID::class.java), BigDecimal(rs.getString("amount")), rs.getString("currency"))
+
     override fun find(
         table: String,
         firmId: UUID,

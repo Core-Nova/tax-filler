@@ -27,6 +27,9 @@ enum class ReportName(
     AML("aml"),
     ;
 
+    /** The reports with amounts, which read invoice totals from billing-service. */
+    val hasAmounts: Boolean get() = this == AGING || this == REVENUE
+
     companion object {
         fun of(key: String): ReportName? = entries.firstOrNull { it.key == key }
     }
@@ -55,6 +58,8 @@ data class Report(
     val to: LocalDate?,
     val rows: List<Any>,
     val totals: Map<String, String>,
+    /** Sections that could not be filled (`amounts`: billing-service did not answer); empty when the report is whole. */
+    val partial: List<String> = emptyList(),
 )
 
 data class WipLine(
@@ -139,11 +144,19 @@ data class DeadlineRow(
     val state: String,
 )
 
-/** An open issued invoice: its client group, total and currency, and how many days past due it is at the report date. */
+/** An open issued invoice: its id, client group and how many days past due it is at the report date (no amount). */
 data class OpenInvoice(
+    val invoiceId: UUID,
     val clientId: UUID,
     val daysOverdue: Int,
-    val amount: Money,
+)
+
+/** An invoice issued or paid in a report period: its state and the days (no amount, billing-service has it). */
+data class RevenueInvoice(
+    val invoiceId: UUID,
+    val status: String,
+    val issuedOn: LocalDate?,
+    val paidOn: LocalDate?,
 )
 
 data class MemberAbsence(

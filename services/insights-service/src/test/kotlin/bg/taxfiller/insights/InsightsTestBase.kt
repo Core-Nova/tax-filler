@@ -109,6 +109,8 @@ abstract class InsightsTestBase {
 
     @Autowired lateinit var subscriptions: InsightsSubscriptions
 
+    @Autowired lateinit var billing: FakeBillingTotals
+
     protected val today: LocalDate get() = LocalDate.now(ZONE)
 
     protected fun newFirm(): String = someone()

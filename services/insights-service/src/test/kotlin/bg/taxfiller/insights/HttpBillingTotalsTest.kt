@@ -1,0 +1,92 @@
+package bg.taxfiller.insights
+
+import bg.taxfiller.common.Currency
+import bg.taxfiller.common.Money
+import bg.taxfiller.insights.client.HttpBillingTotals
+import bg.taxfiller.insights.model.BillingUnavailableException
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import java.net.InetSocketAddress
+import java.time.Duration
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** The invoice totals over HTTP: the caller's token forwarded, batches, refusals, bad answers and a slow billing-service. */
+class HttpBillingTotalsTest {
+    private lateinit var server: HttpServer
+    private val tokens = CopyOnWriteArrayList<String>()
+    private val queries = CopyOnWriteArrayList<List<String>>()
+
+    @Volatile private var respond: (HttpExchange) -> Pair<Int, String> = { 200 to """{"items":[]}""" }
+
+    @BeforeEach
+    fun start() {
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/invoice-totals") { exchange ->
+            tokens += exchange.requestHeaders.getFirst("Authorization").orEmpty()
+            queries +=
+                exchange.requestURI.query
+                    .removePrefix("ids=")
+                    .split(",")
+            val (status, body) = respond(exchange)
+            val bytes = body.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    @AfterEach
+    fun stop() = server.stop(0)
+
+    private fun billing(timeout: Duration = Duration.ofSeconds(2)) = HttpBillingTotals("http://127.0.0.1:${server.address.port}/", timeout)
+
+    private fun answering(vararg totals: Triple<UUID, String, String>): (HttpExchange) -> Pair<Int, String> =
+        {
+            200 to
+                totals.joinToString(",", """{"items":[""", "]}") { (id, amount, currency) ->
+                    """{"invoiceId":"$id","total":{"amount":"$amount","currency":"$currency"}}"""
+                }
+        }
+
+    @Test
+    fun `totals come back per invoice in their own currency, with the caller's token forwarded`() {
+        val leva = UUID.randomUUID()
+        val euro = UUID.randomUUID()
+        respond = answering(Triple(leva, "100.00", "BGN"), Triple(euro, "50.50", "EUR"))
+        val totals = billing().totals(listOf(leva, euro), "token-1")
+        totals[leva] shouldBe Money(BigDecimal("100.00"), Currency.BGN)
+        totals[euro] shouldBe Money(BigDecimal("50.50"), Currency.EUR)
+        tokens.single() shouldBe "Bearer token-1"
+        queries.single().toSet() shouldBe setOf(leva.toString(), euro.toString())
+    }
+
+    @Test
+    fun `more than 200 ids are asked in batches`() {
+        val ids = List(450) { UUID.randomUUID() }
+        billing().totals(ids, "t").size shouldBe 0
+        queries.map { it.size }.sorted() shouldBe listOf(50, 200, 200)
+    }
+
+    @Test
+    fun `a refusal, an error, a bad answer, no token and a timeout are all unavailable`() {
+        val id = listOf(UUID.randomUUID())
+        listOf(403 to "{}", 500 to "{}", 200 to "not json", 200 to """{"items":[{"invoiceId":"x"}]}""", 200 to "{}").forEach { answer ->
+            respond = { answer }
+            shouldThrow<BillingUnavailableException> { billing().totals(id, "t") }
+        }
+        shouldThrow<BillingUnavailableException> { billing().totals(id, null) }
+        respond = {
+            Thread.sleep(600)
+            200 to """{"items":[]}"""
+        }
+        shouldThrow<BillingUnavailableException> { billing(Duration.ofMillis(150)).totals(id, "t") }
+    }
+}

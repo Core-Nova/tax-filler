@@ -72,3 +72,14 @@ data class BillingSettingsData(
     @field:Min(1) @field:Max(9_999_999_999) val firstInvoiceNumber: Long? = null,
     val seriesStarted: Boolean? = null,
 )
+
+/** `InvoiceTotal`: one invoice's total in its own currency. */
+data class InvoiceTotalData(
+    val invoiceId: UUID,
+    val total: MoneyData,
+)
+
+/** `InvoiceTotalList`: the totals of the invoices asked for that the caller may see. */
+data class InvoiceTotalList(
+    val items: List<InvoiceTotalData>,
+)

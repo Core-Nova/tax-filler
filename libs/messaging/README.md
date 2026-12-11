@@ -41,7 +41,7 @@ rating code only, never an answer or an owner.
 `SearchEvents` (AX12): stream `SEARCH` (`search.>`, 30 days), `search.doc.upserted.v1` / `.removed.v1`
 (`SearchDocChanged`: type, id, client group, state, `label`): the search feed of insights-service, the one firm channel
 that carries names (only as the source shows them unsealed); published by practice, work, billing and document-service. `FirmInvoiceEvent` (billing) names the
-issued invoice's `total`, `currency` and `dueDate` since AX12.
+issued invoice's `dueDate` since AX12 (a date; firm events never carry amounts: consumers read them over HTTP).
 Revoked-grant cache (PV11): `RevokedGrantCache` is libs/security's `RevokedGrants` (libs/web's `PermissionGuard` reads it);
 it keeps a revoked grant id until the grant's planned end, at most 24 hours after the revocation, and reads the event
 payload (ISO or numeric times). `RevokedGrantFeed` fills it: one ordered, ephemeral consumer per instance (every

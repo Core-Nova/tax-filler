@@ -437,7 +437,7 @@ channels:
   billingFirmInvoiceIssued:
     address: billing.firm_invoice.issued.v1
     description: |
-      A firm invoice (the firm to its client) was issued: numbered, dated and locked. `jobIds` are the filed jobs its lines bill; work-service moves each to `invoiced`. Since AX12 it also names the invoice's `total`, `currency` and `dueDate` (insights-service's revenue and aging reports): the one amount on a firm event, the firm's own revenue figure. Published by billing-service through its outbox (AX10). Firm workspace event; payload carries ids and codes only, never names or message text. schemaVersion 1.
+      A firm invoice (the firm to its client) was issued: numbered, dated and locked. `jobIds` are the filed jobs its lines bill; work-service moves each to `invoiced`. Since AX12 it also names the invoice's `dueDate` (a date, for insights-service's aging report); no amounts (insights-service reads totals from billing-service over HTTP). Published by billing-service through its outbox (AX10). Firm workspace event; payload carries ids, codes and dates only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingFirmInvoiceIssued' }
   billingFirmInvoicePaid:
@@ -2578,8 +2578,6 @@ components:
           type: array
           description: The filed jobs (work-service) the invoice's lines bill; left out when it bills none
           items: { type: string, format: uuid }
-        total: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', description: "AX12: the invoice's total, a decimal string (insights-service's revenue and aging)" }
-        currency: { type: string, enum: [BGN, EUR], description: "AX12: the total's currency" }
         dueDate: { type: string, format: date, description: 'AX12: when payment is due' }
     BillingFirmInvoicePaid:
       type: object

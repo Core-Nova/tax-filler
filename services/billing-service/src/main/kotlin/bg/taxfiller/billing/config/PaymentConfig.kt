@@ -11,10 +11,12 @@ import bg.taxfiller.billing.model.PaymentProviders
 import bg.taxfiller.billing.repository.JdbcInvoiceNumberSeries
 import bg.taxfiller.billing.repository.JdbcPaymentRepository
 import bg.taxfiller.billing.repository.JdbcPortalRepository
+import bg.taxfiller.billing.repository.JdbcRecordRepository
 import bg.taxfiller.billing.repository.JdbcSettingsRepository
 import bg.taxfiller.billing.service.BillingSettingsService
 import bg.taxfiller.billing.service.FirmTransactions
 import bg.taxfiller.billing.service.InvoiceSettlement
+import bg.taxfiller.billing.service.InvoiceTotalsService
 import bg.taxfiller.billing.service.OverdueParts
 import bg.taxfiller.billing.service.OverdueSweepService
 import bg.taxfiller.billing.service.PaymentParts
@@ -134,6 +136,12 @@ class PaymentConfig {
         portal: JdbcPortalRepository,
         events: BillingEventRecorder,
     ): OverdueSweepService = OverdueSweepService(core, OverdueParts(settings, firmSettings, portal, events))
+
+    @Bean
+    fun invoiceTotalsService(
+        reader: JdbcRecordRepository,
+        transactions: FirmTransactions,
+    ): InvoiceTotalsService = InvoiceTotalsService(reader, transactions)
 
     @Bean
     fun paymentDtoMapper(): PaymentDtoMapper = PaymentDtoMapper()

@@ -32,7 +32,15 @@ import java.math.RoundingMode
 /** Reports, the planner and search hits as the contract's shapes: hours and amounts as decimal strings. */
 class ReportDtoMapper {
     fun toDto(report: Report): ReportDto =
-        ReportDto(report.name.key, report.asOf, report.from, report.to, report.rows.map(::row), report.totals)
+        ReportDto(
+            report.name.key,
+            report.asOf,
+            report.from,
+            report.to,
+            report.rows.map(::row),
+            report.totals,
+            report.partial.ifEmpty { null },
+        )
 
     fun toDto(planner: Planner): PlannerDto =
         PlannerDto(

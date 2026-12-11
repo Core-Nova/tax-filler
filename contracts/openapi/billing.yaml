@@ -327,6 +327,32 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invoice-totals:
+    get:
+      tags: [invoices]
+      operationId: listInvoiceTotals
+      summary: Totals of named invoices
+      description: |
+        The total and currency of each named issued, part paid, paid, overdue or credited invoice or credit note, for insights-service's revenue and aging reports (it sends the caller's token, so this permission and the client restriction apply). An invoice that does not exist, is a draft or belongs to a restricted client the caller is not assigned to is left out. Totals keep their own currency, never converted or added. At most 200 ids (400 `too_many` on `ids`).
+      x-permission: invoice.read
+      parameters:
+        - name: ids
+          in: query
+          required: false
+          description: Invoice ids, comma separated or repeated
+          style: form
+          explode: false
+          schema: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The totals found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceTotalList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/portal/invoices:
     get:
       tags: [portal]
@@ -1033,6 +1059,19 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Payment' }
         nextCursor: { type: [string, 'null'] }
+    InvoiceTotalList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceTotal' }
+    InvoiceTotal:
+      type: object
+      required: [invoiceId, total]
+      properties:
+        invoiceId: { type: string, format: uuid }
+        total: { $ref: '#/components/schemas/Money' }
     CheckoutLink:
       type: object
       required: [checkoutUrl]

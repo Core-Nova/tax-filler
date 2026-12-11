@@ -1,9 +1,7 @@
 package bg.taxfiller.insights.service
 
 import bg.taxfiller.common.AbsenceDays
-import bg.taxfiller.common.Money
 import bg.taxfiller.common.WeekCapacity
-import bg.taxfiller.insights.model.AgingLine
 import bg.taxfiller.insights.model.DeadlineRiskLine
 import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.PlannedJob
@@ -20,8 +18,8 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
- * Builds each report from the read models, inside the caller's firm transaction. Hours are decimals with two places;
- * money is summed per currency only ([Money] refuses to mix BGN and EUR), so totals are keyed `amount.<currency>`.
+ * Builds the reports without amounts from the read models, inside the caller's firm transaction (aging and revenue are
+ * [MoneyReports]: they need billing-service's totals). Hours are decimals with two places.
  * Capacity (workload, utilisation) is libs/common's [WeekCapacity], the formula work-service's `/v1/capacity` uses.
  */
 class ReportBuilder(
@@ -35,12 +33,11 @@ class ReportBuilder(
         when (name) {
             ReportName.WIP -> wip(query)
             ReportName.WORKLOAD -> workload(query)
-            ReportName.AGING -> aging(query)
             ReportName.UTILISATION -> utilisation(query)
             ReportName.DEADLINES_AT_RISK -> deadlinesAtRisk(query)
             ReportName.DEADLINES -> deadlines(query)
-            ReportName.REVENUE -> revenue(query)
             ReportName.AML -> aml(query)
+            ReportName.AGING, ReportName.REVENUE -> throw IllegalArgumentException("${name.key} is built by MoneyReports")
         }
 
     private fun report(
@@ -96,20 +93,6 @@ class ReportBuilder(
             .fold(BigDecimal.ZERO) { sum, job -> sum + WeekCapacity.hoursLeft(job.budgetHours, job.spentHours) },
     )
 
-    private fun aging(query: ReportQuery): Report {
-        val rows =
-            reports
-                .openInvoices(query)
-                .groupBy { Triple(it.clientId, bucketOf(it.daysOverdue), it.amount.currency) }
-                .map { (key, invoices) ->
-                    AgingLine(key.first, key.second, invoices.size, invoices.map { it.amount }.reduce(Money::plus).rounded())
-                }.sortedWith(compareBy({ it.clientId }, { BUCKETS.indexOf(it.bucket) }, { it.amount.currency }))
-        val totals =
-            mapOf("invoices" to rows.sumOf { it.invoices }.toString()) +
-                moneyTotals(rows.map { it.amount })
-        return report(ReportName.AGING, query, rows, totals)
-    }
-
     private fun utilisation(query: ReportQuery): Report {
         val billable = reports.billableMinutes(query)
         val absences = reports.absences(query.firmId, query.from, query.to)
@@ -144,15 +127,6 @@ class ReportBuilder(
         return report(ReportName.DEADLINES, query, rows, totals)
     }
 
-    private fun revenue(query: ReportQuery): Report {
-        val rows =
-            reports
-                .revenue(
-                    query,
-                ).map { it.copy(issued = it.issued.rounded(), paid = it.paid.rounded(), unpaid = it.unpaid.rounded()) }
-        return report(ReportName.REVENUE, query, rows, moneyTotals(rows.map { it.issued }))
-    }
-
     private fun aml(query: ReportQuery): Report {
         val rows = reports.aml(query)
         return report(ReportName.AML, null, rows, mapOf("files" to rows.sumOf { it.files }.toString()))
@@ -164,18 +138,6 @@ class ReportBuilder(
         named: Collection<String>,
     ): List<String> = query.member?.let { listOf(it) } ?: (reports.activeMembers(query.firmId) + named).distinct().sorted()
 
-    private fun moneyTotals(amounts: List<Money>): Map<String, String> =
-        amounts
-            .groupBy { it.currency }
-            .mapKeys { "amount.${it.key.name}" }
-            .mapValues { (_, list) ->
-                list
-                    .reduce(Money::plus)
-                    .rounded()
-                    .amount
-                    .toPlainString()
-            }
-
     private fun sum(values: List<BigDecimal>): String =
         values.fold(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP).toPlainString()
 
@@ -186,20 +148,7 @@ class ReportBuilder(
         due: LocalDate,
     ): Int = ChronoUnit.DAYS.between(today, due).toInt()
 
-    private fun bucketOf(days: Int): String =
-        when {
-            days <= 0 -> BUCKETS[0]
-            days <= DAYS_30 -> BUCKETS[1]
-            days <= DAYS_60 -> BUCKETS[2]
-            days <= DAYS_90 -> BUCKETS[3]
-            else -> BUCKETS[4]
-        }
-
     private companion object {
-        const val DAYS_30 = 30
-        const val DAYS_60 = 60
-        const val DAYS_90 = 90
-        val BUCKETS = listOf("current", "d1_30", "d31_60", "d61_90", "d90_plus")
         val MINUTES_PER_HOUR: BigDecimal = BigDecimal.valueOf(60)
     }
 }

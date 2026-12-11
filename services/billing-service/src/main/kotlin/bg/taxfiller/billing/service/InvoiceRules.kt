@@ -125,20 +125,16 @@ class InvoiceRules(
     private fun facts(record: StoredRecord) =
         InvoiceFacts(record.firmId, record.id, record.clientId ?: error("an invoice always has a client group"))
 
-    /** The issued event's facts: the billed jobs, and (AX12, insights-service's reports) the total, currency and due date. */
-    private fun issuedFacts(record: StoredRecord): InvoiceFacts {
-        val total = record.data.path(InvoiceKind.TOTAL)
-        return facts(record).copy(
+    /** The issued event's facts: the billed jobs, and (AX12, insights-service's aging report) the due date; never an amount. */
+    private fun issuedFacts(record: StoredRecord): InvoiceFacts =
+        facts(record).copy(
             jobIds = jobIds(record),
-            total = total.path(InvoiceLines.AMOUNT).takeIf { it.isTextual }?.asText(),
-            currency = total.path(InvoiceLines.CURRENCY).takeIf { it.isTextual }?.asText(),
             dueDate =
                 record.data
                     .path(InvoiceKind.DUE_DATE)
                     .takeIf { it.isTextual }
                     ?.let { runCatching { LocalDate.parse(it.asText()) }.getOrNull() },
         )
-    }
 
     /** The filed jobs the lines bill, once each. */
     private fun jobIds(record: StoredRecord): List<UUID> =

@@ -100,7 +100,7 @@ class IsolationAndEventsTest : BillingTestBase() {
     }
 
     @Test
-    fun `the relay publishes billing events and decision records with their ids, never a line text, and no amount but the issued total`() {
+    fun `the relay publishes billing events and decision records with ids, never a line text or an amount, and a due date`() {
         val firm = newFirm()
         val partner = partner(firm)
         val lines = listOf(mapOf("description" to "Скрит ред", "unitPrice" to "987.65"))
@@ -125,12 +125,13 @@ class IsolationAndEventsTest : BillingTestBase() {
         mine.map { it.first }.toSet() shouldBe setOf(BillingEvents.FIRM_INVOICE_ISSUED, BillingEvents.FIRM_INVOICE_CREDITED)
         json.readTree(mine[0].third)["eventId"].asText() shouldBe mine[0].second
         sent.map { it.first } shouldContain AuditEvents.DECISION
-        val total = issued.body!!["data"]["total"]
         val issuedEvent = json.readTree(mine.first { it.first == BillingEvents.FIRM_INVOICE_ISSUED }.third)
-        issuedEvent["total"].asText() shouldBe total["amount"].asText()
-        issuedEvent["currency"].asText() shouldBe total["currency"].asText()
+        issuedEvent.has("total") shouldBe false
+        issuedEvent.has("currency") shouldBe false
         issuedEvent["dueDate"].asText() shouldBe issued.body!!["data"]["dueDate"].asText()
-        sent.forEach { it.third shouldNotContain "Скрит" }
-        mine.filter { it.first != BillingEvents.FIRM_INVOICE_ISSUED }.forEach { it.third shouldNotContain "987.65" }
+        sent.forEach {
+            it.third shouldNotContain "Скрит"
+            it.third shouldNotContain "987.65"
+        }
     }
 }
