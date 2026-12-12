@@ -10,6 +10,12 @@ fun interface FeatureFlags {
     companion object {
         /** AX11: `notify.requested` handling and the `/v1/notifications` routes. */
         const val NOTIFICATIONS = "firm.notifications"
+
+        /** U12: the suppression list is checked before an e-mail is sent. */
+        const val EMAIL_SUPPRESSION = "notifications.email_suppression"
+
+        /** U11: e-mail preferences per category, one-click unsubscribe and the `List-Unsubscribe` headers. */
+        const val EMAIL_UNSUBSCRIBE = "notifications.email_unsubscribe"
     }
 }
 

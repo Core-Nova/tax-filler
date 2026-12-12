@@ -1,5 +1,6 @@
 package bg.taxfiller.notification.mapper
 
+import bg.taxfiller.notification.model.EmailCategory
 import bg.taxfiller.notification.model.ParamKind
 import bg.taxfiller.notification.model.ParamSpec
 import bg.taxfiller.notification.model.TemplateLocale
@@ -19,6 +20,15 @@ class TemplateYamlMapper {
                 "$template/subject.yaml has no subject for ${it.code}"
             }
         }
+    }
+
+    /** The `category:` of `params.yaml`; every template names one, so a new mail cannot be unsubscribable or not by accident. */
+    fun category(
+        template: String,
+        text: String,
+    ): EmailCategory {
+        val code = parse(template, "params.yaml", text)["category"]?.toString() ?: error("$template/params.yaml needs a category:")
+        return EmailCategory.fromCode(code) ?: error("$template/params.yaml: unknown category $code")
     }
 
     fun params(

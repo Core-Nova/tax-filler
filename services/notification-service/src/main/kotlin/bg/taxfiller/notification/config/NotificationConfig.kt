@@ -21,8 +21,10 @@ import bg.taxfiller.notification.repository.JdbcMessageLogRepository
 import bg.taxfiller.notification.repository.MessageLogExportRepository
 import bg.taxfiller.notification.repository.MessageLogRepository
 import bg.taxfiller.notification.repository.TemplateRepository
+import bg.taxfiller.notification.service.DispatchEffects
 import bg.taxfiller.notification.service.EmailComposer
 import bg.taxfiller.notification.service.EmailDispatchService
+import bg.taxfiller.notification.service.EmailSendPolicy
 import bg.taxfiller.notification.service.MessageLogExportService
 import bg.taxfiller.notification.service.ParamValidator
 import bg.taxfiller.notification.service.TemplatePreviewService
@@ -99,13 +101,19 @@ class NotificationConfig {
     ): EmailComposer = EmailComposer(templates, validator, renderer)
 
     @Bean
+    fun dispatchEffects(
+        sender: EmailSender,
+        events: DeliveryEventPublisher,
+        policy: EmailSendPolicy,
+    ): DispatchEffects = DispatchEffects(sender, events, policy)
+
+    @Bean
     fun emailDispatchService(
         composer: EmailComposer,
-        sender: EmailSender,
         messageLog: MessageLogRepository,
         clock: Clock,
-        events: DeliveryEventPublisher,
-    ): EmailDispatchService = EmailDispatchService(composer, sender, messageLog, clock, events)
+        effects: DispatchEffects,
+    ): EmailDispatchService = EmailDispatchService(composer, messageLog, clock, effects)
 
     /** Connects on first use, so the service starts (and tests run) without NATS. */
     @Bean(destroyMethod = "close")

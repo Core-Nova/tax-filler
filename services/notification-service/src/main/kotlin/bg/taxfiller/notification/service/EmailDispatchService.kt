@@ -8,23 +8,35 @@ import bg.taxfiller.notification.model.EmailRequest
 import bg.taxfiller.notification.model.MessageStatus
 import bg.taxfiller.notification.model.OutgoingEmail
 import bg.taxfiller.notification.model.RefusedException
+import bg.taxfiller.notification.model.SendDecision
 import bg.taxfiller.notification.repository.MessageLogRepository
 import bg.taxfiller.notification.repository.Outcome
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Instant
 
+/** What the dispatch service hands a finished email to: the provider, the usage events and the send policy. */
+class DispatchEffects(
+    val sender: EmailSender,
+    val events: DeliveryEventPublisher,
+    val policy: EmailSendPolicy,
+)
+
 /**
  * Decides what happens to one email request: refuse it for good, skip it because it was already
- * handled, or render and send it. Idempotent by message id, so a redelivery never sends twice.
+ * handled, withhold it (suppressed address, unsubscribed category) or render and send it. Idempotent by message id,
+ * so a redelivery never sends twice.
  */
 class EmailDispatchService(
     private val composer: EmailComposer,
-    private val sender: EmailSender,
     private val messageLog: MessageLogRepository,
     private val clock: Clock,
-    private val events: DeliveryEventPublisher,
+    effects: DispatchEffects,
 ) {
+    private val sender = effects.sender
+    private val events = effects.events
+    private val policy = effects.policy
+
     private val log = LoggerFactory.getLogger(EmailDispatchService::class.java)
 
     /** Returns normally when the message is sent, was handled before, or was refused; throws when it should be retried. */
@@ -49,7 +61,10 @@ class EmailDispatchService(
                 )
                 return
             }
-        deliver(request.messageId, email, request.template)
+        when (val decision = policy.decide(request.userId, email)) {
+            is SendDecision.Send -> deliver(request.messageId, email.copy(headers = decision.headers), request.template)
+            is SendDecision.Withhold -> withhold(request.messageId, decision)
+        }
     }
 
     /** Called when the queue gives up on a message after its last delivery. */
@@ -59,6 +74,15 @@ class EmailDispatchService(
         log.error("message given up id={}", messageId)
         // a message that already ended (sent, refused) is not reported as failed
         if (before != null && !MessageStatus.fromCode(before.status).isFinal) events.failed(before.template)
+    }
+
+    /** The address is suppressed or the account unsubscribed: nothing is sent, the log says why (a code, no address). */
+    private fun withhold(
+        messageId: String,
+        decision: SendDecision.Withhold,
+    ) {
+        messageLog.finish(messageId, decision.status, Outcome(failure = decision.code), clock.instant())
+        log.info("message withheld id={} status={} reason={}", messageId, decision.status.code, decision.code)
     }
 
     private fun deliver(

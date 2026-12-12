@@ -100,38 +100,82 @@ The firm services (work, conversation; later practice, billing, compliance) publ
 - **Device tokens** (`device_token`): Expo tokens sealed with AES-256-GCM (`NOTIFICATION_TOKEN_KEYS`, device id as
   associated data) plus an HMAC index to find a re-registration; never returned, logged or put in an event.
 - **HTTP** (SELF, `account.manage`, owner in person; 404 while `firm.notifications` is off): `GET|PUT
-  /v1/notifications/preferences`, `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`
+/v1/notifications/preferences`, `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`
   (sign-out), `GET /v1/notifications/inbox`, `POST /v1/notifications/inbox/{id}/read`.
 - `firm_invitation` and the other `notify.email.requested` templates stay outside the catalogue: they go to an
   address the sender holds (often someone without an account yet), so preferences cannot apply.
-- Erasure (`user.deleted`) also deletes the account's preferences, settings, devices and delivery records.
+- Erasure (`user.deleted`) also deletes the account's preferences, settings, e-mail preferences, devices, delivery records and suppression rows that point at it.
 
 Tests: `NoticeRoutingTest` (routing through fakes: preference off, quiet hours, unknown key, flag off, retries,
 redelivery, gone devices, no address/phone/token in logs, outbox or events), `NotificationApiTest`, `CatalogueTest`,
 `PushProviderTest`, `ArchitectureTest`.
 
+## Suppression list, bounces and complaints (U12)
+
+Behind the flag `notifications.email_suppression` (default off; read through the flag client, no targeting key).
+
+- **Webhook** `POST /v1/webhooks/email-events`, provider-neutral: one event `{eventId, type, email, providerMessageId?}`
+  with `type` `hard_bounce`, `soft_bounce` or `complaint` (other types are acknowledged and ignored); a relay maps the
+  provider's own format. No bearer token: `X-Signature` is the hex HMAC-SHA256 of `X-Timestamp`, a dot and the exact body bytes
+  under `NOTIFICATION_EMAIL_EVENTS_SECRET` (`HmacEmailEventSignature`, the pattern of conversation-service's
+  `HmacInboundSignature`, not a dependency). Order: size (413), signature and time within 5 minutes (401 `invalid_signature`,
+  also for every call while no secret is configured), hash key (503 `suppression_unavailable`), body (400 `invalid_event`).
+  Replay-safe: the event id is kept in `email_event`, a repeat answers 202 and does nothing. The webhook records events
+  whatever the flag says, so the list is filled before the flag is switched on.
+- **Store**: `email_suppression(address_hash, reason, user_id)`; `address_hash` is the HMAC-SHA256 of the lower-cased address under
+  `NOTIFICATION_ADDRESS_HASH_KEY` (`HmacAddressHasher`). The address is never stored or logged; changing the key empties the list in
+  effect. `user_id` is the account of `providerMessageId` when `message_log.provider_id` knows it, so the erasure can reach the row.
+  A hard bounce is never downgraded to a complaint; a soft bounce changes nothing.
+- **The senders check it**: `EmailSendPolicy` (used by `EmailDispatchService`) and `EmailChannel` (catalogue path, skipped as
+  `suppressed`). A hard bounce stops every e-mail; a complaint stops everything except security mail. The message log records
+  `suppressed` with the reason code in `failure`. Security mail is the templates whose `params.yaml` says `category: security`:
+  `verify_email`, `password_reset`, `password_changed`, `new_sign_in`, `two_factor_changed`, `email_change_confirm`,
+  `email_changed_notice`, `break_glass_opened` (`TemplateCategoryTest`).
+
+## Categories, one-click unsubscribe and e-mail preferences (U11)
+
+Behind the flag `notifications.email_unsubscribe` (default off): off, the routes below answer 404, no header is added and a stored
+preference is not applied.
+
+- **Category per template** (`category:` in `params.yaml`, required): `security` and `transactional` (invitations, welcome) are never
+  optional; `reminders` (`document_ready`, `return_unfinished`) can be unsubscribed from. A new optional category is a new value of
+  `EmailCategory`, not a new code path.
+- **Preferences**: `GET|PUT /v1/email-preferences` (SELF, `account.manage`, owner in person) over `email_preference(account_id, category,
+enabled)`; an absent row is on. Security and transactional answer 400 `setting_locked`, unknown ones `unknown_category`. This is
+  separate from the per-key grid of the catalogue path (`/v1/notifications/preferences`), which keeps its own settings.
+- **Link**: `<NOTIFICATION_PUBLIC_BASE_URL>/v1/email/unsubscribe/<token>`; the token is `base64url(accountId|category|expiry).base64url(HMAC)`
+  under `NOTIFICATION_UNSUBSCRIBE_SECRET` (`HmacUnsubscribeTokens`, 90 days by default). Mail of an optional category gets
+  `List-Unsubscribe: <link>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`; security and transactional mail gets neither.
+  Without a secret or a base URL no header is added.
+- **Endpoints without sign-in** (`@NoPermission`, public paths): `GET` names the category and whether it is still on and changes nothing;
+  `POST` switches it off and answers the same every time (idempotent), writes nothing for an erased account. A bad, forged or
+  expired token, or one for a category that is not optional: 400 `invalid_token`.
+- A message of an unsubscribed category is recorded `unsubscribed` and not sent. The catalogue path has its own per-key preferences
+  and carries no unsubscribe header yet.
+- No client screen and no link in the template footer yet.
+
 ## Triggers
 
-| Event | Message | Channel |
-| --- | --- | --- |
-| `notify.email.requested` (`verify_email`, from identity-service) | Verify address | email |
-| `user.registered` | Verify address (SMS variant, later) | SMS |
-| `document.extracted` | "We read your document, please confirm" | push |
-| `case.awaiting_approval` (PV11; ids and version, the address looked up by `taxpayerId`; no template yet) | "Your accountant finished your return" | push + email |
-| `case.approved` (PV11; planned) | "Your client approved the return" (to the accountant) | email |
-| `delegation.granted` / `revoked` | Confirmation to both sides | email |
-| `filing.recorded` | Filing saved; payment or refund next steps | email |
-| Calendar: 1 March, 24 March, 30 March | Discount countdown, only if case not filed | push |
-| Calendar: 15 April, 27 April, 29 April | Deadline countdown, only if not filed | push + email |
-| Accountant digest | Clients waiting on them / on clients | email, weekly in season |
+| Event                                                                                                    | Message                                               | Channel                 |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------- |
+| `notify.email.requested` (`verify_email`, from identity-service)                                         | Verify address                                        | email                   |
+| `user.registered`                                                                                        | Verify address (SMS variant, later)                   | SMS                     |
+| `document.extracted`                                                                                     | "We read your document, please confirm"               | push                    |
+| `case.awaiting_approval` (PV11; ids and version, the address looked up by `taxpayerId`; no template yet) | "Your accountant finished your return"                | push + email            |
+| `case.approved` (PV11; planned)                                                                          | "Your client approved the return" (to the accountant) | email                   |
+| `delegation.granted` / `revoked`                                                                         | Confirmation to both sides                            | email                   |
+| `filing.recorded`                                                                                        | Filing saved; payment or refund next steps            | email                   |
+| Calendar: 1 March, 24 March, 30 March                                                                    | Discount countdown, only if case not filed            | push                    |
+| Calendar: 15 April, 27 April, 29 April                                                                   | Deadline countdown, only if not filed                 | push + email            |
+| Accountant digest                                                                                        | Clients waiting on them / on clients                  | email, weekly in season |
 
 ## Rules
 
 - **No tax data in messages.** No amounts, no ЕГН, no employer names in email,
   SMS or push payloads: lock screens and inboxes are not private. Messages say
   "something is ready" and deep-link into the app.
-- Security messages (new login, grant created, grant revoked) cannot be
-  unsubscribed.
+- Security messages (address check, password reset and change, new sign-in, second factor, break glass) cannot be
+  unsubscribed and still go out after a complaint (not after a hard bounce); see U11 and U12 above.
 - Marketing needs separate, explicit consent from identity-service.
 - Idempotent on `(event id, channel)`; an event replay must not double-send.
 - Never send a deadline reminder to someone whose case is `filed` or `closed`.
@@ -157,7 +201,7 @@ Refused messages publish nothing. Contract: `contracts/events/usage.md`.
 ## Account erasure (M14)
 
 Consumes `user.deleted {userId}` (durable `notification-service-user-deleted` on stream IDENTITY) and
-deletes every `message_log` row of that user in one transaction; `erased_user(user_id, erased_at)` makes
+deletes every row of that user in every table that holds a user id (`JdbcErasureRepository.ERASED_TABLES`: `message_log`, the preferences, settings, devices and delivery records, `email_preference` and the `email_suppression` rows whose `user_id` points at the account) in one transaction; `UserErasureCoverageTest` reads the schema and fails when a table with a user id is neither erased nor kept on purpose (`erased_user`, the marker itself); `erased_user(user_id, erased_at)` makes
 it idempotent and `user.erasure_completed {userId, service: "notification-service"}` is written to the
 outbox (`libs/messaging` `JdbcOutboxStore`, relayed every 2 s) the first time only. Switched off with
 `taxfiller.notification.erasure.enabled=false` (tests).

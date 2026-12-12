@@ -31,7 +31,8 @@ taxfiller:
     jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
-    public-paths: /actuator/health/**,/actuator/info,/dev/**
+    # the delivery webhook (signature) and the unsubscribe link (signed token) carry no bearer token
+    public-paths: /actuator/health/**,/actuator/info,/dev/**,/v1/webhooks/email-events,/v1/email/unsubscribe/*
   notification:
     # smtp: real delivery (Mailpit in development); log: records nothing but a log line, for tests
     sender: ${NOTIFICATION_SENDER:smtp}
@@ -72,6 +73,19 @@ taxfiller:
       token-key-active: ${NOTIFICATION_TOKEN_KEY_ACTIVE:}
       max-attempts: 5
       first-retry-seconds: 30
+    # U11, U12: bounces and complaints, one-click unsubscribe. A blank secret switches its part off (the webhook refuses
+    # every call, no hash is made, no link goes into a mail). Set all three from secrets; never commit values.
+    email:
+      # HMAC-SHA256 key shared with the mail provider or its relay: X-Signature over X-Timestamp, a dot and the raw body
+      events-secret: ${NOTIFICATION_EMAIL_EVENTS_SECRET:}
+      # key of the address hashes on the suppression list; changing it empties the list in effect, so keep it
+      address-hash-key: ${NOTIFICATION_ADDRESS_HASH_KEY:}
+      unsubscribe-secret: ${NOTIFICATION_UNSUBSCRIBE_SECRET:}
+      # where a mail reader reaches this service; the link is <base>/v1/email/unsubscribe/<token>
+      public-base: ${NOTIFICATION_PUBLIC_BASE_URL:http://localhost:8086}
+      unsubscribe-days: 90
+      events-max-bytes: 65536
+      events-max-skew-seconds: 300
     # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml), until the
     # service fetches admin-service's snapshot. firm.notifications gates notify.requested and /v1/notifications.
     flags:

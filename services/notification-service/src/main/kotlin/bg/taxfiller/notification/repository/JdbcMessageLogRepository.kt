@@ -44,6 +44,14 @@ class JdbcMessageLogRepository(
             .optional()
             .orElse(null)
 
+    override fun recipientOfProvider(providerId: String): UUID? =
+        jdbc
+            .sql("select recipient_user_id from message_log where provider_id = ? limit 1")
+            .param(providerId)
+            .query(UUID::class.java)
+            .optional()
+            .orElse(null)
+
     override fun recordAttempt(
         messageId: String,
         now: Instant,

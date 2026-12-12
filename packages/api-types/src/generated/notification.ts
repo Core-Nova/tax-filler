@@ -142,6 +142,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/email-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's e-mail preferences per category (U11)
+         * @description Every category of e-mail: `security` and `transactional` are never optional (`optional: false`, always on),
+         *     `reminders` can be switched off. A category the caller never changed is on. 404 while the flag
+         *     `notifications.email_unsubscribe` is off.
+         */
+        get: operations["getEmailPreferences"];
+        /**
+         * Switch optional e-mail categories on or off
+         * @description Categories left out stay as they are. An unknown category answers 400 `validation_failed` with `unknown_category`,
+         *     a category that is not optional `setting_locked`. Returns the categories after the change. An unsubscribed
+         *     category is not sent: the message log records `unsubscribed`.
+         */
+        put: operations["updateEmailPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/email/unsubscribe/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What an unsubscribe link is for (changes nothing)
+         * @description For a confirmation page or a mail scanner that opens the link: names the category and whether the account still
+         *     gets it, and changes nothing. The token is the one in the `List-Unsubscribe` header of the mail: signed with an
+         *     HMAC, naming account and category, valid for 90 days by default (`taxfiller.notification.email.unsubscribe-days`);
+         *     a damaged, forged or expired token, or one for a category that cannot be unsubscribed, answers 400
+         *     `invalid_token`. 404 while the flag `notifications.email_unsubscribe` is off.
+         */
+        get: operations["viewUnsubscribe"];
+        put?: never;
+        /**
+         * One-click unsubscribe (RFC 8058, `List-Unsubscribe-Post`)
+         * @description Switches the category of the token off for its account; no sign-in. The body (`List-Unsubscribe=One-Click` from a
+         *     mail app) is not read. Idempotent: every repeat answers the same 200 and changes nothing more. Nothing is written
+         *     for an account that was erased. Messages of that category are then recorded as `unsubscribed` and not sent;
+         *     security mail is never affected. Errors as for the GET.
+         */
+        post: operations["unsubscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/email-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bounces and complaints from the mail provider (provider-neutral webhook)
+         * @description One event per call, `{eventId, type, email, providerMessageId?}`; `type` is `hard_bounce`, `soft_bounce` or
+         *     `complaint` (anything else, such as `delivered`, is acknowledged and ignored). A provider or its relay maps its
+         *     own format to this one. Before anything of the body is read: its size (413 above 64 KiB), the signature (hex
+         *     HMAC-SHA256 of `X-Timestamp`, a dot and the exact body bytes under the secret of
+         *     `NOTIFICATION_EMAIL_EVENTS_SECRET`) and the time (more than five minutes off is refused), both 401
+         *     `invalid_signature`; with no secret configured every call is refused the same way. 503 `suppression_unavailable`
+         *     when no address hash key is configured. A malformed body is 400 `invalid_event`. A repeat of an `eventId` answers
+         *     202 and does nothing. A hard bounce or a complaint puts the address on the suppression list: only an HMAC of the
+         *     lower-cased address under `NOTIFICATION_ADDRESS_HASH_KEY` is stored, tied to the account of `providerMessageId`
+         *     when the message log knows it; a hard bounce is never downgraded to a complaint. A soft bounce changes nothing.
+         *     The list is applied by the senders while the flag `notifications.email_suppression` is on: a hard bounce stops
+         *     every e-mail, a complaint every e-mail but security mail (address check, password reset, password changed, new
+         *     sign-in, second factor changed); the message log records `suppressed`. The address is never logged.
+         */
+        post: operations["receiveEmailEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dev/templates": {
         parameters: {
             query?: never;
@@ -360,13 +451,46 @@ export interface components {
         DenyProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["DenyReason"];
         };
+        EmailCategoryState: {
+            /** @enum {string} */
+            category: "security" | "transactional" | "reminders";
+            /** @description false: always sent, cannot be switched off */
+            optional: boolean;
+            enabled: boolean;
+        };
+        EmailPreferences: {
+            categories: components["schemas"]["EmailCategoryState"][];
+        };
+        EmailPreferencesUpdate: {
+            settings?: {
+                category: string;
+                enabled: boolean;
+            }[];
+        };
+        /** @description Names the category only, never the account or an address. */
+        Unsubscribe: {
+            /** @enum {string} */
+            category: "reminders";
+            /** @description Whether the account still gets this category */
+            subscribed: boolean;
+        };
+        EmailEvent: {
+            /** @description The provider's id of the event; a repeat does nothing */
+            eventId: string;
+            /** @description hard_bounce, soft_bounce or complaint; other values are ignored */
+            type: string;
+            /** @description The address; used for the lookup and never stored or logged */
+            email: string;
+            /** @description The provider id the message log holds, to find the account */
+            providerMessageId?: string;
+        };
         Problem: {
             type: string;
             title: string;
             status: number;
             /**
              * @description Stable: unauthenticated, invalid_token, validation_failed, invalid_device_token, invalid_platform,
-             *     push_unavailable, not_found, a deny reason, internal_error.
+             *     push_unavailable, invalid_signature, payload_too_large, invalid_event, suppression_unavailable, not_found, a deny reason, internal_error.
              */
             code: string;
             detail?: string;
@@ -397,7 +521,10 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /** @description The signed token of the `List-Unsubscribe` link */
+        UnsubscribeToken: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -607,6 +734,138 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getEmailPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The categories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPreferences"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    updateEmailPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailPreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The categories after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPreferences"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    viewUnsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The signed token of the `List-Unsubscribe` link */
+                token: components["parameters"]["UnsubscribeToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The category of the link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unsubscribe"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The signed token of the `List-Unsubscribe` link */
+                token: components["parameters"]["UnsubscribeToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unsubscribed (also when it already was) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unsubscribe"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    receiveEmailEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description HMAC-SHA256 of `X-Timestamp`, a dot and the raw body under the provider secret, hex */
+                "X-Signature": string;
+                /** @description When the provider sent it (ISO 8601 with offset); signed together with the body */
+                "X-Timestamp": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailEvent"];
+            };
+        };
+        responses: {
+            /** @description Taken in */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     listDevTemplates: {

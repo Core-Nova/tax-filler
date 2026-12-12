@@ -3,6 +3,7 @@ package bg.taxfiller.notification.repository
 import bg.taxfiller.notification.entity.MessageLogEntity
 import bg.taxfiller.notification.model.MessageStatus
 import java.time.Instant
+import java.util.UUID
 
 /** The message log: what was asked of us and how it ended. One row per message id. */
 interface MessageLogRepository {
@@ -12,6 +13,9 @@ interface MessageLogRepository {
     fun statusOf(messageId: String): MessageStatus?
 
     fun find(messageId: String): MessageLogEntity?
+
+    /** The account a message was sent to, found by the provider's message id; null when unknown. */
+    fun recipientOfProvider(providerId: String): UUID?
 
     /** Counts a delivery attempt on a message that is not final yet. */
     fun recordAttempt(

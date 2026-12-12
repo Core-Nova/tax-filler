@@ -13,6 +13,7 @@ data class NotificationProperties(
     val retry: Retry = Retry(),
     val erasure: Erasure = Erasure(),
     val notices: Notices = Notices(),
+    val email: Email = Email(),
     val flags: Flags = Flags(),
 ) {
     data class Nats(
@@ -49,6 +50,24 @@ data class NotificationProperties(
         val tokenKeyActive: String = "",
         val maxAttempts: Int = 5,
         val firstRetrySeconds: Long = 30,
+    )
+
+    /**
+     * U11 and U12: secrets and links of the suppression list, the delivery webhook and one-click unsubscribe. A blank
+     * secret switches its part off: the webhook refuses every call, no hash is made, no link is put in a mail.
+     */
+    data class Email(
+        /** HMAC key shared with the mail provider (or its relay) for `POST /v1/webhooks/email-events`. */
+        val eventsSecret: String = "",
+        /** HMAC key of the address hashes on the suppression list. Changing it makes the list unreadable: keep it. */
+        val addressHashKey: String = "",
+        /** HMAC key of the unsubscribe tokens. */
+        val unsubscribeSecret: String = "",
+        /** Where this service is reachable from a mail reader (the unsubscribe link is `<base>/v1/email/unsubscribe/<token>`). */
+        val publicBase: String = "http://localhost:8086",
+        val unsubscribeDays: Long = 90,
+        val eventsMaxBytes: Int = 65536,
+        val eventsMaxSkewSeconds: Long = 300,
     )
 
     /** Flag keys switched on for everyone in this environment; every other flag keeps its registry default. */

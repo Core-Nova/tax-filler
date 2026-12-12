@@ -421,6 +421,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/notifications/inbox` | `account.manage` (in person) | not compared |
 | POST | `/v1/notifications/inbox/{id}/read` | `account.manage` (in person) | not compared |
 | GET | `/v1/users/me/export` | `account.export` (in person) | not compared |
+| GET | `/v1/email-preferences` | `account.manage` (in person) | not compared |
+| PUT | `/v1/email-preferences` | `account.manage` (in person) | not compared |
+| GET | `/v1/email/unsubscribe/{token}` | none (unsubscribe link, the signed token names the account and category) | not compared |
+| POST | `/v1/email/unsubscribe/{token}` | none (unsubscribe link, the signed token names the account and category) | not compared |
+| POST | `/v1/webhooks/email-events` | none (provider webhook, signature over the exact body checked) | not compared |
 | GET | `/dev/templates` | none (development preview of template text; dev and local profiles only) | not compared |
 | GET | `/dev/templates/{name}/{locale}` | none (development preview of template text; dev and local profiles only) | not compared |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |

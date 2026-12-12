@@ -1,3 +1,4 @@
+category: transactional
 params:
   first_name:
     kind: first_name

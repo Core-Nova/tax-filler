@@ -43,7 +43,8 @@ class ClasspathTemplateRepository(
         val subjects = yaml.subjects(name, read("$name/subject.yaml"))
         val params = yaml.params(name, read("$name/params.yaml"))
         val bodies = TemplateLocale.entries.associateWith { TemplateBody(read("$name/${it.code}.html"), read("$name/${it.code}.txt")) }
-        return EmailTemplate(name, subjects, params, bodies)
+        val category = yaml.category(name, read("$name/params.yaml"))
+        return EmailTemplate(name, subjects, params, bodies, category)
     }
 
     private fun loadLayout(): EmailLayout =

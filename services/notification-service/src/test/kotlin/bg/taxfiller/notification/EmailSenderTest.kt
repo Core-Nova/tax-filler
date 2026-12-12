@@ -60,11 +60,35 @@ class SmtpEmailSenderTest : EmailSenderContract() {
         body["Text"].asText().trim() shouldBe "plain"
     }
 
+    @Test
+    fun `extra headers such as List-Unsubscribe are set on the message`() {
+        val to = "smtp-${UUID.randomUUID()}@example.test"
+        val headers =
+            mapOf(
+                "List-Unsubscribe" to "<https://notify.taxfiller.test/v1/email/unsubscribe/abc.def>",
+                "List-Unsubscribe-Post" to "List-Unsubscribe=One-Click",
+            )
+        smtp().send(OutgoingEmail(to, "Тема", "<p>html</p>", "plain", headers = headers))
+        val received = ObjectMapper().readTree(mailpitHeaders(to))
+        received["List-Unsubscribe"][0].asText() shouldBe headers.getValue("List-Unsubscribe")
+        received["List-Unsubscribe-Post"][0].asText() shouldBe headers.getValue("List-Unsubscribe-Post")
+    }
+
     private fun get(path: String): String =
         HttpClient
             .newHttpClient()
             .send(HttpRequest.newBuilder(URI("http://localhost:8025$path")).build(), HttpResponse.BodyHandlers.ofString())
             .body()
+
+    private fun mailpitHeaders(to: String): String {
+        repeat(20) {
+            val list = get("/api/v1/search?query=" + URLEncoder.encode("to:$to", "UTF-8"))
+            val id = Regex("\"ID\":\"([^\"]+)\"").find(list)?.groupValues?.get(1)
+            if (id != null) return get("/api/v1/message/$id/headers")
+            Thread.sleep(250)
+        }
+        error("message did not reach Mailpit")
+    }
 
     private fun mailpitMessage(to: String): String {
         repeat(20) {

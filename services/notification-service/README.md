@@ -57,15 +57,31 @@ key, refused behind an https issuer, where registering a device then answers 503
 `NOTIFICATION_FLAGS_ENABLED` (e.g. `firm.notifications`). No provider credential is in the repository.
 
 Not done yet: a `RecipientDirectory` client of identity-service (until then e-mail, SMS and Viber of this path are
-skipped as `no_address`/`no_phone`), real SMS and Viber providers, provider delivery webhooks, the deployment's token
+skipped as `no_address`/`no_phone`), real SMS and Viber providers, a relay from the chosen provider's bounce format to the neutral webhook, the deployment's token
 key secret and flag setting, the preferences in the M14 export, and the line `'notification.yaml'` in
 `scripts/contract-permissions.mjs` `KOTLIN_SOURCES` so `pnpm contracts:check` compares the contract with the
 controllers.
 
+## Suppression list and unsubscribe (U11, U12)
+
+Rules in [SKILL.md](SKILL.md). Settings (environment, all blank by default, set from secrets, never committed):
+`NOTIFICATION_EMAIL_EVENTS_SECRET` (signature of `POST /v1/webhooks/email-events`; blank refuses every call),
+`NOTIFICATION_ADDRESS_HASH_KEY` (key of the address hashes on the suppression list; blank: nothing is recorded or checked, the
+webhook answers 503), `NOTIFICATION_UNSUBSCRIBE_SECRET` (key of the unsubscribe tokens; blank: no header, no link) and
+`NOTIFICATION_PUBLIC_BASE_URL` (where a mail reader reaches the service, default `http://localhost:8086`). Two flags in
+`flags/registry.yaml`, both off by default: `notifications.email_suppression` (the senders check the list) and
+`notifications.email_unsubscribe` (preferences API, unsubscribe link, `List-Unsubscribe` headers, stored choices applied); switch them on
+with `NOTIFICATION_FLAGS_ENABLED`. Tables (migration `V4`): `email_suppression`, `email_event`, `email_preference`. Code:
+`controller/EmailController`, `service/` `EmailEventService`, `SuppressionService`, `EmailSendPolicy`, `UnsubscribeService`,
+`EmailPreferenceService`, `crypto/EmailHmac`. Tests: `EmailSuppressionTest`, `EmailEventsUnconfiguredTest`, `EmailUnsubscribeTest`,
+`TemplateCategoryTest`, `UserErasureCoverageTest`.
+
+Every template says what it is for in `params.yaml`: `category: security | transactional | reminders`.
+
 ## Templates
 
 `templates/<name>/` holds `bg.html`, `bg.txt`, `en.html`, `en.txt`, `subject.yaml` (`bg:` and `en:`
-subjects) and `params.yaml` (the allowed parameters, each with a `kind` of `link`, `first_name` or
+subjects) and `params.yaml` (the `category:` and the allowed parameters, each with a `kind` of `link`, `first_name` or
 `date` and a `sample` used for previews and tests). `templates/_layout/` is the shared frame:
 600 px single column, one Indigo `#4338CA` button, no images, footer per language.
 

@@ -1,5 +1,7 @@
 package bg.taxfiller.notification.controller
 
+import bg.taxfiller.notification.model.EmailPreferenceRejectedException
+import bg.taxfiller.notification.model.EmailRequestRefusedException
 import bg.taxfiller.notification.model.InvalidDeviceTokenException
 import bg.taxfiller.notification.model.PreferenceRejectedException
 import bg.taxfiller.notification.model.TokenKeyUnavailableException
@@ -40,6 +42,16 @@ class NotificationProblems {
         request: HttpServletRequest,
     ): ResponseEntity<Problem> =
         respond(HttpStatus.SERVICE_UNAVAILABLE, "push_unavailable", "Push notifications are not available", request)
+
+    @ExceptionHandler(EmailRequestRefusedException::class)
+    fun refused(
+        e: EmailRequestRefusedException,
+        request: HttpServletRequest,
+    ): ResponseEntity<Problem> {
+        val status = HttpStatus.valueOf(e.status)
+        val errors = e.field?.let { listOf(Problem.FieldError(it, (e as? EmailPreferenceRejectedException)?.reason ?: e.code)) }
+        return respond(status, e.code, "The request was refused", request, errors)
+    }
 
     private fun respond(
         status: HttpStatus,

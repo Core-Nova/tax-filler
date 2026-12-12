@@ -9,12 +9,14 @@ import bg.taxfiller.notification.client.TextMessage
 import bg.taxfiller.notification.client.ViberSender
 import bg.taxfiller.notification.model.Channel
 import bg.taxfiller.notification.model.DeliveryOutcome
+import bg.taxfiller.notification.model.EmailCategory
 import bg.taxfiller.notification.model.EmailTemplate
 import bg.taxfiller.notification.model.Notice
 import bg.taxfiller.notification.model.OutgoingEmail
 import bg.taxfiller.notification.model.ParamKind
 import bg.taxfiller.notification.model.ParamSpec
 import bg.taxfiller.notification.model.SealedToken
+import bg.taxfiller.notification.model.SuppressionGate
 import bg.taxfiller.notification.model.TemplateBody
 import bg.taxfiller.notification.model.TokenCipher
 import bg.taxfiller.notification.repository.DeviceTokenRepository
@@ -46,12 +48,13 @@ class InAppChannel : ChannelAdapter {
     ): DeliveryOutcome = DeliveryOutcome.Sent(null)
 }
 
-/** E-mail through the shared [EmailSender], in the shared layout with one button into the web app. */
+/** E-mail through the shared [EmailSender], in the shared layout with one button into the web app; not to a suppressed address (U12). */
 class EmailChannel(
     private val directory: RecipientDirectory,
     private val sender: EmailSender,
     private val renderer: TemplateRenderer,
     private val links: LinkBuilder,
+    private val suppression: SuppressionGate,
 ) : ChannelAdapter {
     override val channel = Channel.EMAIL
 
@@ -60,6 +63,7 @@ class EmailChannel(
         notice: Notice,
     ): DeliveryOutcome {
         val address = directory.lookup(accountId).email ?: return DeliveryOutcome.Skipped("no_address")
+        if (suppression.reasonFor(address)?.blocks(EmailCategory.TRANSACTIONAL) == true) return DeliveryOutcome.Skipped(SUPPRESSED)
         val rendered = renderer.render(templateOf(notice), notice.locale, mapOf(LINK to links.web(notice.path)))
         return DeliveryOutcome.Sent(sender.send(OutgoingEmail(address, rendered.subject, rendered.html, rendered.text)))
     }
@@ -85,6 +89,7 @@ class EmailChannel(
 
     private companion object {
         const val LINK = "link"
+        const val SUPPRESSED = "suppressed"
     }
 }
 

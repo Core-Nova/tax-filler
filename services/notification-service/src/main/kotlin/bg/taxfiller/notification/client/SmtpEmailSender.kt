@@ -17,6 +17,7 @@ class SmtpEmailSender(
             setSubject(email.subject)
             setText(email.text, email.html)
         }
+        email.headers.forEach { (name, value) -> message.setHeader(name, value) }
         mailSender.send(message)
         return message.messageID ?: ""
     }

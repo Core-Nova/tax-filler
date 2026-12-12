@@ -44,6 +44,7 @@ data class EmailTemplate(
     val subjects: Map<TemplateLocale, String>,
     val params: Map<String, ParamSpec>,
     val bodies: Map<TemplateLocale, TemplateBody>,
+    val category: EmailCategory = EmailCategory.TRANSACTIONAL,
 ) {
     fun sampleParams(): Map<String, String> = params.mapValues { it.value.sample }
 }

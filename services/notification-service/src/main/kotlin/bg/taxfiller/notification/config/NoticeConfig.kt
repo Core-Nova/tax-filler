@@ -27,6 +27,7 @@ import bg.taxfiller.notification.mapper.NotificationDtoMapper
 import bg.taxfiller.notification.metrics.MicrometerNoticeMetrics
 import bg.taxfiller.notification.model.FeatureFlags
 import bg.taxfiller.notification.model.NoticeMetrics
+import bg.taxfiller.notification.model.SuppressionGate
 import bg.taxfiller.notification.model.TokenCipher
 import bg.taxfiller.notification.repository.CatalogueRepository
 import bg.taxfiller.notification.repository.ClasspathCatalogueRepository
@@ -131,20 +132,26 @@ class NoticeConfig {
     ): List<ChannelAdapter> =
         listOf(
             InAppChannel(),
-            EmailChannel(providers.directory, providers.email, renderer, links),
+            EmailChannel(providers.directory, providers.email, renderer, links, providers.suppression),
             PushChannel(devices, cipher, providers.push, links),
             SmsChannel(providers.directory, providers.sms, links),
             ViberChannel(providers.directory, providers.viber, links),
         )
 
     @Bean
+    fun textSenders(
+        sms: SmsSender,
+        viber: ViberSender,
+    ): TextSenders = TextSenders(sms, viber)
+
+    @Bean
     fun channelProviders(
         directory: RecipientDirectory,
         email: EmailSender,
         push: PushSender,
-        sms: SmsSender,
-        viber: ViberSender,
-    ): ChannelProviders = ChannelProviders(directory, email, push, sms, viber)
+        text: TextSenders,
+        suppression: SuppressionGate,
+    ): ChannelProviders = ChannelProviders(directory, email, push, text.sms, text.viber, suppression)
 
     @Bean
     fun noticeContext(
@@ -224,6 +231,13 @@ data class ChannelProviders(
     val directory: RecipientDirectory,
     val email: EmailSender,
     val push: PushSender,
+    val sms: SmsSender,
+    val viber: ViberSender,
+    val suppression: SuppressionGate,
+)
+
+/** The SMS and Viber senders, handed on together to [ChannelProviders]. */
+data class TextSenders(
     val sms: SmsSender,
     val viber: ViberSender,
 )

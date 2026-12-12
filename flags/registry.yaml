@@ -195,3 +195,25 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # Account e-mail (U12): the suppression list. On, an e-mail is not sent to an address that hard-bounced (nor, except
+  # security mail, to one that complained); the message log records `suppressed`. The delivery webhook records events
+  # whatever the flag says, so the list is filled before it is switched on. Not firm-targeted (no targeting key).
+  notifications.email_suppression:
+    description: notification-service checks the suppression list (hard bounces and complaints from the provider webhook) before sending an e-mail and records the message as suppressed
+    owner: notifications
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Account e-mail (U11): per-category e-mail preferences (/v1/email-preferences), one-click unsubscribe
+  # (/v1/email/unsubscribe/{token}) and the List-Unsubscribe headers on mail that may be unsubscribed from. Off, those
+  # routes answer 404, no header is added and a stored preference is not applied.
+  notifications.email_unsubscribe:
+    description: One-click unsubscribe and e-mail preferences per category (List-Unsubscribe headers on reminder mail, signed link, preferences API); an unsubscribed category is not sent
+    owner: notifications
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

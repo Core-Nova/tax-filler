@@ -9,7 +9,8 @@ import java.util.UUID
 
 /**
  * Erases the message log of a deleted account (M14) and its notification preferences, device tokens and delivery
- * records (AX11). None holds an address or a body; all of it goes. Idempotent: a repeat deletes again but confirms only once.
+ * records (AX11), its e-mail preferences and the suppression rows that point at it (U11 to U13). None holds an address
+ * or a body; all of it goes. Idempotent: a repeat deletes again but confirms only once.
  */
 class UserErasureService(
     private val erasures: ErasureRepository,

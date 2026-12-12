@@ -19,9 +19,12 @@ data class OutgoingEmail(
     val subject: String,
     val html: String,
     val text: String,
+    val category: EmailCategory = EmailCategory.TRANSACTIONAL,
+    /** Extra message headers, such as `List-Unsubscribe`. */
+    val headers: Map<String, String> = emptyMap(),
 )
 
-/** Lifecycle of one message in the log. `sent`, `refused` and `dead` are final. */
+/** Lifecycle of one message in the log. `sent`, `refused`, `dead`, `suppressed` and `unsubscribed` are final. */
 enum class MessageStatus(
     val code: String,
     val isFinal: Boolean,
@@ -31,6 +34,12 @@ enum class MessageStatus(
     SENT("sent", true),
     REFUSED("refused", true),
     DEAD("dead", true),
+
+    /** The address is on the suppression list (a hard bounce, or a complaint for mail that is not security mail). */
+    SUPPRESSED("suppressed", true),
+
+    /** The account unsubscribed from the category of this mail. */
+    UNSUBSCRIBED("unsubscribed", true),
     ;
 
     companion object {
