@@ -13,6 +13,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.servlet.NoHandlerFoundException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 
 /**
@@ -110,11 +111,10 @@ class ProblemHandler {
         request: HttpServletRequest,
     ): ResponseEntity<Problem> = respond(HttpStatus.BAD_REQUEST, "malformed_request", "The request could not be read", null, request)
 
-    @ExceptionHandler(NoResourceFoundException::class)
-    fun handle(
-        @Suppress("UNUSED_PARAMETER") e: NoResourceFoundException,
-        request: HttpServletRequest,
-    ): ResponseEntity<Problem> = respond(HttpStatus.NOT_FOUND, "not_found", "Not found", null, request)
+    /** No such path: the second exception is thrown where static resources are switched off. */
+    @ExceptionHandler(NoResourceFoundException::class, NoHandlerFoundException::class)
+    fun handleUnknownPath(request: HttpServletRequest): ResponseEntity<Problem> =
+        respond(HttpStatus.NOT_FOUND, "not_found", "Not found", null, request)
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
     fun handle(
