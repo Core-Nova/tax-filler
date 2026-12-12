@@ -79,10 +79,11 @@ export function DocumentTile({
         {ICON[state]}
       </Text>
       <View style={{ flex: 1, gap: space.xs }}>
-        <Text variant="answer">{title}</Text>
+        {/* the trailing spaces keep the visible text readable as one phrase (label in name, WCAG 2.5.3) */}
+        <Text variant="answer">{`${title} `}</Text>
         {subtitle ? (
           <Text variant="caption" color={colors.textSecondary}>
-            {subtitle}
+            {`${subtitle} `}
           </Text>
         ) : null}
         <Text variant="label" color={tone} testID={testID ? `${testID}-state` : undefined}>

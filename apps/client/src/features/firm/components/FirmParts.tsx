@@ -121,6 +121,11 @@ export function ChipButton({
   );
 }
 
+/** What a screen reader says for a row: all the text the row shows, in order (the visible text must be part of the name). */
+export function rowLabel(row: RecordRow): string {
+  return [row.title, row.subtitle, row.due, row.statusLabel].filter(Boolean).join(', ');
+}
+
 /** A card row: title, second line, due date and status chip; the whole row opens the record when `onOpen` is set. */
 export function RowCard({
   row,
@@ -134,15 +139,16 @@ export function RowCard({
   const colors = useColors();
   const body = (
     <View style={{ gap: space.xs }}>
-      <Text variant="answer">{row.title}</Text>
+      {/* the trailing spaces keep the visible text readable as one phrase (label in name, WCAG 2.5.3) */}
+      <Text variant="answer">{`${row.title} `}</Text>
       {row.subtitle ? (
         <Text variant="caption" color={colors.textSecondary}>
-          {row.subtitle}
+          {`${row.subtitle} `}
         </Text>
       ) : null}
       {row.due ? (
         <Text variant="caption" color={colors.textSecondary}>
-          {row.due}
+          {`${row.due} `}
         </Text>
       ) : null}
       <StatusChip status={{ key: row.statusLabel, label: row.statusLabel, tone: row.tone }} />
@@ -154,7 +160,7 @@ export function RowCard({
         <Tap
           testID={`row-${row.id}`}
           accessibilityRole="button"
-          accessibilityLabel={row.title}
+          accessibilityLabel={rowLabel(row)}
           onPress={onOpen}
         >
           {body}

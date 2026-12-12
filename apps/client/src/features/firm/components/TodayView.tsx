@@ -90,6 +90,8 @@ export function TodayView({
   return (
     <FlatList
       testID="today-list"
+      // a list with nothing to focus (no work today) still has to scroll with the keyboard (WCAG 2.1.1)
+      tabIndex={0}
       style={{ flex: 1 }}
       contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
       data={todayBlocks(screen)}

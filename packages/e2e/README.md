@@ -31,6 +31,23 @@ The journeys walk one question per screen, so `fixtures.ts` pins the client flag
 `pick` and `proceed` pass the section-break screen between blocks ("Готово с „…“", J12) on their own;
 after a reload call `passSectionBreak`, because which breaks were seen is kept in memory only.
 
+## Desktop, keyboard, layout and accessibility specs
+
+- `keyboard.spec.ts` (Z02, desktop project): Tab order on Home and on a question, Space ticks a multi-choice answer,
+  number keys pick a single-choice answer, Enter confirms a focused answer, to the end of a section.
+- `documents-desktop.spec.ts` (Z03, desktop project): uploads a synthetic sample of document-service's golden set
+  (`services/document-service/tests/fixtures/sb_45_1.label_value.00.pdf`, made-up values) through the file chooser and
+  checks the values beside the page image, the highlight following the field in focus. **Drag and drop is not tested:**
+  the taxpayer's documents screen has no drop target (`features/firm/components/dragDrop.ts` is the firm pipeline
+  board only).
+- `layouts.spec.ts` (Z04, desktop project): welcome, sign-in, home, a question, the block page, documents, review and
+  account at 1920 and 1024 pixels wide do not scroll sideways (`desktop.ts`, `expectNoSideScroll`).
+- `accessibility.spec.ts` and `firm/accessibility-firm.spec.ts` (Q04, both projects): axe-core through
+  `@axe-core/playwright` (pinned to an exact version) with the tags wcag2a, wcag2aa, wcag21a, wcag21aa and wcag22aa and
+  **no rule switched off** (`a11y.ts`). A new violation fails the spec; fix the screen, do not exclude the rule.
+- Not built yet, so not tested (Z01): the three-column desktop frame with stage list, side panel and drawer. The web
+  app is one centred column on desktop (the block page aside).
+
 ## Configuration
 
 `E2E_TARGET=local` (default) or `cluster` derives every URL, the session cookie name and Mailpit

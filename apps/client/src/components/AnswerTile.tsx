@@ -34,7 +34,7 @@ export function AnswerTile({
 }) {
   const colors = useColors();
   const on = Boolean(selected);
-  return (
+  const tile = (
     <Tap
       testID={testID}
       disabled={disabled}
@@ -46,7 +46,7 @@ export function AnswerTile({
           : { selected: on, disabled: Boolean(disabled) }
       }
       // react-native-web reads the aria-* props; accessibilityState alone left the state unannounced
-      {...(multi ? { 'aria-checked': on } : { 'aria-selected': on })}
+      {...(multi ? { 'aria-checked': on } : { 'aria-pressed': on })}
       onPress={onPress}
       style={(s) =>
         ({
@@ -72,23 +72,6 @@ export function AnswerTile({
           {label}
         </Text>
       </View>
-      {hotkey !== undefined && Platform.OS === 'web' ? (
-        <View
-          pointerEvents="none"
-          aria-hidden
-          style={{
-            position: 'absolute',
-            left: space.lg,
-            top: 0,
-            bottom: 0,
-            justifyContent: 'center',
-          }}
-        >
-          <Text variant="caption" color={colors.textSecondary} testID="tile-hotkey">
-            {String(hotkey)}
-          </Text>
-        </View>
-      ) : null}
       <View
         pointerEvents="none"
         style={{
@@ -117,5 +100,28 @@ export function AnswerTile({
         ) : null}
       </View>
     </Tap>
+  );
+  if (hotkey === undefined || Platform.OS !== 'web') return tile;
+  // the number sits beside the button, not in it: inside, it would be part of the visible text
+  // and no longer match the accessible name (label in name, WCAG 2.5.3)
+  return (
+    <View>
+      {tile}
+      <View
+        pointerEvents="none"
+        aria-hidden
+        style={{
+          position: 'absolute',
+          left: space.lg,
+          top: 0,
+          bottom: 0,
+          justifyContent: 'center',
+        }}
+      >
+        <Text variant="caption" color={colors.textSecondary} testID="tile-hotkey">
+          {String(hotkey)}
+        </Text>
+      </View>
+    </View>
   );
 }

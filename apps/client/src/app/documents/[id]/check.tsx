@@ -219,7 +219,8 @@ export default function CheckValuesScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
         <View style={{ flex: 1, flexDirection: 'row', gap: space.xxl, padding: space.xl }}>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg }}>
+          {/* tabIndex: the page image has nothing to focus, so the arrow keys could not scroll it (WCAG 2.1.1) */}
+          <ScrollView tabIndex={0} style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg }}>
             {image}
           </ScrollView>
           <View style={{ flex: 1, maxWidth: size.contentWidth, gap: space.lg }}>

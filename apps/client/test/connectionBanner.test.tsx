@@ -12,6 +12,7 @@ describe('connection banner', () => {
     renderDom(<ConnectionBanner />);
     const box = screen.getByTestId('connection-banner');
     expect(box.getAttribute('aria-live')).toBe('polite');
+    expect(box.getAttribute('role')).toBe('status'); // an empty alert would sit beside every field error
     expect(screen.queryByTestId('connection-text')).toBeNull();
   });
 

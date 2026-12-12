@@ -21,7 +21,7 @@ export function ConnectionBanner() {
   return (
     <View
       testID="connection-banner"
-      accessibilityRole="alert"
+      role="status"
       accessibilityLiveRegion="polite"
       aria-live="polite"
     >

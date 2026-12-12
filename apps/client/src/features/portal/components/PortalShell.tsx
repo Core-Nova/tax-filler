@@ -3,6 +3,7 @@ import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
 import { PrimaryButton, Screen } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { breakpoints } from '../../../theme/tokens';
+import { tabBarOptions } from '../../../components/tabBarOptions';
 import { useCopy } from '../../firm/hooks/useCopy';
 import { useLoad } from '../../firm/hooks/useLoad';
 import { PortalProvider, useHttpPortalApi } from '../hooks/PortalProvider';
@@ -22,18 +23,7 @@ function PortalTabs() {
   const copyOf = useCopy();
   const { width } = useWindowDimensions();
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        // a bar at the bottom on a phone, at the side on a desktop browser
-        tabBarPosition: width >= breakpoints.desktop ? 'left' : 'bottom',
-        tabBarActiveTintColor: colors.brand,
-        tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: { backgroundColor: colors.surface, borderColor: colors.border },
-        tabBarLabelStyle: { fontSize: 13 },
-        tabBarIcon: () => null,
-      }}
-    >
+    <Tabs screenOptions={tabBarOptions(colors, width >= breakpoints.desktop)}>
       {TABS.map((tab) => (
         <Tabs.Screen key={tab.name} name={tab.name} options={{ title: copyOf(tab.title) }} />
       ))}

@@ -61,13 +61,13 @@ describe('answer tile look per state', () => {
 });
 
 describe('answer tile markup', () => {
-  it('a single choice is a button that announces selected state', () => {
+  it('a single choice is a toggle button that announces its pressed state (aria-selected is not allowed on a button)', () => {
     const off = html(<AnswerTile label="Да" onPress={noop} testID="t" />);
     expect(off).toContain('role="button"');
-    expect(off).toContain('aria-selected="false"');
+    expect(off).toContain('aria-pressed="false"');
     expect(off).not.toContain('tile-tick');
     const on = html(<AnswerTile label="Да" onPress={noop} selected testID="t" />);
-    expect(on).toContain('aria-selected="true"');
+    expect(on).toContain('aria-pressed="true"');
     expect(on).toContain('data-testid="tile-tick"');
     expect(on).toContain('✓');
   });
@@ -88,6 +88,14 @@ describe('answer tile markup', () => {
       html(<AnswerTile label="Да" accessibilityLabel="Да, 1 от 2" onPress={noop} />),
     ).toContain('aria-label="Да, 1 от 2"');
     expect(html(<AnswerTile label="Да" onPress={noop} />)).toContain('aria-label="Да"');
+  });
+
+  it('the number key hint is next to the button, not inside it, so the visible text matches the name', () => {
+    const out = html(<AnswerTile label="Да" hotkey={1} onPress={noop} testID="t" />);
+    expect(out).toContain('data-testid="tile-hotkey"');
+    const button = /<button[\s\S]*?<\/button>/.exec(out)?.[0] ?? '';
+    expect(button).toContain('Да');
+    expect(button).not.toContain('tile-hotkey');
   });
 
   it('a disabled tile is marked disabled', () => {

@@ -28,14 +28,14 @@ test('back after a reload, then change an early answer', async ({ page }) => {
   const back = page.getByRole('link', { name: 'Назад' });
   await back.click();
   await expect(heading(page)).toContainText('облекчение чрез работодател'); // E5
-  await expect(option(page, 'Не', 'button')).toHaveAttribute('aria-selected', 'true');
+  await expect(option(page, 'Не', 'button')).toHaveAttribute('aria-pressed', 'true');
   await back.click();
   await expect(heading(page)).toContainText('основен трудов договор'); // E4
-  await expect(option(page, 'Да', 'button')).toHaveAttribute('aria-selected', 'true');
+  await expect(option(page, 'Да', 'button')).toHaveAttribute('aria-pressed', 'true');
   await back.click();
   await expect(heading(page)).toHaveText('При колко работодатели работи през 2026 г.?');
-  await expect(option(page, '1', 'button')).toHaveAttribute('aria-selected', 'true');
-  await expect(option(page, '2', 'button')).toHaveAttribute('aria-selected', 'false');
+  await expect(option(page, '1', 'button')).toHaveAttribute('aria-pressed', 'true');
+  await expect(option(page, '2', 'button')).toHaveAttribute('aria-pressed', 'false');
 
   // all the way back to S1, which has no Back link
   // each question has its own address now, so wait for each screen before tapping again

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, View } from 'react-native';
 import { AnswerTile } from '../components/AnswerTile';
 import { useColors, useI18n } from '../providers';
@@ -135,7 +135,10 @@ export function SingleChoice({
   );
 }
 
-/** Answer buttons with visible check marks; the screen's Continue button submits. */
+/**
+ * Answer buttons with visible check marks; the screen's Continue button submits. On the web Space
+ * ticks the focused answer (the checkbox pattern); the browser only gives Enter to these tiles.
+ */
 export function MultiChoice({
   question,
   value,
@@ -148,8 +151,18 @@ export function MultiChoice({
 }) {
   const { lang, t } = useI18n();
   const options = question.options ?? [];
+  const box = useRef<ComponentRef<typeof View>>(null);
+  // only this question's tiles: the block page shows several multi-choice questions at once
+  useKeydown((e) => {
+    const inside = (box.current as unknown as Element | null)?.contains(e.target as Node);
+    const plainSpace = e.key === ' ' && !e.ctrlKey && !e.altKey && !e.metaKey;
+    const picked = inside && plainSpace ? tileValueOf(e.target) : null;
+    if (picked === null || picked === undefined) return;
+    consume(e);
+    onToggle(picked);
+  }, true);
   return (
-    <View style={{ gap: space.md }}>
+    <View ref={box} style={{ gap: space.md }}>
       {options.map((o, i) => {
         const label = localText(o.label, lang);
         return (

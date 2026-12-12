@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SingleChoice } from '../src/interview/choices';
+import { MultiChoice, SingleChoice } from '../src/interview/choices';
 import {
   digitOf,
   isEditableTarget,
@@ -153,5 +153,37 @@ describe('SingleChoice keyboard', () => {
     await wait();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.queryByTestId('keys-hint')).toBeNull();
+  });
+});
+
+const multi: Question = { ...question, key: 'S1', type: 'MULTI' };
+
+function setupMulti() {
+  const onToggle = vi.fn();
+  const view = renderDom(
+    <>
+      <button data-testid="other">Назад</button>
+      <MultiChoice question={multi} value={[]} onToggle={onToggle} />
+    </>,
+  );
+  return { onToggle, view };
+}
+
+describe('MultiChoice keyboard', () => {
+  it('Space on a focused answer ticks it, as a checkbox does', () => {
+    const { onToggle, view } = setupMulti();
+    fireEvent.keyDown(within(view.container).getByTestId('option-no'), { key: ' ' });
+    expect(onToggle.mock.calls).toEqual([['no']]);
+  });
+
+  it('Space elsewhere, or with a modifier, does nothing', () => {
+    const { onToggle, view } = setupMulti();
+    fireEvent.keyDown(document.body, { key: ' ' });
+    fireEvent.keyDown(within(view.container).getByTestId('other'), { key: ' ' });
+    fireEvent.keyDown(within(view.container).getByTestId('option-yes'), {
+      key: ' ',
+      ctrlKey: true,
+    });
+    expect(onToggle).not.toHaveBeenCalled();
   });
 });
