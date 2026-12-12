@@ -34,13 +34,20 @@ test('every fixed header is set, always', () => {
 test('the CSP is strict', () => {
   assert.equal(directives['default-src'], "'self'");
   assert.equal(directives['script-src'], "'self'", 'no inline or remote scripts');
-  assert.equal(directives['connect-src'], "'self'");
+  assert.equal(directives['connect-src'], "'self' https://s3.$host");
   assert.equal(directives['img-src'], "'self' data: blob:");
   assert.equal(directives['frame-ancestors'], "'none'");
   assert.equal(directives['base-uri'], "'self'");
   assert.equal(directives['form-action'], "'self'");
   assert.equal(directives['object-src'], "'none'");
   assert.doesNotMatch(policy, /unsafe-eval|\*|http:/);
+});
+
+test('uploads: the storage host of every environment is the one the policy allows', () => {
+  const generator = readFileSync(new URL('./k8s-gen-overlays.mjs', import.meta.url), 'utf8');
+  assert.match(generator, /const s3Host = \(env\) => `s3\.\$\{env\.host\}`;/);
+  const policies = nginx.match(/connect-src [^;]+;/g);
+  assert.deepEqual(policies, Array(2).fill("connect-src 'self' https://s3.$host;"));
 });
 
 test('TLS only: upgrade-insecure-requests and HSTS depend on the forwarded protocol', () => {
