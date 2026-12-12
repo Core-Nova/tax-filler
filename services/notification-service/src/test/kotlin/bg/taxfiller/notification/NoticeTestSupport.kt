@@ -92,10 +92,13 @@ class FakeViberSender : ViberSender {
 class FakeFlags : FeatureFlags {
     @Volatile var on = true
 
+    /** Keys switched off on their own while [on] is true. */
+    val off: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     override fun enabled(
         key: String,
         firmId: String?,
-    ): Boolean = on
+    ): Boolean = on && key !in off
 }
 
 /** Counts per code, as the Micrometer counters would. */

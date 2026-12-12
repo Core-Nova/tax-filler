@@ -2,20 +2,25 @@ package bg.taxfiller.notification.mapper
 
 import bg.taxfiller.notification.dto.ChannelStateDto
 import bg.taxfiller.notification.dto.DeviceDto
+import bg.taxfiller.notification.dto.DigestDto
 import bg.taxfiller.notification.dto.InboxItemDto
 import bg.taxfiller.notification.dto.NotificationSettingDto
 import bg.taxfiller.notification.dto.PreferencesDto
 import bg.taxfiller.notification.dto.PreferencesUpdateDto
 import bg.taxfiller.notification.dto.QuietHoursDto
+import bg.taxfiller.notification.dto.SettingChangeDto
 import bg.taxfiller.notification.model.AccountPreferences
 import bg.taxfiller.notification.model.CatalogueEntry
 import bg.taxfiller.notification.model.Channel
+import bg.taxfiller.notification.model.ChannelKey
 import bg.taxfiller.notification.model.ChannelSetting
 import bg.taxfiller.notification.model.Delivery
 import bg.taxfiller.notification.model.DeviceToken
+import bg.taxfiller.notification.model.DigestChange
 import bg.taxfiller.notification.model.Notice
 import bg.taxfiller.notification.model.PreferenceChange
 import bg.taxfiller.notification.model.PreferenceRejectedException
+import bg.taxfiller.notification.model.PreferencesView
 import bg.taxfiller.notification.model.QuietHours
 import bg.taxfiller.notification.model.TemplateLocale
 import java.time.LocalTime
@@ -24,41 +29,68 @@ import java.time.format.DateTimeParseException
 
 /** Request and response shapes of `/v1/notifications` to and from the domain. Rejects shapes the domain cannot hold. */
 class NotificationDtoMapper {
-    fun toDto(
-        preferences: AccountPreferences,
-        entries: List<CatalogueEntry>,
-    ): PreferencesDto =
-        PreferencesDto(
+    fun toDto(view: PreferencesView): PreferencesDto {
+        val preferences = view.preferences
+        return PreferencesDto(
             locale = preferences.locale.code,
             timeZone = QuietHours.ZONE.id,
             quietHours =
                 preferences.quietHours?.let { QuietHoursDto(true, it.start.format(HH_MM), it.end.format(HH_MM)) }
                     ?: QuietHoursDto(false),
-            notifications = entries.map { entry -> setting(preferences, entry) },
+            digest = DigestDto(view.digestAvailable, preferences.digest != null, preferences.digest?.hour),
+            notifications = view.entries.map { entry -> setting(preferences, entry, view.firmDefaults) },
         )
+    }
 
     private fun setting(
         preferences: AccountPreferences,
         entry: CatalogueEntry,
+        firmDefaults: List<ChannelSetting>,
     ) = NotificationSettingDto(
         eventKey = entry.key,
         audience = entry.audience.code,
         label = entry.label.getValue(preferences.locale),
         locked = entry.locked,
-        channels = entry.defaults.map { (channel, default) -> ChannelStateDto(channel.code, preferences.enabled(entry, channel), default) },
+        channels =
+            entry.defaults.keys.map { channel ->
+                ChannelStateDto(
+                    channel.code,
+                    preferences.enabled(entry, channel, firmDefaults),
+                    preferences.defaultFor(entry, channel, firmDefaults),
+                    preferences.sourceOf(entry, channel, firmDefaults).code,
+                )
+            },
     )
 
     fun toChange(body: PreferencesUpdateDto): PreferenceChange {
         val locale = body.locale?.let { TemplateLocale.fromCode(it) ?: throw PreferenceRejectedException("unsupported_locale", "locale") }
-        val settings =
-            body.settings.mapIndexed { index, s ->
-                val channel =
-                    Channel.fromCode(s.channel) ?: throw PreferenceRejectedException("unknown_channel", "settings[$index].channel")
-                ChannelSetting(s.eventKey, channel, s.enabled)
-            }
+        val cells = body.settings.mapIndexed { index, s -> toCell(s, "settings[$index]") }
         val quiet = body.quietHours
-        return PreferenceChange(locale, quiet != null, quiet?.takeIf { it.enabled }?.let(::quietHours), settings)
+        return PreferenceChange(
+            locale,
+            quiet != null,
+            quiet?.takeIf { it.enabled }?.let(::quietHours),
+            cells.mapNotNull { cell -> cell.enabled?.let { ChannelSetting(cell.key.eventKey, cell.key.channel, it) } },
+            cells.filter { it.enabled == null }.map { it.key },
+            body.digest?.let { DigestChange(it.enabled, it.hour) },
+        )
     }
+
+    /** One switch of a request: its key and channel, and the value, null for a reset. Rejects an unknown channel or a missing value. */
+    fun toCell(
+        setting: SettingChangeDto,
+        field: String,
+    ): Cell {
+        val channel = Channel.fromCode(setting.channel) ?: throw PreferenceRejectedException("unknown_channel", "$field.channel")
+        if (!setting.reset && setting.enabled == null) throw PreferenceRejectedException("enabled_required", "$field.enabled")
+        return Cell(ChannelKey(setting.eventKey, channel), if (setting.reset) null else setting.enabled)
+    }
+
+    /** A grid cell of a request: [enabled] null means back to the default. */
+    data class Cell(
+        val key: ChannelKey,
+        val enabled: Boolean?,
+    )
 
     private fun quietHours(dto: QuietHoursDto): QuietHours {
         val start = time(dto.start)

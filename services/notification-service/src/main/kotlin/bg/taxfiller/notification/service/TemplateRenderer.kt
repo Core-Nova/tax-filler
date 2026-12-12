@@ -2,6 +2,7 @@ package bg.taxfiller.notification.service
 
 import bg.taxfiller.notification.model.EmailLayout
 import bg.taxfiller.notification.model.EmailTemplate
+import bg.taxfiller.notification.model.ParamKind
 import bg.taxfiller.notification.model.RenderedEmail
 import bg.taxfiller.notification.model.TemplateLocale
 
@@ -41,9 +42,7 @@ class TemplateRenderer(
             Placeholders
                 .fill(
                     body.html,
-                    params.mapValues {
-                        escapeHtml(it.value)
-                    },
+                    params.mapValues { (name, value) -> htmlValue(template.params[name]?.kind, value) },
                 ).replace(BUTTON_CLASS, "style=\"${layout.buttonStyle}\"")
         val html =
             Placeholders.fill(
@@ -53,10 +52,44 @@ class TemplateRenderer(
         val text =
             Placeholders.fill(
                 layout.text,
-                mapOf("content" to Placeholders.fill(body.text, params).trim(), "footer" to footer.text),
+                mapOf(
+                    "content" to
+                        Placeholders
+                            .fill(
+                                body.text,
+                                params.mapValues { (name, value) ->
+                                    textValue(template.params[name]?.kind, value)
+                                },
+                            ).trim(),
+                    "footer" to footer.text,
+                ),
             )
         return RenderedEmail(subject, html, text)
     }
+
+    /** Counts become list items; every other value is escaped text. */
+    private fun htmlValue(
+        kind: ParamKind?,
+        value: String,
+    ): String =
+        if (kind == ParamKind.COUNTS) {
+            countLines(
+                value,
+            ).joinToString("") { (count, label) -> "<li style=\"margin:0 0 4px 0;\">${escapeHtml(label)}: <strong>$count</strong></li>" }
+        } else {
+            escapeHtml(value)
+        }
+
+    private fun textValue(
+        kind: ParamKind?,
+        value: String,
+    ): String = if (kind == ParamKind.COUNTS) countLines(value).joinToString("\n") { (count, label) -> "- $label: $count" } else value
+
+    private fun countLines(value: String): List<Pair<String, String>> =
+        value.split('\n').map {
+            it.substringBefore('\t') to
+                it.substringAfter('\t')
+        }
 
     private fun escapeHtml(value: String): String =
         value

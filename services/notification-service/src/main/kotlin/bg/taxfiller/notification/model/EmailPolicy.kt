@@ -15,6 +15,9 @@ enum class EmailCategory(
     SECURITY("security", false),
     TRANSACTIONAL("transactional", false),
     REMINDERS("reminders", true),
+
+    /** The daily digest of non-urgent notices (AF20); can be unsubscribed from without touching the reminders. */
+    DIGEST("digest", true),
     ;
 
     companion object {

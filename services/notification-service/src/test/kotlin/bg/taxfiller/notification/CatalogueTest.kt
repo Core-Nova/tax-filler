@@ -42,6 +42,21 @@ class CatalogueTest {
     }
 
     @Test
+    fun `urgent notices, security notices and mentions are marked, and nothing else is`() {
+        catalogue.entries.values
+            .filter { it.isUrgent }
+            .map { it.key }
+            .toSet() shouldBe
+            setOf("billing.invoice.overdue", "compliance.aml.rereview_due")
+        catalogue.entries.values
+            .filter { it.mention }
+            .map { it.key } shouldBe listOf("conversation.mention")
+        catalogue.find("conversation.mention")!!.isUrgent shouldBe false
+        catalogue.find("conversation.mention")!!.breaksMute shouldBe true
+        catalogue.find("work.job.assigned")!!.breaksMute shouldBe false
+    }
+
+    @Test
     fun `the links of the sent keys use the refs their senders put in`() {
         catalogue.find("work.request.reminder")!!.linkRefs() shouldBe listOf("requestId")
         catalogue.find("conversation.mention")!!.linkRefs() shouldBe listOf("record")

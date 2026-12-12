@@ -25,7 +25,11 @@ class TemplateCategoryTest {
 
     @Test
     fun `only reminders can be unsubscribed from and invitations cannot`() {
-        templates.filter { it.category.optional }.map { it.name }.shouldContainExactlyInAnyOrder("document_ready", "return_unfinished")
+        templates.filter { it.category.optional }.map { it.name }.shouldContainExactlyInAnyOrder(
+            "document_ready",
+            "return_unfinished",
+            "notification_digest",
+        )
         templates.filter { it.name.endsWith("_invitation") }.all { it.category == EmailCategory.TRANSACTIONAL } shouldBe true
     }
 }

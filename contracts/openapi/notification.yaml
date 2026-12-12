@@ -16,7 +16,12 @@ info:
     This file is the HTTP side, all about the signed-in account itself:
 
     - `GET|PUT /v1/notifications/preferences`: language, quiet hours (Europe/Sofia; push, SMS and Viber wait until they
-      end, e-mail and in-app go at once) and per key and channel on or off.
+      end, e-mail and in-app go at once), per key and channel on or off, and (AF20) the daily digest.
+    - `GET /v1/notifications/controls`, `PUT .../controls/urgent-only`, `PUT .../controls/mutes`,
+      `DELETE .../controls/mutes/{kind}/{sourceId}` (AF20): per account and firm, mute a client or a conversation
+      thread (optionally until a time) and switch on "urgent only".
+    - `GET|PUT /v1/notifications/firm-defaults` (AF20): the firm's defaults for the grid, read with `firm.read` and
+      changed with `firm.manage` on the caller's active firm.
     - `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`: Expo push tokens of the app
       installs (register on sign-in or when Expo hands out a new token, remove on sign-out). Tokens are sealed at rest
       and never returned.
@@ -30,7 +35,18 @@ info:
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`); every operation is checked with the
     shared decision function (`x-permission`). The `/v1/notifications` routes need `account.manage` on the caller's own
-    account (owner in person; a delegate is refused with 403 `owner_in_person_required`).
+    account (owner in person; a delegate is refused with 403 `owner_in_person_required`), except
+    `/v1/notifications/firm-defaults`, which need `firm.read` (read) or `firm.manage` (change) in the caller's active
+    firm. The firm of the controls and of the firm defaults is always the token's `ws`, never a request field: a caller
+    without an active firm gets 404, and a firm sees and changes its own settings only.
+
+    **Precedence of the grid (AF20).** An account's own choice, then the firm's default, then the catalogue default.
+    A locked key keeps its catalogue default. A change of the firm's default never changes anyone's own choice.
+
+    **Mutes and "urgent only" (AF20).** A muted client (the `clientId` ref of a command) or thread (`threadId`) sends
+    no push, SMS, Viber or e-mail; the in-app notice is still recorded. Notices the catalogue marks `urgent` (and
+    locked, security ones) and mentions (`mention`) come through a mute. "Urgent only" keeps non-urgent notices off
+    push, SMS, Viber and e-mail; the in-app list is never filtered and shows every notice the grid allowed.
 
     **Feature flag.** `firm.notifications` (targeting key the token's firm `ws`); off, every `/v1/notifications` route
     answers 404 and `notify.requested` commands are acknowledged and counted, not sent.
@@ -43,6 +59,10 @@ servers:
 tags:
   - name: preferences
     description: The caller's notification settings
+  - name: controls
+    description: Mutes and "urgent only" of the caller in their active firm (AF20)
+  - name: firm-defaults
+    description: The firm's defaults for the notification grid (AF20)
   - name: devices
     description: Push devices of the caller
   - name: inbox
@@ -63,8 +83,10 @@ paths:
       summary: The caller's language, quiet hours and channel settings for every catalogue key
       description: |
         Every catalogue key is listed (member and portal keys alike: one account can be both), with the channels it
-        allows, whether each is on for the caller and the catalogue default. An account that never changed anything
-        has the defaults, language `bg` and no quiet hours. `label` is in the caller's language.
+        allows, whether each is on for the caller, what it would be without the caller's own choice (`default`: the
+        active firm's default, else the catalogue's) and where the value comes from (`source`: `own`, `firm` or
+        `catalogue`). An account that never changed anything has the defaults, language `bg`, no quiet hours and no
+        digest. `label` is in the caller's language. `digest.available` is false while the flag `notifications.digest` is off.
       x-permission: account.manage
       responses:
         '200':
@@ -85,7 +107,10 @@ paths:
         a channel the key does not allow, a locked key, an unknown channel or language, or quiet hours that are not
         two different `HH:mm` times answer 400 `validation_failed` with the field in `errors` (codes
         `unknown_event_key`, `channel_not_allowed`, `setting_locked`, `unknown_channel`, `unsupported_locale`,
-        `invalid_quiet_hours`). Returns the preferences after the change.
+        `invalid_quiet_hours`). A setting has `enabled`, or `reset: true` to drop the caller's own choice so the firm's
+        or the catalogue's default applies again (`enabled_required` when it has neither). `digest` switches the daily
+        digest on at an `hour` 0 to 23 (Europe/Sofia, `invalid_digest_hour`) or off (what it held goes out on its own);
+        `digest_unavailable` while the flag `notifications.digest` is off. Returns the preferences after the change.
       x-permission: account.manage
       requestBody:
         required: true
@@ -98,6 +123,136 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Preferences' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/controls:
+    get:
+      tags: [controls]
+      operationId: getNotificationControls
+      summary: The caller's "urgent only" switch and mutes in their active firm (AF20)
+      description: Mutes that have ended are not listed. 404 without an active firm.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The controls
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Controls' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/controls/urgent-only:
+    put:
+      tags: [controls]
+      operationId: setNotificationUrgentOnly
+      summary: Switch "urgent only" on or off in the caller's active firm (AF20)
+      description: |
+        On: only notices the catalogue marks urgent (or security) are sent by push, SMS, Viber and e-mail. The in-app
+        list is not affected: it shows every notice the grid allowed. Other firms are not affected.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UrgentOnly' }
+      responses:
+        '200':
+          description: The controls after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Controls' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/controls/mutes:
+    put:
+      tags: [controls]
+      operationId: muteNotificationSource
+      summary: Mute a client or a conversation thread in the caller's active firm (AF20)
+      description: |
+        Adds the mute or changes its end time. `kind` is `client` (matches the `clientId` ref of a command) or `thread`
+        (`threadId`); `until` is optional (absent: until switched off) and must be in the future and less than a year
+        ahead. Up to 200 mutes per account and firm. 400 `validation_failed` with the field and a code
+        (`unknown_mute_kind`, `invalid_id`, `invalid_until`, `too_many_mutes`).
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MuteRequest' }
+      responses:
+        '200':
+          description: The controls after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Controls' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/controls/mutes/{kind}/{sourceId}:
+    delete:
+      tags: [controls]
+      operationId: unmuteNotificationSource
+      summary: End a mute (AF20)
+      description: 404 when the caller has no such mute in their active firm.
+      x-permission: account.manage
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: { type: string, enum: [client, thread] }
+        - name: sourceId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Unmuted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/firm-defaults:
+    get:
+      tags: [firm-defaults]
+      operationId: getNotificationFirmDefaults
+      summary: The active firm's defaults for the notification grid (AF20)
+      description: |
+        Every catalogue key with its channels: the value the firm's members get when they have not chosen
+        (`enabled`), the catalogue default and whether the firm changed it (`overridden`). A locked key has no firm
+        default. `label` is in the caller's language. 404 without an active firm.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The firm's defaults
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmDefaults' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [firm-defaults]
+      operationId: updateNotificationFirmDefaults
+      summary: Change the active firm's defaults for the notification grid (AF20)
+      description: |
+        Each setting has `enabled`, or `reset: true` to go back to the catalogue default. The same checks as the
+        caller's own settings (400 `validation_failed`: `unknown_event_key`, `channel_not_allowed`, `setting_locked`,
+        `unknown_channel`, `enabled_required`). It writes the firm's rows only: no member's own choice changes, so those
+        who chose keep their choice and the others follow the new default.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmDefaultsUpdate' }
+      responses:
+        '200':
+          description: The firm's defaults after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmDefaults' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -230,7 +385,7 @@ paths:
       summary: The caller's e-mail preferences per category (U11)
       description: |
         Every category of e-mail: `security` and `transactional` are never optional (`optional: false`, always on),
-        `reminders` can be switched off. A category the caller never changed is on. 404 while the flag
+        `reminders` and `digest` can be switched off. A category the caller never changed is on. 404 while the flag
         `notifications.email_unsubscribe` is off.
       x-permission: account.manage
       responses:
@@ -465,11 +620,12 @@ components:
         end: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', example: '07:00' }
     ChannelState:
       type: object
-      required: [channel, enabled, default]
+      required: [channel, enabled, default, source]
       properties:
         channel: { $ref: '#/components/schemas/Channel' }
         enabled: { type: boolean, description: On for the caller }
-        default: { type: boolean, description: The catalogue default }
+        default: { type: boolean, description: 'What it would be without the caller''s own choice: the active firm''s default, else the catalogue default' }
+        source: { type: string, enum: [own, firm, catalogue], description: Where `enabled` comes from }
     NotificationSetting:
       type: object
       required: [eventKey, audience, label, locked, channels]
@@ -484,26 +640,104 @@ components:
           items: { $ref: '#/components/schemas/ChannelState' }
     Preferences:
       type: object
-      required: [locale, timeZone, quietHours, notifications]
+      required: [locale, timeZone, quietHours, digest, notifications]
       properties:
         locale: { type: string, enum: [bg, en] }
         timeZone: { type: string, example: Europe/Sofia }
         quietHours: { $ref: '#/components/schemas/QuietHours' }
+        digest: { $ref: '#/components/schemas/Digest' }
         notifications:
           type: array
           items: { $ref: '#/components/schemas/NotificationSetting' }
+    Digest:
+      type: object
+      description: The daily e-mail digest of non-urgent notices (AF20; flag `notifications.digest`)
+      required: [available, enabled]
+      properties:
+        available: { type: boolean, description: 'false while the flag is off: the digest cannot be chosen' }
+        enabled: { type: boolean }
+        hour: { type: integer, minimum: 0, maximum: 23, description: 'When `enabled`: the hour (Europe/Sofia) from which the day''s digest is sent' }
+    DigestChange:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        hour: { type: integer, minimum: 0, maximum: 23, description: Required when `enabled` is true }
     SettingChange:
       type: object
-      required: [eventKey, channel, enabled]
+      required: [eventKey, channel]
+      description: 'One switch: `enabled`, or `reset: true` (drops the own choice or, in firm defaults, the firm''s default). Neither: 400 `enabled_required`.'
       properties:
         eventKey: { type: string }
         channel: { type: string, description: A channel code (`Channel`); anything else is 400 `unknown_channel` }
         enabled: { type: boolean }
+        reset: { type: boolean, default: false }
+    Mute:
+      type: object
+      required: [kind, sourceId]
+      properties:
+        kind: { type: string, enum: [client, thread] }
+        sourceId: { type: string, format: uuid }
+        until: { type: [string, 'null'], format: date-time, description: 'null: until switched off' }
+    Controls:
+      type: object
+      required: [urgentOnly, mutes]
+      properties:
+        urgentOnly: { type: boolean }
+        mutes:
+          type: array
+          items: { $ref: '#/components/schemas/Mute' }
+    UrgentOnly:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    MuteRequest:
+      type: object
+      required: [kind, sourceId]
+      properties:
+        kind: { type: string, description: '`client` or `thread`; anything else is 400 `unknown_mute_kind`' }
+        sourceId: { type: string, description: 'The client group or thread id; not an id is 400 `invalid_id`' }
+        until: { type: string, format: date-time, description: In the future and less than a year ahead }
+    FirmDefaultChannel:
+      type: object
+      required: [channel, enabled, catalogueDefault, overridden]
+      properties:
+        channel: { $ref: '#/components/schemas/Channel' }
+        enabled: { type: boolean, description: What members get who have not chosen }
+        catalogueDefault: { type: boolean }
+        overridden: { type: boolean, description: Whether the firm changed the catalogue default }
+    FirmDefaultSetting:
+      type: object
+      required: [eventKey, audience, label, locked, channels]
+      properties:
+        eventKey: { type: string }
+        audience: { type: string, enum: [member, contact] }
+        label: { type: string }
+        locked: { type: boolean }
+        channels:
+          type: array
+          items: { $ref: '#/components/schemas/FirmDefaultChannel' }
+    FirmDefaults:
+      type: object
+      required: [notifications]
+      properties:
+        notifications:
+          type: array
+          items: { $ref: '#/components/schemas/FirmDefaultSetting' }
+    FirmDefaultsUpdate:
+      type: object
+      properties:
+        settings:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/SettingChange' }
     PreferencesUpdate:
       type: object
       properties:
         locale: { type: string, enum: [bg, en] }
         quietHours: { $ref: '#/components/schemas/QuietHours' }
+        digest: { $ref: '#/components/schemas/DigestChange' }
         settings:
           type: array
           maxItems: 200
@@ -608,7 +842,7 @@ components:
       type: object
       required: [category, optional, enabled]
       properties:
-        category: { type: string, enum: [security, transactional, reminders] }
+        category: { type: string, enum: [security, transactional, reminders, digest] }
         optional: { type: boolean, description: 'false: always sent, cannot be switched off' }
         enabled: { type: boolean }
     EmailPreferences:
@@ -634,7 +868,7 @@ components:
       description: Names the category only, never the account or an address.
       required: [category, subscribed]
       properties:
-        category: { type: string, enum: [reminders] }
+        category: { type: string, enum: [reminders, digest] }
         subscribed: { type: boolean, description: Whether the account still gets this category }
     EmailEvent:
       type: object

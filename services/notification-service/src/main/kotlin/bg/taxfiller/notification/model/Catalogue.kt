@@ -45,8 +45,18 @@ data class CatalogueEntry(
     val locked: Boolean,
     val link: String,
     val texts: Map<TemplateLocale, NoticeText>,
+    /** AF20: `urgent: true` in the catalogue. Together with [locked] (security notices) it makes the entry [isUrgent]. */
+    val urgent: Boolean = false,
+    /** AF20: `mention: true` in the catalogue: the notice is about the person themselves (a mention). */
+    val mention: Boolean = false,
 ) {
     fun allows(channel: Channel): Boolean = channel in defaults
+
+    /** Urgent or security: kept by "urgent only", never gathered into a digest, and it passes a mute. */
+    val isUrgent: Boolean get() = locked || urgent
+
+    /** A mute of a client or thread does not stop it: urgent and security notices and mentions of the person. */
+    val breaksMute: Boolean get() = isUrgent || mention
 
     /** The `{name}` placeholders of [link]: refs the command must carry for the link to point at the record. */
     fun linkRefs(): List<String> = LINK_REF.findAll(link).map { it.groupValues[1] }.toList()

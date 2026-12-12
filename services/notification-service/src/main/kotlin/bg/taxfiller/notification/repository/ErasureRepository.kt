@@ -21,7 +21,7 @@ interface ErasureRepository {
 
     /**
      * AX11 and U11 to U13: deletes the user's preferences, channel settings, e-mail preferences, device tokens, delivery
-     * records and the suppression rows that point at the account; returns how many rows.
+     * records, mutes, "urgent only" and digest choices and the suppression rows that point at the account; returns how many rows.
      */
     fun deleteNotificationDataOf(userId: UUID): Int
 }
@@ -71,6 +71,9 @@ class JdbcErasureRepository(
                 UserIdColumn("notification_delivery", "account_id"),
                 UserIdColumn("email_preference", "account_id"),
                 UserIdColumn("email_suppression", "user_id"),
+                UserIdColumn("notification_mute", "account_id"),
+                UserIdColumn("notification_firm_mode", "account_id"),
+                UserIdColumn("notification_digest", "account_id"),
             )
 
         /**

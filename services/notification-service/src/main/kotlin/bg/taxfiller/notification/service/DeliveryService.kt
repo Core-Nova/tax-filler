@@ -2,6 +2,8 @@ package bg.taxfiller.notification.service
 
 import bg.taxfiller.notification.mapper.NoticeMapper
 import bg.taxfiller.notification.model.AccountPreferences
+import bg.taxfiller.notification.model.ChannelRequest
+import bg.taxfiller.notification.model.ChannelVerdict
 import bg.taxfiller.notification.model.Delivery
 import bg.taxfiller.notification.model.DeliveryOutcome
 import bg.taxfiller.notification.model.DeliveryStatus
@@ -58,8 +60,10 @@ class DeliveryService(
         val catalogue = context.catalogue.catalogue()
         val entry = catalogue.find(delivery.eventKey) ?: return finish(delivery, DeliveryOutcome.Skipped("unknown_key"))
         val preferences = context.preferences.of(delivery.accountId)
-        if (!preferences.enabled(entry, delivery.channel)) return finish(delivery, DeliveryOutcome.Skipped("preference_off"))
         val now = context.clock.instant()
+        val scope = context.scopes.of(delivery.accountId, delivery.firmId, now)
+        val verdict = context.policy.verdict(ChannelRequest(entry, delivery.channel, delivery.refs), preferences, scope, now)
+        if (verdict is ChannelVerdict.Block) return finish(delivery, DeliveryOutcome.Skipped(verdict.code))
         val allowedAt = NoticeRequestService.dueAt(delivery.channel, preferences, now)
         if (allowedAt > now) {
             context.deliveries.update(delivery.id, DeliveryUpdate(DeliveryStatus.SCHEDULED.code, allowedAt, null, QUIET, false), now)

@@ -46,3 +46,17 @@ data class DeliveryEntity(
     val readAt: Instant?,
     val createdAt: Instant,
 )
+
+/** A `notification_mute` row (the account and firm are the lookup keys, not part of the row). */
+data class MuteEntity(
+    val kind: String,
+    val sourceId: UUID,
+    val until: Instant?,
+)
+
+/** A `notification_digest` row. */
+data class DigestEntity(
+    val accountId: UUID,
+    val hour: Int,
+    val lastDay: java.time.LocalDate?,
+)

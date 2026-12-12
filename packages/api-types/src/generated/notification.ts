@@ -14,8 +14,10 @@ export interface paths {
         /**
          * The caller's language, quiet hours and channel settings for every catalogue key
          * @description Every catalogue key is listed (member and portal keys alike: one account can be both), with the channels it
-         *     allows, whether each is on for the caller and the catalogue default. An account that never changed anything
-         *     has the defaults, language `bg` and no quiet hours. `label` is in the caller's language.
+         *     allows, whether each is on for the caller, what it would be without the caller's own choice (`default`: the
+         *     active firm's default, else the catalogue's) and where the value comes from (`source`: `own`, `firm` or
+         *     `catalogue`). An account that never changed anything has the defaults, language `bg`, no quiet hours and no
+         *     digest. `label` is in the caller's language. `digest.available` is false while the flag `notifications.digest` is off.
          */
         get: operations["getNotificationPreferences"];
         /**
@@ -25,9 +27,125 @@ export interface paths {
          *     a channel the key does not allow, a locked key, an unknown channel or language, or quiet hours that are not
          *     two different `HH:mm` times answer 400 `validation_failed` with the field in `errors` (codes
          *     `unknown_event_key`, `channel_not_allowed`, `setting_locked`, `unknown_channel`, `unsupported_locale`,
-         *     `invalid_quiet_hours`). Returns the preferences after the change.
+         *     `invalid_quiet_hours`). A setting has `enabled`, or `reset: true` to drop the caller's own choice so the firm's
+         *     or the catalogue's default applies again (`enabled_required` when it has neither). `digest` switches the daily
+         *     digest on at an `hour` 0 to 23 (Europe/Sofia, `invalid_digest_hour`) or off (what it held goes out on its own);
+         *     `digest_unavailable` while the flag `notifications.digest` is off. Returns the preferences after the change.
          */
         put: operations["updateNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's "urgent only" switch and mutes in their active firm (AF20)
+         * @description Mutes that have ended are not listed. 404 without an active firm.
+         */
+        get: operations["getNotificationControls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/controls/urgent-only": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch "urgent only" on or off in the caller's active firm (AF20)
+         * @description On: only notices the catalogue marks urgent (or security) are sent by push, SMS, Viber and e-mail. The in-app
+         *     list is not affected: it shows every notice the grid allowed. Other firms are not affected.
+         */
+        put: operations["setNotificationUrgentOnly"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/controls/mutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mute a client or a conversation thread in the caller's active firm (AF20)
+         * @description Adds the mute or changes its end time. `kind` is `client` (matches the `clientId` ref of a command) or `thread`
+         *     (`threadId`); `until` is optional (absent: until switched off) and must be in the future and less than a year
+         *     ahead. Up to 200 mutes per account and firm. 400 `validation_failed` with the field and a code
+         *     (`unknown_mute_kind`, `invalid_id`, `invalid_until`, `too_many_mutes`).
+         */
+        put: operations["muteNotificationSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/controls/mutes/{kind}/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a mute (AF20)
+         * @description 404 when the caller has no such mute in their active firm.
+         */
+        delete: operations["unmuteNotificationSource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/firm-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The active firm's defaults for the notification grid (AF20)
+         * @description Every catalogue key with its channels: the value the firm's members get when they have not chosen
+         *     (`enabled`), the catalogue default and whether the firm changed it (`overridden`). A locked key has no firm
+         *     default. `label` is in the caller's language. 404 without an active firm.
+         */
+        get: operations["getNotificationFirmDefaults"];
+        /**
+         * Change the active firm's defaults for the notification grid (AF20)
+         * @description Each setting has `enabled`, or `reset: true` to go back to the catalogue default. The same checks as the
+         *     caller's own settings (400 `validation_failed`: `unknown_event_key`, `channel_not_allowed`, `setting_locked`,
+         *     `unknown_channel`, `enabled_required`). It writes the firm's rows only: no member's own choice changes, so those
+         *     who chose keep their choice and the others follow the new default.
+         */
+        put: operations["updateNotificationFirmDefaults"];
         post?: never;
         delete?: never;
         options?: never;
@@ -152,7 +270,7 @@ export interface paths {
         /**
          * The caller's e-mail preferences per category (U11)
          * @description Every category of e-mail: `security` and `transactional` are never optional (`optional: false`, always on),
-         *     `reminders` can be switched off. A category the caller never changed is on. 404 while the flag
+         *     `reminders` and `digest` can be switched off. A category the caller never changed is on. 404 while the flag
          *     `notifications.email_unsubscribe` is off.
          */
         get: operations["getEmailPreferences"];
@@ -324,8 +442,13 @@ export interface components {
             channel: components["schemas"]["Channel"];
             /** @description On for the caller */
             enabled: boolean;
-            /** @description The catalogue default */
+            /** @description What it would be without the caller's own choice: the active firm's default, else the catalogue default */
             default: boolean;
+            /**
+             * @description Where `enabled` comes from
+             * @enum {string}
+             */
+            source: "own" | "firm" | "catalogue";
         };
         NotificationSetting: {
             /** @example conversation.mention */
@@ -345,18 +468,87 @@ export interface components {
             /** @example Europe/Sofia */
             timeZone: string;
             quietHours: components["schemas"]["QuietHours"];
+            digest: components["schemas"]["Digest"];
             notifications: components["schemas"]["NotificationSetting"][];
         };
+        /** @description The daily e-mail digest of non-urgent notices (AF20; flag `notifications.digest`) */
+        Digest: {
+            /** @description false while the flag is off: the digest cannot be chosen */
+            available: boolean;
+            enabled: boolean;
+            /** @description When `enabled`: the hour (Europe/Sofia) from which the day's digest is sent */
+            hour?: number;
+        };
+        DigestChange: {
+            enabled: boolean;
+            /** @description Required when `enabled` is true */
+            hour?: number;
+        };
+        /** @description One switch: `enabled`, or `reset: true` (drops the own choice or, in firm defaults, the firm's default). Neither: 400 `enabled_required`. */
         SettingChange: {
             eventKey: string;
             /** @description A channel code (`Channel`); anything else is 400 `unknown_channel` */
             channel: string;
+            enabled?: boolean;
+            /** @default false */
+            reset: boolean;
+        };
+        Mute: {
+            /** @enum {string} */
+            kind: "client" | "thread";
+            /** Format: uuid */
+            sourceId: string;
+            /**
+             * Format: date-time
+             * @description null: until switched off
+             */
+            until?: string | null;
+        };
+        Controls: {
+            urgentOnly: boolean;
+            mutes: components["schemas"]["Mute"][];
+        };
+        UrgentOnly: {
             enabled: boolean;
+        };
+        MuteRequest: {
+            /** @description `client` or `thread`; anything else is 400 `unknown_mute_kind` */
+            kind: string;
+            /** @description The client group or thread id; not an id is 400 `invalid_id` */
+            sourceId: string;
+            /**
+             * Format: date-time
+             * @description In the future and less than a year ahead
+             */
+            until?: string;
+        };
+        FirmDefaultChannel: {
+            channel: components["schemas"]["Channel"];
+            /** @description What members get who have not chosen */
+            enabled: boolean;
+            catalogueDefault: boolean;
+            /** @description Whether the firm changed the catalogue default */
+            overridden: boolean;
+        };
+        FirmDefaultSetting: {
+            eventKey: string;
+            /** @enum {string} */
+            audience: "member" | "contact";
+            label: string;
+            locked: boolean;
+            channels: components["schemas"]["FirmDefaultChannel"][];
+        };
+        FirmDefaults: {
+            notifications: components["schemas"]["FirmDefaultSetting"][];
+        };
+        FirmDefaultsUpdate: {
+            settings?: components["schemas"]["SettingChange"][];
         };
         PreferencesUpdate: {
             /** @enum {string} */
             locale?: "bg" | "en";
             quietHours?: components["schemas"]["QuietHours"];
+            digest?: components["schemas"]["DigestChange"];
             settings?: components["schemas"]["SettingChange"][];
         };
         DeviceRegistration: {
@@ -453,7 +645,7 @@ export interface components {
         };
         EmailCategoryState: {
             /** @enum {string} */
-            category: "security" | "transactional" | "reminders";
+            category: "security" | "transactional" | "reminders" | "digest";
             /** @description false: always sent, cannot be switched off */
             optional: boolean;
             enabled: boolean;
@@ -470,7 +662,7 @@ export interface components {
         /** @description Names the category only, never the account or an address. */
         Unsubscribe: {
             /** @enum {string} */
-            category: "reminders";
+            category: "reminders" | "digest";
             /** @description Whether the account still gets this category */
             subscribed: boolean;
         };
@@ -574,6 +766,159 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getNotificationControls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The controls */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Controls"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setNotificationUrgentOnly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UrgentOnly"];
+            };
+        };
+        responses: {
+            /** @description The controls after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Controls"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    muteNotificationSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MuteRequest"];
+            };
+        };
+        responses: {
+            /** @description The controls after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Controls"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    unmuteNotificationSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "client" | "thread";
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unmuted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getNotificationFirmDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The firm's defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmDefaults"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    updateNotificationFirmDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmDefaultsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The firm's defaults after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmDefaults"];
                 };
             };
             400: components["responses"]["Problem"];

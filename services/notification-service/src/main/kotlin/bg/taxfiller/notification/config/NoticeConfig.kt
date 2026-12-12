@@ -19,9 +19,11 @@ import bg.taxfiller.notification.crypto.AesGcmTokenCipher
 import bg.taxfiller.notification.crypto.TokenKeys
 import bg.taxfiller.notification.crypto.UnavailableTokenCipher
 import bg.taxfiller.notification.event.DeliveryScheduler
+import bg.taxfiller.notification.event.DigestScheduler
 import bg.taxfiller.notification.event.NotifyRequestedConsumer
 import bg.taxfiller.notification.event.NotifyRequestedListener
 import bg.taxfiller.notification.mapper.CatalogueYamlMapper
+import bg.taxfiller.notification.mapper.ControlsDtoMapper
 import bg.taxfiller.notification.mapper.NoticeMapper
 import bg.taxfiller.notification.mapper.NotificationDtoMapper
 import bg.taxfiller.notification.metrics.MicrometerNoticeMetrics
@@ -33,17 +35,34 @@ import bg.taxfiller.notification.repository.CatalogueRepository
 import bg.taxfiller.notification.repository.ClasspathCatalogueRepository
 import bg.taxfiller.notification.repository.DeliveryRepository
 import bg.taxfiller.notification.repository.DeviceTokenRepository
+import bg.taxfiller.notification.repository.DigestRepository
+import bg.taxfiller.notification.repository.FirmSettingsRepository
 import bg.taxfiller.notification.repository.JdbcDeliveryRepository
 import bg.taxfiller.notification.repository.JdbcDeviceTokenRepository
+import bg.taxfiller.notification.repository.JdbcDigestRepository
+import bg.taxfiller.notification.repository.JdbcFirmSettingsRepository
+import bg.taxfiller.notification.repository.JdbcMuteRepository
 import bg.taxfiller.notification.repository.JdbcPreferenceRepository
+import bg.taxfiller.notification.repository.MuteRepository
 import bg.taxfiller.notification.repository.PreferenceRepository
+import bg.taxfiller.notification.repository.TemplateRepository
+import bg.taxfiller.notification.service.ControlsService
+import bg.taxfiller.notification.service.DeliveryPolicy
 import bg.taxfiller.notification.service.DeliveryService
 import bg.taxfiller.notification.service.DeviceTokenService
+import bg.taxfiller.notification.service.DigestComposer
+import bg.taxfiller.notification.service.DigestPorts
+import bg.taxfiller.notification.service.DigestService
+import bg.taxfiller.notification.service.EmailSendPolicy
+import bg.taxfiller.notification.service.FirmDefaultsService
+import bg.taxfiller.notification.service.FirmScopeReader
 import bg.taxfiller.notification.service.InboxService
 import bg.taxfiller.notification.service.LinkBuilder
 import bg.taxfiller.notification.service.NoticeContext
 import bg.taxfiller.notification.service.NoticeRenderer
 import bg.taxfiller.notification.service.NoticeRequestService
+import bg.taxfiller.notification.service.ParamValidator
+import bg.taxfiller.notification.service.PreferenceExtras
 import bg.taxfiller.notification.service.PreferenceReader
 import bg.taxfiller.notification.service.PreferenceService
 import bg.taxfiller.notification.service.RetryPolicy
@@ -77,6 +96,15 @@ class NoticeConfig {
     fun preferenceRepository(jdbc: JdbcClient): PreferenceRepository = JdbcPreferenceRepository(jdbc)
 
     @Bean
+    fun muteRepository(jdbc: JdbcClient): MuteRepository = JdbcMuteRepository(jdbc)
+
+    @Bean
+    fun firmSettingsRepository(jdbc: JdbcClient): FirmSettingsRepository = JdbcFirmSettingsRepository(jdbc)
+
+    @Bean
+    fun digestRepository(jdbc: JdbcClient): DigestRepository = JdbcDigestRepository(jdbc)
+
+    @Bean
     fun deviceTokenRepository(jdbc: JdbcClient): DeviceTokenRepository = JdbcDeviceTokenRepository(jdbc)
 
     @Bean
@@ -87,6 +115,9 @@ class NoticeConfig {
 
     @Bean
     fun notificationDtoMapper(): NotificationDtoMapper = NotificationDtoMapper()
+
+    @Bean
+    fun controlsDtoMapper(grid: NotificationDtoMapper): ControlsDtoMapper = ControlsDtoMapper(grid)
 
     @Bean
     fun noticeMetrics(registry: MeterRegistry): NoticeMetrics = MicrometerNoticeMetrics(registry)
@@ -154,13 +185,37 @@ class NoticeConfig {
     ): ChannelProviders = ChannelProviders(directory, email, push, text.sms, text.viber, suppression)
 
     @Bean
+    fun preferenceReader(
+        preferences: PreferenceRepository,
+        mapper: NoticeMapper,
+        digests: DigestRepository,
+    ): PreferenceReader = PreferenceReader(preferences, mapper, digests)
+
+    @Bean
+    fun firmScopeReader(
+        mutes: MuteRepository,
+        settings: FirmSettingsRepository,
+        mapper: NoticeMapper,
+    ): FirmScopeReader = FirmScopeReader(mutes, settings, mapper)
+
+    @Bean
+    fun deliveryPolicy(): DeliveryPolicy = DeliveryPolicy()
+
+    @Bean
     fun noticeContext(
         catalogue: CatalogueRepository,
-        preferences: PreferenceRepository,
         deliveries: DeliveryRepository,
-        mapper: NoticeMapper,
+        readers: NoticeReaders,
         support: NoticeSupport,
-    ): NoticeContext = NoticeContext(catalogue, PreferenceReader(preferences, mapper), deliveries, support.metrics, support.clock)
+    ): NoticeContext =
+        NoticeContext(catalogue, readers.preferences, deliveries, support.metrics, support.clock, readers.scopes, readers.policy)
+
+    @Bean
+    fun noticeReaders(
+        preferences: PreferenceReader,
+        scopes: FirmScopeReader,
+        policy: DeliveryPolicy,
+    ): NoticeReaders = NoticeReaders(preferences, scopes, policy)
 
     @Bean
     fun noticeSupport(
@@ -195,12 +250,61 @@ class NoticeConfig {
         )
 
     @Bean
+    fun preferenceExtras(
+        firmSettings: FirmSettingsRepository,
+        digests: DigestRepository,
+        flags: FeatureFlags,
+    ): PreferenceExtras = PreferenceExtras(firmSettings, digests, flags)
+
+    @Bean
     fun preferenceService(
         context: NoticeContext,
         repository: PreferenceRepository,
         mapper: NoticeMapper,
         tx: TransactionRunner,
-    ): PreferenceService = PreferenceService(context, repository, mapper, tx)
+        extras: PreferenceExtras,
+    ): PreferenceService = PreferenceService(context, repository, mapper, tx, extras)
+
+    @Bean
+    fun firmDefaultsService(
+        context: NoticeContext,
+        repository: FirmSettingsRepository,
+        mapper: NoticeMapper,
+        tx: TransactionRunner,
+    ): FirmDefaultsService = FirmDefaultsService(context, repository, mapper, tx)
+
+    @Bean
+    fun controlsService(
+        context: NoticeContext,
+        mutes: MuteRepository,
+        settings: FirmSettingsRepository,
+        mapper: NoticeMapper,
+        tx: TransactionRunner,
+    ): ControlsService = ControlsService(context, mutes, settings, mapper, tx)
+
+    @Bean
+    fun digestComposer(
+        templates: TemplateRepository,
+        validator: ParamValidator,
+        renderer: TemplateRenderer,
+        links: LinkBuilder,
+    ): DigestComposer = DigestComposer(templates, validator, renderer, links)
+
+    @Bean
+    fun digestPorts(
+        providers: ChannelProviders,
+        policy: EmailSendPolicy,
+        composer: DigestComposer,
+    ): DigestPorts = DigestPorts(providers.directory, providers.email, policy, composer)
+
+    @Bean
+    fun digestService(
+        context: NoticeContext,
+        digests: DigestRepository,
+        ports: DigestPorts,
+        flags: FeatureFlags,
+        mapper: NoticeMapper,
+    ): DigestService = DigestService(context, digests, ports, flags, mapper)
 
     @Bean
     fun deviceTokenService(
@@ -236,6 +340,13 @@ data class ChannelProviders(
     val suppression: SuppressionGate,
 )
 
+/** The readers the notice context is made of, grouped so the context bean stays short. */
+data class NoticeReaders(
+    val preferences: PreferenceReader,
+    val scopes: FirmScopeReader,
+    val policy: DeliveryPolicy,
+)
+
 /** The SMS and Viber senders, handed on together to [ChannelProviders]. */
 data class TextSenders(
     val sms: SmsSender,
@@ -255,6 +366,9 @@ data class NoticeSupport(
 class NoticeRuntimeConfig {
     @Bean
     fun deliveryScheduler(deliveries: DeliveryService): DeliveryScheduler = DeliveryScheduler(deliveries)
+
+    @Bean
+    fun digestScheduler(digests: DigestService): DigestScheduler = DigestScheduler(digests)
 
     @Bean
     fun notifyRequestedConsumer(

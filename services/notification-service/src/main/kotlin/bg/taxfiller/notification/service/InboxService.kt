@@ -11,7 +11,10 @@ data class InboxItem(
     val notice: Notice,
 )
 
-/** The caller's in-app notices, newest first, with text from the catalogue; and marking one read. */
+/**
+ * The caller's in-app notices, newest first, with text from the catalogue; and marking one read. The list always
+ * shows every notice the grid allowed: a mute or "urgent only" (AF20) stops push, SMS, Viber and e-mail, never this list.
+ */
 class InboxService(
     private val context: NoticeContext,
     private val renderer: NoticeRenderer,

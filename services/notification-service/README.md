@@ -62,6 +62,18 @@ key secret and flag setting, the preferences in the M14 export, and the line `'n
 `scripts/contract-permissions.mjs` `KOTLIN_SOURCES` so `pnpm contracts:check` compares the contract with the
 controllers.
 
+## Preferences per person (AF20)
+
+Mute a client or a thread, "urgent only" per firm, the firm's defaults for the grid and a daily e-mail digest; rules in
+[SKILL.md](SKILL.md). Tables (migration `V5`): `notification_mute`, `notification_firm_mode`, `notification_firm_default`,
+`notification_digest`, and the delivery status `held`. Code: `controller/ControlsController` (controls and firm defaults),
+`service/` `DeliveryPolicy`, `ControlsService`, `FirmDefaultsService`, `DigestService` (with `DigestComposer`),
+`repository/ControlsRepositories` and `DigestRepository`, `mapper/ControlsDtoMapper`, template `templates/notification_digest`.
+Flag `notifications.digest` in `flags/registry.yaml` (off by default; switch on with `NOTIFICATION_FLAGS_ENABLED`); the
+sweep runs every `taxfiller.notification.digest.interval-ms` (default 60000) on every replica and is safe to run on all of them.
+Catalogue entries can say `urgent: true` or `mention: true`. Tests: `DeliveryPolicyTest`, `ControlsRoutingTest`,
+`ControlsApiTest`, `DailyDigestTest`, `CountsParamTest`.
+
 ## Suppression list and unsubscribe (U11, U12)
 
 Rules in [SKILL.md](SKILL.md). Settings (environment, all blank by default, set from secrets, never committed):
@@ -82,7 +94,7 @@ Every template says what it is for in `params.yaml`: `category: security | trans
 
 `templates/<name>/` holds `bg.html`, `bg.txt`, `en.html`, `en.txt`, `subject.yaml` (`bg:` and `en:`
 subjects) and `params.yaml` (the `category:` and the allowed parameters, each with a `kind` of `link`, `first_name` or
-`date` and a `sample` used for previews and tests). `templates/_layout/` is the shared frame:
+`date` or `counts` (digest only: lines of a count, a tab and a catalogue label) and a `sample` used for previews and tests). `templates/_layout/` is the shared frame:
 600 px single column, one Indigo `#4338CA` button, no images, footer per language.
 
 - Placeholders are `{{name}}`. Every placeholder must be in `params.yaml`, and every param must

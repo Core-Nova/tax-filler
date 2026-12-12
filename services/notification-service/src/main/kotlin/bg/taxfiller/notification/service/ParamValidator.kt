@@ -35,6 +35,7 @@ class ParamValidator(
             ParamKind.LINK -> value.takeIf(::isAllowedLink)
             ParamKind.FIRST_NAME -> value.trim().takeIf { FIRST_NAME.matches(it) }
             ParamKind.DATE -> formatDate(value)
+            ParamKind.COUNTS -> value.takeIf(::isCounts)
         } ?: throw RefusedException(RefusalCode.PARAM_INVALID)
 
     private fun isAllowedLink(value: String): Boolean {
@@ -43,6 +44,12 @@ class ParamValidator(
         if (uri.scheme !in setOf("http", "https") || uri.userInfo != null) return false
         val host = uri.host?.lowercase() ?: return false
         return allowedLinkHosts.isEmpty() || host in allowedLinkHosts
+    }
+
+    /** At most [MAX_COUNT_LINES] lines of a count of up to four digits, a tab and a short label of letters, digits and plain punctuation. */
+    private fun isCounts(value: String): Boolean {
+        val lines = value.split('\n')
+        return value.length <= MAX_COUNTS && lines.size in 1..MAX_COUNT_LINES && lines.all { COUNT_LINE.matches(it) }
     }
 
     private fun formatDate(value: String): String? =
@@ -54,6 +61,9 @@ class ParamValidator(
 
     private companion object {
         const val MAX_LINK = 2048
+        const val MAX_COUNTS = 4000
+        const val MAX_COUNT_LINES = 60
+        val COUNT_LINE = Regex("^[0-9]{1,4}\t[\\p{L}\\p{N}][\\p{L}\\p{N} ,.'()/:-]{0,79}$")
         val SAFE_LINK = Regex("^[A-Za-z0-9\\-._~:/?#\\[\\]@!$&()*+,;=%]+$")
         val FIRST_NAME = Regex("^\\p{L}[\\p{L} '.\\-]{0,59}$")
         val DISPLAY_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")

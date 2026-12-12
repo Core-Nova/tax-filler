@@ -49,6 +49,13 @@ class UserErasureCoverageTest {
                     "'sent', now(), now(), now())",
                 "email_preference" to
                     "insert into email_preference (account_id, category, enabled, updated_at) values (?, 'reminders', false, now())",
+                "notification_mute" to
+                    "insert into notification_mute (account_id, firm_id, kind, source_id, created_at) " +
+                    "values (?, gen_random_uuid(), 'client', gen_random_uuid(), now())",
+                "notification_firm_mode" to
+                    "insert into notification_firm_mode (account_id, firm_id, urgent_only, updated_at) " +
+                    "values (?, gen_random_uuid(), true, now())",
+                "notification_digest" to "insert into notification_digest (account_id, hour, updated_at) values (?, 8, now())",
                 "email_suppression" to
                     "insert into email_suppression (address_hash, reason, user_id, created_at, updated_at) " +
                     "values ('h-' || ?::text, 'complaint', ?, now(), now())",

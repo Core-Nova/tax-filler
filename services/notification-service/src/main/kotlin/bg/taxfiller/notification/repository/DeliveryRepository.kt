@@ -37,11 +37,31 @@ interface DeliveryRepository {
         now: Instant,
     )
 
-    /** The newest in-app deliveries of [accountId] that were sent. */
+    /** The newest in-app deliveries of [accountId] that were sent: every notice the grid allowed, whatever was muted. */
     fun inbox(
         accountId: UUID,
         limit: Int,
     ): List<DeliveryEntity>
+
+    /** E-mails of [accountId] waiting for the digest that were made before [before], oldest first. */
+    fun held(
+        accountId: UUID,
+        before: Instant,
+        limit: Int,
+    ): List<DeliveryEntity>
+
+    /** Ends the held [ids] (only those still held) with [status] and a code or provider id; returns how many. */
+    fun finishHeld(
+        ids: List<UUID>,
+        update: DeliveryUpdate,
+        now: Instant,
+    ): Int
+
+    /** Sends held e-mails on their own again (the digest was switched off): [accountId], or everyone's when null. */
+    fun releaseHeld(
+        accountId: UUID?,
+        now: Instant,
+    ): Int
 
     fun markRead(
         id: UUID,
@@ -137,6 +157,58 @@ class JdbcDeliveryRepository(
             ).params(accountId, limit)
             .query(::map)
             .list()
+
+    override fun held(
+        accountId: UUID,
+        before: Instant,
+        limit: Int,
+    ): List<DeliveryEntity> =
+        jdbc
+            .sql(
+                """
+                select * from notification_delivery
+                where account_id = ? and status = 'held' and created_at < ?
+                order by created_at, id
+                limit ?
+                """.trimIndent(),
+            ).params(accountId, Timestamp.from(before), limit)
+            .query(::map)
+            .list()
+
+    override fun finishHeld(
+        ids: List<UUID>,
+        update: DeliveryUpdate,
+        now: Instant,
+    ): Int {
+        if (ids.isEmpty()) return 0
+        return jdbc
+            .sql(
+                """
+                update notification_delivery
+                set status = :status, provider_id = :provider, failure = :failure, attempts = attempts + :attempt, updated_at = :now
+                where id in (:ids) and status = 'held'
+                """.trimIndent(),
+            ).param("status", update.status)
+            .param("provider", update.providerId)
+            .param("failure", update.failure)
+            .param("attempt", if (update.countsAsAttempt) 1 else 0)
+            .param("now", Timestamp.from(now))
+            .param("ids", ids)
+            .update()
+    }
+
+    override fun releaseHeld(
+        accountId: UUID?,
+        now: Instant,
+    ): Int {
+        val owner = if (accountId == null) "" else "and account_id = :account"
+        val statement =
+            jdbc
+                .sql(
+                    "update notification_delivery set status = 'scheduled', due_at = :now, updated_at = :now where status = 'held' $owner",
+                ).param("now", Timestamp.from(now))
+        return (if (accountId == null) statement else statement.param("account", accountId)).update()
+    }
 
     override fun markRead(
         id: UUID,

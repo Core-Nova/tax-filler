@@ -51,6 +51,8 @@ class CatalogueYamlMapper {
             body["locked"] == true,
             link,
             texts,
+            urgent = body["urgent"] == true,
+            mention = body["mention"] == true,
         )
     }
 

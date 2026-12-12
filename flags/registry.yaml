@@ -217,3 +217,14 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # Preferences per person (AF20): the daily e-mail digest. Off, the digest cannot be chosen (a request that sets it is
+  # refused, 400 `digest_unavailable`), no e-mail is held for it and the sweep releases what was held so it goes out on
+  # its own. Not firm-targeted (no targeting key): an account's digest gathers its notices from every firm.
+  notifications.digest:
+    description: Daily digest of non-urgent notification e-mail (counts per kind and a link) at an hour the account chooses, Europe/Sofia
+    owner: notifications
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

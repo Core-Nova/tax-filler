@@ -1,0 +1,8 @@
+category: digest
+params:
+  counts:
+    kind: counts
+    sample: "3\tJob assigned to you\n1\tYou were mentioned in a comment"
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/firm/today

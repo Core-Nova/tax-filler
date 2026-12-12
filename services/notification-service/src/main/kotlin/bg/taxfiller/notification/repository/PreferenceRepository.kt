@@ -24,6 +24,13 @@ interface PreferenceRepository {
         setting: SettingEntity,
         at: Instant,
     )
+
+    /** Drops the account's own choice of one channel, so the firm's or the catalogue's default applies again (AF20). */
+    fun deleteSetting(
+        accountId: UUID,
+        eventKey: String,
+        channel: String,
+    )
 }
 
 class JdbcPreferenceRepository(
@@ -86,6 +93,17 @@ class JdbcPreferenceRepository(
                     set enabled = excluded.enabled, updated_at = excluded.updated_at
                 """.trimIndent(),
             ).params(accountId, setting.eventKey, setting.channel, setting.enabled, Timestamp.from(at))
+            .update()
+    }
+
+    override fun deleteSetting(
+        accountId: UUID,
+        eventKey: String,
+        channel: String,
+    ) {
+        jdbc
+            .sql("delete from notification_setting where account_id = ? and event_key = ? and channel = ?")
+            .params(accountId, eventKey, channel)
             .update()
     }
 }

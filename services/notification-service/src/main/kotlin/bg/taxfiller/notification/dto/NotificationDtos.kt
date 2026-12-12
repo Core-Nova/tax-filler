@@ -9,11 +9,28 @@ data class QuietHoursDto(
     val end: String? = null,
 )
 
-/** One channel of one key: whether it is on for the caller and what the catalogue default is. */
+/**
+ * One channel of one key: whether it is on for the caller, what it would be without the caller's own choice (the firm's
+ * default, else the catalogue's) and where the value comes from: `own`, `firm` or `catalogue`.
+ */
 data class ChannelStateDto(
     val channel: String,
     val enabled: Boolean,
     val default: Boolean,
+    val source: String,
+)
+
+/** The daily digest as the caller sees it: `available` when the feature is on, the hour (Europe/Sofia) when `enabled`. */
+data class DigestDto(
+    val available: Boolean,
+    val enabled: Boolean,
+    val hour: Int? = null,
+)
+
+/** A change of the daily digest: off, or on at `hour` (0 to 23, Europe/Sofia). */
+data class DigestChangeDto(
+    val enabled: Boolean,
+    val hour: Int? = null,
 )
 
 /** One catalogue key as the settings screen shows it. */
@@ -30,20 +47,23 @@ data class PreferencesDto(
     val locale: String,
     val timeZone: String,
     val quietHours: QuietHoursDto,
+    val digest: DigestDto,
     val notifications: List<NotificationSettingDto>,
 )
 
-/** One switch in `PUT /v1/notifications/preferences`. */
+/** One switch in `PUT /v1/notifications/preferences`: `enabled`, or `reset` to follow the firm's or the catalogue's default again. */
 data class SettingChangeDto(
     val eventKey: String,
     val channel: String,
-    val enabled: Boolean,
+    val enabled: Boolean? = null,
+    val reset: Boolean = false,
 )
 
 /** `PUT /v1/notifications/preferences`: what is left out stays as it is. */
 data class PreferencesUpdateDto(
     val locale: String? = null,
     val quietHours: QuietHoursDto? = null,
+    val digest: DigestChangeDto? = null,
     val settings: List<SettingChangeDto> = emptyList(),
 )
 
@@ -78,4 +98,56 @@ data class InboxItemDto(
 
 data class InboxDto(
     val items: List<InboxItemDto>,
+)
+
+/** A client or thread the caller muted in the active firm; `until` null means until it is switched off. */
+data class MuteDto(
+    val kind: String,
+    val sourceId: String,
+    val until: Instant?,
+)
+
+/** `GET /v1/notifications/controls`: "urgent only" and the mutes of the caller in the active firm. */
+data class ControlsDto(
+    val urgentOnly: Boolean,
+    val mutes: List<MuteDto>,
+)
+
+/** `PUT /v1/notifications/controls/urgent-only`. */
+data class UrgentOnlyDto(
+    val enabled: Boolean,
+)
+
+/** `PUT /v1/notifications/controls/mutes`: `kind` is `client` or `thread`, `sourceId` its id, `until` optional. */
+data class MuteRequestDto(
+    val kind: String,
+    val sourceId: String,
+    val until: Instant? = null,
+)
+
+/** One channel of one key in the firm's defaults: the firm's default (or the catalogue's), and whether the firm changed it. */
+data class FirmDefaultChannelDto(
+    val channel: String,
+    val enabled: Boolean,
+    val catalogueDefault: Boolean,
+    val overridden: Boolean,
+)
+
+/** One catalogue key in the firm's defaults. A locked key has no default of the firm. */
+data class FirmDefaultSettingDto(
+    val eventKey: String,
+    val audience: String,
+    val label: String,
+    val locked: Boolean,
+    val channels: List<FirmDefaultChannelDto>,
+)
+
+/** `GET|PUT /v1/notifications/firm-defaults`. */
+data class FirmDefaultsDto(
+    val notifications: List<FirmDefaultSettingDto>,
+)
+
+/** `PUT /v1/notifications/firm-defaults`: what is left out stays as it is; `reset` goes back to the catalogue default. */
+data class FirmDefaultsUpdateDto(
+    val settings: List<SettingChangeDto> = emptyList(),
 )

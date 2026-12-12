@@ -55,28 +55,74 @@ data class AccountPreferences(
     val locale: TemplateLocale,
     val quietHours: QuietHours?,
     val settings: List<ChannelSetting>,
+    /** The daily e-mail digest the account chose (AF20), null when it did not. */
+    val digest: DigestSetting? = null,
 ) {
-    /** A locked key keeps its defaults; otherwise the account's own setting, else the catalogue default. */
+    /**
+     * A locked key keeps its catalogue default. Otherwise: the account's own setting, else the default of the firm
+     * ([firmDefaults], AF20), else the catalogue default.
+     */
     fun enabled(
         entry: CatalogueEntry,
         channel: Channel,
+        firmDefaults: List<ChannelSetting> = emptyList(),
     ): Boolean {
-        val default = entry.defaults[channel] ?: return false
-        if (entry.locked) return default
-        return settings.firstOrNull { it.eventKey == entry.key && it.channel == channel }?.enabled ?: default
+        val catalogue = entry.defaults[channel] ?: return false
+        if (entry.locked) return catalogue
+        return own(entry, channel) ?: firmDefault(entry, channel, firmDefaults) ?: catalogue
     }
+
+    /** What the grid would show without the account's own choice: the firm's default, else the catalogue's. */
+    fun defaultFor(
+        entry: CatalogueEntry,
+        channel: Channel,
+        firmDefaults: List<ChannelSetting>,
+    ): Boolean {
+        val catalogue = entry.defaults[channel] ?: return false
+        return if (entry.locked) catalogue else firmDefault(entry, channel, firmDefaults) ?: catalogue
+    }
+
+    /** Where the value of [enabled] comes from. */
+    fun sourceOf(
+        entry: CatalogueEntry,
+        channel: Channel,
+        firmDefaults: List<ChannelSetting>,
+    ): SettingSource =
+        when {
+            entry.locked -> SettingSource.CATALOGUE
+            own(entry, channel) != null -> SettingSource.OWN
+            firmDefault(entry, channel, firmDefaults) != null -> SettingSource.FIRM
+            else -> SettingSource.CATALOGUE
+        }
+
+    private fun own(
+        entry: CatalogueEntry,
+        channel: Channel,
+    ): Boolean? = settings.firstOrNull { it.eventKey == entry.key && it.channel == channel }?.enabled
+
+    private fun firmDefault(
+        entry: CatalogueEntry,
+        channel: Channel,
+        firmDefaults: List<ChannelSetting>,
+    ): Boolean? = firmDefaults.firstOrNull { it.eventKey == entry.key && it.channel == channel }?.enabled
 
     companion object {
         fun defaults(accountId: UUID): AccountPreferences = AccountPreferences(accountId, TemplateLocale.BG, null, emptyList())
     }
 }
 
-/** A change to preferences; null fields stay as they are. [quietHours] is applied only when [changeQuietHours]. */
+/**
+ * A change to preferences; null fields stay as they are. [quietHours] is applied only when [changeQuietHours].
+ * [resets] drop the account's own choice of a channel, so it follows the firm's or the catalogue's default again;
+ * [digest] switches the daily digest on or off.
+ */
 data class PreferenceChange(
     val locale: TemplateLocale?,
     val changeQuietHours: Boolean,
     val quietHours: QuietHours?,
     val settings: List<ChannelSetting>,
+    val resets: List<ChannelKey> = emptyList(),
+    val digest: DigestChange? = null,
 )
 
 /** Lifecycle of one delivery. `sent`, `failed` and `skipped` are final. */
@@ -89,6 +135,9 @@ enum class DeliveryStatus(
     SENT("sent"),
     FAILED("failed"),
     SKIPPED("skipped"),
+
+    /** An e-mail waiting for the account's daily digest (AF20). Not sent on its own. */
+    HELD("held"),
     ;
 
     companion object {

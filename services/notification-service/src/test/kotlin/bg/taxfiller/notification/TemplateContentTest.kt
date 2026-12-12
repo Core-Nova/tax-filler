@@ -38,6 +38,7 @@ class TemplateContentTest {
                 "two_factor_changed",
                 "document_ready",
                 "return_unfinished",
+                "notification_digest",
             )
     }
 

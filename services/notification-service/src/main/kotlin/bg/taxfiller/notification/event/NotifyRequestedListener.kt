@@ -4,6 +4,7 @@ import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.notification.model.NoticeCommand
 import bg.taxfiller.notification.service.DeliveryService
+import bg.taxfiller.notification.service.DigestService
 import bg.taxfiller.notification.service.NoticeRequestService
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -63,5 +64,21 @@ class DeliveryScheduler(
     @Scheduled(fixedDelayString = "\${taxfiller.notification.delivery.interval-ms:5000}")
     fun tick() {
         deliveries.runDue()
+    }
+}
+
+/** Sends the daily digests that became due (AF20); the sweep claims each account's day, so every replica may run it. */
+class DigestScheduler(
+    private val digests: DigestService,
+) {
+    private val log = LoggerFactory.getLogger(DigestScheduler::class.java)
+
+    @Scheduled(fixedDelayString = "\${taxfiller.notification.digest.interval-ms:60000}")
+    fun tick() {
+        try {
+            digests.runDue()
+        } catch (e: Exception) {
+            log.warn("digest sweep failed error={}", e.javaClass.simpleName)
+        }
     }
 }

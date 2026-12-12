@@ -16,6 +16,9 @@ fun interface FeatureFlags {
 
         /** U11: e-mail preferences per category, one-click unsubscribe and the `List-Unsubscribe` headers. */
         const val EMAIL_UNSUBSCRIBE = "notifications.email_unsubscribe"
+
+        /** AF20: the daily e-mail digest (the choice, holding mail for it, and the sweep that sends it). */
+        const val DIGEST = "notifications.digest"
     }
 }
 

@@ -99,8 +99,8 @@ The firm services (work, conversation; later practice, billing, compliance) publ
   and Viber of this path are `skipped` (`no_address`, `no_phone`).
 - **Device tokens** (`device_token`): Expo tokens sealed with AES-256-GCM (`NOTIFICATION_TOKEN_KEYS`, device id as
   associated data) plus an HMAC index to find a re-registration; never returned, logged or put in an event.
-- **HTTP** (SELF, `account.manage`, owner in person; 404 while `firm.notifications` is off): `GET|PUT
-/v1/notifications/preferences`, `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`
+- **HTTP** (SELF, `account.manage`, owner in person; 404 while `firm.notifications` is off; the firm routes of AF20 below
+  differ): `GET|PUT /v1/notifications/preferences`, `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`
   (sign-out), `GET /v1/notifications/inbox`, `POST /v1/notifications/inbox/{id}/read`.
 - `firm_invitation` and the other `notify.email.requested` templates stay outside the catalogue: they go to an
   address the sender holds (often someone without an account yet), so preferences cannot apply.
@@ -109,6 +109,58 @@ The firm services (work, conversation; later practice, billing, compliance) publ
 Tests: `NoticeRoutingTest` (routing through fakes: preference off, quiet hours, unknown key, flag off, retries,
 redelivery, gone devices, no address/phone/token in logs, outbox or events), `NotificationApiTest`, `CatalogueTest`,
 `PushProviderTest`, `ArchitectureTest`.
+
+## Preferences per person (AF20)
+
+All of it behind `firm.notifications`; the digest also behind its own flag `notifications.digest` (default off).
+One pure decision, `DeliveryPolicy.verdict` (`service/DeliveryPolicy.kt`), is used when a command is planned and again
+when a delivery is sent, so a change made while a delivery waits (quiet hours, retry) still applies.
+
+- **Catalogue marks** (`catalogue/notifications.yaml`): `urgent: true` (today `billing.invoice.overdue`,
+  `compliance.aml.rereview_due`) and `mention: true` (`conversation.mention`). A `locked` key (security) counts as urgent.
+  `CatalogueEntry.isUrgent` = locked or urgent; `breaksMute` = urgent or mention.
+- **Precedence of the grid** (`AccountPreferences.enabled`): the account's own setting, else the firm's default, else the
+  catalogue default; a locked key keeps its catalogue default. The firm is the one of the command (`firmId`) or of the
+  caller's token (`ws`); no firm, no firm default. `default` in the preferences API is what the cell would be without
+  the account's own choice, `source` is `own`, `firm` or `catalogue`. A `reset` setting deletes the own row.
+- **Firm defaults** (`notification_firm_default`): `GET /v1/notifications/firm-defaults` needs `firm.read` and
+  `PUT` needs `firm.manage` on the active firm (`ResourceTypes.ACTIVE_FIRM`; no new permission). The firm is never a
+  request field. The same checks as the own grid (known key, allowed channel, not locked); `reset` goes back to the
+  catalogue default. It writes the firm's rows only: no account's own choice is ever rewritten, so a member who chose keeps
+  the choice and the others follow the new default. (`FirmDefaultsService`; no audit trail of who changed it yet.)
+- **Mute** (`notification_mute`, per account and firm): `kind` `client` (matches the command's `clientId` ref) or
+  `thread` (`threadId`), optional `until` (future, under a year, up to 200 mutes). `PUT /v1/notifications/controls/mutes`,
+  `DELETE .../mutes/{kind}/{sourceId}`, `GET /v1/notifications/controls` (SELF, `account.manage`, the token's `ws`; 404
+  without a firm). A muted source gets no push, SMS, Viber or e-mail (not planned; a waiting one is skipped `muted`); the in-app
+  record is made. Urgent, security and mention notices pass. Ended mutes are ignored and removed on the next save.
+- **Urgent only** (`notification_firm_mode`, per account and firm; `PUT /v1/notifications/controls/urgent-only`): non-urgent
+  notices are not planned for push, SMS, Viber and e-mail (skipped `urgent_only` when waiting). The in-app list is not
+  filtered: it always shows every notice the grid allowed, whatever is muted or urgent only. A mention is not urgent.
+  Other firms of the same account are unaffected.
+- **Daily digest** (`notification_digest`; `digest: {enabled, hour}` in `PUT /v1/notifications/preferences`, hour 0 to 23
+  in Europe/Sofia; 400 `invalid_digest_hour`, `digest_unavailable` while the flag is off). With a digest, a non-urgent
+  e-mail is planned as status `held` (`DeliveryPolicy.holdsForDigest`; urgent mail, push and in-app are not held).
+  `DigestService.runDue` (timer `DigestScheduler`, every 60 s, `taxfiller.notification.digest.interval-ms`) takes the
+  accounts whose hour has come on the Sofia date of the injected clock and that have held mail from before today's digest
+  time; later mail waits for the next day. **Replica safety**: the day is claimed with one conditional update of
+  `notification_digest.last_day` (`DigestRepository.claim`), so one replica sends; a failed send gives the claim back and
+  the rows stay held. Nothing is claimed or sent when nothing is waiting. Clock changes: the due test is "local hour >= the
+  chosen hour and no digest for the local date", so a skipped hour fires at the first moment after it and a repeated hour
+  fires once. The mail is the template `notification_digest` (bg, en, HTML and text; category `digest`, optional, so
+  `List-Unsubscribe` and the unsubscribe link apply): one line per kind (`ParamKind.COUNTS`: `<count><TAB><catalogue label>`)
+  and one link; no name, amount, id or message text. It goes through `EmailSendPolicy`: a suppressed address or an
+  unsubscribed `digest` category ends the held rows as `skipped` (`complaint`, `hard_bounce`, `unsubscribed`); no address ends
+  them `no_address`. Switching the digest off, or the flag going off (the sweep releases them), turns held rows back into
+  `scheduled` so they go out on their own. Held rows ended `sent` carry the digest's provider id.
+  When the digest is made the delivery policy is asked again for every held row (`DigestService.screen`): a client or thread muted,
+  or "urgent only" switched on, after the mail was held keeps it out of the counts, and the row ends `skipped` with the code
+  (`muted`, `urgent_only`, `preference_off`).
+- **Erasure**: `notification_mute`, `notification_firm_mode` and `notification_digest` are in
+  `JdbcErasureRepository.ERASED_TABLES`; `notification_firm_default` holds no account.
+
+Tests: `DeliveryPolicyTest` (rules, no database), `ControlsRoutingTest` (end to end with fakes, firm isolation),
+`ControlsApiTest` (HTTP, permissions, firm isolation), `DailyDigestTest` (fake clock, DST, replicas, policy),
+`CountsParamTest`, `CatalogueTest`, `UserErasureCoverageTest`.
 
 ## Suppression list, bounces and complaints (U12)
 
@@ -138,7 +190,7 @@ Behind the flag `notifications.email_unsubscribe` (default off): off, the routes
 preference is not applied.
 
 - **Category per template** (`category:` in `params.yaml`, required): `security` and `transactional` (invitations, welcome) are never
-  optional; `reminders` (`document_ready`, `return_unfinished`) can be unsubscribed from. A new optional category is a new value of
+  optional; `reminders` (`document_ready`, `return_unfinished`) and `digest` (`notification_digest`, AF20) can be unsubscribed from. A new optional category is a new value of
   `EmailCategory`, not a new code path.
 - **Preferences**: `GET|PUT /v1/email-preferences` (SELF, `account.manage`, owner in person) over `email_preference(account_id, category,
 enabled)`; an absent row is on. Security and transactional answer 400 `setting_locked`, unknown ones `unknown_category`. This is

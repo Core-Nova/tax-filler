@@ -415,6 +415,12 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | --- | --- | --- | --- |
 | GET | `/v1/notifications/preferences` | `account.manage` (in person) | not compared |
 | PUT | `/v1/notifications/preferences` | `account.manage` (in person) | not compared |
+| GET | `/v1/notifications/controls` | `account.manage` (in person) | not compared |
+| PUT | `/v1/notifications/controls/urgent-only` | `account.manage` (in person) | not compared |
+| PUT | `/v1/notifications/controls/mutes` | `account.manage` (in person) | not compared |
+| DELETE | `/v1/notifications/controls/mutes/{kind}/{sourceId}` | `account.manage` (in person) | not compared |
+| GET | `/v1/notifications/firm-defaults` | `firm.read` | not compared |
+| PUT | `/v1/notifications/firm-defaults` | `firm.manage` | not compared |
 | GET | `/v1/notifications/devices` | `account.manage` (in person) | not compared |
 | POST | `/v1/notifications/devices` | `account.manage` (in person) | not compared |
 | DELETE | `/v1/notifications/devices/{id}` | `account.manage` (in person) | not compared |

@@ -18,6 +18,9 @@ enum class ParamKind {
     LINK,
     FIRST_NAME,
     DATE,
+
+    /** Counts per kind of notice (AF20 digest): lines of `<count><TAB><label>`; no name, amount or text of a message. */
+    COUNTS,
     ;
 
     companion object {

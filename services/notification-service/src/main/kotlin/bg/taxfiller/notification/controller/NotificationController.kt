@@ -42,20 +42,14 @@ class NotificationController(
 ) {
     @GetMapping("/preferences")
     @Requires(PERMISSION, resource = ResourceTypes.SELF)
-    fun preferences(principal: Principal): PreferencesDto {
-        val view = preferences.view(accountOf(principal))
-        return mapper.toDto(view.preferences, view.entries)
-    }
+    fun preferences(principal: Principal): PreferencesDto = mapper.toDto(preferences.view(accountOf(principal), firmOrNull(principal)))
 
     @PutMapping("/preferences")
     @Requires(PERMISSION, resource = ResourceTypes.SELF)
     fun updatePreferences(
         principal: Principal,
         @RequestBody body: PreferencesUpdateDto,
-    ): PreferencesDto {
-        val view = preferences.update(accountOf(principal), mapper.toChange(body))
-        return mapper.toDto(view.preferences, view.entries)
-    }
+    ): PreferencesDto = mapper.toDto(preferences.update(accountOf(principal), mapper.toChange(body), firmOrNull(principal)))
 
     @GetMapping("/devices")
     @Requires(PERMISSION, resource = ResourceTypes.SELF)
@@ -101,9 +95,6 @@ class NotificationController(
     ) {
         if (!inbox.markRead(accountOf(principal), idOf(id))) throw NotFoundException()
     }
-
-    private fun accountOf(principal: Principal): UUID =
-        runCatching { UUID.fromString(principal.subject) }.getOrNull() ?: throw NotFoundException()
 
     private fun idOf(id: String): UUID = runCatching { UUID.fromString(id) }.getOrNull() ?: throw NotFoundException()
 

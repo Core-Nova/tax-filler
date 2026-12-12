@@ -4,6 +4,8 @@ import bg.taxfiller.notification.mapper.NoticeMapper
 import bg.taxfiller.notification.model.AccountPreferences
 import bg.taxfiller.notification.model.CatalogueEntry
 import bg.taxfiller.notification.model.Channel
+import bg.taxfiller.notification.model.ChannelRequest
+import bg.taxfiller.notification.model.ChannelVerdict
 import bg.taxfiller.notification.model.Delivery
 import bg.taxfiller.notification.model.DeliveryStatus
 import bg.taxfiller.notification.model.FeatureFlags
@@ -15,8 +17,9 @@ import java.util.UUID
 
 /**
  * Turns one `notify.requested` command into delivery records: the key must be in the catalogue (else refused and
- * counted, never sent), each recipient gets one record per channel their preferences leave on, and channels that
- * interrupt (push, SMS, Viber) wait for the end of their quiet hours. Idempotent by (command, account, channel).
+ * counted, never sent), each recipient gets one record per channel their preferences, the firm's defaults, mutes and
+ * "urgent only" leave on (AF20), and channels that interrupt (push, SMS, Viber) wait for the end of their quiet hours.
+ * Non-urgent e-mail of an account with a daily digest is held for it. Idempotent by (command, account, channel).
  */
 class NoticeRequestService(
     private val context: NoticeContext,
@@ -51,25 +54,48 @@ class NoticeRequestService(
         command: NoticeCommand,
         preferences: AccountPreferences,
         now: Instant,
-    ): Int =
-        entry.defaults.keys.filter { preferences.enabled(entry, it) }.count { channel ->
-            val delivery =
-                Delivery(
-                    id = UUID.randomUUID(),
-                    eventId = command.eventId,
-                    firmId = command.firmId,
-                    accountId = preferences.accountId,
-                    eventKey = entry.key,
-                    channel = channel,
-                    status = DeliveryStatus.SCHEDULED,
-                    attempts = 0,
-                    refs = command.refs,
-                    dueAt = dueAt(channel, preferences, now),
-                    readAt = null,
-                    createdAt = now,
-                )
-            context.deliveries.insertIfAbsent(mapper.toEntity(delivery))
+    ): Int {
+        val scope = context.scopes.of(preferences.accountId, command.firmId, now)
+        val digest = flags.enabled(FeatureFlags.DIGEST, null)
+        val planned = Planned(entry, command, preferences, now)
+        return entry.defaults.keys.count { channel ->
+            val verdict = context.policy.verdict(ChannelRequest(entry, channel, command.refs), preferences, scope, now)
+            if (verdict is ChannelVerdict.Block) {
+                log.debug("channel left out eventId={} key={} channel={} reason={}", command.eventId, entry.key, channel.code, verdict.code)
+                false
+            } else {
+                val held = digest && context.policy.holdsForDigest(entry, channel, preferences)
+                context.deliveries.insertIfAbsent(mapper.toEntity(delivery(planned, channel, held)))
+            }
         }
+    }
+
+    /** What planning one recipient of one command works with. */
+    private data class Planned(
+        val entry: CatalogueEntry,
+        val command: NoticeCommand,
+        val preferences: AccountPreferences,
+        val now: Instant,
+    )
+
+    private fun delivery(
+        planned: Planned,
+        channel: Channel,
+        held: Boolean,
+    ) = Delivery(
+        id = UUID.randomUUID(),
+        eventId = planned.command.eventId,
+        firmId = planned.command.firmId,
+        accountId = planned.preferences.accountId,
+        eventKey = planned.entry.key,
+        channel = channel,
+        status = if (held) DeliveryStatus.HELD else DeliveryStatus.SCHEDULED,
+        attempts = 0,
+        refs = planned.command.refs,
+        dueAt = dueAt(channel, planned.preferences, planned.now),
+        readAt = null,
+        createdAt = planned.now,
+    )
 
     private fun refuse(
         reason: NoticeRefusal,

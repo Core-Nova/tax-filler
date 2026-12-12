@@ -6,6 +6,9 @@
 #   label     the name on the settings screen
 #   channels  allowed channels with their default: email, push, sms, viber, in_app. A channel not listed is never used.
 #   locked    true: the person cannot switch the channels off (none of the keys below; kept for security notices)
+#   urgent    true: urgent notice (AF20). It still goes out by push, SMS, Viber and e-mail under "urgent only", is never held for the daily digest and
+#             comes through a mute. A locked key counts as urgent too (security).
+#   mention   true: the notice is about the person themselves (a mention). It comes through a mute, but is not urgent.
 #   link      app path; {name} is filled from the command's refs (ids only). A missing ref sends the audience home.
 #   bg, en    title and body. Plain text, no placeholders: nothing personal, no amounts, no names, no message text.
 #             The notice says that something is waiting and links into the app, where the person signs in to see it.
@@ -21,6 +24,7 @@ notices:
     audience: member
     label: { bg: 'Споменаване в коментар', en: 'Mentioned in a comment' }
     channels: { in_app: true, push: true, email: false }
+    mention: true
     link: /firm/records/{record}
     bg: { title: 'Споменаха ви в коментар', body: 'Отворете записа, за да прочетете коментара.' }
     en: { title: 'You were mentioned in a comment', body: 'Open the record to read the comment.' }
@@ -181,6 +185,7 @@ notices:
     audience: member
     label: { bg: 'Предстоящ преглед по ЗМИП', en: 'AML review due' }
     channels: { in_app: true, push: true, email: true }
+    urgent: true
     link: /firm/aml/{amlFileId}
     bg:
       {
@@ -213,6 +218,7 @@ notices:
     audience: contact
     label: { bg: 'Просрочена фактура', en: 'Overdue invoice' }
     channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    urgent: true
     link: /portal/invoices/{invoiceId}
     bg:
       {
