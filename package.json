@@ -50,7 +50,7 @@
     "contracts:diff": "node --test scripts/contracts-diff.test.mjs && node scripts/contracts-diff.mjs",
     "contracts:lint": "pnpm --package=@redocly/cli@1 dlx redocly lint --config contracts/redocly.yaml \"contracts/openapi/*.yaml\" && pnpm --package=@asyncapi/cli@2 dlx asyncapi validate contracts/asyncapi/events.yaml",
     "ci:affected": "node scripts/ci-affected.mjs",
-    "gateway:check": "node --test scripts/kong-config.test.mjs",
+    "gateway:check": "node --test scripts/kong-config.test.mjs scripts/web-headers.test.mjs",
     "gateway:keys": "node scripts/kong-keys.mjs",
     "gateway:up": "node scripts/infra.mjs gateway-up",
     "gateway:e2e": "node --test --test-concurrency=1 scripts/kong-e2e.test.mjs",

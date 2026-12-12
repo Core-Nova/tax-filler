@@ -19,5 +19,6 @@ RUN pnpm --filter @taxfiller/client export:web
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
 COPY infra/docker/client-nginx.conf /etc/nginx/conf.d/default.conf
+COPY infra/docker/client-security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /src/apps/client/dist /usr/share/nginx/html
 EXPOSE 8080
