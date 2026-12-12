@@ -98,21 +98,28 @@ export function todaySections(body: unknown): Section[] {
   return sections;
 }
 
-/** Records in a page: the sum of `counts` when the service sent them, else the rows on the page. */
-function pageCount(page: Row, items: unknown[]): number {
+/**
+ * Records in a page: from `counts` when the service sent them, else the rows on the page. The services count every
+ * status whatever the `status` filter (for tabs), so a page of one `status` takes only that one.
+ */
+function pageCount(page: Row, items: unknown[], status?: string): number {
   if (!isObject(page.counts)) return items.length;
+  if (status !== undefined) {
+    const n = page.counts[status];
+    return typeof n === 'number' ? n : 0;
+  }
   return Object.values(page.counts).reduce<number>(
     (sum, n) => sum + (typeof n === 'number' ? n : 0),
     0,
   );
 }
 
-/** A builder for a section holding one page of labelled record envelopes of `type`. */
-export function pageSection(key: string, type: string, language: Language) {
+/** A builder for a section holding one page of labelled record envelopes of `type`, filtered to `status` if given. */
+export function pageSection(key: string, type: string, language: Language, status?: string) {
   return (body: unknown): Section[] => {
     const page = withLabels(body, type, language);
     if (!isObject(page) || !Array.isArray(page.items)) return [];
-    return [{ key, count: pageCount(page, page.items), items: page.items as Row[] }];
+    return [{ key, count: pageCount(page, page.items, status), items: page.items as Row[] }];
   };
 }
 
@@ -220,7 +227,7 @@ function listPart(
     sections: [key],
     service,
     call: { path: `/v1/${type}?${query(params)}` },
-    build: pageSection(key, type, language),
+    build: pageSection(key, type, language, params.status?.toString()),
   };
 }
 

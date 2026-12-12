@@ -188,6 +188,17 @@ describe('composed screens', () => {
 });
 
 describe('composed screens: triage, planner, reports, search, firm', () => {
+  it('triage: each list counts only its own status, though the service counts them all', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['conversation GET /v1/triage-items'] = {
+      status: 200,
+      body: page([], { assigned: 1, new: 4 }),
+    };
+    const { sections } = (await get('/api/firm/v1/triage')).json();
+    const counts = sections.map((s: { key: string; count: number }) => [s.key, s.count]);
+    expect(Object.fromEntries(counts)).toEqual({ new: 4, 'assigned-to-me': 1, snoozed: 0 });
+  });
+
   it('triage: the inbox read decides permission, the lists use the member id', async () => {
     ctx = await firmApp();
     const denied = { status: 403, code: 'permission_missing', title: 'Forbidden', type: 'x' };
