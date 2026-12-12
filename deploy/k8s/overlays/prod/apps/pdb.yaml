@@ -61,6 +61,66 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
+  name: practice-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: practice-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: work-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: work-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: conversation-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: conversation-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: compliance-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: compliance-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: insights-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: insights-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: billing-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: billing-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
   name: bff
   annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:

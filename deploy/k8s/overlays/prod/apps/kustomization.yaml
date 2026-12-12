@@ -20,6 +20,12 @@ replicas:
   - { name: document-service, count: 2 }
   - { name: document-worker, count: 1 }
   - { name: notification-service, count: 2 }
+  - { name: practice-service, count: 2 }
+  - { name: work-service, count: 2 }
+  - { name: conversation-service, count: 2 }
+  - { name: compliance-service, count: 2 }
+  - { name: insights-service, count: 2 }
+  - { name: billing-service, count: 2 }
   - { name: bff, count: 2 }
   - { name: client, count: 2 }
   - { name: admin-web, count: 2 }
@@ -319,6 +325,180 @@ patches:
           "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
         }
       ]
+  - target: { kind: ConfigMap, name: practice-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/PRACTICE_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-prod-data.svc:5432/practice"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://prod.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-prod-data.svc:4222"
+        }
+      ]
+  - target: { kind: ConfigMap, name: work-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/WORK_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-prod-data.svc:5432/work"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://prod.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-prod-data.svc:4222"
+        },
+        {
+          "op": "replace",
+          "path": "/data/TAX_ENGINE_URL",
+          "value": "http://tax-engine.taxfiller-prod.svc:8083"
+        }
+      ]
+  - target: { kind: ConfigMap, name: conversation-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/CONVERSATION_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-prod-data.svc:5432/conversation"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://prod.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-prod-data.svc:4222"
+        },
+        {
+          "op": "replace",
+          "path": "/data/CONVERSATION_COMMENT_RECORDS",
+          "value": "work:job=http://work-service.taxfiller-prod.svc:8092/v1/jobs,work:task=http://work-service.taxfiller-prod.svc:8092/v1/tasks,practice:client=http://practice-service.taxfiller-prod.svc:8091/v1/clients,practice:entity=http://practice-service.taxfiller-prod.svc:8091/v1/entities"
+        },
+        {
+          "op": "replace",
+          "path": "/data/CONVERSATION_SMTP_HOST",
+          "value": "mailpit.taxfiller-prod-data.svc"
+        },
+        {
+          "op": "replace",
+          "path": "/data/CONVERSATION_PRACTICE_URL",
+          "value": "http://practice-service.taxfiller-prod.svc:8091"
+        }
+      ]
+  - target: { kind: ConfigMap, name: compliance-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/COMPLIANCE_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-prod-data.svc:5432/compliance"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://prod.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-prod-data.svc:4222"
+        }
+      ]
+  - target: { kind: ConfigMap, name: insights-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/INSIGHTS_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-prod-data.svc:5432/insights"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://prod.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-prod-data.svc:4222"
+        },
+        {
+          "op": "replace",
+          "path": "/data/INSIGHTS_BILLING_URL",
+          "value": "http://billing-service.taxfiller-prod.svc:8096"
+        }
+      ]
+  - target: { kind: ConfigMap, name: billing-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/BILLING_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-prod-data.svc:5432/billing"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://prod.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-prod-data.svc:4222"
+        },
+        {
+          "op": "replace",
+          "path": "/data/BILLING_PRACTICE_URL",
+          "value": "http://practice-service.taxfiller-prod.svc:8091"
+        }
+      ]
   - target: { kind: Ingress, name: taxfiller }
     patch: |-
       [
@@ -390,6 +570,24 @@ patches:
   - target: { kind: Deployment, name: notification-service }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"notification-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: practice-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"practice-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: work-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"work-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: conversation-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"conversation-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: compliance-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"compliance-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: insights-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"insights-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: billing-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"billing-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
   - target: { kind: Deployment, name: bff }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"bff","annotations":{"argocd.argoproj.io/sync-wave":"2"}}}

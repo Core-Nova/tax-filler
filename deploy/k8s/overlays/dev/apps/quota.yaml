@@ -5,7 +5,7 @@ metadata:
   annotations: { argocd.argoproj.io/sync-wave: '-1' }
 spec:
   hard:
-    pods: '20'
+    pods: '24'
     requests.cpu: '2'
-    requests.memory: 3Gi
-    limits.memory: 8Gi
+    requests.memory: 4Gi
+    limits.memory: 12Gi

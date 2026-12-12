@@ -14,3 +14,24 @@ secretGenerator:
   - name: app-credentials
     namespace: taxfiller
     envs: [app-secrets.env]
+# The firm services switch their features on only through env flags (default off: 404). This local-vm environment is for
+# development, so they are on here; the generated environments (dev, staging, prod) leave them off.
+patches:
+  - target: { kind: ConfigMap, name: practice-service-config }
+    patch: |-
+      [{ "op": "add", "path": "/data/PRACTICE_FLAGS_ENABLED", "value": "firm.practice" }]
+  - target: { kind: ConfigMap, name: work-service-config }
+    patch: |-
+      [{ "op": "add", "path": "/data/WORK_FLAGS_ENABLED", "value": "firm.work" }]
+  - target: { kind: ConfigMap, name: conversation-service-config }
+    patch: |-
+      [{ "op": "add", "path": "/data/CONVERSATION_FLAGS_ENABLED", "value": "firm.conversation" }]
+  - target: { kind: ConfigMap, name: compliance-service-config }
+    patch: |-
+      [{ "op": "add", "path": "/data/COMPLIANCE_FLAGS_ENABLED", "value": "firm.compliance" }]
+  - target: { kind: ConfigMap, name: insights-service-config }
+    patch: |-
+      [{ "op": "add", "path": "/data/INSIGHTS_FLAGS_ENABLED", "value": "firm.insights" }]
+  - target: { kind: ConfigMap, name: billing-service-config }
+    patch: |-
+      [{ "op": "add", "path": "/data/BILLING_FLAGS_ENABLED", "value": "firm.billing" }]

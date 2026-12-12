@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the container images on the Linux host (run with: pnpm vm docker-build-all.sh [--push] [name ...]).
 #   docker-build-all.sh [--push] [name ...]
-# names: identity-service tax-engine filing-service submission-service document-service notification-service bff client admin-web (default: all)
+# names: identity-service tax-engine filing-service submission-service document-service notification-service practice-service work-service conversation-service compliance-service insights-service billing-service bff client admin-web (default: all)
 # Every image gets these tags under taxfiller/<name>:
 #   dev                 the local tag the manifests in deploy/k8s/base use (kept)
 #   sha-<12 chars>      the first 12 characters of the commit HEAD of SRC (the copy built is SRC's working tree)
@@ -12,7 +12,7 @@
 set -euo pipefail
 SRC="${SRC:-${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
 WORK="${WORK:-$HOME/build/tax-filler}"
-ALL="identity-service tax-engine filing-service submission-service document-service notification-service bff client admin-web"
+ALL="identity-service tax-engine filing-service submission-service document-service notification-service practice-service work-service conversation-service compliance-service insights-service billing-service bff client admin-web"
 PUSH=0; NAMES=()
 for a in "$@"; do case "$a" in --push) PUSH=1;; *) NAMES+=("$a");; esac; done
 [ ${#NAMES[@]} -eq 0 ] && NAMES=($ALL)
@@ -32,12 +32,12 @@ echo "=== tags: ${TAGS[*]}"
 # Build from a copy on the Linux host: shared folders (/mnt/c, the macOS home) are slow for many small files.
 mkdir -p "$WORK"
 rsync -a --delete --exclude node_modules --exclude build --exclude .gradle --exclude .kotlin \
-  --exclude .venv --exclude dist --exclude .expo --exclude .git "$SRC"/ "$WORK"/
+  --exclude .venv --exclude .claude/worktrees --exclude dist --exclude .expo --exclude .git "$SRC"/ "$WORK"/
 cd "$WORK"
 
 dockerfile() { case "$1" in
   bff) echo apps/bff/Dockerfile;; client) echo apps/client/Dockerfile;; admin-web) echo apps/admin/Dockerfile;;
-  admin-service|audit-service) echo "services/$1/Dockerfile";;
+  admin-service|audit-service|practice-service|work-service|conversation-service|compliance-service|insights-service|billing-service) echo "services/$1/Dockerfile";;
   identity-service|tax-engine|filing-service|submission-service|document-service|notification-service) echo "services/$1/Dockerfile";;
   *) echo "unknown image: $1" >&2; return 1;; esac; }
 

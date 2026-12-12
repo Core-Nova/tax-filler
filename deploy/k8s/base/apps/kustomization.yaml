@@ -9,6 +9,12 @@ resources:
   - submission-service
   - document-service
   - notification-service
+  - practice-service
+  - work-service
+  - conversation-service
+  - compliance-service
+  - insights-service
+  - billing-service
   - bff
   - client
   - admin-web

@@ -16,6 +16,12 @@ resources:
   - apps/submission-service
   - apps/document-service
   - apps/notification-service
+  - apps/practice-service
+  - apps/work-service
+  - apps/conversation-service
+  - apps/compliance-service
+  - apps/insights-service
+  - apps/billing-service
   - apps/bff
   - apps/client
   - apps/admin-web

@@ -50,6 +50,12 @@ const DEPLOYMENTS = {
   'document-service': 1,
   'document-worker': 1,
   'notification-service': 1,
+  'practice-service': 1,
+  'work-service': 1,
+  'conversation-service': 1,
+  'compliance-service': 1,
+  'insights-service': 1,
+  'billing-service': 1,
   bff: 2,
   client: 2,
   'admin-web': 2,
@@ -71,14 +77,14 @@ const ENVS = {
     replicas: 1,
     priority: 'taxfiller-dev',
     psa: { enforce: 'baseline', warn: 'restricted', audit: 'restricted' },
-    quota: { cpu: '2', memory: '3Gi', limitMemory: '8Gi', pods: 20 },
+    quota: { cpu: '2', memory: '4Gi', limitMemory: '12Gi', pods: 24 },
   },
   staging: {
     host: 'staging.taxfiller.localhost',
     replicas: 1,
     priority: 'taxfiller-staging',
     psa: { enforce: 'restricted', warn: 'restricted', audit: 'restricted' },
-    quota: { cpu: '2', memory: '3Gi', limitMemory: '8Gi', pods: 20 },
+    quota: { cpu: '2', memory: '4Gi', limitMemory: '12Gi', pods: 24 },
   },
   prod: {
     // taxfiller.localhost is still served by overlays/local-vm; prod takes it over when that is retired.
@@ -86,7 +92,7 @@ const ENVS = {
     replicas: 2,
     priority: 'taxfiller-prod',
     psa: { enforce: 'restricted', warn: 'restricted', audit: 'restricted' },
-    quota: { cpu: '4', memory: '5Gi', limitMemory: '14Gi', pods: 30 },
+    quota: { cpu: '4', memory: '8Gi', limitMemory: '22Gi', pods: 50 },
     ha: true,
     adminAllow: ADMIN_ALLOW,
   },
@@ -120,6 +126,63 @@ function annotate(kind, name, wave) {
 /** JDBC URL of database n in the env's data namespace. */
 function jdbcUrl(data, n) {
   return `jdbc:postgresql://postgres.${data}.svc:5432/${n}`;
+}
+
+/** The ConfigMap patch of one firm service: its database URL first, then the shared and own operations. */
+function firmPatch(name, db, ops, data) {
+  const own = replaceOp(`/data/${name.toUpperCase()}_DB_URL`, jdbcUrl(data, db));
+  return jsonPatch({ kind: 'ConfigMap', name: `${name}-service-config` }, [own, ...ops]);
+}
+
+function firmUrl(app, name, port) {
+  return `http://${name}-service.${app}.svc:${port}`;
+}
+
+/** Config patches of the six firm services (AX06 to AX12): database, NATS, identity keys and the hops between them. */
+function firmConfigPatches(app, data, issuer, jwks) {
+  const nats = replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`);
+  const common = [issuer, jwks, nats];
+  return [
+    firmPatch('practice', 'practice', common, data),
+    firmPatch(
+      'work',
+      'work',
+      [...common, replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`)],
+      data,
+    ),
+    firmPatch(
+      'conversation',
+      'conversation',
+      [
+        ...common,
+        replaceOp(
+          '/data/CONVERSATION_COMMENT_RECORDS',
+          [
+            `work:job=${firmUrl(app, 'work', 8092)}/v1/jobs`,
+            `work:task=${firmUrl(app, 'work', 8092)}/v1/tasks`,
+            `practice:client=${firmUrl(app, 'practice', 8091)}/v1/clients`,
+            `practice:entity=${firmUrl(app, 'practice', 8091)}/v1/entities`,
+          ].join(','),
+        ),
+        replaceOp('/data/CONVERSATION_SMTP_HOST', `mailpit.${data}.svc`),
+        replaceOp('/data/CONVERSATION_PRACTICE_URL', firmUrl(app, 'practice', 8091)),
+      ],
+      data,
+    ),
+    firmPatch('compliance', 'compliance', common, data),
+    firmPatch(
+      'insights',
+      'insights',
+      [...common, replaceOp('/data/INSIGHTS_BILLING_URL', firmUrl(app, 'billing', 8096))],
+      data,
+    ),
+    firmPatch(
+      'billing',
+      'billing',
+      [...common, replaceOp('/data/BILLING_PRACTICE_URL', firmUrl(app, 'practice', 8091))],
+      data,
+    ),
+  ].join('');
 }
 
 function configPatches(env, app, data) {
@@ -206,6 +269,7 @@ function configPatches(env, app, data) {
       replaceOp('/data/ADMIN_REDIRECT_URI', `https://${adminHost(env)}/api/admin/auth/callback`),
     ]),
     jsonPatch({ kind: 'ConfigMap', name: 'tax-engine-config' }, [issuer, jwks]),
+    ...firmConfigPatches(app, data, issuer, jwks),
     jsonPatch({ kind: 'Ingress', name: 'taxfiller' }, [
       replaceOp('/spec/tls/0/hosts/0', env.host),
       replaceOp('/spec/rules/0/host', env.host),
