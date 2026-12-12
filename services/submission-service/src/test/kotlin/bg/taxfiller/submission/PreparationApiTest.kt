@@ -93,7 +93,8 @@ class PreparationApiTest {
         val owner = user()
         val caseId = filing.add(owner)
 
-        val created = body(prepare(caseId, 3, bearer(owner)).andExpect { status { isCreated() } })
+        val bearer = bearer(owner) // one token: a second one differs once the clock moves on a second
+        val created = body(prepare(caseId, 3, bearer).andExpect { status { isCreated() } })
         created["caseId"].asText() shouldBe caseId.toString()
         created["caseVersion"].asInt() shouldBe 3
         created["taxYear"].asInt() shouldBe 2026
@@ -115,7 +116,7 @@ class PreparationApiTest {
         stored["computation"] shouldBe filing.cases[caseId]!!.computation
         stored["caseVersion"].asInt() shouldBe 3
         row.snapshotSha256 shouldBe hasher.sha256(stored)
-        filing.tokensSeen.all { it == bearer(owner).removePrefix("Bearer ") } shouldBe true
+        filing.tokensSeen.all { it == bearer.removePrefix("Bearer ") } shouldBe true
     }
 
     @Test
@@ -450,14 +451,15 @@ class PreparationApiTest {
             }
         val id = body(prepare(withChildren, 3, bearer(owner)))["id"].asText()
         filing.tokensSeen.clear()
+        val bearer = bearer(owner)
         val pdf =
             mvc
-                .get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
+                .get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer) }
                 .andExpect { status { isOk() } }
                 .andReturn()
                 .response.contentAsByteArray
         filing.declarationCalls shouldBe listOf(withChildren)
-        filing.tokensSeen shouldBe listOf(bearer(owner).removePrefix("Bearer "))
+        filing.tokensSeen shouldBe listOf(bearer.removePrefix("Bearer "))
         val text =
             org.apache.pdfbox.Loader
                 .loadPDF(pdf)
@@ -497,14 +499,15 @@ class PreparationApiTest {
             }
         val id = body(prepare(claimed, 3, bearer(owner)))["id"].asText()
         filing.tokensSeen.clear()
+        val bearer = bearer(owner)
         val pdf =
             mvc
-                .get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer(owner)) }
+                .get("/v1/preparations/$id/form.pdf") { header("Authorization", bearer) }
                 .andExpect { status { isOk() } }
                 .andReturn()
                 .response.contentAsByteArray
         filing.partiesCalls shouldBe listOf(claimed)
-        filing.tokensSeen shouldBe listOf(bearer(owner).removePrefix("Bearer "))
+        filing.tokensSeen shouldBe listOf(bearer.removePrefix("Bearer "))
         val text = pdfText(pdf).replace(Regex("\\s+"), " ")
         text.contains(SampleData.SPOUSE_EGN) shouldBe true
         text.contains("Тестоград") shouldBe true

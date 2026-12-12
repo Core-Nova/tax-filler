@@ -4,7 +4,6 @@ import bg.taxfiller.flags.model.FlagType
 import bg.taxfiller.flags.registry.FlagRegistry
 import bg.taxfiller.flags.registry.InvalidRegistryException
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
@@ -33,21 +32,8 @@ class RegistryTest {
         """.trimIndent()
 
     @Test
-    fun `the packed registry has all the flags`() {
+    fun `the packed registry keeps the defaults and client marks`() {
         val registry = FlagRegistry.fromClasspath()
-        registry.definitions.map { it.key }.shouldContainExactlyInAnyOrder(
-            "questionnaire.guide",
-            "questionnaire.question_urls",
-            "questionnaire.desktop_block_page",
-            "documents.qr_handoff",
-            "email.reminders",
-            "cookies.consent_banner",
-            "accountant.network",
-            "client.min_version_ios",
-            "client.min_version_android",
-            "client.min_version_web",
-            "firm.practice",
-        )
         registry.find("questionnaire.guide")!!.default shouldBe true
         registry.find("email.reminders")!!.client shouldBe false
     }

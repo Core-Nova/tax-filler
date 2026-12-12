@@ -126,7 +126,9 @@ class PortalAndWebhookTest : BillingTestBase() {
         get("invoices/${issued.id}/history", partner).body!!["items"][0]["actorId"].asText() shouldBe "system"
         val event = outboxWhere(BillingEvents.FIRM_INVOICE_PAID, "invoiceId", issued.id).single()
         event.has("actorId") shouldBe false
-        event.toString().contains("120") shouldBe false
+        // whole values only: "120" turns up inside a random id now and then
+        event.map { it.asText() }.none { it.matches(Regex("120([.,]00?)?")) } shouldBe true
+        listOf("amount", "paid", "total").none(event::has) shouldBe true
         webhook(succeeded(checkoutId, "5.00")).status shouldBe 204
         get("payments?invoice=${issued.id}", partner).body!!["items"].size() shouldBe 2
         get("invoices/${issued.id}", partner).body!!["status"]["key"].asText() shouldBe "paid"
