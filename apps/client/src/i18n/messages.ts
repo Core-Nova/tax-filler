@@ -6,6 +6,7 @@
 import { accountMessages } from './accountMessages';
 import { delegationMessages } from './delegationMessages';
 import { firmInviteMessages } from './firmInviteMessages';
+import { handoffPanelMessages } from './handoffPanelMessages';
 import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { firmMessages } from './firmMessages';
@@ -238,6 +239,7 @@ export const messages = {
     ...accountMessages.bg,
     ...delegationMessages.bg,
     ...firmInviteMessages.bg,
+    ...handoffPanelMessages.bg,
     ...recordMessages.bg,
     ...firmMessages.bg,
     ...firmWorkMessages.bg,
@@ -466,6 +468,7 @@ export const messages = {
     ...accountMessages.en,
     ...delegationMessages.en,
     ...firmInviteMessages.en,
+    ...handoffPanelMessages.en,
     ...recordMessages.en,
     ...firmMessages.en,
     ...firmWorkMessages.en,

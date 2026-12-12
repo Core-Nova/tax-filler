@@ -1,11 +1,12 @@
 import { type Href, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View, useWindowDimensions } from 'react-native';
 import { ApiError, TAX_YEAR } from '../../api/client';
 import { nextAfter } from '../../features/finish/api/loaders';
 import { RepeaterTile } from '../../components/RepeaterTile';
 import { LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../../components/ui';
 import { CaptureSheet } from '../../documents/CaptureSheet';
+import { HandoffPanel } from '../../documents/HandoffPanel';
 import { handoffCodeFrom, redeemHandoffCase } from '../../documents/handoff';
 import { useFlag } from '../../features/flags/useFlag';
 import { type PickedFile, sessionMemory, uploadDocument } from '../../documents/io';
@@ -26,7 +27,7 @@ import type { DocumentsResponse } from '../../documents/types';
 import type { MessageKey } from '../../i18n/messages';
 import { useAuth, useColors, useI18n } from '../../providers';
 import { localText } from '../../interview/logic';
-import { space } from '../../theme/tokens';
+import { breakpoints, space } from '../../theme/tokens';
 
 type Load = { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready' };
 
@@ -52,6 +53,8 @@ export default function DocumentsScreen() {
   const router = useRouter();
   const { focus, handoff } = useLocalSearchParams<{ focus?: string; handoff?: string }>();
   const handoffOn = useFlag('documents.qr_handoff');
+  const desktop = useWindowDimensions().width >= breakpoints.desktop;
+  const [phonePanel, setPhonePanel] = useState(false);
   // the code of a QR hand-off is traded once; a second render or focus never presents it again
   const handoffUsed = useRef(false);
   const [handedOff, setHandedOff] = useState(false);
@@ -293,6 +296,22 @@ export default function DocumentsScreen() {
           <Text color={colors.warning} accessibilityRole="alert" testID="documents-partial">
             {`⚠ ${t('documents.partial')}`}
           </Text>
+        ) : null}
+        {handoffOn && desktop && caseId.current ? (
+          phonePanel ? (
+            <HandoffPanel
+              api={api}
+              caseId={caseId.current}
+              onUploaded={() => void refresh(true)}
+              onClose={() => setPhonePanel(false)}
+            />
+          ) : (
+            <SecondaryButton
+              testID="handoff-open"
+              label={t('handoff.open')}
+              onPress={() => setPhonePanel(true)}
+            />
+          )
         ) : null}
         {handedOff ? (
           <Text aria-live="polite" color={colors.textSecondary} testID="documents-handoff">
