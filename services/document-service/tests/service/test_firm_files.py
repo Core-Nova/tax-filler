@@ -338,16 +338,11 @@ async def test_decisions_are_recorded_with_the_firm(client, on, comps, member, s
 
 async def _search_events(comps, name: str) -> list[dict]:
     """Every message of ``search.doc.<name>.v1`` the test's stream holds so far."""
-    sub = await comps.bus.js.pull_subscribe(
-        comps.settings.search_subject(name), stream=comps.settings.search_stream
-    )
-    events: list[dict] = []
-    while True:
-        try:
-            batch = await sub.fetch(10, timeout=1)
-        except TimeoutError:
-            return events
-        events += [json.loads(m.data) for m in batch]
+    js, stream = comps.bus.js, comps.settings.search_stream
+    state = (await js.stream_info(stream)).state
+    messages = [await js.get_msg(stream, seq) for seq in range(state.first_seq, state.last_seq + 1)]
+    subject = comps.settings.search_subject(name)
+    return [json.loads(m.data) for m in messages if m.subject == subject]
 
 
 async def test_the_search_feed_names_a_file_on_complete_and_rename_and_forgets_it_in_the_bin(
