@@ -10,7 +10,6 @@ import uuid
 from functools import lru_cache
 from typing import Any
 
-import cv2
 import numpy as np
 import pypdfium2 as pdfium
 from anyio import to_thread
@@ -18,8 +17,9 @@ from PIL import Image
 
 from docscan.authz import Allow, Decision, Deny, Resource
 from docscan.authz.catalogue import DELEGATE_SCOPES
-from docscan.pipeline import ScanError, sniff
+from docscan.pipeline import sniff
 from docscan.templates import default_templates_dir
+from docscan.upload_check import UploadRejected, inspect_upload
 
 from .audit import DecisionAuditor
 from .auth import DOCUMENTS_READ, DOCUMENTS_WRITE, Principal
@@ -208,29 +208,13 @@ class DocumentService:
         if size != doc["size"] or size > self.s.max_bytes:
             problem = ("size_mismatch", "The uploaded file does not match the declared size")
         else:
-            data = self.storage.get(key)
             try:
-                kind = file_kind(data)
-            except ScanError:
-                kind = None
-            if kind is None or ALLOWED_TYPES.get(doc["content_type"]) != kind:
-                problem = ("unsupported_file_type", "The file is not a PDF, JPEG or PNG")
-            elif kind == "pdf":
-                try:
-                    pdf = pdfium.PdfDocument(data)
-                    try:
-                        pages = len(pdf)
-                    finally:
-                        pdf.close()
-                except Exception:
-                    problem = ("unreadable_file", "The PDF could not be read")
-                else:
-                    if pages > self.s.max_pages:
-                        problem = ("too_many_pages", "The document has more than 30 pages")
-                    elif pages < 1:
-                        problem = ("unreadable_file", "The PDF has no pages")
-            elif cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) is None:
-                problem = ("unreadable_file", "The image could not be decoded")
+                kind, pages = inspect_upload(self.storage.get(key), self.s.max_pages)
+            except UploadRejected as exc:
+                problem = (exc.code, exc.message)
+            else:
+                if ALLOWED_TYPES.get(doc["content_type"]) != kind:
+                    problem = ("unsupported_file_type", "The file is not a PDF, JPEG or PNG")
         if problem:
             self.db.transition(doc["id"], "rejected", failure_reason=problem[0])
             self.storage.delete_prefix(self.storage.document_prefix(doc["owner_id"], doc["id"]))

@@ -60,7 +60,11 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
                          classify (template scoring) → extract → validate → publish
 ```
 
-1. **Validate:** magic bytes (PDF, JPEG, PNG, HEIC), ≤ 20 MB, ≤ 30 pages, ClamAV.
+1. **Validate:** magic bytes (PDF, JPEG, PNG; HEIC is not accepted), ≤ 20 MB, ≤ 30 pages, ClamAV, and `docscan/upload_check.py`
+   (K24): picture ≤ 64 million pixels from its header, page sides ≤ 14 400 pt, a page drawn ≤ 25 million pixels, no Flate
+   stream past 48 MiB (800 MiB per file). It runs at `complete` (taxpayer uploads and firm files) and again at the start of
+   `scan()`. Not covered: other PDF filters that expand a lot (RunLength, LZW); a scan that hangs inside a parser is not
+   killed (the stuck-document sweeper fails it after the retries, `processing_timeout`).
 2. **Text layer:** if a PDF page yields ≥ N words with sane Cyrillic ratio, use
    it. Confidence 1.0 for characters.
 3. **Preprocess (image path):** page contour detection and 4-point perspective
@@ -126,7 +130,8 @@ Adding a layout:
 - `GET /v1/documents/{id}` → status, `doc_type`, fields
 - `GET /v1/documents/{id}/pages/{n}.png` → rendered page for the confirm screen
 - `DELETE /v1/documents/{id}`
-- `POST /imports/broker-csv` → structured import, no OCR
+- `POST /imports/broker-csv` → structured import, no OCR. **Not built**: the parser exists (`docscan/brokercsv.py`, below), the
+  route, its contract in `openapi/document.yaml`, storage and the client are open (list under "Broker CSV").
 
 ## Firm files (AX11, `/v1/files`, flag `firm.files`)
 
@@ -150,6 +155,31 @@ reads and ignores other keys with a warning, as the Kotlin services' `*_FLAGS_EN
 `deploy/k8s/overlays/local-vm` only, and in the dev stack when the variable is set in the shell. Until an admin-service
 snapshot source is wired nothing else feeds it, so the registry default (off) holds everywhere else. Not built yet: emptying the bin after 30 days, scanning firm files with the
 templates, inbound e-mail attachments. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
+
+## Broker CSV (K19, parser only)
+
+`docscan/brokercsv.py` `parse_broker_csv(bytes) -> BrokerImport`; `.to_extraction()` gives a `broker_statement` document
+(`layout` `neutral_csv_v1`, `source` `csv`, one item per trade with the rule pack's fields `instrument`, `asset_kind`,
+`trade_date`, `proceeds`, `cost`, `currency`, `tax_year`, and `isin`, `venue`, `income_code`, `regulated_market` when
+given). **The layout is our own**, not a broker's: no broker export could be confirmed from a primary source, and
+`skills/tax-law/bg-source-documents` only says "prefer CSV". The person (or the client's help text) reshapes a broker export
+into it.
+
+- Header (case and space insensitive, any order, no other column): required `trade_date` (`YYYY-MM-DD`, 2000 to 2100),
+  `instrument`, `asset_kind` (`shares`, `government_bonds`, `bonds`, `derivatives`, `other`, `crypto`, `forex`), `currency`
+  (3 capital letters), `proceeds`, `cost`; optional `isin` (ISO 6166 checksum), `venue`, `regulated_market` (`yes`, `no`,
+  empty), `income_code` (`508`, `5082`, `509`).
+- Amounts: `Decimal` from `[0-9]{1,15}(.[0-9]{1,8})?` only (no sign, exponent, separators, other scripts' digits); never
+  floats; nothing is converted to euro and no tax or gain is computed (rule pack and tax-engine).
+- Limits: 2 MiB, 5000 rows, 20 columns, 200 characters per cell. Encoding UTF-8 with or without BOM; UTF-16, cp1251 and NUL
+  bytes are refused. Text cells starting with `= + - @ | %`, tab or CR, or holding a control character or line break, are
+  refused (a spreadsheet would run them); nothing is echoed back.
+- Strict: any problem refuses the whole file with `BrokerCsvError.issues` (row, column, code; at most 50; never the cell text).
+- **Open (needs other services):** the upload route and `text/csv` in `ALLOWED_TYPES` and the pre-signed PUT; the contract in
+  `openapi/document.yaml` and the `document.extracted` shape for a list of items (events carry one `fields` list per
+  document today); filing-service creating one `broker_statement` document per item; the client's CSV picker and a
+  help text with the column list and a template file; a flag (`documents.broker_csv`) to switch it on; a worker path (no OCR,
+  parse in the API or the worker); a firm-files variant if wanted.
 
 ## Extraction versions (PV18)
 
@@ -195,8 +225,13 @@ A failure in any step naks; the step is repeatable (M14).
   Tesseract version (pin it).
 - Degradation suite: the same samples rotated, skewed, shadowed, low-resolution,
   folded — generated synthetically from clean pages.
-- Fuzzing of the upload validator with malformed PDFs and polyglot files.
-- Determinism test: same input twice → byte-identical output.
+- Fuzzing of the upload validator with malformed PDFs and polyglot files (K24): `tests/test_fuzz_uploads.py` over the
+  seeded corpus of `tests/fuzz_corpus.py` (truncated, bit-flipped, wrong magic, polyglots, pixel bombs, Flate and zip
+  bombs, 31 to 5000 pages, odd page trees and page sizes). Every case must give a result with a final status or a
+  `ScanError` (the worker fails the document as `unreadable`) within 30 s; any other exception (the worker would retry it
+  until `processing_error`) or a timeout fails the test.
+- Determinism test (K24): same input again, in a fresh process and under other hash seeds → identical `to_json()` and
+  identical prepared pages (`tests/test_determinism.py`).
 
 ## Data export (M14)
 

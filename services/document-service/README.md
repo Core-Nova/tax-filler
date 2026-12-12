@@ -95,6 +95,20 @@ Environment variables read in `src/docscan/api/config.py` (defaults are for loca
 `PRACTICE_SUBJECT_PREFIX` (`practice`); `DOCUMENT_FLAGS_ENABLED` (empty: flags this environment turns on for everyone, e.g. `firm.files`; other keys are ignored with a warning). Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`.
 Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files").
 
+## Hostile uploads, determinism, broker CSV (K24, K19)
+
+- `src/docscan/upload_check.py`: header-level limits shared by `complete` (API and firm files) and `scan()`: magic bytes,
+  at most 64 million pixels read from the picture header, at most 30 pages, page sides at most 14 400 pt, a PDF page
+  drawn at most 25 million pixels (the DPI drops for a huge page), no PDF stream that inflates past 48 MiB (800 MiB in
+  all). A refused file gets the contract codes `unsupported_file_type`, `unreadable_file` or `too_many_pages`.
+- Tests: `tests/test_fuzz_uploads.py` (about 185 cases from `tests/fuzz_corpus.py`, fixed seed 20260524, about 25 s: every
+  case ends in a result with a final status or a `ScanError` within 30 s), `tests/test_upload_check.py`,
+  `tests/test_determinism.py` (same bytes, same JSON, in-process and in fresh processes with other hash seeds),
+  `tests/service/test_hostile_uploads.py` (through the API and the worker).
+- `src/docscan/brokercsv.py`: reads sales of securities from our own neutral CSV (no broker layout is confirmed from a
+  primary source). Columns, limits and rules are in its docstring and in SKILL.md; `tests/test_broker_csv.py`. It is not
+  wired to an upload route yet.
+
 ## Quality gates
 
 - ruff `PLR0913` (max 5 arguments) and `PLR1702` (max 3 nested blocks, a preview rule enabled

@@ -17,6 +17,7 @@ from .checks import CheckOutcome, corroborated_fields, run_checks
 from .classify import UNKNOWN, Classification, classify
 from .extract import ExtractResult, FieldResult, cap_unverified, extract
 from .templates import OcrHints, Template, load_templates
+from .upload_check import UploadRejected, inspect_upload, render_scale, sniff_kind
 from .words import PageWords, Word
 
 MAX_BYTES = 20 * 1024 * 1024
@@ -77,12 +78,9 @@ def default_templates() -> tuple[Template, ...]:
 
 
 def sniff(data: bytes) -> str:
-    if data[:5] == b"%PDF-":
-        return "pdf"
-    if data[:8] == b"\x89PNG\r\n\x1a\n":
-        return "image"
-    if data[:3] == b"\xff\xd8\xff":
-        return "image"
+    kind = sniff_kind(data)
+    if kind is not None:
+        return "pdf" if kind == "pdf" else "image"
     raise ScanError("unsupported file type (expected PDF, JPEG or PNG)")
 
 
@@ -91,7 +89,8 @@ def render_pdf_pages(pdf_bytes: bytes, dpi: int = RENDER_DPI) -> list[np.ndarray
     try:
         out = []
         for i in range(min(len(pdf), MAX_PAGES)):
-            pil = pdf[i].render(scale=dpi / 72).to_pil().convert("L")
+            width, height = pdf[i].get_size()
+            pil = pdf[i].render(scale=render_scale(width, height, dpi)).to_pil().convert("L")
             out.append(np.asarray(pil))
         return out
     finally:
@@ -135,6 +134,10 @@ def scan(
     if len(file_bytes) > MAX_BYTES:
         raise ScanError("file larger than 20 MB")
     kind = sniff(file_bytes)
+    try:
+        inspect_upload(file_bytes, MAX_PAGES)
+    except UploadRejected as exc:
+        raise ScanError(exc.message) from exc
     tpls = list(templates if templates is not None else default_templates())
 
     prepared: list[np.ndarray] = []
@@ -155,7 +158,10 @@ def scan(
         except Exception as exc:  # corrupt or malicious PDFs surface many parser exceptions
             raise ScanError(f"could not read PDF ({type(exc).__name__})") from exc
     else:
-        arr = cv2.imdecode(np.frombuffer(file_bytes, np.uint8), cv2.IMREAD_COLOR)
+        try:
+            arr = cv2.imdecode(np.frombuffer(file_bytes, np.uint8), cv2.IMREAD_COLOR)
+        except cv2.error as exc:
+            raise ScanError("could not decode image") from exc
         if arr is None:
             raise ScanError("could not decode image")
         pages, prepared = _ocr_images([arr])
