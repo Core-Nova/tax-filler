@@ -8,6 +8,7 @@ import bg.taxfiller.messaging.CreateTask
 import bg.taxfiller.messaging.DocumentReceived
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmInvoiceEvent
+import bg.taxfiller.messaging.MemberAbsenceRemoved
 import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.MemberJoined
@@ -24,9 +25,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.SmartLifecycle
 
 /**
- * identity's `identity.member.joined.v1`, `identity.member.deactivated.v1` and `identity.member.absence_set.v1` into
- * the member projections. A payload
- * that cannot be read throws, so the consumer retries and finally gives up with a log line naming the subject only.
+ * identity's `identity.member.joined.v1`, `.deactivated.v1`, `.absence_set.v1` and `.absence_removed.v1` into the
+ * member projections. A payload that cannot be read throws, so the consumer retries and finally gives up with a log line naming the subject only.
  */
 class MemberEventsListener(
     private val members: MemberStatusService,
@@ -39,6 +39,10 @@ class MemberEventsListener(
 
     fun onAbsenceSet(event: Event) {
         members.absenceSet(json.readValue(event.data, MemberAbsenceSet::class.java))
+    }
+
+    fun onAbsenceRemoved(event: Event) {
+        members.absenceRemoved(json.readValue(event.data, MemberAbsenceRemoved::class.java))
     }
 
     fun onDeactivated(event: Event) {

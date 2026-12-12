@@ -203,7 +203,7 @@ export interface paths {
         put?: never;
         /**
          * Hide until a time
-         * @description Moves to `snoozed`; at `until` the item returns to `assigned` (or `new` when it had no assignee).
+         * @description Moves to `snoozed`; at `until` the item returns to `assigned` (or `new` when it had no assignee). When the assignee is away that day (Europe/Sofia), it wakes with their active cover instead, and `data.coveredFor` names the assignee who was away (AF05).
          */
         post: operations["snoozeTriageItem"];
         delete?: never;
@@ -263,7 +263,7 @@ export interface paths {
         put?: never;
         /**
          * Make the e-mail a task
-         * @description Asks work-service (command `work.create_task`) for a task linked to the item and records its id in `data.taskId` at once (the id is chosen here). The command carries ids, codes and the due date only: the `title` stays on the item, sealed (`data.taskTitle`), and the task holds a reference back (`sourceRef` `conversation:triage-item:{id}`, title `Task from a record`); the client shows the item's `taskTitle` (or subject) for it. The e-mail is not copied into the task. The assignee is `assigneeId`, else the item's, else the caller. The item becomes `done` with resolution `task`; a done item is 409 `transition_not_allowed`.
+         * @description Asks work-service (command `work.create_task`) for a task linked to the item and records its id in `data.taskId` at once (the id is chosen here). The command carries ids, codes and the due date only: the `title` stays on the item, sealed (`data.taskTitle`), and the task holds a reference back (`sourceRef` `conversation:triage-item:{id}`, title `Task from a record`); the client shows the item's `taskTitle` (or subject) for it. The e-mail is not copied into the task. The assignee is `assigneeId`, else the item's, else the caller; only an assignee taken from the item, other than the caller, gives way to their cover when away (AF05). The item becomes `done` with resolution `task`; a done item is 409 `transition_not_allowed`.
          */
         post: operations["triageItemToTask"];
         delete?: never;
@@ -980,6 +980,11 @@ export interface components {
             entityId?: string | null;
             /** Format: uuid */
             assigneeId?: string | null;
+            /**
+             * Format: uuid
+             * @description Account id of the member who was away when the system gave the item to their cover (AF05). Set by the service only, and kept when the item is reassigned later; left out when nobody was covered
+             */
+            readonly coveredFor?: string;
             /** Format: date-time */
             snoozedUntil?: string | null;
             /** @enum {string|null} */
@@ -1561,6 +1566,8 @@ export interface operations {
                 entity?: string;
                 /** @description Mailbox id */
                 mailbox?: string;
+                /** @description Account id of a member who was away: the items the system gave to their cover instead (`data.coveredFor`), so the returning member sees what was handled */
+                coveredFor?: string;
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
                 /** @description A field name, `-` in front for descending (`-due`) */

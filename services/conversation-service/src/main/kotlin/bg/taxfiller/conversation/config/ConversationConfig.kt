@@ -72,6 +72,7 @@ import bg.taxfiller.conversation.service.ThreadTagging
 import bg.taxfiller.conversation.service.TriageInputs
 import bg.taxfiller.conversation.service.TriageService
 import bg.taxfiller.conversation.service.TriageTasks
+import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.web.authz.PermissionGuard
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -247,7 +248,8 @@ class ConversationConfig {
         core: RecordCore,
         due: SnoozeSweepReader,
         events: ConversationEventRecorder,
-    ): SnoozeSweepService = SnoozeSweepService(core, due, events)
+        absences: AbsenceProjection,
+    ): SnoozeSweepService = SnoozeSweepService(core, due, events, absences)
 
     /** The provider webhook's inputs: the mailbox tokens, the messages taken in, the parser and the signature (secret from config). */
     @Bean

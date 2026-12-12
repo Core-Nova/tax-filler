@@ -15,7 +15,8 @@ and the NATS JetStream implementation (`Bus`, `DurableConsumer`). Commands are p
 `identity.grant.revoked.v1` (`GrantRevoked`, `GrantEndReason` `revoked` or `expired`); ids, scopes, years and times only.
 `FirmEvents` (AX04): stream `MEMBERS` (`identity.firm.>`, `identity.member.>`, 30 days), `identity.firm.created.v1`
 (`FirmCreated`), `identity.member.joined.v1` (`MemberJoined`), `identity.member.deactivated.v1` (`MemberDeactivated`) and
-`identity.member.absence_set.v1` (`MemberAbsenceSet`); ids, firm role keys and dates only.
+`identity.member.absence_set.v1` (`MemberAbsenceSet`) and `identity.member.absence_removed.v1`
+(`MemberAbsenceRemoved`); ids, firm role keys and dates only.
 `PracticeEvents` (AX06): stream `PRACTICE` (`practice.>`, 30 days), `practice.client.status_changed.v1`
 (`ClientStatusChanged`), `practice.client.access_changed.v1` (`ClientAccessChanged`: `restricted` and the account ids
 assigned), `practice.engagement.created.v1` and `.ended.v1` (`EngagementChanged`: entity, service key, period code),

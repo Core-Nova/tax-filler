@@ -46,6 +46,7 @@ EVENT_VERSIONS: dict[str, int] = {
     "identity.member.joined.v1": 1,
     "identity.member.deactivated.v1": 1,
     "identity.member.absence_set.v1": 1,
+    "identity.member.absence_removed.v1": 1,
     "identity.firm.contact_joined.v1": 1,
     "practice.client.status_changed.v1": 1,
     "practice.client.access_changed.v1": 1,

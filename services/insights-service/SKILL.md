@@ -59,7 +59,7 @@ defaults (`taxfiller.insights.today.*`), not tax rules.
   requested/answered, timesheet submitted/approved, deadline due soon/missed (producer not built yet); compliance AML
   submitted/high risk/approved/re-review due; billing firm invoice issued/paid/overdue/credited. work-service's job
   events name `preparerId`, `reviewerId` and `due`, and its timesheet events `minutes`, since AX12 (additive, version 1);
-  a job event from before keeps what the row had. Since slice B also identity absence set; work job planned (new job,
+  a job event from before keeps what the row had. Since slice B also identity absence set (and, AF05, removed); work job planned (new job,
   due date or budget changed) and time entry changed; conversation triage item created/changed; the search feed
   upserted/removed (no producer yet).
 - **Triage** comes from `conversation.triage.item_created.v1` and `conversation.triage.item_changed.v1` (AX12: every
@@ -103,7 +103,9 @@ days; planned = budget − time spent of open jobs due that week, never below ze
 `/v1/capacity` uses too; `taxfiller.insights.reports.hours-per-day` must equal work's
 `taxfiller.work.capacity.hours-per-day` (both 8). Budgets come from `work.job.planned.v1`, time spent from
 `work.time_entry.changed.v1` (summed per job here), absences from `identity.member.absence_set.v1` (memberships turned
-into account ids through `member_directory`, from `identity.member.joined.v1`).
+into account ids through `member_directory`, from `identity.member.joined.v1`). `identity.member.absence_removed.v1`
+(AF05) empties the dates of the `absence_fact` row (V4): the days count again, and the row stays so that a late or
+redelivered `absence_set` does not bring the absence back.
 
 `GET /v1/search?q=&type=&limit=` (`client.read`; 400 `query_too_short`, `query_too_long`, `invalid_type`,
 `invalid_limit`): `search_doc`, PostgreSQL only (design: measure before a search cluster). The label is stored with

@@ -15,7 +15,8 @@ import java.util.UUID
  * chosen here, so the item names it at once; the command carries ids, codes and the due date only. The task's title
  * is personal text: it stays on the item, sealed with its subject and sender (`taskTitle`), and the task holds a
  * reference back (`sourceRef` `conversation:triage-item:{id}`, the record reference shape of comments), so no text crosses the event. The assignee is the one
- * named, else the item's, else the caller.
+ * named, else the item's, else the caller. Only the item's is the system's choice: work-service gives that task to the
+ * cover when the member is away (AF05), while a person named or taking the task themselves is kept.
  */
 class TriageTasks(
     private val sealed: SealedFields,
@@ -41,6 +42,9 @@ class TriageTasks(
             val values = kind.sealedFields.associateWith { field -> opened.path(field).takeIf { it.isTextual }?.asText() }
             sealed.seal(kind, item.firmId, item.id, values + (kind.TASK_TITLE to title))
         }
+        val named = uuid(input, ASSIGNEE_ID)
+        val inherited = uuidIn(item.data, kind.ASSIGNEE_ID)
+        val self = caller.principal?.subject?.let(::parse)
         val command =
             TaskCommand(
                 firmId = item.firmId,
@@ -48,8 +52,9 @@ class TriageTasks(
                 sourceRef = "conversation:triage-item:${item.id}",
                 clientId = item.clientId,
                 entityId = uuidIn(item.data, kind.ENTITY_ID),
-                assigneeId = uuid(input, ASSIGNEE_ID) ?: uuidIn(item.data, kind.ASSIGNEE_ID) ?: caller.principal?.subject?.let(::parse),
+                assigneeId = named ?: inherited ?: self,
                 due = date(input),
+                assigneeChosen = named != null || inherited == null || inherited == self,
             )
         events.taskRequested(caller.eventActorId, command)
     }

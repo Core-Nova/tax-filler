@@ -150,6 +150,9 @@ object TriageItemKind : RecordKind {
     const val TO_TASK = "to-task"
 
     const val ASSIGNEE_ID = "assigneeId"
+
+    /** The account of the member who was away when the system gave the item to their cover (AF05); server-owned. */
+    const val COVERED_FOR = "coveredFor"
     const val SNOOZED_UNTIL = "snoozedUntil"
     const val RESOLUTION = "resolution"
     const val CLIENT_ID = "clientId"

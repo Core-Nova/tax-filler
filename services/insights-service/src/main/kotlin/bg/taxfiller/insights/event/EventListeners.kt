@@ -25,6 +25,7 @@ import bg.taxfiller.messaging.JobAssigned
 import bg.taxfiller.messaging.JobPlanned
 import bg.taxfiller.messaging.JobStatusChanged
 import bg.taxfiller.messaging.KepExpiring
+import bg.taxfiller.messaging.MemberAbsenceRemoved
 import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.MemberJoined
@@ -59,6 +60,12 @@ class MemberEventsListener(
     fun onAbsenceSet(event: Event) {
         val away = json.readValue(event.data, MemberAbsenceSet::class.java)
         facts.absence(AbsenceSnapshot(away.firmId, away.absenceId, away.memberId, away.fromDate, away.toDate, away.occurredAt))
+    }
+
+    /** `identity.member.absence_removed.v1`: the days count as working days again. */
+    fun onAbsenceRemoved(event: Event) {
+        val removed = json.readValue(event.data, MemberAbsenceRemoved::class.java)
+        facts.absenceRemoved(removed.firmId, removed.absenceId, removed.memberId, removed.occurredAt)
     }
 
     fun onDeactivated(event: Event) {

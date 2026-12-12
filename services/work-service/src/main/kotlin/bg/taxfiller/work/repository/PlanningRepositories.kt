@@ -52,16 +52,8 @@ interface PlanningReader {
     fun jobSubjects(firmId: UUID): List<JobSubject>
 }
 
-/** Members as identity announces them: memberships, active members and absences (identity's member events). */
+/** Members as identity announces them, read for capacity (libs/records' `AbsenceProjection` writes them). */
 interface MemberCalendar {
-    fun membershipJoined(
-        firmId: UUID,
-        membershipId: UUID,
-        accountSub: String,
-    )
-
-    fun absenceSet(absence: MemberAbsenceRow)
-
     /** Account ids of the firm's active members (`member_status`). */
     fun activeMembers(firmId: UUID): List<String>
 
@@ -192,35 +184,6 @@ class JdbcPlanningReader(
 class JdbcMemberCalendar(
     private val jdbc: JdbcClient,
 ) : MemberCalendar {
-    override fun membershipJoined(
-        firmId: UUID,
-        membershipId: UUID,
-        accountSub: String,
-    ) {
-        jdbc
-            .sql(
-                "insert into member_directory (firm_id, membership_id, account_sub) values (?, ?, ?) " +
-                    "on conflict (firm_id, membership_id) do update set account_sub = excluded.account_sub",
-            ).params(firmId, membershipId, accountSub)
-            .update()
-    }
-
-    override fun absenceSet(absence: MemberAbsenceRow) {
-        jdbc
-            .sql(
-                "insert into member_absence (firm_id, absence_id, membership_id, from_date, to_date, cover_membership_id) " +
-                    "values (?, ?, ?, ?, ?, ?) on conflict (firm_id, absence_id) do update set membership_id = excluded.membership_id, " +
-                    "from_date = excluded.from_date, to_date = excluded.to_date, cover_membership_id = excluded.cover_membership_id",
-            ).params(
-                absence.firmId,
-                absence.absenceId,
-                absence.membershipId,
-                Date.valueOf(absence.fromDate),
-                Date.valueOf(absence.toDate),
-                absence.coverMembershipId,
-            ).update()
-    }
-
     override fun activeMembers(firmId: UUID): List<String> =
         jdbc
             .sql("select member_sub from member_status where firm_id = ? and active order by 1")

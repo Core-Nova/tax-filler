@@ -139,6 +139,7 @@ class JdbcRecordRepository(
             "channel" to f.channel,
             "thread" to f.thread?.toString(),
             "category" to f.category,
+            "coveredFor" to f.coveredFor,
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
             "viewer" to filter.viewerSub,
             "seeRestricted" to filter.seeRestricted,
@@ -156,6 +157,7 @@ class JdbcRecordRepository(
             "and (cast(:channel as text) is null or t.data ->> 'channel' = cast(:channel as text)) " +
             "and (cast(:thread as text) is null or t.data ->> 'threadId' = cast(:thread as text)) " +
             "and (cast(:category as text) is null or t.data ->> 'category' = cast(:category as text)) " +
+            "and (cast(:coveredFor as text) is null or t.data ->> 'coveredFor' = cast(:coveredFor as text)) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
             "and (cast(:seeRestricted as boolean) or not $HIDDEN_CLIENT)"

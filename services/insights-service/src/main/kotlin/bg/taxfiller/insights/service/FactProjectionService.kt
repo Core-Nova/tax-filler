@@ -42,6 +42,14 @@ class FactProjectionService(
 
     fun absence(absence: AbsenceSnapshot) = apply(absence.firmId, absence.at) { facts.saveAbsence(absence) }
 
+    /** The absence no longer holds; a late or repeated `absence_set` of the same id does not bring it back. */
+    fun absenceRemoved(
+        firmId: UUID,
+        absenceId: UUID,
+        membershipId: UUID,
+        at: Instant,
+    ) = apply(firmId, at) { facts.removeAbsence(firmId, absenceId, membershipId, at) }
+
     fun searchDoc(doc: SearchDocSnapshot) = apply(doc.firmId, doc.at) { facts.saveSearchDoc(doc) }
 
     private fun apply(

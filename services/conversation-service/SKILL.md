@@ -63,7 +63,18 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   restricted client's record is 404; lists leave them out.
 - **Access projection.** `practice.client.access_changed.v1` → `client_access`, `practice.portal.access_changed.v1` →
   `portal_access` (for the portal chat of slice B), `identity.member.joined.v1` / `.deactivated.v1` → `member_status`
-  (`member_inactive` at once). The guard reads it through `FirmScopedFacts`. Member ids are account ids (token `sub`).
+  (`member_inactive` at once) and `member_directory` (membership id → account id). The guard reads it through `FirmScopedFacts`. Member ids are account ids (token `sub`).
+- **Absence and cover** (AF05). identity's `identity.member.absence_set.v1` / `.absence_removed.v1` → `member_absence`
+  (V4, libs/records' `AbsenceProjection`; the event's account ids also fill `member_directory`, for members who joined
+  before it was kept). A removed absence keeps its row without dates, so a late or redelivered `absence_set` does not
+  bring it back. The snooze sweep, the only place the system gives an item to a member, wakes an item whose assignee
+  is away today (Europe/Sofia) with their cover as `assigneeId` and the absent member's account id in the read-only
+  `coveredFor` (history names both fields). The rule is libs/records' `AbsenceCover`: an active cover who, for a
+  restricted client, is assigned to it (roles are not known here); a cover who is away too hands on once, never back;
+  else the assignee stays. `assign` is a person's choice and is kept; items assigned before the absence do not move
+  (the cover finds them with `assignee=`). `coveredFor` stays when the item is reassigned (a later absence replaces it)
+  and is a list filter. `to-task` sends `assigneeChosen: false` only when the assignee came from the item and is not the
+  caller, and then work-service applies the same rule to the task.
 - **Events** through the outbox (relay every 2 s, stream `CONVERSATION`, `conversation.>`):
   `conversation.message.received.v1` (message, thread, client when filed, channel) and
   `conversation.triage.item_created.v1` (item, channel) per inbound message, `conversation.message.received.v1` with
@@ -76,7 +87,7 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   can fetch admin-service's snapshot, an environment turns it on with `CONVERSATION_FLAGS_ENABLED=firm.conversation`.
 - Lists page by offset behind an opaque cursor. Triage: oldest unassigned first by default; `sort` `name`,
   `createdAt`, `updatedAt`, `status`, `receivedAt`; filters `status`, `assignee`, `client`, `entity`, `mailbox`.
-  Mailboxes: `status`, `kind`.
+  Triage also filters on `coveredFor` (AF05). Mailboxes: `status`, `kind`.
 
 - **Threads.** `q` is a whole subject (case ignored), matched through `subjectIndex` (keyed HMAC of the lower-case
   subject, like the triage sender index; never in a response or a history line): no partial match, since subjects are
@@ -151,7 +162,7 @@ bounce webhook.
 ## Tests
 
 `MailboxTest` (inbound address once, idempotent retry, permissions, duplicate, If-Match, moves, history, delete),
-`TriageTest` (commands and guards, history, snooze sweep, filing and restricted clients, priority, bulk, `q`),
+`AbsenceCoverTest` (who gets an item the sweep wakes, `coveredFor`, removed absences, RLS), `TriageTest` (commands and guards, history, snooze sweep, filing and restricted clients, priority, bulk, `q`),
 `InboundTest` (signature, time, token, size, repeats, replies, paused mailbox, sealed storage, events),
 `IsolationAndEventsTest` (RLS, member and portal events, relay), `ThreadMessageTest` (thread reads, `q`, edits,
 moves, chat for members and portal contacts, read state, restricted clients, events, RLS), `CommentTest` (mentions and

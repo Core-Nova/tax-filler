@@ -9,13 +9,13 @@ import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.StreamSpec
 import bg.taxfiller.messaging.WorkEvents
+import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.work.event.BillingEventsListener
 import bg.taxfiller.work.event.MemberEventsListener
 import bg.taxfiller.work.event.PracticeEventsListener
 import bg.taxfiller.work.event.WorkCommandListener
 import bg.taxfiller.work.event.WorkEventConsumers
-import bg.taxfiller.work.repository.MemberCalendar
 import bg.taxfiller.work.service.AccessEventsService
 import bg.taxfiller.work.service.FirmTransactions
 import bg.taxfiller.work.service.JobFactory
@@ -35,10 +35,10 @@ class EventListenersConfig {
     @Bean
     fun memberEventsListener(
         projection: AccessProjection,
-        calendar: MemberCalendar,
+        absences: AbsenceProjection,
         transactions: FirmTransactions,
         json: ObjectMapper,
-    ): MemberEventsListener = MemberEventsListener(MemberStatusService(projection, calendar, transactions), json)
+    ): MemberEventsListener = MemberEventsListener(MemberStatusService(projection, absences, transactions), json)
 
     @Bean
     fun practiceEventsListener(
@@ -83,6 +83,7 @@ class EventConsumerConfig {
                 runner(props, identity, "work-identity-member-joined", FirmEvents.MEMBER_JOINED, members::onJoined),
                 runner(props, identity, "work-identity-member-deactivated", FirmEvents.MEMBER_DEACTIVATED, members::onDeactivated),
                 runner(props, identity, "work-identity-member-absence-set", FirmEvents.ABSENCE_SET, members::onAbsenceSet),
+                runner(props, identity, "work-identity-member-absence-removed", FirmEvents.ABSENCE_REMOVED, members::onAbsenceRemoved),
                 runner(
                     props,
                     practiceStream,

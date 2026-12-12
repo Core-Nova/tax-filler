@@ -110,7 +110,7 @@ person only (a delegated token gets 403 `owner_in_person_required`); `DELETE /v1
 
 `user.registered`, `user.verified`, `user.deleted`, `user.login_failed` (the design name is `login.failed`, for abuse
 detection), `identity.grant.created.v1`, `identity.grant.revoked.v1` (PV10; the design names were `delegation.granted` and
-`delegation.revoked`; stream `GRANTS`), the firm events `identity.firm.created.v1` and `identity.member.joined|deactivated|absence_set.v1`
+`delegation.revoked`; stream `GRANTS`), the firm events `identity.firm.created.v1` and `identity.member.joined|deactivated|absence_set|absence_removed.v1`
 (AX04, stream `MEMBERS`), `accountant.verified` (not built). All but the last are outbox events (see "Account events:
 the outbox").
 
@@ -178,7 +178,7 @@ deliver (see `scripts/smoke-identity.mjs`).
   never a token with `act` (403 `staff_role_required`; no second factor: `second_factor_required`; a token not issued
   to the admin client, `azp` ≠ `taxfiller-admin`: `staff_client_required`, PV12). A refusal there is
   audited by `AuthzConfig.adminDenialAudit` with the permission key as action (`action=admin.users.read ...
-  outcome=refused:staff_role_required`); the old codes `support_or_admin_required` and `admin_required` are gone.
+outcome=refused:staff_role_required`); the old codes `support_or_admin_required` and `admin_required` are gone.
 - Sessions, refresh tokens and the signing keys are in the database and survive restarts and are shared by all replicas (see "Sessions and refresh tokens" and "Signing keys").
 - Development: with profile `dev` or `local`, `DevSeedRunner` makes admin@, support@ and
   analyst@example.test with random passwords in the git-ignored `dev-admins.env`.
@@ -247,7 +247,7 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
   minutes on start. admin-, audit- and notification-service decide no permission a delegate can hold, so they do not follow it.
 - **`POST /v1/authz/check`** (D18, `@NoPermission`: it answers about the caller's own token and reads no stored record): body
   `{permission, resource {type, id, owner?, taxYear?, country?, locked?}}`, answer `{decision, relationship, bundle,
-  needsSecondApprover, reason}` (always 200); unknown permission 400 `unknown_permission`. Recorded like every decision.
+needsSecondApprover, reason}` (always 200); unknown permission 400 `unknown_permission`. Recorded like every decision.
 
 ## Firm tenancy (AX04)
 
@@ -272,7 +272,7 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
   `practice.portal.access_changed.v1`, kept in `portal_contact` (durable `identity-practice-portal-access-changed`, switch
   `taxfiller.identity.firms.consumer-enabled`; an older event never overwrites a newer one; removed or deleted also cancels
   open invitations). **The claim**: `ws` with `ws_roles: ["contact"]` only when the active firm has an active access linked
-  to the account, *and* an invitation to that access which this account accepted, *and* no membership of the person there,
+  to the account, _and_ an invitation to that access which this account accepted, _and_ no membership of the person there,
   active or ended. `FirmService.activeWorkspace` answers a member's roles or only `contact`, never both. Removing the access
   or deactivating the contact takes the claim away at the next refresh; until then every service refuses by its own
   `portal_access` projection. Which client groups and entities a contact sees is never in the token.
@@ -291,7 +291,8 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
   `POST /v1/invites/accept {code}` (`firm.join`, in person): the account's address must be the invited one, else 404
   `invitation_not_found` like any unusable code; creates or reactivates the membership (an active member: 409 `already_member`).
 - **Absences** `GET|POST /v1/absences`, `DELETE /v1/absences/{id}` (`firm.read`; the service allows one's own, or anyone's with
-  `firm.members.manage`, else 403 `permission_missing`). Dates and membership ids only; `member.absence_set` on create.
+  `firm.members.manage`, else 403 `permission_missing`). Dates and membership ids only; `member.absence_set`
+  on create, `member.absence_removed` on delete (AF05). An absence is never edited: a change is a removal and a new one.
 - **Second factor**: `MfaPolicy` makes every account with an active membership pass (or first enrol) the second factor at sign-in,
   as staff do.
 - **Firm grants**: `POST /v1/delegations/invitations/accept {code, forFirm: true}` (`DelegationAcceptanceService`) gives the grant to
@@ -301,7 +302,9 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
   under a revoked grant (`grant_expired`), other roles `permission_missing`; no ACCOUNTANT platform role is needed for a firm grant.
   `GET /v1/delegations` `held` includes the grants of the caller's active firm; an active partner of the firm may end a firm grant.
 - Events: `identity.firm.created.v1`, `identity.member.joined.v1`, `identity.member.deactivated.v1`,
-  `identity.member.absence_set.v1` through the outbox, stream `MEMBERS` (`libs/messaging` `FirmEvents`); ids, role keys, dates.
+  `identity.member.absence_set.v1` (membership ids and, since AF05, the two members' account ids `userId` and
+  `coverUserId`) and `identity.member.absence_removed.v1` (AF05) through the outbox, stream `MEMBERS` (`libs/messaging`
+  `FirmEvents`); ids, role keys, dates.
 
 ## Break-glass (PV13)
 
@@ -390,7 +393,7 @@ the grace window covers the replay.
 ## Web hardening: headers, CORS, cookie (D19)
 
 - **Headers** on every response of both filter chains (`SecurityHeaders`): `Content-Security-Policy: default-src 'self'; frame-ancestors
-  'none'; form-action 'self' http://localhost:*` (the `localhost` form-action is for the development redirect), `X-Frame-Options: DENY`,
+'none'; form-action 'self' http://localhost:*` (the `localhost` form-action is for the development redirect), `X-Frame-Options: DENY`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` with camera, microphone, geolocation,
   payment, usb and interest-cohort all empty, no-store cache headers. `Strict-Transport-Security` (one year, includeSubDomains)
   only when the issuer is https; a plain-http development issuer never sends it.

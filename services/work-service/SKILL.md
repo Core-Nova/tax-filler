@@ -100,6 +100,17 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   and never twice per task id; nothing for a firm with `firm.work` off. The command carries no text: the task is
   titled `Task from a record` and keeps `sourceRef` (`conversation:triage-item:{id}`, read-only, set by the service
   only), through which the client shows the source record's own title (the triage item's sealed `taskTitle`).
+- **Absence and cover** (AF05). identity's `identity.member.absence_set.v1` / `.absence_removed.v1` → `member_absence`
+  (dates and cover by membership id) and `member_directory`, written by libs/records' `AbsenceProjection`; a removed
+  absence keeps its row without dates, so a late or redelivered `absence_set` does not bring it back. A record the
+  **system** makes for a member who is away today (Europe/Sofia) goes to their cover (`AbsenceRouting`, called by
+  `TaskFactory` and `JobFactory`; the rule is libs/records' `AbsenceCover`): the cover is active and, for a restricted
+  client, assigned to it (a partner's role is not known here); a cover who is away too hands on once, never back; else
+  the assignee stays. `work.create_task` with `assigneeChosen: true` (a person named the assignee), everything
+  a member creates or assigns, and records assigned before the absence never move. A job's reviewer never becomes its
+  preparer this way; no event names a preparer today, so the jobs the system makes are still unassigned. The record
+  keeps the absent member's account id in the read-only `coveredFor` (tasks and jobs; it stays when the record is
+  reassigned), and the lists of both filter on it: what the cover handled, for the member who is back.
 - **Money.** A job's `fee` is in the currency of its period's year (`Currency.forTaxYear`, `wrong_currency`).
 - **Events** through the outbox (`outbox_event`, relay every 2 s, stream `WORK`, `work.>`): `work.job.status_changed.v1`
   on every move (client, from, to, preparer and reviewer), `work.job.assigned.v1` when preparer or reviewer change,
@@ -143,8 +154,8 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   most 26): `taxfiller.work.capacity.hours-per-day` (8) on Monday to Friday less the days of identity's absences
   (`identity.member.absence_set.v1` → `member_absence`, membership ids mapped to account ids through
   `member_directory`, filled from `identity.member.joined.v1`), against the unspent budget (`budgetHours` −
-  `spentHours`) of the member's open jobs (as preparer) due that week. Members: active members plus preparers. Not
-  known here: public holidays, part-time hours, recurring admin, removed absences (identity announces none yet).
+  `spentHours`) of the member's open jobs (as preparer) due that week. Members: active members plus preparers. A removed
+  absence counts no more (AF05). Not known here: public holidays, part-time hours, recurring admin.
 - **Deadlines.** One per entity, `ruleKey`, `year` and `period` (code check and unique index; 409 `duplicate`); a
   `jobId` gives the client group. `POST /v1/deadlines/generate?year=` (`firm.manage`) reads the year's rule pack
   `deadlines` section through `DeadlineSource` (`TaxEngineDeadlineSource`: tax-engine `GET /v1/{year}/deadlines`,
@@ -183,7 +194,7 @@ deadline scheduler events, and a template store for `work.create_from_template`.
 `RequestTest` (items, reminders, job document count), `MeetingTest` (slots booked and freed), `NraLetterTest`,
 `ApprovalTest` (request-approval, the portal answer moving the job, approvals by hand), `TimeTest` (entries,
 job hours, the week's totals, submit / approve / send back, locks, access), `DeadlineTest` (record pattern and
-generation from `FakeDeadlineSource`), `CapacityTest` (absences and joined events, planned hours), `AutomationTest`
+generation from `FakeDeadlineSource`), `CapacityTest` (absences set and removed, joined events, planned hours), `AbsenceCoverTest` (who gets a system-made task, `coveredFor`), `AutomationTest`
 (rule checks, runs at once, later, repeated and cancelled, `proposal.signed`), `PlanningIsolationTest` (RLS on
 slice C's tables, generation 404 with its flag off),
 `IsolationAndEventsTest` (RLS, member events, jobs from a signed proposal and from the command, portal projection,

@@ -242,6 +242,7 @@ paths:
         - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
         - { name: entity, in: query, required: false, description: "Entity id", schema: { type: string, format: uuid } }
         - { name: mailbox, in: query, required: false, description: "Mailbox id", schema: { type: string, format: uuid } }
+        - { name: coveredFor, in: query, required: false, description: "Account id of a member who was away: the items the system gave to their cover instead (`data.coveredFor`), so the returning member sees what was handled", schema: { type: string, format: uuid } }
         - { $ref: '#/components/parameters/Query' }
         - { $ref: '#/components/parameters/Sort' }
         - { $ref: '#/components/parameters/Cursor' }
@@ -357,7 +358,7 @@ paths:
       operationId: snoozeTriageItem
       summary: Hide until a time
       description: |
-        Moves to `snoozed`; at `until` the item returns to `assigned` (or `new` when it had no assignee).
+        Moves to `snoozed`; at `until` the item returns to `assigned` (or `new` when it had no assignee). When the assignee is away that day (Europe/Sofia), it wakes with their active cover instead, and `data.coveredFor` names the assignee who was away (AF05).
       x-permission: triage.manage
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -447,7 +448,7 @@ paths:
       operationId: triageItemToTask
       summary: Make the e-mail a task
       description: |
-        Asks work-service (command `work.create_task`) for a task linked to the item and records its id in `data.taskId` at once (the id is chosen here). The command carries ids, codes and the due date only: the `title` stays on the item, sealed (`data.taskTitle`), and the task holds a reference back (`sourceRef` `conversation:triage-item:{id}`, title `Task from a record`); the client shows the item's `taskTitle` (or subject) for it. The e-mail is not copied into the task. The assignee is `assigneeId`, else the item's, else the caller. The item becomes `done` with resolution `task`; a done item is 409 `transition_not_allowed`.
+        Asks work-service (command `work.create_task`) for a task linked to the item and records its id in `data.taskId` at once (the id is chosen here). The command carries ids, codes and the due date only: the `title` stays on the item, sealed (`data.taskTitle`), and the task holds a reference back (`sourceRef` `conversation:triage-item:{id}`, title `Task from a record`); the client shows the item's `taskTitle` (or subject) for it. The e-mail is not copied into the task. The assignee is `assigneeId`, else the item's, else the caller; only an assignee taken from the item, other than the caller, gives way to their cover when away (AF05). The item becomes `done` with resolution `task`; a done item is 409 `transition_not_allowed`.
       x-permission: triage.manage
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1580,6 +1581,7 @@ components:
         clientId: { type: [string, 'null'], format: uuid }
         entityId: { type: [string, 'null'], format: uuid }
         assigneeId: { type: [string, 'null'], format: uuid }
+        coveredFor: { type: string, format: uuid, readOnly: true, description: 'Account id of the member who was away when the system gave the item to their cover (AF05). Set by the service only, and kept when the item is reassigned later; left out when nobody was covered' }
         snoozedUntil: { type: [string, 'null'], format: date-time }
         resolution: { type: [string, 'null'], enum: [replied, task, filed, archived, null] }
         taskId: { type: [string, 'null'], format: uuid, description: 'The work-service task made by `to-task`' }

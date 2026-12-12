@@ -82,6 +82,7 @@ export const FIRM_EVENT_TYPES: Record<string, { type: string; idField: string }>
   'identity.member.joined.v1': { type: 'member.changed', idField: 'userId' },
   'identity.member.deactivated.v1': { type: 'member.changed', idField: 'userId' },
   'identity.member.absence_set.v1': { type: 'absence.changed', idField: 'absenceId' },
+  'identity.member.absence_removed.v1': { type: 'absence.changed', idField: 'absenceId' },
 };
 
 const DEACTIVATED = 'identity.member.deactivated.v1';

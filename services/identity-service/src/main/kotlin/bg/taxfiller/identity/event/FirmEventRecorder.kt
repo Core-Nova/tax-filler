@@ -6,6 +6,7 @@ import bg.taxfiller.identity.model.Membership
 import bg.taxfiller.messaging.ContactJoined
 import bg.taxfiller.messaging.FirmCreated
 import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.MemberAbsenceRemoved
 import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.MemberJoined
@@ -34,7 +35,15 @@ interface FirmEventRecorder {
         actor: UUID,
     )
 
+    /** [userId] and [coverUserId] are the accounts of the absent and the covering membership. */
     fun absenceSet(
+        absence: Absence,
+        userId: UUID,
+        coverUserId: UUID?,
+        actor: UUID,
+    )
+
+    fun absenceRemoved(
         absence: Absence,
         actor: UUID,
     )
@@ -79,6 +88,8 @@ class OutboxFirmEventRecorder(
 
     override fun absenceSet(
         absence: Absence,
+        userId: UUID,
+        coverUserId: UUID?,
         actor: UUID,
     ) {
         val id = UUID.randomUUID()
@@ -93,8 +104,19 @@ class OutboxFirmEventRecorder(
                 fromDate = absence.startsOn,
                 toDate = absence.endsOn,
                 coverMemberId = absence.coverMembershipId,
+                userId = userId,
+                coverUserId = coverUserId,
             )
         add(id, FirmEvents.ABSENCE_SET, payload)
+    }
+
+    override fun absenceRemoved(
+        absence: Absence,
+        actor: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        val payload = MemberAbsenceRemoved(id, clock.instant(), absence.firmId, actor, absence.membershipId, absence.id)
+        add(id, FirmEvents.ABSENCE_REMOVED, payload)
     }
 
     override fun contactJoined(

@@ -29,7 +29,16 @@ interface FactRepository {
 
     fun saveTimeEntry(entry: TimeEntrySnapshot)
 
+    /** Keeps [absence] unless it was removed already. */
     fun saveAbsence(absence: AbsenceSnapshot)
+
+    /** Drops the dates of [absenceId]; the row stays so that an older event cannot bring the absence back. */
+    fun removeAbsence(
+        firmId: UUID,
+        absenceId: UUID,
+        membershipId: UUID,
+        at: Instant,
+    )
 
     /** Membership [membershipId] (identity) is account [accountSub]: absences name memberships. */
     fun saveMembership(

@@ -132,6 +132,20 @@ class AccessProjection(
         return FirmContext(inactiveMembers = inactive, restrictedClients = restricted, portalAccess = portalAccess)
     }
 
+    /**
+     * Whether work on a record of [clientId] (null: of no client) may be given to [memberSub]: not deactivated here, and
+     * assigned to the client when it is restricted. The firm is bound by the caller.
+     */
+    fun mayTake(
+        firmId: UUID,
+        memberSub: String,
+        clientId: UUID?,
+    ): Boolean {
+        if (isInactive(firmId, memberSub)) return false
+        val members = clientId?.let { restrictedMembers(firmId, it.toString())[it.toString()] }
+        return members == null || memberSub in members
+    }
+
     private fun isInactive(
         firmId: UUID,
         sub: String,

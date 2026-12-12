@@ -12,6 +12,7 @@ import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.StreamSpec
+import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.records.AccessProjection
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -24,9 +25,10 @@ class EventListenersConfig {
     @Bean
     fun memberEventsListener(
         projection: AccessProjection,
+        absences: AbsenceProjection,
         transactions: FirmTransactions,
         json: ObjectMapper,
-    ): MemberEventsListener = MemberEventsListener(MemberStatusService(projection, transactions), json)
+    ): MemberEventsListener = MemberEventsListener(MemberStatusService(projection, absences, transactions), json)
 
     @Bean
     fun practiceEventsListener(
@@ -52,6 +54,14 @@ class EventConsumerConfig {
             listOf(
                 runner(props, identity, "conversation-identity-member-joined", FirmEvents.MEMBER_JOINED, members::onJoined),
                 runner(props, identity, "conversation-identity-member-deactivated", FirmEvents.MEMBER_DEACTIVATED, members::onDeactivated),
+                runner(props, identity, "conversation-identity-member-absence-set", FirmEvents.ABSENCE_SET, members::onAbsenceSet),
+                runner(
+                    props,
+                    identity,
+                    "conversation-identity-member-absence-removed",
+                    FirmEvents.ABSENCE_REMOVED,
+                    members::onAbsenceRemoved,
+                ),
                 runner(
                     props,
                     practiceStream,

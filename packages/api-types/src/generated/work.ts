@@ -1387,6 +1387,11 @@ export interface components {
             fee?: components["schemas"]["Money"];
             /** @description Set by the system on a job created while an overdue invoice of its client group holds new work (billing's `pauseOnOverdue`, `billing.firm_invoice.overdue.v1` with `pauseWork`); cleared when the client's last such invoice is paid or credited. Left out when not held. */
             readonly billingHold?: boolean;
+            /**
+             * Format: uuid
+             * @description Account id of the member who was away when the system gave this job to their cover (AF05). Set by the service only, and kept when the job is reassigned later. Left out when nobody was covered.
+             */
+            readonly coveredFor?: string;
         };
         CommentInput: {
             comment?: string;
@@ -1415,6 +1420,11 @@ export interface components {
              * @example conversation:triage-item:7f0c1d2e-3a4b-4c5d-8e6f-0a1b2c3d4e5f
              */
             readonly sourceRef?: string;
+            /**
+             * Format: uuid
+             * @description Account id of the member who was away when the system gave this task to their cover (AF05). Set by the service only, and kept when the task is reassigned later. Left out when nobody was covered.
+             */
+            readonly coveredFor?: string;
         };
         DeadlineData: {
             /** Format: uuid */
@@ -1729,6 +1739,8 @@ export interface operations {
                 /** @description Period such as `2026-11` */
                 period?: string;
                 due?: string;
+                /** @description Account id of a member who was away: what the system gave to their cover instead (`data.coveredFor`), so the returning member sees what was handled */
+                coveredFor?: string;
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
                 /** @description A field name, `-` in front for descending (`-due`) */
@@ -1955,6 +1967,8 @@ export interface operations {
                 /** @description Job id */
                 job?: string;
                 due?: string;
+                /** @description Account id of a member who was away: what the system gave to their cover instead (`data.coveredFor`), so the returning member sees what was handled */
+                coveredFor?: string;
                 /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
                 q?: components["parameters"]["Query"];
                 /** @description A field name, `-` in front for descending (`-due`) */

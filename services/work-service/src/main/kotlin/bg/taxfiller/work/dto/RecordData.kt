@@ -38,7 +38,7 @@ data class JobDocuments(
 /**
  * `JobData`: recurring or one-off work for a company or person of a client group. [clientId] is required here (the
  * service keeps no entity list, so the job's client decides who may see it). [nraNumber] and [filedAt] are set by
- * `file`; [spentHours] and [documents] by later slices.
+ * `file`; [spentHours] and [documents] by later slices; [coveredFor] by the system (AF05, the member who was away).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class JobData(
@@ -58,9 +58,10 @@ data class JobData(
     val filedAt: Instant? = null,
     @field:Valid val fee: MoneyData? = null,
     val billingHold: Boolean? = null,
+    val coveredFor: UUID? = null,
 )
 
-/** `TaskData`: a to-do, of a client group (and entity, job) or of the firm when [clientId] is left out. */
+/** `TaskData`: a to-do, of a client group (and entity, job) or of the firm when [clientId] is left out; [coveredFor] is the system's (AF05). */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class TaskData(
     @field:NotBlank @field:Size(max = 200) val title: String? = null,
@@ -74,6 +75,7 @@ data class TaskData(
     @field:Size(max = 2000) val note: String? = null,
     @field:Pattern(regexp = "manual|triage|template|automation") val source: String? = null,
     @field:Pattern(regexp = "[a-z]+:[a-z-]+:[0-9a-f-]{36}") val sourceRef: String? = null,
+    val coveredFor: UUID? = null,
 )
 
 /** `ChecklistItem`: one step; [doneBy] and [doneAt] are set by the server. */

@@ -126,6 +126,7 @@ class EventListenersConfig {
             Subscription(stream, FirmEvents.MEMBER_JOINED, "insights-identity-member-joined", members::onJoined),
             Subscription(stream, FirmEvents.MEMBER_DEACTIVATED, "insights-identity-member-deactivated", members::onDeactivated),
             Subscription(stream, FirmEvents.ABSENCE_SET, "insights-identity-member-absence-set", members::onAbsenceSet),
+            Subscription(stream, FirmEvents.ABSENCE_REMOVED, "insights-identity-member-absence-removed", members::onAbsenceRemoved),
         )
     }
 

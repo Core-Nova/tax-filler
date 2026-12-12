@@ -119,6 +119,21 @@ class JdbcFactRepository(
             .update()
     }
 
+    override fun removeAbsence(
+        firmId: UUID,
+        absenceId: UUID,
+        membershipId: UUID,
+        at: Instant,
+    ) {
+        jdbc
+            .sql(REMOVE_ABSENCE)
+            .param("firm", firmId)
+            .param("absence", absenceId)
+            .param("membership", membershipId)
+            .param("at", Timestamp.from(at))
+            .update()
+    }
+
     override fun saveSearchDoc(doc: SearchDocSnapshot) {
         jdbc
             .sql(SAVE_SEARCH_DOC)
@@ -241,7 +256,13 @@ class JdbcFactRepository(
             on conflict (firm_id, absence_id) do update set
                 membership_id = excluded.membership_id, from_date = excluded.from_date, to_date = excluded.to_date,
                 updated_at = excluded.updated_at
-            where absence_fact.updated_at <= excluded.updated_at
+            where absence_fact.updated_at <= excluded.updated_at and absence_fact.from_date is not null
+            """.trimIndent()
+
+        val REMOVE_ABSENCE =
+            """
+            insert into absence_fact (firm_id, absence_id, membership_id, updated_at) values (:firm, :absence, :membership, :at)
+            on conflict (firm_id, absence_id) do update set from_date = null, to_date = null, updated_at = excluded.updated_at
             """.trimIndent()
 
         /** The label as written, lower-cased and unaccented for trigram matching, and as a full-text vector. */

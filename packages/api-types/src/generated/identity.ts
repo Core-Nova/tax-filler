@@ -994,7 +994,9 @@ export interface paths {
         post?: never;
         /**
          * Remove an absence
-         * @description Another firm's absence, or an unknown id, is 404 `absence_not_found`.
+         * @description Another firm's absence, or an unknown id, is 404 `absence_not_found`. Writes
+         *     `identity.member.absence_removed.v1` (ids only), so the firm services stop counting it and stop sending work to
+         *     its cover.
          */
         delete: operations["deleteAbsence"];
         options?: never;

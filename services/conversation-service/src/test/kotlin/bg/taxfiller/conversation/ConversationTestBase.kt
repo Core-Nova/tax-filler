@@ -296,19 +296,21 @@ abstract class ConversationTestBase {
         )
     }
 
-    /** identity announces that [who] joined their firm (an active member, who may be mentioned). */
-    protected fun joined(who: Member) {
+    /** identity announces that [who] joined their firm (an active member, who may be mentioned); answers the membership id. */
+    protected fun joined(who: Member): UUID {
+        val membership = UUID.randomUUID()
         val event =
             MemberJoined(
                 UUID.randomUUID(),
                 Instant.now(),
                 UUID.fromString(who.firm),
                 UUID.randomUUID(),
-                UUID.randomUUID(),
+                membership,
                 UUID.fromString(who.sub),
                 listOf("accountant"),
             )
         memberEvents.onJoined(Event(FirmEvents.MEMBER_JOINED, json.writeValueAsBytes(event), event.eventId.toString(), 1))
+        return membership
     }
 
     /** A portal contact of [clientId] in [firm]: practice-service announces their portal access; their token says `contact`. */

@@ -75,6 +75,36 @@ object RecordsSchema {
     val PORTAL_FIRM_TABLES = listOf("portal_access")
 
     /**
+     * identity's memberships and absences (`identity.member.*.v1`), for a service that wires [AbsenceProjection] to send
+     * what the system assigns to whoever covers. Dates are null once the absence was removed. Copy it into a migration
+     * and call [rowLevelSecurity] for each of [ABSENCE_FIRM_TABLES].
+     */
+    val ABSENCE_TABLES: String =
+        """
+        create table member_directory (
+            firm_id       uuid not null,
+            membership_id uuid not null,
+            account_sub   text not null,
+            primary key (firm_id, membership_id)
+        );
+
+        create table member_absence (
+            firm_id             uuid not null,
+            absence_id          uuid not null,
+            membership_id       uuid not null,
+            from_date           date,
+            to_date             date,
+            cover_membership_id uuid,
+            primary key (firm_id, absence_id),
+            check ((from_date is null) = (to_date is null))
+        );
+        create index member_absence_dates on member_absence (firm_id, from_date, to_date);
+        """.trimIndent()
+
+    /** The firm-owned tables of [ABSENCE_TABLES]. */
+    val ABSENCE_FIRM_TABLES = listOf("member_directory", "member_absence")
+
+    /**
      * Row-level security on [table]: only rows of the firm bound by [FirmScope.bind] in this transaction are seen or
      * written; with no firm bound, none. Forced, so it holds for the table owner (the service's own role) too. This is
      * the second line of defence: every repository query still filters by `firm_id`.

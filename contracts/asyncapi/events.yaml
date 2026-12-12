@@ -248,6 +248,12 @@ channels:
       A member set an absence (from, to dates; no reason). Published by identity-service through its outbox (AX04). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/IdentityMemberAbsenceSet' }
+  identityMemberAbsenceRemoved:
+    address: identity.member.absence_removed.v1
+    description: |
+      A member's absence was removed: consumers drop its dates and cover. It may arrive before a redelivered `absence_set` of the same `absenceId`, which then changes nothing. Published by identity-service through its outbox (AF05). Firm workspace event; payload carries ids only. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityMemberAbsenceRemoved' }
   identityFirmContactJoined:
     address: identity.firm.contact_joined.v1
     description: |
@@ -840,11 +846,11 @@ operations:
   work-service_receiveIdentityMemberAbsenceSet:
     action: receive
     channel: { $ref: '#/channels/identityMemberAbsenceSet' }
-    title: work-service consumes identity.member.absence_set.v1 (AX07, capacity; durable `work-identity-member-absence-set`)
+    title: work-service consumes identity.member.absence_set.v1 (AX07, capacity; AF05, tasks go to the cover; durable `work-identity-member-absence-set`)
   conversation-service_receiveIdentityMemberAbsenceSet:
     action: receive
     channel: { $ref: '#/channels/identityMemberAbsenceSet' }
-    title: conversation-service consumes identity.member.absence_set.v1 (design, AX01, not built; durable `conversation-identity-member-absence-set`)
+    title: conversation-service consumes identity.member.absence_set.v1 (AF05, work goes to the cover; durable `conversation-identity-member-absence-set`)
   insights-service_receiveIdentityMemberAbsenceSet:
     action: receive
     channel: { $ref: '#/channels/identityMemberAbsenceSet' }
@@ -853,6 +859,22 @@ operations:
     action: receive
     channel: { $ref: '#/channels/identityMemberAbsenceSet' }
     title: notification-service consumes identity.member.absence_set.v1 (design, AX01, not built; durable `notification-identity-member-absence-set`)
+  identity-service_publishIdentityMemberAbsenceRemoved:
+    action: send
+    channel: { $ref: '#/channels/identityMemberAbsenceRemoved' }
+    title: identity-service publishes identity.member.absence_removed.v1 (AF05, outbox; Nats-Msg-Id = eventId)
+  work-service_receiveIdentityMemberAbsenceRemoved:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberAbsenceRemoved' }
+    title: work-service consumes identity.member.absence_removed.v1 (AF05, capacity and cover; durable `work-identity-member-absence-removed`)
+  conversation-service_receiveIdentityMemberAbsenceRemoved:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberAbsenceRemoved' }
+    title: conversation-service consumes identity.member.absence_removed.v1 (AF05, cover; durable `conversation-identity-member-absence-removed`)
+  insights-service_receiveIdentityMemberAbsenceRemoved:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberAbsenceRemoved' }
+    title: insights-service consumes identity.member.absence_removed.v1 (AF05, planner and capacity; durable `insights-identity-member-absence-removed`)
   practice-service_publishPracticeClientStatusChanged:
     action: send
     channel: { $ref: '#/channels/practiceClientStatusChanged' }
@@ -1558,6 +1580,11 @@ components:
       name: identity.member.absence_set.v1
       summary: "A member set an absence (from, to dates; no reason). Published by identity-service (AX04)."
       payload: { $ref: '#/components/schemas/IdentityMemberAbsenceSet' }
+    IdentityMemberAbsenceRemoved:
+      x-schema-version: 1
+      name: identity.member.absence_removed.v1
+      summary: "A member's absence was removed. Published by identity-service (AF05)."
+      payload: { $ref: '#/components/schemas/IdentityMemberAbsenceRemoved' }
     IdentityFirmContactJoined:
       x-schema-version: 1
       name: identity.firm.contact_joined.v1
@@ -2142,6 +2169,20 @@ components:
         fromDate: { type: string, format: date }
         toDate: { type: string, format: date }
         coverMemberId: { type: [string, 'null'], format: uuid, description: The membership that covers }
+        userId: { type: [string, 'null'], format: uuid, description: 'The absent member''s account id (AF05, additive; missing in older events)' }
+        coverUserId: { type: [string, 'null'], format: uuid, description: 'The covering member''s account id (AF05, additive; missing in older events)' }
+    IdentityMemberAbsenceRemoved:
+      type: object
+      description: "A member's absence was removed. Published by identity-service (AF05)."
+      required: [eventId, occurredAt, firmId, actorId, memberId, absenceId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: string, format: uuid, description: The account that acted (token `sub`) }
+        memberId: { type: string, format: uuid, description: The membership whose absence it was }
+        absenceId: { type: string, format: uuid }
     PracticeClientStatusChanged:
       type: object
       description: "A client moved to another status. Published by practice-service (AX06)."
@@ -2698,6 +2739,7 @@ components:
         entityId: { type: string, format: uuid, description: The entity, with a client group only }
         assigneeId: { type: string, format: uuid, description: Member (account id) the task goes to }
         due: { type: string, format: date }
+        assigneeChosen: { type: boolean, description: 'True when a person named the assignee: the task stays with them even while they are away; otherwise work-service gives it to their active cover (AF05, additive; missing means false)' }
     WorkCreateFromTemplate:
       type: object
       description: "Command: create jobs from a template, issued by automations and other services (the jobs of a signed proposal come from `practice.proposal.signed.v1` directly). Handled by work-service. Built (AX07): a job is made when the command names `entityId` and `serviceKey`; work-service automations (slice C) issue it with `source` automation, and a template store is a later item."

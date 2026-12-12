@@ -42,7 +42,8 @@ data class NotifyCommand(
 
 /**
  * A `work.create_task` command: task [taskId] (chosen here, kept on the triage item) for the record [sourceRef]
- * (`conversation:triage-item:{id}`). The title stays sealed here; ids, codes and a date only.
+ * (`conversation:triage-item:{id}`). The title stays sealed here; ids, codes and a date only. [assigneeChosen]: a person
+ * decided the assignee, so work-service keeps it even when that member is away.
  */
 data class TaskCommand(
     val firmId: UUID,
@@ -52,6 +53,7 @@ data class TaskCommand(
     val entityId: UUID?,
     val assigneeId: UUID?,
     val due: LocalDate?,
+    val assigneeChosen: Boolean,
 )
 
 /**
@@ -162,6 +164,7 @@ class OutboxConversationEventRecorder(
                 command.entityId,
                 command.assigneeId,
                 command.due,
+                command.assigneeChosen,
             )
         add(id, WorkEvents.CREATE_TASK, payload)
     }

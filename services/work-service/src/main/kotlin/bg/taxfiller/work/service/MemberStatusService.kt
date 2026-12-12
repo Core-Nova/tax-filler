@@ -1,20 +1,21 @@
 package bg.taxfiller.work.service
 
+import bg.taxfiller.messaging.MemberAbsenceRemoved
 import bg.taxfiller.messaging.MemberAbsenceSet
+import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.records.AccessProjection
-import bg.taxfiller.work.entity.MemberAbsenceRow
-import bg.taxfiller.work.repository.MemberCalendar
+import bg.taxfiller.records.AnnouncedAbsence
 import java.util.UUID
 
 /**
  * Keeps the member projections from identity's member events: `member_status` (a deactivated member is refused at
  * once, `member_inactive`, without waiting for their token to run out; joining or rejoining lets them in again),
- * `member_directory` (membership id → account id) and `member_absence` (dates only, for capacity). Repeated events
- * change nothing, so redeliveries are harmless. Identity announces no removed absence yet, so one removed there stays.
+ * `member_directory` (membership id → account id) and `member_absence` (dates and cover only, for capacity and for who
+ * takes the tasks of a member who is away). Repeated events change nothing, so redeliveries are harmless.
  */
 class MemberStatusService(
     private val projection: AccessProjection,
-    private val calendar: MemberCalendar,
+    private val absences: AbsenceProjection,
     private val transactions: FirmTransactions,
 ) {
     fun joined(
@@ -23,7 +24,7 @@ class MemberStatusService(
         userId: UUID,
     ) = transactions.inFirm(firmId) {
         projection.memberStatusChanged(firmId, userId.toString(), active = true)
-        calendar.membershipJoined(firmId, membershipId, userId.toString())
+        absences.membershipKnown(firmId, membershipId, userId.toString())
     }
 
     fun deactivated(
@@ -33,8 +34,16 @@ class MemberStatusService(
 
     fun absenceSet(event: MemberAbsenceSet) =
         transactions.inFirm(event.firmId) {
-            calendar.absenceSet(
-                MemberAbsenceRow(event.firmId, event.absenceId, event.memberId, event.fromDate, event.toDate, event.coverMemberId),
+            event.userId?.let { absences.membershipKnown(event.firmId, event.memberId, it.toString()) }
+            absences.absenceSet(
+                event.firmId,
+                AnnouncedAbsence(event.absenceId, event.memberId, event.fromDate, event.toDate, event.coverMemberId),
             )
+            val cover = event.coverMemberId
+            val coverAccount = event.coverUserId
+            if (cover != null && coverAccount != null) absences.membershipKnown(event.firmId, cover, coverAccount.toString())
         }
+
+    fun absenceRemoved(event: MemberAbsenceRemoved) =
+        transactions.inFirm(event.firmId) { absences.absenceRemoved(event.firmId, event.absenceId, event.memberId) }
 }

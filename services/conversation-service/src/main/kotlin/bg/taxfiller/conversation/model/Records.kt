@@ -86,7 +86,7 @@ data class RecordPageView(
 /**
  * What a list filters on besides status and text: the contract's `client`, `entity` (a triage item's entity or one of a
  * thread's entity tags), `assignee` (also a mail's author), `mailbox`, `kind`, `channel`, `thread` (a message's thread)
- * and `category` (a template's).
+ * `category` (a template's) and [coveredFor] (the member whose item the system gave to their cover).
  */
 data class RecordFilters(
     val client: UUID? = null,
@@ -97,6 +97,7 @@ data class RecordFilters(
     val channel: String? = null,
     val thread: UUID? = null,
     val category: String? = null,
+    val coveredFor: String? = null,
 )
 
 /** The list query of the contract: status, the filters, `q`, `sort` and the page. */

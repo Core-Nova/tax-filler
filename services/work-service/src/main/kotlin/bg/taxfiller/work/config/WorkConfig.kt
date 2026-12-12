@@ -1,5 +1,6 @@
 package bg.taxfiller.work.config
 
+import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.web.authz.PermissionGuard
 import bg.taxfiller.work.controller.RecordEndpoints
@@ -15,6 +16,7 @@ import bg.taxfiller.work.repository.ChecklistStore
 import bg.taxfiller.work.repository.ConsumedEvents
 import bg.taxfiller.work.repository.JdbcBillingHolds
 import bg.taxfiller.work.repository.PortalDirectory
+import bg.taxfiller.work.service.AbsenceRouting
 import bg.taxfiller.work.service.AnswerPorts
 import bg.taxfiller.work.service.ApprovalAnswerService
 import bg.taxfiller.work.service.ApprovalLinkService
@@ -51,6 +53,7 @@ import bg.taxfiller.work.service.RequestRules
 import bg.taxfiller.work.service.SlotBookings
 import bg.taxfiller.work.service.SlotRules
 import bg.taxfiller.work.service.TaskFactory
+import bg.taxfiller.work.service.TaskFactoryPorts
 import bg.taxfiller.work.service.TaskRules
 import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.validation.Validator
@@ -241,7 +244,16 @@ class WorkConfig {
         flags: FeatureFlags,
         json: ObjectMapper,
         automations: AutomationEngine,
-    ): JobFactoryPorts = JobFactoryPorts(consumed, flags, json, automations)
+        routing: AbsenceRouting,
+    ): JobFactoryPorts = JobFactoryPorts(consumed, flags, json, automations, routing)
+
+    /** Sends what the system assigns to a member who is away to their cover (AF05). */
+    @Bean
+    fun absenceRouting(
+        absences: AbsenceProjection,
+        json: ObjectMapper,
+        clock: Clock,
+    ): AbsenceRouting = AbsenceRouting(absences, json, clock)
 
     @Bean
     fun jobFactory(
@@ -259,15 +271,21 @@ class WorkConfig {
         flags: FeatureFlags,
     ): JobInvoicing = JobInvoicing(core, transitions, consumed, flags)
 
+    @Bean
+    fun taskFactoryPorts(
+        consumed: ConsumedEvents,
+        flags: FeatureFlags,
+        json: ObjectMapper,
+        routing: AbsenceRouting,
+    ): TaskFactoryPorts = TaskFactoryPorts(consumed, flags, json, routing)
+
     /** Tasks other services ask for (`work.create_task`). */
     @Bean
     fun taskFactory(
         core: RecordCore,
         commands: RecordCommandService,
-        consumed: ConsumedEvents,
-        flags: FeatureFlags,
-        json: ObjectMapper,
-    ): TaskFactory = TaskFactory(core, commands, consumed, flags, json)
+        ports: TaskFactoryPorts,
+    ): TaskFactory = TaskFactory(core, commands, ports)
 
     /** The one `ResourceOwnerLoader`: the `/{id}` record of every type, in the caller's active firm. */
     @Bean

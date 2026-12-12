@@ -21,6 +21,7 @@ import bg.taxfiller.conversation.repository.SealedStore
 import bg.taxfiller.conversation.repository.SnoozeSweepReader
 import bg.taxfiller.conversation.service.FirmTransactions
 import bg.taxfiller.conversation.service.RecordStore
+import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.records.ActivityLog
 import bg.taxfiller.records.FirmScope
@@ -79,6 +80,13 @@ class RecordsConfig {
     /** Client access, member status and (this service owns it) the portal contacts' access. */
     @Bean
     fun accessProjection(jdbc: JdbcClient): AccessProjection = AccessProjection(jdbc, portal = true)
+
+    /** Memberships and absences from identity's member events, and who covers a member who is away (AF05). */
+    @Bean
+    fun absenceProjection(
+        jdbc: JdbcClient,
+        access: AccessProjection,
+    ): AbsenceProjection = AbsenceProjection(jdbc, access)
 
     /** The guard's firm facts: the projection, read with the decision's firm bound (row-level security). */
     @Bean

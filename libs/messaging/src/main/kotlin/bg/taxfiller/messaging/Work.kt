@@ -165,6 +165,8 @@ data class CreateFromTemplate(
  * Payload of the command `work.create_task`: make task [taskId] (the asker chose the id, so it can keep it at once).
  * [sourceRef] is the record the task comes from (`conversation:triage-item:{id}`): the task's title and any text stay
  * with that record's owner, the task holds the reference only. [source] is `triage`. Ids, codes and a date only.
+ * [assigneeChosen] is true when a person named the assignee: the task stays with them even while they are away (AF05);
+ * otherwise (missing too) the assignee is the asker's default and work-service may give the task to their cover.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CreateTask(
@@ -179,6 +181,7 @@ data class CreateTask(
     val entityId: UUID? = null,
     val assigneeId: UUID? = null,
     val due: LocalDate? = null,
+    val assigneeChosen: Boolean? = null,
 )
 
 /** Payload of `work.request.sent.v1`: a document request went to the client (made, or reopened). */

@@ -6,6 +6,7 @@ import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.JobPlanned
 import bg.taxfiller.messaging.JobStatusChanged
+import bg.taxfiller.messaging.MemberAbsenceRemoved
 import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.messaging.PracticeEvents
@@ -271,7 +272,7 @@ abstract class InsightsTestBase {
         membership: UUID,
         from: LocalDate,
         to: LocalDate,
-    ) {
+    ): MemberAbsenceSet {
         val event =
             MemberAbsenceSet(
                 UUID.randomUUID(),
@@ -285,6 +286,17 @@ abstract class InsightsTestBase {
                 null,
             )
         deliver(FirmEvents.ABSENCE_SET, event)
+        return event
+    }
+
+    /** identity announces that [absence] no longer holds; [firm] is another one only to try to reach across. */
+    protected fun back(
+        absence: MemberAbsenceSet,
+        firm: UUID = absence.firmId,
+    ) {
+        val event =
+            MemberAbsenceRemoved(UUID.randomUUID(), Instant.now(), firm, absence.actorId, absence.memberId, absence.absenceId)
+        deliver(FirmEvents.ABSENCE_REMOVED, event)
     }
 
     /** Runs [work] in a transaction with [firm] bound for row-level security (none when null). */

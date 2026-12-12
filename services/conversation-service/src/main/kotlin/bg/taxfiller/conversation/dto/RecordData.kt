@@ -33,7 +33,8 @@ data class MailboxData(
 /**
  * `TriageItemData`: inbound e-mail waiting for the firm. [subject], [fromAddress] and [taskTitle] (the title of the
  * task `to-task` asked work-service for, which holds a reference back only) are personal data: sealed at rest and
- * filled in for the response only. The rest are ids, codes and times.
+ * filled in for the response only. The rest are ids, codes and times; [coveredFor] is the member who was away when the
+ * system gave the item to their cover.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class TriageItemData(
@@ -47,6 +48,7 @@ data class TriageItemData(
     val clientId: UUID? = null,
     val entityId: UUID? = null,
     val assigneeId: UUID? = null,
+    val coveredFor: UUID? = null,
     val snoozedUntil: Instant? = null,
     @field:Pattern(regexp = "replied|task|filed|archived") val resolution: String? = null,
     val taskId: UUID? = null,

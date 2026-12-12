@@ -90,7 +90,8 @@ data class RecordPageView(
 /**
  * What a list filters on besides status and text: the contract's `client`, `entity`, `assignee` (a time entry's or
  * timesheet's `member` too), `job`, `period`, `due`, `week` (ISO week of time), `from` / `to` (ISO dates, inclusive) on
- * the start of meetings and slots, and [dueFrom] / [dueTo] on the due date of deadlines.
+ * the start of meetings and slots, [dueFrom] / [dueTo] on the due date of deadlines and [coveredFor], the member whose
+ * job or task the system gave to their cover.
  */
 data class RecordFilters(
     val client: UUID? = null,
@@ -104,6 +105,7 @@ data class RecordFilters(
     val week: String? = null,
     val dueFrom: String? = null,
     val dueTo: String? = null,
+    val coveredFor: String? = null,
 )
 
 /** The list query of the contract: status, the filters, `q`, `sort` and the page. */

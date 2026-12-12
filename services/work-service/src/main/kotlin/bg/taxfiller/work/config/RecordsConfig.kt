@@ -1,5 +1,6 @@
 package bg.taxfiller.work.config
 
+import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.records.ActivityLog
 import bg.taxfiller.records.FirmScope
@@ -121,7 +122,14 @@ class RecordsConfig {
     @Bean
     fun planningReader(jdbc: JdbcClient): PlanningReader = JdbcPlanningReader(jdbc)
 
-    /** Memberships, active members and absences from identity's member events. */
+    /** Memberships and absences from identity's member events, and who covers a member who is away (AF05). */
+    @Bean
+    fun absenceProjection(
+        jdbc: JdbcClient,
+        access: AccessProjection,
+    ): AbsenceProjection = AbsenceProjection(jdbc, access)
+
+    /** Active members and absences, read for capacity. */
     @Bean
     fun memberCalendar(jdbc: JdbcClient): MemberCalendar = JdbcMemberCalendar(jdbc)
 

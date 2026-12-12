@@ -7,7 +7,7 @@ import java.util.UUID
 
 /**
  * Firm tenancy events of identity-service (AX04, contracts/asyncapi/events.yaml): a firm was created, a member joined
- * or was deactivated, an absence was set, a portal contact accepted their invitation. Stream `MEMBERS`, subjects
+ * or was deactivated, an absence was set or removed, a portal contact accepted their invitation. Stream `MEMBERS`, subjects
  * `identity.firm.>` and `identity.member.>`; the
  * firm services keep their member projections (`inactiveMembers`) from them, so they are kept 30 days. Ids, role keys
  * and dates only: never a name, an address or a team name. [actorId] is the person who acted.
@@ -18,6 +18,7 @@ object FirmEvents {
     const val MEMBER_JOINED = "identity.member.joined.v1"
     const val MEMBER_DEACTIVATED = "identity.member.deactivated.v1"
     const val ABSENCE_SET = "identity.member.absence_set.v1"
+    const val ABSENCE_REMOVED = "identity.member.absence_removed.v1"
 
     /** A portal contact, who is no member; under `identity.firm.>` because a deployed stream keeps its subjects. */
     const val CONTACT_JOINED = "identity.firm.contact_joined.v1"
@@ -58,7 +59,11 @@ data class MemberDeactivated(
     val handoverTo: UUID?,
 )
 
-/** Payload of `identity.member.absence_set.v1`: dates and the covering membership, never a reason. */
+/**
+ * Payload of `identity.member.absence_set.v1`: dates and the covering membership, never a reason. [userId] and
+ * [coverUserId] are the two members' account ids (AF05, additive), so a consumer that missed their `joined` events can
+ * still tell whose records the absence is about; null in events from before.
+ */
 data class MemberAbsenceSet(
     val eventId: UUID,
     val occurredAt: Instant,
@@ -69,6 +74,18 @@ data class MemberAbsenceSet(
     val fromDate: LocalDate,
     val toDate: LocalDate,
     val coverMemberId: UUID?,
+    val userId: UUID? = null,
+    val coverUserId: UUID? = null,
+)
+
+/** Payload of `identity.member.absence_removed.v1` (AF05): the absence of [memberId] no longer holds. */
+data class MemberAbsenceRemoved(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: UUID,
+    val memberId: UUID,
+    val absenceId: UUID,
 )
 
 /**

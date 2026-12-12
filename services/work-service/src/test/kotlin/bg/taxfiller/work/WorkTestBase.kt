@@ -2,9 +2,14 @@ package bg.taxfiller.work
 
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.MemberAbsenceRemoved
+import bg.taxfiller.messaging.MemberAbsenceSet
+import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.messaging.PortalAccessChanged
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.security.TestTokens
+import bg.taxfiller.work.event.MemberEventsListener
 import bg.taxfiller.work.event.PracticeEventsListener
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -26,6 +31,7 @@ import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /** A firm member as the tests use them: their account id and a token for their roles in [firm]. */
@@ -76,6 +82,8 @@ abstract class WorkTestBase {
     @Autowired lateinit var tx: TransactionTemplate
 
     @Autowired lateinit var practice: PracticeEventsListener
+
+    @Autowired lateinit var memberEvents: MemberEventsListener
 
     protected fun newFirm(): String = someone()
 
@@ -289,6 +297,51 @@ abstract class WorkTestBase {
         practice.onClientAccessChanged(
             Event(PracticeEvents.CLIENT_ACCESS_CHANGED, json.writeValueAsBytes(event), event.eventId.toString(), 1),
         )
+    }
+
+    /** identity announces that [who] joined their firm; answers the membership id. */
+    protected fun joined(who: Member): UUID {
+        val membership = UUID.randomUUID()
+        val event =
+            MemberJoined(
+                UUID.randomUUID(),
+                Instant.now(),
+                UUID.fromString(who.firm),
+                UUID.randomUUID(),
+                membership,
+                UUID.fromString(who.sub),
+                listOf("accountant"),
+            )
+        memberEvents.onJoined(Event(FirmEvents.MEMBER_JOINED, json.writeValueAsBytes(event), event.eventId.toString(), 1))
+        return membership
+    }
+
+    /** identity announces that [who] ([membership]) is away from [from] to [to], covered by membership [cover]. */
+    protected fun away(
+        who: Member,
+        membership: UUID,
+        from: LocalDate,
+        to: LocalDate,
+        cover: UUID? = null,
+    ): MemberAbsenceSet {
+        val firm = UUID.fromString(who.firm)
+        val event =
+            MemberAbsenceSet(UUID.randomUUID(), Instant.now(), firm, UUID.randomUUID(), membership, UUID.randomUUID(), from, to, cover)
+        announce(event)
+        return event
+    }
+
+    /** Delivers [event] (again: a redelivery). */
+    protected fun announce(event: MemberAbsenceSet) =
+        memberEvents.onAbsenceSet(Event(FirmEvents.ABSENCE_SET, json.writeValueAsBytes(event), event.eventId.toString(), 1))
+
+    /** identity announces that [absence] no longer holds; [firm] is another one only to try to reach across. */
+    protected fun back(
+        absence: MemberAbsenceSet,
+        firm: UUID = absence.firmId,
+    ) {
+        val event = MemberAbsenceRemoved(UUID.randomUUID(), Instant.now(), firm, absence.actorId, absence.memberId, absence.absenceId)
+        memberEvents.onAbsenceRemoved(Event(FirmEvents.ABSENCE_REMOVED, json.writeValueAsBytes(event), event.eventId.toString(), 1))
     }
 
     protected fun <T> inFirm(

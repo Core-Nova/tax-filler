@@ -27,6 +27,9 @@ interface RecordKind {
     /** Fields the server fills; ignored when a client sends them. */
     val readOnlyFields: Set<String> get() = emptySet()
 
+    /** The field naming the member who works on it, when the system may give it to whoever covers them (AF05). */
+    val assigneeField: String? get() = null
+
     /** Whether the contract lets a member edit it (`PATCH`); a booking slot is only made and deleted. */
     val editable: Boolean get() = true
 
@@ -44,6 +47,11 @@ interface RecordKind {
 
     /** Why the record itself no longer changes (its own status), or null. */
     fun ownLock(record: StoredRecord): RecordLock? = null
+
+    companion object {
+        /** The account of the member who was away when the system gave the record to their cover (AF05); server-owned. */
+        const val COVERED_FOR = "coveredFor"
+    }
 }
 
 /** The tables of the record types; repositories accept no other names. */
@@ -119,7 +127,8 @@ object JobKind : RecordKind {
     override val table = RecordTables.JOB
     override val initialStatus = WAITING
     override val writePermission = WorkPermissions.JOB_WRITE
-    override val readOnlyFields = setOf("spentHours", "documents", NRA_NUMBER, FILED_AT, BILLING_HOLD)
+    override val readOnlyFields = setOf("spentHours", "documents", NRA_NUMBER, FILED_AT, BILLING_HOLD, RecordKind.COVERED_FOR)
+    override val assigneeField = PREPARER_ID
 
     private val tones =
         mapOf(
@@ -193,6 +202,8 @@ object TaskKind : RecordKind {
     const val DONE = "done"
     const val CANCELLED = "cancelled"
 
+    const val ASSIGNEE_ID = "assigneeId"
+
     /** The record a task was made from (`conversation:triage-item:{id}`); set by the service from `work.create_task`. */
     const val SOURCE_REF = "sourceRef"
 
@@ -200,7 +211,8 @@ object TaskKind : RecordKind {
     override val table = RecordTables.TASK
     override val initialStatus = OPEN
     override val writePermission = WorkPermissions.JOB_WRITE
-    override val readOnlyFields = setOf(SOURCE_REF)
+    override val readOnlyFields = setOf(SOURCE_REF, RecordKind.COVERED_FOR)
+    override val assigneeField = ASSIGNEE_ID
 
     override val machine =
         StateMachine<TransitionContext>(

@@ -31,6 +31,7 @@ data class TriageListParams(
     val client: UUID? = null,
     val entity: UUID? = null,
     val mailbox: UUID? = null,
+    val coveredFor: UUID? = null,
     val q: String? = null,
     val sort: String? = null,
     val limit: Int? = null,

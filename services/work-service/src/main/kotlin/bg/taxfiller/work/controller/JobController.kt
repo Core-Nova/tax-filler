@@ -53,6 +53,7 @@ class JobController(
                 assignee = params.assignee?.toString(),
                 period = params.period,
                 due = params.due?.toString(),
+                coveredFor = params.coveredFor?.toString(),
             )
         val query = records.mapper.query(params.status, filters, PageParams(params.q, params.sort, params.limit, params.cursor))
         return records.list(JobKind, principal, query, JobData::class.java)

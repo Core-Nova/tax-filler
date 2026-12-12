@@ -1,6 +1,7 @@
 package bg.taxfiller.insights
 
 import bg.taxfiller.common.WeekCapacity
+import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.SearchDocChanged
 import bg.taxfiller.messaging.SearchEvents
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -75,6 +76,37 @@ class PlannerAndSearchTest : InsightsTestBase() {
         read("planner", member(firm, "reception")).status shouldBe 403
         read("planner", partner(newFirm())).body!!["items"].toList().shouldBeEmpty()
     }
+
+    @Test
+    fun `a removed absence leaves the planner, and neither a repeat nor a late announcement brings it back`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val me = accountant(firm)
+        val monday = WeekCapacity.mondayOf(today)
+        val membership = joined(me)
+        val gone = away(firm, membership, monday, monday.plusDays(1))
+        away(firm, membership, monday.plusDays(2), monday.plusDays(2))
+        absenceHours(partner) shouldBe "24.00"
+
+        back(gone, UUID.fromString(newFirm()))
+        absenceHours(partner) shouldBe "24.00"
+        back(gone)
+        back(gone)
+        deliver(FirmEvents.ABSENCE_SET, gone)
+        absenceHours(partner) shouldBe "8.00"
+        read("planner", partner).body!!["items"].size() shouldBe 1
+
+        val early = gone.copy(eventId = UUID.randomUUID(), absenceId = UUID.randomUUID(), occurredAt = Instant.now())
+        back(early)
+        deliver(FirmEvents.ABSENCE_SET, early.copy(occurredAt = Instant.now()))
+        absenceHours(partner) shouldBe "8.00"
+    }
+
+    private fun absenceHours(who: Member): String =
+        read("planner?week=$today", who)
+            .body!!["capacity"]
+            .single()["absenceHours"]
+            .asText()
 
     @Test
     fun `search matches names without accents and case, by type, and never a removed record or a hidden client`() {

@@ -49,6 +49,7 @@ class TaskController(
                 assignee = params.assignee?.toString(),
                 job = params.job,
                 due = params.due?.toString(),
+                coveredFor = params.coveredFor?.toString(),
             )
         val query = records.mapper.query(params.status, filters, PageParams(params.q, params.sort, params.limit, params.cursor))
         return records.list(TaskKind, principal, query, TaskData::class.java)

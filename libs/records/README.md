@@ -17,6 +17,7 @@ one firm twice: by `firm_id` in every query and by PostgreSQL row-level security
 | `FirmScope`, `RecordsSchema.rowLevelSecurity`          | Binds the firm of the transaction (`app.firm_id`, transaction-local) and the forced RLS policy per table: no firm bound, no rows.                                                                                                                                                                                                             |
 | `AccessProjection`                                     | The service's copy of `client_access` and `member_status` from events; it is the `FirmFacts` bean, so a deactivated member or an unassigned person is refused at once (`member_inactive`, 404). With `portal = true` also `portal_access` (`PortalGrant`, `PortalRights`): a portal contact's rights on the record's client (`portalAccess`). |
 | `FirmScopedFacts`                                      | Wraps the projection for the guard: reads it in a transaction bound to the decision's firm (the tables are under forced RLS and the guard decides before the handler's transaction). Wire `FirmScopedFacts(projection, scope, tx)` as the `FirmFacts` bean.                                                                                   |
+| `AbsenceCover`, `AbsenceProjection`                    | AF05: who takes what the system gives to a member who is away. The pure rule (a day, the absences, who may take it) and the service's copy of identity's memberships and absences (`member_directory`, `member_absence`).                                                                                                                     |
 
 Problems are `ProblemException`s from libs/web; 409s carry their extension members (`currentVersion`, `lockReason`,
 `reason`) at the top level of the body.
@@ -34,6 +35,9 @@ Problems are `ProblemException`s from libs/web; 409s carry their extension membe
    `PORTAL_FIRM_TABLES`), wires `AccessProjection(jdbc, portal = true)` and feeds `portalAccessChanged` from
    `practice.portal.access_changed.v1`. An active access gives `portal.read`, `portal.message` and `portal.<right>` per
    right (`sign`, `pay`, `upload`, `approve`) on its client group; anything else gives none.
+7. A service where the system assigns records to members copies `RecordsSchema.ABSENCE_TABLES` (with `rowLevelSecurity`
+   for `ABSENCE_FIRM_TABLES`), wires `AbsenceProjection`, feeds it from `identity.member.joined.v1`, `.absence_set.v1`
+   and `.absence_removed.v1`, and asks `coverFor` before it assigns. What a person assigns is not asked about.
 
 Not here yet: cursor paging of record lists (practice-service pages by offset for now).
 

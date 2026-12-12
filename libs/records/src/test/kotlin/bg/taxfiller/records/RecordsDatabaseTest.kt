@@ -44,7 +44,11 @@ class RecordsDatabaseTest {
             .split(";")
             .filter { it.isNotBlank() }
             .forEach { jdbc.sql(it).update() }
-        (RecordsSchema.FIRM_TABLES + RecordsSchema.PORTAL_FIRM_TABLES).forEach { table ->
+        RecordsSchema.ABSENCE_TABLES
+            .split(";")
+            .filter { it.isNotBlank() }
+            .forEach { jdbc.sql(it).update() }
+        (RecordsSchema.FIRM_TABLES + RecordsSchema.PORTAL_FIRM_TABLES + RecordsSchema.ABSENCE_FIRM_TABLES).forEach { table ->
             RecordsSchema
                 .rowLevelSecurity(table)
                 .split(";")
@@ -68,6 +72,41 @@ class RecordsDatabaseTest {
             FirmScope(jdbc).bind(firm)
             work()
         } as T
+
+    @Test
+    fun `an absence sends work to its cover until it is removed, and a late announcement does not bring it back`() {
+        val access = AccessProjection(jdbc)
+        val absences = AbsenceProjection(jdbc, access)
+        val (anna, boris) = UUID.randomUUID() to UUID.randomUUID()
+        val client = UUID.randomUUID()
+        val now = Instant.parse("2026-12-14T10:00:00Z")
+        val today = AbsenceCover.dayOf(now)
+        val away = AnnouncedAbsence(UUID.randomUUID(), anna, today, today, boris)
+        inFirm(firmA) {
+            absences.absenceSet(firmA, away)
+            absences.membershipKnown(firmA, anna, "anna")
+            absences.coverFor(firmA, "anna", client, now) shouldBe null
+            absences.membershipKnown(firmA, boris, "boris")
+            absences.coverFor(firmA, "anna", client, now) shouldBe "boris"
+            access.clientAccessChanged(firmA, client, restricted = true, members = setOf("anna"))
+            absences.coverFor(firmA, "anna", client, now) shouldBe null
+            absences.coverFor(firmA, "anna", null, now) shouldBe "boris"
+            access.memberStatusChanged(firmA, "boris", active = false)
+            absences.coverFor(firmA, "anna", null, now) shouldBe null
+            access.memberStatusChanged(firmA, "boris", active = true)
+        }
+        inFirm(firmB) { absences.coverFor(firmA, "anna", null, now) } shouldBe null
+        inFirm(firmA) {
+            absences.absenceRemoved(firmA, away.absenceId, anna)
+            absences.absenceRemoved(firmA, away.absenceId, anna)
+            absences.absenceSet(firmA, away)
+            absences.coverFor(firmA, "anna", null, now) shouldBe null
+            val early = away.copy(absenceId = UUID.randomUUID())
+            absences.absenceRemoved(firmA, early.absenceId, anna)
+            absences.absenceSet(firmA, early)
+            absences.coverFor(firmA, "anna", null, now) shouldBe null
+        }
+    }
 
     @Test
     fun `history pages newest first with a cursor, and names fields without values`() {

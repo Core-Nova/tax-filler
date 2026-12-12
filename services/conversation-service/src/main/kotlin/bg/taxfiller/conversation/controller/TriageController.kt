@@ -50,7 +50,13 @@ class TriageController(
         params: TriageListParams,
     ): RecordPage<TriageItemData> {
         val filters =
-            RecordFilters(client = params.client, entity = params.entity, assignee = params.assignee?.toString(), mailbox = params.mailbox)
+            RecordFilters(
+                client = params.client,
+                entity = params.entity,
+                assignee = params.assignee?.toString(),
+                mailbox = params.mailbox,
+                coveredFor = params.coveredFor?.toString(),
+            )
         val query = records.mapper.query(params.status, filters, PageParams(params.q, params.sort, params.limit, params.cursor))
         return records.mapper.page(triage.list(records.mapper.caller(principal), query), TriageItemData::class.java)
     }

@@ -103,11 +103,23 @@ class FirmInvitationTest : FirmTestBase() {
         mvc.delete("/v1/absences/${byPartner["id"].asText()}") { with(accountant) }.andExpect {
             jsonPath("$.code") { value("permission_missing") }
         }
-        mvc.delete("/v1/absences/${own["id"].asText()}") { with(accountant) }.andExpect { status { isNoContent() } }
+        outbox("identity.member.absence_removed.v1", firm).size shouldBe 0
+        val ownId = own["id"].asText()
+        val other = accountWithSecondFactor(Role.ACCOUNTANT)
+        val otherPartner = member(other.id, createFirm(other), "partner")
+        mvc.delete("/v1/absences/$ownId") { with(otherPartner) }.andExpect { status { isNotFound() } }
+        mvc.delete("/v1/absences/$ownId") { with(accountant) }.andExpect { status { isNoContent() } }
+        mvc.delete("/v1/absences/$ownId") { with(accountant) }.andExpect { status { isNotFound() } }
+        val removed = outbox("identity.member.absence_removed.v1", firm).single()
+        removed["absenceId"].asText() shouldBe ownId
+        removed["memberId"].asText() shouldBe staffMembership
+        removed["actorId"].asText() shouldBe staff.toString()
         val event = outbox("identity.member.absence_set.v1", firm).first()
         event["memberId"].asText() shouldBe staffMembership
         LocalDate.parse(event["fromDate"].asText()) shouldBe LocalDate.parse("2026-12-21")
         event["coverMemberId"].asText() shouldBe partnerMembership
+        event["userId"].asText() shouldBe staff.toString()
+        event["coverUserId"].asText() shouldBe owner.id.toString()
     }
 
     @Test

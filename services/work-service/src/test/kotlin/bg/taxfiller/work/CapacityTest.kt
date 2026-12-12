@@ -78,6 +78,31 @@ class CapacityTest : WorkTestBase() {
     }
 
     @Test
+    fun `a removed absence gives the hours back, and a repeat or a late announcement does not take them again`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val membership = joined(partner)
+        val day = LocalDate.parse("2026-12-10")
+        val gone = away(partner, membership, day, day)
+        away(partner, membership, day.plusDays(1), day.plusDays(1))
+        absenceHours(partner) shouldBe 16.0
+
+        back(gone, UUID.fromString(newFirm()))
+        absenceHours(partner) shouldBe 16.0
+        back(gone)
+        back(gone)
+        announce(gone)
+        absenceHours(partner) shouldBe 8.0
+        val early = gone.copy(eventId = UUID.randomUUID(), absenceId = UUID.randomUUID())
+        back(early)
+        announce(early)
+        absenceHours(partner) shouldBe 8.0
+    }
+
+    private fun absenceHours(who: Member): Double =
+        get("capacity?from=2026-12-07&to=2026-12-13&member=${who.sub}", who).body!!["rows"][0]["absenceHours"].asDouble()
+
+    @Test
     fun `capacity needs report read and a sane range`() {
         val firm = newFirm()
         get("capacity?from=2026-12-07&to=2026-12-13", member(firm, "assistant")).status shouldBe 403

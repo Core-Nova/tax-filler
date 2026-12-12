@@ -22,12 +22,13 @@ data class JobSeed(
     val engagementId: UUID?,
 )
 
-/** The ports the factory uses besides the record commands: handled events, flags, JSON, and automations. */
+/** The ports the factory uses besides the record commands: handled events, flags, JSON, automations, and who covers whom. */
 data class JobFactoryPorts(
     val consumed: ConsumedEvents,
     val flags: FeatureFlags,
     val json: ObjectMapper,
     val observer: WorkEventObserver,
+    val routing: AbsenceRouting,
 )
 
 /**
@@ -36,7 +37,9 @@ data class JobFactoryPorts(
  * a later item, so a command without them is ignored). Each event is handled once per firm (`consumed_event`), and an engagement and
  * period that already has a job gets no second one. Nothing is made for a firm with `firm.work` off. The job is
  * `waiting`, titled with the service key and period (never a name), and its history names `system`. A signed proposal
- * is also offered to the automations (`proposal.signed`, facts `clientId` and `proposalId`).
+ * is also offered to the automations (`proposal.signed`, facts `clientId` and `proposalId`). No event names a preparer
+ * today, so these jobs wait for a person to assign them; one that did would go to the cover like a task
+ * ([AbsenceRouting]).
  */
 class JobFactory(
     core: RecordCore,
@@ -73,7 +76,9 @@ class JobFactory(
         if (!ports.flags.enabled(FeatureFlags.WORK, firmId.toString(), emptySet())) return
         transactions.inFirm(firmId) {
             if (ports.consumed.firstTime(firmId, eventId, subject, clock.instant())) {
-                seeds.filterNot { exists(firmId, it) }.forEach { commands.createIn(JobKind, Caller.system(firmId), dataOf(it)) }
+                seeds.filterNot { exists(firmId, it) }.map(::dataOf).forEach { data ->
+                    commands.createIn(JobKind, Caller.system(firmId), data, ports.routing.toCover(JobKind, firmId, data))
+                }
                 then()
             }
         }

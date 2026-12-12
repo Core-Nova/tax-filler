@@ -152,6 +152,7 @@ class JdbcRecordRepository(
             "week" to f.week,
             "dueFrom" to f.dueFrom,
             "dueTo" to f.dueTo,
+            "coveredFor" to f.coveredFor,
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
             "viewer" to filter.viewerSub,
             "seeRestricted" to filter.seeRestricted,
@@ -171,6 +172,7 @@ class JdbcRecordRepository(
             "and (cast(:week as text) is null or t.data ->> 'week' = cast(:week as text)) " +
             "and (cast(:dueFrom as text) is null or t.data ->> 'due' >= cast(:dueFrom as text)) " +
             "and (cast(:dueTo as text) is null or t.data ->> 'due' <= cast(:dueTo as text)) " +
+            "and (cast(:coveredFor as text) is null or t.data ->> 'coveredFor' = cast(:coveredFor as text)) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
             "and (cast(:seeRestricted as boolean) or not $HIDDEN_CLIENT)"

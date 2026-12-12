@@ -6,6 +6,7 @@ import bg.taxfiller.identity.model.AbsenceRequest
 import bg.taxfiller.identity.model.AbsenceView
 import bg.taxfiller.identity.model.FirmCaller
 import bg.taxfiller.identity.model.FirmRoleRules
+import bg.taxfiller.identity.model.Membership
 import bg.taxfiller.identity.repository.AbsenceRepository
 import bg.taxfiller.identity.repository.MembershipRepository
 import bg.taxfiller.security.authz.DenyReason
@@ -23,7 +24,8 @@ import java.util.UUID
 /**
  * Absences of the firm's members (AX04): dates and who covers, never a reason. Every member reads them; a member sets
  * and removes their own, and whoever holds `firm.members.manage` (the partner) anyone's; anyone else gets 403
- * `permission_missing`. Setting one publishes `identity.member.absence_set.v1`.
+ * `permission_missing`. Setting one publishes `identity.member.absence_set.v1`, removing one
+ * `identity.member.absence_removed.v1` (AF05). There is no edit: a change is a removal and a new absence.
  */
 @Service
 class AbsenceService(
@@ -52,12 +54,7 @@ class AbsenceService(
         if (member == null || member.firmId != caller.firmId) throw NotFoundException(MemberService.MEMBER_NOT_FOUND)
         requireMayChange(caller, member.userId)
         if (request.endsOn.isBefore(request.startsOn)) throw invalid("absence_dates_invalid", "The end is before the start")
-        request.coverMembershipId?.let { cover ->
-            val covering = memberships.findById(cover)
-            if (covering == null || covering.firmId != caller.firmId || !covering.isActive || cover == member.id) {
-                throw invalid("cover_invalid", "Choose another active member to cover")
-            }
-        }
+        val covering = request.coverMembershipId?.let { coverOf(member, it) }
         val absence =
             Absence(
                 id = UUID.randomUUID(),
@@ -71,7 +68,7 @@ class AbsenceService(
                 createdAt = clock.instant(),
             )
         absences.insert(absence)
-        events.absenceSet(absence, caller.userId)
+        events.absenceSet(absence, member.userId, covering?.userId, caller.userId)
         log.info("absence set firm={} absence={} member={}", caller.firmId, absence.id, member.id)
         return AbsenceView(absence, mayRemove = true)
     }
@@ -86,9 +83,21 @@ class AbsenceService(
         if (absence == null || absence.firmId != caller.firmId) throw NotFoundException(ABSENCE_NOT_FOUND)
         val owner = memberships.findById(absence.membershipId)?.userId
         requireMayChange(caller, owner)
-        absences.delete(absence.id)
+        // one event per absence: of two removals at once only the one that deleted the row announces it
+        if (!absences.delete(absence.id)) throw NotFoundException(ABSENCE_NOT_FOUND)
+        events.absenceRemoved(absence, caller.userId)
         log.info("absence removed firm={} absence={}", caller.firmId, absence.id)
     }
+
+    /** The membership [coverId], another active member of [member]'s firm; anything else is 400 `cover_invalid`. */
+    private fun coverOf(
+        member: Membership,
+        coverId: UUID,
+    ): Membership =
+        memberships
+            .findById(coverId)
+            ?.takeIf { it.firmId == member.firmId && it.isActive && it.id != member.id }
+            ?: throw invalid("cover_invalid", "Choose another active member to cover")
 
     /** Whether the caller may set or remove an absence of the member whose account is [memberUserId]. */
     fun mayChange(
