@@ -9,6 +9,8 @@ import { HttpIdentityPortalInviteClient } from './clients/portalInvite.js';
 import { RedisHandoffStore } from './handoffStore.js';
 import { FirmInviteService } from './services/firmInvite.js';
 import { PortalInviteService } from './services/portalInvite.js';
+import { HttpIdentityWorkspaceClient } from './clients/workspaces.js';
+import { WorkspaceService } from './services/workspaces.js';
 import { HandoffService } from './services/handoff.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
@@ -138,6 +140,9 @@ const app = await buildApp({
     invites: new PortalInviteService(
       new HttpIdentityPortalInviteClient(config.IDENTITY_INTERNAL_URL),
     ),
+  },
+  workspaces: {
+    workspaces: new WorkspaceService(new HttpIdentityWorkspaceClient(config.IDENTITY_INTERNAL_URL)),
   },
   handoff: {
     handoff: new HandoffService(

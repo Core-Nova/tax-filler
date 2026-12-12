@@ -56,8 +56,10 @@ const setup = (over = {}) => {
       uploadUrl: 'https://store.example.test/put',
       headers: { 'x-a': 'b' },
       expiresAt: 'x',
+      fileId: 'file-1',
     }),
     putBytes: ok(undefined),
+    completeUpload: ok(envelope('file', {})),
     ...over,
   });
   renderPortal(<DocumentsScreen />, api, [], platform);
@@ -155,7 +157,28 @@ describe('Documents', () => {
       undefined,
     );
     expect(api.putBytes).toHaveBeenCalledTimes(1);
+    expect(api.completeUpload).toHaveBeenCalledWith(
+      { requestId: 'req-1', itemId: 'item-1' },
+      'file-1',
+      undefined,
+    );
     expect(api.documents).toHaveBeenCalledTimes(2);
+  });
+
+  it('an upload whose completion fails shows as failed and can be repeated', async () => {
+    const { api, platform } = setup({
+      completeUpload: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('upstream'))
+        .mockResolvedValue(envelope('file', {})),
+    });
+    platform.next.pickedFile = fakeFile('s.pdf', 'abc');
+    await waitFor(() => dom.getByTestId('file-item-1'));
+    click('file-item-1');
+    await waitFor(() => dom.getByTestId('upload-failed-item-1'));
+    click('file-item-1');
+    await waitFor(() => dom.getByTestId('upload-done-item-1'));
+    expect(api.completeUpload).toHaveBeenCalledTimes(2);
   });
 
   it('the camera button takes one photo and uploads it', async () => {

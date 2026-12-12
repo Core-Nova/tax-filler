@@ -51,3 +51,18 @@ def test_the_store_starts_at_the_defaults_and_takes_a_snapshot():
     assert store.enabled(FIRM_FILES, "firm-1") is False
     store.set_rule(FIRM_FILES, FlagRule(everyone=True))
     assert store.enabled(FIRM_FILES, None) is True
+
+
+def test_an_environment_turns_on_listed_flags_and_ignores_unknown_keys():
+    store = FlagStore()
+    assert store.enable([" firm.files ", "", "nope.such"]) == ["nope.such"]
+    assert store.enabled(FIRM_FILES, "any-firm") is True
+    assert store.enabled("nope.such", "any-firm") is False
+    assert FlagStore().enable([]) == []
+
+
+def test_the_environment_setting_defaults_to_nothing():
+    from docscan.api.config import Settings
+
+    assert Settings().flags_enabled_keys == []
+    assert Settings(flags_enabled="firm.files, other").flags_enabled_keys == ["firm.files", "other"]

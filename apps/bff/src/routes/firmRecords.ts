@@ -158,6 +158,18 @@ function registerSendRoute(app: FastifyInstance, records: RecordProxy) {
 }
 
 /**
+ * Mailing a portal access's contact the invitation (`POST /portal-access/{id}/invite`): a command of practice-service,
+ * so the generic transition route cannot carry it. `If-Match`, no body; the answer is the record with its invitation.
+ */
+function registerInviteRoute(app: FastifyInstance, records: RecordProxy) {
+  app.post('/api/firm/v1/portal-access/:id/invite', async (req, reply) => {
+    const id = idOf(req);
+    if (!id) return notFound(req, reply);
+    return forward(req, reply, records, { kind: 'invite', id }, 'portal-access');
+  });
+}
+
+/**
  * The record routes of bff-firm.yaml (`firm-records`) for every `RecordType`: passed to the owning service
  * (RECORD_OWNERS) with the member's own token, `If-Match`, `Idempotency-Key` and the merge-patch body; the service
  * decides the record permission and its problems come back unchanged.
@@ -166,4 +178,5 @@ export function registerFirmRecordRoutes(app: FastifyInstance, records: RecordPr
   registerCollectionRoutes(app, records);
   registerItemRoutes(app, records);
   registerSendRoute(app, records);
+  registerInviteRoute(app, records);
 }

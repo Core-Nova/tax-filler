@@ -28,6 +28,8 @@ function pathOf(type: RecordType, op: RecordOperation): string {
       return `${base}/bulk`;
     case 'send':
       return `${base}/${encodeURIComponent(op.id)}/send`;
+    case 'invite':
+      return `${base}/${encodeURIComponent(op.id)}/invite`;
     case 'transition':
       return `${base}/${encodeURIComponent(op.id)}/transitions`;
     case 'history':
@@ -44,6 +46,7 @@ const METHODS: Record<RecordOperation['kind'], RecordCall['method']> = {
   create: 'POST',
   transition: 'POST',
   send: 'POST',
+  invite: 'POST',
   bulk: 'POST',
   edit: 'PATCH',
   delete: 'DELETE',
@@ -56,7 +59,7 @@ export function recordCall(
   headers: RecordHeaders,
 ): RecordCall {
   const forwarded: Record<string, string> = {};
-  if (headers.ifMatch && ['edit', 'transition', 'delete', 'send'].includes(op.kind))
+  if (headers.ifMatch && ['edit', 'transition', 'delete', 'send', 'invite'].includes(op.kind))
     forwarded['if-match'] = headers.ifMatch;
   if (headers.idempotencyKey && op.kind === 'create')
     forwarded['idempotency-key'] = headers.idempotencyKey;

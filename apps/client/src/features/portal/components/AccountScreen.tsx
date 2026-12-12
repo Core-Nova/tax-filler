@@ -4,6 +4,7 @@ import { useAuth, useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { FirmFrame } from '../../firm/components/FirmParts';
 import { useCopy } from '../../firm/hooks/useCopy';
+import { WorkspaceSwitcher } from '../../workspace/components/WorkspaceSwitcher';
 import { useLoad } from '../../firm/hooks/useLoad';
 import { usePortal } from '../hooks/PortalProvider';
 import { ComingSoon, PortalGate } from './PortalParts';
@@ -44,6 +45,7 @@ export function AccountScreen() {
           </Card>
         )}
       </PortalGate>
+      <WorkspaceSwitcher />
       <ComingSoon name="colleagues" />
       <SecondaryButton testID="language" label={t('lang.switch')} onPress={toggle} />
       <LinkButton

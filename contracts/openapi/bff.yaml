@@ -2046,6 +2046,74 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/me/firms:
+    get:
+      tags: [firm]
+      operationId: listMyWorkspaces
+      summary: The firms and client portals the person can open (the workspace switcher)
+      description: |
+        identity-service `GET /v1/users/me/firms`, reduced to what a switcher shows: the firms the person is an active
+        member of (`kind: firm`) and the firms whose client portal they use (`kind: portal`); deactivated memberships are left
+        out. `active` marks the firm of the person's next token. Under `/api/v1`: it works with whatever token is held now.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The workspaces
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Workspace' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/me/active-firm:
+    post:
+      tags: [firm]
+      operationId: switchWorkspace
+      summary: Choose the active firm or client portal
+      description: |
+        identity-service `POST /v1/users/me/active-firm`; 404 `firm_not_found` for a firm the person is no active member or
+        portal contact of. The token carries the new firm only after a refresh, so a cookie session is renewed here
+        (`tokenRefreshed: true`); a bearer caller renews its own token. Firm roles and the `contact` role never come together.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firmId]
+              additionalProperties: false
+              properties:
+                firmId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Switched
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [firmId, tokenRefreshed]
+                properties:
+                  firmId: { type: string, format: uuid }
+                  tokenRefreshed: { type: boolean }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/handoff:
     post:
       tags: [documents]
@@ -2387,6 +2455,14 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    Workspace:
+      type: object
+      required: [firmId, name, kind, active]
+      properties:
+        firmId: { type: string, format: uuid }
+        name: { type: string }
+        kind: { type: string, enum: [firm, portal], description: 'portal: the person is a client portal contact of the firm' }
+        active: { type: boolean, description: The firm of the person's next token }
     VersionInfo:
       type: object
       required: [service, version, commit, builtAt]

@@ -94,6 +94,15 @@ class Settings:
         default_factory=lambda: _env("PRACTICE_SUBJECT_PREFIX", "practice")
     )
 
+    # Flags this environment turns on for everyone (comma-separated keys of flags/registry.yaml);
+    # default none. Until the service reads admin-service's snapshot this is how an environment
+    # turns on `firm.files`.
+    flags_enabled: str = field(default_factory=lambda: _env("DOCUMENT_FLAGS_ENABLED", ""))
+
+    @property
+    def flags_enabled_keys(self) -> list[str]:
+        return [k.strip() for k in self.flags_enabled.split(",") if k.strip()]
+
     @property
     def signing_endpoint(self) -> str:
         """Endpoint the pre-signed URLs are signed for (SigV4 signs the host)."""

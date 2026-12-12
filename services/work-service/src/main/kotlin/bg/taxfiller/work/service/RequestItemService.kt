@@ -1,5 +1,7 @@
 package bg.taxfiller.work.service
 
+import bg.taxfiller.messaging.DocumentEvents
+import bg.taxfiller.messaging.DocumentReceived
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.IfMatch
@@ -9,10 +11,12 @@ import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.work.event.NotifyCommand
 import bg.taxfiller.work.event.WorkEventRecorder
 import bg.taxfiller.work.model.Caller
+import bg.taxfiller.work.model.FeatureFlags
 import bg.taxfiller.work.model.RecordChange
 import bg.taxfiller.work.model.RecordView
 import bg.taxfiller.work.model.RequestKind
 import bg.taxfiller.work.model.StoredRecord
+import bg.taxfiller.work.repository.ConsumedEvents
 import bg.taxfiller.work.repository.PortalDirectory
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.util.UUID
@@ -28,6 +32,8 @@ class RequestItemService(
     core: RecordCore,
     private val portal: PortalDirectory,
     private val events: WorkEventRecorder,
+    private val consumed: ConsumedEvents,
+    private val flags: FeatureFlags,
 ) {
     private val store = core.store
     private val transactions = core.transactions
@@ -53,6 +59,35 @@ class RequestItemService(
             if (already && sameDocument) return@inFirm views.view(RequestKind, caller, current)
             views.view(RequestKind, caller, receive(caller, current, itemId, documentId))
         }
+
+    /**
+     * `document.received`: a firm file arrived for request item [DocumentReceived.requestItemId]. The item is marked
+     * received with the file's id, as the system, only when the item belongs to an open request of the same firm and
+     * client group, and is not received yet. Anything else (another client, no such item, a closed request, an item
+     * already in, a redelivery) changes nothing; a request is never moved for an event it does not match. Handled once
+     * per firm (`consumed_event`); nothing for a firm with `firm.work` off.
+     */
+    fun documentReceived(event: DocumentReceived) {
+        val clientId = event.clientId
+        if (clientId == null || !flags.enabled(FeatureFlags.WORK, event.firmId.toString(), emptySet())) return
+        transactions.inFirm(event.firmId) {
+            if (consumed.firstTime(event.firmId, event.eventId, DocumentEvents.RECEIVED, clock.instant())) {
+                fileAgainstItem(event, clientId)
+            }
+        }
+    }
+
+    private fun fileAgainstItem(
+        event: DocumentReceived,
+        clientId: UUID,
+    ) {
+        val rows = store.reader.withItem(RequestKind.table, event.firmId, clientId, event.requestItemId)
+        val row = rows.singleOrNull() ?: return
+        val current = locked(Caller.system(event.firmId), row.id)
+        val item = current.data.path(RequestKind.ITEMS).firstOrNull { it.path(RequestRules.ID).asText() == event.requestItemId.toString() }
+        if (item == null || item.path(RequestRules.RECEIVED).asBoolean(false) || current.status !in RequestKind.OPEN) return
+        receive(Caller.system(event.firmId), current, event.requestItemId, event.documentId)
+    }
 
     fun remind(
         caller: Caller,

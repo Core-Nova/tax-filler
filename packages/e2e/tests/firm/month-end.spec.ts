@@ -13,6 +13,7 @@ import {
   documentRequest,
   fileJob,
   inboundMail,
+  inviteOwnerToPortal,
   invoiceAndPartPay,
   itemsOf,
   makeAbsence,
@@ -120,10 +121,7 @@ test.describe('firm month end to end', () => {
     w.request = done.body;
   });
 
-  test.fixme('3b document request answered through the portal by a contact', async () => {
-    // The contact's token now passes the BFF portal gate, but document-service answers POST /v1/files with 404: its
-    // flag `firm.files` is off and cannot be turned on here (nothing feeds its FlagStore a snapshot, and it has no
-    // *_FLAGS_ENABLED setting as the Kotlin services have). The helper is written but has not run past that call.
+  test('3b document request answered through the portal by a contact', async () => {
     test.setTimeout(SLOW);
     const answered = await answerThroughPortal(w.firm, w.practice!, w.request);
     expect(answered.file.data.source).toBe('portal');
@@ -143,6 +141,30 @@ test.describe('firm month end to end', () => {
       const res = await api(base, accessToken, 'GET', url);
       expect(res.status, `${base}${url}`).toBe(404);
     }
+  });
+
+  test('3d the mailed link joins the portal in the browser, and the switcher goes back and forth', async ({
+    page,
+  }) => {
+    test.setTimeout(SLOW);
+    const { account, ownFirmId, code } = await inviteOwnerToPortal(w.firm, w.practice!);
+    await signInMember(page, account);
+    await page.goto(`${APP_URL}/portal/invitations/accept?code=${code}`);
+    await expect(page).toHaveURL(/\/join-portal/, { timeout: 30_000 });
+    await page.getByTestId('join-portal-submit').click();
+    // their own firm is the active one, so the page offers to switch
+    await page.getByTestId('join-portal-switch').click({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/portal$/, { timeout: 30_000 });
+    await expect(page.getByTestId('home-list')).toBeVisible({ timeout: 30_000 });
+
+    await page.goto(`${APP_URL}/portal/account`);
+    await page.getByTestId(`workspace-open-${ownFirmId}`).click({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/firm$/, { timeout: 30_000 });
+    await expect(page.getByTestId('today-list')).toBeVisible({ timeout: 30_000 });
+
+    await page.goto(`${APP_URL}/firm/more`);
+    await page.getByTestId(`workspace-open-${w.firm.firmId}`).click({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/portal$/, { timeout: 30_000 });
   });
 
   test('4 inbound e-mail through the signed webhook is triaged and filed', async () => {
@@ -274,11 +296,11 @@ test.describe('firm month end to end', () => {
     await signInMember(page, w.practice!.contact.account);
     await page.goto(APP_URL);
     await expect(page).toHaveURL(/\/portal$/, { timeout: 30_000 });
-    // Documents is left out: it shows an error while document-service's `firm.files` is off (see 3b)
     for (const [path, list] of [
       ['', 'home-list'],
       ['/invoices', 'invoices-list'],
       ['/messages', 'messages-list'],
+      ['/documents', 'documents-list'],
     ] as const) {
       await page.goto(`${APP_URL}/portal${path}`);
       await expect(page.getByTestId(list)).toBeVisible({ timeout: 30_000 });

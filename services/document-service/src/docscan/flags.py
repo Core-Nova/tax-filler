@@ -100,6 +100,19 @@ class FlagStore:
         self._rules: dict[str, FlagRule | None] = {}
         self._lock = threading.Lock()
 
+    def enable(self, keys: Iterable[str]) -> list[str]:
+        """Turns the listed flags on for everyone (an environment's ``DOCUMENT_FLAGS_ENABLED``).
+
+        Only flags this service reads are accepted; any other key is ignored (as the Kotlin services
+        ignore keys that are not in the registry) and returned, so the caller can log it. Replaces
+        earlier rules.
+        """
+        wanted = [k.strip() for k in keys if k.strip()]
+        known = [k for k in wanted if k in self._defaults]
+        with self._lock:
+            self._rules = {k: FlagRule(everyone=True) for k in known}
+        return [k for k in wanted if k not in self._defaults]
+
     def replace(self, snapshot: Mapping[str, Any]) -> None:
         """Swaps in admin-service's snapshot (``{"flags": [{"key", "rule"}...]}``)."""
         flags = snapshot.get("flags")

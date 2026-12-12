@@ -1,5 +1,6 @@
 import { type Href, useRouter } from 'expo-router';
 import { useAuth, useI18n } from '../../../providers';
+import { WorkspaceSwitcher } from '../../workspace/components/WorkspaceSwitcher';
 import { useCopy } from '../hooks/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
 import { useLoad } from '../hooks/useLoad';
@@ -47,6 +48,7 @@ export function MoreScreen() {
           can(me, 'report.read') ? () => router.push('/firm/reports' as Href) : undefined
         }
       />
+      <WorkspaceSwitcher />
     </FirmFrame>
   );
 }

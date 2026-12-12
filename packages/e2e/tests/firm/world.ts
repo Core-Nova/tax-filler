@@ -628,19 +628,20 @@ const PNG = Buffer.from(
 );
 
 /**
- * The contact answers the request's open item through the portal: upload target, bytes to the store, then the check.
- * The BFF has no portal route for that last call yet, so it goes to document-service with the contact's own token.
- * The firm then files it against the item (nothing does so by itself yet).
+ * The contact answers the request's open item through the portal routes only: upload target, bytes to the store,
+ * complete. Nobody files it by hand: document-service publishes `document.received` and work-service marks the item.
+ * Resolves once the request shows that item received with the file's id.
  */
 export async function answerThroughPortal(firm: Firm, practice: Practice, request: any) {
   const { accessToken } = practice.contact.tokens;
   const item = request.data.items.find((i: any) => !i.received);
+  const slot = `/api/portal/v1/requests/${request.id}/items/${item.id}`;
   const target = must(
     await api(
       SVC.bff,
       accessToken,
       'POST',
-      `/api/portal/v1/requests/${request.id}/items/${item.id}/upload`,
+      `${slot}/upload`,
       { fileName: 'prodazhbi.png', contentType: 'image/png', size: PNG.length },
       { 'idempotency-key': idem() },
     ),
@@ -653,18 +654,15 @@ export async function answerThroughPortal(firm: Firm, practice: Practice, reques
   });
   if (!put.ok) throw new Error(`put ${put.status}`);
   const file = must(
-    await api(SVC.document, accessToken, 'POST', `/v1/files/${target.fileId}/complete`),
+    await api(SVC.bff, accessToken, 'POST', `${slot}/upload/complete`, { fileId: target.fileId }),
     'complete the upload',
   ).body;
   const assistant = new Caller(SVC.work, firm.members.assistant.tokens.accessToken);
-  const done = must(
-    await assistant.post(
-      `/v1/requests/${request.id}/items/${item.id}/received`,
-      { documentId: file.id },
-      `"${request.version}"`,
-    ),
-    'file it against the item',
-  ).body;
+  const done = await eventually('the item filed by document.received', async () => {
+    const res = await assistant.get(`/v1/requests/${request.id}`);
+    const filed = res.body?.data?.items?.find((i: any) => i.id === item.id);
+    return filed?.received && filed.documentId === file.id ? res.body : undefined;
+  });
   return { file, request: done };
 }
 
@@ -680,3 +678,42 @@ export async function receiveItem(firm: Firm, request: any) {
 }
 
 export { items as itemsOf };
+
+/** Someone with a firm of their own who is also invited to the portal of [firm]: their account and the mailed code. */
+export async function inviteOwnerToPortal(firm: Firm, practice: Practice) {
+  const account = await newAccount('two-workspaces');
+  await grantAccountant(devAdmin(), account);
+  const own = await signInMobile(account);
+  const made = must(
+    await api(IDENTITY, own.accessToken, 'POST', '/v1/firms', {
+      name: `Втора кантора ${Date.now() % 100000}`,
+      mailDomain: 'vtora.example',
+    }),
+    'create the second firm',
+  ).body;
+  const partner = new Caller(SVC.practice, firm.members.partner.tokens.accessToken);
+  const clientId = practice.client.id;
+  const contact = must(
+    await partner.create('/v1/contacts', {
+      clientId,
+      name: 'Тест Собственик',
+      email: account.email,
+      roles: [],
+    }),
+    'second contact',
+  ).body;
+  const access = must(
+    await partner.create('/v1/portal-access', {
+      clientId,
+      contactId: contact.id,
+      rights: ['upload'],
+      entityIds: [],
+    }),
+    'second portal access',
+  ).body;
+  must(
+    await partner.post(`/v1/portal-access/${access.id}/invite`, undefined, `"${access.version}"`),
+    'second portal invitation',
+  );
+  return { account, ownFirmId: made.id as string, code: await mailCode(account.email, 'code') };
+}

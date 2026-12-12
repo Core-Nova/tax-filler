@@ -4,6 +4,9 @@
 //   pnpm dev:stack -- --only identity,bff  just these (names below)
 //   pnpm dev:stack -- --e2e                raises identity's password-reset limit for repeated e2e runs
 //   pnpm dev:stack -- --no-build           skip the Gradle build (use the jars already built)
+// Feature flags: each service reads the flags its environment turns on from its own *_FLAGS_ENABLED variable
+// (PRACTICE_FLAGS_ENABLED=firm.practice, ..., DOCUMENT_FLAGS_ENABLED=firm.files); set them in the shell before the
+// command, they are inherited by every child. Default: none, so the firm features answer 404.
 // Builds the Kotlin services once with Gradle (one build, no lock contention), then runs each jar. Output is
 // prefixed with the service name. Ctrl+C stops everything.
 import { spawn, spawnSync } from 'node:child_process';

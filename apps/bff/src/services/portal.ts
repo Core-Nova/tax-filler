@@ -232,6 +232,35 @@ export class PortalService {
     return { ok: true, value };
   }
 
+  /**
+   * Completes an upload once the bytes are in the object store. The file must be the contact's own upload for this
+   * client group, request and item (checked on document-service's own record, read with the contact's token);
+   * anything else is a 404 and nothing is completed.
+   */
+  async completeUpload(
+    caller: PortalCaller,
+    target: { clientId: string; requestId: string; itemId: string },
+    fileId: string,
+  ): Promise<UpstreamResponse> {
+    const path = `/v1/files/${encodeURIComponent(fileId)}`;
+    const found = await this.call('document', caller, { method: 'GET', path, headers: {} });
+    if (!ok(found.status)) return found;
+    const data = isObject(found.body) && isObject(found.body.data) ? found.body.data : {};
+    const mine =
+      data.source === 'portal' &&
+      data.clientId === target.clientId &&
+      data.requestId === target.requestId &&
+      data.requestItemId === target.itemId &&
+      data.uploadedBy === caller.claims.accountId;
+    if (!mine) return { status: 404, body: undefined };
+    return this.labelled(
+      'document',
+      caller,
+      { method: 'POST', path: `${path}/complete`, headers: {} },
+      'files',
+    );
+  }
+
   /** The contact's answer to an approval (work-service: `comment` is its `question`). */
   answer(
     caller: PortalCaller,

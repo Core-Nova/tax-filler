@@ -522,6 +522,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/portal-access/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail the contact of a portal access an invitation to the portal (again)
+         * @description practice-service `POST /v1/portal-access/{id}/invite`, with the caller's token and `If-Match`. The access must be
+         *     `invited` (else 409 `transition_not_allowed`), the contact active and with an address (else 400 `validation_failed`
+         *     on `email`). 503 `identity_unavailable`: nothing was sent and nothing changed. The record's `invite` action says
+         *     when it may be used. The answer is the record with `invitedAt` and `invitationId`.
+         */
+        post: operations["invitePortalAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/{records}/{id}/history": {
         parameters: {
             query?: never;
@@ -609,6 +632,30 @@ export interface paths {
          *     item) and returns where to PUT the bytes. `Idempotency-Key` is passed on when sent.
          */
         post: operations["portalRequestItemUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/requests/{id}/items/{itemId}/upload/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish an upload: the bytes are in the object store
+         * @description Call after the PUT to the address `upload` returned. The file must be the contact's own upload for this client
+         *     group, request and item (else 404, nothing completed); document-service then checks the bytes (the file becomes
+         *     `received`, or `rejected` with 422 `size_mismatch`, `unsupported_file_type`, `unreadable_file` or
+         *     `too_many_pages`) and publishes `document.received`, which work-service files against the request item.
+         *     Repeating the call is harmless.
+         */
+        post: operations["portalRequestItemUploadComplete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1178,7 +1225,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "mailboxes" | "triage-items" | "messages" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms";
+        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "mailboxes" | "triage-items" | "messages" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access";
         /** @description Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered. */
         Partial: string[];
         /** @description One block of a composed screen. `items` are record envelopes or small rows, depending on the section; they hold ids and codes, labels come from the BFF. */
@@ -1334,6 +1381,13 @@ export interface components {
             contentType: string;
             /** @description Bytes */
             size: number;
+        };
+        CompleteUploadRequest: {
+            /**
+             * Format: uuid
+             * @description `fileId` of the UploadTarget
+             */
+            fileId: string;
         };
         UploadTarget: {
             /**
@@ -2816,6 +2870,51 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    invitePortalAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portal access, with its invitation */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description `identity_unavailable`: the invitation could not be made, nothing was sent; or `audit_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     recordHistory: {
         parameters: {
             query?: {
@@ -2967,6 +3066,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadTarget"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalRequestItemUploadComplete: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+            };
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description The file after the check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
                 };
             };
             400: components["responses"]["Problem"];

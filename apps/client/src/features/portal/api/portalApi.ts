@@ -31,6 +31,8 @@ export interface PortalApi {
   ): Promise<UploadTarget>;
   /** PUTs the bytes to the object store address of `uploadTarget` (never through the BFF). */
   putBytes(target: UploadTarget, bytes: Blob): Promise<void>;
+  /** Tells the BFF the bytes are stored, so the file is checked and filed against the request item. */
+  completeUpload(slot: UploadSlot, fileId: string, client?: string): Promise<RecordEnvelope>;
   messages(client?: string, cursor?: string | null): Promise<RecordPage>;
   sendMessage(
     body: string,
@@ -97,6 +99,18 @@ export class HttpPortalApi implements PortalApi {
       body: bytes,
     });
     if (!res.ok) throw new Error('upload_failed');
+  }
+
+  completeUpload(slot: UploadSlot, fileId: string, client?: string) {
+    const path = `/requests/${seg(slot.requestId)}/items/${seg(slot.itemId)}/upload/complete${queryOf(client)}`;
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}${path}`,
+      { fileId },
+      {
+        language: this.language(),
+      },
+    );
   }
 
   messages(client?: string, cursor?: string | null) {

@@ -5,6 +5,7 @@ import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.CreateFromTemplate
 import bg.taxfiller.messaging.CreateTask
+import bg.taxfiller.messaging.DocumentReceived
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmInvoiceEvent
 import bg.taxfiller.messaging.MemberAbsenceSet
@@ -17,6 +18,7 @@ import bg.taxfiller.work.service.JobFactory
 import bg.taxfiller.work.service.JobHolds
 import bg.taxfiller.work.service.JobInvoicing
 import bg.taxfiller.work.service.MemberStatusService
+import bg.taxfiller.work.service.RequestItemService
 import bg.taxfiller.work.service.TaskFactory
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.SmartLifecycle
@@ -69,13 +71,19 @@ class PracticeEventsListener(
 
 /**
  * The work commands: `work.create_from_template` (automations, other services: a job when it names entity and service)
- * and `work.create_task` (conversation-service's triage: a task with the id it names).
+ * and `work.create_task` (conversation-service's triage: a task with the id it names), plus document-service's
+ * `document.received` (the request item the firm file is for is marked received with its id).
  */
 class WorkCommandListener(
     private val jobs: JobFactory,
     private val tasks: TaskFactory,
+    private val requests: RequestItemService,
     private val json: ObjectMapper,
 ) {
+    fun onDocumentReceived(event: Event) {
+        requests.documentReceived(json.readValue(event.data, DocumentReceived::class.java))
+    }
+
     fun onCreateFromTemplate(event: Event) {
         jobs.fromTemplate(json.readValue(event.data, CreateFromTemplate::class.java))
     }

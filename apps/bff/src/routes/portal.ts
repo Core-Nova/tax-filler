@@ -4,6 +4,7 @@ import {
   ApprovalAnswerBody,
   ClientPageQuery,
   ClientQuery,
+  CompleteUploadBody,
   DocumentQuery,
   MessageBody,
   PageQuery,
@@ -130,6 +131,20 @@ function registerTaskRoutes(app: FastifyInstance, portal: PortalService) {
     } catch {
       return problem(req, reply, 502, 'upstream_unavailable', 'Please try again');
     }
+  });
+
+  app.post('/api/portal/v1/requests/:id/items/:itemId/upload/complete', async (req, reply) => {
+    const params = PortalItemParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const query = ClientQuery.safeParse(req.query);
+    const body = CompleteUploadBody.safeParse(req.body);
+    if (!query.success || !body.success) return invalid(req, reply);
+    const clientId = clientOr(req, reply, query.data.client);
+    if (!clientId) return reply;
+    const target = { clientId, requestId: params.data.id, itemId: params.data.itemId };
+    return upstreamOr502(req, reply, () =>
+      portal.completeUpload(portalCallerOf(req), target, body.data.fileId),
+    );
   });
 
   app.post('/api/portal/v1/approvals/:id', async (req, reply) => {

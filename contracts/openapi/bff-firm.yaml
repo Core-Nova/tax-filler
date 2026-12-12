@@ -38,7 +38,7 @@ info:
     are described once, with a path parameter `records` (clients, entities, contacts, engagements, services, proposals,
     poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets,
     automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites,
-    absences, assignments, facts, intake-forms). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
+    absences, assignments, facts, intake-forms, portal-access). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
     practice: a client shows an unknown key with its `label` and tone. Not every type has every operation (bulk,
     delete): a type that does not allow one answers 404 `not_found` for it.
 
@@ -984,6 +984,40 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/portal-access/{id}/invite:
+    post:
+      tags: [firm-records]
+      operationId: invitePortalAccess
+      summary: 'Mail the contact of a portal access an invitation to the portal (again)'
+      description: |
+        practice-service `POST /v1/portal-access/{id}/invite`, with the caller's token and `If-Match`. The access must be
+        `invited` (else 409 `transition_not_allowed`), the contact active and with an address (else 400 `validation_failed`
+        on `email`). 503 `identity_unavailable`: nothing was sent and nothing changed. The record's `invite` action says
+        when it may be used. The answer is the record with `invitedAt` and `invitationId`.
+      x-permission: firm.read
+      x-permission-note: 'practice-service decides (`client.write`); the BFF forwards the token and relays a 400, 403, 404, 409 or 503 unchanged. firm.read is the floor: a firm member.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The portal access, with its invitation
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503':
+          description: "`identity_unavailable`: the invitation could not be made, nothing was sent; or `audit_unavailable`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /api/firm/v1/{records}/{id}/history:
     get:
       tags: [firm-records]
@@ -1091,6 +1125,40 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UploadTarget' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/requests/{id}/items/{itemId}/upload/complete:
+    post:
+      tags: [portal]
+      operationId: portalRequestItemUploadComplete
+      summary: 'Finish an upload: the bytes are in the object store'
+      description: |
+        Call after the PUT to the address `upload` returned. The file must be the contact's own upload for this client
+        group, request and item (else 404, nothing completed); document-service then checks the bytes (the file becomes
+        `received`, or `rejected` with 422 `size_mismatch`, `unsupported_file_type`, `unreadable_file` or
+        `too_many_pages`) and publishes `document.received`, which work-service files against the request item.
+        Repeating the call is harmless.
+      x-permission: portal.upload
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompleteUploadRequest' }
+      responses:
+        '200':
+          description: The file after the check
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
         '400': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
@@ -1954,7 +2022,7 @@ components:
               code: { type: string }
     RecordType:
       type: string
-      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms]
+      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access]
     Partial:
       type: array
       description: Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered.
@@ -2118,6 +2186,12 @@ components:
         fileName: { type: string, maxLength: 200, example: statement.pdf }
         contentType: { type: string, example: application/pdf }
         size: { type: integer, minimum: 1, description: Bytes }
+    CompleteUploadRequest:
+      type: object
+      required: [fileId]
+      additionalProperties: false
+      properties:
+        fileId: { type: string, format: uuid, description: '`fileId` of the UploadTarget' }
     UploadTarget:
       type: object
       required: [uploadUrl, expiresAt]

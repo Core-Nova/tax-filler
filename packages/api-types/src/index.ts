@@ -26,6 +26,8 @@ type Schemas = components['schemas'];
 
 export type Me = Schemas['Me'];
 export type ClientFlags = Schemas['ClientFlags'];
+/** A firm or client portal the person can open: one entry of the workspace switcher. */
+export type Workspace = Schemas['Workspace'];
 export type Problem = Schemas['Problem'];
 /** Why the permission check refused (contracts/permissions/catalogue.yaml `denyReasons`). */
 export type DenyReason = Schemas['DenyReason'];

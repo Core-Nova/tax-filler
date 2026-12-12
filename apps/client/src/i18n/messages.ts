@@ -17,6 +17,7 @@ import { homeMessages } from './homeMessages';
 import { portalMessages } from './portalMessages';
 import { recordMessages } from './recordMessages';
 import { updateMessages } from './updateMessages';
+import { workspaceMessages } from './workspaceMessages';
 
 export const messages = {
   bg: {
@@ -246,6 +247,7 @@ export const messages = {
     ...firmFileMessages.bg,
     ...firmRecordsMessages.bg,
     ...portalMessages.bg,
+    ...workspaceMessages.bg,
     ...updateMessages.bg,
     ...errorMessages.bg,
   },
@@ -475,6 +477,7 @@ export const messages = {
     ...firmFileMessages.en,
     ...firmRecordsMessages.en,
     ...portalMessages.en,
+    ...workspaceMessages.en,
     ...updateMessages.en,
     ...errorMessages.en,
   },

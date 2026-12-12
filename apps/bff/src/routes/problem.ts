@@ -83,7 +83,8 @@ function versionTag(body: unknown): string | undefined {
 /**
  * Passes a firm service's answer on as it is (AX13, bff-firm.yaml "Errors"): a 2xx with its body and `ETag`; a client
  * error with its status and problem body unchanged (`record_changed` with `currentVersion`, `record_locked` with
- * `lockReason`, deny reasons); 503 `audit_unavailable` stays 503. A 401 from a service and any other 5xx are the BFF's
+ * `lockReason`, deny reasons); 503 `audit_unavailable` and `identity_unavailable` (a portal invitation that could not be
+ * made) stay 503. A 401 from a service and any other 5xx are the BFF's
  * problem, not the caller's: 502 `upstream_error`.
  */
 export function passThrough(req: FastifyRequest, reply: FastifyReply, res: UpstreamResponse) {
@@ -96,8 +97,9 @@ export function passThrough(req: FastifyRequest, reply: FastifyReply, res: Upstr
       : reply.code(res.status).send(res.body);
   }
   const clientError = res.status >= 400 && res.status < 500 && res.status !== 401;
-  const auditDown = res.status === 503 && code === 'audit_unavailable';
-  if ((clientError || auditDown) && typeof code === 'string') {
+  const unavailable =
+    res.status === 503 && (code === 'audit_unavailable' || code === 'identity_unavailable');
+  if ((clientError || unavailable) && typeof code === 'string') {
     return reply.code(res.status).type('application/problem+json').send(res.body);
   }
   if (clientError) return problem(req, reply, res.status, 'request_failed', 'Request failed');

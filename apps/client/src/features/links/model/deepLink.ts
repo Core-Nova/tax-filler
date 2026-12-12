@@ -96,7 +96,14 @@ function firmRoute(rest: string[], query: URLSearchParams): string | null {
   }
 }
 
-function portalRoute(rest: string[]): string | null {
+function portalRoute(rest: string[], query: URLSearchParams): string | null {
+  if (rest[0] === 'invitations') {
+    // A portal invitation: the person is no contact yet, so it opens its own page (not the gated portal area).
+    const code = query.get('code');
+    return rest.length === 2 && rest[1] === 'accept' && valid(code ?? undefined, CODE)
+      ? `/join-portal?code=${encodeURIComponent(code as string)}`
+      : null;
+  }
   const [area, id, ...extra] = rest;
   if (extra.length > 0 || (id !== undefined && !valid(id, ID))) return null;
   switch (area) {
@@ -115,8 +122,8 @@ function portalRoute(rest: string[]): string | null {
 
 /**
  * The app route for an address, or null when the address is not one of this app's. The accepted
- * paths: firm records and areas, portal areas, delegation invitations, firm invitations and the
- * QR hand-off of a document upload.
+ * paths: firm records and areas, portal areas, delegation invitations, firm and portal invitations
+ * and the QR hand-off of a document upload.
  */
 export function resolveLink(raw: string): string | null {
   const parts = split(raw);
@@ -129,7 +136,7 @@ export function resolveLink(raw: string): string | null {
     case 'firm':
       return firmRoute(rest, query);
     case 'portal':
-      return portalRoute(rest);
+      return portalRoute(rest, query);
     case 'accountant': {
       // A delegation invitation: /accountant/invitations/accept?code=
       const code = query.get('code');

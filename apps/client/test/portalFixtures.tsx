@@ -64,6 +64,7 @@ export function fakePortalApi(over: Partial<PortalApi> = {}): PortalApi {
     documents: never(),
     uploadTarget: never(),
     putBytes: never(),
+    completeUpload: never(),
     messages: never(),
     sendMessage: never(),
     invoices: never(),

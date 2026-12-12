@@ -34,6 +34,7 @@ import { can } from '../model/more';
 import { titleOf } from '../model/rows';
 import { envelopesOf } from '../model/screens';
 import { CallNoticeLine, Caption, ChoiceRow, MultiChoiceRow, Section } from './FileParts';
+import { PortalAccessCard } from './PortalAccessCard';
 import { ChipButton } from './FirmParts';
 
 const keep = (p: { status: number }): CallNotice => ({
@@ -390,6 +391,7 @@ export function ClientFile({
       <AssignmentCard clientId={clientId} />
       <FactsCard clientId={clientId} screen={screen} entityId={entityId} onReload={onReload} />
       <ContactsCard clientId={clientId} screen={screen} entityId={entityId} onReload={onReload} />
+      <PortalAccessCard clientId={clientId} screen={screen} entityId={entityId} />
     </View>
   );
 }

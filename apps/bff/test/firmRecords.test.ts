@@ -201,6 +201,49 @@ describe('firm record routes: expiry filters and sending (AF33, AF32)', () => {
   });
 });
 
+describe('inviting a portal contact', () => {
+  it('forwards the invite command with If-Match and no body; the answer is labelled; problems pass through', async () => {
+    ctx = await firmApp();
+    const path = `/v1/portal-access/${JOB}/invite`;
+    ctx.upstream.answers[`practice POST ${path}`] = {
+      status: 200,
+      body: envelope('portal-access', 'invited'),
+    };
+    const sent = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/portal-access/${JOB}/invite`,
+      headers: { ...write, 'if-match': '"3"', 'accept-language': 'en' },
+    });
+    expect(sent.statusCode).toBe(200);
+    expect(sent.json().status.label).toBe('Invited');
+    expect(ctx.upstream.seen.at(-1)).toMatchObject({
+      service: 'practice',
+      call: { method: 'POST', path, headers: { 'if-match': '"3"' } },
+    });
+    for (const [status, code] of [
+      [503, 'identity_unavailable'],
+      [409, 'version_conflict'],
+      [400, 'validation_failed'],
+    ] as const) {
+      const problem = { type: 'x', title: 't', status, code };
+      ctx.upstream.answers[`practice POST ${path}`] = { status, body: problem };
+      const res = await ctx.app.inject({
+        method: 'POST',
+        url: `/api/firm/v1/portal-access/${JOB}/invite`,
+        headers: { ...write, 'if-match': '"3"' },
+      });
+      expect(res.statusCode).toBe(status);
+      expect(res.json()).toEqual(problem);
+    }
+    const bad = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/firm/v1/portal-access/not-an-id/invite',
+      headers: write,
+    });
+    expect(bad.statusCode).toBe(404);
+  });
+});
+
 describe('firm record routes: operations and failures (AX13)', () => {
   it('transition, history, bulk and delete reach the service; locked and deny problems pass through', async () => {
     ctx = await firmApp();
@@ -395,6 +438,7 @@ describe('record copy (AX13)', () => {
     assignments: ['active'],
     facts: ['pinned'],
     'intake-forms': ['draft', 'sent', 'submitted'],
+    'portal-access': ['invited', 'active', 'removed'],
   };
 
   it('labels every status of every record type in bg and en', () => {

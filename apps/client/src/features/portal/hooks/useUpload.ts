@@ -7,7 +7,7 @@ import { usePortal } from './PortalProvider';
 export type UploadState = 'uploading' | 'done' | 'failed' | 'refused';
 
 /**
- * Uploads one file to a requested item: asks the BFF for the pre-signed address, then PUTs the bytes there (card or
+ * Uploads one file to a requested item: asks the BFF for the pre-signed address, then PUTs the bytes there and completes the upload (card or
  * tax data never passes through here, only the file). The idempotency key of an item stays until it succeeds, so
  * "try again" after a failure registers nothing twice.
  */
@@ -29,6 +29,7 @@ export function useUpload(onDone: () => void) {
           client,
         );
         await api.putBytes(target, file.blob);
+        if (target.fileId) await api.completeUpload({ requestId, itemId }, target.fileId, client);
         delete keys.current[itemId];
         setStates((prev) => ({ ...prev, [itemId]: 'done' }));
         onDone();

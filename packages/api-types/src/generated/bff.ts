@@ -1342,6 +1342,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/firms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firms and client portals the person can open (the workspace switcher)
+         * @description identity-service `GET /v1/users/me/firms`, reduced to what a switcher shows: the firms the person is an active
+         *     member of (`kind: firm`) and the firms whose client portal they use (`kind: portal`); deactivated memberships are left
+         *     out. `active` marks the firm of the person's next token. Under `/api/v1`: it works with whatever token is held now.
+         */
+        get: operations["listMyWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/active-firm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose the active firm or client portal
+         * @description identity-service `POST /v1/users/me/active-firm`; 404 `firm_not_found` for a firm the person is no active member or
+         *     portal contact of. The token carries the new firm only after a refresh, so a cookie session is renewed here
+         *     (`tokenRefreshed: true`); a bearer caller renews its own token. Firm roles and the `contact` role never come together.
+         */
+        post: operations["switchWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{id}/handoff": {
         parameters: {
             query?: never;
@@ -1507,6 +1551,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Workspace: {
+            /** Format: uuid */
+            firmId: string;
+            name: string;
+            /**
+             * @description portal: the person is a client portal contact of the firm
+             * @enum {string}
+             */
+            kind: "firm" | "portal";
+            /** @description The firm of the person's next token */
+            active: boolean;
+        };
         VersionInfo: {
             /** @example bff */
             service: string;
@@ -4588,6 +4644,73 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    listMyWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspaces */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Workspace"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    switchWorkspace: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    firmId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Switched */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        firmId: string;
+                        tokenRefreshed: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

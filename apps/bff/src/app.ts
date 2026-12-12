@@ -22,6 +22,7 @@ import { type DelegationDeps, registerDelegationRoutes } from './routes/delegati
 import { type FirmDeps, registerFirmRoutes } from './routes/firm.js';
 import { type FirmInviteDeps, registerFirmInviteRoutes } from './routes/firmInvite.js';
 import { type PortalInviteDeps, registerPortalInviteRoutes } from './routes/portalInvite.js';
+import { type WorkspaceDeps, registerWorkspaceRoutes } from './routes/workspaces.js';
 import { type HandoffDeps, registerHandoffRoutes } from './routes/handoff.js';
 import { registerPortalRoutes } from './routes/portal.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
@@ -74,6 +75,8 @@ export interface Deps {
   /** Joining a firm with an invitation code (AX04); when absent that route does not exist. */
   firmInvite?: FirmInviteDeps;
   portalInvite?: PortalInviteDeps;
+  /** The workspace switcher (the person's firms and client portals, the active one); when absent those routes do not exist. */
+  workspaces?: WorkspaceDeps;
   /** The desktop-to-phone document hand-off (flag `documents.qr_handoff`); when absent those routes do not exist. */
   handoff?: HandoffDeps;
   /** The client portal `/api/portal/v1` (AX13 slice B); when absent those routes do not exist. */
@@ -269,6 +272,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   const renewSession = sessionRenewer(refresher, store, renewTokens, idleSeconds);
   if (deps.firmInvite) registerFirmInviteRoutes(app, deps.firmInvite, renewSession);
   if (deps.portalInvite) registerPortalInviteRoutes(app, deps.portalInvite, renewSession);
+  if (deps.workspaces) registerWorkspaceRoutes(app, deps.workspaces, renewSession);
   if (deps.handoff) registerHandoffRoutes(app, deps.handoff);
   if (deps.portal) registerPortalRoutes(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);

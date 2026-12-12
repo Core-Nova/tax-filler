@@ -53,6 +53,14 @@ interface RecordReader {
         field: String,
         value: String,
     ): List<RecordRow>
+
+    /** Records of [table] of client group [clientId] whose `data.items` hold an item with id [itemId]. */
+    fun withItem(
+        table: String,
+        firmId: UUID,
+        clientId: UUID,
+        itemId: UUID,
+    ): List<RecordRow>
 }
 
 /** Writes the record tables; the service checks the version and the lock first. */

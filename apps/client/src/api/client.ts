@@ -3,7 +3,13 @@
  * attaches by itself; scripts never see a token. Changing requests carry the CSRF token that
  * `/me` returned.
  */
-import type { ClientFlags, CreateDocument, Me as ApiMe, Problem } from '@taxfiller/api-types';
+import type {
+  ClientFlags,
+  CreateDocument,
+  Me as ApiMe,
+  Problem,
+  Workspace,
+} from '@taxfiller/api-types';
 import type {
   DocumentFieldsResponse,
   DocumentValues,
@@ -39,6 +45,14 @@ import { backoffDelay, newIdempotencyKey, parseRetryAfter, shouldRetry } from '.
 export const TAX_YEAR = 2026;
 
 export type Me = ApiMe;
+
+/** The answer of a portal invitation's acceptance (`POST /api/v1/portal-invitations/accept`). */
+export interface PortalJoined {
+  firmId: string;
+  ready: boolean;
+  active: boolean;
+  tokenRefreshed: boolean;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -390,6 +404,26 @@ export class Api {
    */
   acceptFirmInvitation(code: string): Promise<{ tokenRefreshed: boolean }> {
     return this.request('POST', '/api/v1/firm-invitations/accept', { code });
+  }
+
+  /**
+   * Joins a firm's client portal with the code from the invitation mail (body only). The call waits until the firm's
+   * records have taken the acceptance over (about 8 s at most): `ready` false means accepted but not open yet,
+   * `active` false that another workspace is still the active one, `tokenRefreshed` that the session now carries the firm.
+   */
+  acceptPortalInvitation(code: string): Promise<PortalJoined> {
+    return this.request('POST', '/api/v1/portal-invitations/accept', { code });
+  }
+
+  /** The firms and client portals the person can open (the workspace switcher). */
+  async workspaces(): Promise<Workspace[]> {
+    const res = await this.request<{ items: Workspace[] }>('GET', '/api/v1/me/firms');
+    return res.items;
+  }
+
+  /** Makes a firm or client portal the active one; the session is renewed when `tokenRefreshed`. */
+  switchWorkspace(firmId: string): Promise<{ firmId: string; tokenRefreshed: boolean }> {
+    return this.request('POST', '/api/v1/me/active-firm', { firmId });
   }
 
   /** A single-use code to continue this case's upload on the phone (flag `documents.qr_handoff`). */

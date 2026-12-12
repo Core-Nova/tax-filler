@@ -35,3 +35,6 @@ patches:
   - target: { kind: ConfigMap, name: billing-service-config }
     patch: |-
       [{ "op": "add", "path": "/data/BILLING_FLAGS_ENABLED", "value": "firm.billing" }]
+  - target: { kind: ConfigMap, name: document-service-config }
+    patch: |-
+      [{ "op": "add", "path": "/data/DOCUMENT_FLAGS_ENABLED", "value": "firm.files" }]

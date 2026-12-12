@@ -112,11 +112,21 @@ src/
   paths for firm records, portal areas, delegation invitations (`/accountant/invitations/accept?code=`), firm
   invitations (`/firm/invitations/accept?code=`, goes to `/join-firm?code=`: the person is not a member yet, so it is
   outside the gated `/firm` area; the screen sends the code in the body of `POST /api/v1/firm-invitations/accept`, the BFF
-  renews the session so `ws` appears, then "To the workspace" opens `/firm`), the QR hand-off
+  renews the session so `ws` appears, then "To the workspace" opens `/firm`), portal invitations
+  (`/portal/invitations/accept?code=`, goes to `/join-portal?code=`, also outside the gated area: the screen
+  (`features/portalInvite`) posts the code to `POST /api/v1/portal-invitations/accept`, which waits up to about 8 s while
+  the firm takes the acceptance over (progress is shown), then opens `/portal`; `ready` false offers "check again",
+  `active` false offers to switch; a signed-out person is asked to sign in or sign up first and to open the link again), the QR hand-off
   (`/documents/handoff?code=`, goes to `/documents?handoff=`; with flag `documents.qr_handoff` on, the documents screen
   trades the code once through `POST /api/v1/handoff/redeem` and continues the upload of that case; off, the code is
   ignored; the desktop side that shows the QR code is not built yet, `api.createHandoff` is ready) and notification links.
   Phones: `app/+native-intent.ts`; web: `app/+not-found.tsx`. Unknown or malformed addresses resolve to null.
+- Workspaces: `features/workspace` (`WorkspaceSwitcher`, in the firm More screen and the portal Account screen, shown only
+  with more than one workspace from `GET /api/v1/me/firms`). A switch calls `POST /api/v1/me/active-firm`, reads the session
+  again, bumps `useWorkspaceEpoch` (the `/firm` and `/portal` layouts use it as the `key` of their shell, so nothing loaded
+  for the previous workspace stays) and opens `/firm` or `/portal` by kind. Portal access of a contact is the "Portal
+  access" card of the client file (`features/firm/components/PortalAccessCard.tsx`): status, day invited, "Invite to the
+  portal" / "Send again" from the record's `invite` action, prepare and remove for `client.write`.
 - Queue at rest: `createPersistentStore` is memory-only on the web, never localStorage. On a phone it encrypts with
   AES-GCM (key in the keystore) when `crypto.subtle` exists; Hermes has none and `expo-crypto` is not installed, so
   today the keystore alone holds the queue. Installing a Web Crypto provider turns encryption on with no code change.

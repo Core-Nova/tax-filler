@@ -52,6 +52,22 @@ describe('deep link parser', () => {
     expect(resolveLink(`/firm/invitations/other?code=${CODE}`)).toBeNull();
   });
 
+  it('routes portal invitations to the join page on the phone scheme and on the web path', () => {
+    const want = `/join-portal?code=${CODE}`;
+    expect(resolveLink(`taxfiller://portal/invitations/accept?code=${CODE}`)).toBe(want);
+    expect(resolveLink(`https://app.example.test/portal/invitations/accept?code=${CODE}#x`)).toBe(
+      want,
+    );
+    expect(resolveLink('/portal/invitations/accept?code=ab~c.d-e_f')).toBe(
+      '/join-portal?code=ab~c.d-e_f',
+    );
+    expect(resolveLink('/portal/invitations/accept')).toBeNull();
+    expect(resolveLink('/portal/invitations/accept?code=a')).toBeNull();
+    expect(resolveLink(`/portal/invitations/other?code=${CODE}`)).toBeNull();
+    expect(resolveLink(`/portal/invitations/accept/x?code=${CODE}`)).toBeNull();
+    expect(resolveLink(`/portal/invitations?code=${CODE}`)).toBeNull();
+  });
+
   it('routes the QR hand-off to the documents screen', () => {
     const want = `/documents?handoff=${CODE}`;
     expect(resolveLink(`taxfiller://handoff?code=${CODE}`)).toBe(want);

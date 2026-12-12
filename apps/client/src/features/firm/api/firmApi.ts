@@ -88,6 +88,11 @@ export interface FirmApi {
   create(type: RecordType, body: Patch): Promise<RecordEnvelope>;
   /** Sends a draft proposal for e-signature (`POST /proposals/{id}/send`); it is locked afterwards. */
   sendProposal(id: string, version: number, body: SendProposalBody): Promise<RecordEnvelope>;
+  /**
+   * Mails the contact of a portal access the invitation, or again (`POST /portal-access/{id}/invite`, `If-Match`).
+   * 400 the contact has no address, 503 `identity_unavailable` nothing was sent, 409 the record changed.
+   */
+  invitePortalAccess(id: string, version: number): Promise<RecordEnvelope>;
   report(name: string, params?: ReportParams): Promise<FirmScreen>;
   checklist(jobId: string): Promise<Checklist>;
   saveChecklist(jobId: string, items: ChecklistItem[], version: number): Promise<Checklist>;
@@ -259,6 +264,18 @@ export class HttpFirmApi implements FirmApi {
       ifMatch: `"${version}"`,
       language: this.language(),
     });
+  }
+
+  invitePortalAccess(id: string, version: number) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/portal-access/${seg(id)}/invite`,
+      undefined,
+      {
+        ifMatch: `"${version}"`,
+        language: this.language(),
+      },
+    );
   }
 
   report(name: string, params: ReportParams = {}) {

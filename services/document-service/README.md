@@ -92,7 +92,7 @@ Environment variables read in `src/docscan/api/config.py` (defaults are for loca
 `DOCUMENT_SUBJECT_PREFIX`, `IDENTITY_STREAM`, `USER_DELETED_SUBJECT`, `CONSUMER_PREFIX`,
 `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `IDENTITY_AUDIENCE`, `LOG_LEVEL`; for the firm files' access projection
 (AX11) `MEMBERS_STREAM` (`MEMBERS`), `MEMBERS_SUBJECT_PREFIX` (`identity`), `PRACTICE_STREAM` (`PRACTICE`),
-`PRACTICE_SUBJECT_PREFIX` (`practice`). Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`.
+`PRACTICE_SUBJECT_PREFIX` (`practice`); `DOCUMENT_FLAGS_ENABLED` (empty: flags this environment turns on for everyone, e.g. `firm.files`; other keys are ignored with a warning). Limits (20 MB, 30 pages, retries, sweep intervals) are fields of `Settings`.
 Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files").
 
 ## Quality gates

@@ -206,8 +206,19 @@ Joining a client portal: `POST /api/v1/portal-invitations/accept` (`{code}` in t
 /v1/contact-invites/accept` (`firm.join`; 404 `invitation_not_found`, 409 `already_member`). The contact token is only issued
 once practice-service has activated the access, so the route asks identity `GET /v1/users/me/firms` up to 8 times, a second
 apart, then renews a cookie session as above. Answer `{firmId, ready, active, tokenRefreshed}`: `ready` false means accepted
-but not open yet (renew later), `active` false that another firm is still the person's active one (there is no BFF route to
-switch it yet).
+but not open yet (renew later), `active` false that another firm is still the person's active one (switch with the route
+below).
+
+Workspace switcher (`services/workspaces.ts`, test `test/workspaces.test.ts`): `GET /api/v1/me/firms` (identity `GET
+/v1/users/me/firms`, reduced to `{items: [{firmId, name, kind: firm|portal, active}]}`, deactivated memberships left out) and
+`POST /api/v1/me/active-firm` (`{firmId}`, identity `POST /v1/users/me/active-firm`, 404 `firm_not_found`), after which a cookie
+session is renewed (`sessionRenewer`) so the token carries `ws`/`ws_roles`; answer `{firmId, tokenRefreshed}`.
+
+Portal access of a contact: `portal-access` is a firm record type (practice-service `/v1/portal-access`, the record routes
+create, edit, transition `remove`/`reinvite`, delete) plus `POST /api/firm/v1/portal-access/{id}/invite` (practice `POST
+/v1/portal-access/{id}/invite`, `If-Match`, no body). A 400 `validation_failed` is a contact without an address; 503
+`identity_unavailable` (nothing sent) is passed on as 503, not turned into 502. The record carries the `invite` action only
+for a member with `client.write` while the access is `invited`.
 
 Document hand-off (flag `documents.qr_handoff`, off: both routes 404 `not_found`): `POST /api/v1/cases/{id}/handoff` (the case
 is read with the caller's token) makes a 256-bit code kept as a SHA-256 in Redis (`bff:handoff:`) for `HANDOFF_TTL_SECONDS`
@@ -303,8 +314,9 @@ token or code. Test `test/delegation.test.ts`. No client screens yet (AC/N phase
   `/v1/messages` (the client group's chat); `documents` → document `GET /v1/files?client=`; `account` → the contact id.
   `client` (query) names the client group when the contact has several (else 400 `client_required`; not theirs: 404).
   `Idempotency-Key` is passed on when sent, else a new one is made.
-- **Gap: portal upload.** Nothing calls document-service `POST /v1/files/{id}/complete` for a contact (it would accept
-  the contact's token), so an uploaded file stays `uploading`; the portal needs that route. Nothing consumes
-  `document.received` either: the firm marks the request item received.
+- **Completing an upload.** `requests/{id}/items/{itemId}/upload/complete` (body `{fileId}`, after the PUT) reads the file
+  from document-service with the contact's token and refuses with 404 unless it is a `portal` upload of this contact
+  (`uploadedBy` = token `sub`) for this client group, request and item; then it calls `POST /v1/files/{id}/complete`
+  and passes the answer on. document-service publishes `document.received`; work-service files it against the item.
 - **Not offered yet** (501 `not_implemented`): proposal and power-of-attorney signing, meetings, colleagues, changes.
   No service has a contact operation for them; the home's other to-do kinds wait for the same.

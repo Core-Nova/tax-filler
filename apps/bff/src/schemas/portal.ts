@@ -30,6 +30,9 @@ export const UploadBody = z
   })
   .strict();
 
+/** The file whose bytes were PUT to the address `upload` gave. */
+export const CompleteUploadBody = z.object({ fileId: Uuid }).strict();
+
 export const ApprovalAnswerBody = z
   .object({
     answer: z.enum(['approve', 'question']),

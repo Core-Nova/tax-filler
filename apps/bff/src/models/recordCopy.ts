@@ -198,4 +198,10 @@ export const RECORD_COPY: Record<string, { bg: string; en: string }> = {
   'intake-forms.status.draft': { bg: 'Чернова', en: 'Draft' },
   'intake-forms.status.sent': { bg: 'Изпратен', en: 'Sent' },
   'intake-forms.status.submitted': { bg: 'Попълнен', en: 'Submitted' },
+  'portal-access.status.invited': { bg: 'Поканен', en: 'Invited' },
+  'portal-access.status.active': { bg: 'Активен', en: 'Active' },
+  'portal-access.status.removed': { bg: 'Премахнат', en: 'Removed' },
+  'portal-access.action.remove': { bg: 'Премахни достъпа', en: 'Remove access' },
+  'portal-access.action.reinvite': { bg: 'Покани отново', en: 'Invite again' },
+  'portal-access.action.invite': { bg: 'Покани в портала', en: 'Invite to the portal' },
 };

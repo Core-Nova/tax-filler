@@ -62,6 +62,9 @@ def build_components(
     revoked = RevokedGrantCache()
     service = DocumentService(s, db, storage, bus, audit, revoked)
     flags = FlagStore()
+    ignored = flags.enable(s.flags_enabled_keys)
+    if ignored:
+        log.warning("DOCUMENT_FLAGS_ENABLED: unknown flag keys ignored: %s", ", ".join(ignored))
     files = build_file_service(s, db, storage, bus, FileAccessDeps(flags, audit))
     return Components(s, db, storage, bus, verifier, service, audit, revoked, files, flags)
 

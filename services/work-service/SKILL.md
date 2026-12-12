@@ -60,7 +60,12 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   `work.approval.requested.v1` (opened or sent again), `work.approval.answered.v1` (`approved` or `query`; the
   contract's enum was `approved, changes_requested, declined`, changed: the portal answers approve or ask), and the
   command `notify.requested` (stream NOTIFY, added to the relay's streams).
-- Not yet: the `document.received` consumer (document-service does not publish it yet), reminders for approvals
+- **`document.received`** (durable `work-document-received`, stream `DOCUMENT`, `RequestItemService.documentReceived`): the
+  request holding item `requestItemId` for the event's `clientId` (same firm, `withItem`) gets that item marked received
+  with `documentId` (the first item `partial`, the last `complete`), as the system. Once per event (`consumed_event`),
+  nothing for `firm.work` off, a missing `clientId`, another client or firm, no or several matching requests, a request
+  that is not open, or an item already in (it keeps its first document). Test `DocumentReceivedTest`.
+- Not yet: reminders for approvals
   (no endpoint in the contract), clients accepting meetings through the portal.
 
 ## Rules
@@ -169,7 +174,7 @@ unassigns) or a move's action key, each id in its own transaction with its own r
 
 ## Not yet
 
-The `document.received` consumer, reminders for approvals, clients accepting meetings through the portal, the
+Reminders for approvals, clients accepting meetings through the portal, the
 deadline scheduler events, and a template store for `work.create_from_template`.
 
 ## Tests

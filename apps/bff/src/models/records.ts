@@ -54,6 +54,7 @@ export const RECORD_OWNERS: Record<RecordType, FirmService> = {
   assignments: 'practice',
   facts: 'practice',
   'intake-forms': 'practice',
+  'portal-access': 'practice',
 };
 
 export function isRecordType(value: string): value is RecordType {
@@ -70,7 +71,9 @@ export type RecordOperation =
   | { kind: 'delete'; id: string }
   | { kind: 'history'; id: string; query: string }
   | { kind: 'bulk'; body: unknown }
-  | { kind: 'send'; id: string; body: unknown };
+  | { kind: 'send'; id: string; body: unknown }
+  /** Mails a portal access's contact the invitation (again): `POST /v1/portal-access/{id}/invite`. */
+  | { kind: 'invite'; id: string };
 
 export type Language = 'bg' | 'en';
 

@@ -201,6 +201,86 @@ describe('portal routes (AX13 slice B)', () => {
   });
 });
 
+const FILE = 'a1b2c3d4-0e1f-4a2b-8c3d-4e5f6a7b8c9d';
+
+function complete(over: Record<string, unknown> = {}) {
+  return {
+    method: 'POST' as const,
+    url: `/api/portal/v1/requests/${JOB}/items/${ENTITY}/upload/complete`,
+    headers: write,
+    payload: { fileId: FILE, ...over },
+  };
+}
+
+function own(data: Record<string, unknown> = {}) {
+  return {
+    status: 200,
+    body: envelope('file', 'uploading', {
+      id: FILE,
+      data: {
+        source: 'portal',
+        clientId: CLIENT,
+        requestId: JOB,
+        requestItemId: ENTITY,
+        uploadedBy: MEMBER,
+        ...data,
+      },
+    }),
+  };
+}
+
+describe('portal upload completion', () => {
+  it("completes the contact's own upload for this request and item", async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers[`document GET /v1/files/${FILE}`] = own();
+    ctx.upstream.answers[`document POST /v1/files/${FILE}/complete`] = {
+      status: 200,
+      body: envelope('file', 'received'),
+    };
+    const res = await ctx.app.inject(complete());
+    expect(res.statusCode).toBe(200);
+    expect(res.json().status.key).toBe('received');
+    expect(ctx.upstream.seen.map((s) => s.call.path)).toEqual([
+      `/v1/files/${FILE}`,
+      `/v1/files/${FILE}/complete`,
+    ]);
+  });
+
+  it.each([
+    ['another contact', { uploadedBy: 'someone-else' }],
+    ['another request', { requestId: ENTITY }],
+    ['another item', { requestItemId: JOB }],
+    ['another client group', { clientId: OTHER_CLIENT }],
+    ['a file the firm filed', { source: 'manual' }],
+  ])('refuses %s with 404 and completes nothing', async (_name, data) => {
+    ctx = await portalApp();
+    ctx.upstream.answers[`document GET /v1/files/${FILE}`] = own(data);
+    const res = await ctx.app.inject(complete());
+    expect(res.statusCode).toBe(404);
+    expect(ctx.upstream.seen).toHaveLength(1);
+  });
+
+  it('passes on document-service refusals, and rejects a bad body or a foreign client', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers[`document GET /v1/files/${FILE}`] = { status: 404, body: undefined };
+    expect((await ctx.app.inject(complete())).statusCode).toBe(404);
+    ctx.upstream.answers[`document GET /v1/files/${FILE}`] = own();
+    ctx.upstream.answers[`document POST /v1/files/${FILE}/complete`] = {
+      status: 422,
+      body: { status: 422, code: 'size_mismatch', title: 'x', type: 'x' },
+    };
+    const refused = await ctx.app.inject(complete());
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json().code).toBe('size_mismatch');
+    expect((await ctx.app.inject(complete({ fileId: 'nope' }))).statusCode).toBe(400);
+    const foreign = await ctx.app.inject({
+      ...complete(),
+      url: `${complete().url}?client=${OTHER_CLIENT}`,
+    });
+    expect(foreign.statusCode).toBe(404);
+  });
+});
+
 describe('portal routes: approvals (AX13 slice B)', () => {
   it('approval answer: comment becomes the question, If-Match passes on; a question needs a comment', async () => {
     ctx = await portalApp();

@@ -62,11 +62,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/access-log` | `firm.read`; audit-service decides (`audit.read.firm`, the partner role only): another firm role is 403, no active firm 404. Entries hold codes and opaque ids, never a name. | not compared |
 | GET | `/api/firm/v1/penalties` | `firm.read`; tax-engine rule pack data (`GET /v1/{year}/deadlines`), no user data; the BFF joins each deadline to its fine. A fine amount the pack does not know is null, never invented; `verify` marks an unchecked one. | not compared |
 | POST | `/api/firm/v1/proposals/{id}/send` | `firm.read`; practice-service decides (`proposal.write`); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. The proposal is locked once sent (`proposal_sent`). | not compared |
+| POST | `/api/firm/v1/portal-access/{id}/invite` | `firm.read`; practice-service decides (`client.write`); the BFF forwards the token and relays a 400, 403, 404, 409 or 503 unchanged. firm.read is the floor: a firm member. | not compared |
 | GET | `/api/firm/v1/{records}/{id}/history` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | POST | `/api/firm/v1/{records}/bulk` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | GET | `/api/portal/v1/home` | `portal.read` | not compared |
 | GET | `/api/portal/v1/entities` | `portal.read` | not compared |
 | POST | `/api/portal/v1/requests/{id}/items/{itemId}/upload` | `portal.upload` | not compared |
+| POST | `/api/portal/v1/requests/{id}/items/{itemId}/upload/complete` | `portal.upload` | not compared |
 | POST | `/api/portal/v1/approvals/{id}` | `portal.approve` | not compared |
 | POST | `/api/portal/v1/proposals/{id}/sign` | `portal.sign` | not compared |
 | POST | `/api/portal/v1/poas/{id}/sign` | `portal.sign` | not compared |
@@ -153,6 +155,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/delegations/invitations/accept` | `grant.accept` (in person) | not compared |
 | POST | `/api/v1/firm-invitations/accept` | `firm.join` (in person) | not compared |
 | POST | `/api/v1/portal-invitations/accept` | `firm.join` (in person) | not compared |
+| GET | `/api/v1/me/firms` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/me/active-firm` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/cases/{id}/handoff` | `document.upload` | not compared |
 | POST | `/api/v1/handoff/redeem` | `document.upload` | not compared |
 | DELETE | `/api/v1/delegations/{id}` | `grant.revoke`; decided by identity-service per record (the accountant holding the grant may end it too) | not compared |

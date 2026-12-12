@@ -78,6 +78,20 @@ class JdbcRecordRepository(
             .list()
     }
 
+    override fun withItem(
+        table: String,
+        firmId: UUID,
+        clientId: UUID,
+        itemId: UUID,
+    ): List<RecordRow> =
+        jdbc
+            .sql(
+                "select $COLUMNS from ${checked(table)} t where t.firm_id = ? and t.client_id = ? " +
+                    "and t.data -> 'items' @> cast(? as jsonb) order by t.created_at, t.id",
+            ).params(firmId, clientId, """[{"id":"$itemId"}]""")
+            .query(::row)
+            .list()
+
     override fun insert(
         table: String,
         row: RecordRow,

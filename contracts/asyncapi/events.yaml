@@ -467,7 +467,7 @@ channels:
   documentReceived:
     address: document.received
     description: |
-      A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service clears the item. Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service marks the item received (`work-document-received`: same firm and client group, open request, item not in yet; idempotent). Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/DocumentReceived' }
   notifyRequested:
@@ -1408,7 +1408,7 @@ operations:
   work-service_receiveDocumentReceived:
     action: receive
     channel: { $ref: '#/channels/documentReceived' }
-    title: work-service consumes document.received (design, AX01, not built; durable `work-document-received`)
+    title: work-service consumes document.received (built; durable `work-document-received`, stream DOCUMENT; marks the request item of the same firm and client group received with the documentId, once per event, only for an open request, as the system; anything that does not match changes nothing)
   insights-service_receiveDocumentReceived:
     action: receive
     channel: { $ref: '#/channels/documentReceived' }
@@ -1751,7 +1751,7 @@ components:
     DocumentReceived:
       x-schema-version: 1
       name: document.received
-      summary: "A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service clears the item. Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11)."
+      summary: "A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service marks the item received (`work-document-received`: same firm and client group, open request, item not in yet; idempotent). Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11)."
       payload: { $ref: '#/components/schemas/DocumentReceived' }
     NotifyRequested:
       x-schema-version: 1
@@ -2657,7 +2657,7 @@ components:
         creditNoteId: { type: string, format: uuid }
     DocumentReceived:
       type: object
-      description: "A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service clears the item. Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11)."
+      description: "A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service marks the item received (`work-document-received`: same firm and client group, open request, item not in yet; idempotent). Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11)."
       required: [eventId, occurredAt, firmId, documentId, requestItemId]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }

@@ -157,7 +157,9 @@ class WorkConfig {
         core: RecordCore,
         portal: PortalDirectory,
         events: WorkEventRecorder,
-    ): RequestItemService = RequestItemService(core, portal, events)
+        consumed: ConsumedEvents,
+        flags: FeatureFlags,
+    ): RequestItemService = RequestItemService(core, portal, events, consumed, flags)
 
     @Bean
     fun approvalAnswerService(
