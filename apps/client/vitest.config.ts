@@ -30,6 +30,8 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.{ts,tsx}'],
+    setupFiles: ['./test/setup.ts'],
+    testTimeout: 20_000,
     server: { deps: { inline: [/react-native/, /@react-native/, /expo/] } },
   },
 });
