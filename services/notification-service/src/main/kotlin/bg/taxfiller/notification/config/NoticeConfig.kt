@@ -10,7 +10,6 @@ import bg.taxfiller.notification.client.HttpExpoTransport
 import bg.taxfiller.notification.client.LogOnlyPushSender
 import bg.taxfiller.notification.client.LogOnlySmsSender
 import bg.taxfiller.notification.client.LogOnlyViberSender
-import bg.taxfiller.notification.client.NoRecipientDirectory
 import bg.taxfiller.notification.client.PushSender
 import bg.taxfiller.notification.client.RecipientDirectory
 import bg.taxfiller.notification.client.SmsSender
@@ -130,9 +129,6 @@ class NoticeConfig {
     ): TokenCipher =
         TokenKeys.choose(props.notices.tokenKeys, props.notices.tokenKeyActive, issuer)?.let { AesGcmTokenCipher(it) }
             ?: UnavailableTokenCipher()
-
-    @Bean
-    fun recipientDirectory(): RecipientDirectory = NoRecipientDirectory()
 
     @Bean
     fun pushSender(

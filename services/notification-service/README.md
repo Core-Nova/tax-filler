@@ -56,8 +56,12 @@ Settings of this path (environment): `NOTIFICATION_NOTICES_ENABLED` (consumer an
 key, refused behind an https issuer, where registering a device then answers 503 `push_unavailable`),
 `NOTIFICATION_FLAGS_ENABLED` (e.g. `firm.notifications`). No provider credential is in the repository.
 
-Not done yet: a `RecipientDirectory` client of identity-service (until then e-mail, SMS and Viber of this path are
-skipped as `no_address`/`no_phone`), real SMS and Viber providers, a relay from the chosen provider's bounce format to the neutral webhook, the deployment's token
+The recipient's address is asked from identity-service at send time (`client/HttpRecipientDirectory`, wired in
+`config/RecipientDirectoryConfig`; rules in [SKILL.md](SKILL.md)): `NOTIFICATION_IDENTITY_URL` (default `http://localhost:8081`;
+empty switches lookups off) and `NOTIFICATION_SERVICE_CLIENT_SECRET` (the same value as in identity-service; the development
+default is refused behind an https issuer).
+
+Not done yet: phone numbers (identity-service has none, so SMS and Viber are skipped as `no_phone`), real SMS and Viber providers, a relay from the chosen provider's bounce format to the neutral webhook, the deployment's token
 key secret and flag setting, the preferences in the M14 export, and the line `'notification.yaml'` in
 `scripts/contract-permissions.mjs` `KOTLIN_SOURCES` so `pnpm contracts:check` compares the contract with the
 controllers.
@@ -128,8 +132,8 @@ Mail lands in Mailpit at http://localhost:8025. Settings (environment): `NOTIFIC
 [deploy/k8s/base/apps/notification-service](../../deploy/k8s/base/apps/README.md): Deployment on 8086 with
 actuator probes, database `notification`, NATS and SMTP from the ConfigMap. SMTP is the Mailpit of the data
 namespace in every environment until a mail provider is chosen (`MAIL_PLACEHOLDER` in
-`scripts/k8s-gen-overlays.mjs`). Nothing may reach the pod (NetworkPolicy); its egress is DNS, PostgreSQL, NATS and
-Mailpit only. `/dev/templates` needs the `dev` Spring profile, which no manifest sets.
+`scripts/k8s-gen-overlays.mjs`). Nothing may reach the pod (NetworkPolicy); its egress is DNS, PostgreSQL, NATS,
+Mailpit and identity-service only. `/dev/templates` needs the `dev` Spring profile, which no manifest sets.
 
 ## Behaviour worth knowing
 

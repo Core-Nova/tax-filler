@@ -138,13 +138,15 @@ machines apart. The VM's own address is 172.23.x.x (covered by 172.16.0.0/12), l
 address) replace the list with office or VPN ranges. Refused clients get 403 before reaching any pod.
 
 Secrets (keys of `app-credentials`, in `overlays/<env>/app-secrets.env`, git-ignored): `ADMIN_CLIENT_SECRET`,
-`BFF_SERVICE_CLIENT_SECRET` (the BFF reads it as `FLAGS_CLIENT_SECRET`), `IDENTITY_MFA_KEY` (identity refuses to
+`BFF_SERVICE_CLIENT_SECRET` (the BFF reads it as `FLAGS_CLIENT_SECRET`), `NOTIFICATION_SERVICE_CLIENT_SECRET` (the client
+`taxfiller-notification-service`: identity-service and notification-service read the same key, so change it for both and restart
+both; each refuses to start with the development value or none behind https), `IDENTITY_MFA_KEY` (identity refuses to
 start with the development key behind https), `IDENTITY_SIGNING_KEK` (base64 of 32 bytes, encrypts identity's persisted
 token-signing keys; same refusal behind https; all identity replicas must share it, and it must not be lost or changed
 without a plan, see identity-service README). `scripts/vm-k8s-env-secrets.sh <env>` adds missing keys with random
 values and re-applies the Secret (it used to leave an existing Secret alone), `scripts/vm-k8s-apps.sh` does the
-same for local-vm. Run the first before Argo CD syncs a release that needs new keys, else identity and the BFF
-stop at CreateContainerConfigError. Image: `scripts/docker-build-all.sh --push admin-web`.
+same for local-vm. Run the first before Argo CD syncs a release that needs new keys, else identity, the BFF and
+notification-service stop at CreateContainerConfigError. Image: `scripts/docker-build-all.sh --push admin-web`.
 
 Not yet in the base: `admin-service` (the BFF's `ADMIN_URL` flag snapshot source) is still unlisted in
 `base/kustomization.yaml`, so the flag screens have nothing to call in the cluster until it is added. The same holds for

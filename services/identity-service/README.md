@@ -33,7 +33,8 @@ the repository root). Database migrations: `src/main/resources/db/migration`.
 ## Configuration
 
 `src/main/resources/application.yml`, overridable by environment: `IDENTITY_DB_URL`, `IDENTITY_DB_USER`,
-`IDENTITY_DB_PASSWORD`, `IDENTITY_ISSUER`, `PUBLIC_BASE_URL`, `BFF_CLIENT_SECRET`, `MAIL_HOST`, `MAIL_PORT`,
+`IDENTITY_DB_PASSWORD`, `IDENTITY_ISSUER`, `PUBLIC_BASE_URL`, `BFF_CLIENT_SECRET`,
+`NOTIFICATION_SERVICE_CLIENT_SECRET` (machine client of notification-service; blank, or the development value behind https, stops the start), `MAIL_HOST`, `MAIL_PORT`,
 `IDENTITY_COOKIE_NAME`, `IDENTITY_COOKIE_SECURE` (optional: the session cookie is Secure whenever `IDENTITY_ISSUER` is https; set
 this only to override; a `__Host-` cookie name needs TLS). `taxfiller.identity.password-reset.*` (token minutes, per-address and per-IP limits, window; defaults 30, 3, 10, 60). `IDENTITY_SIGNING_KEK` (base64 of 32 bytes, encrypts the persisted token signing keys; the same on
 every replica; refused behind https when left at the development value). `taxfiller.identity.signing.*` (rotation-period 30d,

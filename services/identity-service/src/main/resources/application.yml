@@ -69,6 +69,11 @@ taxfiller:
       bff-service:
         id: taxfiller-bff-service
         secret: ${BFF_SERVICE_CLIENT_SECRET:dev-bff-service-secret}
+      # client credentials: notification-service looks up the address of one account at send time (scope contact-points:read).
+      # The same variable is read by notification-service; the development value is refused behind an https issuer
+      notification-service:
+        id: taxfiller-notification-service
+        secret: ${NOTIFICATION_SERVICE_CLIENT_SECRET:dev-notification-service-secret}
       mobile:
         id: taxfiller-mobile
         redirect-uris:

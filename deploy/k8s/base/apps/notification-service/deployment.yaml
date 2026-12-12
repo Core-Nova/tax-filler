@@ -19,6 +19,8 @@ data:
   # M14: GET /v1/users/me/export verifies the caller's token against identity's keys
   IDENTITY_ISSUER: https://taxfiller.localhost
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
+  # where a notice's recipient address is asked at send time, with this service's own client
+  NOTIFICATION_IDENTITY_URL: http://identity-service.taxfiller.svc:8081
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -55,6 +57,9 @@ spec:
           env:
             - name: NOTIFICATION_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            - name: NOTIFICATION_SERVICE_CLIENT_SECRET # the same value as identity-service; the development one stops the start
+              valueFrom:
+                { secretKeyRef: { name: app-credentials, key: NOTIFICATION_SERVICE_CLIENT_SECRET } }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 768Mi }

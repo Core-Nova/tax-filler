@@ -95,8 +95,7 @@ The firm services (work, conversation; later practice, billing, compliance) publ
   layout; push through `PushSender` (`ExpoPushSender`, data `{key, url}` with `taxfiller://` deep links; devices Expo
   reports `DeviceNotRegistered` are removed); `SmsSender` and `ViberSender` (log only: no provider chosen, no
   credentials in the repository). Addresses and phone numbers come from `RecipientDirectory` at send time and are
-  never stored or logged; until identity-service serves them to services it is `NoRecipientDirectory`, so e-mail, SMS
-  and Viber of this path are `skipped` (`no_address`, `no_phone`).
+  never stored or logged (section "The recipient's address" below).
 - **Device tokens** (`device_token`): Expo tokens sealed with AES-256-GCM (`NOTIFICATION_TOKEN_KEYS`, device id as
   associated data) plus an HMAC index to find a re-registration; never returned, logged or put in an event.
 - **HTTP** (SELF, `account.manage`, owner in person; 404 while `firm.notifications` is off; the firm routes of AF20 below
@@ -109,6 +108,24 @@ The firm services (work, conversation; later practice, billing, compliance) publ
 Tests: `NoticeRoutingTest` (routing through fakes: preference off, quiet hours, unknown key, flag off, retries,
 redelivery, gone devices, no address/phone/token in logs, outbox or events), `NotificationApiTest`, `CatalogueTest`,
 `PushProviderTest`, `ArchitectureTest`.
+
+## The recipient's address
+
+`HttpRecipientDirectory` asks identity-service `GET /v1/internal/accounts/{id}/contact-points` for every send, with this
+service's own client `taxfiller-notification-service` (client credentials, scope `contact-points:read`; `IdentityTokenSource` keeps
+the token in memory until 30 s before it expires and replaces it once after a 401). Limits: 1 s to connect, 2 s for an answer.
+
+- **"Has no address" and "could not ask" are different.** Only a readable 200 with `email: null` is `no_address`. Anything else
+  (down, slow, 401 after a new token, 403, 404, 5xx, unreadable) throws `RecipientDirectoryUnavailableException`: a delivery is
+  retried with the usual backoff (and ends `failed` after the last attempt, never `no_address`), the digest gives its claim back
+  and its rows stay held. After a call without any answer, calls in the next 5 s fail at once.
+- **The address is never stored, cached, logged or put in an exception**; reasons are codes. Keep `ContactPoints.toString` blind.
+- identity-service has no phone numbers: SMS and Viber end `no_phone`.
+- **Settings**: `NOTIFICATION_IDENTITY_URL`, `NOTIFICATION_SERVICE_CLIENT_SECRET`. A blank URL, or in development a blank secret,
+  gives `NoRecipientDirectory` (everything `no_address`) and a warning at start. Behind an https issuer a blank or development
+  secret stops the start.
+
+Tests: `RecipientDirectoryTest` (HTTP, token, wiring), `RecipientDeliveryTest` (notice and digest while identity is away).
 
 ## Preferences per person (AF20)
 

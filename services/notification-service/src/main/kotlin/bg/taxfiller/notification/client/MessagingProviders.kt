@@ -45,21 +45,36 @@ interface ViberSender {
     fun send(message: TextMessage): String
 }
 
-/** Where an account can be reached outside the app. Either may be unknown. */
+/** Where an account can be reached outside the app. Either may be unknown. Prints without its values, so it cannot leak into a log. */
 data class ContactPoints(
     val email: String?,
     val phone: String?,
-)
+) {
+    override fun toString(): String = "ContactPoints(email=${shown(email)}, phone=${shown(phone)})"
+
+    private fun shown(value: String?): String = if (value == null) "none" else "set"
+}
+
+/**
+ * identity-service could not be asked (down, slow, refused us or gave an answer we do not understand). It says nothing about
+ * the account: the delivery is retried and never recorded as "has no address". [reason] is a code, never an address;
+ * [silent] when no answer came at all (down or slow), as opposed to one we cannot use.
+ */
+class RecipientDirectoryUnavailableException(
+    val reason: String,
+    val silent: Boolean = false,
+) : RuntimeException(reason)
 
 /**
  * Looks up an account's e-mail address and phone number when a notice is sent (identity-service owns them). The
- * result is used for that one delivery and never stored or logged.
+ * result is used for that one delivery and never stored, cached or logged. A null means the account has none; an
+ * implementation that could not find out throws [RecipientDirectoryUnavailableException].
  */
 fun interface RecipientDirectory {
     fun lookup(accountId: UUID): ContactPoints
 }
 
-/** Until identity-service serves contact points to services: nobody has an address, so e-mail, SMS and Viber skip. */
+/** For a run without identity-service (nothing configured): nobody has an address, so e-mail, SMS and Viber skip. */
 class NoRecipientDirectory : RecipientDirectory {
     override fun lookup(accountId: UUID): ContactPoints = ContactPoints(null, null)
 }

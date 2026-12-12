@@ -15,7 +15,7 @@ import org.springframework.security.oauth2.server.authorization.settings.ClientS
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings
 import java.time.Duration
 
-/** The OAuth clients: the BFF (confidential; also token exchange), the admin panel (confidential, staff only), the mobile app (public) and the BFF's machine client. */
+/** The OAuth clients: the BFF (confidential; also token exchange), the admin panel (confidential, staff only), the mobile app (public) and one machine client each for the BFF and notification-service. */
 @Configuration
 class ClientsConfig(
     private val props: IdentityProperties,
@@ -26,7 +26,8 @@ class ClientsConfig(
             confidentialUserClient("client-bff", props.clients.bff, encoder, exchangesTokens = true),
             confidentialUserClient("client-admin", props.clients.admin, encoder),
             publicUserClient(),
-            machineClient(encoder),
+            machineClient("client-bff-service", props.clients.bffService, Scopes.FLAGS_READ, encoder),
+            notificationServiceClient(encoder),
         )
 
     private fun tokens(): TokenSettings =
@@ -81,15 +82,40 @@ class ClientsConfig(
             .clientSettings(pkceRequired())
             .build()
 
-    /** The BFF fetching its own token to read the flag snapshot: no user, one scope, nothing else can be requested. */
-    private fun machineClient(encoder: PasswordEncoder): RegisteredClient =
-        RegisteredClient
-            .withId("client-bff-service")
-            .clientId(props.clients.bffService.id)
-            .clientSecret(encoder.encode(requireNotNull(props.clients.bffService.secret) { "bff-service client secret missing" }))
+    /**
+     * notification-service asking where an account can be reached: that scope and nothing else. The development secret is public,
+     * so like the other development keys it stops the start behind an https issuer.
+     */
+    private fun notificationServiceClient(encoder: PasswordEncoder): RegisteredClient {
+        val client = props.clients.notificationService
+        check(!(props.issuer.startsWith("https://") && client.secret == DEV_NOTIFICATION_SECRET)) {
+            "NOTIFICATION_SERVICE_CLIENT_SECRET must be set when the issuer is https"
+        }
+        return machineClient("client-notification-service", client, Scopes.CONTACT_POINTS_READ, encoder)
+    }
+
+    /** A service fetching its own token (client credentials): no user, one scope, nothing else can be requested. */
+    private fun machineClient(
+        registrationId: String,
+        client: IdentityProperties.Client,
+        scope: String,
+        encoder: PasswordEncoder,
+    ): RegisteredClient {
+        val secret = client.secret
+        require(!secret.isNullOrBlank()) { "${client.id} client secret missing" }
+        return RegisteredClient
+            .withId(registrationId)
+            .clientId(client.id)
+            .clientSecret(encoder.encode(secret))
             .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
             .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
-            .scope(Scopes.FLAGS_READ)
+            .scope(scope)
             .tokenSettings(tokens())
             .build()
+    }
+
+    private companion object {
+        /** Public development value of application.yml. */
+        const val DEV_NOTIFICATION_SECRET = "dev-notification-service-secret"
+    }
 }

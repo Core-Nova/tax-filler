@@ -255,6 +255,7 @@ function configPatches(env, app, data) {
     jsonPatch({ kind: 'ConfigMap', name: 'notification-service-config' }, [
       issuer,
       jwks,
+      replaceOp('/data/NOTIFICATION_IDENTITY_URL', identity),
       replaceOp('/data/NOTIFICATION_DB_URL', jdbcUrl(data, 'notification')),
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
       replaceOp('/data/MAIL_HOST', `mailpit.${data}.svc`),
@@ -523,6 +524,8 @@ BFF_CLIENT_SECRET=CHANGE_ME
 ADMIN_CLIENT_SECRET=CHANGE_ME
 # client credentials secret of taxfiller-bff-service in identity; the BFF reads it as FLAGS_CLIENT_SECRET
 BFF_SERVICE_CLIENT_SECRET=CHANGE_ME
+# client credentials secret of taxfiller-notification-service: identity and notification-service read the same key
+NOTIFICATION_SERVICE_CLIENT_SECRET=CHANGE_ME
 IDENTITY_MFA_KEY=CHANGE_ME
 # identity signing-key encryption (KEK): base64 of 32 bytes; losing or changing it makes the stored signing keys unreadable (see identity-service README)
 IDENTITY_SIGNING_KEK=CHANGE_ME_B64_32

@@ -86,6 +86,13 @@ taxfiller:
       unsubscribe-days: 90
       events-max-bytes: 65536
       events-max-skew-seconds: 300
+    # The address of a notice's recipient, asked from identity-service at send time with this service's own client
+    # (client credentials, scope contact-points:read; the same secret variable is read by identity-service). Set the url to an
+    # empty value to run without lookups: e-mail of the catalogue path is then skipped as no_address.
+    identity:
+      url: ${NOTIFICATION_IDENTITY_URL:http://localhost:8081}
+      client-id: taxfiller-notification-service
+      client-secret: ${NOTIFICATION_SERVICE_CLIENT_SECRET:dev-notification-service-secret}
     # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml), until the
     # service fetches admin-service's snapshot. firm.notifications gates notify.requested and /v1/notifications.
     flags:

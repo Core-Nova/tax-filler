@@ -44,7 +44,10 @@ class MutableClock(
 class FakeDirectory : RecipientDirectory {
     val points = ConcurrentHashMap<UUID, ContactPoints>()
 
-    override fun lookup(accountId: UUID): ContactPoints = points[accountId] ?: ContactPoints(null, null)
+    /** Set by the tests that need the real lookup (over a fake identity-service) behind the whole delivery path. */
+    @Volatile var real: RecipientDirectory? = null
+
+    override fun lookup(accountId: UUID): ContactPoints = real?.lookup(accountId) ?: points[accountId] ?: ContactPoints(null, null)
 }
 
 /** Records pushes; can fail the next sends or report tokens as gone. */

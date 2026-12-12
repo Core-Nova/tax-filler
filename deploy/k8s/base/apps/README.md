@@ -9,7 +9,7 @@ One folder per component, all in namespace `taxfiller`, each applicable alone (`
   may reach it. Image: `scripts/docker-build-all.sh --push document-service`
 - `notification-service/`: Deployment (port 8086, actuator probes), Service, ConfigMap; consumes `notify.email.requested`
   from NATS and sends over SMTP (Mailpit in the data namespace until a mail provider is chosen). Nothing may reach
-  it (no ingress rule); egress is limited to DNS, PostgreSQL, NATS and Mailpit by `policies`. `/dev/templates`
+  it (no ingress rule); egress is limited to DNS, PostgreSQL, NATS, Mailpit and identity-service (signing keys, the recipient's address) by `policies`. `/dev/templates`
   exists only under the `dev` Spring profile, which no manifest sets. Image:
   `scripts/docker-build-all.sh --push notification-service`
 - `admin-web/`: Deployment, Service for the admin panel (static files, nginx); its Ingress is `ingress/admin-ingress.yaml`

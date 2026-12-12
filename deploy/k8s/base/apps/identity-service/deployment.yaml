@@ -60,6 +60,9 @@ spec:
               valueFrom: { secretKeyRef: { name: app-credentials, key: ADMIN_CLIENT_SECRET } }
             - name: BFF_SERVICE_CLIENT_SECRET
               valueFrom: { secretKeyRef: { name: app-credentials, key: BFF_SERVICE_CLIENT_SECRET } }
+            - name: NOTIFICATION_SERVICE_CLIENT_SECRET # identity refuses to start with the development value behind https
+              valueFrom:
+                { secretKeyRef: { name: app-credentials, key: NOTIFICATION_SERVICE_CLIENT_SECRET } }
             - name: IDENTITY_MFA_KEY # identity refuses to start with the development key behind https
               valueFrom: { secretKeyRef: { name: app-credentials, key: IDENTITY_MFA_KEY } }
             - name: IDENTITY_SIGNING_KEK # base64 of 32 bytes; identity refuses to start with the development KEK behind https

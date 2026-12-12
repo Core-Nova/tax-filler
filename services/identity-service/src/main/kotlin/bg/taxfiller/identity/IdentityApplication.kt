@@ -37,6 +37,8 @@ data class IdentityProperties(
         val admin: Client,
         /** Machine client of the BFF (client credentials, scope flags:read only). */
         val bffService: Client,
+        /** Machine client of notification-service (client credentials, scope contact-points:read only). */
+        val notificationService: Client,
     )
 
     data class Client(

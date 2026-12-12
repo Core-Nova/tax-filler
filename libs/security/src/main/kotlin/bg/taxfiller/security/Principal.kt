@@ -78,6 +78,9 @@ object Scopes {
     /** Service-to-service only: reading the flag snapshot from admin-service. Never delegated to a user. */
     const val FLAGS_READ = "flags:read"
 
+    /** Service-to-service only: the contact points of one account, read from identity-service by notification-service. */
+    const val CONTACT_POINTS_READ = "contact-points:read"
+
     val ALL_DELEGABLE = setOf(CASE_READ, CASE_WRITE, DOCUMENTS_READ, DOCUMENTS_WRITE, FILING_PREPARE)
 }
 

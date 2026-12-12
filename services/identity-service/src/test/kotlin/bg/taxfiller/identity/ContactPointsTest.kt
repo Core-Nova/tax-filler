@@ -1,0 +1,259 @@
+package bg.taxfiller.identity
+
+import bg.taxfiller.identity.config.ClientsConfig
+import bg.taxfiller.security.Role
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
+import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
+import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
+import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+import java.util.UUID
+
+/**
+ * The address of one account for notification-service: only its own machine token is answered, and an account that cannot
+ * be written to looks the same whatever the reason. Tokens come from the real token endpoint where one can be had.
+ */
+class ContactPointsTest : IdentityTestBase() {
+    @Autowired lateinit var encoder: PasswordEncoder
+
+    private fun path(id: Any) = "/v1/internal/accounts/$id/contact-points"
+
+    private fun tokenRequest(
+        client: IdentityProperties.Client,
+        scope: String? = null,
+    ): ResultActionsDsl =
+        mvc.post("/oauth2/token") {
+            with(httpBasic(client.id, client.secret!!))
+            param("grant_type", "client_credentials")
+            scope?.let { param("scope", it) }
+        }
+
+    private fun machineToken(
+        client: IdentityProperties.Client,
+        scope: String? = null,
+    ): String =
+        json
+            .readTree(
+                tokenRequest(client, scope)
+                    .andExpect { status { isOk() } }
+                    .andReturn()
+                    .response.contentAsString,
+            )["access_token"]
+            .asText()
+
+    private fun lookup(
+        id: Any,
+        // asked for as notification-service asks: with the scope named
+        token: String = machineToken(props.clients.notificationService, "contact-points:read"),
+    ): ResultActionsDsl = mvc.get(path(id)) { header("Authorization", "Bearer $token") }
+
+    private fun body(result: ResultActionsDsl): String =
+        result
+            .andExpect { status { isOk() } }
+            .andReturn()
+            .response.contentAsString
+
+    private fun ResultActionsDsl.refused() =
+        andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("service_scope_required") }
+        }
+
+    @Test
+    fun `notification-service gets the verified address and nothing else`() {
+        val (id, email) = createUser(Role.ACCOUNTANT)
+        val answer = lookup(id).andExpect { header { string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")) } }
+        json.readTree(body(answer)) shouldBe json.readTree("""{"email":"$email"}""")
+    }
+
+    @Test
+    fun `an account that cannot be written to gives one and the same answer, whatever the reason`() {
+        val unverified = newEmail()
+        mvc.post("/v1/users") {
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(mapOf("email" to unverified, "password" to PASSWORD))
+        }
+        val (locked, _) = createUser()
+        jdbc.sql("update app_user set status = 'locked' where id = ?").param(locked).update()
+        val (deleted, deletedEmail) = createUser()
+        val own = bffTokens(deletedEmail)["access_token"].asText()
+        mvc
+            .delete("/v1/users/me") {
+                header("Authorization", "Bearer $own")
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(mapOf("password" to PASSWORD))
+            }.andExpect { status { isAccepted() } }
+
+        listOf(userId(unverified), locked, deleted, UUID.randomUUID()).forEach {
+            body(lookup(it)) shouldBe """{"email":null}"""
+        }
+    }
+
+    @Test
+    fun `failed sign-ins by someone else do not cut an account off from its notices`() {
+        val (id, email) = createUser()
+        jdbc.sql("update app_user set locked_until = now() + interval '10 minutes' where id = ?").param(id).update()
+        body(lookup(id)) shouldContain email
+    }
+
+    @Test
+    fun `without a token, or with a sign-in session only, there is no answer`() {
+        val (id, _) = createUser()
+        mvc.get(path(id)).andExpect { status { isUnauthorized() } }
+        lookup(id, "not-a-token").andExpect { status { isUnauthorized() } }
+        mvc.get(path(id)) { with(user(id.toString())) }.refused()
+    }
+
+    @Test
+    fun `a person is refused, also for their own account and whatever their role`() {
+        val (id, email) = createUser(Role.ACCOUNTANT)
+        lookup(id, bffTokens(email)["access_token"].asText()).refused()
+        val admin = UUID.randomUUID().toString()
+        mvc
+            .get(path(id)) {
+                with(
+                    jwt().jwt {
+                        it
+                            .subject(admin)
+                            .claim("azp", "taxfiller-admin")
+                            .claim("roles", listOf("ADMIN", "SUPPORT"))
+                            .claim("amr", listOf("pwd", "otp", "mfa"))
+                    },
+                )
+            }.refused()
+        mvc
+            .get(path(id)) {
+                with(
+                    jwt().jwt {
+                        it
+                            .subject(admin)
+                            .claim("azp", "taxfiller-bff")
+                            .claim("ws", UUID.randomUUID().toString())
+                            .claim("ws_roles", listOf("partner"))
+                            .claim("amr", listOf("pwd", "otp", "mfa"))
+                    },
+                )
+            }.refused()
+    }
+
+    @Test
+    fun `the scope in a token about a person opens nothing`() {
+        val (id, _) = createUser()
+        val service = props.clients.notificationService.id
+        val person = UUID.randomUUID().toString()
+        val scope = "contact-points:read"
+        mvc.get(path(id)) { with(jwt().jwt { it.subject(person).claim("azp", "taxfiller-bff").claim("scope", scope) }) }.refused()
+        mvc
+            .get(path(id)) {
+                with(
+                    jwt().jwt {
+                        it
+                            .subject(service)
+                            .claim("azp", service)
+                            .claim("scope", scope)
+                            .claim("act", mapOf("sub" to person))
+                    },
+                )
+            }.refused()
+        mvc
+            .get(path(id)) {
+                with(
+                    jwt().jwt {
+                        it
+                            .subject(service)
+                            .claim("azp", service)
+                            .claim("scope", scope)
+                            .claim("roles", listOf("ADMIN"))
+                    },
+                )
+            }.refused()
+    }
+
+    @Test
+    fun `the machine client of the BFF is refused and cannot ask for the scope`() {
+        val (id, _) = createUser()
+        lookup(id, machineToken(props.clients.bffService)).refused()
+        tokenRequest(props.clients.bffService, "contact-points:read").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `the client of notification-service holds that one scope`() {
+        val client = props.clients.notificationService
+        tokenRequest(client, "contact-points:read").andExpect { status { isOk() } }
+        tokenRequest(client, "flags:read").andExpect { status { isBadRequest() } }
+        tokenRequest(client.copy(secret = "wrong-secret")).andExpect { status { isUnauthorized() } }
+        val (_, email) = createUser(Role.ADMIN)
+        mvc
+            .get("/v1/admin/users?email=$email") { header("Authorization", "Bearer ${machineToken(client)}") }
+            .andExpect { status { isForbidden() } }
+    }
+
+    @Test
+    fun `there is no list, search or bulk form`() {
+        val (id, email) = createUser()
+        val bearer = "Bearer ${machineToken(props.clients.notificationService)}"
+        // no handler at all (identity answers a path it does not know with an error page of its own, never with data)
+        listOf("/v1/internal/accounts", "/v1/internal/accounts?email=$email", "/v1/internal/accounts/contact-points").forEach {
+            val response = mvc.get(it) { header("Authorization", bearer) }.andReturn().response
+            (response.status >= 400) shouldBe true
+            response.contentAsString shouldNotContain email
+        }
+        listOf(path("$id,$id"), path(email)).forEach { url ->
+            mvc.get(url) { header("Authorization", bearer) }.andExpect {
+                status { isNotFound() }
+                jsonPath("$.code") { value("user_not_found") }
+            }
+        }
+    }
+
+    @Test
+    fun `no address reaches the logs, answered or refused`() {
+        val (id, email) = createUser()
+        val root = LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME) as Logger
+        val lines = ListAppender<ILoggingEvent>().also { it.start() }
+        root.addAppender(lines)
+        try {
+            body(lookup(id)) shouldContain email
+            lookup(id, machineToken(props.clients.bffService)).refused()
+        } finally {
+            root.detachAppender(lines)
+        }
+        val text = lines.list.joinToString("\n") { it.formattedMessage + (it.throwableProxy?.message ?: "") }
+        text shouldContain "contact points refused client=taxfiller-bff-service"
+        text shouldNotContain email
+    }
+
+    private fun startWith(
+        issuer: String,
+        secret: String,
+    ) {
+        val own = props.clients.copy(notificationService = props.clients.notificationService.copy(secret = secret))
+        ClientsConfig(props.copy(issuer = issuer, clients = own)).registeredClientRepository(encoder) shouldNotBe null
+    }
+
+    @Test
+    fun `behind https the development secret and an empty one stop the start`() {
+        val development = "dev-notification-service-secret"
+        shouldThrow<IllegalStateException> { startWith("https://id.example.test", development) }.message shouldContain
+            "NOTIFICATION_SERVICE_CLIENT_SECRET"
+        shouldThrow<IllegalArgumentException> { startWith("https://id.example.test", "") }
+        shouldNotThrowAny { startWith("https://id.example.test", "another-secret") }
+        shouldNotThrowAny { startWith("http://localhost:8081", development) }
+    }
+}

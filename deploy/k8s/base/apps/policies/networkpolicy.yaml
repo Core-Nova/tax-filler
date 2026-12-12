@@ -71,7 +71,7 @@ spec:
         - podSelector: { matchLabels: { app: filing-service } }
         - podSelector: { matchLabels: { app: submission-service } }
         - podSelector: { matchLabels: { app: document-service } } # signing keys (JWKS) of the API
-        - podSelector: { matchLabels: { app: notification-service } } # signing keys (JWKS) for the data export
+        - podSelector: { matchLabels: { app: notification-service } } # signing keys (JWKS) and the address of a notice's recipient
         - podSelector: { matchLabels: { app: practice-service } } # signing keys (JWKS) and portal invitations
         - podSelector: { matchLabels: { app: work-service } } # signing keys (JWKS) of the firm services
         - podSelector: { matchLabels: { app: conversation-service } } # signing keys (JWKS) of the firm services
@@ -243,7 +243,7 @@ spec:
         - { protocol: TCP, port: 5432 }
         - { protocol: TCP, port: 4222 }
         - { protocol: TCP, port: 1025 }
-    # identity's signing keys, to verify the token of the data export
+    # identity's signing keys, to verify the token of the data export, and the address of a notice's recipient
     - to:
         - podSelector: { matchLabels: { app: identity-service } }
       ports:

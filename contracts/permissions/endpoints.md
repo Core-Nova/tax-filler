@@ -355,6 +355,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/admin/break-glass/{id}/token` | `breakglass.request` | @Requires |
 | PUT | `/v1/admin/users/{id}/roles` | `admin.users.roles` | @Requires |
 | GET | `/v1/admin/users/{id}/sessions` | `admin.users.read` | @Requires |
+| GET | `/v1/internal/accounts/{id}/contact-points` | none (services only: a client-credentials token with the scope contact-points:read, checked in ContactPointService) | @NoPermission |
 | GET | `/v1/users/{id}/erasure` | `admin.users.read` | @Requires |
 | GET | `/v1/delegations` | `grant.read.own` | @Requires |
 | DELETE | `/v1/delegations/{id}` | `grant.revoke`; decided in the service per record (the accountant holding the grant may end it too) | @DecidedInService |

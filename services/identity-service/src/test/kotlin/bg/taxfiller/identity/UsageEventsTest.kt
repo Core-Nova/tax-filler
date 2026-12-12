@@ -198,16 +198,16 @@ class UsageEventsTest : IdentityTestBase() {
         json.readTree(payloads.last())["reason"].asText() shouldBe "bad_credentials"
     }
 
+    /** How often each reason was published. Counted, not listed: the rows have one time (a still clock) and no order. */
+    private fun reasonsOf(userId: UUID): Map<String, Int> = failures(userId).groupingBy { json.readTree(it)["reason"].asText() }.eachCount()
+
     @Test
     fun `a locked account publishes login failed with reason locked`() {
         val (id, email) = createUser()
         repeat(5) { badLogin(email) }
-        failures(id) shouldHaveSize 5
+        reasonsOf(id) shouldBe mapOf("bad_credentials" to 5)
         badLogin(email, PASSWORD) // right password, but the account is locked
-        val reasons = failures(id).map { json.readTree(it)["reason"].asText() }
-        reasons shouldHaveSize 6
-        reasons.last() shouldBe "locked"
-        reasons.take(5).toSet() shouldBe setOf("bad_credentials")
+        reasonsOf(id) shouldBe mapOf("bad_credentials" to 5, "locked" to 1)
     }
 
     @Test

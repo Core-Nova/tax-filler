@@ -77,6 +77,7 @@ const HIDDEN_PATHS = [
   '/',
   '/v1/cases',
   '/internal',
+  '/v1/internal/accounts/0b9d6c0e-1111-4222-8333-444455556666/contact-points',
   '/actuator/health',
   '/actuator/prometheus',
   '/admin',

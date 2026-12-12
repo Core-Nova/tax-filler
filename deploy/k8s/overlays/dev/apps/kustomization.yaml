@@ -246,6 +246,11 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/NOTIFICATION_IDENTITY_URL",
+          "value": "http://identity-service.taxfiller-dev.svc:8081"
+        },
+        {
+          "op": "replace",
           "path": "/data/NOTIFICATION_DB_URL",
           "value": "jdbc:postgresql://postgres.taxfiller-dev-data.svc:5432/notification"
         },

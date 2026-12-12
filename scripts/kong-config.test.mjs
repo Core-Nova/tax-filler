@@ -148,6 +148,22 @@ test('E01: the identity surface is exactly the OIDC paths; no /auth route and no
   assert.ok(!routes.some((r) => r.paths.some((p) => /\/auth(\b|\()/.test(p))), 'no /auth route');
 });
 
+test('the service-only endpoints of identity match no route of any upstream', () => {
+  const id = '0b9d6c0e-1111-4222-8333-444455556666';
+  for (const path of [
+    `/v1/internal/accounts/${id}/contact-points`,
+    `/internal/accounts/${id}/contact-points`,
+    '/v1/internal',
+  ]) {
+    const hit = routes.find((r) =>
+      r.paths.some((p) => new RegExp(p.startsWith('~') ? `^${p.slice(1)}` : `^${p}`).test(path)),
+    );
+    assert.equal(hit?.name, undefined, path);
+  }
+  // only the webhook routes rewrite a path, and none onto an internal one
+  assert.doesNotMatch(JSON.stringify(config), /v1\/internal/);
+});
+
 test('E03: scopes: bearer by token subject, cookie by IP, login by IP (hour and minute) and closed when Redis is down', () => {
   assert.equal(cfg('rate-limiting', 'bff-api-bearer').limit_by, 'header');
   assert.equal(cfg('rate-limiting', 'bff-api-bearer').header_name, 'X-Tf-Rate-Subject');

@@ -40,7 +40,7 @@ class AccessTokenClaims(
         }
     }
 
-    /** A machine token: no roles, and when no scope was asked for it carries the client's registered scopes (flags:read). */
+    /** A machine token: no roles, and when no scope was asked for it carries the client's registered scopes (such as flags:read). */
     private fun forService(context: JwtEncodingContext) {
         context.claims.claim("roles", emptyList<String>())
         if (context.authorizedScopes.isEmpty()) context.claims.claim("scope", context.registeredClient.scopes.sorted())

@@ -14,6 +14,7 @@ data class NotificationProperties(
     val erasure: Erasure = Erasure(),
     val notices: Notices = Notices(),
     val email: Email = Email(),
+    val identity: Identity = Identity(),
     val flags: Flags = Flags(),
 ) {
     data class Nats(
@@ -69,6 +70,21 @@ data class NotificationProperties(
         val eventsMaxBytes: Int = 65536,
         val eventsMaxSkewSeconds: Long = 300,
     )
+
+    /**
+     * Where a notice's address comes from: identity-service at [url], asked with this service's own OAuth client. A blank
+     * [url], or in development a blank [clientSecret], means no lookups: e-mail of the catalogue path is skipped.
+     */
+    data class Identity(
+        val url: String = "",
+        val clientId: String = "taxfiller-notification-service",
+        val clientSecret: String = "",
+    ) {
+        companion object {
+            /** Public development value of application.yml; refused behind an https issuer. */
+            const val DEV_CLIENT_SECRET = "dev-notification-service-secret"
+        }
+    }
 
     /** Flag keys switched on for everyone in this environment; every other flag keeps its registry default. */
     data class Flags(

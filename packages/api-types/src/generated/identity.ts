@@ -502,6 +502,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/accounts/{id}/contact-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where one account can be reached (notification-service only)
+         * @description The verified e-mail address of one account, asked at the moment a notice is sent. Only a client-credentials token
+         *     with the scope `contact-points:read` is answered, and only `taxfiller-notification-service` can get one. A
+         *     person's token (firm owner and staff included), a delegated token and any other service's token get 403
+         *     `service_scope_required`.
+         *
+         *     `email` is null when the account cannot be written to. The answer is the same for an unverified, locked, deleted or
+         *     unknown account, so it does not say why. Accounts have no phone number. There is no list, search or bulk form. The
+         *     caller must not store, cache or log the address; the answer is `Cache-Control: no-store`.
+         */
+        get: operations["getAccountContactPoints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/{id}/erasure": {
         parameters: {
             query?: never;
@@ -1150,7 +1177,8 @@ export interface paths {
         put?: never;
         /**
          * Token endpoint (standard; authorization_code, refresh_token, client_credentials, token-exchange)
-         * @description `client_credentials` is used by `taxfiller-bff-service` for scope `flags:read`.
+         * @description `client_credentials` is used by `taxfiller-bff-service` for scope `flags:read` and by
+         *     `taxfiller-notification-service` for scope `contact-points:read`.
          *
          *     **Token exchange (RFC 8693, PV10)**, only for `taxfiller-bff` (others: `unauthorized_client`):
          *     `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, `subject_token` = the accountant's own access token
@@ -1365,7 +1393,7 @@ export interface components {
              *     cannot_invite_self, invitation_not_found, grant_not_found, unknown_permission, permission_missing,
              *     firm_not_found, member_not_found, absence_not_found, timezone_invalid, role_unknown, if_match_invalid,
              *     handover_invalid, absence_dates_invalid, cover_invalid, last_partner, already_member, record_changed,
-             *     transition_not_allowed (AX04).
+             *     transition_not_allowed (AX04), service_scope_required (internal endpoints).
              */
             code: string;
             detail?: string;
@@ -1528,6 +1556,10 @@ export interface components {
             /** Format: date-time */
             lastSignInAt: string | null;
             mfaEnabled: boolean;
+        };
+        ContactPoints: {
+            /** @description The verified address; null when there is none to use */
+            email: string | null;
         };
         ErasureStatus: {
             /** Format: uuid */
@@ -2729,6 +2761,48 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getAccountContactPoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Account id (UUID). A value that is not a UUID names no account (404 `user_not_found`). */
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contact points; `email` is always present and may be null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactPoints"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `service_scope_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `user_not_found`: the id is not a UUID (an unknown account is a 200 without an address) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getUserErasure: {

@@ -233,6 +233,7 @@ class SigningKeyServiceTest {
                         IdentityProperties.Client("b"),
                         IdentityProperties.Client("c"),
                         IdentityProperties.Client("d"),
+                        IdentityProperties.Client("e"),
                     ),
                 signing = IdentityProperties.Signing(kek = kek),
             )
