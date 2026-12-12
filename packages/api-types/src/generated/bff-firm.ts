@@ -248,6 +248,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/proposals/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a draft proposal for e-signature */
+        post: operations["sendProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/{records}/{id}/history": {
         parameters: {
             query?: never;
@@ -679,6 +696,15 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        SendProposalRequest: {
+            /** @description Cover text */
+            message?: string;
+            /**
+             * @description How the signer is reached (default `portal`)
+             * @enum {string}
+             */
+            channel?: "portal" | "email";
+        };
         HistoryPage: {
             items: components["schemas"]["HistoryLine"][];
             nextCursor: string | null;
@@ -736,7 +762,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "mailboxes" | "triage-items" | "messages" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences";
+        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "mailboxes" | "triage-items" | "messages" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts";
         /** @description Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered. */
         Partial: string[];
         /** @description One block of a composed screen. `items` are record envelopes or small rows, depending on the section; they hold ids and codes, labels come from the BFF. */
@@ -1520,6 +1546,10 @@ export interface operations {
                 client?: string;
                 /** @description Entity id */
                 entity?: string;
+                /** @description Powers of attorney and KEP certificates that run out within this many days, or already did (0 to 3650) */
+                expiringWithin?: number;
+                /** @description KEP certificates of this holder (a member's account id or a contact) */
+                holder?: string;
             };
             header?: {
                 /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
@@ -1725,6 +1755,47 @@ export interface operations {
         };
         responses: {
             /** @description The record after the transition */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    sendProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SendProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description The proposal, now sent */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

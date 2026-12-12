@@ -1,4 +1,5 @@
 import type { FirmScreen, RecordType } from '@taxfiller/api-types';
+import type { ReactNode } from 'react';
 import { FlatList, View } from 'react-native';
 import { Card, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -48,10 +49,17 @@ export function ClientOverviewView({
   screen,
   onRetry,
   onOpen,
+  entityId,
+  header,
+  footer,
 }: {
   screen: FirmScreen;
   onRetry: () => void;
   onOpen: (type: RecordType, id: string) => void;
+  /** Show only this company's people, facts, jobs, requests and invoices. */
+  entityId?: string | undefined;
+  header?: ReactNode;
+  footer?: ReactNode;
 }) {
   const copyOf = useCopy();
   return (
@@ -59,7 +67,13 @@ export function ClientOverviewView({
       testID="client-sections"
       style={{ flex: 1 }}
       contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
-      data={overviewSections(screen)}
+      data={overviewSections(screen, entityId)}
+      ListHeaderComponent={
+        header ? <View style={{ paddingBottom: space.md }}>{header}</View> : undefined
+      }
+      ListFooterComponent={
+        footer ? <View style={{ paddingTop: space.md }}>{footer}</View> : undefined
+      }
       keyExtractor={(section) => section.key}
       renderItem={({ item }) => (
         <Card>

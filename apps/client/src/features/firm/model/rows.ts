@@ -61,3 +61,9 @@ export const PLANNER_TYPES: Record<string, RecordType | undefined> = {
   meeting: 'meetings',
   absence: 'absences',
 };
+
+/** The title of the record with this id in a list, or a short form of the id when it is not there. */
+export function nameIn(records: RecordEnvelope[], id: string): string {
+  const record = records.find((r) => r.id === id);
+  return record ? titleOf(record) : id.slice(0, 8);
+}

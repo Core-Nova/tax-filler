@@ -26,6 +26,8 @@ function pathOf(type: RecordType, op: RecordOperation): string {
       return base;
     case 'bulk':
       return `${base}/bulk`;
+    case 'send':
+      return `${base}/${encodeURIComponent(op.id)}/send`;
     case 'transition':
       return `${base}/${encodeURIComponent(op.id)}/transitions`;
     case 'history':
@@ -41,6 +43,7 @@ const METHODS: Record<RecordOperation['kind'], RecordCall['method']> = {
   history: 'GET',
   create: 'POST',
   transition: 'POST',
+  send: 'POST',
   bulk: 'POST',
   edit: 'PATCH',
   delete: 'DELETE',
@@ -53,7 +56,7 @@ export function recordCall(
   headers: RecordHeaders,
 ): RecordCall {
   const forwarded: Record<string, string> = {};
-  if (headers.ifMatch && ['edit', 'transition', 'delete'].includes(op.kind))
+  if (headers.ifMatch && ['edit', 'transition', 'delete', 'send'].includes(op.kind))
     forwarded['if-match'] = headers.ifMatch;
   if (headers.idempotencyKey && op.kind === 'create')
     forwarded['idempotency-key'] = headers.idempotencyKey;
@@ -153,6 +156,8 @@ export interface ListFilters {
   assignee?: string | undefined;
   client?: string | undefined;
   entity?: string | undefined;
+  expiringWithin?: number | undefined;
+  holder?: string | undefined;
 }
 
 /**
@@ -166,6 +171,8 @@ export function listQuery(filters: ListFilters, memberId: string): string {
     'assignee',
     'client',
     'entity',
+    'holder',
+    'expiringWithin',
     'q',
     'sort',
     'limit',

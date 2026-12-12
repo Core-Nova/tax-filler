@@ -33,6 +33,40 @@ const KNOWN: Partial<Record<RecordType, FieldSpec[]>> = {
     { key: 'registerId', label: label('Номер в регистъра', 'Register number'), kind: 'text' },
     { key: 'yearEnd', label: label('Край на годината', 'Year end'), kind: 'text' },
   ],
+  members: [{ key: 'team', label: label('Екип', 'Team'), kind: 'text' }],
+  services: [
+    { key: 'name', label: label('Име', 'Name'), kind: 'text' },
+    { key: 'description', label: label('Описание', 'Description'), kind: 'text' },
+    {
+      key: 'recurrence',
+      label: label('Повторение', 'Recurrence'),
+      kind: 'enum',
+      options: [
+        { value: 'none', label: label('Еднократна', 'One-off') },
+        { value: 'monthly', label: label('Месечна', 'Monthly') },
+        { value: 'quarterly', label: label('Тримесечна', 'Quarterly') },
+        { value: 'yearly', label: label('Годишна', 'Yearly') },
+      ],
+    },
+  ],
+  engagements: [
+    { key: 'serviceKey', label: label('Услуга', 'Service'), kind: 'text', readOnly: true },
+    { key: 'from', label: label('От', 'From'), kind: 'date' },
+    { key: 'to', label: label('До', 'To'), kind: 'date' },
+  ],
+  proposals: [
+    { key: 'title', label: label('Заглавие', 'Title'), kind: 'text' },
+    { key: 'validUntil', label: label('Валидна до', 'Valid until'), kind: 'date' },
+  ],
+  poas: [
+    { key: 'signedOn', label: label('Подписано на', 'Signed on'), kind: 'date' },
+    { key: 'registeredOn', label: label('Вписано на', 'Registered on'), kind: 'date' },
+    { key: 'expiresOn', label: label('Изтича на', 'Expires on'), kind: 'date' },
+  ],
+  keps: [
+    { key: 'provider', label: label('Доставчик', 'Provider'), kind: 'text' },
+    { key: 'expiresOn', label: label('Изтича на', 'Expires on'), kind: 'date' },
+  ],
   'triage-items': [
     { key: 'subject', label: label('Тема', 'Subject'), kind: 'text', readOnly: true },
     { key: 'fromAddress', label: label('От', 'From'), kind: 'text', readOnly: true },
@@ -70,6 +104,12 @@ export const OPENABLE: RecordType[] = [
   'deadlines',
   'meetings',
   'absences',
+  'members',
+  'services',
+  'engagements',
+  'proposals',
+  'poas',
+  'keps',
 ];
 
 /** The route parameter as a record type, or undefined when the phone has no screen for it. */

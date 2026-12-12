@@ -26,6 +26,10 @@ export const ListQuery = z.object({
   assignee: z.union([z.literal('me'), Uuid]).optional(),
   client: Uuid.optional(),
   entity: Uuid.optional(),
+  /** Powers of attorney and KEP certificates that run out within this many days (or already did). */
+  expiringWithin: z.coerce.number().int().min(0).max(3650).optional(),
+  /** The holder of a KEP certificate (a member's account id or a contact). */
+  holder: Uuid.optional(),
 });
 
 export const HistoryQuery = z.object({
@@ -38,6 +42,14 @@ export const RecordBody = z.record(z.unknown());
 
 export const TransitionBody = z
   .object({ to: z.string().min(1).max(60), input: z.record(z.unknown()).optional() })
+  .strict();
+
+/** `POST /proposals/{id}/send`: the cover text (to the e-signature provider only) and how the signer is reached. */
+export const SendProposalBody = z
+  .object({
+    message: z.string().max(1000).optional(),
+    channel: z.enum(['portal', 'email']).optional(),
+  })
   .strict();
 
 export const BulkBody = z

@@ -25,6 +25,10 @@ export interface ListParams {
   /** A member id, or `me`. */
   assignee?: string;
   client?: string;
+  entity?: string;
+  /** Powers of attorney and KEP certificates that run out within this many days (or already did). */
+  expiringWithin?: number;
+  holder?: string;
 }
 
 /** The filters of a report (`GET /api/firm/v1/reports/{name}`); all optional. */
@@ -33,6 +37,12 @@ export interface ReportParams {
   to?: string;
   client?: string;
   member?: string;
+}
+
+/** The cover text and the way the signer is reached; both optional. */
+export interface SendProposalBody {
+  message?: string;
+  channel?: 'portal' | 'email';
 }
 
 /** What the firm screens need from the BFF firm module (`/api/firm/v1`); tests pass a fake. */
@@ -55,6 +65,10 @@ export interface FirmApi {
     body: TransitionRequest,
   ): Promise<RecordEnvelope>;
   remove(type: RecordType, id: string, version: number): Promise<void>;
+  /** Creates a record of the type (one `Idempotency-Key` per call); the answer is the new record. */
+  create(type: RecordType, body: Patch): Promise<RecordEnvelope>;
+  /** Sends a draft proposal for e-signature (`POST /proposals/{id}/send`); it is locked afterwards. */
+  sendProposal(id: string, version: number, body: SendProposalBody): Promise<RecordEnvelope>;
   report(name: string, params?: ReportParams): Promise<FirmScreen>;
   checklist(jobId: string): Promise<Checklist>;
   saveChecklist(jobId: string, items: ChecklistItem[], version: number): Promise<Checklist>;
@@ -76,6 +90,11 @@ function queryOf(params: ListParams): string {
   if (params.status) query.set('status', params.status);
   if (params.assignee) query.set('assignee', params.assignee);
   if (params.client) query.set('client', params.client);
+  if (params.entity) query.set('entity', params.entity);
+  if (params.holder) query.set('holder', params.holder);
+  if (params.expiringWithin !== undefined) {
+    query.set('expiringWithin', String(params.expiringWithin));
+  }
   if (params.limit) query.set('limit', String(params.limit));
   const text = query.toString();
   return text ? `?${text}` : '';
@@ -152,6 +171,20 @@ export class HttpFirmApi implements FirmApi {
 
   remove(type: RecordType, id: string, version: number) {
     return this.api.request<void>('DELETE', `${BASE}/${type}/${seg(id)}`, undefined, {
+      ifMatch: `"${version}"`,
+      language: this.language(),
+    });
+  }
+
+  create(type: RecordType, body: Patch) {
+    return this.api.request<RecordEnvelope>('POST', `${BASE}/${type}`, body, {
+      idempotencyKey: newIdempotencyKey(),
+      language: this.language(),
+    });
+  }
+
+  sendProposal(id: string, version: number, body: SendProposalBody) {
+    return this.api.request<RecordEnvelope>('POST', `${BASE}/proposals/${seg(id)}/send`, body, {
       ifMatch: `"${version}"`,
       language: this.language(),
     });

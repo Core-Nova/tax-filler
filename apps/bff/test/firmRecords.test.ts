@@ -131,6 +131,76 @@ describe('firm record routes (AX13)', () => {
   });
 });
 
+describe('firm record routes: expiry filters and sending (AF33, AF32)', () => {
+  it('lists registers by expiringWithin and KEP certificates by holder', async () => {
+    ctx = await firmApp();
+    await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/poas?expiringWithin=30&entity=${CLIENT}&bad=1`,
+      headers: { cookie },
+    });
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe(`/v1/poas?entity=${CLIENT}&expiringWithin=30`);
+    await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/keps?holder=${MEMBER}&expiringWithin=0`,
+      headers: { cookie },
+    });
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe(`/v1/keps?holder=${MEMBER}&expiringWithin=0`);
+    const bad = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/poas?expiringWithin=-1',
+      headers: { cookie },
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it('sends a proposal with If-Match and the cover text; a bad channel is 400; the lock problem passes through', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers[`practice POST /v1/proposals/${JOB}/send`] = {
+      status: 200,
+      body: envelope('proposal', 'sent'),
+    };
+    const sent = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/proposals/${JOB}/send`,
+      headers: { ...write, 'if-match': '"2"', 'accept-language': 'en' },
+      payload: { message: 'Please sign', channel: 'email' },
+    });
+    expect(sent.statusCode).toBe(200);
+    expect(sent.json().status.label).toBe('Sent');
+    expect(ctx.upstream.seen.at(-1)).toMatchObject({
+      service: 'practice',
+      call: {
+        method: 'POST',
+        path: `/v1/proposals/${JOB}/send`,
+        body: { message: 'Please sign', channel: 'email' },
+        headers: { 'if-match': '"2"' },
+      },
+    });
+    const bad = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/proposals/${JOB}/send`,
+      headers: write,
+      payload: { channel: 'fax' },
+    });
+    expect(bad.statusCode).toBe(400);
+    const locked = {
+      type: 'x',
+      title: 'Locked',
+      status: 409,
+      code: 'record_locked',
+      lockReason: 'proposal_sent',
+    };
+    ctx.upstream.answers[`practice POST /v1/proposals/${JOB}/send`] = { status: 409, body: locked };
+    const again = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/proposals/${JOB}/send`,
+      headers: write,
+    });
+    expect(again.json()).toEqual(locked);
+  });
+});
+
 describe('firm record routes: operations and failures (AX13)', () => {
   it('transition, history, bulk and delete reach the service; locked and deny problems pass through', async () => {
     ctx = await firmApp();
@@ -322,6 +392,8 @@ describe('record copy (AX13)', () => {
     members: ['active', 'inactive'],
     invites: ['open', 'accepted', 'cancelled', 'expired'],
     absences: ['set'],
+    assignments: ['active'],
+    facts: ['pinned'],
   };
 
   it('labels every status of every record type in bg and en', () => {

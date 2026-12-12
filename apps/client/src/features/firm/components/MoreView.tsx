@@ -76,6 +76,9 @@ export function MoreView({
   onSignOut,
   onOpenPipelines,
   onOpenReports,
+  onOpenTeam,
+  onOpenEngagements,
+  onOpenRegisters,
 }: {
   me: FirmMe;
   /** The firm settings card, for members who manage the firm; null for the rest. */
@@ -87,6 +90,12 @@ export function MoreView({
   onOpenPipelines?: (() => void) | undefined;
   /** Opens the reports; absent without `report.read`. */
   onOpenReports?: (() => void) | undefined;
+  /** Opens team and cover (every member may read it). */
+  onOpenTeam?: (() => void) | undefined;
+  /** Opens services, engagements and proposals; absent without `client.read`. */
+  onOpenEngagements?: (() => void) | undefined;
+  /** Opens the power-of-attorney and KEP registers; absent without `client.read`. */
+  onOpenRegisters?: (() => void) | undefined;
 }) {
   const copyOf = useCopy();
   const colors = useColors();
@@ -116,6 +125,23 @@ export function MoreView({
           testID="more-reports"
           label={copyOf('firm.more.reports')}
           onPress={onOpenReports}
+        />
+      ) : null}
+      {onOpenTeam ? (
+        <SecondaryButton testID="more-team" label={copyOf('firm.more.team')} onPress={onOpenTeam} />
+      ) : null}
+      {onOpenEngagements ? (
+        <SecondaryButton
+          testID="more-engagements"
+          label={copyOf('firm.more.engagements')}
+          onPress={onOpenEngagements}
+        />
+      ) : null}
+      {onOpenRegisters ? (
+        <SecondaryButton
+          testID="more-registers"
+          label={copyOf('firm.more.registers')}
+          onPress={onOpenRegisters}
         />
       ) : null}
       {settings}

@@ -1,11 +1,15 @@
 import { type Href, useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { LinkButton } from '../../../components/ui';
 import { useI18n } from '../../../providers';
 import { useCopy } from '../hooks/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
 import { useLoad } from '../hooks/useLoad';
 import { useLiveRefresh } from '../hooks/FirmLive';
+import { envelopesOf } from '../model/screens';
+import { titleOf } from '../model/rows';
+import { ClientFile } from './ClientFile';
+import { ChoiceRow } from './FileParts';
 import { ClientOverviewView } from './ClientOverviewView';
 import { FirmFrame, LoadGate } from './FirmParts';
 
@@ -15,6 +19,7 @@ export function ClientOverviewScreen({ id }: { id: string }) {
   const router = useRouter();
   const { lang } = useI18n();
   const copyOf = useCopy();
+  const [entityId, setEntityId] = useState('');
   const { state, reload } = useLoad(() => api.clientOverview(id), `${lang}:${id}`);
   useLiveRefresh(reload, ['client', 'job', 'request', 'invoice', 'engagement']);
   const open = useCallback(
@@ -34,7 +39,36 @@ export function ClientOverviewScreen({ id }: { id: string }) {
       }
     >
       <LoadGate load={state} onRetry={reload}>
-        {(screen) => <ClientOverviewView screen={screen} onRetry={reload} onOpen={open} />}
+        {(screen) => (
+          <ClientOverviewView
+            screen={screen}
+            onRetry={reload}
+            onOpen={open}
+            entityId={entityId || undefined}
+            header={
+              envelopesOf(screen, 'entities').length > 1 ? (
+                <ChoiceRow
+                  id="entity-filter"
+                  choices={envelopesOf(screen, 'entities').map((e) => ({
+                    value: e.id,
+                    label: titleOf(e),
+                  }))}
+                  value={entityId}
+                  onChange={setEntityId}
+                  none={copyOf('firm.file.allEntities')}
+                />
+              ) : null
+            }
+            footer={
+              <ClientFile
+                clientId={id}
+                screen={screen}
+                entityId={entityId || undefined}
+                onReload={reload}
+              />
+            }
+          />
+        )}
       </LoadGate>
     </FirmFrame>
   );

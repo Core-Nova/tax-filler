@@ -44,6 +44,9 @@ function FirmTabs() {
         options={{ href: null, title: copyOf('firm.pipeline.title') }}
       />
       <Tabs.Screen name="reports" options={{ href: null, title: copyOf('firm.reports.title') }} />
+      <Tabs.Screen name="team" options={{ href: null, title: copyOf('firm.team.title') }} />
+      <Tabs.Screen name="engagements" options={{ href: null, title: copyOf('firm.eng.title') }} />
+      <Tabs.Screen name="registers" options={{ href: null, title: copyOf('firm.reg.title') }} />
       <Tabs.Screen name="record/[type]/[id]" options={{ href: null }} />
     </Tabs>
   );

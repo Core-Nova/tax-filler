@@ -32,6 +32,13 @@ export function MoreScreen() {
         onOpenPipelines={
           can(me, 'job.read') ? () => router.push('/firm/pipelines' as Href) : undefined
         }
+        onOpenTeam={() => router.push('/firm/team' as Href)}
+        onOpenEngagements={
+          can(me, 'client.read') ? () => router.push('/firm/engagements' as Href) : undefined
+        }
+        onOpenRegisters={
+          can(me, 'client.read') ? () => router.push('/firm/registers' as Href) : undefined
+        }
         onOpenReports={
           can(me, 'report.read') ? () => router.push('/firm/reports' as Href) : undefined
         }

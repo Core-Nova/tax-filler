@@ -1,4 +1,5 @@
 import type { FirmScreen, RecordEnvelope, RecordType } from '@taxfiller/api-types';
+import { filterByEntity } from './clientFile';
 import { OVERVIEW_TYPES } from './rows';
 import { envelopesOf, isPartial } from './screens';
 
@@ -13,11 +14,16 @@ export interface OverviewSection {
 }
 
 /** The client page: the group first, then each list with its own "try again" when its service failed. */
-export function overviewSections(screen: FirmScreen): OverviewSection[] {
+export const ENTITY_FILTERED = ['people', 'facts', 'jobs', 'requests', 'invoices'];
+
+/** With an entity chosen, the lists of people, facts, jobs, requests and invoices show that entity's records. */
+export function overviewSections(screen: FirmScreen, entityId?: string): OverviewSection[] {
   return ['group', ...OVERVIEW_SECTIONS].map((key) => ({
     key,
     partial: isPartial(screen, key),
-    items: envelopesOf(screen, key),
+    items: ENTITY_FILTERED.includes(key)
+      ? filterByEntity(envelopesOf(screen, key), entityId)
+      : envelopesOf(screen, key),
     type: OVERVIEW_TYPES[key],
   }));
 }

@@ -38,7 +38,7 @@ info:
     are described once, with a path parameter `records` (clients, entities, contacts, engagements, services, proposals,
     poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets,
     automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites,
-    absences). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
+    absences, assignments, facts). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
     practice: a client shows an unknown key with its `label` and tone. Not every type has every operation (bulk,
     delete): a type that does not allow one answers 404 `not_found` for it.
 
@@ -401,6 +401,16 @@ paths:
           required: false
           description: Entity id
           schema: { type: string }
+        - name: expiringWithin
+          in: query
+          required: false
+          description: Powers of attorney and KEP certificates that run out within this many days, or already did (0 to 3650)
+          schema: { type: integer, minimum: 0, maximum: 3650 }
+        - name: holder
+          in: query
+          required: false
+          description: KEP certificates of this holder (a member's account id or a contact)
+          schema: { type: string, format: uuid }
         - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
@@ -532,6 +542,36 @@ paths:
       responses:
         '200':
           description: The record after the transition
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/proposals/{id}/send:
+    post:
+      tags: [firm-records]
+      operationId: sendProposal
+      summary: 'Send a draft proposal for e-signature'
+      x-permission: firm.read
+      x-permission-note: 'practice-service decides (`proposal.write`); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. The proposal is locked once sent (`proposal_sent`).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendProposalRequest' }
+      responses:
+        '200':
+          description: The proposal, now sent
           headers:
             ETag: { $ref: '#/components/headers/ETag' }
           content:
@@ -1248,6 +1288,11 @@ components:
           type: object
           description: The fields the action asks for
           additionalProperties: true
+    SendProposalRequest:
+      type: object
+      properties:
+        message: { type: string, maxLength: 1000, description: Cover text, passed to the e-signature provider only }
+        channel: { type: string, enum: [portal, email], description: 'How the signer is reached (default `portal`)' }
     HistoryPage:
       type: object
       required: [items, nextCursor]
@@ -1321,7 +1366,7 @@ components:
               code: { type: string }
     RecordType:
       type: string
-      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites, absences]
+      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts]
     Partial:
       type: array
       description: Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered.

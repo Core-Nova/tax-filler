@@ -194,4 +194,5 @@ export const RECORD_COPY: Record<string, { bg: string; en: string }> = {
   'invites.status.cancelled': { bg: 'Отменена', en: 'Cancelled' },
   'invites.status.expired': { bg: 'Изтекла', en: 'Expired' },
   'absences.status.set': { bg: 'Въведено', en: 'Set' },
+  'assignments.status.active': { bg: 'Действа', en: 'Active' },
 };

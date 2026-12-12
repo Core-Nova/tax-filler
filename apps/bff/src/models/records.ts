@@ -47,6 +47,8 @@ export const RECORD_OWNERS: Record<RecordType, FirmService> = {
   members: 'identity',
   invites: 'identity',
   absences: 'identity',
+  assignments: 'practice',
+  facts: 'practice',
 };
 
 export function isRecordType(value: string): value is RecordType {
@@ -62,7 +64,8 @@ export type RecordOperation =
   | { kind: 'transition'; id: string; body: unknown }
   | { kind: 'delete'; id: string }
   | { kind: 'history'; id: string; query: string }
-  | { kind: 'bulk'; body: unknown };
+  | { kind: 'bulk'; body: unknown }
+  | { kind: 'send'; id: string; body: unknown };
 
 export type Language = 'bg' | 'en';
 

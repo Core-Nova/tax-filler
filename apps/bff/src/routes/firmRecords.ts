@@ -8,6 +8,7 @@ import {
   ListQuery,
   RecordBody,
   RecordIdParams,
+  SendProposalBody,
   TransitionBody,
 } from '../schemas/firm.js';
 import { listQuery, type RecordHeaders, type RecordProxy } from '../services/records.js';
@@ -63,8 +64,9 @@ async function forward(
   reply: FastifyReply,
   records: RecordProxy,
   op: RecordOperation,
+  fixed?: RecordType,
 ) {
-  const type = typeOf(req);
+  const type = fixed ?? typeOf(req);
   if (!type) return notFound(req, reply);
   const headers = headersOf(req);
   if (!headers) return invalid(req, reply);
@@ -142,6 +144,20 @@ function registerItemRoutes(app: FastifyInstance, records: RecordProxy) {
 }
 
 /**
+ * Sending a proposal for e-signature (`POST /proposals/{id}/send`): a command of practice-service, not a move of the
+ * record's machine, so the generic transition route cannot carry it. Same headers and answer as a transition.
+ */
+function registerSendRoute(app: FastifyInstance, records: RecordProxy) {
+  app.post('/api/firm/v1/proposals/:id/send', async (req, reply) => {
+    const id = idOf(req);
+    if (!id) return notFound(req, reply);
+    const body = SendProposalBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(req, reply);
+    return forward(req, reply, records, { kind: 'send', id, body: body.data }, 'proposals');
+  });
+}
+
+/**
  * The record routes of bff-firm.yaml (`firm-records`) for every `RecordType`: passed to the owning service
  * (RECORD_OWNERS) with the member's own token, `If-Match`, `Idempotency-Key` and the merge-patch body; the service
  * decides the record permission and its problems come back unchanged.
@@ -149,4 +165,5 @@ function registerItemRoutes(app: FastifyInstance, records: RecordProxy) {
 export function registerFirmRecordRoutes(app: FastifyInstance, records: RecordProxy): void {
   registerCollectionRoutes(app, records);
   registerItemRoutes(app, records);
+  registerSendRoute(app, records);
 }
