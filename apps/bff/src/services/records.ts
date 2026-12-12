@@ -158,6 +158,12 @@ export interface ListFilters {
   entity?: string | undefined;
   expiringWithin?: number | undefined;
   holder?: string | undefined;
+  year?: number | undefined;
+  kind?: string | undefined;
+  deleted?: string | undefined;
+  week?: string | undefined;
+  member?: string | undefined;
+  period?: string | undefined;
 }
 
 /**
@@ -173,6 +179,12 @@ export function listQuery(filters: ListFilters, memberId: string): string {
     'entity',
     'holder',
     'expiringWithin',
+    'year',
+    'kind',
+    'deleted',
+    'week',
+    'member',
+    'period',
     'q',
     'sort',
     'limit',

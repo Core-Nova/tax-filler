@@ -14,7 +14,11 @@ export type FirmService =
   | 'compliance'
   | 'billing'
   | 'document'
-  | 'insights';
+  | 'insights'
+  /** Not record owners: the services the member's own notifications, the firm access log and the penalty rules come from. */
+  | 'notification'
+  | 'audit'
+  | 'taxengine';
 
 /** The owner of every record type; the service answers the same path under `/v1/<type>`. */
 export const RECORD_OWNERS: Record<RecordType, FirmService> = {
@@ -49,6 +53,7 @@ export const RECORD_OWNERS: Record<RecordType, FirmService> = {
   absences: 'identity',
   assignments: 'practice',
   facts: 'practice',
+  'intake-forms': 'practice',
 };
 
 export function isRecordType(value: string): value is RecordType {

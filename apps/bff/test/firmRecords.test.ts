@@ -394,6 +394,7 @@ describe('record copy (AX13)', () => {
     absences: ['set'],
     assignments: ['active'],
     facts: ['pinned'],
+    'intake-forms': ['draft', 'sent', 'submitted'],
   };
 
   it('labels every status of every record type in bg and en', () => {

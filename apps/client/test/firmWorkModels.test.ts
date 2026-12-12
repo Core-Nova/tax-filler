@@ -256,7 +256,7 @@ describe('search model', () => {
     expect(canSearch('ab')).toBe(true);
     expect(hitPath({ type: 'clients', id: 'c1', title: 'X' })).toBe('/firm/clients/c1');
     expect(hitPath({ type: 'jobs', id: 'j1', title: 'X' })).toBe('/firm/record/jobs/j1');
-    expect(hitPath({ type: 'templates', id: 't1', title: 'X' })).toBeNull();
+    expect(hitPath({ type: 'mailboxes', id: 't1', title: 'X' })).toBeNull();
     expect(hitState({ type: 'jobs', id: 'j1', title: 'X', stateLabel: 'In review' } as never)).toBe(
       'In review',
     );

@@ -1,5 +1,5 @@
 import type { RecordAction, RecordEnvelope } from '@taxfiller/api-types';
-import type { ReactNode } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { View } from 'react-native';
 import { Card, LinkButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
@@ -181,4 +181,9 @@ export function MoveButtons({
       ))}
     </View>
   );
+}
+
+/** A form's `set(patch)`: merges a partial change into the state of the form. */
+export function patchOf<T>(setForm: Dispatch<SetStateAction<T>>) {
+  return (patch: Partial<T>) => setForm((current) => ({ ...current, ...patch }));
 }

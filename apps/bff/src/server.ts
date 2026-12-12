@@ -62,6 +62,9 @@ const firmUpstream = new HttpRecordUpstream({
   billing: config.BILLING_URL,
   document: config.DOCUMENT_URL,
   insights: config.INSIGHTS_URL,
+  notification: config.NOTIFICATION_URL,
+  audit: config.AUDIT_URL,
+  taxengine: config.TAX_ENGINE_URL,
 });
 // the firm event stream and the portal access projection read NATS; the BFF starts without it and connects later
 const hub = new FirmEventHub(

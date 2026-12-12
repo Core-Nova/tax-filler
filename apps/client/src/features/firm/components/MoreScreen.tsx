@@ -3,7 +3,7 @@ import { useAuth, useI18n } from '../../../providers';
 import { useCopy } from '../hooks/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
 import { useLoad } from '../hooks/useLoad';
-import { can, canSeeSettings } from '../model/more';
+import { can, canSeeSettings, recordLinks } from '../model/more';
 import { FirmFrame } from './FirmParts';
 import { MoreView, SettingsCard } from './MoreView';
 
@@ -39,6 +39,10 @@ export function MoreScreen() {
         onOpenRegisters={
           can(me, 'client.read') ? () => router.push('/firm/registers' as Href) : undefined
         }
+        records={recordLinks(me).map((key) => ({
+          key,
+          onOpen: () => router.push(`/firm/${key}` as Href),
+        }))}
         onOpenReports={
           can(me, 'report.read') ? () => router.push('/firm/reports' as Href) : undefined
         }

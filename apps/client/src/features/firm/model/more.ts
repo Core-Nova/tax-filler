@@ -9,3 +9,24 @@ export function canSeeSettings(me: FirmMe): boolean {
 export function can(me: FirmMe, permission: string): boolean {
   return me.permissions === undefined || me.permissions.includes(permission);
 }
+
+/** The record screens of the records pack and the permission each needs (the route is `/firm/<key>`). */
+const RECORD_SCREENS: [string, string | null][] = [
+  ['documents', 'client.read'],
+  ['aml', 'aml.read'],
+  ['intake', 'client.read'],
+  ['billing', 'invoice.read'],
+  ['time', null],
+  ['nra', 'job.read'],
+  ['templates', null],
+  ['penalties', 'job.read'],
+  ['notifications', null],
+  ['access-log', 'audit.read.firm'],
+];
+
+/** The screens of the records pack this member may open, in menu order. */
+export function recordLinks(me: FirmMe): string[] {
+  return RECORD_SCREENS.filter(([, permission]) => permission === null || can(me, permission)).map(
+    ([key]) => key,
+  );
+}

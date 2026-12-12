@@ -1,4 +1,8 @@
 import type {
+  AccessLogPage,
+  AmlAnswers,
+  AmlCheckInput,
+  AmlOwnerInput,
   Checklist,
   ChecklistItem,
   FirmComment,
@@ -8,6 +12,12 @@ import type {
   FirmSearchResult,
   FirmSettings,
   HistoryPage,
+  NotificationDevices,
+  NotificationInbox,
+  NotificationPreferences,
+  NotificationPreferencesUpdate,
+  PaymentInput,
+  PenaltyView,
   RecordEnvelope,
   RecordPage,
   RecordType,
@@ -29,6 +39,14 @@ export interface ListParams {
   /** Powers of attorney and KEP certificates that run out within this many days (or already did). */
   expiringWithin?: number;
   holder?: string;
+  /** Files: the tax year and kind of a folder, and the bin instead of the folders. */
+  year?: number;
+  kind?: string;
+  deleted?: boolean;
+  /** Time entries and timesheets: the ISO week and the member; invoices: the period (`YYYY-MM`). */
+  week?: string;
+  member?: string;
+  period?: string;
 }
 
 /** The filters of a report (`GET /api/firm/v1/reports/{name}`); all optional. */
@@ -74,9 +92,50 @@ export interface FirmApi {
   saveChecklist(jobId: string, items: ChecklistItem[], version: number): Promise<Checklist>;
   comments(record: string): Promise<FirmCommentPage>;
   addComment(record: string, body: string, mentions: string[]): Promise<FirmComment>;
+  /** Checks the uploaded bytes of a firm file (`POST /files/{id}/complete`); the file is to sort or received. */
+  completeFile(id: string): Promise<RecordEnvelope>;
+  /** Sends the bytes to the pre-signed address of a new firm file (never through the BFF). */
+  putFileBytes(upload: FileUploadTarget, bytes: Blob): Promise<void>;
+  /** One member's week (`GET /timesheets/{memberId}/{week}`). */
+  timesheet(memberId: string, week: string): Promise<RecordEnvelope>;
+  timesheetAction(
+    memberId: string,
+    week: string,
+    action: TimesheetAction,
+    version: number,
+  ): Promise<RecordEnvelope>;
+  setAmlAnswers(id: string, version: number, body: AmlAnswers): Promise<RecordEnvelope>;
+  setAmlCheck(
+    id: string,
+    key: string,
+    version: number,
+    body: AmlCheckInput,
+  ): Promise<RecordEnvelope>;
+  addAmlOwner(id: string, version: number, body: AmlOwnerInput): Promise<RecordEnvelope>;
+  recordPayment(id: string, version: number, body: PaymentInput): Promise<RecordEnvelope>;
+  remindInvoice(id: string): Promise<void>;
+  preferences(): Promise<NotificationPreferences>;
+  updatePreferences(body: NotificationPreferencesUpdate): Promise<NotificationPreferences>;
+  devices(): Promise<NotificationDevices>;
+  removeDevice(id: string): Promise<void>;
+  inbox(): Promise<NotificationInbox>;
+  markNoticeRead(id: string): Promise<void>;
+  /** The firm access log (partners), newest first. */
+  accessLog(cursor?: string | null): Promise<AccessLogPage>;
+  /** The deadlines of a tax year with the fine of each rule. */
+  penalties(year?: number): Promise<PenaltyView>;
   /** Where the server-sent event stream is (`GET /api/firm/v1/events`). */
   eventsUrl(): string;
 }
+
+/** Where and how to PUT the bytes of a new firm file (the `upload` of its creation answer). */
+export interface FileUploadTarget {
+  uploadUrl: string;
+  method?: string;
+  headers?: Record<string, string>;
+}
+
+export type TimesheetAction = 'submit' | 'approve' | 'sendback';
 
 const BASE = '/api/firm/v1';
 const MERGE_PATCH = 'application/merge-patch+json';
@@ -95,6 +154,12 @@ function queryOf(params: ListParams): string {
   if (params.expiringWithin !== undefined) {
     query.set('expiringWithin', String(params.expiringWithin));
   }
+  if (params.year !== undefined) query.set('year', String(params.year));
+  if (params.kind) query.set('kind', params.kind);
+  if (params.deleted) query.set('deleted', 'true');
+  if (params.week) query.set('week', params.week);
+  if (params.member) query.set('member', params.member);
+  if (params.period) query.set('period', params.period);
   if (params.limit) query.set('limit', String(params.limit));
   const text = query.toString();
   return text ? `?${text}` : '';
@@ -222,6 +287,123 @@ export class HttpFirmApi implements FirmApi {
 
   eventsUrl() {
     return this.api.urlFor(`${BASE}/events`);
+  }
+
+  completeFile(id: string) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/files/${seg(id)}/complete`,
+      undefined,
+      {
+        language: this.language(),
+      },
+    );
+  }
+
+  async putFileBytes(upload: FileUploadTarget, bytes: Blob) {
+    const res = await fetch(upload.uploadUrl, {
+      method: upload.method ?? 'PUT',
+      headers: upload.headers ?? {},
+      body: bytes,
+    });
+    if (!res.ok) throw new Error('upload_failed');
+  }
+
+  timesheet(memberId: string, week: string) {
+    return this.read<RecordEnvelope>(`/timesheets/${seg(memberId)}/${seg(week)}`);
+  }
+
+  timesheetAction(memberId: string, week: string, action: TimesheetAction, version: number) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/timesheets/${seg(memberId)}/${seg(week)}/${action}`,
+      undefined,
+      { ifMatch: `"${version}"`, language: this.language() },
+    );
+  }
+
+  setAmlAnswers(id: string, version: number, body: AmlAnswers) {
+    return this.api.request<RecordEnvelope>('PUT', `${BASE}/aml-files/${seg(id)}/answers`, body, {
+      ifMatch: `"${version}"`,
+      language: this.language(),
+    });
+  }
+
+  setAmlCheck(id: string, key: string, version: number, body: AmlCheckInput) {
+    return this.api.request<RecordEnvelope>(
+      'PUT',
+      `${BASE}/aml-files/${seg(id)}/checks/${seg(key)}`,
+      body,
+      { ifMatch: `"${version}"`, language: this.language() },
+    );
+  }
+
+  addAmlOwner(id: string, version: number, body: AmlOwnerInput) {
+    return this.api.request<RecordEnvelope>('POST', `${BASE}/aml-files/${seg(id)}/owners`, body, {
+      ifMatch: `"${version}"`,
+      idempotencyKey: newIdempotencyKey(),
+      language: this.language(),
+    });
+  }
+
+  recordPayment(id: string, version: number, body: PaymentInput) {
+    return this.api.request<RecordEnvelope>('POST', `${BASE}/invoices/${seg(id)}/payments`, body, {
+      ifMatch: `"${version}"`,
+      idempotencyKey: newIdempotencyKey(),
+      language: this.language(),
+    });
+  }
+
+  remindInvoice(id: string) {
+    return this.api.request<void>('POST', `${BASE}/invoices/${seg(id)}/remind`, undefined, {
+      language: this.language(),
+    });
+  }
+
+  preferences() {
+    return this.read<NotificationPreferences>('/notifications/preferences');
+  }
+
+  updatePreferences(body: NotificationPreferencesUpdate) {
+    return this.api.request<NotificationPreferences>(
+      'PUT',
+      `${BASE}/notifications/preferences`,
+      body,
+      { language: this.language() },
+    );
+  }
+
+  devices() {
+    return this.read<NotificationDevices>('/notifications/devices');
+  }
+
+  removeDevice(id: string) {
+    return this.api.request<void>('DELETE', `${BASE}/notifications/devices/${seg(id)}`, undefined, {
+      language: this.language(),
+    });
+  }
+
+  inbox() {
+    return this.read<NotificationInbox>('/notifications/inbox?limit=50');
+  }
+
+  markNoticeRead(id: string) {
+    return this.api.request<void>(
+      'POST',
+      `${BASE}/notifications/inbox/${seg(id)}/read`,
+      undefined,
+      { language: this.language() },
+    );
+  }
+
+  accessLog(cursor?: string | null) {
+    return this.read<AccessLogPage>(
+      `/access-log?limit=50${cursor ? `&cursor=${seg(cursor)}` : ''}`,
+    );
+  }
+
+  penalties(year?: number) {
+    return this.read<PenaltyView>(`/penalties${year ? `?year=${year}` : ''}`);
   }
 
   transition(type: RecordType, id: string, version: number, body: TransitionRequest) {

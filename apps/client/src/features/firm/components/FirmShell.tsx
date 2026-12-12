@@ -19,6 +19,20 @@ const TABS = [
   { name: 'more', title: 'firm.tab.more' },
 ];
 
+/** Screens of the records pack, reached from the More tab only. */
+const RECORD_TABS = [
+  ['documents', 'firm.doc.title'],
+  ['aml', 'firm.aml.title'],
+  ['intake', 'firm.intake.title'],
+  ['billing', 'firm.bill.title'],
+  ['time', 'firm.time.title'],
+  ['nra', 'firm.nra.title'],
+  ['templates', 'firm.tpl.title'],
+  ['penalties', 'firm.pen.title'],
+  ['notifications', 'firm.notif.title'],
+  ['access-log', 'firm.log.title'],
+] as const;
+
 function FirmTabs() {
   const colors = useColors();
   const copyOf = useCopy();
@@ -47,6 +61,9 @@ function FirmTabs() {
       <Tabs.Screen name="team" options={{ href: null, title: copyOf('firm.team.title') }} />
       <Tabs.Screen name="engagements" options={{ href: null, title: copyOf('firm.eng.title') }} />
       <Tabs.Screen name="registers" options={{ href: null, title: copyOf('firm.reg.title') }} />
+      {RECORD_TABS.map(([name, title]) => (
+        <Tabs.Screen key={name} name={name} options={{ href: null, title: copyOf(title) }} />
+      ))}
       <Tabs.Screen name="record/[type]/[id]" options={{ href: null }} />
     </Tabs>
   );

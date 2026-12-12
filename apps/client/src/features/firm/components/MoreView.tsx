@@ -79,6 +79,7 @@ export function MoreView({
   onOpenTeam,
   onOpenEngagements,
   onOpenRegisters,
+  records,
 }: {
   me: FirmMe;
   /** The firm settings card, for members who manage the firm; null for the rest. */
@@ -96,6 +97,8 @@ export function MoreView({
   onOpenEngagements?: (() => void) | undefined;
   /** Opens the power-of-attorney and KEP registers; absent without `client.read`. */
   onOpenRegisters?: (() => void) | undefined;
+  /** The record screens of the records pack (documents, AML, billing, time, ...): a button each, labelled `firm.more.<key>`. */
+  records?: { key: string; onOpen: () => void }[] | undefined;
 }) {
   const copyOf = useCopy();
   const colors = useColors();
@@ -144,6 +147,14 @@ export function MoreView({
           onPress={onOpenRegisters}
         />
       ) : null}
+      {(records ?? []).map((r) => (
+        <SecondaryButton
+          key={r.key}
+          testID={`more-${r.key}`}
+          label={copyOf(`firm.more.${r.key}`)}
+          onPress={r.onOpen}
+        />
+      ))}
       {settings}
       <Text variant="caption" color={colors.textSecondary}>
         {copyOf('firm.more.laterNote')}

@@ -67,6 +67,59 @@ const KNOWN: Partial<Record<RecordType, FieldSpec[]>> = {
     { key: 'provider', label: label('Доставчик', 'Provider'), kind: 'text' },
     { key: 'expiresOn', label: label('Изтича на', 'Expires on'), kind: 'date' },
   ],
+  files: [
+    { key: 'name', label: label('Име на файла', 'File name'), kind: 'text' },
+    { key: 'year', label: label('Година', 'Year'), kind: 'number' },
+    { key: 'period', label: label('Период', 'Period'), kind: 'text' },
+    { key: 'note', label: label('Бележка', 'Note'), kind: 'text' },
+    {
+      key: 'size',
+      label: label('Размер (байтове)', 'Size (bytes)'),
+      kind: 'number',
+      readOnly: true,
+    },
+  ],
+  'aml-files': [
+    { key: 'note', label: label('Бележка', 'Note'), kind: 'text' },
+    { key: 'rating', label: label('Риск', 'Risk rating'), kind: 'text', readOnly: true },
+    {
+      key: 'nextReview',
+      label: label('Следващ преглед', 'Next review'),
+      kind: 'date',
+      readOnly: true,
+    },
+    {
+      key: 'lastReview',
+      label: label('Последен преглед', 'Last review'),
+      kind: 'date',
+      readOnly: true,
+    },
+  ],
+  'intake-forms': [
+    { key: 'templateKey', label: label('Образец', 'Form'), kind: 'text', readOnly: true },
+  ],
+  'extra-work': [
+    { key: 'description', label: label('Описание', 'Description'), kind: 'text' },
+    { key: 'workDate', label: label('Дата на работата', 'Work date'), kind: 'date' },
+    { key: 'hours', label: label('Часове', 'Hours'), kind: 'text' },
+    { key: 'amount', label: label('Сума', 'Amount'), kind: 'money' },
+    { key: 'note', label: label('Бележка', 'Note'), kind: 'text' },
+  ],
+  'time-entries': [
+    { key: 'date', label: label('Дата', 'Date'), kind: 'date' },
+    { key: 'minutes', label: label('Минути', 'Minutes'), kind: 'number' },
+    { key: 'note', label: label('Бележка', 'Note'), kind: 'text' },
+  ],
+  'nra-letters': [
+    { key: 'title', label: label('Заглавие', 'Title'), kind: 'text' },
+    { key: 'due', label: label('Срок за отговор', 'Reply due'), kind: 'date' },
+    { key: 'nraReference', label: label('Номер в НАП', 'NRA reference'), kind: 'text' },
+  ],
+  templates: [
+    { key: 'name', label: label('Име', 'Name'), kind: 'text' },
+    { key: 'subject', label: label('Тема', 'Subject'), kind: 'text' },
+    { key: 'body', label: label('Текст', 'Text'), kind: 'text' },
+  ],
   'triage-items': [
     { key: 'subject', label: label('Тема', 'Subject'), kind: 'text', readOnly: true },
     { key: 'fromAddress', label: label('От', 'From'), kind: 'text', readOnly: true },
@@ -110,6 +163,13 @@ export const OPENABLE: RecordType[] = [
   'proposals',
   'poas',
   'keps',
+  'files',
+  'aml-files',
+  'intake-forms',
+  'extra-work',
+  'time-entries',
+  'nra-letters',
+  'templates',
 ];
 
 /** The route parameter as a record type, or undefined when the phone has no screen for it. */

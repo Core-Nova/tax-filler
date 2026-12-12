@@ -497,7 +497,7 @@ const hits: FirmSearchResult = {
   items: [
     { type: 'jobs', id: 'j1', title: 'VAT return, November', stateLabel: 'In review' },
     { type: 'clients', id: 'c1', title: 'Sample Trade EOOD' },
-    { type: 'templates', id: 't1', title: 'Welcome text' },
+    { type: 'mailboxes', id: 't1', title: 'Welcome text' },
   ],
 };
 

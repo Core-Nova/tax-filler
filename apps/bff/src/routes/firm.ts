@@ -17,7 +17,9 @@ import {
 import type { RecordProxy } from '../services/records.js';
 import { callerOf, firmGate, upstreamOr502 } from './firmContext.js';
 import { registerFirmEventRoute, type FirmEventDeps } from './firmEvents.js';
+import { registerFirmPartRoutes } from './firmParts.js';
 import { registerFirmRecordRoutes } from './firmRecords.js';
+import { registerFirmServiceRoutes } from './firmServices.js';
 import { registerFirmWorkRoutes } from './firmWork.js';
 import { invalid, passThrough, problem } from './problem.js';
 
@@ -132,5 +134,7 @@ export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
   registerAccountRoutes(app, deps);
   if (deps.events) registerFirmEventRoute(app, deps.events);
   registerFirmWorkRoutes(app, deps.records);
+  registerFirmPartRoutes(app, deps.records);
+  registerFirmServiceRoutes(app, deps.records, deps.today ?? utcToday);
   registerFirmRecordRoutes(app, deps.records);
 }

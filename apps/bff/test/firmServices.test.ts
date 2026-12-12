@@ -1,0 +1,219 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { penaltyView } from '../src/services/penalties.js';
+import { CSRF, JOB, cookie, firmApp, memberToken, type FirmApp } from './firmHarness.js';
+
+let ctx: FirmApp;
+afterEach(async () => ctx?.app.close());
+
+const write = { cookie, 'x-csrf-token': CSRF };
+const get = (url: string) => ctx.app.inject({ method: 'GET', url, headers: { cookie } });
+const send = (method: 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
+  ctx.app.inject({ method, url, headers: write, ...(payload ? { payload } : {}) });
+
+const preferences = {
+  locale: 'bg',
+  timeZone: 'Europe/Sofia',
+  quietHours: { enabled: true, start: '22:00', end: '07:00' },
+  notifications: [
+    {
+      eventKey: 'conversation.mention',
+      audience: 'member',
+      label: 'Споменаване',
+      locked: false,
+      channels: [{ channel: 'email', enabled: true, default: true }],
+    },
+  ],
+};
+
+describe('notification settings of the signed-in person (AF19, AF20)', () => {
+  it('reads and changes the preferences with the member token', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['notification GET /v1/notifications/preferences'] = {
+      status: 200,
+      body: preferences,
+    };
+    const res = await get('/api/firm/v1/notifications/preferences');
+    expect(res.json()).toEqual(preferences);
+    expect(ctx.upstream.seen[0]).toMatchObject({ service: 'notification', token: memberToken });
+
+    const change = {
+      quietHours: { enabled: false },
+      settings: [{ eventKey: 'conversation.mention', channel: 'email', enabled: false }],
+    };
+    const put = await send('PUT', '/api/firm/v1/notifications/preferences', change);
+    expect(put.statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      method: 'PUT',
+      path: '/v1/notifications/preferences',
+      body: change,
+    });
+  });
+
+  it('refuses a malformed change and relays a locked key unchanged', async () => {
+    ctx = await firmApp();
+    const bad = [
+      { quietHours: { enabled: true, start: '25:99' } },
+      { settings: [{ eventKey: 'a', channel: 'email' }] },
+      { locale: 'de' },
+      { extra: 1 },
+    ];
+    for (const body of bad) {
+      expect((await send('PUT', '/api/firm/v1/notifications/preferences', body)).statusCode).toBe(
+        400,
+      );
+    }
+    const locked = { type: 'x', title: 'Locked', status: 400, code: 'locked_setting' };
+    ctx.upstream.answers['notification PUT /v1/notifications/preferences'] = {
+      status: 400,
+      body: locked,
+    };
+    const res = await send('PUT', '/api/firm/v1/notifications/preferences', {
+      settings: [{ eventKey: 'security.login', channel: 'email', enabled: false }],
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe('locked_setting');
+  });
+
+  it('lists, registers and removes devices', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['notification GET /v1/notifications/devices'] = {
+      status: 200,
+      body: { devices: [] },
+    };
+    expect((await get('/api/firm/v1/notifications/devices')).json()).toEqual({ devices: [] });
+    const device = { token: 'ExponentPushToken[abc]', platform: 'android' };
+    expect((await send('POST', '/api/firm/v1/notifications/devices', device)).statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({ method: 'POST', body: device });
+    expect(
+      (await send('POST', '/api/firm/v1/notifications/devices', { ...device, platform: 'tv' }))
+        .statusCode,
+    ).toBe(400);
+    ctx.upstream.answers[`notification DELETE /v1/notifications/devices/${JOB}`] = {
+      status: 204,
+      body: undefined,
+    };
+    expect((await send('DELETE', `/api/firm/v1/notifications/devices/${JOB}`)).statusCode).toBe(
+      204,
+    );
+    expect((await send('DELETE', '/api/firm/v1/notifications/devices/nope')).statusCode).toBe(404);
+  });
+
+  it('reads the inbox with a limit and marks a notice read', async () => {
+    ctx = await firmApp();
+    const res = await get('/api/firm/v1/notifications/inbox?limit=20&evil=1');
+    expect(res.statusCode).toBe(200);
+    expect(ctx.upstream.seen[0]?.call.path).toBe('/v1/notifications/inbox?limit=20');
+    expect((await get('/api/firm/v1/notifications/inbox?limit=500')).statusCode).toBe(400);
+    ctx.upstream.answers[`notification POST /v1/notifications/inbox/${JOB}/read`] = {
+      status: 204,
+      body: undefined,
+    };
+    expect((await send('POST', `/api/firm/v1/notifications/inbox/${JOB}/read`)).statusCode).toBe(
+      204,
+    );
+  });
+});
+
+describe('the firm access log (AF28)', () => {
+  it('reads one page from audit-service with the cursor and limit', async () => {
+    ctx = await firmApp();
+    const page = { items: [], nextCursor: null };
+    ctx.upstream.answers['audit GET /v1/audit/firm'] = { status: 200, body: page };
+    const res = await get('/api/firm/v1/access-log?limit=50&cursor=abc&evil=1');
+    expect(res.json()).toEqual(page);
+    expect(ctx.upstream.seen[0]).toMatchObject({
+      service: 'audit',
+      token: memberToken,
+      call: { path: '/v1/audit/firm?cursor=abc&limit=50' },
+    });
+  });
+
+  it('relays the refusal of a member who is not a partner', async () => {
+    ctx = await firmApp();
+    const denied = { type: 'x', title: 'No', status: 403, code: 'permission_missing' };
+    ctx.upstream.answers['audit GET /v1/audit/firm'] = { status: 403, body: denied };
+    const res = await get('/api/firm/v1/access-log');
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe('permission_missing');
+    expect((await get('/api/firm/v1/access-log?limit=0')).statusCode).toBe(400);
+  });
+});
+
+const pack = {
+  taxYear: 2026,
+  currency: 'EUR',
+  deadlines: [
+    {
+      ruleKey: 'vat_return',
+      title: { bg: 'ДДС декларация', en: 'VAT return' },
+      period: '2026-11',
+      due: '2026-12-14',
+      legalRef: 'ЗДДС',
+      penalty: 'late_vat',
+      verify: true,
+    },
+    {
+      ruleKey: 'annual',
+      title: { bg: 'Годишна', en: 'Annual' },
+      period: '2026',
+      due: '2027-03-31',
+      penalty: null,
+    },
+  ],
+  penalties: [
+    {
+      key: 'late_vat',
+      legalRef: 'ЗДДС чл. 180',
+      min: null,
+      max: '500.00',
+      repeatMax: null,
+      verify: true,
+    },
+  ],
+};
+
+describe('the penalty view (AF42)', () => {
+  it('joins each deadline to its fine and keeps unknown amounts null', () => {
+    const view = penaltyView(pack);
+    expect(view.taxYear).toBe(2026);
+    expect(view.rules).toHaveLength(2);
+    expect(view.rules[0]?.penalty).toEqual({
+      key: 'late_vat',
+      legalRef: 'ЗДДС чл. 180',
+      min: null,
+      max: '500.00',
+      repeatMax: null,
+      verify: true,
+    });
+    expect(view.rules[1]?.penalty).toBeNull();
+    expect(view.rules[1]?.verify).toBe(true);
+  });
+
+  it('is empty for an answer that is no rule pack', () => {
+    expect(penaltyView('nope')).toEqual({ taxYear: null, currency: null, rules: [] });
+  });
+
+  it('serves the view for a year, defaulting to the current one', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['taxengine GET /v1/2026/deadlines'] = { status: 200, body: pack };
+    const res = await get('/api/firm/v1/penalties');
+    expect(res.statusCode).toBe(200);
+    expect(res.json().rules).toHaveLength(2);
+    expect(ctx.upstream.seen[0]).toMatchObject({
+      service: 'taxengine',
+      call: { path: '/v1/2026/deadlines' },
+    });
+    await get('/api/firm/v1/penalties?year=2025');
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe('/v1/2025/deadlines');
+  });
+
+  it('relays a year without a pack and refuses a bad year', async () => {
+    ctx = await firmApp();
+    const missing = { type: 'x', title: 'No', status: 404, code: 'tax_year_not_supported' };
+    ctx.upstream.answers['taxengine GET /v1/2019/deadlines'] = { status: 404, body: missing };
+    const res = await get('/api/firm/v1/penalties?year=2019');
+    expect(res.statusCode).toBe(404);
+    expect(res.json().code).toBe('tax_year_not_supported');
+    expect((await get('/api/firm/v1/penalties?year=abc')).statusCode).toBe(400);
+  });
+});

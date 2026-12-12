@@ -195,4 +195,7 @@ export const RECORD_COPY: Record<string, { bg: string; en: string }> = {
   'invites.status.expired': { bg: 'Изтекла', en: 'Expired' },
   'absences.status.set': { bg: 'Въведено', en: 'Set' },
   'assignments.status.active': { bg: 'Действа', en: 'Active' },
+  'intake-forms.status.draft': { bg: 'Чернова', en: 'Draft' },
+  'intake-forms.status.sent': { bg: 'Изпратен', en: 'Sent' },
+  'intake-forms.status.submitted': { bg: 'Попълнен', en: 'Submitted' },
 };

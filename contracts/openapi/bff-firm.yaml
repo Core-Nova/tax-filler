@@ -38,7 +38,7 @@ info:
     are described once, with a path parameter `records` (clients, entities, contacts, engagements, services, proposals,
     poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets,
     automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites,
-    absences, assignments, facts). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
+    absences, assignments, facts, intake-forms). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
     practice: a client shows an unknown key with its `label` and tone. Not every type has every operation (bulk,
     delete): a type that does not allow one answers 404 `not_found` for it.
 
@@ -411,6 +411,12 @@ paths:
           required: false
           description: KEP certificates of this holder (a member's account id or a contact)
           schema: { type: string, format: uuid }
+        - { name: year, in: query, required: false, description: 'Files: the tax year of the folder', schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { name: kind, in: query, required: false, description: 'Files: the folder kind (sales_invoices, bank_statements, ...)', schema: { type: string, pattern: '^[a-z][a-z_]{0,39}$' } }
+        - { name: deleted, in: query, required: false, description: 'Files: the bin instead of the folders', schema: { type: string, enum: ['true', 'false'] } }
+        - { name: week, in: query, required: false, description: 'Time entries and timesheets: the ISO week', schema: { type: string, pattern: '^\d{4}-W\d{2}$' } }
+        - { name: member, in: query, required: false, description: 'Time entries and timesheets: the member', schema: { type: string, format: uuid } }
+        - { name: period, in: query, required: false, description: 'Invoices: the period (YYYY-MM)', schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
         - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
@@ -552,6 +558,401 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/files/{id}/complete:
+    post:
+      tags: [firm-records]
+      operationId: completeFirmFile
+      summary: 'Check the uploaded bytes of a firm file'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`job.write`). The file is created with `POST /files` (the answer carries the pre-signed `upload` address), the bytes are sent there, then this call makes it `to_sort` or `received`; it is idempotent. 422 `size_mismatch`, `unsupported_file_type`, `unreadable_file` or `too_many_pages` turn the file into `rejected`.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The file
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/timesheets/{memberId}/{week}:
+    get:
+      tags: [firm-records]
+      operationId: getTimesheet
+      summary: 'One member''s week (created empty on first read)'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides: a member reads their own week; another member''s week needs `time.approve`.'
+      parameters:
+        - { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: week, in: path, required: true, description: 'ISO week such as `2026-W49`', schema: { type: string, pattern: '^\d{4}-W\d{2}$' } }
+      responses:
+        '200':
+          description: The timesheet
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/timesheets/{memberId}/{week}/{action}:
+    post:
+      tags: [firm-records]
+      operationId: timesheetAction
+      summary: 'Submit, approve or send back a week'
+      x-permission: firm.read
+      x-permission-note: 'work-service decides: `submit` is the member''s own week (`time.submit`); `approve` and `sendback` need `time.approve`. A week that is not in the right status is 409 `transition_not_allowed`.'
+      parameters:
+        - { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: week, in: path, required: true, schema: { type: string, pattern: '^\d{4}-W\d{2}$' } }
+        - { name: action, in: path, required: true, schema: { type: string, enum: [submit, approve, sendback] } }
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The timesheet in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/aml-files/{id}/answers:
+    put:
+      tags: [firm-records]
+      operationId: setAmlAnswers
+      summary: 'Set the risk answers of an AML file; the rating follows'
+      x-permission: firm.read
+      x-permission-note: 'compliance-service decides (`aml.write`); a submitted, approved or rejected file is 409 `record_locked`.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmlAnswers' }
+      responses:
+        '200':
+          description: The file with its new rating
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/aml-files/{id}/checks/{key}:
+    put:
+      tags: [firm-records]
+      operationId: setAmlCheck
+      summary: 'Record the result of one AML check'
+      x-permission: firm.read
+      x-permission-note: 'compliance-service decides (`aml.write`). A done `reg` check needs the extract''s `evidenceDate`; one older than 6 months is 422 `extract_too_old` `[verify]`. The `partner` check is set by approval, not here.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: key, in: path, required: true, schema: { type: string, enum: [id, reg, ubo, funds, pep, rating] } }
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmlCheckInput' }
+      responses:
+        '200':
+          description: The file with the check
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/aml-files/{id}/owners:
+    post:
+      tags: [firm-records]
+      operationId: addAmlOwner
+      summary: 'Add a beneficial owner to an AML file'
+      x-permission: firm.read
+      x-permission-note: 'compliance-service decides (`aml.write`); owner details are encrypted at rest and never come back in events or logs.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmlOwnerInput' }
+      responses:
+        '201':
+          description: The file with the owner added
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/invoices/{id}/payments:
+    post:
+      tags: [firm-records]
+      operationId: recordInvoicePayment
+      summary: 'Record a payment received outside the portal'
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`invoice.issue`). More than is still open is 422 `overpayment`; a draft or paid invoice is 409 `transition_not_allowed`. The bank reference is never card data.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentInput' }
+      responses:
+        '201':
+          description: The invoice with the payment
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/invoices/{id}/remind:
+    post:
+      tags: [firm-records]
+      operationId: remindInvoice
+      summary: 'Ask the client to pay an issued invoice'
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`invoice.issue`); the answer is 202 whether or not the client group has portal contacts.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '202': { description: Reminder requested }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/notifications/preferences:
+    get:
+      tags: [firm-records]
+      operationId: getNotificationPreferences
+      summary: 'The signed-in person''s notification settings (event x channel, quiet hours)'
+      x-permission: firm.read
+      x-permission-note: 'notification-service answers for the caller only (`account.manage` on the caller''s own settings).'
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPreferences' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-records]
+      operationId: updateNotificationPreferences
+      summary: 'Change language, quiet hours or channel switches'
+      x-permission: firm.read
+      x-permission-note: 'What is left out stays as it is. A locked key, a channel the key does not allow or an unknown key is 400 from notification-service, relayed unchanged.'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationPreferencesUpdate' }
+      responses:
+        '200':
+          description: The settings after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPreferences' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/notifications/devices:
+    get:
+      tags: [firm-records]
+      operationId: listNotificationDevices
+      summary: 'The push devices of the signed-in person'
+      x-permission: firm.read
+      x-permission-note: 'notification-service answers for the caller only; the push token is never returned.'
+      responses:
+        '200':
+          description: The devices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationDevices' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [firm-records]
+      operationId: registerNotificationDevice
+      summary: 'Register this install for push'
+      x-permission: firm.read
+      x-permission-note: 'notification-service stores the token sealed.'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationDeviceInput' }
+      responses:
+        '200':
+          description: The device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationDevice' }
+        '201':
+          description: The device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationDevice' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/notifications/devices/{id}:
+    delete:
+      tags: [firm-records]
+      operationId: removeNotificationDevice
+      summary: 'Remove a push device'
+      x-permission: firm.read
+      x-permission-note: 'notification-service: 404 when the id is not one of the caller''s devices.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/notifications/inbox:
+    get:
+      tags: [firm-records]
+      operationId: listNotificationInbox
+      summary: 'The in-app notices of the signed-in person, newest first'
+      x-permission: firm.read
+      x-permission-note: 'notification-service answers for the caller only, with the catalogue text in the caller''s language.'
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          description: The notices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationInbox' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/notifications/inbox/{id}/read:
+    post:
+      tags: [firm-records]
+      operationId: markNotificationRead
+      summary: 'Mark one in-app notice read'
+      x-permission: firm.read
+      x-permission-note: 'notification-service: idempotent; 404 when the id is not the caller''s.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Marked read }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/access-log:
+    get:
+      tags: [firm-records]
+      operationId: firmAccessLog
+      summary: 'Who reached the firm''s records (partners)'
+      x-permission: firm.read
+      x-permission-note: 'audit-service decides (`audit.read.firm`, the partner role only): another firm role is 403, no active firm 404. Entries hold codes and opaque ids, never a name.'
+      parameters:
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          description: One page, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessLogPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/penalties:
+    get:
+      tags: [firm-records]
+      operationId: firmPenalties
+      summary: 'The filing deadlines of a tax year with the fine of each rule'
+      x-permission: firm.read
+      x-permission-note: 'tax-engine rule pack data (`GET /v1/{year}/deadlines`), no user data; the BFF joins each deadline to its fine. A fine amount the pack does not know is null, never invented; `verify` marks an unchecked one.'
+      parameters:
+        - { name: year, in: query, required: false, description: 'Tax year (default: the current year)', schema: { type: integer, minimum: 2000, maximum: 2100 } }
+      responses:
+        '200':
+          description: The rules of the year
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PenaltyView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/proposals/{id}/send:
     post:
@@ -1288,6 +1689,193 @@ components:
           type: object
           description: The fields the action asks for
           additionalProperties: true
+    AmlAnswers:
+      type: object
+      required: [country, cash, pep, owners]
+      properties:
+        country: { type: string, pattern: '^[A-Z]{2}$', description: Main country of the client (ISO 3166) }
+        cash: { type: string, enum: ['yes', 'no'] }
+        pep: { type: string, enum: ['yes', 'no'] }
+        owners: { type: string, enum: [simple, complex] }
+    AmlCheckInput:
+      type: object
+      required: [done]
+      properties:
+        done: { type: boolean }
+        evidenceDate: { type: string, format: date }
+        note: { type: string, maxLength: 500 }
+    AmlOwnerInput:
+      type: object
+      required: [name, sharePercent]
+      properties:
+        name: { type: string, maxLength: 200 }
+        identifier: { type: string, maxLength: 40 }
+        birthDate: { type: string, format: date }
+        country: { type: string, pattern: '^[A-Z]{2}$' }
+        sharePercent: { type: string, pattern: '^\d{1,3}(\.\d{1,2})?$' }
+        control: { type: string, enum: [shares, voting, other] }
+    PaymentInput:
+      type: object
+      required: [amount, paidOn, method]
+      properties:
+        amount: { type: string, pattern: '^-?\d+(\.\d{1,2})?$', description: 'Above zero, in the invoice''s currency' }
+        paidOn: { type: string, format: date }
+        method: { type: string, enum: [bank_transfer, cash, card, other] }
+        reference: { type: string, maxLength: 100, description: 'The bank reference, never card data' }
+    NotificationQuietHours:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        start: { type: string, pattern: '^[0-2]\d:[0-5]\d$' }
+        end: { type: string, pattern: '^[0-2]\d:[0-5]\d$' }
+    NotificationChannelState:
+      type: object
+      required: [channel, enabled, default]
+      properties:
+        channel: { type: string, enum: [email, push, sms, viber, in_app] }
+        enabled: { type: boolean }
+        default: { type: boolean }
+    NotificationSetting:
+      type: object
+      required: [eventKey, audience, label, locked, channels]
+      properties:
+        eventKey: { type: string }
+        audience: { type: string, enum: [member, contact] }
+        label: { type: string, description: Name for the settings screen in the caller's language }
+        locked: { type: boolean, description: 'true: the channels cannot be switched (security notices)' }
+        channels:
+          type: array
+          items: { $ref: '#/components/schemas/NotificationChannelState' }
+    NotificationPreferences:
+      type: object
+      required: [locale, timeZone, quietHours, notifications]
+      properties:
+        locale: { type: string, enum: [bg, en] }
+        timeZone: { type: string }
+        quietHours: { $ref: '#/components/schemas/NotificationQuietHours' }
+        notifications:
+          type: array
+          items: { $ref: '#/components/schemas/NotificationSetting' }
+    NotificationPreferencesUpdate:
+      type: object
+      properties:
+        locale: { type: string, enum: [bg, en] }
+        quietHours: { $ref: '#/components/schemas/NotificationQuietHours' }
+        settings:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [eventKey, channel, enabled]
+            properties:
+              eventKey: { type: string }
+              channel: { type: string }
+              enabled: { type: boolean }
+    NotificationDeviceInput:
+      type: object
+      required: [token, platform]
+      properties:
+        token: { type: string, maxLength: 300, description: The push token of this install; stored sealed, never returned }
+        platform: { type: string, enum: [ios, android, web] }
+    NotificationDevice:
+      type: object
+      required: [id, platform, registeredAt, lastSeenAt]
+      properties:
+        id: { type: string, format: uuid }
+        platform: { type: string, enum: [ios, android, web] }
+        registeredAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+    NotificationDevices:
+      type: object
+      required: [devices]
+      properties:
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/NotificationDevice' }
+    NotificationInboxItem:
+      type: object
+      required: [id, eventKey, title, body, path, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        eventKey: { type: string }
+        title: { type: string }
+        body: { type: string }
+        path: { type: string, description: App path to open }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: [string, 'null'], format: date-time }
+    NotificationInbox:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/NotificationInboxItem' }
+    AccessLogEntry:
+      type: object
+      required: [decisionId, time, actor, service, permission, resourceType, result]
+      properties:
+        decisionId: { type: string, format: uuid }
+        time: { type: string, format: date-time }
+        actor:
+          type: object
+          required: [relationship, bundle, id]
+          properties:
+            relationship: { type: [string, 'null'], enum: [owner, delegate, staff, service, member, contact, null] }
+            bundle: { type: [string, 'null'] }
+            id: { type: string, description: The acting party's id (an account or service id), never a name }
+        service: { type: string }
+        permission: { type: string }
+        resourceType: { type: string }
+        result: { type: string, enum: [allow, deny] }
+    AccessLogPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AccessLogEntry' }
+        nextCursor: { type: [string, 'null'] }
+    Penalty:
+      type: object
+      required: [key, legalRef, min, max, repeatMax, verify]
+      properties:
+        key: { type: string }
+        legalRef: { type: [string, 'null'] }
+        min: { type: [string, 'null'], description: 'null: the rule pack does not know the amount' }
+        max: { type: [string, 'null'] }
+        repeatMax: { type: [string, 'null'] }
+        verify: { type: boolean, description: 'true: not checked against the primary source' }
+    PenaltyRule:
+      type: object
+      required: [ruleKey, title, period, due, legalRef, verify, penalty]
+      properties:
+        ruleKey: { type: string }
+        title:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [bg, en]
+              properties:
+                bg: { type: string }
+                en: { type: string }
+        period: { type: string }
+        due: { type: string }
+        legalRef: { type: [string, 'null'] }
+        verify: { type: boolean }
+        penalty:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Penalty'
+    PenaltyView:
+      type: object
+      required: [taxYear, currency, rules]
+      properties:
+        taxYear: { type: [integer, 'null'] }
+        currency: { type: [string, 'null'], enum: [BGN, EUR, null] }
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/PenaltyRule' }
     SendProposalRequest:
       type: object
       properties:
@@ -1366,7 +1954,7 @@ components:
               code: { type: string }
     RecordType:
       type: string
-      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts]
+      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, mailboxes, triage-items, messages, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms]
     Partial:
       type: array
       description: Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered.

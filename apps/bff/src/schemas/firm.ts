@@ -30,6 +30,23 @@ export const ListQuery = z.object({
   expiringWithin: z.coerce.number().int().min(0).max(3650).optional(),
   /** The holder of a KEP certificate (a member's account id or a contact). */
   holder: Uuid.optional(),
+  /** Files: the tax year of the folder, the folder kind, and the bin instead of the folders. */
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+  kind: z
+    .string()
+    .regex(/^[a-z][a-z_]{0,39}$/)
+    .optional(),
+  deleted: z.enum(['true', 'false']).optional(),
+  /** Time entries, timesheets and invoices: the ISO week, the member and the invoice period. */
+  week: z
+    .string()
+    .regex(/^\d{4}-W\d{2}$/)
+    .optional(),
+  member: Uuid.optional(),
+  period: z
+    .string()
+    .regex(/^\d{4}-\d{2}$/)
+    .optional(),
 });
 
 export const HistoryQuery = z.object({
@@ -105,3 +122,111 @@ export const CommentBody = z
     mentions: z.array(Uuid).max(20).optional(),
   })
   .strict();
+
+const Money = z.string().regex(/^-?\d+(\.\d{1,2})?$/);
+
+/** `{memberId}/{week}` of a weekly timesheet and the member's step on it. */
+export const TimesheetParams = z.object({
+  memberId: Uuid,
+  week: z.string().regex(/^\d{4}-W\d{2}$/),
+});
+export const TimesheetActionParams = TimesheetParams.extend({
+  action: z.enum(['submit', 'approve', 'sendback']),
+});
+
+/** The risk questions of an AML file; the rating follows from them in compliance-service. */
+export const AmlAnswersBody = z
+  .object({
+    country: z.string().regex(/^[A-Z]{2}$/),
+    cash: z.enum(['yes', 'no']),
+    pep: z.enum(['yes', 'no']),
+    owners: z.enum(['simple', 'complex']),
+  })
+  .strict();
+
+export const AmlCheckParams = z.object({
+  id: Uuid,
+  key: z.enum(['id', 'reg', 'ubo', 'funds', 'pep', 'rating']),
+});
+
+export const AmlCheckBody = z
+  .object({
+    done: z.boolean(),
+    evidenceDate: IsoDate.optional(),
+    note: z.string().max(500).optional(),
+  })
+  .strict();
+
+export const AmlOwnerBody = z
+  .object({
+    name: z.string().min(1).max(200),
+    identifier: z.string().max(40).optional(),
+    birthDate: IsoDate.optional(),
+    country: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .optional(),
+    sharePercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/),
+    control: z.enum(['shares', 'voting', 'other']).optional(),
+  })
+  .strict();
+
+/** A payment received outside the portal; `reference` is a bank reference, never card data. */
+export const PaymentBody = z
+  .object({
+    amount: Money,
+    paidOn: IsoDate,
+    method: z.enum(['bank_transfer', 'cash', 'card', 'other']),
+    reference: z.string().max(100).optional(),
+  })
+  .strict();
+
+const QuietHours = z
+  .object({
+    enabled: z.boolean(),
+    start: z
+      .string()
+      .regex(/^[0-2]\d:[0-5]\d$/)
+      .optional(),
+    end: z
+      .string()
+      .regex(/^[0-2]\d:[0-5]\d$/)
+      .optional(),
+  })
+  .strict();
+
+/** The member's own notification settings: language, quiet hours and the event x channel switches. */
+export const PreferencesBody = z
+  .object({
+    locale: z.enum(['bg', 'en']).optional(),
+    quietHours: QuietHours.optional(),
+    settings: z
+      .array(
+        z
+          .object({
+            eventKey: z.string().min(1).max(80),
+            channel: z.string().min(1).max(20),
+            enabled: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(200)
+      .optional(),
+  })
+  .strict();
+
+export const DeviceBody = z
+  .object({ token: z.string().min(1).max(300), platform: z.enum(['ios', 'android', 'web']) })
+  .strict();
+
+export const InboxQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).optional() });
+
+/** The firm access log (partners): paged like the person's own log. */
+export const AccessLogQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  cursor: z.string().max(200).optional(),
+});
+
+export const PenaltyQuery = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+});
