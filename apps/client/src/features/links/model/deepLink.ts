@@ -1,0 +1,159 @@
+import { openableType } from '../../firm/model/recordFields';
+
+/**
+ * Turns an address the app was opened with into one of its own routes (AX14, R03). Addresses come
+ * from outside (a mail, a QR code, a notification, another app), so nothing is trusted: only the
+ * paths listed here resolve, ids and codes must look like ids and codes, and the result is always an
+ * app route that starts with "/", never an address elsewhere.
+ *
+ * Accepted forms, all with the same path: `taxfiller://firm/jobs/{id}`, `https://<host>/firm/jobs/{id}`
+ * and the bare path `/firm/jobs/{id}` (what a notification carries).
+ */
+
+export const APP_SCHEME = 'taxfiller:';
+
+const MAX_LENGTH = 2048;
+const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const CODE = /^[A-Za-z0-9][A-Za-z0-9_.~-]{5,199}$/;
+
+interface Parts {
+  segments: string[];
+  query: URLSearchParams;
+}
+
+function split(raw: string): Parts | null {
+  const text = raw.trim();
+  if (text.length === 0 || text.length > MAX_LENGTH) return null;
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f\\]/.test(text)) return null;
+  let rest: string;
+  if (text.toLowerCase().startsWith(`${APP_SCHEME}//`)) {
+    rest = text.slice(APP_SCHEME.length + 2);
+  } else if (/^https?:\/\//i.test(text)) {
+    const afterHost = text.replace(/^https?:\/\/[^/?#]*/i, '');
+    rest = afterHost;
+  } else if (text.startsWith('/') && !text.startsWith('//')) {
+    rest = text.slice(1);
+  } else {
+    return null;
+  }
+  const [beforeHash = ''] = rest.split('#');
+  const [path = '', ...queryParts] = beforeHash.split('?');
+  let segments: string[];
+  try {
+    segments = path
+      .split('/')
+      .filter((s) => s.length > 0)
+      .map((s) => decodeURIComponent(s));
+  } catch {
+    return null;
+  }
+  if (segments.some((s) => s === '.' || s === '..' || s.includes('/'))) return null;
+  return { segments, query: new URLSearchParams(queryParts.join('?')) };
+}
+
+const valid = (value: string | undefined, pattern: RegExp): value is string =>
+  value !== undefined && pattern.test(value);
+
+function firmRoute(rest: string[], query: URLSearchParams): string | null {
+  const [area, a, b, ...extra] = rest;
+  if (extra.length > 0) return null;
+  switch (area) {
+    case undefined:
+    case 'today':
+      return a === undefined ? '/firm' : null;
+    case 'jobs':
+    case 'requests':
+    case 'approvals':
+    case 'proposals':
+      // A record without a phone screen of its own leaves the person on the firm home.
+      return valid(a, ID) && b === undefined
+        ? openableType(area)
+          ? `/firm/record/${area}/${a}`
+          : '/firm'
+        : null;
+    case 'records':
+      // /firm/records/{type}/{id} opens the record; a single {record} reference has no type, so home.
+      if (valid(a, ID) && valid(b, ID)) return openableType(a) ? `/firm/record/${a}/${b}` : '/firm';
+      return valid(a, ID) && b === undefined ? '/firm' : null;
+    case 'clients':
+      return valid(a, ID) && b === undefined ? `/firm/clients/${a}` : null;
+    case 'time':
+      return a === undefined ? '/firm/time' : null;
+    case 'aml':
+      return b === undefined && (a === undefined || valid(a, ID)) ? '/firm/aml' : null;
+    case 'invoices':
+      return b === undefined && (a === undefined || valid(a, ID)) ? '/firm/billing' : null;
+    case 'invitations': {
+      // A firm invitation: the code is passed on to the firm home, where the invitation is accepted.
+      const code = query.get('code');
+      return a === 'accept' && b === undefined && valid(code ?? undefined, CODE)
+        ? `/firm?invite=${encodeURIComponent(code as string)}`
+        : null;
+    }
+    default:
+      return null;
+  }
+}
+
+function portalRoute(rest: string[]): string | null {
+  const [area, id, ...extra] = rest;
+  if (extra.length > 0 || (id !== undefined && !valid(id, ID))) return null;
+  switch (area) {
+    case undefined:
+    case 'requests':
+    case 'approvals':
+      return '/portal';
+    case 'messages':
+      return '/portal/messages';
+    case 'invoices':
+      return id === undefined ? '/portal/invoices' : `/portal/invoices/${id}`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The app route for an address, or null when the address is not one of this app's. The accepted
+ * paths: firm records and areas, portal areas, delegation invitations, firm invitations and the
+ * QR hand-off of a document upload.
+ */
+export function resolveLink(raw: string): string | null {
+  const parts = split(raw);
+  if (!parts) return null;
+  const [first, ...rest] = parts.segments;
+  const { query } = parts;
+  switch (first) {
+    case undefined:
+      return '/';
+    case 'firm':
+      return firmRoute(rest, query);
+    case 'portal':
+      return portalRoute(rest);
+    case 'accountant': {
+      // A delegation invitation: /accountant/invitations/accept?code=
+      const code = query.get('code');
+      return rest.join('/') === 'invitations/accept' && valid(code ?? undefined, CODE)
+        ? `/accountant/invitations/accept?code=${encodeURIComponent(code as string)}`
+        : null;
+    }
+    case 'handoff':
+    case 'documents': {
+      // The QR hand-off: the phone scans the code of an upload started on the web and continues it.
+      if (first === 'documents' && rest.join('/') !== 'handoff') {
+        return rest.length === 0 ? '/documents' : null;
+      }
+      if (rest.length > (first === 'documents' ? 1 : 0)) return null;
+      const code = query.get('code');
+      return valid(code ?? undefined, CODE)
+        ? `/documents?handoff=${encodeURIComponent(code as string)}`
+        : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** True when the address uses this app's own scheme. */
+export const isAppScheme = (raw: string): boolean =>
+  raw.trim().toLowerCase().startsWith(`${APP_SCHEME}//`);

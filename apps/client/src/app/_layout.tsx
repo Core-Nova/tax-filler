@@ -13,6 +13,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConnectionBanner } from '../features/connection/components/ConnectionBanner';
 import { ActingBanner } from '../features/delegation/components/ActingBanner';
+import { NotificationLinkHandler } from '../features/links/components/NotificationLinkHandler';
 import { PlatformProvider } from '../platform';
 import { Providers, useUpdateRequired } from '../providers';
 
@@ -25,6 +26,11 @@ function UpdateGate() {
     if (required && ready) router.replace('/update-app');
   }, [required, ready, router]);
   return null;
+}
+
+/** Links from notifications wait until the navigator exists. */
+function LinkGate() {
+  return <NotificationLinkHandler ready={Boolean(useRootNavigationState()?.key)} />;
 }
 
 export default function RootLayout() {
@@ -51,6 +57,7 @@ export default function RootLayout() {
             </View>
           </View>
           <UpdateGate />
+          <LinkGate />
         </Providers>
       </PlatformProvider>
     </SafeAreaProvider>

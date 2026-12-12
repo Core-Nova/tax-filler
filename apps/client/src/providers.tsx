@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import { Api, type Me } from './api/client';
 import { getAnswerQueue } from './features/questionnaire/api/answerQueueInstance';
+import { unregisterThisDevice } from './features/push/unregisterOnSignOut';
 import { setOnline } from './features/connection/model/connectionStore';
 import { clientInfo } from './features/update/model/clientInfo';
 import { loadFlags } from './features/flags/api/loadFlags';
@@ -137,6 +138,7 @@ export function Providers({ children }: { children: ReactNode }) {
         if (Platform.OS === 'web') window.location.assign(api.loginUrl);
       },
       signOut: async () => {
+        await unregisterThisDevice(api); // before the session ends: the call needs it
         await api.signOut();
         await getAnswerQueue().clear(); // tax data must not stay on a shared device
         if (active.current) setState({ status: 'signedOut' });

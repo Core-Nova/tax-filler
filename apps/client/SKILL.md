@@ -22,7 +22,7 @@ app. Platform differences live in `*.native.tsx` / `*.web.tsx` files, kept few.
 The phone app is this code. The decision and its reasons are in [ADR 0001](../../docs/adr/0001-one-react-native-codebase.md).
 
 - Platform code only in the adapter layer: `src/platform/` (MB02: secure storage, camera, files, share,
-  biometrics, haptics). **Features use `src/platform`, never native modules directly**: they call `usePlatform()`
+  biometrics, haptics, push). **Features use `src/platform`, never native modules directly**: they call `usePlatform()`
   and check `available`; an eslint `no-restricted-imports` rule fails the lint for `expo-secure-store`,
   `expo-camera`, `expo-image-picker`, `expo-document-picker`, `expo-sharing`, `expo-local-authentication`,
   `expo-haptics` and `expo-file-system` outside `src/platform`. Outside it, no new `Platform.OS` checks.
@@ -101,6 +101,21 @@ src/
   on device; upload a clean, ≤ 3 MB JPEG. The server pipeline still handles bad
   images, but good capture is the cheapest accuracy gain available.
 - Background upload with resume; the confirm screen appears on `document.extracted`.
+
+## Push, deep links and the queue at rest (AX14)
+
+- Push: `platform/native/push.ts` loads `expo-notifications` lazily; it is **not installed** (needs the network), so on a
+  phone it reports unavailable until `pnpm add expo-notifications` is run. The permission prompt appears only from the
+  "Turn on notifications" tap on the notification settings screen (`features/push`), which registers the token through
+  the BFF devices route; sign-out removes the device first. A notification's `link` goes through the link parser.
+- Deep links: `features/links/model/deepLink.ts` (`resolveLink`) is the only parser: `taxfiller://`, web paths and bare
+  paths for firm records, portal areas, delegation invitations (`/accountant/invitations/accept?code=`), firm
+  invitations (`/firm/invitations/accept?code=`, goes to `/firm?invite=`; the BFF has no accept route yet), the QR
+  hand-off (`/documents/handoff?code=`, goes to `/documents?handoff=`; no screen reads it yet) and notification links.
+  Phones: `app/+native-intent.ts`; web: `app/+not-found.tsx`. Unknown or malformed addresses resolve to null.
+- Queue at rest: `createPersistentStore` is memory-only on the web, never localStorage. On a phone it encrypts with
+  AES-GCM (key in the keystore) when `crypto.subtle` exists; Hermes has none and `expo-crypto` is not installed, so
+  today the keystore alone holds the queue. Installing a Web Crypto provider turns encryption on with no code change.
 
 ## Offline answers and the "Saved" indicator
 

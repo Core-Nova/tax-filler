@@ -1,5 +1,7 @@
 import type { NotificationPreferences } from '@taxfiller/api-types';
 import { useCallback, useState } from 'react';
+import { usePlatform } from '../../../platform';
+import { type EnableResult, enablePush } from '../../push/pushRegistration';
 import { ScrollView, View } from 'react-native';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -176,6 +178,46 @@ function Preferences() {
   );
 }
 
+const PUSH_RESULT_KEY = {
+  enabled: 'firm.notif.pushDone',
+  denied: 'firm.notif.pushDenied',
+  failed: 'firm.notif.pushFailed',
+  unavailable: 'firm.notif.pushFailed',
+} as const;
+
+/** The tap that turns push on: the system permission prompt appears here and nowhere earlier. */
+function PushToggle({ onRegistered }: { onRegistered: () => void }) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  const { api } = useFirm();
+  const { push, secureStorage } = usePlatform();
+  const [result, setResult] = useState<EnableResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const turnOn = useCallback(async () => {
+    setBusy(true);
+    const outcome = await enablePush(push, secureStorage, api);
+    setResult(outcome);
+    setBusy(false);
+    if (outcome === 'enabled') onRegistered();
+  }, [api, onRegistered, push, secureStorage]);
+  if (!push.available) return null;
+  return (
+    <View style={{ gap: space.xs }}>
+      <ChipButton
+        testID="push-enable"
+        label={copyOf('firm.notif.pushEnable')}
+        disabled={busy}
+        onPress={() => void turnOn()}
+      />
+      {result ? (
+        <Text variant="caption" color={colors.textSecondary} testID="push-result">
+          {copyOf(PUSH_RESULT_KEY[result])}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 function Devices() {
   const copyOf = useCopy();
   const colors = useColors();
@@ -191,6 +233,7 @@ function Devices() {
       failed={devices.state.status === 'error'}
       onRetry={devices.reload}
     >
+      <PushToggle onRegistered={devices.reload} />
       {devices.state.status === 'ready' && list.length === 0 ? (
         <Text color={colors.textSecondary} testID="devices-empty">
           {copyOf('firm.notif.noDevices')}

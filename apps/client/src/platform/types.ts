@@ -87,6 +87,7 @@ export interface PlatformAdapters {
   biometrics: Biometrics;
   haptics: Haptics;
   liveEvents: LiveEvents;
+  push: Push;
 }
 
 /** What the source of live events reports to its listener. */
@@ -104,4 +105,25 @@ export interface LiveEvents {
   readonly available: boolean;
   /** Opens the stream with the session; returns the function that closes it. The platform resumes with `Last-Event-ID` itself. */
   open(url: string, handlers: LiveHandlers): () => void;
+}
+
+export type PushPermission = 'granted' | 'denied' | 'unavailable';
+
+/**
+ * Push notifications (Expo push). The prompt for the permission is shown only by `requestPermission`,
+ * which callers run from a tap. The payload carries a type and an id only; a tap hands the app its
+ * `link` (an app path or a `taxfiller://` address), which the link parser turns into a route.
+ */
+export interface Push {
+  readonly available: boolean;
+  /** Where the token will be registered: ios, android or web. */
+  readonly platform: 'ios' | 'android' | 'web';
+  /** Asks the system for permission (the prompt appears only when it was not decided before). */
+  requestPermission(): Promise<PushPermission>;
+  /** The Expo push token; null when permission is missing or push is unavailable. Never prompts. */
+  getToken(): Promise<string | null>;
+  /** The link of the notification that started the app; null when it was not started by one. */
+  initialLink(): Promise<string | null>;
+  /** Called with the link of each notification the person taps while the app runs; returns the stop function. */
+  onOpen(listener: (link: string) => void): () => void;
 }

@@ -3,6 +3,8 @@ import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import type { FirmApi } from '../src/features/firm/api/firmApi';
 import { FirmProvider } from '../src/features/firm/hooks/FirmProvider';
+import { PlatformProvider } from '../src/platform';
+import { type FakePlatform, createFakePlatform } from '../src/platform/testing';
 import { renderDom } from './dom';
 
 export const MEMBER = '00000000-0000-4000-8000-0000000000a1';
@@ -78,6 +80,7 @@ export function fakeApi(over: Partial<FirmApi> = {}): FirmApi {
     preferences: never(),
     updatePreferences: never(),
     devices: never(),
+    registerDevice: never(),
     removeDevice: never(),
     inbox: never(),
     markNoticeRead: never(),
@@ -92,11 +95,18 @@ export const screen = (sections: FirmScreen['sections'], partial?: string[]): Fi
   partial ? { sections, partial } : { sections };
 
 /** Renders under the app providers and a firm provider with the fake API. */
-export function renderFirm(ui: ReactElement, api: FirmApi, member: FirmMe = me()) {
+export function renderFirm(
+  ui: ReactElement,
+  api: FirmApi,
+  member: FirmMe = me(),
+  platform: FakePlatform = createFakePlatform(),
+) {
   vi.stubGlobal('fetch', async () => new Response('{}', { status: 401 }));
   return renderDom(
-    <FirmProvider me={member} api={api}>
-      {ui}
-    </FirmProvider>,
+    <PlatformProvider adapters={platform}>
+      <FirmProvider me={member} api={api}>
+        {ui}
+      </FirmProvider>
+    </PlatformProvider>,
   );
 }

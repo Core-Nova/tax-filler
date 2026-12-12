@@ -12,6 +12,7 @@ import type {
   FirmSearchResult,
   FirmSettings,
   HistoryPage,
+  NotificationDevice,
   NotificationDevices,
   NotificationInbox,
   NotificationPreferences,
@@ -117,6 +118,11 @@ export interface FirmApi {
   preferences(): Promise<NotificationPreferences>;
   updatePreferences(body: NotificationPreferencesUpdate): Promise<NotificationPreferences>;
   devices(): Promise<NotificationDevices>;
+  /** Registers this phone's push token; the answer carries the device id kept for sign-out. */
+  registerDevice(body: {
+    token: string;
+    platform: 'ios' | 'android' | 'web';
+  }): Promise<NotificationDevice>;
   removeDevice(id: string): Promise<void>;
   inbox(): Promise<NotificationInbox>;
   markNoticeRead(id: string): Promise<void>;
@@ -375,6 +381,13 @@ export class HttpFirmApi implements FirmApi {
 
   devices() {
     return this.read<NotificationDevices>('/notifications/devices');
+  }
+
+  registerDevice(body: { token: string; platform: 'ios' | 'android' | 'web' }) {
+    return this.api.request<NotificationDevice>('POST', `${BASE}/notifications/devices`, body, {
+      idempotencyKey: newIdempotencyKey(),
+      language: this.language(),
+    });
   }
 
   removeDevice(id: string) {

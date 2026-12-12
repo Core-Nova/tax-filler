@@ -7,6 +7,8 @@ import type {
   LiveHandlers,
   PickedFile,
   PlatformAdapters,
+  Push,
+  PushPermission,
   SecureStorage,
   Share,
   ShareContent,
@@ -20,11 +22,16 @@ export interface FakePlatform extends PlatformAdapters {
   shared: ShareContent[];
   /** The listeners opened on the live source, with the address each was opened on. */
   live: { url: string; handlers: LiveHandlers; closed: boolean }[];
+  /** Listeners of notification taps; call each with a link to simulate a tap. */
+  pushListeners: ((link: string) => void)[];
   next: {
     pickedFile: PickedFile | null;
     photo: PickedFile | null;
     biometricOk: boolean;
     shareResult: ShareResult;
+    pushPermission: PushPermission;
+    pushToken: string | null;
+    initialLink: string | null;
   };
 }
 
@@ -38,11 +45,15 @@ export function createFakePlatform(): FakePlatform {
   const stored = new Map<string, string>();
   const shared: ShareContent[] = [];
   const live: FakePlatform['live'] = [];
+  const pushListeners: FakePlatform['pushListeners'] = [];
   const next: FakePlatform['next'] = {
     pickedFile: null,
     photo: null,
     biometricOk: true,
     shareResult: 'shared',
+    pushPermission: 'granted',
+    pushToken: 'ExponentPushToken[test]',
+    initialLink: null,
   };
   const secureStorage: SecureStorage = {
     available: true,
@@ -104,6 +115,23 @@ export function createFakePlatform(): FakePlatform {
       };
     },
   };
+  const push: Push = {
+    available: true,
+    platform: 'android',
+    requestPermission: () => {
+      calls.push('push.requestPermission');
+      return Promise.resolve(next.pushPermission);
+    },
+    getToken: () => Promise.resolve(next.pushPermission === 'granted' ? next.pushToken : null),
+    initialLink: () => Promise.resolve(next.initialLink),
+    onOpen: (listener) => {
+      pushListeners.push(listener);
+      return () => {
+        const at = pushListeners.indexOf(listener);
+        if (at >= 0) pushListeners.splice(at, 1);
+      };
+    },
+  };
   return {
     secureStorage,
     camera,
@@ -112,6 +140,8 @@ export function createFakePlatform(): FakePlatform {
     biometrics,
     haptics,
     liveEvents,
+    push,
+    pushListeners,
     calls,
     stored,
     shared,
