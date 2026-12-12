@@ -1289,6 +1289,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/firm-invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a firm with the code from the invitation mail (in person)
+         * @description identity-service `POST /v1/invites/accept`. Under `/api/v1` and not `/api/firm`: the person is not a member
+         *     yet, so the firm gate (token `ws`) would answer 404. The code goes in the body, never in a URL. 404
+         *     `invitation_not_found` for a code that does not work (unknown, used, cancelled, run out, or sent to another
+         *     address); 409 `already_member`. On success the session of a cookie caller is renewed at once
+         *     (`tokenRefreshed: true`), so its token carries the firm (`ws`) and `/api/firm/v1/me` answers; a bearer caller
+         *     gets `tokenRefreshed: false` and renews its own token. When the renewal fails the person has still joined
+         *     (`tokenRefreshed: false`); the next sign-in brings the firm.
+         */
+        post: operations["acceptFirmInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A code to continue this case's document upload on the phone (flag documents.qr_handoff)
+         * @description Creates a code for one case of the caller (the case is read from filing-service with the caller's token; not
+         *     theirs is 404). The code is random (256 bits), works once and for `HANDOFF_TTL_SECONDS` (default 300), is stored
+         *     only as a hash and carries no personal data. `link` is `<web app>/documents/handoff?code=...`, what the QR code
+         *     shows. With the flag off the route answers 404 `not_found`. 429 `rate_limited`.
+         */
+        post: operations["createDocumentHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/handoff/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trade a hand-off code for the case it opens (phone, signed in as the same person)
+         * @description The code goes in the body, never in a URL sent to the server. The first call takes it: a second call, an
+         *     unknown or run-out code, and a code made by another person are all 404 `handoff_not_found`. The answer is the
+         *     case id only. With the flag `documents.qr_handoff` off the route answers 404 `not_found`. 429 `rate_limited`.
+         */
+        post: operations["redeemDocumentHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delegations/{id}": {
         parameters: {
             query?: never;
@@ -4401,6 +4472,129 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    acceptFirmInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new membership */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description identity-service's member record, passed on */
+                        member: {
+                            [key: string]: unknown;
+                        };
+                        tokenRefreshed: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    createDocumentHandoff: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        link: string;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    redeemDocumentHandoff: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The case to continue the upload for */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        caseId: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
         };
     };
     revokeDelegation: {

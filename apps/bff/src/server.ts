@@ -4,6 +4,10 @@ import { loadConfig } from './config.js';
 import { HttpExportClient, HttpIdentityAccountClient } from './clients/account.js';
 import { HttpDataAccessClient } from './clients/dataAccess.js';
 import { HttpIdentityDelegationClient } from './clients/delegation.js';
+import { HttpIdentityFirmInviteClient } from './clients/firmInvite.js';
+import { RedisHandoffStore } from './handoffStore.js';
+import { FirmInviteService } from './services/firmInvite.js';
+import { HandoffService } from './services/handoff.js';
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpVersionClient } from './clients/version.js';
@@ -124,6 +128,25 @@ const app = await buildApp({
       idleSeconds: config.SESSION_IDLE_MINUTES * 60,
       now: Date.now,
     }),
+  },
+  firmInvite: {
+    invites: new FirmInviteService(new HttpIdentityFirmInviteClient(config.IDENTITY_INTERNAL_URL)),
+  },
+  handoff: {
+    handoff: new HandoffService(
+      new RedisHandoffStore(redis),
+      new HttpFilingClient(config.FILING_URL),
+      {
+        ttlSeconds: config.HANDOFF_TTL_SECONDS,
+        now: Date.now,
+        linkBase: `${config.APP_URL}/documents/handoff`,
+        enabled: async (userId, roles) =>
+          (await flags.forSubject({ userId, roles })).flags['documents.qr_handoff'] === true,
+      },
+    ),
+    limiter,
+    limit: config.HANDOFF_RATE_LIMIT,
+    windowSeconds: config.HANDOFF_RATE_WINDOW_SECONDS,
   },
   firm: {
     records: new RecordProxy(firmUpstream),

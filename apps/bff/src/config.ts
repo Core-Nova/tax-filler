@@ -50,6 +50,11 @@ const Schema = z.object({
   /** Anonymous estimates allowed per client address in one window. */
   ESTIMATE_RATE_LIMIT: z.coerce.number().int().positive().default(10),
   ESTIMATE_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+  /** How long a desktop-to-phone hand-off code works (seconds); it also works once. */
+  HANDOFF_TTL_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
+  /** Hand-off codes a person may create or try in one window. */
+  HANDOFF_RATE_LIMIT: z.coerce.number().int().positive().default(10),
+  HANDOFF_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
   /** true behind the gateway: the client address is then read from X-Forwarded-For. */
   TRUST_PROXY: bool,
   /** admin-service: the feature flag snapshot comes from here. */

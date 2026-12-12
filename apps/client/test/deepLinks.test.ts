@@ -44,9 +44,9 @@ describe('deep link parser', () => {
     expect(resolveLink('/accountant/invitations/accept?code=a')).toBeNull();
   });
 
-  it('routes firm invitations to the firm home with the code', () => {
+  it('routes firm invitations to the join page with the code', () => {
     expect(resolveLink(`taxfiller://firm/invitations/accept?code=${CODE}`)).toBe(
-      `/firm?invite=${CODE}`,
+      `/join-firm?code=${CODE}`,
     );
     expect(resolveLink('/firm/invitations/accept')).toBeNull();
     expect(resolveLink(`/firm/invitations/other?code=${CODE}`)).toBeNull();

@@ -384,6 +384,24 @@ export class Api {
     return this.request('POST', '/api/v1/delegations/invitations/accept', { code });
   }
 
+  /**
+   * Joins a firm with the code from the invitation mail (body only, never in an address). `tokenRefreshed` is true
+   * when the session now carries the firm, so the workspace can open at once.
+   */
+  acceptFirmInvitation(code: string): Promise<{ tokenRefreshed: boolean }> {
+    return this.request('POST', '/api/v1/firm-invitations/accept', { code });
+  }
+
+  /** A single-use code to continue this case's upload on the phone (flag `documents.qr_handoff`). */
+  createHandoff(caseId: string): Promise<{ code: string; expiresAt: string; link: string }> {
+    return this.request('POST', `/api/v1/cases/${encodeURIComponent(caseId)}/handoff`);
+  }
+
+  /** The phone trades the code for the case it continues; the code goes in the body. */
+  redeemHandoff(code: string): Promise<{ caseId: string }> {
+    return this.request('POST', '/api/v1/handoff/redeem', { code });
+  }
+
   /** The clients an accountant may open (active grants held). */
   async clients(): Promise<ClientEntry[]> {
     const res = await this.request<{ clients: ClientEntry[] }>('GET', '/api/v1/clients');

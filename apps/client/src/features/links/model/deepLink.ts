@@ -85,10 +85,10 @@ function firmRoute(rest: string[], query: URLSearchParams): string | null {
     case 'invoices':
       return b === undefined && (a === undefined || valid(a, ID)) ? '/firm/billing' : null;
     case 'invitations': {
-      // A firm invitation: the code is passed on to the firm home, where the invitation is accepted.
+      // A firm invitation: the person is not a member yet, so it opens its own page (not the gated firm area).
       const code = query.get('code');
       return a === 'accept' && b === undefined && valid(code ?? undefined, CODE)
-        ? `/firm?invite=${encodeURIComponent(code as string)}`
+        ? `/join-firm?code=${encodeURIComponent(code as string)}`
         : null;
     }
     default:

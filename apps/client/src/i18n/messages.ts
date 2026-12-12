@@ -5,6 +5,7 @@
  */
 import { accountMessages } from './accountMessages';
 import { delegationMessages } from './delegationMessages';
+import { firmInviteMessages } from './firmInviteMessages';
 import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { firmMessages } from './firmMessages';
@@ -236,6 +237,7 @@ export const messages = {
     ...homeMessages.bg,
     ...accountMessages.bg,
     ...delegationMessages.bg,
+    ...firmInviteMessages.bg,
     ...recordMessages.bg,
     ...firmMessages.bg,
     ...firmWorkMessages.bg,
@@ -463,6 +465,7 @@ export const messages = {
     ...homeMessages.en,
     ...accountMessages.en,
     ...delegationMessages.en,
+    ...firmInviteMessages.en,
     ...recordMessages.en,
     ...firmMessages.en,
     ...firmWorkMessages.en,

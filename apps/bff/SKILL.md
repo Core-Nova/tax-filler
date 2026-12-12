@@ -196,6 +196,17 @@ Accountant side: `POST /api/v1/delegations/invitations/accept` (`{code}` in the 
 grants held), `POST /api/v1/clients/:grantId/session` and `DELETE /api/v1/clients/:grantId/session`. All pass the
 user's own token to identity-service, which decides; its codes pass through.
 
+Joining a firm: `POST /api/v1/firm-invitations/accept` (`{code}` in the body) passes to identity `POST /v1/invites/accept`
+(`firm.join`; 404 `invitation_not_found`, 409 `already_member`). It is under `/api/v1`, not `/api/firm`, because the firm gate
+needs `ws` and the person has none yet. On success a cookie session is renewed at once (`refreshNow` in `sessionRefresh.ts`:
+the same single flight and lock as every refresh) so the new token carries `ws`; the answer is `{member, tokenRefreshed}`
+(false for a bearer caller, who renews its own token, or when the renewal failed; the membership stands).
+
+Document hand-off (flag `documents.qr_handoff`, off: both routes 404 `not_found`): `POST /api/v1/cases/{id}/handoff` (the case
+is read with the caller's token) makes a 256-bit code kept as a SHA-256 in Redis (`bff:handoff:`) for `HANDOFF_TTL_SECONDS`
+(300) and answers `{code, expiresAt, link}`; `POST /api/v1/handoff/redeem` (`{code}` in the body) takes it once (GETDEL) and
+answers `{caseId}`. Unknown, used, run out, or made by another person: 404 `handoff_not_found`. Rate limited per person.
+
 "Acting as": opening a client exchanges the accountant's access token at identity's token endpoint (RFC 8693, as the
 `CLIENT_ID` client, `delegation_id` = grant) for a 5-minute token with `sub` = client, `act.sub` = accountant. It is
 kept in Redis under its own key `bff:acting:<session id>` (idle TTL of the session; deleted with the session), never

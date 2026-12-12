@@ -110,8 +110,12 @@ src/
   the BFF devices route; sign-out removes the device first. A notification's `link` goes through the link parser.
 - Deep links: `features/links/model/deepLink.ts` (`resolveLink`) is the only parser: `taxfiller://`, web paths and bare
   paths for firm records, portal areas, delegation invitations (`/accountant/invitations/accept?code=`), firm
-  invitations (`/firm/invitations/accept?code=`, goes to `/firm?invite=`; the BFF has no accept route yet), the QR
-  hand-off (`/documents/handoff?code=`, goes to `/documents?handoff=`; no screen reads it yet) and notification links.
+  invitations (`/firm/invitations/accept?code=`, goes to `/join-firm?code=`: the person is not a member yet, so it is
+  outside the gated `/firm` area; the screen sends the code in the body of `POST /api/v1/firm-invitations/accept`, the BFF
+  renews the session so `ws` appears, then "To the workspace" opens `/firm`), the QR hand-off
+  (`/documents/handoff?code=`, goes to `/documents?handoff=`; with flag `documents.qr_handoff` on, the documents screen
+  trades the code once through `POST /api/v1/handoff/redeem` and continues the upload of that case; off, the code is
+  ignored; the desktop side that shows the QR code is not built yet, `api.createHandoff` is ready) and notification links.
   Phones: `app/+native-intent.ts`; web: `app/+not-found.tsx`. Unknown or malformed addresses resolve to null.
 - Queue at rest: `createPersistentStore` is memory-only on the web, never localStorage. On a phone it encrypts with
   AES-GCM (key in the keystore) when `crypto.subtle` exists; Hermes has none and `expo-crypto` is not installed, so

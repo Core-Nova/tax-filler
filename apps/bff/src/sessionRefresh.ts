@@ -228,3 +228,22 @@ export function oidcRenewer(oidc: OidcClient, now: () => number): RenewSession {
     }
   };
 }
+
+/**
+ * Renews the tokens of a stored session now, even when the access token is still valid (after a change the new
+ * token must show, such as joining a firm). Goes through the same single flight and lock as every other refresh,
+ * so a refresh token is never presented twice. Returns the renewed session, or undefined when it is gone or ended.
+ */
+export async function refreshNow(
+  refresher: SessionRefresher,
+  store: SessionStore,
+  sessionId: string,
+  renew: RenewSession,
+  idleSeconds: number,
+): Promise<Session | undefined> {
+  const stored = await store.get(sessionId);
+  if (!stored) return undefined;
+  stored.accessExpiresAt = 0;
+  await store.set(stored, idleSeconds);
+  return refresher.ensureFresh(stored, renew);
+}

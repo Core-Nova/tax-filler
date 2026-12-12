@@ -151,6 +151,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/delegations/invitations` | `grant.create` (in person) | not compared |
 | DELETE | `/api/v1/delegations/invitations/{id}` | `grant.create` (in person) | not compared |
 | POST | `/api/v1/delegations/invitations/accept` | `grant.accept` (in person) | not compared |
+| POST | `/api/v1/firm-invitations/accept` | `firm.join` (in person) | not compared |
+| POST | `/api/v1/cases/{id}/handoff` | `document.upload` | not compared |
+| POST | `/api/v1/handoff/redeem` | `document.upload` | not compared |
 | DELETE | `/api/v1/delegations/{id}` | `grant.revoke`; decided by identity-service per record (the accountant holding the grant may end it too) | not compared |
 | GET | `/api/v1/clients` | `grant.read.own` | not compared |
 | POST | `/api/v1/clients/{grantId}/session` | `grant.use` | not compared |

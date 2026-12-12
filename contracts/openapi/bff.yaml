@@ -74,6 +74,8 @@ servers:
 tags:
   - name: account
     description: Signed-in devices, "Download my data" and account deletion (M13, M14)
+  - name: firm
+    description: Joining a firm with an invitation code (AX04); the firm workspace itself is bff-firm.yaml
   - name: delegation
     description: Invitations, grants and acting for a client (PV10)
   - name: system
@@ -1951,6 +1953,124 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/firm-invitations/accept:
+    post:
+      tags: [firm]
+      operationId: acceptFirmInvitation
+      summary: Join a firm with the code from the invitation mail (in person)
+      description: |
+        identity-service `POST /v1/invites/accept`. Under `/api/v1` and not `/api/firm`: the person is not a member
+        yet, so the firm gate (token `ws`) would answer 404. The code goes in the body, never in a URL. 404
+        `invitation_not_found` for a code that does not work (unknown, used, cancelled, run out, or sent to another
+        address); 409 `already_member`. On success the session of a cookie caller is renewed at once
+        (`tokenRefreshed: true`), so its token carries the firm (`ws`) and `/api/firm/v1/me` answers; a bearer caller
+        gets `tokenRefreshed: false` and renews its own token. When the renewal fails the person has still joined
+        (`tokenRefreshed: false`); the next sign-in brings the firm.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: firm.join
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              additionalProperties: false
+              properties:
+                code: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: The new membership
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [member, tokenRefreshed]
+                properties:
+                  member: { type: object, additionalProperties: true, description: "identity-service's member record, passed on" }
+                  tokenRefreshed: { type: boolean }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/handoff:
+    post:
+      tags: [documents]
+      operationId: createDocumentHandoff
+      summary: A code to continue this case's document upload on the phone (flag documents.qr_handoff)
+      description: |
+        Creates a code for one case of the caller (the case is read from filing-service with the caller's token; not
+        theirs is 404). The code is random (256 bits), works once and for `HANDOFF_TTL_SECONDS` (default 300), is stored
+        only as a hash and carries no personal data. `link` is `<web app>/documents/handoff?code=...`, what the QR code
+        shows. With the flag off the route answers 404 `not_found`. 429 `rate_limited`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: document.upload
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '201':
+          description: The code
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expiresAt, link]
+                properties:
+                  code: { type: string }
+                  expiresAt: { type: string, format: date-time }
+                  link: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/handoff/redeem:
+    post:
+      tags: [documents]
+      operationId: redeemDocumentHandoff
+      summary: Trade a hand-off code for the case it opens (phone, signed in as the same person)
+      description: |
+        The code goes in the body, never in a URL sent to the server. The first call takes it: a second call, an
+        unknown or run-out code, and a code made by another person are all 404 `handoff_not_found`. The answer is the
+        case id only. With the flag `documents.qr_handoff` off the route answers 404 `not_found`. 429 `rate_limited`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: document.upload
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              additionalProperties: false
+              properties:
+                code: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: The case to continue the upload for
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [caseId]
+                properties:
+                  caseId: { type: string, format: uuid }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /api/v1/delegations/{id}:
     delete:
       tags: [delegation]

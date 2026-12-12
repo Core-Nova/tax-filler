@@ -11,6 +11,7 @@ import {
   SessionRefreshBusyError,
   SingleFlightSessionRefresher,
   oidcRenewer,
+  refreshNow,
 } from './sessionRefresh.js';
 import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
 import { isAdminPath } from './routes/adminGate.js';
@@ -19,6 +20,8 @@ import { type FinishDeps, registerFinishRoutes } from './routes/finish.js';
 import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
 import { type DelegationDeps, registerDelegationRoutes } from './routes/delegation.js';
 import { type FirmDeps, registerFirmRoutes } from './routes/firm.js';
+import { type FirmInviteDeps, registerFirmInviteRoutes } from './routes/firmInvite.js';
+import { type HandoffDeps, registerHandoffRoutes } from './routes/handoff.js';
 import { registerPortalRoutes } from './routes/portal.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerClientVersionCheck } from './clientVersion.js';
@@ -67,6 +70,10 @@ export interface Deps {
   delegation?: DelegationDeps;
   /** The firm workspace `/api/firm/v1` (AX13): screens, me, firm and records; when absent those routes do not exist. */
   firm?: FirmDeps;
+  /** Joining a firm with an invitation code (AX04); when absent that route does not exist. */
+  firmInvite?: FirmInviteDeps;
+  /** The desktop-to-phone document hand-off (flag `documents.qr_handoff`); when absent those routes do not exist. */
+  handoff?: HandoffDeps;
   /** The client portal `/api/portal/v1` (AX13 slice B); when absent those routes do not exist. */
   portal?: PortalService;
   /** Where the logger writes (tests capture it); standard output when absent. */
@@ -257,6 +264,15 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   // after the authentication hook: its own hook swaps in the acting token on case routes (finish and prepare too, so before them)
   if (deps.delegation) registerDelegationRoutes(app, deps.delegation);
   if (deps.firm) registerFirmRoutes(app, deps.firm);
+  if (deps.firmInvite) {
+    registerFirmInviteRoutes(
+      app,
+      deps.firmInvite,
+      async (sessionId) =>
+        (await refreshNow(refresher, store, sessionId, renewTokens, idleSeconds)) !== undefined,
+    );
+  }
+  if (deps.handoff) registerHandoffRoutes(app, deps.handoff);
   if (deps.portal) registerPortalRoutes(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);

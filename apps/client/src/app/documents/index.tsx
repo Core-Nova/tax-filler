@@ -6,6 +6,8 @@ import { nextAfter } from '../../features/finish/api/loaders';
 import { RepeaterTile } from '../../components/RepeaterTile';
 import { LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../../components/ui';
 import { CaptureSheet } from '../../documents/CaptureSheet';
+import { handoffCodeFrom, redeemHandoffCase } from '../../documents/handoff';
+import { useFlag } from '../../features/flags/useFlag';
 import { type PickedFile, sessionMemory, uploadDocument } from '../../documents/io';
 import {
   POLL_INTERVAL_MS,
@@ -48,7 +50,11 @@ export default function DocumentsScreen() {
   const { t, lang, errorText } = useI18n();
   const colors = useColors();
   const router = useRouter();
-  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const { focus, handoff } = useLocalSearchParams<{ focus?: string; handoff?: string }>();
+  const handoffOn = useFlag('documents.qr_handoff');
+  // the code of a QR hand-off is traded once; a second render or focus never presents it again
+  const handoffUsed = useRef(false);
+  const [handedOff, setHandedOff] = useState(false);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   // where the tile named by `?focus=` sits, so the page can scroll to it once
   const spots = useRef({ group: {} as Record<string, number>, tile: 0, groupKey: '', done: false });
@@ -81,9 +87,28 @@ export default function DocumentsScreen() {
   );
 
   useEffect(() => {
-    if (state.status === 'signedIn') void refresh();
-    else if (state.status === 'signedOut') router.replace('/');
-  }, [state.status, refresh, router]);
+    if (state.status === 'signedOut') {
+      router.replace('/');
+      return;
+    }
+    if (state.status !== 'signedIn') return;
+    const code = handoffOn && !handoffUsed.current ? handoffCodeFrom(handoff) : undefined;
+    if (!code) {
+      void refresh();
+      return;
+    }
+    handoffUsed.current = true;
+    // continue the upload of the case the desktop named, then show its documents
+    void redeemHandoffCase(api, code).then((result) => {
+      if (result.ok) {
+        caseId.current = result.caseId;
+        setHandedOff(true);
+      } else {
+        setBanner(result.code);
+      }
+      void refresh();
+    });
+  }, [state.status, refresh, router, api, handoff, handoffOn]);
 
   useFocusEffect(
     useCallback(() => {
@@ -267,6 +292,11 @@ export default function DocumentsScreen() {
         {data.partial ? (
           <Text color={colors.warning} accessibilityRole="alert" testID="documents-partial">
             {`⚠ ${t('documents.partial')}`}
+          </Text>
+        ) : null}
+        {handedOff ? (
+          <Text aria-live="polite" color={colors.textSecondary} testID="documents-handoff">
+            {t('documents.handoff.done')}
           </Text>
         ) : null}
         {banner ? (
