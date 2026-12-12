@@ -10,8 +10,9 @@ import { FirmProvider, useFirm, useHttpFirmApi } from '../hooks/FirmProvider';
 import { useCopy } from '../hooks/useCopy';
 import { useFirmAccess } from '../hooks/useFirmAccess';
 import { SearchHost } from './SearchHost';
+import { hiddenTabOptions } from './hiddenTab';
 
-const TABS = [
+export const TABS = [
   { name: 'index', title: 'firm.tab.today' },
   { name: 'inbox', title: 'firm.tab.inbox' },
   { name: 'clients', title: 'firm.tab.clients' },
@@ -19,8 +20,16 @@ const TABS = [
   { name: 'more', title: 'firm.tab.more' },
 ];
 
-/** Screens of the records pack, reached from the More tab only. */
-const RECORD_TABS = [
+/**
+ * Screens reached from the More tab (or by address) only. The router would send a focused route that is marked hidden
+ * back to the first tab, so these stay declared and are kept out of the bar by `hiddenTabOptions`.
+ */
+export const HIDDEN_TABS = [
+  ['pipelines', 'firm.pipeline.title'],
+  ['reports', 'firm.reports.title'],
+  ['team', 'firm.team.title'],
+  ['engagements', 'firm.eng.title'],
+  ['registers', 'firm.reg.title'],
   ['documents', 'firm.doc.title'],
   ['aml', 'firm.aml.title'],
   ['intake', 'firm.intake.title'],
@@ -53,18 +62,10 @@ function FirmTabs() {
       {TABS.map((tab) => (
         <Tabs.Screen key={tab.name} name={tab.name} options={{ title: copyOf(tab.title) }} />
       ))}
-      <Tabs.Screen
-        name="pipelines"
-        options={{ href: null, title: copyOf('firm.pipeline.title') }}
-      />
-      <Tabs.Screen name="reports" options={{ href: null, title: copyOf('firm.reports.title') }} />
-      <Tabs.Screen name="team" options={{ href: null, title: copyOf('firm.team.title') }} />
-      <Tabs.Screen name="engagements" options={{ href: null, title: copyOf('firm.eng.title') }} />
-      <Tabs.Screen name="registers" options={{ href: null, title: copyOf('firm.reg.title') }} />
-      {RECORD_TABS.map(([name, title]) => (
-        <Tabs.Screen key={name} name={name} options={{ href: null, title: copyOf(title) }} />
+      {HIDDEN_TABS.map(([name, title]) => (
+        <Tabs.Screen key={name} name={name} options={hiddenTabOptions(copyOf(title))} />
       ))}
-      <Tabs.Screen name="record/[type]/[id]" options={{ href: null }} />
+      <Tabs.Screen name="record/[type]/[id]" options={hiddenTabOptions()} />
     </Tabs>
   );
 }

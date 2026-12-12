@@ -46,6 +46,25 @@ interface World {
 const worlds = new Map<string, World>();
 const SLOW = 600_000;
 
+/** What a partner sees on the More tab; each opens `/firm/<key>`. */
+const MORE_SCREENS = [
+  'pipelines',
+  'reports',
+  'team',
+  'engagements',
+  'registers',
+  'documents',
+  'aml',
+  'intake',
+  'billing',
+  'time',
+  'nra',
+  'templates',
+  'penalties',
+  'notifications',
+  'access-log',
+];
+
 const signInMember = (page: Page, account: Account) =>
   uiSignIn(page, account, LOGIN_START_URL, APP_ORIGIN_RE);
 
@@ -171,7 +190,7 @@ test.describe('firm month end to end', () => {
       timeout: 30_000,
     });
     await expect(boss.getByTestId('count-invoices-unpaid')).toHaveText('0');
-    // the revenue report (its screen cannot be opened on web, see 8b): one invoice issued and paid
+    // the revenue report (its screen is checked in 8b): one invoice issued and paid
     const rep = await api(
       SVC.bff,
       partner.tokens.accessToken,
@@ -188,10 +207,35 @@ test.describe('firm month end to end', () => {
     await ctx.close();
   });
 
-  test.fixme('8b the Reports screen shows the revenue report', () => {
-    // App: the routes hidden from the tab bar (`href: null`: /firm/reports, /pipelines, /team, /engagements,
-    // /registers, and the More list entries) bounce back to /firm on web, from More and with a direct address.
-    // Seen at 1280 px with a partner session; /firm/inbox, /clients and /calendar open fine.
+  test('8b the Reports screen shows the revenue report', async ({ page }) => {
+    test.setTimeout(SLOW);
+    // routes hidden from the tab bar must open by address, after a reload, and stay on the address
+    await signInMember(page, w.firm.members.partner.account);
+    await page.goto(`${APP_URL}/firm/reports`);
+    await expect(page.getByTestId('report-controls')).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/firm\/reports$/);
+    await expect(page.getByTestId('report-forbidden')).toHaveCount(0);
+    await page.getByTestId('report-pick-revenue').click();
+    await expect(page.getByTestId('report-row-0')).toContainText('72', { timeout: 30_000 });
+    await page.reload();
+    await expect(page.getByTestId('report-controls')).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/firm\/reports$/);
+  });
+
+  test('8c every screen of the More tab opens from its button and stays open', async ({ page }) => {
+    test.setTimeout(SLOW);
+    await signInMember(page, w.firm.members.partner.account);
+    await page.goto(`${APP_URL}/firm/more`);
+    for (const key of MORE_SCREENS) {
+      await test.step(key, async () => {
+        await page.getByTestId(`more-${key}`).click();
+        await expect(page).toHaveURL(new RegExp(`/firm/${key}$`), { timeout: 30_000 });
+        await page.waitForTimeout(1_000); // a bounce happens on focus; the event stream keeps the network busy
+        await expect(page).toHaveURL(new RegExp(`/firm/${key}$`));
+        await noSideScroll(page);
+        await page.goto(`${APP_URL}/firm/more`);
+      });
+    }
   });
 
   test('9 phone size: Today and Inbox fit the screen', async ({ page }) => {
