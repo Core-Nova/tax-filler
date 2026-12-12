@@ -20,6 +20,23 @@ fun interface ActiveFirmSource {
     fun current(): UUID?
 }
 
+/** The bearer token of the request being served (already verified), to ask another service as the caller. */
+fun interface BearerTokenSource {
+    fun current(): String?
+}
+
+/**
+ * Invitations to the client portal, which identity-service makes, mails and lets the invited person accept. It gets the
+ * access's id and the address; only the invitation's id comes back, never the code.
+ */
+fun interface PortalInvitations {
+    fun invite(
+        portalAccessId: UUID,
+        email: String,
+        bearerToken: String?,
+    ): UUID
+}
+
 /** Feature flags read through the shared flag client (libs/flags). [firmId] is the targeting key, [roles] the firm roles. */
 fun interface FeatureFlags {
     fun enabled(

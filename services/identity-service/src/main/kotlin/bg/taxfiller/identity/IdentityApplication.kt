@@ -116,10 +116,16 @@ data class IdentityProperties(
         val activityPath: String = "/data-access",
     )
 
-    /** Firm tenancy (AX04): an invitation to join a firm works for [invitationDays]; its mail links to [acceptPath] on `publicBaseUrl`. */
+    /**
+     * Firm tenancy (AX04): an invitation to join a firm, or its client portal, works for [invitationDays]; the mail links
+     * to [acceptPath] or [portalAcceptPath] on `publicBaseUrl`. [consumerEnabled]: follow practice-service's portal
+     * accesses (tests switch it off).
+     */
     data class Firms(
         val invitationDays: Long = 7,
         val acceptPath: String = "/firm/invitations/accept",
+        val portalAcceptPath: String = "/portal/invitations/accept",
+        val consumerEnabled: Boolean = true,
     )
 
     /** Development-only staff accounts, see DevSeedRunner. Active only with profile dev or local. */

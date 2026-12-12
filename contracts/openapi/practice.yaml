@@ -507,7 +507,7 @@ paths:
       tags: [contacts]
       operationId: transitionContact
       summary: Move a contact to another status
-      description: "Moves the contact to another status; `actions` on the record lists what is allowed now."
+      description: "Moves the contact to another status; `actions` on the record lists what is allowed now. Deactivating (or deleting) the contact removes their portal access."
       x-permission: client.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1938,8 +1938,8 @@ paths:
     post:
       tags: [portal-access]
       operationId: createPortalAccess
-      summary: Invite a contact to the portal
-      description: One per contact (409 `duplicate`); the contact must be an active contact of the client group, the entities of the same group. Emits `portal.access_changed`.
+      summary: Prepare a contact's portal access
+      description: One per contact (409 `duplicate`); the contact must be an active contact of the client group, the entities of the same group. Starts `invited`; `POST /v1/portal-access/{id}/invite` sends the mail. Emits `portal.access_changed`.
       x-permission: client.write
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -2029,9 +2029,10 @@ paths:
       operationId: transitionPortalAccess
       summary: Move a portal access to another status
       description: |
-        Moves the portal access: invited → active (`join`, input `accountId`, the contact's identity account), invited
-        or active → removed (`remove`), removed → invited (`reinvite`). Only an active access gives the account its
-        portal rights on the client group; every change emits `portal.access_changed`.
+        Moves the portal access: invited or active → removed (`remove`), removed → invited (`reinvite`, which forgets the
+        account). Nobody moves one to `active`: the contact's own acceptance of the invitation does
+        (`identity.firm.contact_joined.v1`). Only an active access gives the account its portal rights on the client
+        group; every change emits `portal.access_changed`. Deactivating or deleting the contact removes it too.
       x-permission: client.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -2044,6 +2045,34 @@ paths:
       responses:
         '200':
           description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalAccess' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/portal-access/{id}/invite:
+    post:
+      tags: [portal-access]
+      operationId: invitePortalAccess
+      summary: Mail the contact an invitation to the portal (again)
+      description: |
+        Asks identity-service (`POST /v1/contact-invites`, as the caller) for a single-use code, mailed to the contact's
+        `email`, and keeps the invitation's id (`invitationId`): only the acceptance of the last one activates the access.
+        The access must be `invited` (else 409 `transition_not_allowed`), the contact active and with an address (else 400
+        `validation_failed`). 503 `identity_unavailable`: nothing was sent and nothing changed.
+      x-permission: client.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '200':
+          description: The portal access, with its invitation
           headers:
             ETag: { $ref: '#/components/headers/ETag' }
           content:
@@ -2740,7 +2769,7 @@ components:
       properties:
         clientId: { type: string, format: uuid }
         contactId: { type: string, format: uuid }
-        accountId: { type: [string, 'null'], format: uuid, description: 'The identity-service account (token `sub`), set by the `join` move', readOnly: true }
+        accountId: { type: [string, 'null'], format: uuid, description: 'The identity-service account (token `sub`), set when they accept the invitation', readOnly: true }
         entityIds:
           type: array
           maxItems: 50
@@ -2752,6 +2781,7 @@ components:
           description: 'Each adds `portal.<right>`; every active access may also read and write to the firm (`portal.read`, `portal.message`)'
           items: { type: string, enum: [sign, pay, upload, approve] }
         invitedAt: { type: [string, 'null'], format: date-time, readOnly: true }
+        invitationId: { type: [string, 'null'], format: uuid, description: The invitation sent last and not accepted yet, readOnly: true }
     PortalAccess:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'

@@ -9,6 +9,7 @@ import bg.taxfiller.messaging.StreamSpec
 import bg.taxfiller.practice.event.ComplianceEventsListener
 import bg.taxfiller.practice.event.MemberEventConsumers
 import bg.taxfiller.practice.event.MemberEventsListener
+import bg.taxfiller.practice.event.PortalJoinListener
 import bg.taxfiller.practice.repository.AmlClearances
 import bg.taxfiller.practice.service.AmlApprovalService
 import bg.taxfiller.practice.service.ClientActivation
@@ -46,7 +47,7 @@ class MemberEventsConfig {
 
 /**
  * The durable consumers (asyncapi: `practice-identity-member-joined`, `practice-identity-member-deactivated`,
- * `practice-compliance-aml-approved`).
+ * `practice-identity-contact-joined`, `practice-compliance-aml-approved`).
  */
 @Configuration
 @ConditionalOnProperty(prefix = "taxfiller.practice", name = ["consumers-enabled"], havingValue = "true", matchIfMissing = true)
@@ -56,12 +57,14 @@ class MemberConsumerConfig {
         props: PracticeProperties,
         listener: MemberEventsListener,
         compliance: ComplianceEventsListener,
+        portal: PortalJoinListener,
     ): MemberEventConsumers {
         val members = FirmEvents.streamSpec
         return MemberEventConsumers(
             listOf(
                 runner(props, members, "practice-identity-member-joined", FirmEvents.MEMBER_JOINED, listener::onJoined),
                 runner(props, members, "practice-identity-member-deactivated", FirmEvents.MEMBER_DEACTIVATED, listener::onDeactivated),
+                runner(props, members, "practice-identity-contact-joined", FirmEvents.CONTACT_JOINED, portal::onJoined),
                 runner(
                     props,
                     ComplianceEvents.streamSpec,

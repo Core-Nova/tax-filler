@@ -60,7 +60,8 @@ with its sealed text; it is not a notice. Every system notice (sign-in, reminder
 
 Templates in place: `verify_email` and `password_reset` (both used by identity-service; reset link valid 30 minutes, param
 `link`), `delegation_invitation` (identity-service, PV10: a client invites an accountant; params `link` to the web app's
-accept page with the code, `date` the last day the code works; filed under the inviting client's id), `firm_invitation`
+accept page with the code, `date` the last day the code works; filed under the inviting client's id), `portal_invitation` (identity-service: a firm
+invites a client's contact to its portal; the same params, `link` to `<web app>/portal/invitations/accept?code=...`), `firm_invitation`
 (identity-service, AX04: a partner invites someone to join the firm; params `link` to `<web app>/firm/invitations/accept?code=...`,
 `date` the last day; filed under the inviting member's id), `welcome` and
 `password_changed` (identity-service, U06: after a password reset). Account and security mails (U06, U07):

@@ -20,6 +20,7 @@ export const SVC = {
   conversation: 'http://localhost:8093',
   billing: 'http://localhost:8096',
   insights: 'http://localhost:8095',
+  document: 'http://localhost:8085',
   bff: 'http://localhost:8080',
 };
 /** The development secrets the run's services were started with (README of this package). */
@@ -206,13 +207,36 @@ export const COMPANIES = [
   'Епсилон Консулт ООД',
 ];
 
+/** A contact of the client group who joined the firm's portal: their token carries the firm and only `contact`. */
+export interface PortalContact {
+  account: Account;
+  record: any;
+  tokens: Tokens;
+}
+
 export interface Practice {
   client: any;
   person: any;
   companies: any[];
-  contact: { account: Account; record: any };
+  contact: PortalContact;
   engagements: any[];
   proposal: any;
+}
+
+/** The firm mails the contact an invitation; they accept with their own account, and their next token opens the portal. */
+async function joinPortal(partner: Caller, access: any, account: Account): Promise<Tokens> {
+  must(
+    await partner.post(`/v1/portal-access/${access.id}/invite`, undefined, `"${access.version}"`),
+    'portal invitation',
+  );
+  const code = await mailCode(account.email, 'code');
+  const own = await signInMobile(account);
+  const joined = must(
+    await api(SVC.bff, own.accessToken, 'POST', '/api/v1/portal-invitations/accept', { code }),
+    'accept the portal invitation',
+  ).body;
+  if (!joined.ready || !joined.active) throw new Error(`not joined: ${JSON.stringify(joined)}`);
+  return signInMobile(account);
 }
 
 /** The client group with one person and five companies, a portal contact, the service and a proposal for the five companies. */
@@ -293,8 +317,9 @@ export async function makePractice(firm: Firm): Promise<Practice> {
     }),
     'portal access',
   ).body;
-  await partner.move('portal-access', access, 'active', { accountId: account.userId });
-  return { client, person, companies, contact: { account, record }, engagements: [], proposal };
+  const tokens = await joinPortal(partner, access, account);
+  const contact = { account, record, tokens };
+  return { client, person, companies, contact, engagements: [], proposal };
 }
 
 /** Polls until the check gives a value (events between services are asynchronous). */
@@ -433,8 +458,8 @@ export async function timesheet(firm: Firm, job: any) {
   return { week, sheet };
 }
 
-/** An invoice for the filed job's engagement, issued; paid by hand (the provider path needs a portal contact token, see the spec). */
-export async function invoiceAndPay(
+/** An invoice for the filed job's engagement, issued; the firm records a first part paid by bank transfer. */
+export async function invoiceAndPartPay(
   firm: Firm,
   practice: Practice,
   engagementIds: string[],
@@ -451,13 +476,14 @@ export async function invoiceAndPay(
   ).body;
   inv = must(await boss.move('invoices', inv, 'issued'), 'issue').body;
   const total = inv.data.total;
+  const part = { ...total, amount: (Number(total.amount) / 3).toFixed(2) };
   const paid = must(
     await api(
       SVC.billing,
       boss.token,
       'POST',
       `/v1/invoices/${inv.id}/payments`,
-      { amount: total, paidOn: inDays(0), method: 'bank_transfer', reference: 'e2e' },
+      { amount: part, paidOn: inDays(0), method: 'bank_transfer', reference: 'e2e' },
       { 'idempotency-key': idem(), 'if-match': `"${inv.version}"` },
     ),
     'payment',
@@ -465,8 +491,28 @@ export async function invoiceAndPay(
   return { invoice: paid, total, issued: inv };
 }
 
-/** What a portal contact's checkout and the provider's signed notice would do: not reachable without a contact token. */
-export function paymentNotice(checkoutUrl: string, amount: unknown) {
+/** The contact pays what is still open: the checkout through the portal, then the fake provider's signed notice. */
+export async function payOnline(practice: Practice, invoiceId: string) {
+  const portal = new Caller(SVC.bff, practice.contact.tokens.accessToken);
+  const url = `/api/portal/v1/invoices/${invoiceId}`;
+  const seen = must(await portal.get(url), 'the invoice in the portal').body;
+  const checkout = must(await portal.post(`${url}/pay`), 'checkout').body;
+  const open = {
+    ...seen.data.total,
+    amount: ((Number(seen.data.total.amount) * 2) / 3).toFixed(2),
+  };
+  const notice = paymentNotice(checkout.checkoutUrl, open);
+  const res = await fetch(`${SVC.billing}/v1/webhooks/payments/fake`, {
+    method: 'POST',
+    headers: notice.headers,
+    body: notice.raw,
+  });
+  if (res.status !== 204) throw new Error(`payment notice ${res.status} ${await res.text()}`);
+  return must(await portal.get(url), 'the invoice after paying').body;
+}
+
+/** The signed notice the fake payment provider sends for a checkout. */
+function paymentNotice(checkoutUrl: string, amount: unknown) {
   const raw = JSON.stringify({
     eventId: `pay-${idem()}`,
     type: 'payment.succeeded',
@@ -485,7 +531,7 @@ export function paymentNotice(checkoutUrl: string, amount: unknown) {
   };
 }
 
-/** A document request with three items for the five companies' job; the firm marks items received (the portal path is blocked). */
+/** A document request with two items for a company's job; one arrives by hand, the other through the portal. */
 export async function documentRequest(firm: Firm, practice: Practice, job: any) {
   const boss = new Caller(SVC.work, firm.members.partner.tokens.accessToken);
   const req = must(
@@ -576,7 +622,53 @@ export async function sendToReview(firm: Firm, job: any) {
     .body;
 }
 
-/** The firm marks a request item received (the contact's own answer through the portal is blocked, see the spec). */
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/**
+ * The contact answers the request's open item through the portal: upload target, bytes to the store, then the check.
+ * The BFF has no portal route for that last call yet, so it goes to document-service with the contact's own token.
+ * The firm then files it against the item (nothing does so by itself yet).
+ */
+export async function answerThroughPortal(firm: Firm, practice: Practice, request: any) {
+  const { accessToken } = practice.contact.tokens;
+  const item = request.data.items.find((i: any) => !i.received);
+  const target = must(
+    await api(
+      SVC.bff,
+      accessToken,
+      'POST',
+      `/api/portal/v1/requests/${request.id}/items/${item.id}/upload`,
+      { fileName: 'prodazhbi.png', contentType: 'image/png', size: PNG.length },
+      { 'idempotency-key': idem() },
+    ),
+    'portal upload',
+  ).body;
+  const put = await fetch(target.uploadUrl, {
+    method: 'PUT',
+    headers: target.headers ?? {},
+    body: PNG,
+  });
+  if (!put.ok) throw new Error(`put ${put.status}`);
+  const file = must(
+    await api(SVC.document, accessToken, 'POST', `/v1/files/${target.fileId}/complete`),
+    'complete the upload',
+  ).body;
+  const assistant = new Caller(SVC.work, firm.members.assistant.tokens.accessToken);
+  const done = must(
+    await assistant.post(
+      `/v1/requests/${request.id}/items/${item.id}/received`,
+      { documentId: file.id },
+      `"${request.version}"`,
+    ),
+    'file it against the item',
+  ).body;
+  return { file, request: done };
+}
+
+/** The firm marks a request item received by hand. */
 export async function receiveItem(firm: Firm, request: any) {
   const boss = new Caller(SVC.work, firm.members.assistant.tokens.accessToken);
   const itemId = request.data.items[0].id;

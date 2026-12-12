@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 
 /** `POST /v1/firms`: the new firm's settings; the caller becomes its partner. */
 data class FirmCreateRequest(
@@ -131,6 +132,25 @@ data class InviteData(
 /** `POST /v1/invites/accept`: the code from the mail, in the body. */
 data class FirmInviteAcceptRequest(
     @field:NotBlank @field:Size(max = 200) val code: String,
+)
+
+/** `POST /v1/contact-invites`: the portal access (practice-service's id) and the contact's address, for the mail only. */
+data class ContactInviteRequest(
+    @field:NotNull val portalAccessId: UUID?,
+    @field:NotBlank @field:Email @field:Size(max = 254) val email: String,
+)
+
+/** The stored portal invitation: its id and end, never the address nor the code. */
+data class ContactInviteDto(
+    val id: String,
+    val portalAccessId: String,
+    val expiresAt: Instant,
+)
+
+/** `POST /v1/contact-invites/accept`: the firm whose portal the caller is joining. */
+data class ContactJoinedDto(
+    val firmId: String,
+    val portalAccessId: String,
 )
 
 /** `POST /v1/absences`: whose absence, the first and last day, and optionally who covers. */

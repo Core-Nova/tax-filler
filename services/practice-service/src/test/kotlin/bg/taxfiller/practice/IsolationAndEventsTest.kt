@@ -70,6 +70,7 @@ class IsolationAndEventsTest : PracticeTestBase() {
                 mapOf(
                     "clientId" to client.id,
                     "name" to "Example Person",
+                    "email" to "person@example.test",
                     "roles" to listOf(mapOf("role" to "owner")),
                 ),
             )
@@ -77,7 +78,7 @@ class IsolationAndEventsTest : PracticeTestBase() {
         create("keps", partner, mapOf("holderId" to partner.sub, "expiresOn" to "2027-01-31")).status shouldBe 201
         create("intake-forms", partner, mapOf("clientId" to client.id)).status shouldBe 201
         val access = create("portal-access", partner, mapOf("clientId" to client.id, "contactId" to contact.id, "rights" to listOf("sign")))
-        move("portal-access/${access.id}", partner, access.ifMatch(), "active", mapOf("accountId" to someone())).status shouldBe 200
+        joinPortal(access, partner, someone()).body!!["status"]["key"].asText() shouldBe "active"
         listOf("poa", "kep", "intake_form", "client_portal_access", "portal_access").forEach { table ->
             (count(table, firm) > 0) shouldBe true
             count(table, newFirm()) shouldBe 0

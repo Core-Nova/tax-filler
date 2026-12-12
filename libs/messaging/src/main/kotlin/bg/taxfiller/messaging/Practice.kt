@@ -119,7 +119,8 @@ data class PoaSigned(
  * Payload of `practice.portal.access_changed.v1`: the state of one portal access after the change. When [active], the
  * identity account [accountId] (token `sub` of the contact) may use client group [clientId] with [rights] (`sign`,
  * `pay`, `upload`, `approve`) on [entityIds] (empty: all of the group); otherwise (invited, removed, deleted) it gives
- * no access. Consumers replace what they kept for [portalAccessId].
+ * no access. Consumers replace what they kept for [portalAccessId]. [status] says which state it is in (`invited`,
+ * `active`, `removed`, `deleted`); null in a payload published before the field existed.
  */
 data class PortalAccessChanged(
     val eventId: UUID,
@@ -133,6 +134,7 @@ data class PortalAccessChanged(
     val active: Boolean,
     val rights: List<String>,
     val entityIds: List<UUID>,
+    val status: String? = null,
 )
 
 /** Payload of `practice.poa.expiring.v1` (design, AX01; not published yet): the power of attorney expires [expiresOn]. */

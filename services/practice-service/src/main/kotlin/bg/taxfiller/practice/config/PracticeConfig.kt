@@ -27,6 +27,7 @@ import bg.taxfiller.practice.service.EntityRules
 import bg.taxfiller.practice.service.FactRules
 import bg.taxfiller.practice.service.FirmTransactions
 import bg.taxfiller.practice.service.FlaggedAmlGate
+import bg.taxfiller.practice.service.PortalAccessWriter
 import bg.taxfiller.practice.service.ProposalRules
 import bg.taxfiller.practice.service.RecordAccessService
 import bg.taxfiller.practice.service.RecordCommandService
@@ -121,8 +122,9 @@ class PracticeConfig {
     @Bean
     fun contactRules(
         clients: ClientReferences,
+        portal: PortalAccessWriter,
         events: PracticeEventRecorder,
-    ): RecordRules = SearchFeedRules(ContactRules(clients), SEARCH_PERSON, events)
+    ): RecordRules = SearchFeedRules(ContactRules(clients, portal), SEARCH_PERSON, events)
 
     @Bean
     fun factRules(clients: ClientReferences): RecordRules = FactRules(clients)

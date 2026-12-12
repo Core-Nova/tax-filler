@@ -1315,6 +1315,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal-invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a firm's client portal with the code from the invitation mail (in person)
+         * @description identity-service `POST /v1/contact-invites/accept`. Under `/api/v1` and not `/api/portal`: the person is no contact
+         *     yet, so the portal gate would answer 404. The code goes in the body, never in a URL. 404 `invitation_not_found` for
+         *     a code that does not work (unknown, used, replaced, run out, or sent to another address); 409 `already_member` for
+         *     someone who is or was a member of that firm. The portal opens once the firm's records have taken the acceptance
+         *     over; the route waits up to 8 seconds for it. `ready: true`: the person is a contact of the firm now. `active`: the
+         *     firm is also their active one, so the renewed session of a cookie caller (`tokenRefreshed: true`) opens
+         *     `/api/portal`; a bearer caller renews its own token. `ready: false`: accepted, but the portal opens a little later;
+         *     renew the session then.
+         */
+        post: operations["acceptPortalInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{id}/handoff": {
         parameters: {
             query?: never;
@@ -4506,6 +4533,52 @@ export interface operations {
                         member: {
                             [key: string]: unknown;
                         };
+                        tokenRefreshed: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    acceptPortalInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        firmId: string;
+                        /** @description The person is a portal contact of the firm now */
+                        ready: boolean;
+                        /** @description The firm is the active one of the person's next token */
+                        active: boolean;
                         tokenRefreshed: boolean;
                     };
                 };

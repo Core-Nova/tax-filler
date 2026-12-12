@@ -112,28 +112,34 @@ object IntakeFormKind : RecordKind {
 
 /**
  * Portal access (demo `LIFE.contact`): a contact invited to the client portal, using it (`active`, linked to their
- * identity account), or without access (`removed`). Joining takes the account id; only an active access with an
- * account gives portal rights (the decision function's `portalAccess`). An invite can be withdrawn (removed) before it
- * is accepted, and a removed person invited again.
+ * identity account), or without access (`removed`). Only an active access with an account gives portal rights (the
+ * decision function's `portalAccess`). No member moves an access to `active`: the [INVITE] command sends the contact an
+ * invitation, and their own acceptance (`identity.firm.contact_joined.v1`) activates it. An invite can be withdrawn
+ * (removed) before it is accepted, and a removed person invited again.
  */
 object PortalAccessKind : RecordKind {
     const val INVITED = "invited"
     const val ACTIVE = "active"
     const val REMOVED = "removed"
     const val ACCOUNT_ID = "accountId"
+    const val INVITATION_ID = "invitationId"
+    const val INVITED_AT = "invitedAt"
+    const val CONTACT_ID = "contactId"
+
+    /** The command that sends the invitation mail. */
+    const val INVITE = "invite"
 
     override val type = "portal_access"
     override val table = RecordTables.PORTAL_ACCESS
     override val initialStatus = INVITED
     override val writePermission = PracticePermissions.CLIENT_WRITE
-    override val readOnlyFields = setOf(ACCOUNT_ID, "invitedAt")
+    override val readOnlyFields = setOf(ACCOUNT_ID, INVITATION_ID, INVITED_AT)
 
     override val machine =
         StateMachine<TransitionContext>(
             type,
             mapOf(INVITED to Tone.INFO, ACTIVE to Tone.SUCCESS, REMOVED to Tone.NEUTRAL),
             listOf(
-                Transition("join", setOf(INVITED), ACTIVE, PracticePermissions.CLIENT_WRITE, listOf(ACCOUNT_ID)),
                 Transition("remove", setOf(INVITED, ACTIVE), REMOVED, PracticePermissions.CLIENT_WRITE),
                 Transition("reinvite", setOf(REMOVED), INVITED, PracticePermissions.CLIENT_WRITE),
             ),

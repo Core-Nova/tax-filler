@@ -4,6 +4,7 @@ import bg.taxfiller.practice.model.ContactKind
 import bg.taxfiller.practice.model.EntityKind
 import bg.taxfiller.practice.model.FactKind
 import bg.taxfiller.practice.model.PracticePermissions
+import bg.taxfiller.practice.model.RecordChange
 import bg.taxfiller.practice.model.RecordTables
 import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.repository.RecordReader
@@ -39,9 +40,13 @@ class EntityRules(
         }
 }
 
-/** Contacts: of a client group the caller may write; each role names an entity of that group or none (the whole group). */
+/**
+ * Contacts: of a client group the caller may write; each role names an entity of that group or none (the whole group).
+ * A contact who is deactivated or deleted loses their portal access in the same transaction.
+ */
 class ContactRules(
     private val clients: ClientReferences,
+    private val portal: PortalAccessWriter,
 ) : NoRules(ContactKind.type) {
     override fun prepare(draft: Draft): ObjectNode {
         val clientId = clientIdIn(draft.data)
@@ -52,6 +57,8 @@ class ContactRules(
         }
         return draft.data
     }
+
+    override fun saved(change: RecordChange) = portal.contactChanged(change)
 
     private companion object {
         const val ROLES = "roles"

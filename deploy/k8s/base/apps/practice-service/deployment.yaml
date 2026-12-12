@@ -11,6 +11,8 @@ data:
   NATS_URL: nats://nats.taxfiller-data.svc:4222
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
   IDENTITY_ISSUER: https://taxfiller.localhost
+  # identity-service makes and mails the portal invitations, called with the member's token
+  PRACTICE_IDENTITY_URL: http://identity-service.taxfiller.svc:8081
 ---
 apiVersion: apps/v1
 kind: Deployment

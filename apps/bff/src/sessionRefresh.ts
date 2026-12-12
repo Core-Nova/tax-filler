@@ -247,3 +247,14 @@ export async function refreshNow(
   await store.set(stored, idleSeconds);
   return refresher.ensureFresh(stored, renew);
 }
+
+/** {@link refreshNow} for the routes that renew a session by its id; false when it is gone or ended. */
+export function sessionRenewer(
+  refresher: SessionRefresher,
+  store: SessionStore,
+  renew: RenewSession,
+  idleSeconds: number,
+): (sessionId: string) => Promise<boolean> {
+  return async (sessionId) =>
+    (await refreshNow(refresher, store, sessionId, renew, idleSeconds)) !== undefined;
+}

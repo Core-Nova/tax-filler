@@ -72,7 +72,7 @@ spec:
         - podSelector: { matchLabels: { app: submission-service } }
         - podSelector: { matchLabels: { app: document-service } } # signing keys (JWKS) of the API
         - podSelector: { matchLabels: { app: notification-service } } # signing keys (JWKS) for the data export
-        - podSelector: { matchLabels: { app: practice-service } } # signing keys (JWKS) of the firm services
+        - podSelector: { matchLabels: { app: practice-service } } # signing keys (JWKS) and portal invitations
         - podSelector: { matchLabels: { app: work-service } } # signing keys (JWKS) of the firm services
         - podSelector: { matchLabels: { app: conversation-service } } # signing keys (JWKS) of the firm services
         - podSelector: { matchLabels: { app: compliance-service } } # signing keys (JWKS) of the firm services

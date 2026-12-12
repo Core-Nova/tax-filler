@@ -2,6 +2,8 @@ package bg.taxfiller.identity.mapper
 
 import bg.taxfiller.identity.dto.AbsenceCreateRequest
 import bg.taxfiller.identity.dto.AbsenceData
+import bg.taxfiller.identity.dto.ContactInviteDto
+import bg.taxfiller.identity.dto.ContactJoinedDto
 import bg.taxfiller.identity.dto.FirmCreateRequest
 import bg.taxfiller.identity.dto.FirmDto
 import bg.taxfiller.identity.dto.FirmPatchRequest
@@ -16,6 +18,7 @@ import bg.taxfiller.identity.dto.RecordPage
 import bg.taxfiller.identity.dto.RecordStatusDto
 import bg.taxfiller.identity.model.AbsenceRequest
 import bg.taxfiller.identity.model.AbsenceView
+import bg.taxfiller.identity.model.ContactInvitation
 import bg.taxfiller.identity.model.Firm
 import bg.taxfiller.identity.model.FirmCaller
 import bg.taxfiller.identity.model.FirmChange
@@ -75,6 +78,12 @@ class FirmMapper {
 
     fun toDto(firms: List<MyFirm>): MyFirmsDto =
         MyFirmsDto(firms.map { MyFirmDto(it.firmId.toString(), it.name, it.roles.sorted(), it.status.code, it.active) })
+
+    fun toDto(invitation: ContactInvitation): ContactInviteDto =
+        ContactInviteDto(invitation.id.toString(), invitation.portalAccessId.toString(), invitation.expiresAt)
+
+    fun joined(invitation: ContactInvitation): ContactJoinedDto =
+        ContactJoinedDto(invitation.firmId.toString(), invitation.portalAccessId.toString())
 
     fun members(
         members: List<Membership>,

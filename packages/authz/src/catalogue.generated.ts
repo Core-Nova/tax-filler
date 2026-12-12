@@ -201,7 +201,7 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     inPerson: true,
   },
   'firm.join': {
-    description: 'Accept an invitation to join a firm',
+    description: 'Accept an invitation to join a firm or its client portal',
     audience: 'user',
     inPerson: true,
   },

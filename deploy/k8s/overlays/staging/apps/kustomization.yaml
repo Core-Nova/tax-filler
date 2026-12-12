@@ -345,6 +345,11 @@ patches:
           "op": "replace",
           "path": "/data/NATS_URL",
           "value": "nats://nats.taxfiller-staging-data.svc:4222"
+        },
+        {
+          "op": "replace",
+          "path": "/data/PRACTICE_IDENTITY_URL",
+          "value": "http://identity-service.taxfiller-staging.svc:8081"
         }
       ]
   - target: { kind: ConfigMap, name: work-service-config }

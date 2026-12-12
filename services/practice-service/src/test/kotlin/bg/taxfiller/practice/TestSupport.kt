@@ -1,12 +1,16 @@
 package bg.taxfiller.practice
 
+import bg.taxfiller.practice.model.IdentityUnavailableException
+import bg.taxfiller.practice.model.PortalInvitations
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
 import org.springframework.test.context.DynamicPropertyRegistry
 import java.sql.DriverManager
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Tests run against the PostgreSQL started by `pnpm infra:up` (database `practice`, created on an older volume by
@@ -51,6 +55,34 @@ const val PRACTICE_ON = "taxfiller.practice.flags.enabled=firm.practice"
 const val ESIGN_KEY = "test-only-callback-key"
 const val ESIGN_ON = "taxfiller.practice.esign.callback-secret=$ESIGN_KEY"
 
+/** Stands in for identity-service: keeps what practice asked for, and can be unreachable. */
+class FakePortalInvitations : PortalInvitations {
+    data class Asked(
+        val portalAccessId: UUID,
+        val email: String,
+        val bearerToken: String?,
+        val invitationId: UUID,
+    )
+
+    val asked = CopyOnWriteArrayList<Asked>()
+
+    @Volatile
+    var down = false
+
+    override fun invite(
+        portalAccessId: UUID,
+        email: String,
+        bearerToken: String?,
+    ): UUID {
+        if (down) throw IdentityUnavailableException()
+        val invitation = Asked(portalAccessId, email, bearerToken, UUID.randomUUID())
+        asked.add(invitation)
+        return invitation.invitationId
+    }
+
+    fun lastFor(portalAccessId: String): Asked = asked.last { it.portalAccessId.toString() == portalAccessId }
+}
+
 @TestConfiguration
 class TestBeans {
     @Bean
@@ -58,6 +90,10 @@ class TestBeans {
 
     @Bean
     fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
+
+    @Bean
+    @Primary
+    fun fakePortalInvitations(): FakePortalInvitations = FakePortalInvitations()
 }
 
 /** Synthetic ids only: a random UUID, never a real identifier. */

@@ -3,12 +3,14 @@ package bg.taxfiller.practice.config
 import org.springframework.boot.context.properties.ConfigurationProperties
 
 /**
- * `taxfiller.practice`: NATS, the member consumers, the outbox relay, the flags this environment turns on and the
+ * `taxfiller.practice`: NATS, identity-service's address, the member consumers, the outbox relay, the flags this environment turns on and the
  * e-signature callback key.
  */
 @ConfigurationProperties("taxfiller.practice")
 data class PracticeProperties(
     val natsUrl: String = "nats://localhost:4222",
+    /** identity-service, which makes the portal invitations. */
+    val identityUrl: String = "http://localhost:8081",
     /** The durable consumers of identity's member events; tests switch them off and call the listener. */
     val consumersEnabled: Boolean = true,
     val outbox: Outbox = Outbox(),

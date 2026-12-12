@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.event.FirmEventRecorder
+import bg.taxfiller.identity.model.CONTACT_ROLE
 import bg.taxfiller.identity.model.Firm
 import bg.taxfiller.identity.model.FirmCaller
 import bg.taxfiller.identity.model.FirmChange
@@ -8,10 +9,12 @@ import bg.taxfiller.identity.model.FirmRoleRules
 import bg.taxfiller.identity.model.Membership
 import bg.taxfiller.identity.model.MyFirm
 import bg.taxfiller.identity.model.NewFirm
+import bg.taxfiller.identity.model.Workspace
 import bg.taxfiller.identity.repository.ActiveFirmRepository
 import bg.taxfiller.identity.repository.AdminUserRepository
 import bg.taxfiller.identity.repository.FirmRepository
 import bg.taxfiller.identity.repository.MembershipRepository
+import bg.taxfiller.identity.repository.PortalContactRepository
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.authz.DenyReason
 import bg.taxfiller.web.ForbiddenException
@@ -37,6 +40,7 @@ class FirmService(
     private val activeFirms: ActiveFirmRepository,
     private val users: AdminUserRepository,
     private val events: FirmEventRecorder,
+    private val contacts: PortalContactRepository,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(FirmService::class.java)
@@ -65,16 +69,20 @@ class FirmService(
         return firms.findById(id)!!
     }
 
+    /** The firms the user is or was a member of, then those whose portal they may use now (role `contact`). */
     @Transactional(readOnly = true)
-    fun mine(userId: UUID): List<MyFirm> = memberships.listOfUser(userId)
+    fun mine(userId: UUID): List<MyFirm> = memberships.listOfUser(userId) + contacts.firmsOf(userId)
 
-    /** Makes [firmId] the caller's active firm; only a firm where they are an active member (else 404 `firm_not_found`). */
+    /**
+     * Makes [firmId] the caller's active firm; only a firm where they are an active member or a portal contact (else 404
+     * `firm_not_found`).
+     */
     @Transactional
     fun switchTo(
         userId: UUID,
         firmId: UUID?,
     ) {
-        firmId?.let { memberships.activeOf(userId, it) } ?: throw NotFoundException(FIRM_NOT_FOUND)
+        firmId?.let { workspaceIn(userId, it) } ?: throw NotFoundException(FIRM_NOT_FOUND)
         activeFirms.set(userId, firmId)
         log.info("active firm switched user={} firm={}", userId, firmId)
     }
@@ -99,9 +107,21 @@ class FirmService(
         throw RecordChanged(current.version)
     }
 
-    /** The user's membership of their active firm when it is active: what goes into the token as `ws` and `ws_roles`. */
+    /**
+     * The user's place in their active firm, when they still have one: what goes into the token as `ws` and `ws_roles`.
+     * Read at every token and refresh, so an ended membership or portal access takes the claim away.
+     */
     @Transactional(readOnly = true)
-    fun activeMembership(userId: UUID): Membership? = activeFirms.of(userId)?.let { memberships.activeOf(userId, it) }
+    fun activeWorkspace(userId: UUID): Workspace? = activeFirms.of(userId)?.let { workspaceIn(userId, it) }
+
+    /** The firm roles of an active member, or only `contact`: never both. */
+    private fun workspaceIn(
+        userId: UUID,
+        firmId: UUID,
+    ): Workspace? {
+        memberships.activeOf(userId, firmId)?.let { return Workspace(firmId, it.roles) }
+        return if (contacts.isContact(userId, firmId)) Workspace(firmId, setOf(CONTACT_ROLE)) else null
+    }
 
     private fun requireZone(zone: String) {
         try {

@@ -11,7 +11,7 @@ import {
   SessionRefreshBusyError,
   SingleFlightSessionRefresher,
   oidcRenewer,
-  refreshNow,
+  sessionRenewer,
 } from './sessionRefresh.js';
 import { type AdminDeps, registerAdminRoutes } from './routes/admin.js';
 import { isAdminPath } from './routes/adminGate.js';
@@ -21,6 +21,7 @@ import { type AccountDeps, registerAccountRoutes } from './routes/account.js';
 import { type DelegationDeps, registerDelegationRoutes } from './routes/delegation.js';
 import { type FirmDeps, registerFirmRoutes } from './routes/firm.js';
 import { type FirmInviteDeps, registerFirmInviteRoutes } from './routes/firmInvite.js';
+import { type PortalInviteDeps, registerPortalInviteRoutes } from './routes/portalInvite.js';
 import { type HandoffDeps, registerHandoffRoutes } from './routes/handoff.js';
 import { registerPortalRoutes } from './routes/portal.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
@@ -72,6 +73,7 @@ export interface Deps {
   firm?: FirmDeps;
   /** Joining a firm with an invitation code (AX04); when absent that route does not exist. */
   firmInvite?: FirmInviteDeps;
+  portalInvite?: PortalInviteDeps;
   /** The desktop-to-phone document hand-off (flag `documents.qr_handoff`); when absent those routes do not exist. */
   handoff?: HandoffDeps;
   /** The client portal `/api/portal/v1` (AX13 slice B); when absent those routes do not exist. */
@@ -264,14 +266,9 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   // after the authentication hook: its own hook swaps in the acting token on case routes (finish and prepare too, so before them)
   if (deps.delegation) registerDelegationRoutes(app, deps.delegation);
   if (deps.firm) registerFirmRoutes(app, deps.firm);
-  if (deps.firmInvite) {
-    registerFirmInviteRoutes(
-      app,
-      deps.firmInvite,
-      async (sessionId) =>
-        (await refreshNow(refresher, store, sessionId, renewTokens, idleSeconds)) !== undefined,
-    );
-  }
+  const renewSession = sessionRenewer(refresher, store, renewTokens, idleSeconds);
+  if (deps.firmInvite) registerFirmInviteRoutes(app, deps.firmInvite, renewSession);
+  if (deps.portalInvite) registerPortalInviteRoutes(app, deps.portalInvite, renewSession);
   if (deps.handoff) registerHandoffRoutes(app, deps.handoff);
   if (deps.portal) registerPortalRoutes(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);

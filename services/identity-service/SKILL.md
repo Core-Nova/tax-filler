@@ -44,6 +44,9 @@ membership(id, firm_id, user_id, roles[] firm role keys, status active|inactive,
            deactivated_at, handover_to)                                                         -- V10, unique (firm, user)
 firm_invitation(id, firm_id, email_hash, code_hash, roles[], status, expires_at, created_by, created_at,
                 accepted_by, accepted_at, version)                                              -- V10
+contact_invitation(id, firm_id, portal_access_id, email_hash, code_hash, status open|accepted|cancelled, expires_at,
+  created_by, created_at, accepted_by, accepted_at) -- V12
+portal_contact(firm_id, portal_access_id, account_id, active, changed_at) -- V12, practice-service's portal accesses
 absence(id, firm_id, membership_id, starts_on, ends_on, cover_membership_id, version, created_by, created_at) -- V10
 app_user.active_firm_id                                                                        -- V10: the token's `ws`
 consent(user_id, kind, version, given_at)
@@ -95,7 +98,7 @@ keep a revoked-grant cache from it (PV11) and refuse the grant at once with `gra
   `POST /v1/delegations/invitations/accept`, `GET /v1/delegations`, `DELETE /v1/delegations/{id}`; token exchange at `/oauth2/token`
 - `POST /v1/authz/check` (D18): `{permission, resource}` -> the decision for the caller's own token
 - Firm tenancy (AX04, section "Firm tenancy" below): `/v1/firms`, `/v1/firms/current`, `/v1/users/me/firms`,
-  `/v1/users/me/active-firm`, `/v1/members`, `/v1/invites`, `/v1/absences`
+  `/v1/users/me/active-firm`, `/v1/members`, `/v1/invites`, `/v1/contact-invites`, `/v1/absences`
 
 **Access per endpoint (PV07).** Every controller method declares it, and `pnpm contracts:check` compares it with
 `x-permission` in identity.yaml ([endpoint matrix](../../contracts/permissions/endpoints.md)): the account itself
@@ -258,7 +261,21 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
   (403 `second_factor_required`). The caller becomes the `partner` and the firm their active firm. Events `firm.created`, `member.joined`.
 - **Active firm** `GET /v1/users/me/firms`, `POST /v1/users/me/active-firm {firmId}` (`account.manage`): only a firm with an active
   membership (404 `firm_not_found`). `AccessTokenClaims` puts `ws` (firm id) and `ws_roles` (role keys) into every access token
-  while that membership is active, so a switch or a deactivation shows at the next refresh.
+  while that membership is active, so a switch or a deactivation shows at the next refresh. The list and the switch also
+  take the firms whose portal contact the person is (below).
+- **Portal contacts** (clients of a firm, not members). `POST /v1/contact-invites {portalAccessId, email}` (`client.write` on
+  the active firm; practice-service calls it with the member's token) stores code and address as SHA-256, ends earlier open
+  invitations to the same access and mails `portal_invitation` (`link` to `<web app>/portal/invitations/accept?code=...`, 7
+  days). `POST /v1/contact-invites/accept {code}` (`firm.join`, in person, verified and matching address; otherwise 404
+  `invitation_not_found`, all alike; anyone who is or was a member of the firm 409 `already_member`) writes
+  `identity.firm.contact_joined.v1`. practice-service activates the access and answers with
+  `practice.portal.access_changed.v1`, kept in `portal_contact` (durable `identity-practice-portal-access-changed`, switch
+  `taxfiller.identity.firms.consumer-enabled`; an older event never overwrites a newer one; removed or deleted also cancels
+  open invitations). **The claim**: `ws` with `ws_roles: ["contact"]` only when the active firm has an active access linked
+  to the account, *and* an invitation to that access which this account accepted, *and* no membership of the person there,
+  active or ended. `FirmService.activeWorkspace` answers a member's roles or only `contact`, never both. Removing the access
+  or deactivating the contact takes the claim away at the next refresh; until then every service refuses by its own
+  `portal_access` projection. Which client groups and entities a contact sees is never in the token.
 - **Firm-wide calls** use `@Requires(..., resource = ACTIVE_FIRM)`: decided on the token's `ws` with its `ws_roles` (no `ws`: 404).
   `MembershipFirmFacts` (the `FirmFacts` bean, also given to identity's own `PermissionGuard`) puts the caller into
   `inactiveMembers` unless they have an active membership of that firm, so a deactivated member's still valid token gets 403

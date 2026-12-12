@@ -172,7 +172,8 @@ data class IntakeFormData(
 
 /**
  * `PortalAccessData`: a contact of a client group with access to the portal, the entities they may use (empty: all)
- * and their rights. `accountId` (set when they join) and `invitedAt` are set by the server.
+ * and their rights. `accountId` (set when they join), `invitationId` (the invitation sent last, until it is accepted)
+ * and `invitedAt` are set by the server.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class PortalAccessData(
@@ -182,4 +183,5 @@ data class PortalAccessData(
     @field:Size(max = 50) val entityIds: List<UUID>? = null,
     @field:NotNull @field:Size(max = 4) val rights: List<String>? = null,
     val invitedAt: Instant? = null,
+    val invitationId: UUID? = null,
 )

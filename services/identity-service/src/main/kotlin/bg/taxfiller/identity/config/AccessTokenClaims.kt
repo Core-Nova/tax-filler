@@ -20,8 +20,8 @@ import java.util.UUID
 /**
  * Adds what the other services need to an access token: audience, `azp` (the client), and for
  * people the roles, session id and `amr`, and for a member of a firm (AX04) the active firm `ws` and the roles held in
- * it `ws_roles`, while that membership is active (every refresh recomputes them, so a switch or a deactivation shows on
- * the next refresh). Tokens of the admin client are refused for anyone who
+ * it `ws_roles`, while that membership is active; a portal contact gets the firm and only `contact`, while their portal
+ * access is active (every refresh recomputes them, so a switch or a deactivation shows on the next refresh). Tokens of the admin client are refused for anyone who
  * is not staff or did not use a second factor, whatever happened earlier in the flow.
  */
 class AccessTokenClaims(
@@ -57,9 +57,9 @@ class AccessTokenClaims(
         context.claims.claim("roles", roles.map { it.name }.sorted())
         context.claims.claim("amr", if (usedSecondFactor) listOf("pwd", "otp", "mfa") else listOf("pwd"))
         context.authorization?.id?.let { context.claims.claim("sid", it) }
-        firms.activeMembership(userId)?.let { member ->
-            context.claims.claim(TokenClaims.WS, member.firmId.toString())
-            context.claims.claim(TokenClaims.WS_ROLES, member.roles.sorted())
+        firms.activeWorkspace(userId)?.let { workspace ->
+            context.claims.claim(TokenClaims.WS, workspace.firmId.toString())
+            context.claims.claim(TokenClaims.WS_ROLES, workspace.roles.sorted())
         }
     }
 }

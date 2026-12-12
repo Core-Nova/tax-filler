@@ -147,6 +147,39 @@ class NotifyFirmInvitationNotifier(
     }
 }
 
+/**
+ * Asks for the invitation e-mail to a firm's client portal (template `portal_invitation`, params `link` and `date`, the
+ * last day the code works). Filed under the inviting member's account id, as the firm invitation is.
+ */
+interface PortalInvitationNotifier {
+    fun requestInvitation(
+        inviterUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    )
+}
+
+class NotifyPortalInvitationNotifier(
+    publisher: CommandPublisher,
+    json: ObjectMapper,
+    props: IdentityProperties,
+) : PortalInvitationNotifier {
+    private val sender = EmailCommandSender(publisher, json, props, "portal invitation email")
+
+    override fun requestInvitation(
+        inviterUserId: UUID,
+        email: String,
+        link: String,
+        lastDay: java.time.LocalDate,
+    ) = sender.requestAfterCommit(TEMPLATE, inviterUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
+
+    companion object {
+        const val TEMPLATE = "portal_invitation"
+        const val REASON = "portal.invited"
+    }
+}
+
 /** Wiring for the email command: a lazily connecting publisher, so the service starts without NATS. */
 @Configuration
 class NotifyConfig {
@@ -184,4 +217,11 @@ class NotifyConfig {
         json: ObjectMapper,
         props: IdentityProperties,
     ): FirmInvitationNotifier = NotifyFirmInvitationNotifier(publisher, json, props)
+
+    @Bean
+    fun portalInvitationNotifier(
+        @Qualifier("notifyPublisher") publisher: JetStreamCommandPublisher,
+        json: ObjectMapper,
+        props: IdentityProperties,
+    ): PortalInvitationNotifier = NotifyPortalInvitationNotifier(publisher, json, props)
 }

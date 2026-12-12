@@ -26,3 +26,7 @@ class ValidationFailedException(
 
 /** 401 `invalid_signature`: an e-signature callback that is not signed with the provider's key. */
 class InvalidSignatureException : ProblemException(HttpStatus.UNAUTHORIZED, "invalid_signature", "The callback signature is not valid")
+
+/** 503 `identity_unavailable`: identity-service did not make the portal invitation, so nothing changed. */
+class IdentityUnavailableException :
+    ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "identity_unavailable", "The invitation could not be sent now")

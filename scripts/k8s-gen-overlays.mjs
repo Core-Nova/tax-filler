@@ -143,7 +143,12 @@ function firmConfigPatches(app, data, issuer, jwks) {
   const nats = replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`);
   const common = [issuer, jwks, nats];
   return [
-    firmPatch('practice', 'practice', common, data),
+    firmPatch(
+      'practice',
+      'practice',
+      [...common, replaceOp('/data/PRACTICE_IDENTITY_URL', firmUrl(app, 'identity', 8081))],
+      data,
+    ),
     firmPatch(
       'work',
       'work',

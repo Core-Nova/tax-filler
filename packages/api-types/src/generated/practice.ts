@@ -243,7 +243,7 @@ export interface paths {
         put?: never;
         /**
          * Move a contact to another status
-         * @description Moves the contact to another status; `actions` on the record lists what is allowed now.
+         * @description Moves the contact to another status; `actions` on the record lists what is allowed now. Deactivating (or deleting) the contact removes their portal access.
          */
         post: operations["transitionContact"];
         delete?: never;
@@ -1008,8 +1008,8 @@ export interface paths {
         get: operations["listPortalAccesss"];
         put?: never;
         /**
-         * Invite a contact to the portal
-         * @description One per contact (409 `duplicate`); the contact must be an active contact of the client group, the entities of the same group. Emits `portal.access_changed`.
+         * Prepare a contact's portal access
+         * @description One per contact (409 `duplicate`); the contact must be an active contact of the client group, the entities of the same group. Starts `invited`; `POST /v1/portal-access/{id}/invite` sends the mail. Emits `portal.access_changed`.
          */
         post: operations["createPortalAccess"];
         delete?: never;
@@ -1054,11 +1054,35 @@ export interface paths {
         put?: never;
         /**
          * Move a portal access to another status
-         * @description Moves the portal access: invited → active (`join`, input `accountId`, the contact's identity account), invited
-         *     or active → removed (`remove`), removed → invited (`reinvite`). Only an active access gives the account its
-         *     portal rights on the client group; every change emits `portal.access_changed`.
+         * @description Moves the portal access: invited or active → removed (`remove`), removed → invited (`reinvite`, which forgets the
+         *     account). Nobody moves one to `active`: the contact's own acceptance of the invitation does
+         *     (`identity.firm.contact_joined.v1`). Only an active access gives the account its portal rights on the client
+         *     group; every change emits `portal.access_changed`. Deactivating or deleting the contact removes it too.
          */
         post: operations["transitionPortalAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal-access/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail the contact an invitation to the portal (again)
+         * @description Asks identity-service (`POST /v1/contact-invites`, as the caller) for a single-use code, mailed to the contact's
+         *     `email`, and keeps the invitation's id (`invitationId`): only the acceptance of the last one activates the access.
+         *     The access must be `invited` (else 409 `transition_not_allowed`), the contact active and with an address (else 400
+         *     `validation_failed`). 503 `identity_unavailable`: nothing was sent and nothing changed.
+         */
+        post: operations["invitePortalAccess"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1658,7 +1682,7 @@ export interface components {
             contactId: string;
             /**
              * Format: uuid
-             * @description The identity-service account (token `sub`), set by the `join` move
+             * @description The identity-service account (token `sub`), set when they accept the invitation
              */
             readonly accountId?: string | null;
             /** @description Entities the person may use; empty means all of the group */
@@ -1667,6 +1691,11 @@ export interface components {
             rights: ("sign" | "pay" | "upload" | "approve")[];
             /** Format: date-time */
             readonly invitedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description The invitation sent last and not accepted yet
+             */
+            readonly invitationId?: string | null;
         };
         PortalAccess: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["PortalAccessData"];
@@ -4506,6 +4535,38 @@ export interface operations {
         };
         responses: {
             /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAccess"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    invitePortalAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portal access, with its invitation */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

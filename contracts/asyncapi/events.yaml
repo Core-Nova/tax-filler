@@ -248,6 +248,12 @@ channels:
       A member set an absence (from, to dates; no reason). Published by identity-service through its outbox (AX04). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/IdentityMemberAbsenceSet' }
+  identityFirmContactJoined:
+    address: identity.firm.contact_joined.v1
+    description: |
+      A person accepted their invitation to a firm's client portal with a matching, verified address. It gives no access by itself: practice-service activates the portal access when the invitation is the one it asked for last. Published by identity-service through its outbox. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityFirmContactJoined' }
   practiceClientStatusChanged:
     address: practice.client.status_changed.v1
     description: |
@@ -787,6 +793,14 @@ operations:
     action: send
     channel: { $ref: '#/channels/identityMemberDeactivated' }
     title: identity-service publishes identity.member.deactivated.v1 (AX04, outbox; Nats-Msg-Id = eventId)
+  identity-service_publishIdentityFirmContactJoined:
+    action: send
+    channel: { $ref: '#/channels/identityFirmContactJoined' }
+    title: identity-service publishes identity.firm.contact_joined.v1 (outbox; Nats-Msg-Id = eventId)
+  practice-service_receiveIdentityFirmContactJoined:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmContactJoined' }
+    title: practice-service consumes identity.firm.contact_joined.v1 (durable `practice-identity-contact-joined`)
   practice-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
@@ -971,6 +985,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
     title: practice-service publishes practice.portal.access_changed.v1 (AX06, outbox; Nats-Msg-Id = eventId)
+  identity-service_receivePracticePortalAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practicePortalAccessChanged' }
+    title: identity-service consumes practice.portal.access_changed.v1 (contact tokens; durable `identity-practice-portal-access-changed`)
   work-service_receivePracticePortalAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
@@ -1540,6 +1558,11 @@ components:
       name: identity.member.absence_set.v1
       summary: "A member set an absence (from, to dates; no reason). Published by identity-service (AX04)."
       payload: { $ref: '#/components/schemas/IdentityMemberAbsenceSet' }
+    IdentityFirmContactJoined:
+      x-schema-version: 1
+      name: identity.firm.contact_joined.v1
+      summary: "A person accepted their invitation to a firm's client portal. Published by identity-service."
+      payload: { $ref: '#/components/schemas/IdentityFirmContactJoined' }
     PracticeClientStatusChanged:
       x-schema-version: 1
       name: practice.client.status_changed.v1
@@ -2091,6 +2114,19 @@ components:
         memberId: { type: string, format: uuid }
         userId: { type: string, format: uuid, description: 'The member''s account id: firm services refuse its tokens at once (`member_inactive`)' }
         handoverTo: { type: [string, 'null'], format: uuid, description: The membership that takes over the work }
+    IdentityFirmContactJoined:
+      type: object
+      description: "A person accepted their invitation to a firm's client portal. Published by identity-service."
+      required: [eventId, occurredAt, firmId, actorId, portalAccessId, invitationId, userId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: string, format: uuid, description: The account that acted (token `sub`) }
+        portalAccessId: { type: string, format: uuid, description: practice-service's portal access }
+        invitationId: { type: string, format: uuid, description: The invitation accepted; an access that waits for another one ignores the event }
+        userId: { type: string, format: uuid, description: The contact's account id (the `sub` of their tokens) }
     IdentityMemberAbsenceSet:
       type: object
       description: "A member set an absence (from, to dates; no reason). Published by identity-service (AX04)."
@@ -2224,6 +2260,7 @@ components:
         active: { type: boolean, description: 'True when `accountId` may use the client group now; false for invited, removed and deleted' }
         rights: { type: array, items: { type: string, enum: [sign, pay, upload, approve] }, description: 'Each adds `portal.<right>`; every active access has `portal.read` and `portal.message`' }
         entityIds: { type: array, items: { type: string, format: uuid }, description: Entities the contact may use; empty means all of the group }
+        status: { type: [string, 'null'], enum: [invited, active, removed, deleted, null], description: 'The state the access is in now; absent in events published before the field existed' }
     PracticePoaExpiring:
       type: object
       description: "A power of attorney is about to expire. Design (AX01, not built)."

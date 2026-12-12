@@ -202,6 +202,13 @@ needs `ws` and the person has none yet. On success a cookie session is renewed a
 the same single flight and lock as every refresh) so the new token carries `ws`; the answer is `{member, tokenRefreshed}`
 (false for a bearer caller, who renews its own token, or when the renewal failed; the membership stands).
 
+Joining a client portal: `POST /api/v1/portal-invitations/accept` (`{code}` in the body) passes to identity `POST
+/v1/contact-invites/accept` (`firm.join`; 404 `invitation_not_found`, 409 `already_member`). The contact token is only issued
+once practice-service has activated the access, so the route asks identity `GET /v1/users/me/firms` up to 8 times, a second
+apart, then renews a cookie session as above. Answer `{firmId, ready, active, tokenRefreshed}`: `ready` false means accepted
+but not open yet (renew later), `active` false that another firm is still the person's active one (there is no BFF route to
+switch it yet).
+
 Document hand-off (flag `documents.qr_handoff`, off: both routes 404 `not_found`): `POST /api/v1/cases/{id}/handoff` (the case
 is read with the caller's token) makes a 256-bit code kept as a SHA-256 in Redis (`bff:handoff:`) for `HANDOFF_TTL_SECONDS`
 (300) and answers `{code, expiresAt, link}`; `POST /api/v1/handoff/redeem` (`{code}` in the body) takes it once (GETDEL) and
@@ -296,5 +303,8 @@ token or code. Test `test/delegation.test.ts`. No client screens yet (AC/N phase
   `/v1/messages` (the client group's chat); `documents` → document `GET /v1/files?client=`; `account` → the contact id.
   `client` (query) names the client group when the contact has several (else 400 `client_required`; not theirs: 404).
   `Idempotency-Key` is passed on when sent, else a new one is made.
+- **Gap: portal upload.** Nothing calls document-service `POST /v1/files/{id}/complete` for a contact (it would accept
+  the contact's token), so an uploaded file stays `uploading`; the portal needs that route. Nothing consumes
+  `document.received` either: the firm marks the request item received.
 - **Not offered yet** (501 `not_implemented`): proposal and power-of-attorney signing, meetings, colleagues, changes.
   No service has a contact operation for them; the home's other to-do kinds wait for the same.

@@ -73,7 +73,7 @@ enum class Permission(
     /** Create an accountancy firm and become its partner */
     FIRM_CREATE("firm.create", Audience.USER, true),
 
-    /** Accept an invitation to join a firm */
+    /** Accept an invitation to join a firm or its client portal */
     FIRM_JOIN("firm.join", Audience.USER, true),
 
     /** Read the audit trail of own data */

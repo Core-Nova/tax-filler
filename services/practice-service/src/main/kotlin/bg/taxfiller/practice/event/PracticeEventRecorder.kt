@@ -82,12 +82,13 @@ interface PracticeEventRecorder {
         clientId: UUID,
     )
 
-    /** A portal access after a change ([grant]: its state now; not active when invited, removed or deleted). */
+    /** A portal access after a change: its rights ([grant], active or not) and [status], `deleted` when it is gone. */
     fun portalAccessChanged(
         firmId: UUID,
         actorId: String?,
         contactId: UUID,
         grant: PortalGrant,
+        status: String,
     )
 
     /** What a record is called now, for the global search (AX12): its `label` is the name as practice shows it, never a sealed field. */
@@ -188,6 +189,7 @@ class OutboxPracticeEventRecorder(
         actorId: String?,
         contactId: UUID,
         grant: PortalGrant,
+        status: String,
     ) {
         val id = UUID.randomUUID()
         val payload =
@@ -203,6 +205,7 @@ class OutboxPracticeEventRecorder(
                 grant.active,
                 grant.rights.sorted(),
                 grant.entityIds.sorted(),
+                status,
             )
         add(id, PracticeEvents.PORTAL_ACCESS_CHANGED, payload)
     }

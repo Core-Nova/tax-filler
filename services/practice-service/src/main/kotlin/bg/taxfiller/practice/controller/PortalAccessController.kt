@@ -5,6 +5,7 @@ import bg.taxfiller.practice.dto.StatusClientListParams
 import bg.taxfiller.practice.dto.TransitionRequest
 import bg.taxfiller.practice.mapper.PageParams
 import bg.taxfiller.practice.model.PortalAccessKind
+import bg.taxfiller.practice.service.PortalInviteService
 import bg.taxfiller.records.HistoryPage
 import bg.taxfiller.records.MergePatch
 import bg.taxfiller.records.RecordEnvelope
@@ -32,6 +33,7 @@ import java.util.UUID
 @RequestMapping("/portal-access")
 class PortalAccessController(
     private val records: RecordEndpoints,
+    private val invitations: PortalInviteService,
 ) {
     @GetMapping
     @Requires("client.read", resource = ResourceTypes.ACTIVE_FIRM)
@@ -86,6 +88,16 @@ class PortalAccessController(
         @Valid @RequestBody body: TransitionRequest,
     ): ResponseEntity<RecordEnvelope<PortalAccessData>> =
         records.move(Target(PortalAccessKind, principal, id), ifMatch, body, PortalAccessData::class.java)
+
+    /** Mails the contact an invitation (again); their acceptance activates the access. */
+    @PostMapping("/{id}/invite")
+    @Requires("client.write", resource = "portal_access")
+    fun invite(
+        principal: Principal,
+        @PathVariable id: UUID,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+    ): ResponseEntity<RecordEnvelope<PortalAccessData>> =
+        records.ok(invitations.invite(records.mapper.caller(principal), id, ifMatch), PortalAccessData::class.java)
 
     @GetMapping("/{id}/history")
     @Requires("client.read", resource = "portal_access")

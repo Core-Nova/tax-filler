@@ -1,7 +1,9 @@
 package bg.taxfiller.identity.event
 
 import bg.taxfiller.identity.model.Absence
+import bg.taxfiller.identity.model.ContactInvitation
 import bg.taxfiller.identity.model.Membership
+import bg.taxfiller.messaging.ContactJoined
 import bg.taxfiller.messaging.FirmCreated
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.MemberAbsenceSet
@@ -35,6 +37,12 @@ interface FirmEventRecorder {
     fun absenceSet(
         absence: Absence,
         actor: UUID,
+    )
+
+    /** [userId] accepted a portal invitation; practice-service activates the access it names. */
+    fun contactJoined(
+        invitation: ContactInvitation,
+        userId: UUID,
     )
 }
 
@@ -87,6 +95,16 @@ class OutboxFirmEventRecorder(
                 coverMemberId = absence.coverMembershipId,
             )
         add(id, FirmEvents.ABSENCE_SET, payload)
+    }
+
+    override fun contactJoined(
+        invitation: ContactInvitation,
+        userId: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            ContactJoined(id, clock.instant(), invitation.firmId, userId, invitation.portalAccessId, invitation.id, userId)
+        add(id, FirmEvents.CONTACT_JOINED, payload)
     }
 
     private fun add(

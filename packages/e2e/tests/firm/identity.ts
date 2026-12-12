@@ -313,13 +313,18 @@ export { MAILPIT_URL };
 
 /**
  * Signs a firm member in through the browser: password, then the second-factor page (a code the server has not seen
- * yet; if it still refuses, the step was used by an earlier process, so wait for the next one).
+ * yet; if it still refuses, the step was used by an earlier process, so wait for the next one). An account without a
+ * second factor (a portal contact) is in after the password.
  */
 export async function uiSignIn(page: Page, account: Account, startUrl: string, appOrigin: RegExp) {
   await page.goto(startUrl);
   await page.locator('input[name="username"]').fill(account.email);
   await page.locator('input[name="password"]').fill(account.password);
   await page.locator('form button[type="submit"], form input[type="submit"]').first().click();
+  if (!account.totpSecret) {
+    await page.waitForURL(appOrigin, { timeout: 15_000 });
+    return;
+  }
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await page.locator('input[name="code"]').fill(await freshCode(account.totpSecret!));
     await page.locator('form button[type="submit"]').first().click();

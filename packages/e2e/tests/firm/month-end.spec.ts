@@ -7,23 +7,23 @@ import {
   COMPANIES,
   type Firm,
   type Practice,
-  SECRETS,
   SVC,
   Caller,
+  answerThroughPortal,
   documentRequest,
   fileJob,
   inboundMail,
-  invoiceAndPay,
+  invoiceAndPartPay,
   itemsOf,
   makeAbsence,
   makeFirm,
   makePractice,
   must,
+  payOnline,
   receiveItem,
   sendToReview,
   signProposal,
   timesheet,
-  paymentNotice,
 } from './world';
 
 /**
@@ -120,9 +120,29 @@ test.describe('firm month end to end', () => {
     w.request = done.body;
   });
 
-  test.fixme('3b document request answered through the portal by a contact', () => {
-    // identity-service issues no token with `ws` and `ws_roles: [contact]` for a portal contact (the account of a
-    // joined portal access), so the BFF portal gate answers 404 and the contact cannot upload (BFF SKILL, "Gate").
+  test.fixme('3b document request answered through the portal by a contact', async () => {
+    // The contact's token now passes the BFF portal gate, but document-service answers POST /v1/files with 404: its
+    // flag `firm.files` is off and cannot be turned on here (nothing feeds its FlagStore a snapshot, and it has no
+    // *_FLAGS_ENABLED setting as the Kotlin services have). The helper is written but has not run past that call.
+    test.setTimeout(SLOW);
+    const answered = await answerThroughPortal(w.firm, w.practice!, w.request);
+    expect(answered.file.data.source).toBe('portal');
+    expect(answered.request.status.key).toBe('complete');
+  });
+
+  test('3c the token of a portal contact opens the portal and nothing of the firm', async () => {
+    const { accessToken } = w.practice!.contact.tokens;
+    expect((await api(SVC.bff, accessToken, 'GET', '/api/portal/v1/home')).status).toBe(200);
+    for (const [base, url] of [
+      [SVC.bff, '/api/firm/v1/today'],
+      [IDENTITY, '/v1/members'],
+      [SVC.practice, '/v1/clients'],
+      [SVC.work, '/v1/requests'],
+      [SVC.billing, '/v1/invoices'],
+    ] as const) {
+      const res = await api(base, accessToken, 'GET', url);
+      expect(res.status, `${base}${url}`).toBe(404);
+    }
   });
 
   test('4 inbound e-mail through the signed webhook is triaged and filed', async () => {
@@ -150,24 +170,24 @@ test.describe('firm month end to end', () => {
     expect(sheet.data.totalMinutes).toBe(135);
   });
 
-  test('7 invoice issued and paid (recorded by the firm)', async () => {
+  test('7 invoice issued, a first part paid by bank transfer (recorded by the firm)', async () => {
     test.setTimeout(SLOW);
-    const paid = await invoiceAndPay(
+    const paid = await invoiceAndPartPay(
       w.firm,
       w.practice!,
       [w.jobs[0].data.engagementId],
       w.jobs[0].id,
     );
-    expect(paid.invoice.status.key).toBe('paid');
+    expect(paid.invoice.status.key).toBe('partial');
     expect(paid.issued.data.number).toMatch(/^[0-9]{10}$/);
     w.invoice = paid.invoice;
   });
 
-  test.fixme('7b invoice paid by the contact through the fake provider (checkout, signed notice)', () => {
-    // Needs the contact's portal token (same gap as 3b): billing's portal checkout answers 404 for a token without
-    // `ws`. The signed notice itself is built by `paymentNotice` in world.ts and is ready for when it can run.
-    void paymentNotice;
-    void SECRETS;
+  test('7b the rest paid by the contact through the fake provider (checkout, signed notice)', async () => {
+    test.setTimeout(SLOW);
+    const paid = await payOnline(w.practice!, w.invoice.id);
+    expect(paid.status.key).toBe('paid');
+    w.invoice = paid;
   });
 
   test('8 Today and reports show the expected counts', async ({ browser, page }) => {
@@ -249,8 +269,21 @@ test.describe('firm month end to end', () => {
     await noSideScroll(page);
   });
 
-  test.fixme('9b phone size: the portal', () => {
-    // Same gap as 3b: no portal contact can sign in with a firm token, so /portal cannot be opened for a check.
+  test('9b phone size: the portal', async ({ page }) => {
+    test.setTimeout(SLOW);
+    await signInMember(page, w.practice!.contact.account);
+    await page.goto(APP_URL);
+    await expect(page).toHaveURL(/\/portal$/, { timeout: 30_000 });
+    // Documents is left out: it shows an error while document-service's `firm.files` is off (see 3b)
+    for (const [path, list] of [
+      ['', 'home-list'],
+      ['/invoices', 'invoices-list'],
+      ['/messages', 'messages-list'],
+    ] as const) {
+      await page.goto(`${APP_URL}/portal${path}`);
+      await expect(page.getByTestId(list)).toBeVisible({ timeout: 30_000 });
+      await noSideScroll(page);
+    }
   });
 
   test('10 nothing sent to the bff without the member (api sanity)', async () => {

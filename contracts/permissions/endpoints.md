@@ -152,6 +152,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/api/v1/delegations/invitations/{id}` | `grant.create` (in person) | not compared |
 | POST | `/api/v1/delegations/invitations/accept` | `grant.accept` (in person) | not compared |
 | POST | `/api/v1/firm-invitations/accept` | `firm.join` (in person) | not compared |
+| POST | `/api/v1/portal-invitations/accept` | `firm.join` (in person) | not compared |
 | POST | `/api/v1/cases/{id}/handoff` | `document.upload` | not compared |
 | POST | `/api/v1/handoff/redeem` | `document.upload` | not compared |
 | DELETE | `/api/v1/delegations/{id}` | `grant.revoke`; decided by identity-service per record (the accountant holding the grant may end it too) | not compared |
@@ -370,6 +371,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/invites` | `firm.members.manage` | @Requires |
 | DELETE | `/v1/invites/{id}` | `firm.members.manage` | @Requires |
 | POST | `/v1/invites/accept` | `firm.join` (in person) | @Requires |
+| POST | `/v1/contact-invites` | `client.write` | @Requires |
+| POST | `/v1/contact-invites/accept` | `firm.join` (in person) | @Requires |
 | GET | `/v1/absences` | `firm.read` | @Requires |
 | POST | `/v1/absences` | `firm.read`; decided in the service: one's own absence, or anyone's with `firm.members.manage` (else 403 `permission_missing`) | @Requires |
 | DELETE | `/v1/absences/{id}` | `firm.read`; decided in the service: one's own absence, or anyone's with `firm.members.manage` (else 403 `permission_missing`) | @Requires |
@@ -508,6 +511,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/portal-access/{id}` | `client.write` | @Requires |
 | PATCH | `/v1/portal-access/{id}` | `client.write` | @Requires |
 | POST | `/v1/portal-access/{id}/transitions` | `client.write` | @Requires |
+| POST | `/v1/portal-access/{id}/invite` | `client.write` | @Requires |
 | GET | `/v1/portal-access/{id}/history` | `client.read` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |

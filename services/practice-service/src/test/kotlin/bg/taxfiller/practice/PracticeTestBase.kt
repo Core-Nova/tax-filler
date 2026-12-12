@@ -1,6 +1,10 @@
 package bg.taxfiller.practice
 
+import bg.taxfiller.messaging.ContactJoined
+import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.practice.client.SimpleSignatureProvider
+import bg.taxfiller.practice.event.PortalJoinListener
 import bg.taxfiller.security.TestTokens
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -20,6 +24,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
 import java.util.HexFormat
 import java.util.UUID
 
@@ -67,6 +72,10 @@ abstract class PracticeTestBase {
     @Autowired lateinit var jdbc: JdbcClient
 
     @Autowired lateinit var tx: TransactionTemplate
+
+    @Autowired lateinit var portalInvitations: FakePortalInvitations
+
+    @Autowired lateinit var portalJoins: PortalJoinListener
 
     protected fun newFirm(): String = someone()
 
@@ -158,6 +167,45 @@ abstract class PracticeTestBase {
                 .response,
         )
 
+    /** `POST /v1/portal-access/{id}/invite`. */
+    protected fun invite(
+        accessId: String,
+        who: Member,
+        ifMatch: String?,
+    ): Answer =
+        read(
+            mvc
+                .post("/v1/portal-access/$accessId/invite") {
+                    header("Authorization", "Bearer ${who.token}")
+                    if (ifMatch != null) header("If-Match", ifMatch)
+                }.andReturn()
+                .response,
+        )
+
+    /** What identity-service announces when [account] accepted [invitation]. */
+    protected fun accepted(
+        firm: String,
+        accessId: String,
+        invitation: UUID,
+        account: String,
+    ) {
+        val user = UUID.fromString(account)
+        val joined =
+            ContactJoined(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), user, UUID.fromString(accessId), invitation, user)
+        portalJoins.onJoined(Event(FirmEvents.CONTACT_JOINED, json.writeValueAsBytes(joined), joined.eventId.toString(), 1))
+    }
+
+    /** Invites the contact of [access] and lets [account] accept; returns the access as [who] sees it then. */
+    protected fun joinPortal(
+        access: Answer,
+        who: Member,
+        account: String,
+    ): Answer {
+        invite(access.id, who, access.ifMatch()).status shouldBe 200
+        accepted(who.firm, access.id, portalInvitations.lastFor(access.id).invitationId, account)
+        return get("portal-access/${access.id}", who)
+    }
+
     protected fun newClient(
         who: Member,
         name: String = "Example Family",
@@ -244,8 +292,16 @@ abstract class PracticeTestBase {
         who: Member,
         clientId: String,
     ): Answer =
-        create("contacts", who, mapOf("clientId" to clientId, "name" to "Example Signer", "roles" to listOf(mapOf("role" to "approver"))))
-            .also { it.status shouldBe 201 }
+        create(
+            "contacts",
+            who,
+            mapOf(
+                "clientId" to clientId,
+                "name" to "Example Signer",
+                "email" to "signer@example.test",
+                "roles" to listOf(mapOf("role" to "approver")),
+            ),
+        ).also { it.status shouldBe 201 }
 
     protected fun fee(
         amount: String,

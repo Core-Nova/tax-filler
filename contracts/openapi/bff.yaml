@@ -75,7 +75,7 @@ tags:
   - name: account
     description: Signed-in devices, "Download my data" and account deletion (M13, M14)
   - name: firm
-    description: Joining a firm with an invitation code (AX04); the firm workspace itself is bff-firm.yaml
+    description: Joining a firm or its client portal with an invitation code (AX04); the firm workspace itself is bff-firm.yaml
   - name: delegation
     description: Invitations, grants and acting for a client (PV10)
   - name: system
@@ -1991,6 +1991,54 @@ paths:
                 required: [member, tokenRefreshed]
                 properties:
                   member: { type: object, additionalProperties: true, description: "identity-service's member record, passed on" }
+                  tokenRefreshed: { type: boolean }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/portal-invitations/accept:
+    post:
+      tags: [firm]
+      operationId: acceptPortalInvitation
+      summary: Join a firm's client portal with the code from the invitation mail (in person)
+      description: |
+        identity-service `POST /v1/contact-invites/accept`. Under `/api/v1` and not `/api/portal`: the person is no contact
+        yet, so the portal gate would answer 404. The code goes in the body, never in a URL. 404 `invitation_not_found` for
+        a code that does not work (unknown, used, replaced, run out, or sent to another address); 409 `already_member` for
+        someone who is or was a member of that firm. The portal opens once the firm's records have taken the acceptance
+        over; the route waits up to 8 seconds for it. `ready: true`: the person is a contact of the firm now. `active`: the
+        firm is also their active one, so the renewed session of a cookie caller (`tokenRefreshed: true`) opens
+        `/api/portal`; a bearer caller renews its own token. `ready: false`: accepted, but the portal opens a little later;
+        renew the session then.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: firm.join
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              additionalProperties: false
+              properties:
+                code: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [firmId, ready, active, tokenRefreshed]
+                properties:
+                  firmId: { type: string, format: uuid }
+                  ready: { type: boolean, description: The person is a portal contact of the firm now }
+                  active: { type: boolean, description: The firm is the active one of the person's next token }
                   tokenRefreshed: { type: boolean }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }

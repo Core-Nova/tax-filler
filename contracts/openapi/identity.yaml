@@ -1041,7 +1041,9 @@ paths:
       tags: [firm]
       operationId: listMyFirms
       summary: My firm memberships, for the firm switcher
-      description: Every membership of the caller (active or deactivated) with the firm's name; `active` marks the active firm.
+      description: |
+        Every membership of the caller (active or deactivated) with the firm's name, then the firms whose client portal
+        they may use now (`roles` is only `contact`, status `active`); `active` marks the active firm.
       x-permission: account.manage
       responses:
         '200':
@@ -1058,7 +1060,8 @@ paths:
       operationId: switchActiveFirm
       summary: Choose the active firm
       description: |
-        Only a firm in which the caller is an active member (else 404 `firm_not_found`). The current access token keeps
+        Only a firm in which the caller is an active member, or whose portal contact they are now (else 404
+        `firm_not_found`). The token then carries the firm roles, or only `contact`, never both. The current access token keeps
         its old `ws`: the client refreshes its token (refresh grant) to get the new `ws` and `ws_roles`.
       x-permission: account.manage
       requestBody:
@@ -1304,6 +1307,76 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MemberRecord' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`invitation_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`already_member`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/contact-invites:
+    post:
+      tags: [firm]
+      operationId: createContactInvite
+      summary: Invite a contact to the active firm's client portal (called by practice-service as the member)
+      description: |
+        practice-service calls this with the member's own token for `POST /v1/portal-access/{id}/invite`. Stores the
+        invitation to that portal access and asks notification-service for the mail (`portal_invitation`, after commit,
+        filed under the inviting member's id) with a link to `<web app>/portal/invitations/accept?code=...`. The code is
+        single use and works for 7 days; only its SHA-256 and the SHA-256 of the normalized address are stored. Earlier
+        open invitations to the same access stop working. The answer is the same whether or not the address has an account.
+      x-permission: client.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactInviteCreate' }
+      responses:
+        '201':
+          description: Invitation stored, mail requested
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactInvite' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/contact-invites/accept:
+    post:
+      tags: [firm]
+      operationId: acceptContactInvite
+      summary: Join a firm's client portal with the code from the invitation mail (in person)
+      description: |
+        The code travels in the body, never in a URL. The account's address must be verified and the invited one. A code
+        that is unknown, used, replaced, cancelled, run out, or sent to another address is 404 `invitation_not_found`, all
+        alike. Someone who is or was a member of the firm gets 409 `already_member`: nobody holds firm roles and `contact`
+        in one firm. Writes `identity.firm.contact_joined.v1`; practice-service then activates the portal access, and from
+        its `practice.portal.access_changed.v1` on a refreshed token carries `ws` and `ws_roles: [contact]` (the firm
+        becomes the active one when the person has none). `GET /v1/users/me/firms` lists the firm once that is so.
+      x-permission: firm.join
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InviteAccept' }
+      responses:
+        '201':
+          description: Accepted; the access follows within seconds
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactJoined' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -2088,7 +2161,13 @@ components:
       properties:
         firmId: { type: string, format: uuid }
         name: { type: string }
-        roles: { type: array, items: { $ref: '#/components/schemas/FirmRole' } }
+        roles:
+          type: array
+          description: Firm roles of a member, or only `contact` for a portal contact
+          items:
+            anyOf:
+              - $ref: '#/components/schemas/FirmRole'
+              - { type: string, enum: [contact] }
         status: { type: string, enum: [active, inactive] }
         active: { type: boolean, description: The caller's active firm (in the token after the next refresh) }
     MyFirms:
@@ -2096,6 +2175,25 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/MyFirm' } }
+    ContactInviteCreate:
+      type: object
+      required: [portalAccessId, email]
+      properties:
+        portalAccessId: { type: string, format: uuid, description: practice-service's portal access }
+        email: { type: string, format: email, maxLength: 254, description: 'For the mail only; stored as a hash' }
+    ContactInvite:
+      type: object
+      required: [id, portalAccessId, expiresAt]
+      properties:
+        id: { type: string, format: uuid }
+        portalAccessId: { type: string, format: uuid }
+        expiresAt: { type: string, format: date-time }
+    ContactJoined:
+      type: object
+      required: [firmId, portalAccessId]
+      properties:
+        firmId: { type: string, format: uuid }
+        portalAccessId: { type: string, format: uuid }
     ActiveFirmRequest:
       type: object
       required: [firmId]

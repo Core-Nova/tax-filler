@@ -30,7 +30,10 @@ taxfiller:
     public-paths: /actuator/health/**,/actuator/info,/v1/proposals/*/sign-callback
   practice:
     nats-url: ${NATS_URL:nats://localhost:4222}
-    # the durable consumers of identity.member.joined.v1 and identity.member.deactivated.v1 (stream MEMBERS) and
+    # identity-service makes and mails the portal invitations (POST /v1/contact-invites, as the calling member)
+    identity-url: ${PRACTICE_IDENTITY_URL:http://localhost:8081}
+    # the durable consumers of identity.member.joined.v1, identity.member.deactivated.v1 and
+    # identity.firm.contact_joined.v1 (stream MEMBERS) and
     # compliance.aml.approved.v1 (stream COMPLIANCE, the AML gate behind firm.aml_required)
     consumers-enabled: ${PRACTICE_CONSUMERS_ENABLED:true}
     outbox:

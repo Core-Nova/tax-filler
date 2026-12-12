@@ -83,7 +83,7 @@ permissions:
     audience: user
     inPerson: true
   firm.join:
-    description: Accept an invitation to join a firm
+    description: Accept an invitation to join a firm or its client portal
     audience: user
     inPerson: true
   audit.read.own:

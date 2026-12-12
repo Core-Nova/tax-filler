@@ -31,7 +31,7 @@ springdoc sees with it). Events: `practice.*` and the identity member events in
 | power of attorney (`poa`) | draft → signing `send`, signing → signed `sign` (input `signedOn`, default today; `practice.poa.signed.v1`), signed → active `register` (input `registeredOn`), active → renewing `renew`, renewing → active `renewed` (inputs `signedOn`, `expiresOn`), active → revoked `revoke`, revoked → draft `prepare`. Of an entity of the client; `expiresOn` after `signedOn` (`before_signed`); only a draft is deleted (`not_draft`) | `poa.write` |
 | KEP certificate (`kep`) | valid → ordered `order`, ordered → valid `install` (input `expiresOn`, required and later than the old one: `not_later`). One per holder (409 `duplicate`); holder and `holderKind` (default `member`) immutable. A member's certificate is firm-wide (`client_id = id`, no `client` in the resource; the member id is not checked here, the service keeps no member list); a contact's belongs to the contact's client group (restricted clients hide it) | `poa.write` |
 | intake form (`intake_form`, table `intake_form`) | draft → sent `send` (`sentAt`), sent → draft `recall`, sent → submitted `submit` (`submittedAt`), submitted → sent `reopen`. Answers in `data.answers`: text (≤ 2 000), number, yes/no or empty, else 400 on `answers[i].answer`; never logged | `client.write` |
-| portal access (`portal_access`, table `client_portal_access`) | invited → active `join` (input `accountId`, or the one already known), invited/active → removed `remove`, removed → invited `reinvite` (`invitedAt` again). One per contact (409 `duplicate`); the contact is of the same group, active when invited, immutable; `entityIds` of the group (empty: all); `rights` from sign, pay, upload, approve (sorted, no repeats); `accountId` and `invitedAt` set by the server | `client.write` |
+| portal access (`portal_access`, table `client_portal_access`) | invited/active → removed `remove`, removed → invited `reinvite` (`invitedAt` again, the account forgotten). No member moves it to `active`: command `invite` mails the contact, their acceptance activates it (see "Portal access"). One per contact (409 `duplicate`); the contact is of the same group, active when invited, immutable; `entityIds` of the group (empty: all); `rights` from sign, pay, upload, approve (sorted, no repeats); `accountId`, `invitationId` and `invitedAt` set by the server | `client.write` |
 
 Plus `POST /v1/clients/bulk` (action `assign`, per-id results, restriction kept). Reads need `client.read`. The lists of
 powers of attorney and KEP certificates take `expiringWithin` (days: expiry at most today plus that many, already
@@ -81,10 +81,19 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
   `eventId`s (`signature_event`) change nothing. `signed` locks the proposal, creates one engagement per line
   (`EngagementFactory`, actor `system`), activates a prospect and emits `practice.proposal.signed.v1` (work-service
   makes the jobs from it). History lines of provider moves name the signer contact.
+- **Portal invitation.** `POST /v1/portal-access/{id}/invite` (`PortalInviteService`, `client.write`, `If-Match`; status
+  `invited`, else 409; an active contact with an `email`, else 400) calls identity-service `POST /v1/contact-invites` with
+  the caller's token (`HttpPortalInvitations`; 503 `identity_unavailable`, nothing changed) and keeps the invitation's id
+  in `data.invitationId`. The contact accepts at identity-service with their own account and verified address;
+  `identity.firm.contact_joined.v1` (durable `practice-identity-contact-joined`, `PortalJoinService`) then activates the
+  access, only for the event's firm, while it is `invited`, not locked, and waits for exactly that invitation; anything
+  else is ignored. Deactivating or deleting a contact removes their access in the same transaction
+  (`PortalAccessWriter.contactChanged`); back again, they are invited anew. An access a member had joined by hand before
+  this existed has no accepted invitation, so identity issues no contact token for it: remove, reinvite, invite.
 - **Portal access.** Every change of a portal access writes this service's `portal_access` projection (libs/records
   `RecordsSchema.PORTAL_TABLES`, `AccessProjection(jdbc, portal = true)`) in the same transaction and publishes
   `practice.portal.access_changed.v1` with the access's state after the change (`active` only for status `active`
-  with an account). For a token with `contact` in `ws_roles`, `FirmScopedFacts` then answers the decision function's
+  with an account; `status` says which state it is in). For a token with `contact` in `ws_roles`, `FirmScopedFacts` then answers the decision function's
   `portalAccess` for the record's client: `portal.read` and `portal.message` plus `portal.<right>` per right, so a
   contact who joined may sign or pay for that client group at once and loses it when removed. Entity narrowing
   (`entityIds`) is carried for the portal routes; the decision function decides per client group only.
@@ -111,7 +120,7 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
 
 `ClientGroupTest`, `ChildRecordsTest`, `AssignmentTest`, `IsolationAndEventsTest` (RLS, member events, relay),
 `ServiceCatalogueTest`, `EngagementTest`, `ProposalTest` (send, callback, signed lock, engagements, RLS of the new
-tables and the callback policy), `PoaTest`, `KepTest`, `IntakeFormTest`, `PortalAccessTest` (the decision function's
+tables and the callback policy), `PoaTest`, `KepTest`, `IntakeFormTest`, `PortalInviteTest` (who invites, which acceptance counts, the contact's end), `PortalAccessTest` (the decision function's
 `portalAccess` through the projection), `AmlGateTest` (the wait for an approved AML file with `firm.aml_required` on),
 `FlagOffTest` (also a signed callback with the flag off), `ServedContractTest`,
 `ArchitectureTest`. Against the local PostgreSQL `practice` database, each JVM in

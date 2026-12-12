@@ -728,7 +728,8 @@ export interface paths {
         };
         /**
          * My firm memberships, for the firm switcher
-         * @description Every membership of the caller (active or deactivated) with the firm's name; `active` marks the active firm.
+         * @description Every membership of the caller (active or deactivated) with the firm's name, then the firms whose client portal
+         *     they may use now (`roles` is only `contact`, status `active`); `active` marks the active firm.
          */
         get: operations["listMyFirms"];
         put?: never;
@@ -750,7 +751,8 @@ export interface paths {
         put?: never;
         /**
          * Choose the active firm
-         * @description Only a firm in which the caller is an active member (else 404 `firm_not_found`). The current access token keeps
+         * @description Only a firm in which the caller is an active member, or whose portal contact they are now (else 404
+         *     `firm_not_found`). The token then carries the firm roles, or only `contact`, never both. The current access token keeps
          *     its old `ws`: the client refreshes its token (refresh grant) to get the new `ws` and `ws_roles`.
          */
         post: operations["switchActiveFirm"];
@@ -898,6 +900,55 @@ export interface paths {
          *     asks for a second factor (every firm role needs one); refresh the token to get `ws`.
          */
         post: operations["acceptInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contact-invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite a contact to the active firm's client portal (called by practice-service as the member)
+         * @description practice-service calls this with the member's own token for `POST /v1/portal-access/{id}/invite`. Stores the
+         *     invitation to that portal access and asks notification-service for the mail (`portal_invitation`, after commit,
+         *     filed under the inviting member's id) with a link to `<web app>/portal/invitations/accept?code=...`. The code is
+         *     single use and works for 7 days; only its SHA-256 and the SHA-256 of the normalized address are stored. Earlier
+         *     open invitations to the same access stop working. The answer is the same whether or not the address has an account.
+         */
+        post: operations["createContactInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contact-invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a firm's client portal with the code from the invitation mail (in person)
+         * @description The code travels in the body, never in a URL. The account's address must be verified and the invited one. A code
+         *     that is unknown, used, replaced, cancelled, run out, or sent to another address is 404 `invitation_not_found`, all
+         *     alike. Someone who is or was a member of the firm gets 409 `already_member`: nobody holds firm roles and `contact`
+         *     in one firm. Writes `identity.firm.contact_joined.v1`; practice-service then activates the portal access, and from
+         *     its `practice.portal.access_changed.v1` on a refreshed token carries `ws` and `ws_roles: [contact]` (the firm
+         *     becomes the active one when the person has none). `GET /v1/users/me/firms` lists the firm once that is so.
+         */
+        post: operations["acceptContactInvite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1551,7 +1602,8 @@ export interface components {
             /** Format: uuid */
             firmId: string;
             name: string;
-            roles: components["schemas"]["FirmRole"][];
+            /** @description Firm roles of a member, or only `contact` for a portal contact */
+            roles: (components["schemas"]["FirmRole"] | "contact")[];
             /** @enum {string} */
             status: "active" | "inactive";
             /** @description The caller's active firm (in the token after the next refresh) */
@@ -1559,6 +1611,32 @@ export interface components {
         };
         MyFirms: {
             items: components["schemas"]["MyFirm"][];
+        };
+        ContactInviteCreate: {
+            /**
+             * Format: uuid
+             * @description practice-service's portal access
+             */
+            portalAccessId: string;
+            /**
+             * Format: email
+             * @description For the mail only; stored as a hash
+             */
+            email: string;
+        };
+        ContactInvite: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portalAccessId: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        ContactJoined: {
+            /** Format: uuid */
+            firmId: string;
+            /** Format: uuid */
+            portalAccessId: string;
         };
         ActiveFirmRequest: {
             /** Format: uuid */
@@ -3386,6 +3464,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberRecord"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `invitation_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `already_member` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createContactInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactInviteCreate"];
+            };
+        };
+        responses: {
+            /** @description Invitation stored, mail requested */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactInvite"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    acceptContactInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteAccept"];
+            };
+        };
+        responses: {
+            /** @description Accepted; the access follows within seconds */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactJoined"];
                 };
             };
             400: components["responses"]["Problem"];

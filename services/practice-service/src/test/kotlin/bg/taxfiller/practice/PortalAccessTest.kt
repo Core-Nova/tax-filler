@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
 /**
- * Portal access: invite, join with the identity account, rights, remove, invite again; every change feeds the
+ * Portal access: invite, join by accepting, rights, remove, invite again; every change feeds the
  * projection the decision function reads for portal contacts (`portalAccess`) and is announced.
  */
 class PortalAccessTest : PracticeTestBase() {
@@ -56,17 +56,16 @@ class PortalAccessTest : PracticeTestBase() {
         invited.body!!["data"]["rights"].map { it.asText() } shouldContainExactly listOf("sign", "upload")
         invited.body!!["data"].has("accountId") shouldBe false
         invited.body!!["data"].has("invitedAt") shouldBe true
-        invited.body!!["actions"].map { it["key"].asText() } shouldContainExactly listOf("join", "remove", "edit", "delete")
+        invited.body!!["actions"].map { it["key"].asText() } shouldContainExactly listOf("remove", "invite", "edit", "delete")
         create("portal-access", accountant, body).code shouldBe "duplicate"
         contactMay(firm, account, client.id, Permission.PORTAL_SIGN).shouldBeInstanceOf<Decision.Deny>()
 
-        move("portal-access/${invited.id}", accountant, invited.ifMatch(), "active").body!!["errors"][0]["code"].asText() shouldBe
-            "required"
-        move("portal-access/${invited.id}", accountant, invited.ifMatch(), "active", mapOf("accountId" to "nobody"))
-            .body!!["errors"][0]["code"]
-            .asText() shouldBe "invalid"
-        val joined = move("portal-access/${invited.id}", accountant, invited.ifMatch(), "active", mapOf("accountId" to account))
-        joined.body!!["data"]["accountId"].asText() shouldBe account
+        move("portal-access/${invited.id}", accountant, invited.ifMatch(), "active", mapOf("accountId" to account)).code shouldBe
+            "transition_not_allowed"
+        val joined = joinPortal(invited, accountant, account)
+        joined.body!!["status"]["key"].asText() shouldBe "active"
+        joined.body["data"]["accountId"].asText() shouldBe account
+        joined.body["data"].has("invitationId") shouldBe false
         contactMay(firm, account, client.id, Permission.PORTAL_SIGN).shouldBeInstanceOf<Decision.Allow>()
         contactMay(firm, account, client.id, Permission.PORTAL_READ).shouldBeInstanceOf<Decision.Allow>()
         contactMay(firm, account, client.id, Permission.PORTAL_PAY).shouldBeInstanceOf<Decision.Deny>()
@@ -83,23 +82,28 @@ class PortalAccessTest : PracticeTestBase() {
         val again = move("portal-access/${invited.id}", accountant, removed.ifMatch(), "invited")
         again.body!!["status"]["key"].asText() shouldBe "invited"
         contactMay(firm, account, client.id, Permission.PORTAL_READ).shouldBeInstanceOf<Decision.Deny>()
-        val rejoined = move("portal-access/${invited.id}", accountant, again.ifMatch(), "active")
+        again.body["data"].has("accountId") shouldBe false
+        val rejoined = joinPortal(again, accountant, account)
         rejoined.body!!["data"]["accountId"].asText() shouldBe account
         contactMay(firm, account, client.id, Permission.PORTAL_SIGN).shouldBeInstanceOf<Decision.Allow>()
 
         val events = outboxWhere(PracticeEvents.PORTAL_ACCESS_CHANGED, "portalAccessId", invited.id)
         events.map { it["active"].asBoolean() } shouldContainExactly listOf(false, true, true, false, false, true)
+        events.map { it["status"].asText() } shouldContainExactly listOf("invited", "active", "active", "removed", "invited", "active")
         events[1]["accountId"].asText() shouldBe account
         events[1]["contactId"].asText() shouldBe contact.id
         events[2]["rights"].map { it.asText() } shouldContainExactly listOf("pay", "sign")
         events[1]["entityIds"].map { it.asText() } shouldContainExactly listOf(entity.id)
         events.forEach { it.toString() shouldNotContain "Example Signer" }
         get("portal-access/${invited.id}/history", accountant).body!!["items"].map { it["kind"].asText() } shouldContainExactly
-            listOf("transition", "transition", "transition", "edited", "transition", "created")
+            listOf("transition", "edited", "transition", "transition", "edited", "transition", "edited", "created")
 
         delete("portal-access/${invited.id}", accountant, rejoined.ifMatch()).status shouldBe 204
         contactMay(firm, account, client.id, Permission.PORTAL_SIGN).shouldBeInstanceOf<Decision.Deny>()
-        outboxWhere(PracticeEvents.PORTAL_ACCESS_CHANGED, "portalAccessId", invited.id).last()["active"].asBoolean() shouldBe false
+        outboxWhere(PracticeEvents.PORTAL_ACCESS_CHANGED, "portalAccessId", invited.id).last().let {
+            it["active"].asBoolean() shouldBe false
+            it["status"].asText() shouldBe "deleted"
+        }
     }
 
     @Test
