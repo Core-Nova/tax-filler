@@ -447,6 +447,8 @@ async def lose_jobs(worker: Worker) -> None:
             msgs = await worker._scan_sub.fetch(5, timeout=0.5)
         except Exception:
             return
+        if not msgs:  # an empty stream answers with a timeout or with an empty list
+            return
         for m in msgs:
             await m.term()
 
