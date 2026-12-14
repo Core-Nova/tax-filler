@@ -46,6 +46,13 @@ after a reload call `passSectionBreak`, because which breaks were seen is kept i
 - `accessibility.spec.ts` and `firm/accessibility-firm.spec.ts` (Q04, both projects): axe-core through
   `@axe-core/playwright` (pinned to an exact version) with the tags wcag2a, wcag2aa, wcag21a, wcag21aa and wcag22aa and
   **no rule switched off** (`a11y.ts`). A new violation fails the spec; fix the screen, do not exclude the rule.
+- `google-sign-in.spec.ts` (GS13 and GS08, desktop project): Sign in with Google against the mock OpenID provider of the dev
+  stack (container `mock-oidc`, `infra/mock-oidc/config.json`, issuer `http://localhost:8189/google`; the stack runs with
+  `identity.google_sign_in` on). New person with terms, returning person, a matching address needing the password once,
+  cancelled terms, the account screen (linked, unlink refused for a Google-only account, unlink after the confirm step, link
+  from the account screen) and axe on the Google pages. Skipped with a reason when the mock does not answer. The mock's
+  configured claims win over claims typed on its login form, so the unverified-address case needs a request mapping for subjects
+  starting with `unverified-`; without it that case skips.
 - `desktop-frame.spec.ts` (Z01, desktop project, sets its own window sizes): the questionnaire frame. At 1024 and 1920
   pixels the stage list (240), the question column (up to 640) and the side panel (280) sit side by side, the stage
   states are words, the panel shows the amount before the help and is no live region, the primary button is under the
