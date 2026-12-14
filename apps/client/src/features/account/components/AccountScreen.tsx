@@ -1,11 +1,13 @@
-import { type Href, useRouter } from 'expo-router';
-import { useCallback, useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { Screen } from '../../../components/ui';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useAccountDeletion } from '../hooks/useAccountDeletion';
 import { useDataExport } from '../hooks/useDataExport';
 import { useSessions } from '../hooks/useSessions';
+import { useSignInMethods } from '../hooks/useSignInMethods';
+import { type GoogleNotice, noticeOf } from '../model/signIn';
 import { AccountView } from './AccountView';
 
 /** Signed in: the account screen. Anyone else goes back to the start. */
@@ -29,6 +31,19 @@ export function AccountScreen() {
   return <SignedInAccount />;
 }
 
+/** The one-time notice from `?google=` (identity's return): kept in state, the query is cleared. */
+function useGoogleNotice() {
+  const router = useRouter();
+  const { google } = useLocalSearchParams<{ google?: string | string[] }>();
+  const [notice, setNotice] = useState<GoogleNotice | undefined>(() => noticeOf(google));
+  useEffect(() => {
+    if (google === undefined) return;
+    setNotice(noticeOf(google));
+    router.setParams({ google: undefined });
+  }, [google, router]);
+  return { notice, dismiss: useCallback(() => setNotice(undefined), []) };
+}
+
 function SignedInAccount() {
   const { signOut } = useAuth();
   const router = useRouter();
@@ -41,6 +56,8 @@ function SignedInAccount() {
   }, [signOut, goHome]);
   const afterDeletion = useCallback(() => router.replace('/account-deleted'), [router]);
   const sessions = useSessions(afterSignOutEverywhere);
+  const signIn = useSignInMethods(Platform.OS === 'web'); // the link flow is a browser round trip
+  const { notice, dismiss } = useGoogleNotice();
   const data = useDataExport();
   const deletion = useAccountDeletion(afterDeletion);
   return (
@@ -53,6 +70,19 @@ function SignedInAccount() {
         onSignOutAll: () => void sessions.signOutAll(),
         onRetry: sessions.reload,
       }}
+      signIn={{
+        state: signIn.state,
+        step: signIn.step,
+        linking: signIn.linking,
+        error: signIn.error,
+        onLink: () => void signIn.link(),
+        onAskUnlink: signIn.ask,
+        onCancelUnlink: signIn.cancel,
+        onUnlink: () => void signIn.unlink(),
+        onRetry: signIn.reload,
+        onSetPassword: () => router.push('/forgot-password'),
+      }}
+      notice={{ value: notice, onDismiss: dismiss }}
       data={{ state: data.state, onStart: () => void data.start() }}
       deletion={{
         step: deletion.step,

@@ -112,7 +112,10 @@ const app = await buildApp({
     approval: new ApprovalService(finishFiling),
   },
   account: {
-    account: new AccountService(new HttpIdentityAccountClient(config.IDENTITY_INTERNAL_URL)),
+    account: new AccountService(
+      new HttpIdentityAccountClient(config.IDENTITY_INTERNAL_URL),
+      config.IDENTITY_ISSUER,
+    ),
     export: new AccountExportService(
       new HttpExportClient({
         identity: config.IDENTITY_INTERNAL_URL,

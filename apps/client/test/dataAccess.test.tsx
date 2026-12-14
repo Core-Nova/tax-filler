@@ -8,7 +8,7 @@ import { messages } from '../src/i18n/messages';
 import { renderDom } from './dom';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
-vi.mock('expo-router', () => ({ useRouter: () => router }));
+vi.mock('expo-router', () => ({ useRouter: () => router, useLocalSearchParams: () => ({}) }));
 
 const ACCOUNTANT = '0b7c4a52-2f1e-4d8a-9b3c-5e6f7a8b9c0d';
 const entry = (id: string, extra: Record<string, unknown> = {}) => ({

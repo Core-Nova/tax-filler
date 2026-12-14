@@ -7,8 +7,8 @@ import { messages } from '../src/i18n/messages';
 import { orderSessions } from '../src/features/account/model/format';
 import { renderDom } from './dom';
 
-const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
-vi.mock('expo-router', () => ({ useRouter: () => router }));
+const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
+vi.mock('expo-router', () => ({ useRouter: () => router, useLocalSearchParams: () => ({}) }));
 const saved = vi.hoisted(() => ({ calls: [] as { name: string; text: string }[] }));
 vi.mock('../src/features/account/api/saveFile', () => ({
   saveTextFile: async (name: string, text: string) => {

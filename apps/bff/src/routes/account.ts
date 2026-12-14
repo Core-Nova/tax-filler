@@ -44,6 +44,23 @@ function registerSessionRoutes(app: FastifyInstance, { account, endSession }: Ac
   });
 }
 
+function registerSignInMethodRoutes(app: FastifyInstance, { account }: AccountDeps): void {
+  app.get('/api/v1/account/sign-in-methods', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await account.signInMethods(req.auth.token));
+  });
+
+  app.post('/api/v1/account/sign-in-methods/google', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await account.startGoogleLink(req.auth.token));
+  });
+
+  app.delete('/api/v1/account/sign-in-methods/google', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await account.unlinkGoogle(req.auth.token));
+  });
+}
+
 function registerDeletionRoute(app: FastifyInstance, { account, endSession }: AccountDeps): void {
   // POST, not DELETE with a body: some proxies drop DELETE bodies, and the password must arrive
   app.post('/api/v1/account/deletion', async (req, reply) => {
@@ -96,6 +113,7 @@ function registerDataAccessRoute(app: FastifyInstance, dataAccess: DataAccessSer
 /** The account and privacy routes: own sessions, "Download my data", "Delete my account" and "Who saw my data". */
 export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): void {
   registerSessionRoutes(app, deps);
+  registerSignInMethodRoutes(app, deps);
   registerDeletionRoute(app, deps);
   registerExportRoute(app, deps);
   if (deps.dataAccess) registerDataAccessRoute(app, deps.dataAccess);

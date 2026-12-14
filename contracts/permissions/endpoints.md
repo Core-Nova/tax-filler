@@ -146,6 +146,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/account/sessions` | `account.manage` (in person) | not compared |
 | DELETE | `/api/v1/account/sessions/{id}` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/sessions/sign-out-everywhere` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/account/sign-in-methods` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/sign-in-methods/google` | `account.manage` (in person) | not compared |
+| DELETE | `/api/v1/account/sign-in-methods/google` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/deletion` | `account.delete` (in person) | not compared |
 | GET | `/api/v1/account/export` | `account.export` (in person) | not compared |
 | GET | `/api/v1/account/data-access` | `audit.read.own` | not compared |

@@ -7,7 +7,10 @@ import type { ExportState } from '../hooks/useDataExport';
 import type { SessionsState } from '../hooks/useSessions';
 import { DeleteSection } from './DeleteSection';
 import { ExportSection } from './ExportSection';
+import type { GoogleNotice } from '../model/signIn';
+import { GoogleNoticeBanner } from './GoogleNoticeBanner';
 import { SessionsSection } from './SessionsSection';
+import { SignInMethodsSection, type SignInMethodsProps } from './SignInMethodsSection';
 
 export interface AccountViewProps {
   sessions: {
@@ -18,6 +21,9 @@ export interface AccountViewProps {
     onSignOutAll: () => void;
     onRetry: () => void;
   };
+  signIn: SignInMethodsProps;
+  /** The one-time result of linking Google, from the return address. */
+  notice: { value: GoogleNotice | undefined; onDismiss: () => void };
   data: { state: ExportState; onStart: () => void };
   deletion: {
     step: DeletionStep;
@@ -53,7 +59,15 @@ function DataAccessSection({ onOpen }: { onOpen: () => void }) {
 }
 
 /** The account and privacy screen: devices, "Download my data", "Who saw my data", "Delete my account". Separate from the route so a test can render it. */
-export function AccountView({ sessions, data, deletion, onHome, onDataAccess }: AccountViewProps) {
+export function AccountView({
+  sessions,
+  signIn,
+  notice,
+  data,
+  deletion,
+  onHome,
+  onDataAccess,
+}: AccountViewProps) {
   const { t } = useI18n();
   return (
     <Screen
@@ -63,6 +77,8 @@ export function AccountView({ sessions, data, deletion, onHome, onDataAccess }: 
         <Text variant="question" accessibilityRole="header" testID="account-title">
           {t('account.title')}
         </Text>
+        <GoogleNoticeBanner {...notice} />
+        <SignInMethodsSection {...signIn} />
         <SessionsSection {...sessions} />
         <ExportSection {...data} />
         <DataAccessSection onOpen={onDataAccess} />

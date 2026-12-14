@@ -1728,6 +1728,75 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/sign-in-methods:
+    get:
+      tags: [account]
+      operationId: listAccountSignInMethods
+      summary: The ways the account can sign in (password, Google)
+      description: |
+        Passed on from identity-service `GET /v1/users/me/sign-in-methods`. `googleAvailable` is false (or the
+        answer 404) while Google sign-in is off; the app then hides the section.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: Methods
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignInMethods' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/sign-in-methods/google:
+    post:
+      tags: [account]
+      operationId: startAccountGoogleLink
+      summary: Start linking Google
+      description: |
+        Passed on from identity-service `POST /v1/users/me/sign-in-methods/google`. The answer is a one-use ticket
+        address on identity-service's own pages; the app navigates the browser window there (a full navigation, not a
+        fetch). The BFF returns it only when it points at the configured identity issuer origin
+        and the path `/login/google/link`; anything else is 502 `upstream_error`. Errors keep identity's code:
+        403 `not_allowed_for_staff`, 409 `already_linked`, 404 while Google sign-in is off.
+        Identity sends the browser back to `/account/security?google=linked` or `?google=<reason>`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      responses:
+        '200':
+          description: Where to send the browser
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkStart' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [account]
+      operationId: unlinkAccountGoogle
+      summary: Unlink Google
+      description: |
+        Passed on from identity-service `DELETE /v1/users/me/sign-in-methods/google`. 404 `not_linked`;
+        409 `last_sign_in_method` while the account has no password (set one through the password reset first).
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      responses:
+        '204': { description: Unlinked }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/account/deletion:
     post:
       tags: [account]
@@ -2508,6 +2577,25 @@ components:
               lastSeenAt: { type: string, format: date-time }
               device: { type: [string, 'null'] }
               current: { type: boolean }
+    SignInMethods:
+      type: object
+      required: [methods, googleAvailable]
+      properties:
+        methods:
+          type: array
+          items:
+            type: object
+            required: [method, linkedAt]
+            properties:
+              method: { type: string, enum: [password, google] }
+              linkedAt: { type: [string, 'null'], format: date-time, description: When Google was linked; null for password }
+        googleAvailable: { type: boolean }
+    LinkStart:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url: { type: string, format: uri, description: 'An address on the identity issuer''s origin: `<issuer>/login/google/link?ticket=...`' }
+        expiresAt: { type: string, format: date-time }
     DataAccessPage:
       type: object
       required: [items, nextCursor]

@@ -1131,6 +1131,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/sign-in-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ways the account can sign in (password, Google)
+         * @description Passed on from identity-service `GET /v1/users/me/sign-in-methods`. `googleAvailable` is false (or the
+         *     answer 404) while Google sign-in is off; the app then hides the section.
+         */
+        get: operations["listAccountSignInMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/sign-in-methods/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking Google
+         * @description Passed on from identity-service `POST /v1/users/me/sign-in-methods/google`. The answer is a one-use ticket
+         *     address on identity-service's own pages; the app navigates the browser window there (a full navigation, not a
+         *     fetch). The BFF returns it only when it points at the configured identity issuer origin
+         *     and the path `/login/google/link`; anything else is 502 `upstream_error`. Errors keep identity's code:
+         *     403 `not_allowed_for_staff`, 409 `already_linked`, 404 while Google sign-in is off.
+         *     Identity sends the browser back to `/account/security?google=linked` or `?google=<reason>`.
+         */
+        post: operations["startAccountGoogleLink"];
+        /**
+         * Unlink Google
+         * @description Passed on from identity-service `DELETE /v1/users/me/sign-in-methods/google`. 404 `not_linked`;
+         *     409 `last_sign_in_method` while the account has no password (set one through the password reset first).
+         */
+        delete: operations["unlinkAccountGoogle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/deletion": {
         parameters: {
             query?: never;
@@ -1608,6 +1659,27 @@ export interface components {
                 device: string | null;
                 current: boolean;
             }[];
+        };
+        SignInMethods: {
+            methods: {
+                /** @enum {string} */
+                method: "password" | "google";
+                /**
+                 * Format: date-time
+                 * @description When Google was linked; null for password
+                 */
+                linkedAt: string | null;
+            }[];
+            googleAvailable: boolean;
+        };
+        LinkStart: {
+            /**
+             * Format: uri
+             * @description An address on the identity issuer's origin: `<issuer>/login/google/link?ticket=...`
+             */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         DataAccessPage: {
             items: components["schemas"]["DataAccessEntry"][];
@@ -4318,6 +4390,90 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    listAccountSignInMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Methods */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInMethods"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    startAccountGoogleLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to send the browser */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkStart"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    unlinkAccountGoogle: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

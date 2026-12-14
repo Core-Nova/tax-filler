@@ -9,6 +9,12 @@ export interface IdentityAccountClient {
   signOutEverywhere(token: string): Promise<UpstreamResponse>;
   /** `DELETE /v1/users/me` with the password typed again. */
   deleteAccount(token: string, password: string): Promise<UpstreamResponse>;
+  /** `GET /v1/users/me/sign-in-methods`. */
+  signInMethods(token: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/sign-in-methods/google`: the one-use address of identity's link page. */
+  startGoogleLink(token: string): Promise<UpstreamResponse>;
+  /** `DELETE /v1/users/me/sign-in-methods/google`. */
+  unlinkGoogle(token: string): Promise<UpstreamResponse>;
 }
 
 export class HttpIdentityAccountClient implements IdentityAccountClient {
@@ -28,6 +34,15 @@ export class HttpIdentityAccountClient implements IdentityAccountClient {
   }
   deleteAccount(token: string, password: string) {
     return this.call(token, 'DELETE', '/v1/users/me', { password });
+  }
+  signInMethods(token: string) {
+    return this.call(token, 'GET', '/v1/users/me/sign-in-methods');
+  }
+  startGoogleLink(token: string) {
+    return this.call(token, 'POST', '/v1/users/me/sign-in-methods/google');
+  }
+  unlinkGoogle(token: string) {
+    return this.call(token, 'DELETE', '/v1/users/me/sign-in-methods/google');
   }
 
   private call(token: string, method: string, path: string, body?: unknown) {

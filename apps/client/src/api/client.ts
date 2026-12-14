@@ -6,8 +6,10 @@
 import type {
   ClientFlags,
   CreateDocument,
+  LinkStart,
   Me as ApiMe,
   Problem,
+  SignInMethods,
   Workspace,
 } from '@taxfiller/api-types';
 import type {
@@ -157,6 +159,21 @@ export class Api {
   /** The signed-in devices of the account; the one asking is marked `current`. */
   accountSessions(): Promise<SessionList> {
     return this.request('GET', '/api/v1/account/sessions');
+  }
+
+  /** The ways in (password, Google). 404 while Google sign-in is off. */
+  signInMethods(): Promise<SignInMethods> {
+    return this.request('GET', '/api/v1/account/sign-in-methods');
+  }
+
+  /** A one-use address on identity's pages; the browser window must navigate there. */
+  startGoogleLink(): Promise<LinkStart> {
+    return this.request('POST', '/api/v1/account/sign-in-methods/google');
+  }
+
+  /** 409 `last_sign_in_method` while Google is the only way in. */
+  unlinkGoogle(): Promise<void> {
+    return this.request('DELETE', '/api/v1/account/sign-in-methods/google');
   }
 
   /** "Who saw my data": accesses to the person's data by someone else, newest first; [cursor] for the next page. */

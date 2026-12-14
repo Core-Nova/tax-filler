@@ -305,14 +305,18 @@ export function SecondaryButton({
   label,
   onPress,
   testID,
+  buttonRef,
 }: {
   label: string;
   onPress: () => void;
   testID?: string;
+  /** Lets a screen move focus to the button after an action (web). */
+  buttonRef?: React.Ref<TapRef>;
 }) {
   const colors = useColors();
   return (
     <Tap
+      ref={buttonRef}
       testID={testID}
       accessibilityRole="button"
       onPress={onPress}

@@ -72,6 +72,15 @@ class FakeIdentity implements IdentityAccountClient {
   deleteAccount(_t: string, password: string) {
     return this.pick('deleteAccount', password);
   }
+  signInMethods() {
+    return this.pick('signInMethods');
+  }
+  startGoogleLink() {
+    return this.pick('startGoogleLink');
+  }
+  unlinkGoogle() {
+    return this.pick('unlinkGoogle');
+  }
 }
 
 let app: FastifyInstance;
@@ -115,7 +124,7 @@ beforeEach(async () => {
     filing: unusedFiling,
     documents: unusedDocs,
     account: {
-      account: new AccountService(identity),
+      account: new AccountService(identity, config.IDENTITY_ISSUER),
       export: new AccountExportService(
         exporter,
         new MemoryRateLimiter(() => CLOCK),
@@ -281,6 +290,123 @@ describe('sessions', () => {
       headers: { cookie },
     });
     expect(res.statusCode).toBe(403);
+    expect(identity.calls).toEqual([]);
+  });
+});
+
+const METHODS = '/api/v1/account/sign-in-methods';
+const GOOGLE = `${METHODS}/google`;
+const TICKET_URL = 'http://localhost:8081/login/google/link?ticket=t-123';
+const EXPIRES = '2026-11-24T10:10:00Z';
+
+describe('sign-in methods', () => {
+  it('lists the methods from identity with the user own token', async () => {
+    identity.by.signInMethods = {
+      status: 200,
+      body: {
+        methods: [
+          { method: 'password', linkedAt: null },
+          { method: 'google', linkedAt: '2026-11-20T08:00:00Z' },
+        ],
+        googleAvailable: true,
+      },
+    };
+    const res = await app.inject({ method: 'GET', url: METHODS, headers });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.json().methods[1].method).toBe('google');
+    expect(identity.calls).toEqual([{ op: 'signInMethods', args: [] }]);
+  });
+
+  it('every route needs a session', async () => {
+    for (const method of ['GET', 'POST', 'DELETE'] as const) {
+      const url = method === 'GET' ? METHODS : GOOGLE;
+      const res = await app.inject({ method, url });
+      expect(res.statusCode).toBe(401);
+    }
+    expect(identity.calls).toEqual([]);
+  });
+
+  it('a 404 while Google sign-in is off keeps its status and code', async () => {
+    identity.by.signInMethods = { status: 404, body: { code: 'user_not_found' } };
+    const res = await app.inject({ method: 'GET', url: METHODS, headers });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().code).toBe('user_not_found');
+  });
+
+  it('an unreachable identity is 502 upstream_error', async () => {
+    identity.by.signInMethods = 'throw';
+    const res = await app.inject({ method: 'GET', url: METHODS, headers });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().code).toBe('upstream_error');
+  });
+
+  it('start link returns the ticket address when it is on the identity origin', async () => {
+    identity.by.startGoogleLink = { status: 200, body: { url: TICKET_URL, expiresAt: EXPIRES } };
+    const res = await app.inject({ method: 'POST', url: GOOGLE, headers });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ url: TICKET_URL, expiresAt: EXPIRES });
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  it.each([
+    ['another host', 'https://evil.example/login/google/link?ticket=t'],
+    ['a look-alike host', 'http://localhost:8081.evil.example/login/google/link?ticket=t'],
+    [
+      'credentials before the host',
+      'http://localhost:8081@evil.example/login/google/link?ticket=t',
+    ],
+    ['another scheme', 'https://localhost:8081/login/google/link?ticket=t'],
+    ['another path', 'http://localhost:8081/logout?ticket=t'],
+    ['a javascript address', 'javascript:alert(1)'],
+    ['no address', ''],
+  ])('start link refuses %s: 502 and the address never reaches the browser', async (_n, url) => {
+    identity.by.startGoogleLink = { status: 200, body: { url, expiresAt: EXPIRES } };
+    const res = await app.inject({ method: 'POST', url: GOOGLE, headers });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().code).toBe('upstream_error');
+    expect(res.body).not.toContain('evil');
+  });
+
+  it('start link refuses an answer without an address or expiry', async () => {
+    identity.by.startGoogleLink = { status: 200, body: { expiresAt: EXPIRES } };
+    expect((await app.inject({ method: 'POST', url: GOOGLE, headers })).statusCode).toBe(502);
+    identity.by.startGoogleLink = { status: 200, body: { url: TICKET_URL } };
+    expect((await app.inject({ method: 'POST', url: GOOGLE, headers })).statusCode).toBe(502);
+  });
+
+  it.each([
+    [403, 'not_allowed_for_staff'],
+    [409, 'already_linked'],
+    [404, 'not_found'],
+  ])('start link keeps identity refusal %i %s', async (status, code) => {
+    identity.by.startGoogleLink = { status, body: { code } };
+    const res = await app.inject({ method: 'POST', url: GOOGLE, headers });
+    expect(res.statusCode).toBe(status);
+    expect(res.json().code).toBe(code);
+  });
+
+  it('unlink answers 204', async () => {
+    const res = await app.inject({ method: 'DELETE', url: GOOGLE, headers });
+    expect(res.statusCode).toBe(204);
+    expect(identity.calls).toEqual([{ op: 'unlinkGoogle', args: [] }]);
+  });
+
+  it.each([
+    [404, 'not_linked'],
+    [409, 'last_sign_in_method'],
+  ])('unlink keeps identity refusal %i %s', async (status, code) => {
+    identity.by.unlinkGoogle = { status, body: { code } };
+    const res = await app.inject({ method: 'DELETE', url: GOOGLE, headers });
+    expect(res.statusCode).toBe(status);
+    expect(res.json().code).toBe(code);
+  });
+
+  it('changing requests need the CSRF header', async () => {
+    for (const method of ['POST', 'DELETE'] as const) {
+      const res = await app.inject({ method, url: GOOGLE, headers: { cookie } });
+      expect(res.statusCode).toBe(403);
+    }
     expect(identity.calls).toEqual([]);
   });
 });

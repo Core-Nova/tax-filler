@@ -381,6 +381,17 @@ names the missing parts and saves nothing. Deletion says what goes and that it c
 password in a second step (a wrong one shows "Паролата не е вярна."), then signs out and shows `/account-deleted`.
 Copy in `i18n/accountMessages.ts`. Test `test/account.test.tsx`; end to end `packages/e2e/tests/account.spec.ts`.
 
+"Как влизаш" / "How you sign in" (GS07): a section at the top of the account screen (`SignInMethodsSection`,
+`useSignInMethods`): password set or not (with "Задай парола", the forgot-password flow) and Google, linked since a
+date with "Развържи Google" (two steps, focus moves to the confirm button and back) or not linked with "Свържи
+Google". Link is `POST /api/v1/account/sign-in-methods/google`, then `window.location.assign(url)` (full
+navigation, `api/navigate.ts`). **Web only**: on a phone the section is not shown (the round trip ends on the web
+app, not in the phone app). Hidden when the list answers 404, or `googleAvailable` is false and Google is not linked
+(a linked account keeps the section so it can still unlink). `409 last_sign_in_method` explains and links to the
+password reset. Identity returns the browser to `/account/security?google=...`: the route `app/account/security.tsx`
+redirects to `/account` with the query, and the account screen shows a one-time notice (`GoogleNoticeBanner`;
+`linked` or one of seven reasons, anything else is ignored) and clears the query. Test `test/signInMethods.test.tsx`.
+
 "Кой е видял данните ми" / "Who saw my data" (PV09): route `/data-access`, opened from the account screen. Lists
 `GET /api/v1/account/data-access` newest first ("Твоят счетоводител отвори декларацията ти", the time, the actor's
 number, "Опитът беше отказан." on a refusal) with "Покажи още" for the next page; empty: "Никой освен теб не е

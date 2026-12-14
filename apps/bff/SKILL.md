@@ -180,6 +180,13 @@ attachment `taxfiller-export-<date>.json`. All or nothing: any part failing is 5
 upstream. The export is audited by a log line with the user id; nothing of the file or the password is logged.
 Test `test/account.test.ts`. Flow: [contracts/events/export.md](../../contracts/events/export.md).
 
+**Sign-in methods (GS07).** `GET /api/v1/account/sign-in-methods`, `POST` and `DELETE`
+`/api/v1/account/sign-in-methods/google` are passed on to identity's `/v1/users/me/sign-in-methods` with the user's
+token (CSRF on the two changing ones); identity's codes (`not_allowed_for_staff`, `already_linked`, `not_linked`,
+`last_sign_in_method`, 404 while Google is off) pass through. The `POST` answer is checked in `AccountService`: the
+`url` must be on the origin of `IDENTITY_ISSUER` with the path `/login/google/link` (no credentials in it), else 502
+`upstream_error` (no open redirect); only `url` and `expiresAt` are returned. Tests in `test/account.test.ts`.
+
 `GET /api/v1/account/data-access?cursor=&limit=` (PV09, "who saw my data", dep `account.dataAccess`): relays
 audit-service `GET /v1/audit/me` (`AUDIT_URL`, default `http://localhost:8090`) with the user's own token
 (`services/dataAccess.ts`, `clients/dataAccess.ts`). Paging is validated here (`limit` 1 to 100, `cursor` up to 200
