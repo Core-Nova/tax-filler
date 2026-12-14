@@ -148,6 +148,19 @@ values and re-applies the Secret (it used to leave an existing Secret alone), `s
 same for local-vm. Run the first before Argo CD syncs a release that needs new keys, else identity, the BFF and
 notification-service stop at CreateContainerConfigError. Image: `scripts/docker-build-all.sh --push admin-web`.
 
+Sign in with Google (GS14, [ADR 0002](../docs/adr/0002-google-sign-in-through-identity-service.md)) is off in every
+environment: `IDENTITY_FLAGS_ENABLED` and `GOOGLE_CLIENT_ID` are empty in `base/apps/identity-service/deployment.yaml`.
+To turn it on in one environment the owner needs a Google Cloud project with an OAuth client of type "Web application"
+whose authorised redirect URI is `<IDENTITY_ISSUER>/login/oauth2/code/google` (e.g.
+`https://prod.taxfiller.localhost/login/oauth2/code/google`; Google may refuse a `.localhost` host for a production
+client [verify]). Then: put the client secret in `app-secrets.env` as `GOOGLE_CLIENT_SECRET` (optional key; never a
+generated value) and re-apply the Secret, patch `GOOGLE_CLIENT_ID` and `IDENTITY_FLAGS_ENABLED=identity.google_sign_in`
+into the environment's ConfigMap through `scripts/k8s-gen-overlays.mjs`, and keep HTTPS egress from identity-service to
+Google open (namespace `taxfiller` has no egress policy for identity; see `base/apps/policies/networkpolicy.yaml`).
+With the flag on behind https and no secret, identity refuses to start. `GOOGLE_ISSUER` stays
+`https://accounts.google.com`; Kong already routes `/oauth2/authorization/google` (route `identity-oidc`) and
+`/login/oauth2/code/google`, `/login/google/*` (route `identity-login`, 5 a minute per address) to identity.
+
 Not yet in the base: `admin-service` (the BFF's `ADMIN_URL` flag snapshot source) is still unlisted in
 `base/kustomization.yaml`, so the flag screens have nothing to call in the cluster until it is added. The same holds for
 `audit-service` (PV09; the BFF's `AUDIT_URL` for "who saw my data"): base manifests exist, no environment lists it yet.

@@ -487,9 +487,56 @@ Never the password hash, the second-factor secret, recovery codes or tokens. Own
 ## Security notices (U06, U07)
 
 `SecurityNotifier` (`service/`) asks notification-service, through the same after-commit `EmailCommandSender`, for `password_changed`
-(after a completed reset), `two_factor_changed` (second factor activated, recovery codes replaced) and `new_sign_in`. Params are the
+(after a completed reset), `two_factor_changed` (second factor activated, recovery codes replaced), `sign_in_method_changed`
+(Google linked or unlinked, GS07) and `new_sign_in`. Params are the
 day (Europe/Sofia) and a link to `<publicBaseUrl>/account/security`; never a device, place, address or code. A sign-in counts as new
 when its coarse "Browser on System" label (`UserAgentSummary`) is not yet in `known_device` for the account and the account already had
 another one: the first sign-in is silent. `known_device` keeps `sha256(userId|label)` and a date, no User-Agent or IP; erased with the
 account. There is no e-mail change flow and no second-factor disable endpoint yet: `email_change_confirm`, `email_changed_notice` exist
 as templates only. Test: `SecurityNoticesTest`.
+
+## Sign in with Google (GS, [ADR 0002](../../docs/adr/0002-google-sign-in-through-identity-service.md))
+
+Google signs a person in to identity-service, which then issues our own tokens; nothing else sees a Google token and none is
+stored. Behind the flag `identity.google_sign_in` (default off, read through `libs/flags`, `IDENTITY_FLAGS_ENABLED`) and a
+client id: either missing makes every Google path 404 and hides the button.
+
+- **Protocol** (`config/GoogleClientConfig.kt`): Spring `oauth2Login` in the application chain; code flow with PKCE (S256), `state`
+  and `nonce` in the identity session (no new cookie); scopes `openid email`; redirect URI `<IDENTITY_ISSUER>/login/oauth2/code/google`.
+  The ID token is checked by the provider's JWKS plus `iss` (`https://accounts.google.com` or `accounts.google.com`), `aud`, `azp`,
+  `exp`, `iat` and `nonce`; no userinfo call. Only `sub`, `email` and `email_verified` are read; `email_verified` must be true.
+  Discovery is read lazily (retried after 30 s, refreshed daily), so a Google outage does not stop the start. Google's access and
+  ID tokens are dropped after the callback (`ForgetfulAuthorizedClientRepository`).
+- **Accounts are keyed on Google's `sub`** (`external_identity`, V13; unique per provider and subject), never on the address.
+  Callback outcomes (`service/ExternalSignInService.kt`): a known `sub` signs that account in; an unknown `sub` whose address
+  belongs to an account goes to the sign-in page with "sign in with your password to link" (`?google=link`): the password of
+  that account in this browser session makes the link (an address match alone never merges); an unknown `sub` with a new address
+  goes to the terms page (`/login/google/terms`), whose acceptance creates the account. The pending state is in the session,
+  10 minutes, single use, cleared by any other sign-in start.
+- **New account**: e-mail = the Google address at creation, counted verified; no password (`password_hash = "!"`); consent
+  `terms` recorded with `TERMS_VERSION`; `user.registered` and `user.verified` with `method: google`. The person may set a
+  password later through the password reset (the address is theirs).
+- **Address changes at Google**: our address is not changed and the link stays on `sub`; the account's own address changes only
+  through our own flow. A later sign-in where Google says `email_verified=false` is refused (`google_unverified`), even for a linked
+  `sub`.
+- **Second factor**: Google replaces the password, not the code. Accounts with a second factor (and firm members, who must have
+  one) go to `/login/otp` after Google exactly as after a password. Tokens of a Google sign-in carry `amr` `["fed", ...]`.
+- **Refused**: staff accounts (any staff role) and the admin client, at the start, at the callback, in `AdminClientGuardFilter` and
+  in `AccessTokenClaims`; locked and unverified accounts; a `sub` already linked to another account (`google_in_use`); an account
+  that already has a different Google account (`google_already_linked`).
+- **Self-service** (`/v1/users/me/sign-in-methods`, `account.manage` on SELF): list, start a link (a 10-minute single-use ticket
+  for `/login/google/link`, which also needs an identity session of the same account; the way back is
+  `<web>/account/security?google=linked|<reason>`), unlink. **A Google-only account cannot unlink** (409 `last_sign_in_method`)
+  until it sets a password through the reset. Link and unlink send `sign_in_method_changed`. Deleting the account needs the
+  password, so a Google-only account sets one first (follow-up).
+- **Events and admin**: `user.registered`, `user.verified`, `user.login_failed` carry `method` (`password`|`google`), never an
+  address or `sub`. The admin API shows `signInMethods`; staff never see Google's `sub`. Logs carry OAuth error codes only.
+- **Config**: `GOOGLE_ISSUER` (default `https://accounts.google.com`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (must be set
+  when the flag is on and the issuer is https, else the start fails), `IDENTITY_FLAGS_ENABLED`, `TERMS_VERSION`;
+  `taxfiller.identity.google.*` (pending-minutes 10, link-ticket-minutes 10, connect-timeout 5s, read-timeout 10s, terms-url,
+  privacy-url).
+- **Tests**: `FakeOidcProvider` (in-process discovery, JWKS and token endpoint that checks PKCE and client auth),
+  `GoogleSignInTest`, `GoogleLinkingTest`, `GoogleSignInOffTest`. By hand: the optional `mock-oidc` compose service (profile
+  `mock-oidc`, `ghcr.io/navikt/mock-oauth2-server`): `GOOGLE_ISSUER=http://localhost:8189/google`, any client id and secret, flag
+  on; its login page takes any subject and makes `<subject>@example.test` with `email_verified` true [verify against the mock's
+  token-callback docs].

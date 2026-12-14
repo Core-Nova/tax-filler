@@ -36,6 +36,7 @@ enum class PendingStep(
 @Component
 class MfaLoginSession(
     private val signIns: SignInService,
+    private val google: GoogleLoginSession,
 ) {
     private val contexts = HttpSessionSecurityContextRepository()
     private val savedRequest = SavedRequestAwareAuthenticationSuccessHandler()
@@ -55,7 +56,7 @@ class MfaLoginSession(
         step: PendingStep,
     ) = response.sendRedirect(request.contextPath + step.page)
 
-    /** Sign-in is complete without a second factor: record it and continue to the saved request. */
+    /** Sign-in is complete without a second factor: record it, make a Google link that waited for this proof, continue. */
     fun finishPasswordOnly(
         request: HttpServletRequest,
         response: HttpServletResponse,
@@ -63,6 +64,7 @@ class MfaLoginSession(
     ) {
         request.getSession(false)?.removeAttribute(ATTRIBUTE)
         signIns.completed(UUID.fromString(authentication.name), request.getHeader("User-Agent"))
+        google.completeProof(request, authentication)
         savedRequest.onAuthenticationSuccess(request, response, authentication)
     }
 
@@ -83,6 +85,7 @@ class MfaLoginSession(
         contexts.saveContext(context, request, response)
         request.getSession(false)?.removeAttribute(ATTRIBUTE)
         signIns.completed(UUID.fromString(authentication.name), request.getHeader("User-Agent"))
+        google.completeProof(request, upgraded)
         savedRequest.onAuthenticationSuccess(request, response, upgraded)
     }
 

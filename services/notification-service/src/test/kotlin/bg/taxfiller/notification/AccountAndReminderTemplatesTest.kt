@@ -20,6 +20,7 @@ class AccountAndReminderTemplatesTest {
             "email_changed_notice" to listOf("date", "link"),
             "new_sign_in" to listOf("date", "link"),
             "two_factor_changed" to listOf("date", "link"),
+            "sign_in_method_changed" to listOf("date", "link"),
             "document_ready" to listOf("link"),
             "return_unfinished" to listOf("link"),
         )
@@ -61,7 +62,7 @@ class AccountAndReminderTemplatesTest {
 
     @Test
     fun `a security notice names the day and the Bulgarian copy has no exclamation mark`() {
-        listOf("password_changed", "email_changed_notice", "new_sign_in", "two_factor_changed").forEach { name ->
+        listOf("password_changed", "email_changed_notice", "new_sign_in", "two_factor_changed", "sign_in_method_changed").forEach { name ->
             TemplateLocale.entries.forEach { render(name, it).text shouldContain "16.11.2026" }
         }
         expectedParams.keys.forEach { render(it, TemplateLocale.BG).let { out -> out.text shouldNotContain "!" } }

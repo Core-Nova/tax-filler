@@ -529,6 +529,9 @@ NOTIFICATION_SERVICE_CLIENT_SECRET=CHANGE_ME
 IDENTITY_MFA_KEY=CHANGE_ME
 # identity signing-key encryption (KEK): base64 of 32 bytes; losing or changing it makes the stored signing keys unreadable (see identity-service README)
 IDENTITY_SIGNING_KEK=CHANGE_ME_B64_32
+# sign in with Google (GS14): the OAuth client secret from the owner's Google project; leave the line out while the flag
+# identity.google_sign_in is off (the key is optional). Not a CHANGE_ME: it is issued by Google, never generated here.
+# GOOGLE_CLIENT_SECRET=
 # filing-service field encryption: <key id>:<base64 of 32 bytes>; keep old ids listed until rows are re-saved
 FILING_FIELD_KEYS=k1:CHANGE_ME_B64_32
 FILING_FIELD_KEY_ACTIVE=k1

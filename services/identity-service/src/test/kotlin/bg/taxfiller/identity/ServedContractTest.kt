@@ -48,6 +48,12 @@ class ServedContractTest {
                 "POST /oauth2/token",
                 "POST /login:",
                 "POST /login/otp",
+                // sign in with Google (GS04): Spring Security's oauth2Login filters; the two forms post a body
+                "GET /oauth2/authorization/google",
+                "GET /login/oauth2/code/google",
+                "POST /login/google/terms:",
+                "POST /login/google/terms query",
+                "POST /login/google/link",
             )
     }
 

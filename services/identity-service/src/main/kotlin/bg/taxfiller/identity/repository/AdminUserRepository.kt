@@ -97,12 +97,15 @@ class AdminUserRepository(
             createdAt = rs.getTimestamp("created_at").toInstant(),
             lastSignInAt = rs.getTimestamp("last_sign_in_at")?.toInstant(),
             mfaEnabled = rs.getBoolean("mfa_enabled"),
+            passwordSet = rs.getBoolean("password_set"),
+            googleLinked = rs.getBoolean("google_linked"),
         )
 
     private companion object {
         const val SELECT =
             "select u.id, u.email, u.email_verified, u.status, u.locked_until, u.created_at, u.last_sign_in_at, " +
-                "coalesce(t.confirmed, false) as mfa_enabled " +
+                "coalesce(t.confirmed, false) as mfa_enabled, u.password_hash like '\$argon2%' as password_set, " +
+                "exists (select 1 from external_identity e where e.user_id = u.id and e.provider = 'google') as google_linked " +
                 "from app_user u left join user_totp t on t.user_id = u.id "
     }
 }

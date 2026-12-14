@@ -13,7 +13,19 @@ enum class LoginError(
     CREDENTIALS("", Msg.LOGIN_ERROR_CREDENTIALS),
     LOCKED("locked", Msg.LOGIN_ERROR_LOCKED),
     UNVERIFIED("unverified", Msg.LOGIN_ERROR_UNVERIFIED),
+
+    // sign in with Google (GS08): the states of the flow that come back to this page
+    GOOGLE_CANCELLED("google_cancelled", Msg.GOOGLE_ERROR_CANCELLED),
+    GOOGLE_UNVERIFIED("google_unverified", Msg.GOOGLE_ERROR_UNVERIFIED),
+    GOOGLE_UNAVAILABLE("google_unavailable", Msg.GOOGLE_ERROR_UNAVAILABLE),
+    GOOGLE_FAILED("google_failed", Msg.GOOGLE_ERROR_FAILED),
+    GOOGLE_NOT_ALLOWED("google_not_allowed", Msg.GOOGLE_ERROR_NOT_ALLOWED),
+    GOOGLE_IN_USE("google_in_use", Msg.GOOGLE_ERROR_IN_USE),
+    GOOGLE_ALREADY_LINKED("google_already_linked", Msg.GOOGLE_ERROR_ALREADY_LINKED),
     ;
+
+    /** The Google states point at the Google button, not at the email and password fields. */
+    val aboutFields: Boolean get() = !param.startsWith("google_")
 
     companion object {
         /** Anything unknown is a wrong-credentials message, so a hand-made URL shows nothing more. */
@@ -21,21 +33,31 @@ enum class LoginError(
     }
 }
 
+/**
+ * What the sign-in page shows besides the form: the error, the signed-out notice, the base of the web app's links,
+ * whether the Google button is drawn ([google]) and whether a Google link waits for this password sign-in ([googleLinkPending]).
+ */
+data class LoginView(
+    val error: LoginError?,
+    val signedOut: Boolean,
+    val webBaseUrl: String,
+    val google: Boolean = false,
+    val googleLinkPending: Boolean = false,
+)
+
 /** The sign-in and sign-out pages. The form posts to Spring Security's `/login`; field names stay `username` and `password`. */
 object LoginPages {
     fun login(
         lang: PageLang,
         csrf: CsrfToken,
-        error: LoginError?,
-        signedOut: Boolean,
-        webBaseUrl: String,
+        view: LoginView,
     ): String {
-        val invalid = if (error == null) "" else " aria-invalid=\"true\" aria-describedby=\"form-error\""
-        val notice = if (signedOut && error == null) """<p class="notice" role="status">${esc(Msg.SIGNED_OUT.text(lang))}</p>""" else ""
+        val error = view.error
+        val invalid = if (error == null || !error.aboutFields) "" else " aria-invalid=\"true\" aria-describedby=\"form-error\""
         val body =
             """
             <p class="lead">${esc(Msg.LOGIN_LEAD.text(lang))}</p>
-            $notice${error?.let { alert(lang, it.message.text(lang)) }.orEmpty()}
+            ${notice(lang, view)}${error?.let { alert(lang, it.message.text(lang)) }.orEmpty()}
             <form method="post" action="/login">
               ${csrfField(csrf)}
               <div class="field"><label for="username">${esc(Msg.EMAIL.text(lang))}</label>
@@ -45,14 +67,36 @@ object LoginPages {
               <input id="password" name="password" type="password" autocomplete="current-password" required$invalid></div>
               <button class="btn" type="submit">${esc(Msg.LOGIN_SUBMIT.text(lang))}</button>
             </form>
+            ${if (view.google && !view.googleLinkPending) GooglePages.button(lang) else ""}
             <div class="divider">
-              <a class="link" href="${esc(webBaseUrl)}/forgot-password">${esc(Msg.FORGOT_PASSWORD.text(lang))}</a>
+              <a class="link" href="${esc(view.webBaseUrl)}/forgot-password">${esc(Msg.FORGOT_PASSWORD.text(lang))}</a>
               <p class="muted">${esc(Msg.NO_ACCOUNT.text(lang))}</p>
-              <a class="btn btn-secondary" href="${esc(webBaseUrl)}/sign-up">${esc(Msg.CREATE_ACCOUNT.text(lang))}</a>
+              <a class="btn btn-secondary" href="${esc(view.webBaseUrl)}/sign-up">${esc(Msg.CREATE_ACCOUNT.text(lang))}</a>
             </div>
             """.trimIndent()
-        val keep = error?.let { "error=${it.param}&" }.orEmpty().ifEmpty { if (signedOut) "logout&" else "" }
+        val keep =
+            error?.let { "error=${it.param}&" }.orEmpty().ifEmpty {
+                when {
+                    view.googleLinkPending -> "google=link&"
+                    view.signedOut -> "logout&"
+                    else -> ""
+                }
+            }
         return PageLayout.render(lang, Msg.LOGIN_TITLE.text(lang), body, keep, Msg.LOGIN_HEADING.text(lang))
+    }
+
+    private fun notice(
+        lang: PageLang,
+        view: LoginView,
+    ): String {
+        val text =
+            when {
+                view.error != null -> return ""
+                view.googleLinkPending -> Msg.GOOGLE_LINK_PENDING
+                view.signedOut -> Msg.SIGNED_OUT
+                else -> return ""
+            }
+        return """<p class="notice" role="status">${esc(text.text(lang))}</p>"""
     }
 
     fun logout(

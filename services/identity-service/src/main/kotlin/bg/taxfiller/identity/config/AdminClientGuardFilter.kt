@@ -14,7 +14,8 @@ import java.util.UUID
 
 /**
  * Keeps people without a staff role out of the admin client at the door: a signed-in user who asks
- * for a code for `taxfiller-admin` is sent back to the client with `access_denied`. The token
+ * for a code for `taxfiller-admin` is sent back to the client with `access_denied`, and so is a session that signed in
+ * through Google (A-GS-3). The token
  * customizer enforces the same rule again when the token is issued.
  */
 class AdminClientGuardFilter(
@@ -32,7 +33,8 @@ class AdminClientGuardFilter(
         val authentication = SecurityContextHolder.getContext().authentication
         val signedIn = authentication != null && authentication.isAuthenticated && authentication !is AnonymousAuthenticationToken
         val userId = if (signedIn) runCatching { UUID.fromString(authentication.name) }.getOrNull() else null
-        if (!signedIn || (userId != null && StaffRoles.hasAny(users.roles(userId)))) {
+        val viaGoogle = signedIn && AccountAuthentications.viaGoogle(authentication)
+        if (!signedIn || (!viaGoogle && userId != null && StaffRoles.hasAny(users.roles(userId)))) {
             chain.doFilter(request, response)
             return
         }

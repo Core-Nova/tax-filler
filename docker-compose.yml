@@ -139,6 +139,23 @@ services:
       timeout: 5s
       retries: 20
 
+  # A stand-in for Google (GS13, ADR 0002) to try sign in with Google by hand without a Google project. Optional and
+  # never started by `pnpm infra:up`; the automated tests use an in-process fake instead. Start it with
+  #   docker compose --profile mock-oidc up -d mock-oidc      (inside the VM)
+  # and run identity-service with GOOGLE_ISSUER=http://localhost:8189/google, GOOGLE_CLIENT_ID=taxfiller-local,
+  # GOOGLE_CLIENT_SECRET=dev-mock-secret (any value: the mock does not check it) and
+  # IDENTITY_FLAGS_ENABLED=identity.google_sign_in. Details: services/identity-service/SKILL.md, "Sign in with Google".
+  mock-oidc:
+    profiles: ['mock-oidc']
+    image: ghcr.io/navikt/mock-oauth2-server:7.0.2 # released 2026-11-24 [verify the date]; pinned, at least two weeks old
+    environment:
+      SERVER_PORT: '8189'
+      JSON_CONFIG_PATH: /config/config.json
+    ports:
+      - '${MOCK_OIDC_PORT:-8189}:8189'
+    volumes:
+      - ./infra/mock-oidc/config.json:/config/config.json:ro
+
   mailpit:
     image: axllent/mailpit:latest
     ports:

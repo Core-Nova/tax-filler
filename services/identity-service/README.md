@@ -41,6 +41,8 @@ every replica; refused behind https when left at the development value). `taxfil
 activation-delay 1h, retire-after 2h, check-interval 5m, cache-ttl 60s) and `taxfiller.identity.sessions.purge-interval` (1h).
 `taxfiller.identity.delegation.*` (PV10: invitation-days 7, max-grant-months 15, exchange-token-minutes 5, expiry-interval 5m,
 expiry-enabled, zone Europe/Sofia, accept-path `/accountant/invitations/accept`); see "Delegation" in [SKILL.md](SKILL.md).
+Sign in with Google (off by default): `GOOGLE_ISSUER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `IDENTITY_FLAGS_ENABLED`
+(`identity.google_sign_in`), `TAXFILLER_ENVIRONMENT`, `TERMS_VERSION`; see "Sign in with Google" in [SKILL.md](SKILL.md).
 Signing keys and sessions are in PostgreSQL (V6, V7), so restarts and replicas share them; rotation runbook and the
 open KEK-rotation point: "Signing keys" in [SKILL.md](SKILL.md). Defaults are development-only. Headers, CORS and cookie rules: see
 "Web hardening" in [SKILL.md](SKILL.md).

@@ -1,6 +1,7 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.event.ErasureConfirmationListener
+import bg.taxfiller.identity.repository.AccountErasureRepository
 import bg.taxfiller.identity.service.UserSessions
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.Event
@@ -128,6 +129,31 @@ class AccountDeletionTest : IdentityTestBase() {
             .single() shouldBe "active"
         count("role_assignment", other) shouldBe 1
         userDetails.loadUserByUsername(otherEmail).username shouldBe other.toString()
+    }
+
+    @Test
+    fun `every table with a user_id column is erased with the account or kept on purpose`() {
+        val withUserId =
+            jdbc
+                .sql("select table_name from information_schema.columns where column_name = 'user_id' and table_schema = ?")
+                .param(TestDatabase.schema)
+                .query(String::class.java)
+                .list()
+                .toSet()
+        // membership is ended by the firm rules; user_erasure is the record of the erasure itself
+        val keptOnPurpose = setOf("membership", "user_erasure")
+        (withUserId - keptOnPurpose) shouldBe AccountErasureRepository.DEPENDENT_TABLES.toSet()
+    }
+
+    @Test
+    fun `a linked Google account goes with the account`() {
+        val (id, _) = createUser()
+        jdbc
+            .sql("insert into external_identity (user_id, provider, subject, linked_at) values (?, 'google', ?, now())")
+            .params(id, "sub-${UUID.randomUUID()}")
+            .update()
+        deleteMe(id).andExpect { status { isAccepted() } }
+        count("external_identity", id) shouldBe 0
     }
 
     @Test

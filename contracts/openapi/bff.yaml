@@ -3135,6 +3135,10 @@ components:
         createdAt: { type: string, format: date-time }
         lastSignInAt: { type: [string, 'null'], format: date-time }
         mfaEnabled: { type: boolean }
+        signInMethods:
+          type: array
+          description: identity-service's sign-in methods of the account (GS12), passed through; never a Google subject id
+          items: { type: string, enum: [password, google] }
     SystemVersions:
       type: object
       required: [environment, drift, services]

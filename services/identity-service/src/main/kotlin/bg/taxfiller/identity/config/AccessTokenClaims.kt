@@ -22,7 +22,8 @@ import java.util.UUID
  * people the roles, session id and `amr`, and for a member of a firm (AX04) the active firm `ws` and the roles held in
  * it `ws_roles`, while that membership is active; a portal contact gets the firm and only `contact`, while their portal
  * access is active (every refresh recomputes them, so a switch or a deactivation shows on the next refresh). Tokens of the admin client are refused for anyone who
- * is not staff or did not use a second factor, whatever happened earlier in the flow.
+ * is not staff or did not use a second factor, whatever happened earlier in the flow, and for a Google sign-in; `amr` starts with
+ * `pwd` after a password and `fed` after Google (GS06).
  */
 class AccessTokenClaims(
     private val props: IdentityProperties,
@@ -51,11 +52,17 @@ class AccessTokenClaims(
         val userId = UUID.fromString(authentication.name)
         val roles = users.roles(userId)
         val usedSecondFactor = authentication.authorities.any { it.authority == MfaLoginSession.FACTOR_OTP }
-        if (context.registeredClient.clientId == props.clients.admin.id && (!StaffRoles.hasAny(roles) || !usedSecondFactor)) {
+        val viaGoogle = AccountAuthentications.viaGoogle(authentication)
+        val staff = StaffRoles.hasAny(roles)
+        // the admin client needs staff with a second factor; staff never sign in through Google, whatever the client (A-GS-3)
+        val adminClient = context.registeredClient.clientId == props.clients.admin.id
+        if ((adminClient && (!staff || !usedSecondFactor || viaGoogle)) || (viaGoogle && staff)) {
             throw OAuth2AuthenticationException(OAuth2Error(OAuth2ErrorCodes.ACCESS_DENIED, "Not allowed for this client", null))
         }
         context.claims.claim("roles", roles.map { it.name }.sorted())
-        context.claims.claim("amr", if (usedSecondFactor) listOf("pwd", "otp", "mfa") else listOf("pwd"))
+        // `fed`: signed in through an outside provider (Google) instead of a password
+        val first = if (viaGoogle) "fed" else "pwd"
+        context.claims.claim("amr", if (usedSecondFactor) listOf(first, "otp", "mfa") else listOf(first))
         context.authorization?.id?.let { context.claims.claim("sid", it) }
         firms.activeWorkspace(userId)?.let { workspace ->
             context.claims.claim(TokenClaims.WS, workspace.firmId.toString())

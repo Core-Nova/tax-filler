@@ -343,6 +343,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/users/me/sessions` | `account.manage` (in person) | @Requires |
 | DELETE | `/v1/users/me/sessions/{sessionId}` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/sessions/sign-out-everywhere` | `account.manage` (in person) | @Requires |
+| GET | `/v1/users/me/sign-in-methods` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/sign-in-methods/google` | `account.manage` (in person) | @Requires |
+| DELETE | `/v1/users/me/sign-in-methods/google` | `account.manage` (in person) | @Requires |
 | GET | `/v1/admin/users` | `admin.users.read` | @Requires |
 | POST | `/v1/admin/users/{id}/lock` | `admin.users.read` | @Requires |
 | POST | `/v1/admin/users/{id}/unlock` | `admin.users.read` | @Requires |
@@ -388,6 +391,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/login/otp/enrol` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | POST | `/login/otp/enrol` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | POST | `/login/otp/done` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| GET | `/oauth2/authorization/google` | none (sign-in page or step for the browser before any token; no stored data) | framework (no controller) |
+| GET | `/login/oauth2/code/google` | none (sign-in page or step for the browser before any token; no stored data) | framework (no controller) |
+| GET | `/login/google/terms` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| POST | `/login/google/terms` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| POST | `/login/google/terms/cancel` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| GET | `/login/google/link` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
+| POST | `/login/google/link` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | GET | `/logout` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | GET | `/.well-known/openid-configuration` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |
 | GET | `/oauth2/authorize` | none (OAuth 2.0 / OpenID Connect protocol endpoint served by Spring Authorization Server) | framework (no controller) |

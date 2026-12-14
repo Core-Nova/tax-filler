@@ -13,6 +13,10 @@ data class AdminUserEntity(
     val createdAt: Instant,
     val lastSignInAt: Instant?,
     val mfaEnabled: Boolean,
+    /** GS12: the account has a password (an account made through Google may not). */
+    val passwordSet: Boolean = true,
+    /** GS12: Google is linked; never the subject id. */
+    val googleLinked: Boolean = false,
 )
 
 /** One row of user_totp. */

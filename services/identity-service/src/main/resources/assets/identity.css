@@ -1,5 +1,5 @@
 /*
- * Stylesheet of every page identity-service renders (sign-in, second step, sign-out).
+ * Stylesheet of every page identity-service renders (sign-in, second step, sign-out, the Google pages).
  * Served from /assets/ under the CSP `default-src 'self'`: no inline styles, no external fonts.
  * Colours are the client's Indigo palette (apps/client/src/theme/tokens.ts); dark follows prefers-color-scheme.
  */
@@ -278,6 +278,88 @@ code {
   margin-bottom: 4px;
   font-size: 15px;
   font-weight: 500;
+}
+
+/*
+ * "Sign in with Google" (GS08), after Google's branding guidelines for the sign-in button: white (light) or #131314 (dark)
+ * fill, a 1px #747775 / #8E918F border, #1F1F1F / #E3E3E3 text, the four-colour G at 18px, 12px before it and 10px
+ * between it and the text, Roboto Medium where installed [verify against the current guidelines]. 48px high for touch.
+ */
+.btn-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #747775;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1f1f1f;
+  font-family: Roboto, var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-google:hover {
+  background: #f2f2f2;
+  color: #1f1f1f;
+}
+
+.g-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--slate);
+  font-size: 15px;
+}
+
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+}
+
+.check label {
+  font-weight: 400;
+}
+
+@media (prefers-color-scheme: dark) {
+  .btn-google {
+    border-color: #8e918f;
+    background: #131314;
+    color: #e3e3e3;
+  }
+
+  .btn-google:hover {
+    background: #1f1f20;
+    color: #e3e3e3;
+  }
 }
 
 @media (min-width: 640px) {

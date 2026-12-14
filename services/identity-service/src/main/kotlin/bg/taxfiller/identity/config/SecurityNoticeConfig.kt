@@ -12,7 +12,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
-/** Publishes the security notices as `notify.email.requested` (templates `password_changed`, `new_sign_in`, `two_factor_changed`). */
+/** Publishes the security notices as `notify.email.requested` (templates `password_changed`, `new_sign_in`, `two_factor_changed`,
+ * `sign_in_method_changed`). */
 class NotifySecurityNotifier(
     publisher: CommandPublisher,
     json: ObjectMapper,
@@ -38,6 +39,13 @@ class NotifySecurityNotifier(
         at: Instant,
     ) = send(TWO_FACTOR_CHANGED, "two_factor.changed", userId, email, at)
 
+    override fun signInMethodChanged(
+        userId: UUID,
+        email: String,
+        at: Instant,
+        linked: Boolean,
+    ) = send(SIGN_IN_METHOD_CHANGED, if (linked) "sign_in_method.linked" else "sign_in_method.unlinked", userId, email, at)
+
     private fun send(
         template: String,
         reason: String,
@@ -53,6 +61,7 @@ class NotifySecurityNotifier(
         const val PASSWORD_CHANGED = "password_changed"
         const val NEW_SIGN_IN = "new_sign_in"
         const val TWO_FACTOR_CHANGED = "two_factor_changed"
+        const val SIGN_IN_METHOD_CHANGED = "sign_in_method_changed"
         const val SECURITY_PATH = "/account/security"
         const val SOFIA = "Europe/Sofia"
     }

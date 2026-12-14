@@ -3,6 +3,8 @@ package bg.taxfiller.identity
 import bg.taxfiller.identity.config.AdminClientGuardFilter
 import bg.taxfiller.identity.config.DelegationExchangeConverter
 import bg.taxfiller.identity.config.DelegationExchangeProvider
+import bg.taxfiller.identity.config.GoogleGateFilter
+import bg.taxfiller.identity.config.GoogleLogin
 import bg.taxfiller.identity.config.LoginFailureRedirect
 import bg.taxfiller.identity.config.MfaAuthenticationSuccessHandler
 import bg.taxfiller.identity.config.MfaGateFilter
@@ -34,6 +36,7 @@ import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer
@@ -90,16 +93,20 @@ class SecurityConfig(
         return http.build()
     }
 
-    /** Sign-in form and the account API. */
+    /** Sign-in form, sign-in with Google and the account API. */
     @Bean
     @Order(2)
     fun applicationChain(
         http: HttpSecurity,
         mfa: MfaLoginSession,
         onPasswordAccepted: MfaAuthenticationSuccessHandler,
+        google: GoogleLogin,
     ): SecurityFilterChain {
         http
             .addFilterBefore(MfaGateFilter(mfa), AuthorizationFilter::class.java)
+            // the Google paths are 404 while the flag is off or no client id is set (GS04), before Spring's OAuth2 filters see them
+            .addFilterBefore(google.gate, OAuth2AuthorizationRequestRedirectFilter::class.java)
+            .oauth2Login { google.configure(it) }
             .authorizeHttpRequests {
                 it
                     .requestMatchers(
@@ -113,6 +120,9 @@ class SecurityConfig(
                     .permitAll()
                     // the identity-owned pages (D20): sign-in form, sign-out confirmation, their stylesheet and font
                     .requestMatchers(HttpMethod.GET, "/login", "/logout", "/assets/**")
+                    .permitAll()
+                    // GS05: the terms page of a Google sign-up; its only state is the interim one in this session
+                    .requestMatchers(GoogleGateFilter.PAGES + "/terms", GoogleGateFilter.PAGES + "/terms/cancel")
                     .permitAll()
                     .anyRequest()
                     .authenticated()

@@ -678,7 +678,7 @@ operations:
   identityService_publishEmailRequested:
     action: send
     channel: { $ref: '#/channels/notifyEmailRequested' }
-    title: identity-service asks for a verification e-mail (template `verify_email`), and for its security notices (`password_reset`, `password_changed`, `new_sign_in`, `two_factor_changed`; U06, U07)
+    title: identity-service asks for a verification e-mail (template `verify_email`), and for its security notices (`password_reset`, `password_changed`, `new_sign_in`, `two_factor_changed`; U06, U07; `sign_in_method_changed`, GS07)
   filingService_publishEmailRequested:
     action: send
     channel: { $ref: '#/channels/notifyEmailRequested' }
@@ -1866,6 +1866,10 @@ components:
         eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
         occurredAt: { type: string, format: date-time }
         userId: { type: string, format: uuid }
+        method:
+          type: [string, 'null']
+          enum: [password, google, null]
+          description: GS12, how the account was made or verified; absent in events written before it existed. Never an address
     LoginFailed:
       type: object
       required: [eventId, occurredAt, userId, reason]
@@ -1880,6 +1884,10 @@ components:
           description: |
             bad_credentials (wrong password or unknown address; the two are not told apart), unverified (e-mail not
             verified yet), locked (account locked, or second-factor checks locked), mfa_failed (wrong second-factor code)
+        method:
+          type: [string, 'null']
+          enum: [password, google, null]
+          description: GS12, the way the person tried to sign in; absent in events written before it existed
     GrantCreated:
       type: object
       required: [eventId, occurredAt, grantId, clientUserId, accountantUserId, scopes, taxYears, countries, expiresAt]

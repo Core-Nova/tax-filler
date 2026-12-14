@@ -17,7 +17,8 @@ info:
 
     Tokens: RS256 access tokens, audience `taxfiller-api`, 10 minutes. Claims added by
     `AccessTokenClaims`: `aud`, `azp` (client), `roles` (people: from the account; machines: empty),
-    `amr` (`["pwd"]` or `["pwd","otp","mfa"]`), `sid`, and for client-credentials tokens `scope`
+    `amr` (`["pwd"]` or `["pwd","otp","mfa"]`; after sign-in with Google `fed` takes the place of `pwd`, GS06), `sid`,
+    and for client-credentials tokens `scope`
     (the client's registered scopes, e.g. `flags:read`). Delegation tokens (token exchange, PV10) carry `act.sub`,
     `delegation_id`, `tax_years`, `countries` and `grant_exp`. A member of a firm (AX04) whose active firm membership is
     active also gets `ws` (the active firm's id) and `ws_roles` (the firm role keys held there); refreshing recomputes
@@ -58,6 +59,8 @@ tags:
     description: Second-factor self-service (JSON, bearer token)
   - name: sessions
     description: The signed-in user's own sessions (JSON, bearer token, owner in person)
+  - name: sign-in-methods
+    description: The signed-in user's ways in (password, Google; GS07, ADR 0002) (JSON, bearer token, owner in person)
   - name: login
     description: Server-rendered second step of the browser sign-in (HTML, session cookie, CSRF form field)
   - name: admin
@@ -477,6 +480,90 @@ paths:
         '204': { description: All sessions ended }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/sign-in-methods:
+    get:
+      tags: [sign-in-methods]
+      operationId: listMySignInMethods
+      summary: My sign-in methods (GS07)
+      description: |
+        `password` when the account has one (an account made through Google has none until it sets one through the
+        password reset), `google` with the time it was linked. Never Google's subject id or address. `googleAvailable`:
+        whether a Google link can be started now (flag `identity.google_sign_in` on and a client configured).
+      x-permission: account.manage
+      responses:
+        '200':
+          description: Methods
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignInMethods' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`user_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/sign-in-methods/google:
+    post:
+      tags: [sign-in-methods]
+      operationId: startGoogleLink
+      summary: Start linking Google (GS07)
+      description: |
+        Answers the identity page the browser opens (`/login/google/link?ticket=...`, `Cache-Control: no-store`). The ticket
+        is 32 random bytes, single use, 10 minutes; only its SHA-256 is stored. The page also needs an identity session of
+        the same account in that browser (else it asks for a sign-in first, and a session of another account is refused),
+        then a form post, then the round trip through Google; the browser comes back to
+        `<web app>/account/security?google=linked` or `?google=<reason>` (`google_in_use`, `google_unverified`,
+        `google_not_allowed`, `google_already_linked`, `google_cancelled`, `google_unavailable`, `google_failed`). A link sends
+        the `sign_in_method_changed` security e-mail.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: Where to send the browser
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkStart' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: "`owner_in_person_required`, or `not_allowed_for_staff` (staff accounts never use Google)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`not_found` while Google is not available (flag off or no client), or `user_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`already_linked`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [sign-in-methods]
+      operationId: unlinkGoogle
+      summary: Unlink Google (GS07)
+      description: |
+        Refused while the account has no password (Google would be its only way in): set one through the password reset
+        first. Works with the flag off too. Sends the `sign_in_method_changed` security e-mail.
+      x-permission: account.manage
+      responses:
+        '204': { description: Unlinked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_linked`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`last_sign_in_method`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/admin/users:
     get:
@@ -1652,6 +1739,150 @@ paths:
       responses:
         '200': { description: Sign-in finished }
         '302': { description: Redirect when this step is not pending }
+  /oauth2/authorization/google:
+    get:
+      tags: [login]
+      operationId: startGoogleSignIn
+      summary: Sign in with Google, step 1 (GS04, ADR 0002)
+      description: |
+        Sends the browser to Google: authorization code with PKCE (S256), `state` and `nonce` kept in the session, scopes
+        `openid email`, redirect URI `<issuer>/login/oauth2/code/google`. 404 while the flag `identity.google_sign_in` is off
+        or no client id is set. A sign-in for the admin client, or a session that owes its second factor, does not leave:
+        302 to `/login?error=google_not_allowed` or the code page. `?error=google_unavailable` when the provider's discovery
+        document cannot be read.
+      security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
+      parameters:
+        - { name: purpose, in: query, required: false, schema: { type: string, enum: [link] } }
+      responses:
+        '302': { description: 'To Google, or back to the sign-in page with a reason' }
+        '404': { description: Google sign-in is off }
+  /login/oauth2/code/google:
+    get:
+      tags: [login]
+      operationId: googleCallback
+      summary: Sign in with Google, the way back (GS04, GS05)
+      description: |
+        Checks `state` against this session, redeems the code with the PKCE verifier and validates the ID token
+        (signature by the provider's JWKS, `iss`, `aud`, `azp`, `exp`, `iat`, `nonce`), then requires `email_verified`.
+        Accounts are found by Google's subject id, never by address. Known: signed in, then the second factor as after a
+        password. Unknown, address of an existing account: 302 `/login?google=link` (the password of that account in this
+        session makes the link). Unknown, new address: 302 `/login/google/terms`. Refusals: `/login?error=` `google_cancelled`,
+        `google_unverified`, `google_unavailable`, `google_failed`, `google_not_allowed`, `google_already_linked`,
+        `locked`, `unverified`. Google's tokens are not kept. 404 while the flag is off.
+      security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
+      responses:
+        '302': { description: Next step }
+        '404': { description: Google sign-in is off }
+  /login/google/terms:
+    get:
+      tags: [login]
+      operationId: googleTermsPage
+      summary: Terms page of a Google sign-up (HTML, GS05)
+      description: Needs the interim sign-up state of this session (10 minutes); otherwise 302 `/login?error=google_failed`.
+      security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
+      responses:
+        '200':
+          description: HTML form
+          content:
+            text/html:
+              schema: { type: string }
+        '302': { description: No sign-up waiting }
+        '404': { description: Google sign-in is off }
+    post:
+      tags: [login]
+      operationId: acceptGoogleTerms
+      summary: Accept the terms and create the account (GS05)
+      description: |
+        The account gets the Google address (counted verified), no password, the consent `terms` with the configured
+        version and the link; `user.registered` and `user.verified` carry `method: google`. Then the sign-in finishes as
+        after a password.
+      security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [accept]
+              properties:
+                accept: { type: string, enum: ['yes'] }
+                _csrf: { type: string }
+      responses:
+        '302': { description: 'The authorize request, or `/login?error=...`' }
+        '400':
+          description: Terms not accepted (HTML form again)
+          content:
+            text/html:
+              schema: { type: string }
+        '404': { description: Google sign-in is off }
+  /login/google/terms/cancel:
+    post:
+      tags: [login]
+      operationId: cancelGoogleSignUp
+      summary: Cancel a Google sign-up (nothing is made)
+      security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
+      responses:
+        '302': { description: '`/login?error=google_cancelled`' }
+        '404': { description: Google sign-in is off }
+  /login/google/link:
+    get:
+      tags: [login]
+      operationId: googleLinkPage
+      summary: Confirm linking Google (HTML, GS07)
+      description: Needs an identity session of the account the ticket was made for; another account's or a used ticket is 400.
+      security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
+      parameters:
+        - { name: ticket, in: query, required: true, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: HTML form
+          content:
+            text/html:
+              schema: { type: string }
+        '302': { description: Sign in first }
+        '400':
+          description: Ticket not usable (HTML)
+          content:
+            text/html:
+              schema: { type: string }
+        '404': { description: Google sign-in is off }
+    post:
+      tags: [login]
+      operationId: submitGoogleLink
+      summary: Use the ticket and go to Google (GS07)
+      security: []
+      x-permission: none
+      x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [ticket]
+              properties:
+                ticket: { type: string, maxLength: 64 }
+                _csrf: { type: string }
+      responses:
+        '302': { description: '`/oauth2/authorization/google?purpose=link`' }
+        '400':
+          description: Ticket not usable (HTML)
+          content:
+            text/html:
+              schema: { type: string }
+        '404': { description: Google sign-in is off }
   /logout:
     get:
       tags: [login]
@@ -2106,7 +2337,7 @@ components:
           items: { $ref: '#/components/schemas/Role' }
     AdminUser:
       type: object
-      required: [id, email, status, roles, createdAt, lastSignInAt, mfaEnabled]
+      required: [id, email, status, roles, createdAt, lastSignInAt, mfaEnabled, signInMethods]
       properties:
         id: { type: string, format: uuid }
         email: { type: string }
@@ -2117,6 +2348,29 @@ components:
         createdAt: { type: string, format: date-time }
         lastSignInAt: { type: [string, 'null'], format: date-time }
         mfaEnabled: { type: boolean }
+        signInMethods:
+          type: array
+          description: GS12, how the account can sign in; never Google's subject id or address
+          items: { type: string, enum: [password, google] }
+    SignInMethods:
+      type: object
+      required: [methods, googleAvailable]
+      properties:
+        methods:
+          type: array
+          items:
+            type: object
+            required: [method, linkedAt]
+            properties:
+              method: { type: string, enum: [password, google] }
+              linkedAt: { type: [string, 'null'], format: date-time, description: When Google was linked; null for password }
+        googleAvailable: { type: boolean }
+    LinkStart:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url: { type: string, format: uri, description: '`<issuer>/login/google/link?ticket=...`' }
+        expiresAt: { type: string, format: date-time }
     ContactPoints:
       type: object
       required: [email]

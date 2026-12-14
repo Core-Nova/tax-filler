@@ -148,6 +148,23 @@ test('E01: the identity surface is exactly the OIDC paths; no /auth route and no
   assert.ok(!routes.some((r) => r.paths.some((p) => /\/auth(\b|\()/.test(p))), 'no /auth route');
 });
 
+test('GS14: the Google sign-in paths reach identity (start on the OIDC route, callback and pages on the login route)', () => {
+  const routeOf = (path) =>
+    routes.find((r) =>
+      r.paths.some((p) => new RegExp(p.startsWith('~') ? `^${p.slice(1)}` : `^${p}`).test(path)),
+    );
+  for (const [path, name] of [
+    ['/oauth2/authorization/google', 'identity-oidc'],
+    ['/login/oauth2/code/google', 'identity-login'],
+    ['/login/google/terms', 'identity-login'],
+    ['/login/google/link', 'identity-login'],
+  ]) {
+    const hit = routeOf(path);
+    assert.equal(hit?.service, 'identity', path);
+    assert.equal(hit?.name, name, path);
+  }
+});
+
 test('the service-only endpoints of identity match no route of any upstream', () => {
   const id = '0b9d6c0e-1111-4222-8333-444455556666';
   for (const path of [

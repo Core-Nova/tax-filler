@@ -17,6 +17,7 @@ function user(extra: Partial<AdminUser> = {}): AdminUser {
     createdAt: '2026-01-01T10:00:00Z',
     lastSignInAt: '2026-11-10T08:00:00Z',
     mfaEnabled: false,
+    signInMethods: ['password'],
     ...extra,
   };
 }

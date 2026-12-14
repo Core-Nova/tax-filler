@@ -1,5 +1,8 @@
 # namespace taxfiller: deny all ingress, then allow each hop of the request path (egress stays open).
 # Kubelet health probes come from the node and are not affected.
+# identity-service has no egress policy on purpose: sign in with Google (GS14, ADR 0002) needs HTTPS (443) to
+# accounts.google.com, oauth2.googleapis.com and www.googleapis.com (discovery, token, keys). An egress policy added for it
+# later must allow those, besides DNS, PostgreSQL and NATS.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

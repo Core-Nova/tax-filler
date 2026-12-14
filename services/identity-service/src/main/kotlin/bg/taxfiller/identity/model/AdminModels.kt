@@ -39,6 +39,8 @@ data class AdminUser(
     val createdAt: Instant,
     val lastSignInAt: Instant?,
     val mfaEnabled: Boolean,
+    /** GS12: `password`, `google`; method names only, never a provider's subject id. */
+    val signInMethods: List<String> = emptyList(),
 )
 
 /** A signed-in client of an account. [device] is a coarse "Browser on System" label taken when the session began, never an address. */

@@ -43,11 +43,15 @@ object NotifyEvents {
     const val FAILED = "notify.email.failed"
 }
 
-/** Payload of `user.registered` and `user.verified`. */
+/**
+ * Payload of `user.registered` and `user.verified`. [method] (GS12) is how the account was made or verified: `password`
+ * (form and e-mail link) or `google`; null in events written before it existed. Never an address.
+ */
 data class UserEvent(
     val eventId: UUID,
     val occurredAt: Instant,
     val userId: UUID,
+    val method: String? = null,
 )
 
 /** Reason codes of [LoginFailed]. */
@@ -60,12 +64,16 @@ object LoginFailureReason {
     const val UNVERIFIED = "unverified"
 }
 
-/** Payload of `user.login_failed`: [userId] is null when no account matched; never the typed address or password. */
+/**
+ * Payload of `user.login_failed`: [userId] is null when no account matched; never the typed address or password.
+ * [method] (GS12): `password` or `google`; null in events written before it existed.
+ */
 data class LoginFailed(
     val eventId: UUID,
     val occurredAt: Instant,
     val userId: UUID?,
     val reason: String,
+    val method: String? = null,
 )
 
 /** Payload of `case.created`, `case.answered`, `case.documents_started`, `case.review_opened`, `case.prepared`. */

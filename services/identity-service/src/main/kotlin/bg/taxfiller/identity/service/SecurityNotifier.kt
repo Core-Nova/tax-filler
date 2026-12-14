@@ -26,4 +26,12 @@ interface SecurityNotifier {
         email: String,
         at: Instant,
     )
+
+    /** Sign-in with an outside account (Google) was linked ([linked] true) or unlinked (GS07). */
+    fun signInMethodChanged(
+        userId: UUID,
+        email: String,
+        at: Instant,
+        linked: Boolean,
+    )
 }

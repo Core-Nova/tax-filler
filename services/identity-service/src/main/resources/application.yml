@@ -100,3 +100,16 @@ taxfiller:
       interval-ms: 2000
     dev-seed:
       file: ${DEV_ADMINS_FILE:dev-admins.env}
+    # Version of the terms recorded with a Google sign-up's acceptance (consent kind `terms`)
+    terms-version: ${TERMS_VERSION:draft}
+    # GS04, ADR 0002: sign in with Google (behind the flag identity.google_sign_in). Without GOOGLE_CLIENT_ID the Google
+    # paths answer 404; with the flag on behind an https issuer a blank GOOGLE_CLIENT_SECRET stops the start.
+    # GOOGLE_ISSUER is Google's issuer; the dev stack can point it at the mock OIDC container instead (README).
+    google:
+      issuer: ${GOOGLE_ISSUER:https://accounts.google.com}
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+    # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml)
+    flags:
+      enabled: ${IDENTITY_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}

@@ -15,6 +15,8 @@ data class AdminUserDto(
     val createdAt: Instant,
     val lastSignInAt: Instant?,
     val mfaEnabled: Boolean,
+    /** GS12: how the account can sign in (`password`, `google`); never the Google subject id or address. */
+    val signInMethods: List<String>,
 )
 
 data class AdminUserListDto(

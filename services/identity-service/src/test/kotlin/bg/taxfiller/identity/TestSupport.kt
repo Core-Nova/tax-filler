@@ -222,6 +222,15 @@ class CapturingSecurityNotifier : bg.taxfiller.identity.service.SecurityNotifier
         sent.add(Sent("two_factor_changed", userId, email, at))
     }
 
+    override fun signInMethodChanged(
+        userId: UUID,
+        email: String,
+        at: Instant,
+        linked: Boolean,
+    ) {
+        sent.add(Sent(if (linked) "sign_in_method_linked" else "sign_in_method_unlinked", userId, email, at))
+    }
+
     fun of(
         userId: UUID,
         kind: String,

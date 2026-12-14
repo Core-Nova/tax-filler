@@ -66,7 +66,8 @@ invites a client's contact to its portal; the same params, `link` to `<web app>/
 `date` the last day; filed under the inviting member's id), `welcome` and
 `password_changed` (identity-service, U06: after a password reset). Account and security mails (U06, U07):
 `email_change_confirm` and `email_changed_notice` (templates only: identity has no e-mail change flow yet), `new_sign_in` and
-`two_factor_changed` (identity-service; params `date` and `link`, never a device, place or code). Reminders from
+`two_factor_changed` (identity-service; params `date` and `link`, never a device, place or code), `sign_in_method_changed`
+(identity-service, GS07: sign-in with Google linked or unlinked; params `date` and `link` only, the same wording for both). Reminders from
 filing-service (U08, U09): `document_ready` and `return_unfinished` (param `link` only; no document or return content).
 `welcome` has no flow yet.
 
@@ -198,8 +199,8 @@ Behind the flag `notifications.email_suppression` (default off; read through the
 - **The senders check it**: `EmailSendPolicy` (used by `EmailDispatchService`) and `EmailChannel` (catalogue path, skipped as
   `suppressed`). A hard bounce stops every e-mail; a complaint stops everything except security mail. The message log records
   `suppressed` with the reason code in `failure`. Security mail is the templates whose `params.yaml` says `category: security`:
-  `verify_email`, `password_reset`, `password_changed`, `new_sign_in`, `two_factor_changed`, `email_change_confirm`,
-  `email_changed_notice`, `break_glass_opened` (`TemplateCategoryTest`).
+  `verify_email`, `password_reset`, `password_changed`, `new_sign_in`, `two_factor_changed`, `sign_in_method_changed`,
+  `email_change_confirm`, `email_changed_notice`, `break_glass_opened` (`TemplateCategoryTest`).
 
 ## Categories, one-click unsubscribe and e-mail preferences (U11)
 

@@ -175,6 +175,7 @@ class UsageEventsTest : IdentityTestBase() {
         payloads shouldHaveSize 1
         val event = json.readTree(payloads.single())
         event["reason"].asText() shouldBe "bad_credentials"
+        event["method"].asText() shouldBe "password"
         event["userId"].asText() shouldBe id.toString()
         event["eventId"].asText().isNotBlank() shouldBe true
         payloads.single() shouldNotContain "@"
@@ -184,7 +185,7 @@ class UsageEventsTest : IdentityTestBase() {
             .fieldNames()
             .asSequence()
             .toList()
-            .sorted() shouldBe listOf("eventId", "occurredAt", "reason", "userId")
+            .sorted() shouldBe listOf("eventId", "method", "occurredAt", "reason", "userId")
     }
 
     @Test

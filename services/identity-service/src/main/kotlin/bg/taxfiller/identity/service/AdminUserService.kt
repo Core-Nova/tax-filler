@@ -173,6 +173,7 @@ class AdminUserService(
             createdAt = entity.createdAt,
             lastSignInAt = entity.lastSignInAt,
             mfaEnabled = entity.mfaEnabled,
+            signInMethods = listOfNotNull("password".takeIf { entity.passwordSet }, "google".takeIf { entity.googleLinked }),
         )
 
     private fun statusOf(entity: AdminUserEntity): UserStatus =

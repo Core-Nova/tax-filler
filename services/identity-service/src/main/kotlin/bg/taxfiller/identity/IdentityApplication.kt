@@ -29,6 +29,10 @@ data class IdentityProperties(
     val delegation: Delegation = Delegation(),
     val breakGlass: BreakGlass = BreakGlass(),
     val firms: Firms = Firms(),
+    val google: Google = Google(),
+    val flags: Flags = Flags(),
+    /** Version of the terms recorded as a consent when an account is made on identity's own page (Google sign-up, GS05). */
+    val termsVersion: String = "draft",
 ) {
     data class Clients(
         val bff: Client,
@@ -128,6 +132,35 @@ data class IdentityProperties(
         val acceptPath: String = "/firm/invitations/accept",
         val portalAcceptPath: String = "/portal/invitations/accept",
         val consumerEnabled: Boolean = true,
+    )
+
+    /**
+     * Sign in with Google (GS04, ADR 0002): identity-service is an OpenID Connect client of [issuer]. Without [clientId]
+     * the Google paths do not exist; with the flag on and an https issuer a blank [clientSecret] stops the start. The
+     * discovery document is read on first use (not at start), with [connectTimeout] and [readTimeout] on every call to
+     * the provider. An interim state (link waiting for the password, sign-up waiting for the terms) lives [pendingMinutes]
+     * in the session; a link ticket from the account page [linkTicketMinutes]. [termsUrl] and [privacyUrl] are linked from
+     * the sign-up page (blank: `publicBaseUrl` + `/terms`, `/privacy`).
+     */
+    data class Google(
+        val issuer: String = "https://accounts.google.com",
+        val clientId: String = "",
+        val clientSecret: String = "",
+        val pendingMinutes: Long = 10,
+        val linkTicketMinutes: Long = 10,
+        val connectTimeout: java.time.Duration = java.time.Duration.ofSeconds(5),
+        val readTimeout: java.time.Duration = java.time.Duration.ofSeconds(10),
+        val termsUrl: String = "",
+        val privacyUrl: String = "",
+    ) {
+        /** Never prints the secret. */
+        override fun toString(): String = "Google(issuer=$issuer, clientId=${clientId.isNotBlank()})"
+    }
+
+    /** Flags switched on for everyone in this environment (keys of flags/registry.yaml), until identity reads admin-service's snapshot. */
+    data class Flags(
+        val enabled: List<String> = emptyList(),
+        val environment: String = "local",
     )
 
     /** Development-only staff accounts, see DevSeedRunner. Active only with profile dev or local. */

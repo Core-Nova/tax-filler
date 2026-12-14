@@ -78,6 +78,61 @@ enum class Msg(
         "The email or the password is not right, or the email is not confirmed yet. Look for the confirmation message in your inbox.",
     ),
 
+    // Sign in with Google (GS08). The button text follows Google's branding guidelines
+    GOOGLE_SIGN_IN("Вход с Google", "Sign in with Google"),
+    OR("или", "or"),
+    GOOGLE_LINK_PENDING(
+        "Вече има акаунт с имейла от Google. Влез веднъж с паролата му (и с кода, ако имаш втора стъпка), за да свържеш Google с него.",
+        "There is already an account with the email from Google. Sign in to it once with its password (and the code, if it has " +
+            "two-step verification) to link Google to it.",
+    ),
+    GOOGLE_ERROR_CANCELLED(
+        "Входът с Google беше прекъснат. Опитай пак или влез с имейл и парола.",
+        "Sign-in with Google was cancelled. Try again or sign in with email and password.",
+    ),
+    GOOGLE_ERROR_UNVERIFIED(
+        "Google не потвърди имейла на този акаунт. Потвърди го в Google или влез с имейл и парола.",
+        "Google has not confirmed the email of that account. Confirm it at Google or sign in with email and password.",
+    ),
+    GOOGLE_ERROR_UNAVAILABLE(
+        "Google не отговаря в момента. Опитай пак след малко или влез с имейл и парола.",
+        "Google is not answering right now. Try again in a moment or sign in with email and password.",
+    ),
+    GOOGLE_ERROR_FAILED("Входът с Google не успя. Опитай пак.", "Sign-in with Google did not work. Try again."),
+    GOOGLE_ERROR_NOT_ALLOWED(
+        "Този акаунт не може да влиза с Google. Влез с имейл и парола.",
+        "This account cannot sign in with Google. Sign in with email and password.",
+    ),
+    GOOGLE_ERROR_IN_USE("Този акаунт в Google вече е свързан с друг акаунт.", "That Google account is already linked to another account."),
+    GOOGLE_ERROR_ALREADY_LINKED(
+        "Акаунтът с този имейл вече е свързан с друг акаунт в Google. Влез с него или с имейл и парола.",
+        "The account with this email is already linked to another Google account. Sign in with that one or with email and password.",
+    ),
+
+    TERMS_TITLE("Създай акаунт с Google", "Create an account with Google"),
+    TERMS_LEAD(
+        "Ще създадем акаунт с имейла от Google. От Google взимаме само имейла, не паролата ти.",
+        "We will create an account with the email from Google. We take only the email from Google, never your password.",
+    ),
+    TERMS_ACCEPT_BEFORE("Приемам ", "I accept the "),
+    TERMS_LINK("Общите условия", "terms of service"),
+    TERMS_AND(" и съм прочел(а) ", " and have read the "),
+    PRIVACY_LINK("Политиката за поверителност", "privacy notice"),
+    TERMS_SUBMIT("Създай акаунт", "Create account"),
+    CANCEL("Откажи", "Cancel"),
+    TERMS_REQUIRED("Нужно е да приемеш условията, за да създадем акаунта.", "You need to accept the terms to create the account."),
+
+    LINK_TITLE("Свържи с Google", "Link Google"),
+    LINK_LEAD(
+        "Ще те пратим в Google. След това ще можеш да влизаш и с този акаунт в Google. Ще ти изпратим имейл за промяната.",
+        "We will send you to Google. After that you can also sign in with that Google account. We will email you about the change.",
+    ),
+    LINK_SUBMIT("Продължи към Google", "Continue to Google"),
+    LINK_EXPIRED(
+        "Връзката не важи вече или е за друг акаунт. Започни отново от страницата за сигурност.",
+        "This link no longer works or is for another account. Start again from the security page.",
+    ),
+
     LOGOUT_TITLE("Изход", "Sign out"),
     LOGOUT_LEAD("Искаш ли да излезеш от профила си?", "Do you want to sign out?"),
     LOGOUT_SUBMIT("Излез", "Sign out"),

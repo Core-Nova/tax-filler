@@ -36,6 +36,7 @@ class TemplateContentTest {
                 "email_changed_notice",
                 "new_sign_in",
                 "two_factor_changed",
+                "sign_in_method_changed",
                 "document_ready",
                 "return_unfinished",
                 "notification_digest",

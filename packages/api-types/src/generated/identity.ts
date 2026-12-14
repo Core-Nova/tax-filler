@@ -293,6 +293,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/sign-in-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My sign-in methods (GS07)
+         * @description `password` when the account has one (an account made through Google has none until it sets one through the
+         *     password reset), `google` with the time it was linked. Never Google's subject id or address. `googleAvailable`:
+         *     whether a Google link can be started now (flag `identity.google_sign_in` on and a client configured).
+         */
+        get: operations["listMySignInMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/sign-in-methods/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking Google (GS07)
+         * @description Answers the identity page the browser opens (`/login/google/link?ticket=...`, `Cache-Control: no-store`). The ticket
+         *     is 32 random bytes, single use, 10 minutes; only its SHA-256 is stored. The page also needs an identity session of
+         *     the same account in that browser (else it asks for a sign-in first, and a session of another account is refused),
+         *     then a form post, then the round trip through Google; the browser comes back to
+         *     `<web app>/account/security?google=linked` or `?google=<reason>` (`google_in_use`, `google_unverified`,
+         *     `google_not_allowed`, `google_already_linked`, `google_cancelled`, `google_unavailable`, `google_failed`). A link sends
+         *     the `sign_in_method_changed` security e-mail.
+         */
+        post: operations["startGoogleLink"];
+        /**
+         * Unlink Google (GS07)
+         * @description Refused while the account has no password (Google would be its only way in): set one through the password reset
+         *     first. Works with the flag off too. Sends the `sign_in_method_changed` security e-mail.
+         */
+        delete: operations["unlinkGoogle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users": {
         parameters: {
             query?: never;
@@ -1110,6 +1163,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/oauth2/authorization/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign in with Google, step 1 (GS04, ADR 0002)
+         * @description Sends the browser to Google: authorization code with PKCE (S256), `state` and `nonce` kept in the session, scopes
+         *     `openid email`, redirect URI `<issuer>/login/oauth2/code/google`. 404 while the flag `identity.google_sign_in` is off
+         *     or no client id is set. A sign-in for the admin client, or a session that owes its second factor, does not leave:
+         *     302 to `/login?error=google_not_allowed` or the code page. `?error=google_unavailable` when the provider's discovery
+         *     document cannot be read.
+         */
+        get: operations["startGoogleSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/login/oauth2/code/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign in with Google, the way back (GS04, GS05)
+         * @description Checks `state` against this session, redeems the code with the PKCE verifier and validates the ID token
+         *     (signature by the provider's JWKS, `iss`, `aud`, `azp`, `exp`, `iat`, `nonce`), then requires `email_verified`.
+         *     Accounts are found by Google's subject id, never by address. Known: signed in, then the second factor as after a
+         *     password. Unknown, address of an existing account: 302 `/login?google=link` (the password of that account in this
+         *     session makes the link). Unknown, new address: 302 `/login/google/terms`. Refusals: `/login?error=` `google_cancelled`,
+         *     `google_unverified`, `google_unavailable`, `google_failed`, `google_not_allowed`, `google_already_linked`,
+         *     `locked`, `unverified`. Google's tokens are not kept. 404 while the flag is off.
+         */
+        get: operations["googleCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/login/google/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Terms page of a Google sign-up (HTML, GS05)
+         * @description Needs the interim sign-up state of this session (10 minutes); otherwise 302 `/login?error=google_failed`.
+         */
+        get: operations["googleTermsPage"];
+        put?: never;
+        /**
+         * Accept the terms and create the account (GS05)
+         * @description The account gets the Google address (counted verified), no password, the consent `terms` with the configured
+         *     version and the link; `user.registered` and `user.verified` carry `method: google`. Then the sign-in finishes as
+         *     after a password.
+         */
+        post: operations["acceptGoogleTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/login/google/terms/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a Google sign-up (nothing is made) */
+        post: operations["cancelGoogleSignUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/login/google/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confirm linking Google (HTML, GS07)
+         * @description Needs an identity session of the account the ticket was made for; another account's or a used ticket is 400.
+         */
+        get: operations["googleLinkPage"];
+        put?: never;
+        /** Use the ticket and go to Google (GS07) */
+        post: operations["submitGoogleLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/logout": {
         parameters: {
             query?: never;
@@ -1556,6 +1723,29 @@ export interface components {
             /** Format: date-time */
             lastSignInAt: string | null;
             mfaEnabled: boolean;
+            /** @description GS12, how the account can sign in; never Google's subject id or address */
+            signInMethods: ("password" | "google")[];
+        };
+        SignInMethods: {
+            methods: {
+                /** @enum {string} */
+                method: "password" | "google";
+                /**
+                 * Format: date-time
+                 * @description When Google was linked; null for password
+                 */
+                linkedAt: string | null;
+            }[];
+            googleAvailable: boolean;
+        };
+        LinkStart: {
+            /**
+             * Format: uri
+             * @description `<issuer>/login/google/link?ticket=...`
+             */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         ContactPoints: {
             /** @description The verified address; null when there is none to use */
@@ -2390,6 +2580,126 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listMySignInMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Methods */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInMethods"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `user_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    startGoogleLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to send the browser */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkStart"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `owner_in_person_required`, or `not_allowed_for_staff` (staff accounts never use Google) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found` while Google is not available (flag off or no client), or `user_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `already_linked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    unlinkGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_linked` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `last_sign_in_method` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -3981,6 +4291,245 @@ export interface operations {
             };
             /** @description Redirect when this step is not pending */
             302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startGoogleSignIn: {
+        parameters: {
+            query?: {
+                purpose?: "link";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To Google, or back to the sign-in page with a reason */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google sign-in is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    googleCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Next step */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google sign-in is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    googleTermsPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description HTML form */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description No sign-up waiting */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google sign-in is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    acceptGoogleTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    /** @enum {string} */
+                    accept: "yes";
+                    _csrf?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The authorize request, or `/login?error=...` */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Terms not accepted (HTML form again) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Google sign-in is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelGoogleSignUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `/login?error=google_cancelled` */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google sign-in is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    googleLinkPage: {
+        parameters: {
+            query: {
+                ticket: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description HTML form */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Sign in first */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ticket not usable (HTML) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Google sign-in is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submitGoogleLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    ticket: string;
+                    _csrf?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description `/oauth2/authorization/google?purpose=link` */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ticket not usable (HTML) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Google sign-in is off */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

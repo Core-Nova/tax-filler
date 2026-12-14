@@ -2151,6 +2151,8 @@ export interface components {
             /** Format: date-time */
             lastSignInAt: string | null;
             mfaEnabled: boolean;
+            /** @description identity-service's sign-in methods of the account (GS12), passed through; never a Google subject id */
+            signInMethods?: ("password" | "google")[];
         };
         SystemVersions: {
             /** @example prod */

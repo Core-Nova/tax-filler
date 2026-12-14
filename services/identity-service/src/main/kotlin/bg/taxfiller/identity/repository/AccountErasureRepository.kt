@@ -62,7 +62,7 @@ class AccountErasureRepository(
             ).params(Timestamp.from(at), Timestamp.from(at), id)
             .update() == 1
 
-    /** Removes everything that hangs off the account: links, consents, second factor, recovery codes, roles. */
+    /** Removes everything that hangs off the account: links, consents, second factor, recovery codes, roles, linked outside accounts. */
     fun deleteDependents(id: UUID) {
         DEPENDENT_TABLES.forEach { table -> jdbc.sql("delete from $table where user_id = ?").param(id).update() }
     }
@@ -98,7 +98,9 @@ class AccountErasureRepository(
             deletedAt = rs.getTimestamp("deleted_at")?.toInstant(),
         )
 
-    private companion object {
-        val DEPENDENT_TABLES = listOf("one_time_token", "consent", "user_totp", "recovery_code", "role_assignment", "known_device")
+    companion object {
+        /** Every table that holds rows of one account and goes with it; `AccountDeletionTest` checks no table with `user_id` is missing. */
+        val DEPENDENT_TABLES =
+            listOf("one_time_token", "consent", "user_totp", "recovery_code", "role_assignment", "known_device", "external_identity")
     }
 }

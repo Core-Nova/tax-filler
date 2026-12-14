@@ -17,6 +17,7 @@ class TemplateCategoryTest {
             "password_changed",
             "new_sign_in",
             "two_factor_changed",
+            "sign_in_method_changed",
             "email_change_confirm",
             "email_changed_notice",
             "break_glass_opened",

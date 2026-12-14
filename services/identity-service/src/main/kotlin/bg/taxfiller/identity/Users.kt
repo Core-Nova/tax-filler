@@ -23,6 +23,9 @@ data class TokenTimes(
     val expiresAt: Instant,
 )
 
+/** The password hash of an account without a password (made through Google): not an Argon2 hash, so nothing matches it. */
+const val NO_PASSWORD = "!"
+
 data class UserRecord(
     val id: UUID,
     val email: String,
@@ -31,7 +34,13 @@ data class UserRecord(
     val status: String,
     val failedLogins: Int,
     val lockedUntil: Instant?,
-)
+) {
+    /** False for an account made through Google that never set a password, and for a deleted account. */
+    val hasPassword: Boolean get() = passwordHash.startsWith("\$argon2")
+
+    /** Locked by an admin, or for a while after failed sign-ins. */
+    fun isLocked(now: Instant): Boolean = status == "locked" || (lockedUntil?.isAfter(now) ?: false)
+}
 
 @Repository
 class UserRepository(
@@ -47,6 +56,23 @@ class UserRepository(
             .params(id, email, passwordHash)
             .update()
         jdbc.sql("insert into role_assignment (user_id, role) values (?, ?)").params(id, Role.TAX_USER.name).update()
+    }
+
+    /**
+     * An account made through an outside sign-in (GS05): the address counts as verified (the provider verified it) and
+     * there is no password ([NO_PASSWORD] never matches). False when the address is taken, also by a concurrent insert.
+     */
+    fun insertWithoutPassword(
+        id: UUID,
+        email: String,
+    ): Boolean {
+        val created =
+            jdbc
+                .sql("insert into app_user (id, email, email_verified, password_hash) values (?, ?, true, ?) on conflict do nothing")
+                .params(id, email, NO_PASSWORD)
+                .update() == 1
+        if (created) jdbc.sql("insert into role_assignment (user_id, role) values (?, ?)").params(id, Role.TAX_USER.name).update()
+        return created
     }
 
     fun findByEmail(email: String): UserRecord? =
@@ -149,6 +175,18 @@ class UserRepository(
             .params(userId, purpose, OffsetDateTime.ofInstant(since, ZoneOffset.UTC))
             .query(Int::class.java)
             .single()
+
+    /** The owner of an open token (unused, not expired), without using it; null otherwise. */
+    fun openTokenOwner(
+        tokenHash: String,
+        purpose: String,
+    ): UUID? =
+        jdbc
+            .sql("select user_id from one_time_token where token_hash = ? and purpose = ? and used_at is null and expires_at > now()")
+            .params(tokenHash, purpose)
+            .query(UUID::class.java)
+            .optional()
+            .orElse(null)
 
     /** Marks the token used and returns its owner, or null if it is unknown, expired or already used. */
     fun consumeToken(

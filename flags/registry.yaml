@@ -228,3 +228,14 @@ flags:
     default: false
     client: false
     removeBy: '2027-12-31'
+
+  # Sign in with Google (phase GS, ADR 0002): identity-service runs the OpenID Connect flow with Google and issues our own
+  # tokens. Off, or without GOOGLE_CLIENT_ID, the Google paths answer 404, no button is drawn and no link can be started;
+  # an existing link can still be removed. Read by identity-service from IDENTITY_FLAGS_ENABLED. Not firm-targeted.
+  identity.google_sign_in:
+    description: Sign in and sign up with Google on the identity pages, and linking or unlinking Google from the account
+    owner: identity
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'

@@ -56,6 +56,7 @@ class AdminMapper {
             createdAt = user.createdAt,
             lastSignInAt = user.lastSignInAt,
             mfaEnabled = user.mfaEnabled,
+            signInMethods = user.signInMethods,
         )
 
     fun toDto(session: SessionInfo) = SessionDto(session.id, session.createdAt, session.lastSeenAt, session.device)
