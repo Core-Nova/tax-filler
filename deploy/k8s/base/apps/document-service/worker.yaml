@@ -20,7 +20,7 @@ spec:
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 60 # a running scan finishes before the pod stops
+      terminationGracePeriodSeconds: 60 # a short scan finishes; a longer one is stopped and scanned again (heartbeat ends, the queue redelivers)
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

@@ -10,16 +10,16 @@ import uuid
 from functools import lru_cache
 from typing import Any
 
-import numpy as np
 import pypdfium2 as pdfium
 from anyio import to_thread
 from PIL import Image
 
 from docscan.authz import Allow, Decision, Deny, Resource
 from docscan.authz.catalogue import DELEGATE_SCOPES
+from docscan.pagepng import to_png as _png
 from docscan.pipeline import sniff
 from docscan.templates import default_templates_dir
-from docscan.upload_check import UploadRejected, inspect_upload
+from docscan.upload_check import UploadRejected, inspect_upload, render_scale
 
 from .audit import DecisionAuditor
 from .auth import DOCUMENTS_READ, DOCUMENTS_WRITE, Principal
@@ -35,7 +35,6 @@ log = logging.getLogger("docscan.service")
 
 ALLOWED_TYPES = {"application/pdf": "pdf", "image/jpeg": "jpeg", "image/png": "png"}
 PAGE_DPI = 150
-PAGE_MAX_SIDE = 2000
 DOC_TYPE_HINT_MAX = 64
 
 
@@ -345,23 +344,13 @@ class DocumentService:
 
 
 # ------------------------------------------------------------------------- rendering helpers
-def _png(img: Image.Image) -> bytes:
-    if max(img.size) > PAGE_MAX_SIDE:
-        img.thumbnail((PAGE_MAX_SIDE, PAGE_MAX_SIDE))
-    buf = io.BytesIO()
-    img.save(buf, format="PNG", optimize=False)
-    return buf.getvalue()
-
-
-def array_to_png(arr: np.ndarray) -> bytes:
-    return _png(Image.fromarray(arr))
-
-
 def render_page_png(data: bytes, n: int) -> bytes:
     if file_kind(data) == "pdf":
         pdf = pdfium.PdfDocument(data)
         try:
-            return _png(pdf[n].render(scale=PAGE_DPI / 72).to_pil().convert("RGB"))
+            width, height = pdf[n].get_size()  # a huge page is drawn smaller (K24), not in full
+            scale = render_scale(width, height, PAGE_DPI)
+            return _png(pdf[n].render(scale=scale).to_pil().convert("RGB"))
         finally:
             pdf.close()
     return _png(Image.open(io.BytesIO(data)).convert("RGB"))

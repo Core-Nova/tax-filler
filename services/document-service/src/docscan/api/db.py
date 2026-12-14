@@ -136,6 +136,14 @@ class Database:
             ).fetchall()
         return [r["id"] for r in rows]
 
+    def touch(self, doc_id: uuid.UUID | str) -> None:
+        """A scan in progress is not stuck: move ``updated_at`` of a document being read."""
+        with self.pool.connection() as c:
+            c.execute(
+                "update document set updated_at = now() where id = %s and status = 'reading'",
+                (doc_id,),
+            )
+
     def claim_requeue(
         self, doc_id: uuid.UUID | str, older_than_seconds: int, max_attempts: int
     ) -> tuple[str, dict[str, Any] | None]:

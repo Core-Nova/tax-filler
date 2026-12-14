@@ -113,3 +113,16 @@ def test_what_a_broken_stream_yields_before_its_error_counts(monkeypatch):
 
 def test_a_thirty_page_greyscale_scan_at_300_dpi_is_accepted():
     uc._check_inflation(b"%PDF-1.4\n" + flate(2480 * 3508) * 30)
+
+
+def test_the_page_image_of_a_huge_pdf_page_is_drawn_within_the_pixel_cap():
+    import io
+
+    from PIL import Image
+
+    from docscan.api.service import render_page_png
+
+    pdf = fc.blank_pdf(1, media=b"[0 0 14400 14400]")  # passes the upload check, 900 MP at 150 DPI
+    inspect_upload(pdf, 30)
+    with Image.open(io.BytesIO(render_page_png(pdf, 0))) as img:
+        assert img.width * img.height <= uc.MAX_RENDER_PIXELS

@@ -45,6 +45,8 @@ class ScanResult:
     # the straightened pages the OCR path read (field bboxes are relative to these); empty for
     # text-layer PDFs. Not part of to_dict().
     prepared_pages: list[np.ndarray] = field(default_factory=list, repr=False, compare=False)
+    # the same pages as PNG: filled by the scan child (docscan.sandbox) in place of prepared_pages
+    page_pngs: list[bytes] = field(default_factory=list, repr=False, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
         cls = self.classification

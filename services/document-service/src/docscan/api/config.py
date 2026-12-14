@@ -62,6 +62,28 @@ class Settings:
     stuck_after_seconds: int = 120
     max_scan_attempts: int = 3
     sweep_interval_seconds: int = 60
+    # K24: every scan runs in a child process (docscan.sandbox). Wall-clock limit for one file (a
+    # 30-page scan: 36 to 50 s on 1 to 12 CPUs, 202 s on 0.2 CPU; the worker keeps the job alive
+    # meanwhile, so the queue's ack wait and the sweeper's age do not limit it), address-space limit
+    # in MB (Linux only, 0 = none), scans one child serves before it is replaced, and
+    # "process" | "inline" (inline is for debugging in one process; there is no limit then).
+    scan_timeout_seconds: float = field(
+        default_factory=lambda: float(_env("SCAN_TIMEOUT_SECONDS", "600"))
+    )
+    scan_memory_limit_mb: int = field(
+        default_factory=lambda: int(_env("SCAN_MEMORY_LIMIT_MB", "8192"))
+    )
+    scan_child_max_scans: int = field(
+        default_factory=lambda: int(_env("SCAN_CHILD_MAX_SCANS", "50"))
+    )
+    # a scan stopped (time or crash) on the n-th delivery of its job rejects the document; before
+    # that the job is tried again. The count is the queue's delivery number, so a pod that died on
+    # the file counts, too. The worker tells the queue every scan_heartbeat_seconds that it lives.
+    scan_kill_deliveries: int = field(
+        default_factory=lambda: int(_env("SCAN_KILL_DELIVERIES", "2"))
+    )
+    scan_heartbeat_seconds: float = 30.0
+    scan_isolation: str = field(default_factory=lambda: _env("SCAN_ISOLATION", "process"))
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
     # decision records (PV08): the AUDIT stream and the sampling of owners' own allows
     service_name: str = "document-service"

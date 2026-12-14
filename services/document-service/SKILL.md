@@ -63,8 +63,30 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
 1. **Validate:** magic bytes (PDF, JPEG, PNG; HEIC is not accepted), ≤ 20 MB, ≤ 30 pages, ClamAV, and `docscan/upload_check.py`
    (K24): picture ≤ 64 million pixels from its header, page sides ≤ 14 400 pt, a page drawn ≤ 25 million pixels, no Flate
    stream past 48 MiB (800 MiB per file). It runs at `complete` (taxpayer uploads and firm files) and again at the start of
-   `scan()`. Not covered: other PDF filters that expand a lot (RunLength, LZW); a scan that hangs inside a parser is not
-   killed (the stuck-document sweeper fails it after the retries, `processing_timeout`).
+   `scan()`. Not covered by the header checks: other PDF filters that expand a lot (RunLength, LZW) and anything that makes
+   a parser hang; the scan child below stops those.
+
+   **Scan child (K24, `docscan/sandbox.py`):** the worker runs every scan in a child process (`ScanSandbox.scan`, same
+   signature and result as `pipeline.scan`), started with `spawn` (also on Windows). One clean child serves up to 50 scans
+   (`SCAN_CHILD_MAX_SCANS`) and is started when the worker starts. Limits: wall clock `SCAN_TIMEOUT_SECONDS` (600; a 30-page
+   OCR scan takes 36 to 50 s on 1 to 12 CPUs and 202 s on 0.2 CPU, the worker pod's request; while a scan runs the worker
+   sends `in_progress` to the queue and touches the document every 30 s, so neither the ack wait of 300 s nor the sweeper's
+   120 s apply) and, on Linux, an address-space limit
+   `SCAN_MEMORY_LIMIT_MB` (8192, 0 = none; the same scan needs 3 to 4 GB of address space on 12 cores, 0.75 GB resident; the
+   pod's own limit is what bounds resident memory). On timeout the child and the Tesseract below it are killed (own session
+   and `killpg` on Linux, `taskkill /T` on Windows); a child that dies while scanning or runs out of memory is `ScanCrash`.
+   Both are `ScanKilled`. The first stop is not held against the file (memory pressure or a loaded node can kill a good
+   scan): the job is nak'd and tried again in a fresh child; a stop on delivery `SCAN_KILL_DELIVERIES` (2) of the job
+   (the queue's own count, so a pod that died on the file counts as a try) ends the document `rejected` with failure reason `unreadable_file` (an existing problem
+   code), deletes the object as `complete` does for a rejected upload, publishes `document.failed` (status `rejected`,
+   reason `unreadable`), acks, and the file is never tried again. Everything else keeps its old path: `ScanError` fails the
+   document as `unreadable`, `OcrError`, a child that will not start, or any unexpected exception is retried (nak with
+   backoff, `processing_error` after the last delivery). The child sends the prepared pages as PNG (`ScanResult.page_pngs`, byte for byte what the worker
+   would encode; `prepared_pages` is empty), not as 260 MB of arrays: with arrays the two processes did not fit the pod's
+   1 GiB. The child ends when the worker ends (`close()`, or its parent watch
+   if the worker is killed hard) and ignores Ctrl-C. `SCAN_ISOLATION=inline` runs scans in the worker (debugging only, no
+   limits; this is an environment setting, not a registry flag). Logs carry the document id, cause (`timeout`, `crash`) and
+   exit code, never a name or content.
 2. **Text layer:** if a PDF page yields ≥ N words with sane Cyrillic ratio, use
    it. Confidence 1.0 for characters.
 3. **Preprocess (image path):** page contour detection and 4-point perspective
@@ -231,7 +253,11 @@ A failure in any step naks; the step is repeatable (M14).
   `ScanError` (the worker fails the document as `unreadable`) within 30 s; any other exception (the worker would retry it
   until `processing_error`) or a timeout fails the test.
 - Determinism test (K24): same input again, in a fresh process and under other hash seeds → identical `to_json()` and
-  identical prepared pages (`tests/test_determinism.py`).
+  identical prepared pages (`tests/test_determinism.py`); the same through the scan child (`tests/test_sandbox.py`).
+- Scan child (K24): `tests/test_sandbox.py` (hang with a grandchild process, crash, memory hog on Linux only, scan errors
+  keep their type, reuse and replacement after N scans, idle death, `close()`, worker killed hard) and
+  `tests/service/test_scan_limits.py` (hang and crash through API, queue and worker: `rejected`, object gone, one event,
+  next document `done`). Test targets are in `tests/sandbox_targets.py`.
 
 ## Data export (M14)
 

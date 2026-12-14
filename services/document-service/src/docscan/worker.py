@@ -9,6 +9,11 @@ Durable JetStream consumers:
     of firm files (docscan.firm.consumer).
 plus a periodic cleanup of ``awaiting_upload`` rows older than one hour.
 
+Every scan runs in a child process with a time and a memory limit (docscan.sandbox, K24). A file
+that makes the child hang or die is tried once more in a fresh child, and on the second stop ends
+``rejected`` (``unreadable_file``); a failure of the host (no child, no engine, no database) is
+retried as any other. A heartbeat keeps the job and the document alive during a long scan.
+
 Idempotent on (documentId, template set version): a redelivered job whose document is already
 final for the current template set does not scan again, it only re-publishes the outcome with the
 same de-duplication id (so subscribers see it once).
@@ -38,9 +43,11 @@ from .api.config import Settings
 from .api.db import FINAL_STATUSES, Database
 from .api.logs import configure as configure_logging
 from .api.logs import ctx
-from .api.service import array_to_png, requeue_if_stuck, template_set_version
+from .api.service import requeue_if_stuck, template_set_version
 from .api.storage import ObjectMissingError, Storage
+from .pagepng import array_to_png
 from .retention import cleanup_stale_uploads, delete_user_documents
+from .sandbox import ScanKilled, ScanSandbox
 
 log = logging.getLogger("docscan.worker")
 
@@ -53,6 +60,9 @@ STATUS_FROM_SCAN = {
 EVENT_FIELD_KEYS = ("key", "type", "value", "confidence", "page", "bbox", "checks")
 ERASURE_SERVICE = "document-service"
 FAIL_REASON = {"unknown": "unknown_document", "rejected": "rejected_by_checks"}
+UNREADABLE_FILE = "unreadable_file"  # problem code of the document contract (ProblemCode)
+# document.failed carries its own reasons (asyncapi): the stored code, as the event names it
+EVENT_REASON = {UNREADABLE_FILE: "unreadable"}
 
 
 class Worker:
@@ -64,9 +74,11 @@ class Worker:
         bus: Bus,
         scan_fn: Callable[..., ScanResult] = scan,
         backoff_base: float = 2.0,
+        sandbox: ScanSandbox | None = None,
     ):
         self.s, self.db, self.storage, self.bus = settings, db, storage, bus
-        self.scan_fn = scan_fn
+        self.sandbox = sandbox
+        self.scan_fn = sandbox.scan if sandbox is not None else scan_fn
         self.backoff_base = backoff_base
         self._scan_sub: Any = None
         self._user_sub: Any = None
@@ -124,6 +136,12 @@ class Worker:
             sweeper.cancel()
             cleaner.cancel()
             users.cancel()
+            await self.close()
+
+    async def close(self) -> None:
+        """Stop the scan child (and what it started). Safe to call twice."""
+        if self.sandbox is not None:
+            await to_thread.run_sync(self.sandbox.close)
 
     async def _loop(self, poll: Callable) -> None:
         while not self._stop.is_set():
@@ -176,7 +194,11 @@ class Worker:
         doc_id = None
         try:
             doc_id = str(decode(getattr(msg, "subject", ""), msg.data)["documentId"])
-            await self.process(doc_id)
+            beat = asyncio.create_task(self._keep_alive(msg, doc_id))
+            try:
+                await self.process(doc_id, deliveries)
+            finally:
+                beat.cancel()
             await msg.ack()
         except (ValueError, KeyError, TypeError):  # poison message: not retryable
             log.error("malformed scan job", extra=ctx(deliveries=deliveries))
@@ -192,8 +214,21 @@ class Worker:
             else:
                 await msg.nak(delay=min(self.backoff_base * 2 ** (deliveries - 1), 60))
 
-    async def process(self, doc_id: str) -> str:
-        """Returns the outcome: skipped | redelivered | scanned | failed."""
+    async def _keep_alive(self, msg: Any, doc_id: str) -> None:
+        """While a scan runs (a 30-page scan on one CPU takes minutes): tell the queue the job is
+        alive (its ack wait starts again) and the sweeper too (the document's ``updated_at``). A
+        worker that dies stops this, and both then notice after their own waits."""
+        while True:
+            await asyncio.sleep(self.s.scan_heartbeat_seconds)
+            try:
+                await msg.in_progress()
+                await to_thread.run_sync(self.db.touch, doc_id)
+            except Exception as exc:
+                log.warning("heartbeat failed", extra=ctx(error=type(exc).__name__))
+
+    async def process(self, doc_id: str, deliveries: int = 1) -> str:
+        """Returns the outcome: skipped | redelivered | scanned | failed | rejected. ``deliveries``
+        is the job's delivery number (1 for the first)."""
         tsv = template_set_version()
         doc = await to_thread.run_sync(self.db.get_document, doc_id)
         # "uploaded" is NOT skipped: complete() publishes the job first and marks the document
@@ -217,6 +252,17 @@ class Worker:
         except ScanError:
             await self._fail(doc, "unreadable", tsv)
             return "failed"
+        except ScanKilled as exc:
+            if deliveries < self.s.scan_kill_deliveries:
+                # the first stop may be the host (memory pressure, a node under load), not the
+                # file: try once more in a fresh child, after the usual back-off
+                log.warning(
+                    "scan stopped, tried again",
+                    extra=ctx(documentId=doc_id, cause=exc.reason, deliveries=deliveries),
+                )
+                raise
+            await self._reject_unscannable(doc, exc, tsv)
+            return "rejected"
         except ocr.OcrError:
             raise  # engine problem on this host: retry, perhaps elsewhere
         elapsed = asyncio.get_running_loop().time() - t0
@@ -252,10 +298,9 @@ class Worker:
         return "scanned"
 
     def _store_pages(self, doc: dict[str, Any], result: ScanResult) -> None:
-        for i, page in enumerate(result.prepared_pages):
-            self.storage.put(
-                self.storage.page_key(doc["storage_key"], i), array_to_png(page), "image/png"
-            )
+        pngs = result.page_pngs or [array_to_png(p) for p in result.prepared_pages]
+        for i, png in enumerate(pngs):
+            self.storage.put(self.storage.page_key(doc["storage_key"], i), png, "image/png")
 
     # ------------------------------------------------------------------ outcomes
     async def _fail(self, doc: dict[str, Any], reason: str, tsv: str) -> None:
@@ -269,6 +314,30 @@ class Worker:
                 failure_reason=reason,
             )
         )
+        await self._publish_outcome(await to_thread.run_sync(self.db.get_document, doc["id"]), None)
+
+    async def _reject_unscannable(self, doc: dict[str, Any], exc: ScanKilled, tsv: str) -> None:
+        """The scan child hung or died on this file: rejected (the contract's ``unreadable_file``),
+        the object removed as at ``complete``, no further try. Ids and the cause only in the log."""
+        log.error(
+            "scan stopped, document rejected",
+            extra=ctx(documentId=str(doc["id"]), cause=exc.reason, exitCode=exc.exit_code),
+        )
+        await to_thread.run_sync(
+            lambda: self.db.save_result(
+                doc["id"],
+                status="rejected",
+                doc_type=None,
+                template_set_version=tsv,
+                result={"reason": UNREADABLE_FILE},
+                failure_reason=UNREADABLE_FILE,
+            )
+        )
+        prefix = self.storage.document_prefix(doc["owner_id"], doc["id"])
+        try:
+            await to_thread.run_sync(self.storage.delete_prefix, prefix)
+        except Exception as err:  # the retention cleanup removes what is left
+            log.error("object not removed", extra=ctx(error=type(err).__name__))
         await self._publish_outcome(await to_thread.run_sync(self.db.get_document, doc["id"]), None)
 
     async def _give_up(self, doc_id: str | None) -> None:
@@ -312,9 +381,10 @@ class Worker:
                 self.s.event_subject("extracted"), event, msg_id=f"extracted:{doc['id']}:{tsv}"
             )
         else:
+            reason = EVENT_REASON.get(doc["failure_reason"], doc["failure_reason"] or "failed")
             await self.bus.publish(
                 self.s.event_subject("failed"),
-                {**base, "status": doc["status"], "reason": doc["failure_reason"] or "failed"},
+                {**base, "status": doc["status"], "reason": reason},
                 msg_id=f"failed:{doc['id']}:{tsv}",
             )
 
@@ -367,6 +437,17 @@ class Worker:
         )
 
 
+def build_sandbox(settings: Settings) -> ScanSandbox | None:
+    if settings.scan_isolation == "inline":
+        log.warning("scans run inside the worker: no time or memory limit")
+        return None
+    return ScanSandbox(
+        timeout=settings.scan_timeout_seconds,
+        memory_limit_mb=settings.scan_memory_limit_mb,
+        max_scans=settings.scan_child_max_scans,
+    )
+
+
 async def amain() -> None:
     settings = Settings()
     configure_logging(settings.log_level)
@@ -374,7 +455,10 @@ async def amain() -> None:
     await to_thread.run_sync(db.open)
     bus = Bus(settings)
     await bus.connect()
-    worker = Worker(settings, db, Storage(settings), bus)
+    sandbox = build_sandbox(settings)
+    if sandbox is not None:
+        await to_thread.run_sync(sandbox.start)  # imports and templates load now, not later
+    worker = Worker(settings, db, Storage(settings), bus, sandbox=sandbox)
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
@@ -384,6 +468,7 @@ async def amain() -> None:
     try:
         await worker.run()
     finally:
+        await worker.close()
         await bus.close()
         db.close()
 

@@ -105,6 +105,15 @@ Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm
   case ends in a result with a final status or a `ScanError` within 30 s), `tests/test_upload_check.py`,
   `tests/test_determinism.py` (same bytes, same JSON, in-process and in fresh processes with other hash seeds),
   `tests/service/test_hostile_uploads.py` (through the API and the worker).
+- `src/docscan/sandbox.py`: every scan of the worker runs in a child process (spawn; Windows too) with a wall-clock
+  limit and, on Linux, an address-space limit. Settings (environment): `SCAN_TIMEOUT_SECONDS` (600), `SCAN_MEMORY_LIMIT_MB`
+  (8192, Linux, 0 = none), `SCAN_CHILD_MAX_SCANS` (50, then the child is replaced), `SCAN_ISOLATION` (`process`, or
+  `inline` to debug without limits). A scan that hangs or kills the child is tried once more (`SCAN_KILL_DELIVERIES`, 2); stopped
+  again, the document ends `rejected` (`unreadable_file`) and the file is removed; a host failure is retried as before. The
+  worker keeps the job alive while it scans (`in_progress`, `updated_at` every 30 s). Measured in a container with
+  `--memory 1g --memory-swap 1g` (cgroup peak, whole worker): 30-page grey 599 MiB, colour 622 MiB, 48 MP photo 522 MiB (inline: 586,
+  553, 471); 30-page colour takes 44 s on 2 CPUs, 50 s on 1, 202 s on 0.2. The child's start-up is 2 s, once; no overhead
+  per scan beyond noise. Tests: `tests/test_sandbox.py`, `tests/service/test_scan_limits.py`.
 - `src/docscan/brokercsv.py`: reads sales of securities from our own neutral CSV (no broker layout is confirmed from a
   primary source). Columns, limits and rules are in its docstring and in SKILL.md; `tests/test_broker_csv.py`. It is not
   wired to an upload route yet.
