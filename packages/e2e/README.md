@@ -35,18 +35,28 @@ after a reload call `passSectionBreak`, because which breaks were seen is kept i
 
 - `keyboard.spec.ts` (Z02, desktop project): Tab order on Home and on a question, Space ticks a multi-choice answer,
   number keys pick a single-choice answer, Enter confirms a focused answer, to the end of a section.
-- `documents-desktop.spec.ts` (Z03, desktop project): uploads a synthetic sample of document-service's golden set
+- `documents-desktop.spec.ts` (Z03 and L06, desktop project): uploads a synthetic sample of document-service's golden set
   (`services/document-service/tests/fixtures/sb_45_1.label_value.00.pdf`, made-up values) through the file chooser and
-  checks the values beside the page image, the highlight following the field in focus. **Drag and drop is not tested:**
-  the taxpayer's documents screen has no drop target (`features/firm/components/dragDrop.ts` is the firm pipeline
-  board only).
+  checks the values beside the page image, the highlight following the field in focus. Drop tests (L06): a `DragEvent` with a `DataTransfer` of the same sample, a
+  wrong-type file and an empty file is dispatched on the drop area (three rows, one result each, summary), a drop on the
+  body is refused (`defaultPrevented`), and the "choose from your computer" button opens a multiple-file chooser whose
+  files go through the same checks.
 - `layouts.spec.ts` (Z04, desktop project): welcome, sign-in, home, a question, the block page, documents, review and
   account at 1920 and 1024 pixels wide do not scroll sideways (`desktop.ts`, `expectNoSideScroll`).
 - `accessibility.spec.ts` and `firm/accessibility-firm.spec.ts` (Q04, both projects): axe-core through
   `@axe-core/playwright` (pinned to an exact version) with the tags wcag2a, wcag2aa, wcag21a, wcag21aa and wcag22aa and
   **no rule switched off** (`a11y.ts`). A new violation fails the spec; fix the screen, do not exclude the rule.
-- Not built yet, so not tested (Z01): the three-column desktop frame with stage list, side panel and drawer. The web
-  app is one centred column on desktop (the block page aside).
+- `desktop-frame.spec.ts` (Z01, desktop project, sets its own window sizes): the questionnaire frame. At 1024 and 1920
+  pixels the stage list (240), the question column (up to 640) and the side panel (280) sit side by side, the stage
+  states are words, the panel shows the amount before the help and is no live region, the primary button is under the
+  content and left aligned; at 1280 Tab runs skip link, question column, stage list, strip, the skip link moves focus
+  into the question column and a done stage opens its first question; at 800 the column is centred, the button is 320
+  wide, the stage list is a drawer (Tab stays inside, Escape and Close give focus back to the stage name) and help is a
+  560 wide bottom sheet; resizing between 390 and 1920 keeps the question and a typed amount; the block page gets the same
+  frame (help of the question in focus in the panel); 390 keeps the phone layout. axe runs on every state. With
+  `SHOTS_DIR=<folder>` set the spec saves a screenshot per size.
+- Earlier question screens stay in the page (hidden) while a person walks on, so specs that look for a test id which
+  every question screen has (for example `skip-link`, `stage-open-*`) select the visible one with `>> visible=true`.
 
 ## Configuration
 

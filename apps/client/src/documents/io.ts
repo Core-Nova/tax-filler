@@ -23,30 +23,42 @@ export function isMobileWeb(): boolean {
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
 
-/**
- * Opens the browser's file chooser. Resolves with null when the user cancels. Must be called
- * from a tap handler, or the browser blocks the chooser.
- */
-export function pickFile(options: { capture?: boolean } = {}): Promise<PickedFile | null> {
-  if (Platform.OS !== 'web') return Promise.resolve(null);
+function asPicked(f: File): PickedFile {
+  return { name: f.name, type: f.type, size: f.size, blob: f };
+}
+
+/** Opens a hidden file input and resolves with what was chosen (nothing when cancelled). */
+function chooseFiles(options: { capture?: boolean; multiple?: boolean }): Promise<PickedFile[]> {
+  if (Platform.OS !== 'web') return Promise.resolve([]);
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'application/pdf,image/jpeg,image/png';
+    input.multiple = options.multiple === true;
     if (options.capture) input.setAttribute('capture', 'environment');
     input.style.display = 'none';
-    const done = (file: PickedFile | null) => {
+    const done = (files: PickedFile[]) => {
       input.remove();
-      resolve(file);
+      resolve(files);
     };
-    input.addEventListener('change', () => {
-      const f = input.files?.[0];
-      done(f ? { name: f.name, type: f.type, size: f.size, blob: f } : null);
-    });
-    input.addEventListener('cancel', () => done(null));
+    input.addEventListener('change', () => done(Array.from(input.files ?? []).map(asPicked)));
+    input.addEventListener('cancel', () => done([]));
     document.body.appendChild(input);
     input.click();
   });
+}
+
+/**
+ * Opens the browser's file chooser. Resolves with null when the user cancels. Must be called
+ * from a tap handler, or the browser blocks the chooser.
+ */
+export async function pickFile(options: { capture?: boolean } = {}): Promise<PickedFile | null> {
+  return (await chooseFiles(options))[0] ?? null;
+}
+
+/** The same chooser for several files at once (the drop area's "choose from your computer"). */
+export function pickFiles(): Promise<PickedFile[]> {
+  return chooseFiles({ multiple: true });
 }
 
 /** PUT with progress; fetch cannot report upload progress, XHR can. */

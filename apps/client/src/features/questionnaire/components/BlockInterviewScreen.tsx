@@ -9,7 +9,7 @@ import { OutcomeScreen } from './OutcomeScreen';
 import { SectionBreakGate } from './SectionBreakGate';
 import { SectionDoneScreen } from './SectionDoneScreen';
 
-/** From an end screen: to the block page of the question named (the one before it, or the one that decided it). */
+/** To the page of the question named: from an end screen, or from a done stage of the stage list. */
 function goBackTo(router: ReturnType<typeof useRouter>, at: string | undefined): void {
   if (at) router.push(interviewPath(at) as Href);
 }
@@ -60,6 +60,8 @@ export function BlockInterviewScreen({ routeKey }: { routeKey: string | undefine
       <BlockPageScreen
         step={step}
         page={step.page}
+        caseId={data.case.id}
+        onOpenQuestion={(key) => goBackTo(router, key)}
         currency={data.case.currency}
         busyKeys={block.busyKeys}
         errors={block.errors}

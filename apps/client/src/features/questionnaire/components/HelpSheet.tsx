@@ -8,7 +8,7 @@ const PANEL_WIDTH = 420;
 
 /**
  * "Why do we ask?": the question's help text from the server in a sheet. On a phone it rises from
- * the bottom; from the desktop width it is a panel on the right. Escape, the backdrop and the
+ * the bottom (560 wide from the tablet width); from the desktop width it is a panel on the right. Escape, the backdrop and the
  * Close button all close it, and focus stays inside while it is open (the modal does that).
  */
 export function HelpSheet({
@@ -24,6 +24,7 @@ export function HelpSheet({
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const side = width >= breakpoints.desktop;
+  const tablet = !side && width >= breakpoints.tablet;
   return (
     <Modal
       visible={visible}
@@ -36,7 +37,7 @@ export function HelpSheet({
         style={{
           flex: 1,
           justifyContent: side ? 'flex-start' : 'flex-end',
-          alignItems: side ? 'flex-end' : 'stretch',
+          alignItems: side ? 'flex-end' : tablet ? 'center' : 'stretch',
         }}
       >
         <Tap
@@ -66,6 +67,7 @@ export function HelpSheet({
             ...(side
               ? { width: PANEL_WIDTH, maxWidth: '100%', height: '100%' }
               : {
+                  ...(tablet ? { width: size.phoneColumn, maxWidth: '100%' } : {}),
                   maxHeight: '80%',
                   borderTopLeftRadius: radius.card,
                   borderTopRightRadius: radius.card,

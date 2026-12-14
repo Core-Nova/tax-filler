@@ -63,7 +63,7 @@ test('the home screen: Tab reaches the language switch, then Start, and Enter op
   await expect(page.getByRole('progressbar')).toBeVisible();
 });
 
-test('a multi-choice question: focus runs help, why, answers in order, Continue last; Space ticks', async ({
+test('a multi-choice question: focus runs skip link, answers in order, Continue last; Space ticks', async ({
   page,
 }) => {
   await startWithKeyboard(page);
@@ -73,7 +73,9 @@ test('a multi-choice question: focus runs help, why, answers in order, Continue 
     .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid') ?? ''));
   expect(order.length).toBeGreaterThan(2);
   const toFirst = await tabTo(page, order[0]!);
-  expect(toFirst).toEqual(['help-top', 'help-link', order[0]]);
+  // Z01: the skip link comes first; on a desktop the explanation is in the side panel (no "why" link),
+  // and the strip's Help comes after the columns
+  expect(toFirst).toEqual(['skip-link', order[0]]);
 
   // Space ticks the focused answer; only then is Continue a stop on the way
   await page.keyboard.press('Space');

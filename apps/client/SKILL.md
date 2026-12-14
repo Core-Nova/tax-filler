@@ -325,11 +325,21 @@ M1 to M4 are one route: the question renderer picks the component from the
 question `type`. Filing is out of scope, so there are no `pay` or `file` routes
 yet, whatever the Structure block above lists.
 
-Layout by width (the questionnaire itself is a single 560 column at every width since the 2026-11-16 design; the three-column layout below is for later screens): under 600 phone; 600 to 1023 phone layout centred at 560 with
-the stage list behind a menu button; 1024 and up three columns (stage list 240,
-question column up to 640, side panel 280) where a whole block of questions is
-one page. Desktop has no camera: file upload, drag and drop, and a QR hand-off
-to the phone.
+Layout by width (the questionnaire, Z01): under 600 the phone layout, unchanged; 600 to 1023 one centred column of at
+most 560 with a "Skip to the question" link, the primary button 320 wide and centred under the content, the stage list as
+a drawer opened from the stage name in the progress header (focus trapped, Escape closes, focus returns to the stage
+name) and help as a 560 wide bottom sheet; 1024 and up three columns (stage list 240, question column up to 640, side
+panel 280), the primary button 320 wide under the content, left aligned, help in the side panel instead of the sheet.
+The code is `features/questionnaire/components/InterviewFrame.tsx` (layout and source order: skip link, question column,
+stage list, side panel, then the strip, which `order` puts back on top), `StageList`, `StageDrawer`, `SidePanel`,
+`SkipLink`, the hooks `useInterviewFrame`, `useFrameSide`, `useFrameMode` and the pure `model/frameLayout.ts`. The tree
+has the same shape at every width, so a resize keeps the question and what was typed. The frame is web only
+(`useFrameMode.native.ts` returns the phone layout). The stage list shows each stage as "done", "current" or "not
+started" in words; a done stage is a button only when the app has seen one of its questions in this session
+(`stepMemory.rememberBlockEntry`; blocks carry no question key and the BFF has no endpoint for it), after a reload it is
+text. The side panel shows the amount (`EstimateBanner` from `useReviewPeek`, read again after each answer, not a live
+region) first, then the help of the question in focus. Desktop also has file upload with drag and drop (documents
+screen, `features/documents`) and a QR hand-off to the phone.
 
 Accessibility contract for every screen: the question is first in reading
 order; answers announce position and selected state; links and icon buttons have

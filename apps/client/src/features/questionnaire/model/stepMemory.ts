@@ -10,6 +10,8 @@ let known: { userId: string; caseId: string } | undefined;
 let handoff: InterviewResponse | undefined;
 /** Questions whose section-done screen the person has already seen in this session. */
 const sectionsSeen = new Set<string>();
+/** First question seen in each block of a case, so a done stage in the stage list can be opened. */
+const blockEntries = new Map<string, string>();
 
 /** The case id found earlier in this session for this user. */
 export function rememberedCase(userId: string): string | undefined {
@@ -24,7 +26,17 @@ export function forgetCase(): void {
   known = undefined;
   handoff = undefined;
   sectionsSeen.clear();
+  blockEntries.clear();
 }
+
+/** Notes the first question seen in a block of a case (a block key and a question key, no answers). */
+export function rememberBlockEntry(caseId: string, blockKey: string, questionKey: string): void {
+  const id = `${caseId}:${blockKey}`;
+  if (!blockEntries.has(id)) blockEntries.set(id, questionKey);
+}
+
+export const blockEntryOf = (caseId: string, blockKey: string): string | undefined =>
+  blockEntries.get(`${caseId}:${blockKey}`);
 
 export const sectionSeen = (questionKey: string): boolean => sectionsSeen.has(questionKey);
 export const markSectionSeen = (questionKey: string): void => {

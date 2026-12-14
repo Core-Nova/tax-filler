@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
+import { useFrameMode } from '../hooks/useFrameMode';
 import { LinkButton, Text } from '../../../components/ui';
 import { localText } from '../../../interview/logic';
 import type { Question } from '../../../interview/types';
@@ -11,7 +12,8 @@ import { HelpSheet } from './HelpSheet';
 /**
  * What stands above the answers: Mara (56) with her line when the guide is on, the question in
  * the serif heading, and the "Why do we ask?" link that opens the explanation in place.
- * The question is the only level-1 heading on the screen.
+ * The question is the only level-1 heading on the screen. On a desktop the explanation is in the
+ * side panel, so the link and the sheet are not shown.
  */
 export function QuestionHeading({
   question,
@@ -27,7 +29,8 @@ export function QuestionHeading({
   const { lang, t } = useI18n();
   const { width } = useWindowDimensions();
   const [helpOpen, setHelpOpen] = useState(false);
-  const help = localText(question.help, lang);
+  const helpInPanel = useFrameMode() === 'desktop';
+  const help = helpInPanel ? '' : localText(question.help, lang);
   const variant = width >= breakpoints.desktop ? 'questionLarge' : 'question';
   return (
     <View style={{ gap: space.lg, alignItems: 'center' }}>

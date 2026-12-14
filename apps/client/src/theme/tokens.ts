@@ -146,6 +146,11 @@ export const size = {
   contentWidth: 640,
   phoneColumn: 560,
   wideColumn: 1120,
+  /** Questionnaire frame from 1024 px: the stage list on the left and the side panel on the right. */
+  stageList: 240,
+  sidePanel: 280,
+  /** The primary button of the questionnaire frame (tablet and desktop). */
+  frameButton: 320,
 } as const;
 
 export const breakpoints = { tablet: 600, desktop: 1024 } as const;

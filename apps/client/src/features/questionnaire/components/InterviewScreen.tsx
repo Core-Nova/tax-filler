@@ -75,6 +75,8 @@ function QuestionPerScreen({ routeKey }: { routeKey: string | undefined }) {
         step={data.step}
         question={question}
         currency={data.case.currency}
+        caseId={data.case.id}
+        onOpenQuestion={(key) => void goTo(key)}
         stored={step.pendingValue ?? data.currentValue}
         busy={busy}
         serverError={serverError}

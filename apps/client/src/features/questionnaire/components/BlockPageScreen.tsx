@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, ScrollView, View, findNodeHandle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { AccessibilityInfo, Platform, View, findNodeHandle } from 'react-native';
 import { Card, LinkButton, PrimaryButton, Text } from '../../../components/ui';
 import { QuestionRenderer } from '../../../interview/QuestionRenderer';
 import { localText } from '../../../interview/logic';
@@ -8,8 +7,12 @@ import type { AnswerValue, BlockPage, Question, Step } from '../../../interview/
 import { useColors, useI18n } from '../../../providers';
 import { size, space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
+import { useFrameMode } from '../hooks/useFrameMode';
+import { useInterviewFrame } from '../hooks/useInterviewFrame';
 import { focusTarget, hasPreviousBlock, isPageComplete } from '../model/blockPage';
 import { stageLine, stageOf } from '../model/stage';
+import { FRAME_MAX } from '../model/frameLayout';
+import { InterviewFrame } from './InterviewFrame';
 import { TopHelp } from './QuestionScreen';
 import { ReassuranceStrip } from './ReassuranceStrip';
 import { StageProgress } from './StageProgress';
@@ -18,6 +21,10 @@ export interface BlockPageScreenProps {
   step: Step;
   page: BlockPage;
   currency: string;
+  /** The case, for the stage list and the running amount in the side panel. */
+  caseId?: string;
+  /** Opens an answered question (a done stage of the stage list); left out, stages are not links. */
+  onOpenQuestion?: (key: string) => void;
   /** Keys whose answer is being saved right now. */
   busyKeys: string[];
   /** Error code of the last failed save, under the field that caused it. */
@@ -77,7 +84,8 @@ function useFocusNewFollowUp(
 function PageQuestionHeading({ question }: { question: Question }) {
   const { lang, t } = useI18n();
   const [helpOpen, setHelpOpen] = useState(false);
-  const help = localText(question.help, lang);
+  const helpInPanel = useFrameMode() === 'desktop';
+  const help = helpInPanel ? '' : localText(question.help, lang);
   return (
     <View style={{ gap: space.sm }}>
       <Text
@@ -126,19 +134,31 @@ function BackRow({ show, onBack }: { show: boolean; onBack: () => void }) {
   );
 }
 
+/** Box of the Next button: full width on a phone, 320 wide under the content elsewhere. */
+function buttonBox(at: 'start' | 'centre' | 'phone') {
+  if (at === 'phone') return {};
+  return {
+    width: size.frameButton,
+    maxWidth: '100%',
+    alignSelf: at === 'start' ? 'flex-start' : 'center',
+  } as const;
+}
+
 function NextButton({
   complete,
   loading,
+  align,
   onNext,
 }: {
   complete: boolean;
   loading: boolean;
+  align: 'start' | 'centre' | 'phone';
   onNext: () => void;
 }) {
   const { t } = useI18n();
   const reason = t('interview.nextWhy');
   return (
-    <View style={{ gap: space.sm, paddingTop: space.md }}>
+    <View style={{ gap: space.sm, paddingTop: space.md, ...buttonBox(align) }}>
       <PrimaryButton
         testID="next"
         label={t('interview.next')}
@@ -157,10 +177,21 @@ function NextButton({
   );
 }
 
+/** Style of the page column on a phone and a tablet; a desktop adds the margins of the frame. */
+const columnStyle = {
+  width: '100%',
+  maxWidth: size.contentWidth,
+  paddingHorizontal: size.screenPadding,
+  paddingTop: space.lg,
+  paddingBottom: space.xl,
+  gap: space.lg,
+} as const;
+
 /**
  * Desktop: a whole block of questions on one page, in the 640 column, each with the renderer the
  * phone uses. Answers are posted as they are given; the page re-renders from the server's
- * response, so follow-ups appear in place and answers that no longer apply disappear.
+ * response, so follow-ups appear in place and answers that no longer apply disappear. From 1024
+ * the page sits in the questionnaire frame: stage list left, running amount and help right.
  */
 export function BlockPageScreen(props: BlockPageScreenProps) {
   const { step, page, currency, busyKeys, errors, pageError, navigating } = props;
@@ -168,6 +199,7 @@ export function BlockPageScreen(props: BlockPageScreenProps) {
   const { t, lang, errorText } = useI18n();
   const guideOn = useFlag('questionnaire.guide');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [focused, setFocused] = useState<string | undefined>(undefined);
   const groups = useRef<Record<string, GroupNode | null>>({});
   useFocusNewFollowUp(page, groups);
 
@@ -175,80 +207,89 @@ export function BlockPageScreen(props: BlockPageScreenProps) {
   const stage = first ? stageOf(step, first, lang) : undefined;
   const block = step.blocks.find((b) => b.key === page.block);
   const guideLine = guideOn ? localText(block?.guide, lang) : '';
+  const inFocus = page.questions.find((q) => q.key === focused) ?? first;
+  const frame = useInterviewFrame({
+    step,
+    caseId: props.caseId,
+    currency,
+    inView: first ? { block: page.block, key: first.key } : undefined,
+    goToQuestion: props.onOpenQuestion,
+    help: inFocus ? localText(inFocus.help, lang) : '',
+  });
+  const buttonAt =
+    frame.mode === 'desktop' ? 'start' : frame.mode === 'tablet' ? 'centre' : 'phone';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <ReassuranceStrip helpOpen={helpOpen} onHelp={() => setHelpOpen((o) => !o)} />
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ alignItems: 'center' }}
-        keyboardShouldPersistTaps="handled"
-      >
+    <InterviewFrame
+      mode={frame.mode}
+      strip={
+        <ReassuranceStrip
+          helpOpen={helpOpen}
+          onHelp={() => setHelpOpen((o) => !o)}
+          {...(frame.mode === 'desktop' ? { maxWidth: FRAME_MAX } : {})}
+        />
+      }
+      stages={frame.stages}
+      panel={frame.panel}
+      columnStyle={columnStyle}
+      columnTestID="block-page"
+      scroll
+    >
+      {helpOpen ? <TopHelp onHome={props.onHome} onClose={() => setHelpOpen(false)} /> : null}
+      <StageProgress
+        progress={step.progress}
+        stageText={stage ? stageLine(stage, t('interview.optionCount')) : ''}
+        showAvatar={guideOn}
+        {...(frame.stageButton ? { stageButton: frame.stageButton } : {})}
+      />
+      <BackRow show={hasPreviousBlock(step, page)} onBack={props.onBack} />
+      <Text variant="title" accessibilityRole="header" testID="block-title">
+        {block ? localText(block.title, lang) : ''}
+      </Text>
+      {guideLine ? (
+        <Text color={colors.textSecondary} testID="guide-line">
+          {guideLine}
+        </Text>
+      ) : null}
+      {page.questions.map((q) => (
         <View
-          testID="block-page"
-          style={{
-            width: '100%',
-            maxWidth: size.contentWidth,
-            paddingHorizontal: size.screenPadding,
-            paddingTop: space.lg,
-            paddingBottom: space.xl,
-            gap: space.lg,
+          key={q.key}
+          ref={(node) => {
+            groups.current[q.key] = node as GroupNode | null;
           }}
+          role="group"
+          aria-label={localText(q.text, lang)}
+          testID={`question-${q.key}`}
+          focusable
+          tabIndex={-1}
+          onFocus={() => setFocused(q.key)}
+          style={{ gap: space.md }}
         >
-          {helpOpen ? <TopHelp onHome={props.onHome} onClose={() => setHelpOpen(false)} /> : null}
-          <StageProgress
-            progress={step.progress}
-            stageText={stage ? stageLine(stage, t('interview.optionCount')) : ''}
-            showAvatar={guideOn}
+          <QuestionRenderer
+            key={q.key}
+            inline
+            question={q}
+            currency={currency}
+            stored={page.values[q.key] ?? null}
+            serverError={errors[q.key]}
+            busy={busyKeys.includes(q.key)}
+            header={<PageQuestionHeading question={q} />}
+            onSubmit={(v) => props.onAnswer(q.key, v)}
           />
-          <BackRow show={hasPreviousBlock(step, page)} onBack={props.onBack} />
-          <Text variant="title" accessibilityRole="header" testID="block-title">
-            {block ? localText(block.title, lang) : ''}
-          </Text>
-          {guideLine ? (
-            <Text color={colors.textSecondary} testID="guide-line">
-              {guideLine}
-            </Text>
-          ) : null}
-          {page.questions.map((q) => (
-            <View
-              key={q.key}
-              ref={(node) => {
-                groups.current[q.key] = node as GroupNode | null;
-              }}
-              role="group"
-              aria-label={localText(q.text, lang)}
-              testID={`question-${q.key}`}
-              focusable
-              tabIndex={-1}
-              style={{ gap: space.md }}
-            >
-              <QuestionRenderer
-                key={q.key}
-                inline
-                question={q}
-                currency={currency}
-                stored={page.values[q.key] ?? null}
-                serverError={errors[q.key]}
-                busy={busyKeys.includes(q.key)}
-                header={<PageQuestionHeading question={q} />}
-                onSubmit={(v) => props.onAnswer(q.key, v)}
-              />
-            </View>
-          ))}
-          {pageError ? (
-            <Text
-              variant="label"
-              color={colors.error}
-              accessibilityRole="alert"
-              testID="page-error"
-            >
-              {`⚠ ${errorText(pageError)}`}
-            </Text>
-          ) : null}
-          <NextButton complete={isPageComplete(page)} loading={navigating} onNext={props.onNext} />
         </View>
-      </ScrollView>
-    </SafeAreaView>
+      ))}
+      {pageError ? (
+        <Text variant="label" color={colors.error} accessibilityRole="alert" testID="page-error">
+          {`⚠ ${errorText(pageError)}`}
+        </Text>
+      ) : null}
+      <NextButton
+        complete={isPageComplete(page)}
+        loading={navigating}
+        align={buttonAt}
+        onNext={props.onNext}
+      />
+      {frame.drawer}
+    </InterviewFrame>
   );
 }

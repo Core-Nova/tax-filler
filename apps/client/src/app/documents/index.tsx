@@ -1,15 +1,14 @@
 import { type Href, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, View, useWindowDimensions } from 'react-native';
-import { ApiError, TAX_YEAR } from '../../api/client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, useWindowDimensions } from 'react-native';
+import { TAX_YEAR } from '../../api/client';
 import { nextAfter } from '../../features/finish/api/loaders';
-import { RepeaterTile } from '../../components/RepeaterTile';
 import { LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../../components/ui';
 import { CaptureSheet } from '../../documents/CaptureSheet';
 import { HandoffPanel } from '../../documents/HandoffPanel';
 import { handoffCodeFrom, redeemHandoffCase } from '../../documents/handoff';
 import { useFlag } from '../../features/flags/useFlag';
-import { type PickedFile, sessionMemory, uploadDocument } from '../../documents/io';
+import { type PickedFile, canPickFiles, sessionMemory, uploadDocument } from '../../documents/io';
 import {
   POLL_INTERVAL_MS,
   type Tile,
@@ -17,16 +16,20 @@ import {
   buildTiles,
   fill,
   shouldPoll,
-  stateWords,
   tileAction,
-  tileDisplayTitle,
-  tileTitle,
   trackFirstSeen,
 } from '../../documents/logic';
 import type { DocumentsResponse } from '../../documents/types';
-import type { MessageKey } from '../../i18n/messages';
 import { useAuth, useColors, useI18n } from '../../providers';
-import { localText } from '../../interview/logic';
+import { DocumentDropZone } from '../../features/documents/components/DocumentDropZone';
+import { DocumentGroups } from '../../features/documents/components/DocumentGroups';
+import {
+  DocumentsLoadFailed,
+  DocumentsLoading,
+} from '../../features/documents/components/DocumentsStates';
+import { useScrollToFocus } from '../../features/documents/hooks/useScrollToFocus';
+import { tileGroups } from '../../features/documents/model/groups';
+import { codeOf } from '../../features/documents/model/uploadErrors';
 import { breakpoints, space } from '../../theme/tokens';
 
 type Load = { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready' };
@@ -40,28 +43,21 @@ interface Target {
   edit?: boolean;
 }
 
-function codeOf(e: unknown): string {
-  if (e instanceof ApiError) return e.code;
-  if (e instanceof Error && e.message === 'upload_failed') return 'upload_failed';
-  return 'generic';
-}
-
 export default function DocumentsScreen() {
   const { api, state } = useAuth();
-  const { t, lang, errorText } = useI18n();
+  const { t, errorText } = useI18n();
   const colors = useColors();
   const router = useRouter();
   const { focus, handoff } = useLocalSearchParams<{ focus?: string; handoff?: string }>();
   const handoffOn = useFlag('documents.qr_handoff');
-  const desktop = useWindowDimensions().width >= breakpoints.desktop;
+  const { width } = useWindowDimensions();
+  const desktop = width >= breakpoints.desktop;
+  // the drop area is for a computer: web, from the tablet width
+  const wide = width >= breakpoints.tablet;
   const [phonePanel, setPhonePanel] = useState(false);
   // the code of a QR hand-off is traded once; a second render or focus never presents it again
   const handoffUsed = useRef(false);
   const [handedOff, setHandedOff] = useState(false);
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  // where the tile named by `?focus=` sits, so the page can scroll to it once
-  const spots = useRef({ group: {} as Record<string, number>, tile: 0, groupKey: '', done: false });
-
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [data, setData] = useState<DocumentsResponse | null>(null);
   const [uploads, setUploads] = useState<Record<string, number>>({});
@@ -128,19 +124,7 @@ export default function DocumentsScreen() {
     return () => clearInterval(timer);
   }, [polling, refresh]);
 
-  useEffect(() => {
-    if (!focus || load.status !== 'ready' || spots.current.done) return;
-    const timer = setTimeout(() => {
-      const { group, tile, groupKey } = spots.current;
-      if (!groupKey) return;
-      spots.current.done = true;
-      scrollRef.current?.scrollTo({
-        y: Math.max(0, (group[groupKey] ?? 0) + tile - space.lg),
-        animated: false,
-      });
-    }, 50);
-    return () => clearTimeout(timer);
-  }, [focus, load.status]);
+  const { scrollRef, spots } = useScrollToFocus(focus, load.status === 'ready');
 
   async function onFile(file: PickedFile, docType: string | undefined) {
     const id = caseId.current;
@@ -208,35 +192,13 @@ export default function DocumentsScreen() {
     }
   }
 
-  if (load.status === 'loading') {
-    return (
-      <Screen>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.brand} accessibilityLabel={t('common.loading')} />
-        </View>
-      </Screen>
-    );
-  }
-
+  if (load.status === 'loading') return <DocumentsLoading />;
   if (load.status === 'error' || !data) {
-    const code = load.status === 'error' ? load.code : 'generic';
     return (
-      <Screen
-        footer={
-          <>
-            <PrimaryButton
-              testID="retry"
-              label={t('common.tryAgain')}
-              onPress={() => void refresh()}
-            />
-            <LinkButton label={t('interview.home')} onPress={() => router.replace('/')} />
-          </>
-        }
-      >
-        <Text variant="title" accessibilityRole="header" testID="load-error">
-          {errorText(code)}
-        </Text>
-      </Screen>
+      <DocumentsLoadFailed
+        code={load.status === 'error' ? load.code : 'generic'}
+        onRetry={() => void refresh()}
+      />
     );
   }
 
@@ -247,23 +209,7 @@ export default function DocumentsScreen() {
     retriedAt: sessionMemory.retriedAt,
   });
   const addMore = addAnotherTypes(data.required, tiles);
-  const groups: { key: string; title: MessageKey; tiles: Tile[] }[] = [
-    {
-      key: 'required',
-      title: 'documents.sectionRequired',
-      tiles: tiles.filter((x) => x.section === 'required'),
-    },
-    {
-      key: 'optional',
-      title: 'documents.sectionOptional',
-      tiles: tiles.filter((x) => x.section === 'optional'),
-    },
-    {
-      key: 'extra',
-      title: 'documents.sectionOther',
-      tiles: tiles.filter((x) => x.section === 'extra'),
-    },
-  ];
+  const groups = tileGroups(tiles);
 
   return (
     <Screen
@@ -313,6 +259,13 @@ export default function DocumentsScreen() {
             />
           )
         ) : null}
+        {canPickFiles && wide ? (
+          <DocumentDropZone
+            api={api}
+            caseId={() => caseId.current}
+            onUploaded={() => void refresh(true)}
+          />
+        ) : null}
         {handedOff ? (
           <Text aria-live="polite" color={colors.textSecondary} testID="documents-handoff">
             {t('documents.handoff.done')}
@@ -328,74 +281,18 @@ export default function DocumentsScreen() {
             {fill(t('documents.removed'), { title: status })}
           </Text>
         ) : null}
-        {groups
-          .filter((g) => g.tiles.length > 0)
-          .map((g) => (
-            <View
-              key={g.key}
-              style={{ gap: space.md }}
-              testID={`group-${g.key}`}
-              onLayout={(e) => {
-                spots.current.group[g.key] = e.nativeEvent.layout.y;
-              }}
-            >
-              <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
-                {t(g.title)}
-              </Text>
-              {g.tiles.map((tile) => {
-                const base = tileTitle(tile, lang, t('documents.other'));
-                const title = tileDisplayTitle(base, tile);
-                const stateWord = stateWords(tile, t(`tile.${tile.state}` as MessageKey));
-                // a slow tile is also the "Try again" button
-                const words =
-                  tile.state === 'slow' ? `${stateWord}. ${t('common.tryAgain')}` : stateWord;
-                const hit = focus !== undefined && (tile.docType === focus || tile.key === focus);
-                return (
-                  <View
-                    key={tile.key}
-                    onLayout={
-                      hit
-                        ? (e) => {
-                            spots.current.tile = e.nativeEvent.layout.y;
-                            spots.current.groupKey = g.key;
-                          }
-                        : undefined
-                    }
-                  >
-                    <RepeaterTile
-                      tile={tile}
-                      title={title}
-                      stateLabel={words}
-                      actionable={tileAction(tile.state) !== 'none'}
-                      highlighted={hit}
-                      onPress={() => press(tile, base)}
-                      onEdit={() =>
-                        setTarget({
-                          docType: tile.docType,
-                          title: base,
-                          failedId: tile.doc?.documentId,
-                          edit: true,
-                        })
-                      }
-                      onRemove={() => removeDocument(tile.doc?.documentId ?? '', title)}
-                    />
-                  </View>
-                );
-              })}
-              {addMore
-                .filter((r) => (r.required ? 'required' : 'optional') === g.key)
-                .map((r) => (
-                  <SecondaryButton
-                    key={r.docType}
-                    testID={`add-another-${r.docType}`}
-                    label={fill(t('documents.addAnother'), { title: localText(r.title, lang) })}
-                    onPress={() =>
-                      setTarget({ docType: r.docType, title: localText(r.title, lang) })
-                    }
-                  />
-                ))}
-            </View>
-          ))}
+        <DocumentGroups
+          groups={groups}
+          addMore={addMore}
+          focus={focus}
+          spots={spots}
+          onPress={press}
+          onEdit={(tile, title) =>
+            setTarget({ docType: tile.docType, title, failedId: tile.doc?.documentId, edit: true })
+          }
+          onRemove={removeDocument}
+          onAddAnother={(docType, title) => setTarget({ docType, title })}
+        />
         <SecondaryButton
           testID="add-something-else"
           label={t('documents.addElse')}

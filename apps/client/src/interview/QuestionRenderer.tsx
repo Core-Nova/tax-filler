@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { PrimaryButton, Text } from '../components/ui';
 import { useColors, useI18n } from '../providers';
-import { space } from '../theme/tokens';
+import { size, space } from '../theme/tokens';
 import { MultiChoice, SingleChoice } from './choices';
 import { consume, isEditableTarget, isOtherControl, isPlainEnter, useKeydown } from './keyboard';
 import {
@@ -38,6 +38,7 @@ export function QuestionRenderer({
   busy,
   header,
   inline = false,
+  buttonAt = 'phone',
   onSubmit,
 }: {
   question: Question;
@@ -52,6 +53,11 @@ export function QuestionRenderer({
    * when they lose focus, a country when it is picked, a multi-choice with its own confirm button.
    */
   inline?: boolean;
+  /**
+   * Where the primary button sits. `phone` (default): pinned to the bottom, full width.
+   * `start` (desktop) and `centre` (tablet): right under the content, 320 wide.
+   */
+  buttonAt?: 'phone' | 'start' | 'centre';
   onSubmit: (value: AnswerValue) => void;
 }) {
   const { lang, t, errorText } = useI18n();
@@ -202,10 +208,11 @@ export function QuestionRenderer({
     );
   }
 
+  const framed = buttonAt !== 'phone';
   return (
-    <View style={{ flex: 1 }}>
+    <View style={framed ? { flexShrink: 1 } : { flex: 1 }}>
       <ScrollView
-        style={{ flex: 1 }}
+        style={framed ? { flexGrow: 0, flexShrink: 1 } : { flex: 1 }}
         contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}
         keyboardShouldPersistTaps="handled"
       >
@@ -213,7 +220,7 @@ export function QuestionRenderer({
         {field}
         {errorLine}
       </ScrollView>
-      <View style={{ gap: space.sm, paddingTop: space.md }}>
+      <View style={{ gap: space.sm, paddingTop: space.md, ...buttonBox(buttonAt) }}>
         {needsContinue ? (
           <PrimaryButton
             testID="continue"
@@ -226,6 +233,16 @@ export function QuestionRenderer({
       </View>
     </View>
   );
+}
+
+/** Box of the primary button: full width on a phone, 320 wide under the content elsewhere. */
+function buttonBox(at: 'phone' | 'start' | 'centre') {
+  if (at === 'phone') return {};
+  return {
+    width: size.frameButton,
+    maxWidth: '100%',
+    alignSelf: at === 'start' ? 'flex-start' : 'center',
+  } as const;
 }
 
 const emptyDate: DateParts = { day: '', month: '', year: '' };

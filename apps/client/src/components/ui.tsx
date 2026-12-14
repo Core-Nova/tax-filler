@@ -53,7 +53,10 @@ export const minTap = { minHeight: size.minTapTarget, minWidth: size.minTapTarge
  * The one pressable of the app: same as `Pressable`, but its box is never smaller than the
  * minimum tap target. Features import this, never `Pressable` (lint rule, eslint.config.mjs).
  */
-export function Tap({ style, ...rest }: PressableProps) {
+/** What a ref to a `Tap` points at. */
+export type TapRef = React.ComponentRef<typeof Pressable>;
+
+export function Tap({ style, ...rest }: PressableProps & { ref?: React.Ref<TapRef> }) {
   return (
     <Pressable
       {...rest}

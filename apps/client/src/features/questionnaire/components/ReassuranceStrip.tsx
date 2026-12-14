@@ -4,7 +4,16 @@ import { useColors, useI18n } from '../../../providers';
 import { size, space } from '../../../theme/tokens';
 
 /** Top strip on the questionnaire: a calm security note on the left and "Help" on the right. */
-export function ReassuranceStrip({ helpOpen, onHelp }: { helpOpen: boolean; onHelp: () => void }) {
+export function ReassuranceStrip({
+  helpOpen,
+  onHelp,
+  maxWidth = size.phoneColumn,
+}: {
+  helpOpen: boolean;
+  onHelp: () => void;
+  /** Width of the content; the desktop frame passes its own so the strip lines up with the columns. */
+  maxWidth?: number;
+}) {
   const colors = useColors();
   const { t } = useI18n();
   return (
@@ -12,7 +21,7 @@ export function ReassuranceStrip({ helpOpen, onHelp }: { helpOpen: boolean; onHe
       <View
         style={{
           width: '100%',
-          maxWidth: size.phoneColumn,
+          maxWidth,
           alignSelf: 'center',
           flexDirection: 'row',
           alignItems: 'center',
