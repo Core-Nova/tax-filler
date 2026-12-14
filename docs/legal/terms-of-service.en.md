@@ -43,6 +43,8 @@ Drafting notes for the lawyer: everything below describes what the platform does
 
 4.1 You need an e-mail address and a password, and you must verify the address. You can add a second step (authenticator app code) and we recommend it. You keep your credentials secret and tell us if you suspect misuse. Five wrong passwords lock the account for 15 minutes.
 
+4.1a Where we offer it, you can instead sign in with your Google account. Google then only confirms who you are to us; Google's own terms and privacy policy govern your Google account, and we are not responsible for them. You can unlink Google in your account settings as long as your account has a password. Details are in the [privacy notice](privacy-notice.en.md). [verify: whether to keep this clause until the sign-in is live]
+
 4.2 You must be at least [age, verify: Bulgarian civil-law capacity and the digital-consent age under Art. 8 GDPR as applied in Bulgaria] and the information you give must be true and about yourself, or about a person for whom you are entitled to act.
 
 4.3 One person, one account. You may not share your account.
