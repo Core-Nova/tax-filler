@@ -7,6 +7,15 @@
       "tokenExpiry": 3600,
       "requestMappings": [
         {
+          "requestParam": "subject",
+          "match": "unverified-.*",
+          "claims": {
+            "sub": "${subject}",
+            "email": "${subject}@example.test",
+            "email_verified": false
+          }
+        },
+        {
           "requestParam": "client_id",
           "match": "*",
           "claims": {

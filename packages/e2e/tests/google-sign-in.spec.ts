@@ -187,15 +187,15 @@ test('4. an address Google has not verified is refused with a readable message',
 }) => {
   const page = await freshPage(context);
   // The mock's configured claims win over the claims typed on its login form (mock-oauth2-server README, claim
-  // precedence), so `email_verified: false` needs a request mapping in infra/mock-oidc/config.json for subjects that
-  // start with "unverified-". The claims are typed as well, for a mock that lets the form win.
+  // precedence), so infra/mock-oidc/config.json maps subjects that start with "unverified-" to
+  // `email_verified: false`. Landing on the terms page instead is a failure: either the product accepted an
+  // unverified address or the running mock lacks that mapping (restart mock-oidc).
   const subject = `unverified-${randomSubject()}`;
   await startGoogleFromApp(page);
   await mockLogin(page, subject, { email_verified: false });
   await page.waitForURL(/\/login\/google\/terms|\/login\?.*error=google_unverified/);
-  test.skip(
-    /\/login\/google\/terms/.test(page.url()),
-    'the running mock-oidc has no "unverified-*" mapping (infra/mock-oidc/config.json): restart it with the mapping',
+  baseExpect(page.url(), 'an unverified Google address must not reach the terms page').toMatch(
+    /error=google_unverified/,
   );
   await baseExpect(page.getByRole('alert')).toContainText('Google не потвърди имейла');
   await expectNotSignedIn(page, context);
